@@ -110,7 +110,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { createHash, createHmac } from "node:crypto";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import {
   Array as Arr,
   Duration,
@@ -306,17 +306,13 @@ const RUBRIC_PRINTED_TEST = "rubric-printed.xml";
 const RUBRIC_PRINTED_TWIN = "rubric-printed-twin.xml";
 
 /**
- * The files the rubric test's root block shows: a picture the media policy serves (`.png`) and one
- * it withholds (`.bmp`), each with its bytes.
+ * The file the rubric test's root block shows: a picture the media policy serves (`.png`), with its
+ * bytes. A file the policy withholds is refused at admission (pantry's `media-policy-type`), so no
+ * published test names one.
  */
 const RUBRIC_PICTURE = "images/rule.png";
 
-const RUBRIC_WITHHELD = "images/rule.bmp";
-
-const rubricFiles: ReadonlyMap<string, string> = new Map([
-  [RUBRIC_PICTURE, "the rule's picture"],
-  [RUBRIC_WITHHELD, "the rule's old picture"],
-]);
+const rubricFiles: ReadonlyMap<string, string> = new Map([[RUBRIC_PICTURE, "the rule's picture"]]);
 
 /**
  * The AI-graded essay's document ({@link essayXml}), and its tests: an individual part's, where an
@@ -569,14 +565,14 @@ const rubricPartXml = (identifier: string, rubric: string, ref: string, href: st
 /**
  * The test of test and part rubric: three parts whose identifiers run against document order, Z,
  * M then A, so document order is no order of their names. The test holds a candidate's block
- * showing {@link RUBRIC_PICTURE} and {@link RUBRIC_WITHHELD}; Z two candidate's blocks and a
+ * showing {@link RUBRIC_PICTURE}; Z two candidate's blocks and a
  * scorer's between them; M a proctor's alone; A one for the candidate and the tutor. So the
  * candidate is shown, on entering each structure, the test's block, Z's two and A's
  * (implementation guide §4.6.1, "as indicated by the rubric block’s "view" attribute"), and on
  * entering M nothing.
  */
 const rubricTestXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="rubric" title="rubric">${rubricXml("candidate", `The test's rules. <img src="${RUBRIC_PICTURE}" alt="the rule"/><img src="${RUBRIC_WITHHELD}" alt="the old rule"/>`)}${rubricPartXml("Z", `${rubricXml("candidate", "The first part.")}${rubricXml("scorer", "The first part's scoring.")}${rubricXml("candidate", "The first part, again.")}`, MEMBER, SHORT)}${rubricPartXml("M", rubricXml("proctor", "The break."), SAVED, OTHER)}${rubricPartXml("A", rubricXml("candidate tutor", "The third part."), MEMBER_REF, MEMBER_MIN)}
+<qti-assessment-test xmlns="${asi}" identifier="rubric" title="rubric">${rubricXml("candidate", `The test's rules. <img src="${RUBRIC_PICTURE}" alt="the rule"/>`)}${rubricPartXml("Z", `${rubricXml("candidate", "The first part.")}${rubricXml("scorer", "The first part's scoring.")}${rubricXml("candidate", "The first part, again.")}`, MEMBER, SHORT)}${rubricPartXml("M", rubricXml("proctor", "The break."), SAVED, OTHER)}${rubricPartXml("A", rubricXml("candidate tutor", "The third part."), MEMBER_REF, MEMBER_MIN)}
 </qti-assessment-test>`;
 
 /**
@@ -999,7 +995,8 @@ const MIN_MAX_TEST = "minimum-maximum.xml";
 const MIN_OVER_TEST = "minimum-over.xml";
 
 /**
- * A test of one part whose `min-time` is past {@link longestMaxTime}, not delivered.
+ * A test of one part whose `min-time` is past pantry's longest `max-time` (1e12 seconds), not
+ * delivered.
  */
 const MIN_LONG_TEST = "minimum-long.xml";
 
@@ -10959,12 +10956,11 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               Array.from({ length: 3 }, () => ({
                 assets: {
                   [RUBRIC_PICTURE]: { address: pictureAddress, kind: "served" },
-                  [RUBRIC_WITHHELD]: { kind: "withheld" },
                 },
                 catalog: [],
                 readAloud: Option.some("computer-read-aloud"),
               })),
-              "the picture the policy serves addressed by the SHA-256 of its bytes, the one it withholds withheld, and a read-aloud candidate's computer-read-aloud reading type alone, no catalog support: read-aloud plays each said part's recorded spoken card at its part's control, never as a listed card (AfA PNP, information model §5.29)",
+              "the picture the policy serves addressed by the SHA-256 of its bytes, and a read-aloud candidate's computer-read-aloud reading type alone, no catalog support: read-aloud plays each said part's recorded spoken card at its part's control, never as a listed card (AfA PNP, information model §5.29)",
             );
 
             const scorerRoot = (yield* servedOf(RUBRIC_SCORER_ROOT_TEST, false)).rubrics;

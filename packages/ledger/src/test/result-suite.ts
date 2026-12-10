@@ -21,7 +21,7 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
-import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
+import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
@@ -44,10 +44,9 @@ export type ResultFile =
   | "results"
   | "placement"
   | "typed"
-  | "module_held"
   | "member_reads"
   | "app_operands"
-  | "media_served"
+  | "served_files"
   | "item_stage"
   | "clock_budget"
   | "programs"
@@ -56,7 +55,6 @@ export type ResultFile =
   | "cat_registrations"
   | "cat_sessions"
   | "cat_items"
-  | "media_kind"
   | "nfc_response";
 
 /**

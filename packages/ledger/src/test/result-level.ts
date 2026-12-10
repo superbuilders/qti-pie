@@ -41,7 +41,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
+import { documentTextOf } from "@qti-pie/pantry/export/text.ts";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import {
   catRegistrationReadsOf,
@@ -926,10 +926,10 @@ const servedTestOf = g
   .attach("test", (found) => testRowsOf(found), "array");
 
 /**
- * The document the call names as it is stored: every row of its scan (pantry's `documentScanOf`,
- * the rows every application's read of a published document attaches), none for a document the
- * package does not hold. What a grade compiles the document's program from
- * (`#ledger/grading/programs.ts` scannedInputOf), as the graded calls compile it
+ * The document the call names as it is stored: its canonical text (pantry's `documentTextOf`, what
+ * every application's read of a published document attaches), none for a document the package does
+ * not hold. What a grade compiles the document's program from (`#ledger/grading/programs.ts`
+ * storedInputOf), as the graded calls compile it
  * (`#ledger/test/graded-calls.ts` storedProgramsOf).
  */
 const storedDocumentOf = g
@@ -937,7 +937,7 @@ const storedDocumentOf = g
   .rule((r) =>
     r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
   )
-  .attach("document", (found) => documentScanOf(found), "array")
+  .attach("document", (found) => documentTextOf(found), "array")
   .attach("rubrics", (found) => rubricRowsOf(found), "array");
 
 /**

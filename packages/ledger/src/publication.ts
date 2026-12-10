@@ -6,16 +6,16 @@
  *
  * The verdict is `@qti-pie/processing`'s, the one compiler every grade runs (`compileItem` and
  * `compileTest`, as `#ledger/grading/programs.ts` compiles a stored document): each document is
- * read from the rows the import writes of it, each element at the `start` it is stored at
- * (`treeInputOf`), and compiled; an item that
- * compiles is a program the grade runs, and one the compiler refuses is stored as written and never
- * served, its refusal's code its verdict. A test is compiled against the items its refs name, each
- * by the item document pantry resolved its href to (`ItemRefDocument`) and keyed by that item's
- * identifier, which is the ref's (pantry's "Item ref identifier", information model §4.1.1), so a
- * test whose item did not compile is refused at that ref.
+ * read from the canonical text pantry's admission stores of it, each element at the `start` its
+ * facts are keyed by (`textInputOf`), and compiled; an item that compiles is a program the grade
+ * runs, and one the compiler refuses is stored as written and never served, its refusal's code its
+ * verdict. A test is compiled against the items its refs name in its own package, each by the item
+ * document pantry resolved its href to (its `TestMember`) and keyed by that item's identifier,
+ * which is the ref's (information model §4.1.1), so a test whose item did not compile is refused at
+ * that ref.
  *
  * Read-aloud's verdict is plate's (`saidSentences`, `@qti-pie/plate/speech/voiced`), read from each
- * document's bytes as the export writes them, the bytes the delivery opens it from: every part it
+ * document's canonical text, the bytes the delivery opens it from: every part it
  * reads is its author's recording, a file of the package, so the publication writes no fact of
  * speech. A document plate's read-aloud refuses has its refusals handed to the host beside the
  * publish's input (`readAloudRefused`), which the host reports, or refuses the package on where its
@@ -30,18 +30,17 @@
  * `db.workload.publish.once(input)`, `input` {@link publishInputOf}'s, after putting its media in
  * its store, and reports the read-aloud refusals beside it (`readAloudRefused`). pantry's
  * `uploaderAppOf`'s login is the door only for an installation with no ledger: where the ledger is
- * installed, its `insertWrite` alone founds a package with no verdict, which "Compiled at
+ * installed, its `insertPackageWrite` alone founds a package with no verdict, which "Compiled at
  * publication" refuses as `refused` of kind `above` (`#ledger/publisher.db.test.ts`).
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { treeXml } from "@qti-pie/pantry/export/render.ts";
-import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts";
-import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
+import { admitPackage, foreignTraitsOf } from "@qti-pie/pantry/import/program.ts";
+import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { insertWrite, itemTraitsOf, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
+import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/pantry/qti/logins.ts";
 import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import {
@@ -61,8 +60,8 @@ import {
   valueSizesOf,
 } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, Rubrics, ValueSize } from "@qti-pie/processing";
-import { Effect, Option, Result, Schema } from "effect";
-import { treeInputOf } from "#ledger/grading/programs.ts";
+import { Effect, Option, Result } from "effect";
+import { textInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { publishedRubricRowsOf, rubricWrites } from "#ledger/rubrics.ts";
@@ -82,69 +81,38 @@ const publicationWrites = {
 } as const;
 
 /**
- * One document of a package as the import read it.
+ * One document of a package as pantry admitted it: its path, its root and its canonical text, the
+ * text it is stored as.
  */
-type ListedDocument = QtiPackage["documents"][number];
+interface AdmittedDocument {
+  readonly path: string;
+  readonly root: "item" | "stimulus" | "test";
+  readonly text: string;
+}
 
 /**
- * One item ref's item document, as the import resolved it (pantry's `ItemRefDocument`): the test's
- * path and the item's.
+ * One item ref of a test whose item is a document of the test's own package, as pantry resolved it
+ * (its `TestMember`, `itemPackage` the test's): the test's path and the item's path.
  */
-interface ItemRefTarget {
+interface OwnItemRef {
   readonly path: string;
   readonly target: string;
 }
-
-/**
- * A document of a package the export cannot write in its export charset (pantry's `treeXml`), so
- * the publication has neither its digest, its compile's verdict nor read-aloud's verdict, and
- * publishes nothing of the package. The import read the document with crust, which chose that
- * charset as one that writes it, so this is a defect of crust's reader or of pantry's writer: the
- * host reports it naming the document, and no read-aloud refusal stands in for it.
- */
-export class DocumentUnwritten extends Schema.TaggedError<DocumentUnwritten>()(
-  "DocumentUnwritten",
-  { package: Schema.String, path: Schema.String, reason: Schema.String },
-) {
-  /**
-   * The document, why the export could not write it, and where the defect is reported.
-   */
-  override get message(): string {
-    return `The export cannot write ${this.path} of the package ${this.package}, so it is not published: ${this.reason} The import read the document and chose this charset to write it, so this is a defect of crust or pantry; report it with the document.`;
-  }
-}
-
-/**
- * A document's root and digest as the compiler reads it ({@link treeInputOf}), its export's failure
- * named by the document.
- *
- * @param pkg - The package's name.
- * @param listed - The document, as the import read it.
- * @returns Its input, or {@link DocumentUnwritten}.
- */
-const writtenInputOf = (pkg: string, listed: ListedDocument) =>
-  Effect.mapError(
-    treeInputOf(listed.tree),
-    ({ message }) => new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
-  );
 
 /**
  * The compile's verdict on every item and test of a package, by its path: each item compiled
  * against the rubric versions its publication carries, then each test against the items its refs
  * name.
  *
- * @param pkg - The package's name, which a document the export cannot write is named by.
- * @param documents - The package's documents, as the import read them.
- * @param itemRefs - Every item ref's item document, as the import resolved it.
+ * @param documents - The package's documents, as pantry admitted them.
+ * @param itemRefs - Every item ref's item document of the package, as pantry resolved it.
  * @param rubrics - The rubric versions the publication carries.
  * @returns Each item's and test's path with its verdict, and the programs of the items and tests
- *   that compiled, each item's by its path; {@link DocumentUnwritten} for a document the export
- *   cannot write.
+ *   that compiled, each item's by its path.
  */
 export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf(
-  pkg: string,
-  documents: readonly ListedDocument[],
-  itemRefs: Iterable<ItemRefTarget>,
+  documents: readonly AdmittedDocument[],
+  itemRefs: Iterable<OwnItemRef>,
   rubrics: Rubrics,
 ) {
   const compiled = new Map<string, CompiledItem>();
@@ -153,8 +121,8 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
     readonly verdict: ReturnType<typeof compiledOutcomeOf>;
   }[] = [];
 
-  for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-item")) {
-    const { digest, root } = yield* writtenInputOf(pkg, listed);
+  for (const listed of documents.filter(({ root }) => root === "item")) {
+    const { digest, root } = yield* textInputOf(listed.text);
     const checked = compileItem(root, digest, rubrics);
 
     if (checked.ok) {
@@ -167,8 +135,8 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   const refs = [...itemRefs];
   const tests: { readonly path: string; readonly test: CompiledTest }[] = [];
 
-  for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-test")) {
-    const { digest, root } = yield* writtenInputOf(pkg, listed);
+  for (const listed of documents.filter(({ root }) => root === "test")) {
+    const { digest, root } = yield* textInputOf(listed.text);
     const members = new Map(
       refs
         .filter(({ path }) => path === listed.path)
@@ -229,8 +197,8 @@ const declaresFile = (item: CompiledItem): boolean =>
 
 /**
  * Judge every item and test of a package that compiled, the documents a delivery serves, by
- * plate's "Printed text bound": each opened from its bytes as the export writes them, as the
- * delivery opens it; an item by `printedTextRefusal`, bounded by what its variables may hold
+ * plate's "Printed text bound": each opened from its canonical text's bytes, as the delivery opens
+ * it; an item by `printedTextRefusal`, bounded by what its variables may hold
  * (`valueSizesOf`), its tests' template defaults among them; a test's rubrics by
  * `rubricPrintedTextRefusal`, bounded by what its outcomes may hold (`testValueSizesOf`). A
  * document plate leaves unchecked renders nothing and is not judged, nor is an item that declares a
@@ -238,16 +206,13 @@ const declaresFile = (item: CompiledItem): boolean =>
  * `#ledger/delivery.ts`), and plate, which opens only what a delivery serves, admits no such
  * declaration.
  *
- * @param pkg - The package's name, which a document the export cannot write is named by.
- * @param documents - The package's documents, as the import read them.
+ * @param documents - The package's documents, as pantry admitted them.
  * @param items - The compiled items, by path.
  * @param tests - The compiled tests, each with its path.
- * @returns Nothing, or the first document's refusal; {@link DocumentUnwritten} for a document the
- *   export cannot write.
+ * @returns Nothing, or the first document's refusal.
  */
 const printedTextOf = Effect.fn("publication.printedText")(function* printedTextOf(
-  pkg: string,
-  documents: readonly ListedDocument[],
+  documents: readonly AdmittedDocument[],
   items: ReadonlyMap<string, CompiledItem>,
   tests: readonly { readonly path: string; readonly test: CompiledTest }[],
 ) {
@@ -261,14 +226,7 @@ const printedTextOf = Effect.fn("publication.printedText")(function* printedText
       continue;
     }
 
-    const verdict = yield* Effect.flatMap(
-      Effect.mapError(
-        treeXml(listed.tree),
-        ({ message }) =>
-          new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
-      ),
-      (bytes) => openAdmitted(listed.path, bytes),
-    );
+    const verdict = yield* openAdmitted(listed.path, new TextEncoder().encode(listed.text));
     if (item !== undefined) {
       const refusal = Option.flatMap(acceptedItem(verdict), (accepted) =>
         printedTextRefusal(accepted, valueSizesOf(item, defaults.get(item) ?? new Map())),
@@ -290,41 +248,21 @@ const printedTextOf = Effect.fn("publication.printedText")(function* printedText
 });
 
 /**
- * The documents plate reads aloud: an item, the stimuli its passages are, and a test, whose rubric
- * blocks the candidate reads.
- */
-const spokenKinds: ReadonlySet<string> = new Set([
-  "qti-assessment-item",
-  "qti-assessment-stimulus",
-  "qti-assessment-test",
-]);
-
-/**
  * The documents of a package plate's read-aloud refuses, each item, stimulus and test judged by
- * `readAloudOf` (`#ledger/speech.ts`) from its bytes as the export writes them. Only a read-aloud
- * refusal is kept: a document the export cannot write fails the whole read, as
- * {@link DocumentUnwritten}, never a refusal in the list.
+ * `readAloudOf` (`#ledger/speech.ts`) from its canonical text's bytes: plate reads aloud an item,
+ * the stimuli its passages are, and a test, whose rubric blocks the candidate reads, every root
+ * pantry admits.
  *
  * @param pkg - The package's name, which a refusal names.
- * @param documents - The package's documents, as the import read them.
- * @returns Every refused document's refusals; {@link DocumentUnwritten} for a document the export
- *   cannot write.
+ * @param documents - The package's documents, as pantry admitted them.
+ * @returns Every refused document's refusals.
  */
 export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* readAloudRefusedOf(
   pkg: string,
-  documents: readonly ListedDocument[],
+  documents: readonly AdmittedDocument[],
 ) {
-  const read = yield* Effect.forEach(
-    documents.filter(({ tree }) => spokenKinds.has(tree.root.kind)),
-    (listed) =>
-      Effect.flatMap(
-        Effect.mapError(
-          treeXml(listed.tree),
-          ({ message }) =>
-            new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
-        ),
-        (bytes) => Effect.result(readAloudOf(pkg, listed.path, bytes)),
-      ),
+  const read = yield* Effect.forEach(documents, (listed) =>
+    Effect.result(readAloudOf(pkg, listed.path, new TextEncoder().encode(listed.text))),
   );
   const refused: readonly SpeechRefused[] = read.flatMap((each) =>
     Result.isFailure(each) ? [each.failure] : [],
@@ -353,8 +291,9 @@ export interface ForeignReads {
 /**
  * The item refs of a package whose item, in another package, holds an application of a recorded
  * class (`RecordedItemRef`, `#ledger/ledger.ts`), as its publish states them: for each item ref
- * that names another package's item (its `PackageItemRef`), its element where `recordedOf` reads
- * the item among its package's recorded items. Each package is read once, one after another.
+ * that names another package's item (a `qti-package:` ref, pantry's admission's `foreign`), its
+ * element where `recordedOf` reads the item among its package's recorded items. Each package is
+ * read once, one after another.
  *
  * @param refs - The package's item refs that name another package's item.
  * @param recordedOf - Read one package's items that hold an application of a recorded class, by
@@ -393,30 +332,30 @@ export const foreignRecordedOf = <
 
 /**
  * The input of `publish` ({@link publisherOf}) for one package, its media files and its read-aloud
- * refusals: pantry's rows of the package (`importRowsOf`) with the compile's verdict on each of its
- * items and tests ({@link verdictsOf}), each keyed by the package's name, which the `package`
- * parameter states; and, beside the input, each document plate's read-aloud refuses
+ * refusals: pantry's admission of the package (`admitPackage`) with the compile's verdict on each
+ * of its items and tests ({@link verdictsOf}), each keyed by the package's name, which the
+ * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
  * (`readAloudRefused`, {@link readAloudRefusedOf}), for the host to report or to refuse the package
- * on. It judges no law of the database's, and reads the database only
- * through `reads`, the publisher's own reads of the other packages its item refs name
- * ({@link ForeignReads}): their items' traits and their items that hold an application of a
- * recorded class, which the publish states at its own package (`ItemRefTrait`, `RecordedItemRef`).
- * It refuses a package one of whose compiled items some rendering would print more text than
- * plate's `<Item>` writes, plate's "Printed text bound" (`PrintedTextTooLarge`), or one of whose
- * compiled tests' rubrics would print more than `<Rubric>` writes (`RubricPrintedTextTooLarge`),
- * since such content could never be shown: the upload is where that content defect is refused,
- * before any student is served it. The media files, each with its digest, go in the application's
- * store before the call, as pantry's `importPackage` puts them.
+ * on. It judges no law of the database's, and reads the database only through `reads`, the
+ * publisher's own reads of the other packages its item refs name ({@link ForeignReads}): their
+ * items' traits and their items that hold an application of a recorded class, which the publish
+ * states at its own package (`ItemRefTrait`, `RecordedItemRef`). It refuses a package one of whose
+ * compiled items some rendering would print more text than plate's `<Item>` writes, plate's
+ * "Printed text bound" (`PrintedTextTooLarge`), or one of whose compiled tests' rubrics would print
+ * more than `<Rubric>` writes (`RubricPrintedTextTooLarge`), since such content could never be
+ * shown: the upload is where that content defect is refused, before any student is served it. The
+ * media files, each with its digest, go in the application's store before the call, as pantry's
+ * `importPackage` puts them.
  *
- * @param pkg - The package, as `readPackage` read it under its name.
+ * @param pkg - The package, as `readPackage` or `admitEntries` read it under its name.
  * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
  * @param rubrics - The rubric versions its items apply, each whole, as the host's rubric source
  *   publishes them (C6's form-kit export): every version an item's `rubric-score` names, whether or
  *   not an earlier package published it, so its items compile against them and its use of each is
  *   held to the version stored.
  * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
- *   read-aloud refusals, which hold only plate's (`SpeechRefused`); {@link DocumentUnwritten} where
- *   the export cannot write a document, and `RubricMisfit` (`#ledger/rubrics.ts`) where a version's
+ *   read-aloud refusals, which hold only plate's (`SpeechRefused`); pantry's `ImportRefused` where
+ *   its admission refuses the package, and `RubricMisfit` (`#ledger/rubrics.ts`) where a version's
  *   parts do not fit, each of which publishes nothing; or `PrintedTextTooLarge` or
  *   `RubricPrintedTextTooLarge` naming the first document refused.
  */
@@ -425,20 +364,18 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   reads: ForeignReads,
   rubrics: readonly PublishedRubric[],
 ) {
-  const rows = yield* importRowsOf(pkg);
+  const rows = yield* admitPackage(pkg);
   const rubricRows = yield* publishedRubricRowsOf(rows.package, rubrics);
-  const { items, tests, verdicts } = yield* verdictsOf(
-    rows.package,
-    pkg.documents,
-    rows.insert.ItemRefDocument,
-    rubricsOf(rubrics),
+  const ownRefs = rows.insert.TestMember.flatMap(({ document, itemPackage, path }) =>
+    itemPackage === rows.package ? [{ path, target: document }] : [],
   );
-  yield* printedTextOf(rows.package, pkg.documents, items, tests);
-  const readAloudRefused = yield* readAloudRefusedOf(rows.package, pkg.documents);
-  const traits = yield* foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
+  const { items, tests, verdicts } = yield* verdictsOf(rows.documents, ownRefs, rubricsOf(rubrics));
+  yield* printedTextOf(rows.documents, items, tests);
+  const readAloudRefused = yield* readAloudRefusedOf(rows.package, rows.documents);
+  const traits = yield* foreignTraitsOf(rows.package, rows.foreign, (itemPackage) =>
     reads.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
   );
-  const recorded = yield* foreignRecordedOf(rows.insert.PackageItemRef, (itemPackage) =>
+  const recorded = yield* foreignRecordedOf(rows.foreign, (itemPackage) =>
     reads.recordedItemsOf.once({ facts: {}, params: { package: itemPackage } }),
   );
   const { RubricUse, ...versions } = rubricRows;
@@ -450,7 +387,7 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
           ...rows.insert,
           ...versions,
           CompileVerdict: verdicts,
-          ItemRefTrait: traits,
+          ItemRefTrait: [...rows.insert.ItemRefTrait, ...traits],
           RecordedItemRef: recorded,
           RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
         },
@@ -465,10 +402,10 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
 /**
  * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole, the compile's
  * verdicts, the item refs whose item holds an application of a recorded class (`RecordedItemRef`),
- * and only inserts, pantry's `uploaderWrites` and those two; and its login, `PublisherApp`
+ * and only inserts, pantry's `qtiWrites` and those two; and its login, `PublisherApp`
  * (`publisher_app`), whose workload is `publish` and the two reads its input needs of the other
  * packages a package's item refs name, pantry's `itemTraitsOf` and `recordedItemsOf`
- * ({@link ForeignReads}). `publish` is pantry's `insertWrite` and, stratum by stratum
+ * ({@link ForeignReads}). `publish` is pantry's `insertPackageWrite` and, stratum by stratum
  * (`ChangeSet.union`), the insert of the verdicts in its first, and of the `RecordedItemRef` rows
  * in its second: an own item's by a query over the rows the first wrote, another package's as its
  * caller read them. So a package is founded with its verdicts or not at all ("Compiled at
@@ -477,11 +414,11 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
  * a package's name is one revision forever.
  *
  * The insert of the verdicts is written over the role, which holds `CompileVerdict` and
- * `RecordedItemRef` and no other relation of the levels above `Qti`, so the role
- * needs none of them whole; `insertWrite` is over `Qti`, which it holds whole. The login is over
- * the delivery level, a level of every installation that installs the ledger, so an application
- * lists it in its config's `logins` as it is: grizzle installs a login over any level of a listed
- * schema, and a law of a level above it refuses its write as `refused` of kind `above`.
+ * `RecordedItemRef` and no other relation of the levels above `Qti`, so the role needs none of them
+ * whole; `insertPackageWrite` is over `Qti`, which it holds whole. The login is over the delivery
+ * level, a level of every installation that installs the ledger, so an application lists it in its
+ * config's `logins` as it is: grizzle installs a login over any level of a listed schema, and a law
+ * of a level above it refuses its write as `refused` of kind `above`.
  *
  * Its installation states its connection limit (pantry's `LoginLimit`): the sessions of the login
  * its own processes open at once, each process's pool times the processes. No host's number is the
@@ -508,9 +445,9 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
       RubricVersion: delivery.relations.RubricVersion,
       RubricWeight: delivery.relations.RubricWeight,
     },
-    { contexts: [], scope: {}, writes: { ...uploaderWrites, ...publicationWrites } },
+    { contexts: [], scope: {}, writes: { ...qtiWrites, ...publicationWrites } },
   );
-  const { ItemRefDocument, RecordedApplication } = delivery.relations;
+  const { RecordedApplication, TestMember } = delivery.relations;
   const written = g.param("package", PackageName);
 
   /**
@@ -528,7 +465,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     }),
   );
   const publish = g.ChangeSet.union(
-    insertWrite,
+    insertPackageWrite,
     g.ChangeSet.sequence(
       g.ChangeSet.union(
         g.ChangeSet.empty(Publisher).insertAllComputed(
@@ -550,11 +487,11 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
           delivery.relations.RecordedItemRef,
           g.query(Publisher).rule((r) => {
             const pkg = r.param("package", PackageName);
-            const { path, start, target } = g.v(ItemRefDocument, "ownRecorded");
+            const { document, path, start } = g.v(TestMember, "ownRecorded");
 
             return r
-              .match(ItemRefDocument, { package: pkg, path, start, target })
-              .match(RecordedApplication, { package: pkg, path: target })
+              .match(TestMember, { document, itemPackage: pkg, package: pkg, path, start })
+              .match(RecordedApplication, { package: pkg, path: document })
               .find({ package: pkg, path, start });
           }),
         )

@@ -22,7 +22,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { previewSeed } from "@qti-pie/plate";
 import type { ItemRecord } from "@qti-pie/plate";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { memoryMediaStore } from "@qti-pie/pantry/package/media.ts";

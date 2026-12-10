@@ -69,7 +69,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, installationConnection } from "@qti-pie/pantry/db/connection.ts";
 import { publishInputOf } from "#ledger/publication.ts";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
 import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
 import { accepted, acceptedOrHeld, opened, read } from "@qti-pie/plan-budget/calls.ts";
@@ -97,7 +97,7 @@ import { Client } from "pg";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
 import { answerItem } from "#ledger/grading/answer.ts";
-import { programCache, treeInputOf } from "#ledger/grading/programs.ts";
+import { programCache, textInputOf } from "#ledger/grading/programs.ts";
 import { saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
 import { nextRowsOf } from "#ledger/cat-step.ts";
@@ -363,9 +363,10 @@ const theRow = <Row>(child: string, rows: Iterable<Row>) =>
  */
 const scriptOf = (listed: Listed, fixture: Fixture) => {
   /**
-   * The programs the graded calls run, compiled once a document from its tree as the package's one
-   * read gives it, the tree the publish stores, outside the database, so no measured action's
-   * database time holds a read of a document's rows, which a grade's process reads once a document.
+   * The programs the graded calls run, compiled once a document from its canonical text as the
+   * package's one read gives it, the text the publish stores, outside the database, so no measured
+   * action's database time holds a read of a document's text, which a grade's process reads once a
+   * document.
    * That the two compile one program is `#ledger/programs.db.test.ts`'s to hold.
    */
   const programs = programCache().over(({ path: document }) =>
@@ -374,7 +375,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
       {
         onNone: () => Effect.die(new UnlistedDocument({ path: document })),
         onSome: (each) =>
-          Effect.map(Effect.orDie(treeInputOf(each.tree)), (tree) => ({
+          Effect.map(textInputOf(each.text), (tree) => ({
             ...tree,
             rubrics: noRubrics,
           })),

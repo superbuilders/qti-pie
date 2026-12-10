@@ -30,7 +30,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { finite, map, option } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Predicate, Ref, Result } from "effect";
 import { answerStageItem } from "#ledger/grading/answer.ts";

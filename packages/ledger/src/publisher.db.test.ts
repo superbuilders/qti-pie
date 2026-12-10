@@ -4,9 +4,9 @@
  * as the oracle: its one call writes a package's rows and its compile's verdicts in one
  * transaction, so the verdicts the delivery serves by are there; the same package again under its
  * name is `unchanged`; pantry's `UploaderApp`, installed in the same database, publishes the
- * package's rows alone through `insertWrite`, which the ledger's "Compiled at publication" refuses
- * as a law of a level above the uploader's (`refused` of kind `above`), so the rows of a package
- * never stand without their verdicts; and the publisher's role holds no UPDATE, DELETE or
+ * package's rows alone through `insertPackageWrite`, which the ledger's "Compiled at publication"
+ * refuses as a law of a level above the uploader's (`refused` of kind `above`), so the rows of a
+ * package never stand without their verdicts; and the publisher's role holds no UPDATE, DELETE or
  * TRUNCATE on any table or view of the installation, as the server's catalog reports
  * (`has_table_privilege`), while the suite's role, the control, holds some.
  *
@@ -16,8 +16,8 @@ import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
-import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { admitPackage } from "@qti-pie/pantry/import/program.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { resultUploader } from "#ledger/test/result-installations.ts";
@@ -257,26 +257,20 @@ describe("the publisher's login, the one door", () => {
     );
 
     it.effect(
-      "refuses UploaderApp's insertWrite alone under the ledger's Compiled at publication, of kind above",
+      "refuses UploaderApp's insertPackageWrite alone under the ledger's Compiled at publication, of kind above",
       () =>
         Effect.scoped(
           Effect.gen(function* uploadAlone() {
             const { connection } = yield* SuiteLogin;
             const uploader = yield* uploaderServed;
             const pkg = `${name}-alone`;
-            const rows = yield* importRowsOf(yield* readOf(pkg));
+            const rows = yield* admitPackage(yield* readOf(pkg));
             const outcome = yield* Effect.result(
               Effect.flatMap(gRuntime.Db.open(uploader.roles.uploader, {}), (db) =>
-                Effect.flatMap(
-                  foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
-                    db.workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
-                  ),
-                  (foreign) =>
-                    db.workload.insertWrite.once({
-                      facts: { insert: { ...rows.insert, ItemRefTrait: foreign } },
-                      params: { package: rows.package },
-                    }),
-                ),
+                db.workload.insertPackageWrite.once({
+                  facts: { insert: rows.insert },
+                  params: {},
+                }),
               ).pipe(
                 Effect.provide(
                   gRuntime.DbLayer.make({ ...connection, login: uploader, pool: onePool }),
