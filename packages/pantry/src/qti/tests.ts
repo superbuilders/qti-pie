@@ -328,8 +328,9 @@ export const MinTime = g.law(
 );
 
 /**
- * A scope's item session control's `max-attempts` (QTI 3.0.1 §5.80), at least 1: a scope whose
- * attempts are unlimited (`max-attempts="0"`, or none written) has no row.
+ * A scope's item session control's `max-attempts` where it writes a limit (QTI 3.0.1 §5.80), at
+ * least 1. A scope that writes `0`, unlimited, is an {@link UnlimitedAttempts} row instead; one that
+ * writes none has neither, and its members take the nearest enclosing scope's, or QTI's default of 1.
  */
 export const MaxAttempts = g.law(
   entryOf("Test facts"),
@@ -338,6 +339,20 @@ export const MaxAttempts = g.law(
     { attempts: g.int4, package: PackageName, path: EntryPath, scope: natural },
     ["package", "path", "scope"],
   ),
+);
+
+/**
+ * Each scope whose item session control writes `max-attempts="0"`: its attempts are unlimited
+ * (QTI 3.0.1 §5.80). Disjoint from {@link MaxAttempts}, which the extractor holds: a control writes
+ * one value.
+ */
+export const UnlimitedAttempts = g.law(
+  entryOf("Test facts"),
+  g.relation("UnlimitedAttempts", { package: PackageName, path: EntryPath, scope: natural }, [
+    "package",
+    "path",
+    "scope",
+  ]),
 );
 
 /**
@@ -404,6 +419,7 @@ export const testRelations = [
   MaxTime,
   MinTime,
   MaxAttempts,
+  UnlimitedAttempts,
   LateSubmission,
   SessionControl,
   UndeliverableTest,
@@ -553,6 +569,10 @@ export const testLawsByName = {
       g.on(Scope, "package", "path", "start"),
     ),
     g.check("Max_attempts_counted", MaxAttempts, (a) => a.ge(a.attempts, 1)),
+    g.contained(
+      g.on(UnlimitedAttempts, "package", "path", "scope"),
+      g.on(Scope, "package", "path", "start"),
+    ),
     g.contained(
       g.on(LateSubmission, "package", "path", "scope"),
       g.on(Scope, "package", "path", "start"),
