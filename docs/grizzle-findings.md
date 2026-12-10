@@ -4146,6 +4146,12 @@ query of several rules as one need met by any of its rules' holders.
 Still open at the pin `86ace909` (lane REPIN-2, 2026-12-09): the grizzle session places the fix after that pin, so
 `MapKeyType` and `LookupValueType` keep their one-rule reads.
 
+Closed at the pin `637e1533` (lane REPIN-3, 2026-12-09): grizzle's U-UNION (`fc38115a`) keeps a stored relation over a
+union up under an OR of its rules' needs, so `MapKeyType` and `LookupValueType` read `TableKeyText` again, and the
+drafted upkeep of `MapKeyType` runs where the node and base-type deltas hold rows and either arm's does
+(`cardinality(<map keys' delta>) > 0 OR cardinality(<lookup values' delta>) > 0`, `04-validate.sql`). Q5.11's two
+"Typed attribute value" cases (`import/program.oracle.db.test.ts`) hold it.
+
 ## The deploy entry's database lifecycle makes databases its migrate refuses, and drops none under autovacuum (grizzle defect; at the pin `86ace909`, lane REPIN-2, 2026-12-09)
 
 `@bjornpagen/grizzle/deploy` gained `ensureDatabase`, `copyDatabase` and `dropDatabase` (grizzle `353c070f`), and its
