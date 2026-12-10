@@ -1,7 +1,8 @@
 /**
  * Companion Materials (I-13) in the server shell: the materials the item says a candidate may use
- * with it (`#plate/content/companion-materials.ts`), listed before the body, so they are known
- * before the questions are read, each written with the data attributes a host reads to supply the
+ * with it (`#plate/content/companion-materials.ts`), listed before the body and outside its flow
+ * (`plate-item-flow`), so they are known before the questions are read and a host that hides them
+ * moves no block of the item, each written with the data attributes a host reads to supply the
  * tool. Plate builds no tool; a delivery system provides what the item lists, at its discretion.
  *
  * The part is `plate-companion-materials`, an `aside` named by a visible heading at the configured

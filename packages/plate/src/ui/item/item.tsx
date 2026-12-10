@@ -192,7 +192,10 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   areas;
  * - `plate-companion-materials`, before the body, an `aside` listing the materials the item says the
  *   candidate may use, each with the data attributes a host reads to supply it
- *   (`#plate/ui/item/contents/companion-materials.tsx`);
+ *   (`#plate/ui/item/contents/companion-materials.tsx`), outside the item's flow;
+ * - `plate-item-flow`, a `div` after the materials holding everything else of the item's own: its
+ *   body, what each interaction writes after it, the catalog's listing and the feedback, so no part
+ *   a host shows or hides beside the flow is ever its first or last block;
  * - The body, element for element as the author wrote it, within the XSD's HTML subset: `class`,
  *   `lang` (`xml:lang`), `dir`, ARIA and an author's `data-*` kept, every id and IDREF scoped
  *   `<instance>--<id>`, each package URL written as its address in `assets`, headings shifted to
@@ -541,8 +544,13 @@ export const Item = (
   ];
 
   /**
-   * The item's own content: its companion materials, its body, its catalog's listing and its
-   * feedback, which stand in `plate-question` beside the stimulus pane where the item shows one.
+   * The item's own content, which stands in `plate-question` beside the stimulus pane where the
+   * item shows one: its companion materials, then `plate-item-flow`, the one container of its body,
+   * what follows the body, its catalog's listing and its feedback. The materials stand outside the
+   * flow, so its first and last blocks are the body's and its feedback's whether a host shows the
+   * materials, hides them or the item lists none: a host that hid the part (`display: none`) left
+   * it the item's first child, its question's top margin unreset by the edge's rule, 42 px lower
+   * on metis's first screen.
    */
   const own = (
     <>
@@ -552,10 +560,12 @@ export const Item = (
         configuration.locale,
         configuration.headingLevel,
       )}
-      {body}
-      {afterBody}
-      {listing(catalogs, redacted.body, (nodes) => nodesOf(nodes, outside), addressing)}
-      {after.length === 0 ? null : feedbackOf("div", "feedback", outside, after)}
+      <div data-slot="plate-item-flow">
+        {body}
+        {afterBody}
+        {listing(catalogs, redacted.body, (nodes) => nodesOf(nodes, outside), addressing)}
+        {after.length === 0 ? null : feedbackOf("div", "feedback", outside, after)}
+      </div>
     </>
   );
 

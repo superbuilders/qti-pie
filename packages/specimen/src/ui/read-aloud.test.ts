@@ -287,7 +287,7 @@ describe("read-aloud", () => {
 
         assert.strictEqual(controls.length, 4, "the stem, the prompt and the two choices");
 
-        const stem = document.querySelector('[data-slot="plate-item"] > div');
+        const stem = document.querySelector('[data-slot="plate-item-flow"] > div');
         const prompt = document.querySelector('[data-slot="plate-prompt"]');
         const rows = [...document.querySelectorAll('[data-slot="plate-choice-row"]')];
 
