@@ -20,7 +20,7 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect } from "effect";
 import { catClaims, sittingClaims } from "#ledger/cat-writes.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
@@ -72,23 +72,12 @@ export interface Stale {
 }
 
 /**
- * The stale laws a refusal names.
- *
- * @param refused - The refusal's broken laws.
- * @returns Each stale law it names, none where it names none.
- */
-const staleLawsOf = (refused: g.BrokenLaws): readonly StaleLaw[] =>
-  refused.kind === "above"
-    ? []
-    : staleLaws.filter((name) => refused.laws.some(({ law }) => law.entry.name === name));
-
-/**
  * The relation a law is a key of: a primary key's, or a key statement's side's.
  *
  * @param law - The law.
  * @returns Its relation, none where it is no key.
  */
-const keyRelationOf = (law: g.OwnLaw): readonly string[] => {
+const keyRelationOf = (law: g.Law): readonly string[] => {
   if (law.kind === "primaryKey") {
     return [law.relation];
   }
@@ -100,17 +89,15 @@ const keyRelationOf = (law: g.OwnLaw): readonly string[] => {
 };
 
 /**
- * The claimed relations a refusal names a key of.
+ * The claimed relations a refusal names a key of, among every law it names (grizzle's `namedLaws`).
  *
  * @param refused - The refusal's broken laws.
  * @returns Each claimed relation one of whose keys it names, none where it names none.
  */
 const staleKeysOf = (refused: g.BrokenLaws): readonly ClaimedRelation[] =>
-  refused.kind === "above"
-    ? []
-    : claimed.filter((relation) =>
-        refused.laws.some(({ law }) => keyRelationOf(law).includes(relation)),
-      );
+  claimed.filter((relation) =>
+    gRuntime.namedLaws(refused).some(({ law }) => keyRelationOf(law).includes(relation)),
+  );
 
 /**
  * A write's failure as the stale arm, where it says its grade read a state that moved: a stale
@@ -126,7 +113,9 @@ const staleOf = (failure: gRuntime.CallError): readonly [Stale] | readonly [] =>
     }
     case "refused": {
       const keys = staleKeysOf(failure.refused);
-      const laws = staleLawsOf(failure.refused);
+      const laws = staleLaws.filter(
+        (name) => gRuntime.refusedBy(failure.refused, name) !== "unnamed",
+      );
 
       return keys.length + laws.length > 0 ? [{ _tag: "stale", keys, laws }] : [];
     }
