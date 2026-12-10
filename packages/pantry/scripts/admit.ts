@@ -10,6 +10,11 @@
  * listed as a stimulus resource), and a placeholder of the file's kind where it does not. So a
  * document is judged by the laws over it, never refused for a test or a document it sits beside.
  *
+ * Every step streams: it holds one document, one package or one document's rows at a time (an
+ * import as many packages at once as `admitPackage` admits), whatever the number of documents, and
+ * keeps what it needs across documents on disk in the run's directory, so one run admits any
+ * number of documents.
+ *
  * From `packages/qti-pie/packages/pantry`, in order:
  *
  * 1. Collect: run plate's and specimen's free suites with `QTI_PIE_ADMIT_COLLECT=<dir>/collected`,
@@ -22,7 +27,7 @@
  * 3. `node scripts/admit.ts import <dir>` against a scratch database of this package (`scripts/db.sh
  *    create` and `migrate`), through the machine's one database lock, then, in the same hold,
  *    `admit-rows.sql` (psql, as the installation's owner, `-v out=<dir>`), which exports the rows
- *    `write` reads.
+ *    `write` reads: the stored packages, which are the admitted ones.
  * 4. `node scripts/admit.ts write <edullm commit> <dir> --snapshot
  *    ~/.cache/qti-pie/qtidb/admitted.jsonl`, then format the module it writes with qti-pie's oxfmt
  *    (from `packages/qti-pie`) and commit it.
@@ -42,23 +47,24 @@ import {
   Layer,
   Option,
   Path,
-  pipe,
   Result,
   Schema,
+  Stream,
 } from "effect";
+import type { PlatformError } from "effect/PlatformError";
 import { Argument, Command, Flag } from "effect/cli";
 import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
 import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { asiRootOf, writeAdmissionPackage } from "#pantry/package/admission.ts";
-import type { AdmissionDocument } from "#pantry/package/admission.ts";
-import { admitPackage, AdmissionVerdict, openedRoots } from "#pantry/test/admission.ts";
+import { admitPackage, openedRoots } from "#pantry/test/admission.ts";
 import { parsePackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 
 /**
- * How many files the admission reads, and packages it writes and imports, at once: one for each CPU
- * the machine reports, never a number of its own, as the package reader does.
+ * How many files the admission reads, and packages it writes and hands `admitPackage`, at once: one
+ * for each CPU the machine reports, never a number of its own, as the package reader does.
+ * `admitPackage` imports as many of those at once as its process's memory holds.
  */
 const ADMIT_CONCURRENCY = availableParallelism();
 /**
@@ -74,14 +80,25 @@ const Scope = Schema.Literals(["snapshot", "suite"]);
 type Scope = typeof Scope.Type;
 
 /**
- * One document to admit: its digest, its bytes, its path in its package, the folder its package's
- * files are read from (none for a collected document, whose files are placeholders), where it was
- * opened, and where its digest goes.
+ * Which kind of input a place was found in: a `--tree`, the `--collected` folder, or a
+ * `--snapshot`.
  */
-interface Candidate extends AdmissionDocument {
+type Source = "collected" | "snapshot" | "tree";
+
+/**
+ * One place a document was found at: its digest, its path in its package, the folder its package's
+ * files are read from (none for a collected document, whose files are placeholders), where it was
+ * opened, where its digest goes, the input it was found in, and its bytes, read only where the
+ * place is its digest's first.
+ */
+interface Place {
+  readonly at: string;
+  readonly bytes: Effect.Effect<Uint8Array, PlatformError>;
   readonly digest: string;
+  readonly folder: Option.Option<string>;
   readonly opened: readonly string[];
-  readonly scopes: readonly Scope[];
+  readonly scope: Scope;
+  readonly source: Source;
 }
 
 /**
@@ -93,23 +110,50 @@ interface Candidate extends AdmissionDocument {
 const digestOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 /**
- * Decode one JSON Lines file of a run, a line a value of a struct.
+ * The non-empty lines of a run's file, read as they stream from it, never the file whole.
+ *
+ * @param file The file.
+ * @returns Its lines.
+ */
+const textLinesIn = (file: string) =>
+  Stream.unwrap(
+    Effect.gen(function* textLinesOf() {
+      const fs = yield* FileSystem.FileSystem;
+
+      return fs.stream(file).pipe(
+        Stream.decodeText(),
+        Stream.splitLines,
+        Stream.filter((line) => line !== ""),
+      );
+    }),
+  );
+
+/**
+ * One JSON Lines file of a run, a line a value of a struct, decoded as it streams.
  *
  * @param file The file.
  * @param schema The Schema of a line.
  * @returns Its values.
  */
-const linesOf = Effect.fn("admit.lines")(function* linesOf<A>(
-  file: string,
-  schema: Schema.Codec<A, unknown>,
-) {
-  const fs = yield* FileSystem.FileSystem;
+const linesIn = <A>(file: string, schema: Schema.Codec<A, unknown>) => {
   const decodeLine = Schema.decodeUnknownEffect(Schema.fromJsonString(schema));
 
-  return yield* Effect.forEach(
-    (yield* fs.readFileString(file)).split("\n").filter((line) => line !== ""),
-    (line) => decodeLine(line),
+  return textLinesIn(file).pipe(
+    Stream.mapArrayEffect((lines) => Effect.forEach(lines, (line) => decodeLine(line))),
   );
+};
+
+/**
+ * Append one line to a run's file.
+ *
+ * @param file The file.
+ * @param value The line's value, written as JSON.
+ * @returns Nothing.
+ */
+const appendLine = Effect.fnUntraced(function* appendLine(file: string, value: unknown) {
+  const fs = yield* FileSystem.FileSystem;
+
+  yield* fs.writeFileString(file, `${JSON.stringify(value)}\n`, { flag: "a" });
 });
 
 /**
@@ -122,97 +166,127 @@ const Opened = Schema.Struct({
 });
 
 /**
- * Read a collection: each document a suite opened, at the first location it was opened under, with
- * every test that opened it.
+ * The places of a collection: each document a suite opened, one place a line of its
+ * `opens.jsonl`, at the location it was opened under, in the test that opened it.
  *
  * @param directory The collection.
- * @returns The candidates.
+ * @returns The places, as the lines stream.
  */
-const collectedIn = Effect.fn("admit.collected")(function* collectedIn(directory: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const opens = yield* linesOf(path.join(directory, "opens.jsonl"), Opened);
-  const byDigest = pipe(
-    opens,
-    Arr.groupBy(({ digest }) => digest),
-  );
+const collectedIn = (directory: string) =>
+  Stream.unwrap(
+    Effect.gen(function* collectedLines() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
 
-  return yield* Effect.forEach(Object.entries(byDigest), ([digest, [first, ...rest]]) =>
-    Effect.map(fs.readFile(path.join(directory, `${digest}.xml`)), (bytes): Candidate => {
-      const written = path.normalize(first.location);
-
-      return {
-        at: Result.getOrElse(parsePackagePath(written), () => "doc.xml"),
-        bytes,
-        digest,
-        folder: Option.none(),
-        opened: Arr.dedupe([first, ...rest].map(({ test }) => test).toSorted(compareText)),
-        scopes: ["suite"],
-      };
+      return linesIn(path.join(directory, "opens.jsonl"), Opened).pipe(
+        Stream.map(({ digest, location, test }): Place => ({
+          at: Result.getOrElse(parsePackagePath(path.normalize(location)), () => "doc.xml"),
+          bytes: fs.readFile(path.join(directory, `${digest}.xml`)),
+          digest,
+          folder: Option.none(),
+          opened: [test],
+          scope: "suite",
+          source: "collected",
+        })),
+      );
     }),
   );
-});
 
 /**
- * Read a tree: every QTI document under it plate opens, each from its own package's folder, the
- * nearest one above it that holds an `imsmanifest.xml`, else the tree's root.
+ * One XML file of a tree: its path from the tree's root, and its package's folder from the root,
+ * the nearest folder above it that holds an `imsmanifest.xml`, else the root.
+ */
+interface TreeFile {
+  readonly file: string;
+  readonly packageFolder: string;
+}
+
+/**
+ * Every XML file under a folder of a tree, depth first, each folder's entries in code point order,
+ * each folder listed only as the walk reaches it. A symbolic link is followed to a file and never
+ * into a folder, as a recursive directory listing does.
  *
  * @param root The tree's root.
- * @param scope Where its admitted documents' digests go.
- * @returns The candidates.
+ * @param folder The folder, from the root.
+ * @param packageFolder The package folder of the folder's parent, from the root.
+ * @returns The files.
  */
-const treeDocuments = Effect.fn("admit.tree")(function* treeDocuments(root: string, scope: Scope) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const files = (yield* fs.readDirectory(root, { recursive: true }))
-    .filter((file) => file.endsWith(".xml"))
-    .toSorted(compareText);
-  const listed = new Set(files);
-  const packageOf = (file: string): string => {
-    for (let folder = path.dirname(file); folder !== "." && folder !== "/";) {
-      if (listed.has(path.join(folder, "imsmanifest.xml"))) {
-        return folder;
-      }
+const treeFiles = (
+  root: string,
+  folder: string,
+  packageFolder: string,
+): Stream.Stream<TreeFile, PlatformError, FileSystem.FileSystem | Path.Path> =>
+  Stream.unwrap(
+    Effect.gen(function* treeFolder() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const entries = (yield* fs.readDirectory(path.join(root, folder))).toSorted(compareText);
+      const held = entries.includes("imsmanifest.xml") ? folder : packageFolder;
 
-      folder = path.dirname(folder);
-    }
+      return Stream.fromIterable(entries).pipe(
+        Stream.flatMap((entry) => {
+          const file = path.join(folder, entry);
 
-    return ".";
-  };
-  const read = yield* Effect.forEach(
-    files,
-    (file) => Effect.map(fs.readFile(path.join(root, file)), (bytes) => ({ bytes, file })),
-    { concurrency: ADMIT_CONCURRENCY },
-  );
+          return Stream.unwrap(
+            Effect.map(fs.lstat(path.join(root, file)), (info) => {
+              if (info.type === "Directory") {
+                return treeFiles(root, file, held);
+              }
 
-  const rooted = yield* Effect.forEach(read, ({ bytes, file }) =>
-    Effect.map(asiRootOf(bytes), (asiRoot) => ({ asiRoot, bytes, file })),
-  );
+              const found: readonly TreeFile[] = entry.endsWith(".xml")
+                ? [{ file, packageFolder: held }]
+                : [];
 
-  return rooted.flatMap(({ asiRoot, bytes, file }): readonly Candidate[] =>
-    Option.match(asiRoot, {
-      onNone: () => [],
-      onSome: (local) => {
-        if (!openedRoots.has(local)) {
-          return [];
-        }
-
-        const folder = packageOf(file);
-
-        return [
-          {
-            at: path.relative(folder, file).split(path.sep).join("/"),
-            bytes,
-            digest: digestOf(bytes),
-            folder: Option.some(path.join(root, folder)),
-            opened: [path.join(root, file)],
-            scopes: [scope],
-          },
-        ];
-      },
+              return Stream.fromIterable(found);
+            }),
+          );
+        }),
+      );
     }),
   );
-});
+
+/**
+ * The places of a tree: every QTI document under it plate opens, each from its own package's
+ * folder, as many read at once as the machine has CPUs, in the walk's order.
+ *
+ * @param root The tree's root.
+ * @param source The input it is: a tree or a snapshot.
+ * @param scope Where its admitted documents' digests go.
+ * @returns The places.
+ */
+const treePlaces = (root: string, source: Source, scope: Scope) =>
+  Stream.unwrap(
+    Effect.gen(function* placesUnder() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+
+      return treeFiles(root, ".", ".").pipe(
+        Stream.mapEffect(
+          ({ file, packageFolder }) =>
+            Effect.gen(function* treePlace() {
+              const bytes = yield* fs.readFile(path.join(root, file));
+              const asiRoot = yield* asiRootOf(bytes);
+
+              return Option.isSome(asiRoot) && openedRoots.has(asiRoot.value)
+                ? [
+                    {
+                      at: path.relative(packageFolder, file).split(path.sep).join("/"),
+                      bytes: Effect.succeed(bytes),
+                      digest: digestOf(bytes),
+                      folder: Option.some(path.join(root, packageFolder)),
+                      opened: [path.join(root, file)],
+                      scope,
+                      source,
+                    } satisfies Place,
+                  ]
+                : [];
+            }),
+          { concurrency: ADMIT_CONCURRENCY },
+        ),
+        Stream.flattenIterable,
+      );
+    }),
+  );
 
 /**
  * The package folder of each candidate under a run's directory, by its digest.
@@ -240,9 +314,42 @@ const Packaged = Schema.Struct({
 });
 
 /**
- * Write every candidate's package under a run's directory, the collected documents and each
- * tree's, each digest once, a tree's place first, since it holds the files the document names; and
- * list them in `packages.jsonl`.
+ * One place of a digest as the run keeps it on disk while it packages, one line of
+ * `places/<digest>.jsonl`: where it was opened, and where its digest goes.
+ */
+const PlaceLine = Schema.Struct({
+  opened: Schema.Array(Schema.String),
+  scope: Scope,
+});
+
+/**
+ * A digest's first place as the run keeps it on disk while it packages, one line of
+ * `firsts.jsonl`: the digest, and its document's path in its package.
+ */
+const FirstLine = Schema.Struct({
+  at: Schema.String,
+  digest: Schema.String,
+});
+
+/**
+ * What the packaging stage reports of one place: the input it was found in, and whether it was
+ * its digest's first, the one packaged.
+ */
+interface Kept {
+  readonly first: boolean;
+  readonly source: Source;
+}
+
+/**
+ * Write every document's package under a run's directory, each digest once, from its first place,
+ * the trees' before the collected documents and the snapshots', since a tree holds the files the
+ * document names; and list them in `packages.jsonl`, each with every place it was found at.
+ *
+ * The documents stream through: each is read, its digest's first place written as a package, and
+ * dropped, so the run holds as many documents at once as it reads, whatever their number. What it
+ * keeps across documents it keeps on disk: each digest's places, a file of its own under
+ * `places/`, whose existence marks a digest already packaged, and each digest's first place in the
+ * order found, `firsts.jsonl`, from which `packages.jsonl` is written, a digest at a time.
  */
 const packagesCommand = Command.make(
   "packages",
@@ -260,57 +367,109 @@ const packagesCommand = Command.make(
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const fromTrees = (yield* Effect.forEach(trees, (tree) => treeDocuments(tree, "suite"))).flat();
-    const fromSnapshots = (yield* Effect.forEach(snapshots, (tree) =>
-      treeDocuments(tree, "snapshot"),
-    )).flat();
-    const fromSuites = yield* Option.match(collected, {
-      onNone: () => Effect.succeed<readonly Candidate[]>([]),
-      onSome: collectedIn,
-    });
-    const candidates = Object.values(
-      pipe(
-        [...fromTrees, ...fromSuites, ...fromSnapshots],
-        Arr.groupBy(({ digest }) => digest),
-      ),
-    ).map(([first, ...rest]): Candidate => ({
-      ...first,
-      opened: Arr.dedupe([first, ...rest].flatMap(({ opened }) => opened).toSorted(compareText)),
-      scopes: Arr.dedupe([first, ...rest].flatMap(({ scopes }) => scopes).toSorted(compareText)),
-    }));
+    const places = path.join(directory, "places");
+    const firsts = path.join(directory, "firsts.jsonl");
+    const roster = path.join(directory, "packages.jsonl");
+    const placesOf = (digest: string) => path.join(places, `${digest}.jsonl`);
+    /**
+     * Keep a place on disk, and say whether it is its digest's first, the one packaged.
+     */
+    const kept = Effect.fnUntraced(function* kept(place: Place) {
+      const first = !(yield* fs.exists(placesOf(place.digest)));
 
+      yield* appendLine(
+        placesOf(place.digest),
+        PlaceLine.make({ opened: place.opened, scope: place.scope }),
+      );
+
+      if (first) {
+        yield* appendLine(firsts, FirstLine.make({ at: place.at, digest: place.digest }));
+      }
+
+      return { first, place };
+    });
+    /**
+     * The packages.jsonl line of a digest, from every place kept of it.
+     */
+    const packagedOf = Effect.fnUntraced(function* packagedOf({
+      at,
+      digest,
+    }: typeof FirstLine.Type) {
+      const all = yield* Stream.runCollect(linesIn(placesOf(digest), PlaceLine));
+
+      return Packaged.make({
+        digest,
+        folder: packageFolder(path, directory, digest),
+        name: StoredName.make(`a-${digest}`),
+        opened: Arr.dedupe(all.flatMap(({ opened }) => opened).toSorted(compareText)),
+        path: at,
+        scopes: Arr.dedupe(all.map(({ scope }) => scope).toSorted(compareText)),
+      });
+    });
+    const clear = Effect.andThen(
+      fs.remove(places, { force: true, recursive: true }),
+      fs.remove(firsts, { force: true }),
+    );
+
+    yield* clear;
+    yield* fs.makeDirectory(places, { recursive: true });
     yield* fs.makeDirectory(path.join(directory, "packages"), { recursive: true });
-    yield* Effect.forEach(
-      candidates,
-      (candidate) =>
-        writeAdmissionPackage(packageFolder(path, directory, candidate.digest), candidate),
-      { concurrency: ADMIT_CONCURRENCY, discard: true },
+    yield* fs.writeFileString(roster, "");
+
+    const counts = yield* Stream.concat(
+      Stream.concat(
+        Stream.fromIterable(trees).pipe(
+          Stream.flatMap((tree) => treePlaces(tree, "tree", "suite")),
+        ),
+        Option.match(collected, { onNone: () => Stream.empty, onSome: collectedIn }),
+      ),
+      Stream.fromIterable(snapshots).pipe(
+        Stream.flatMap((tree) => treePlaces(tree, "snapshot", "snapshot")),
+      ),
+    ).pipe(
+      Stream.mapEffect(kept),
+      Stream.mapEffect(
+        ({ first, place }): Effect.Effect<Kept, PlatformError, FileSystem.FileSystem | Path.Path> =>
+          first
+            ? Effect.as(
+                Effect.flatMap(place.bytes, (bytes) =>
+                  writeAdmissionPackage(packageFolder(path, directory, place.digest), {
+                    at: place.at,
+                    bytes,
+                    folder: place.folder,
+                  }),
+                ),
+                { first, source: place.source },
+              )
+            : Effect.succeed({ first, source: place.source }),
+        { concurrency: ADMIT_CONCURRENCY, unordered: true },
+      ),
+      Stream.runFold(
+        () => ({ collected: 0, packaged: 0, snapshot: 0, tree: 0 }),
+        (held, { first, source }: Kept) => ({
+          ...held,
+          packaged: held.packaged + Number(first),
+          [source]: held[source] + 1,
+        }),
+      ),
     );
-    yield* fs.writeFileString(
-      path.join(directory, "packages.jsonl"),
-      candidates
-        .map(({ at, digest, opened, scopes }) =>
-          Packaged.make({
-            digest,
-            folder: packageFolder(path, directory, digest),
-            name: StoredName.make(`a-${digest}`),
-            opened,
-            path: at,
-            scopes,
-          }),
-        )
-        .map((packaged) => `${JSON.stringify(packaged)}\n`)
-        .join(""),
+
+    yield* linesIn(firsts, FirstLine).pipe(
+      Stream.mapEffect(packagedOf),
+      Stream.runForEach((packaged) => appendLine(roster, packaged)),
     );
+    yield* clear;
     yield* Console.log(
-      `${String(candidates.length)} documents packaged under ${directory}/packages: ${String(fromTrees.length)} from the trees, ${String(fromSuites.length)} collected, ${String(fromSnapshots.length)} from the snapshots`,
+      `${String(counts.packaged)} documents packaged under ${directory}/packages: ${String(counts.tree)} from the trees, ${String(counts.collected)} collected, ${String(counts.snapshot)} from the snapshots`,
     );
   }),
 );
 
 /**
  * Import every package of a run's roster into the database under its name, and write the
- * verdicts.
+ * verdicts. The roster streams through, as many packages judged at once as `admitPackage` admits,
+ * each verdict appended to `verdicts.jsonl` as it is decided, in the order decided, and nothing of
+ * a judged package kept but its verdict's count.
  */
 const importCommand = Command.make(
   "import",
@@ -319,19 +478,24 @@ const importCommand = Command.make(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const db = yield* uploaderDb;
-    const packages = yield* linesOf(path.join(directory, "packages.jsonl"), Packaged);
-    const verdicts = yield* Effect.forEach(
-      packages,
-      ({ folder, name }) => admitPackage(db.workload, folder, name),
-      { concurrency: ADMIT_CONCURRENCY },
+    const verdicts = path.join(directory, "verdicts.jsonl");
+
+    yield* fs.writeFileString(verdicts, "");
+
+    const counts = yield* linesIn(path.join(directory, "packages.jsonl"), Packaged).pipe(
+      Stream.mapEffect(({ folder, name }) => admitPackage(db.workload, folder, name), {
+        concurrency: ADMIT_CONCURRENCY,
+        unordered: true,
+      }),
+      Stream.mapEffect((verdict) => Effect.as(appendLine(verdicts, verdict), verdict._tag)),
+      Stream.runFold(
+        () => ({ Admitted: 0, Refused: 0, Unjudged: 0 }),
+        (held, tag) => ({ ...held, [tag]: held[tag] + 1 }),
+      ),
     );
 
-    yield* fs.writeFileString(
-      path.join(directory, "verdicts.jsonl"),
-      verdicts.map((verdict) => `${JSON.stringify(verdict)}\n`).join(""),
-    );
     yield* Console.log(
-      `${String(verdicts.filter(({ _tag }) => _tag === "Admitted").length)} admitted, ${String(verdicts.filter(({ _tag }) => _tag === "Refused").length)} refused, ${String(verdicts.filter(({ _tag }) => _tag === "Unjudged").length)} unjudged`,
+      `${String(counts.Admitted)} admitted, ${String(counts.Refused)} refused, ${String(counts.Unjudged)} unjudged`,
     );
   }),
 ).pipe(Command.provide(localMediaStore.pipe(Layer.provideMerge(ImportLive))));
@@ -408,19 +572,22 @@ const compareText = (left: string, right: string): number =>
   left < right ? -1 : Number(left > right);
 
 /**
- * The key a document's rows are grouped by: its package and its path, joined with a NUL.
- *
- * @param row A row of the document.
- * @param row.package Its package.
- * @param row.path Its path.
- * @returns The key.
+ * One document of an imported package, as `admit-rows.sql` exports it into
+ * `documents.raw.jsonl`, a line a document in its package's and path's order: its place, its
+ * nodes in `start` order, each with its kind by the NodeKind roster's name, and its open attributes
+ * in their elements' order, then by namespace name and local name, each with its class by the
+ * AttributeName roster's name.
  */
-const keyOf = (row: { readonly package: string; readonly path: string }): string =>
-  `${row.package}\0${row.path}`;
+const DocumentRow = Schema.Struct({
+  attributes: Schema.Array(Schema.Tuple([Schema.Number, Schema.String, Schema.String])),
+  nodes: Schema.Array(Schema.Tuple([Schema.Number, Schema.String])),
+  package: Schema.String,
+  path: Schema.String,
+});
 
 /**
- * An exported `OpenAttribute` row whose element is no `Node` row of its document: the rows were not
- * exported from one database, since `OpenAttribute`'s key holds its element's.
+ * An exported open attribute whose element is no node of its document: the rows were not exported
+ * from one database, since `OpenAttribute`'s key holds its element's.
  */
 class UnplacedOpenAttribute extends Schema.TaggedError<UnplacedOpenAttribute>()(
   "UnplacedOpenAttribute",
@@ -436,60 +603,80 @@ class UnplacedOpenAttribute extends Schema.TaggedError<UnplacedOpenAttribute>()(
    * The row, and what to do.
    */
   override get message(): string {
-    return `The open attribute {${this.uri}}${this.local} of ${this.package} ${this.path} stands on the node at ${String(this.start)}, which no exported Node row of that document is. Export nodes.raw.jsonl and open-attributes.raw.jsonl from one database with admit-rows.sql, then run this again.`;
+    return `The open attribute {${this.uri}}${this.local} of ${this.package} ${this.path} stands on the node at ${String(this.start)}, which no exported node of that document is. Export documents.raw.jsonl from one database with admit-rows.sql, then run this again.`;
   }
 }
 
 /**
- * Give each document of an admitted package its open marks, from the rows the database holds of
- * it: each open attribute at its element's ordinal among the document's elements, in order. The
- * rows come as `admit-rows.sql` exports them, each file in its key's order, so the nodes are each
- * document's in `start` order and the attributes are in their elements' order, then by namespace
- * name and local name, and no row is sorted here.
+ * A document's open marks, from the rows the database holds of it: each open attribute at its
+ * element's ordinal among the document's elements, in the order exported.
  *
- * @param nodes The packages' `Node` rows, in key order.
- * @param attributes The packages' `OpenAttribute` rows, in key order.
- * @returns Each document's marks, by `package` and `path` joined with a NUL; an
- *   {@link UnplacedOpenAttribute} for an attribute whose element no `Node` row of its document is,
- *   which the database's keys rule out, so the export it was read from is not the database's.
+ * @param document The document's exported row.
+ * @returns Its marks; an {@link UnplacedOpenAttribute} for an attribute whose element no node of
+ *   the document is, which the database's keys rule out, so the export it was read from is not
+ *   the database's.
  */
-const marksOf = Effect.fn("admit.marks")(function* marksOf(
-  nodes: readonly (typeof NodeRow.Type)[],
-  attributes: readonly (typeof OpenAttributeRow.Type)[],
-): Effect.fn.Return<ReadonlyMap<string, readonly OpenMark[]>, UnplacedOpenAttribute> {
-  const ordinals = new Map<string, Map<number, number>>();
-  for (const row of nodes.filter(({ kind }) => !nonElements.has(kind))) {
-    const held = ordinals.get(keyOf(row)) ?? new Map<number, number>();
-    held.set(row.start, held.size);
-    ordinals.set(keyOf(row), held);
-  }
-
-  const marks = new Map<string, OpenMark[]>();
-  for (const row of attributes) {
-    const element = ordinals.get(keyOf(row))?.get(row.start);
+const marksOf = Effect.fnUntraced(function* marksOf(
+  document: typeof DocumentRow.Type,
+): Effect.fn.Return<readonly OpenMark[], UnplacedOpenAttribute> {
+  const ordinals = new Map(
+    document.nodes
+      .filter(([, kind]) => !nonElements.has(kind))
+      .map(([start], ordinal) => [start, ordinal] as const),
+  );
+  const marks: OpenMark[] = [];
+  for (const [start, uri, local] of document.attributes) {
+    const element = ordinals.get(start);
     if (element === undefined) {
       return yield* new UnplacedOpenAttribute({
-        local: row.local,
-        package: row.package,
-        path: row.path,
-        start: row.start,
-        uri: row.uri,
+        local,
+        package: document.package,
+        path: document.path,
+        start,
+        uri,
       });
     }
 
-    marks.set(keyOf(row), [...(marks.get(keyOf(row)) ?? []), [element, row.uri, row.local]]);
+    marks.push([element, uri, local]);
   }
 
   return marks;
 });
 
 /**
- * Write plate's admitted set from a run's verdicts and the rows `admit-rows.sql` exported: every
- * document of an admitted one-document package, with its open marks; the JSON Lines dumps of its
- * rows (its path, its `Node`, `OpenAttribute`, `Reference` and `Srcset` rows, and the census
- * `ReferenceAttribute` once) beside it in the run's directory and in the cache under the commit;
- * and, for the snapshot's documents, each one's digest and marks in a local file beside the
- * snapshot.
+ * What `write` keeps on disk of one package of the roster, `roster/<name>.json` in the run's
+ * directory: its one document's digest and path, and where its digest goes.
+ */
+const RosterEntry = Schema.Struct({
+  digest: Schema.String,
+  path: Schema.String,
+  scopes: Schema.Array(Scope),
+});
+
+/**
+ * An admitted document of the roster: its digest, its path, its open marks and where its digest
+ * goes.
+ */
+interface AdmittedDocument {
+  readonly at: string;
+  readonly digest: string;
+  readonly marks: readonly OpenMark[];
+  readonly scopes: readonly Scope[];
+}
+
+/**
+ * Write plate's admitted set from the rows `admit-rows.sql` exported of the run's database, where
+ * the packages the database admitted, and only they, are stored: every document of an admitted
+ * one-document package, with its open marks; the JSON Lines dumps of its rows (its path, its
+ * `Node`, `OpenAttribute`, `Reference` and `Srcset` rows, and the census `ReferenceAttribute` once)
+ * beside it in the run's directory and in the cache under the commit; and, for the snapshot's
+ * documents, each one's digest and marks in a local file beside the snapshot.
+ *
+ * Every file streams through, a line at a time, so the run holds one document's rows at once,
+ * whatever their number. The exports come in their packages' order, which is their digests', so
+ * the set is written in its order as it is read. What a document's line needs of the roster, its
+ * path and where its digest goes, is kept on disk, a file a package under `roster/`, read as each
+ * package's rows arrive.
  */
 const writeCommand = Command.make(
   "write",
@@ -501,33 +688,112 @@ const writeCommand = Command.make(
   Effect.fn("admit.writeCommand")(function* writeCommand({ commit, directory, snapshot }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const packages = yield* linesOf(path.join(directory, "packages.jsonl"), Packaged);
-    const verdicts = yield* linesOf(path.join(directory, "verdicts.jsonl"), AdmissionVerdict);
-    const nodes = yield* linesOf(path.join(directory, "nodes.raw.jsonl"), NodeRow);
-    const attributes = yield* linesOf(
-      path.join(directory, "open-attributes.raw.jsonl"),
-      OpenAttributeRow,
+    const roster = path.join(directory, "roster");
+    const entryFile = (name: string) => path.join(roster, `${name}.json`);
+    const decodeEntry = Schema.decodeUnknownEffect(Schema.fromJsonString(RosterEntry));
+    /**
+     * The roster's entry of a package the database stores, none for one the roster does not list.
+     */
+    const entryOf = Effect.fnUntraced(function* entryOf(name: string) {
+      return (yield* fs.exists(entryFile(name)))
+        ? Option.some(yield* decodeEntry(yield* fs.readFileString(entryFile(name))))
+        : Option.none<typeof RosterEntry.Type>();
+    });
+
+    yield* fs.remove(roster, { force: true, recursive: true });
+    yield* fs.makeDirectory(roster, { recursive: true });
+
+    const judged = yield* linesIn(path.join(directory, "packages.jsonl"), Packaged).pipe(
+      Stream.mapEffect(
+        ({ digest, name, path: at, scopes }) =>
+          Effect.as(
+            fs.writeFileString(
+              entryFile(name),
+              JSON.stringify(RosterEntry.make({ digest, path: at, scopes })),
+            ),
+            Number(scopes.includes("suite")),
+          ),
+        { concurrency: ADMIT_CONCURRENCY },
+      ),
+      Stream.runFold(
+        () => 0,
+        (held, suite) => held + suite,
+      ),
     );
-    const references = yield* linesOf(path.join(directory, "references.raw.jsonl"), ReferenceRow);
-    const srcsets = yield* linesOf(path.join(directory, "srcsets.raw.jsonl"), SrcsetRow);
-    const admittedNames = new Set(
-      verdicts.flatMap((verdict) => (verdict._tag === "Admitted" ? [verdict.name] : [])),
+    /**
+     * The admitted documents of the roster whose digests go to a scope, in their digests' order.
+     */
+    const admittedIn = (scope: Scope) =>
+      linesIn(path.join(directory, "documents.raw.jsonl"), DocumentRow).pipe(
+        Stream.mapEffect((document) =>
+          Effect.flatMap(entryOf(document.package), (entry) =>
+            Option.isSome(entry) &&
+            entry.value.path === document.path &&
+            entry.value.scopes.includes(scope)
+              ? Effect.map(marksOf(document), (marks): readonly AdmittedDocument[] => [
+                  {
+                    at: entry.value.path,
+                    digest: entry.value.digest,
+                    marks,
+                    scopes: entry.value.scopes,
+                  },
+                ])
+              : Effect.succeed<readonly AdmittedDocument[]>([]),
+          ),
+        ),
+        Stream.flattenIterable,
+      );
+    /**
+     * Write a stream's lines to a file as they come, each run of lines the stream holds at once in
+     * one write, in place of what it held (`w`) or after it (`a`).
+     */
+    const linesTo = <E, R>(file: string, lines: Stream.Stream<string, E, R>, flag: "a" | "w") =>
+      lines.pipe(
+        Stream.mapArray((held) => [held.map((line) => `${line}\n`).join("")] as const),
+        Stream.encodeText,
+        Stream.run(fs.sink(file, { flag })),
+      );
+    /**
+     * The rows of one exported file that belong to the admitted documents in `plate`'s set, each
+     * with its document's digest, its package's entry read once for each run of its rows.
+     */
+    const admittedRows = <Row extends { readonly package: string }>(
+      file: string,
+      schema: Schema.Codec<Row, unknown>,
+    ) =>
+      linesIn(path.join(directory, file), schema).pipe(
+        Stream.mapAccumArrayEffect(
+          (): readonly [string, Option.Option<string>] => ["", Option.none()],
+          Effect.fnUntraced(function* digested(
+            state: readonly [string, Option.Option<string>],
+            rows: readonly Row[],
+          ) {
+            let [name, digest] = state;
+            const found: (Row & { readonly digest: string })[] = [];
+            for (const row of rows) {
+              if (row.package !== name) {
+                name = row.package;
+                digest = Option.flatMap(yield* entryOf(name), (entry) =>
+                  entry.scopes.includes("suite") ? Option.some(entry.digest) : Option.none(),
+                );
+              }
+
+              if (Option.isSome(digest)) {
+                found.push({ ...row, digest: digest.value });
+              }
+            }
+
+            return [[name, digest], found] as const;
+          }),
+        ),
+      );
+    const admitted = yield* Stream.runFold(
+      admittedIn("suite"),
+      () => 0,
+      (held) => held + 1,
     );
-    const marks = yield* marksOf(nodes, attributes);
-    const documentsOf = (scope: Scope) =>
-      packages
-        .filter((packaged) => packaged.scopes.includes(scope) && admittedNames.has(packaged.name))
-        .map(({ digest, name, path: at }) => ({
-          at,
-          digest,
-          marks: marks.get(keyOf({ package: name, path: at })) ?? [],
-          name,
-        }));
-    const admitted = documentsOf("suite").toSorted((left, right) =>
-      compareText(left.digest, right.digest),
-    );
-    const judged = packages.filter(({ scopes }) => scopes.includes("suite")).length;
-    const moduleText = `/**
+    const target = path.join(import.meta.dirname, "../../plate/src/test/admitted-digests.ts");
+    const head = `/**
  * Each document the database admitted, by the SHA-256 of its bytes in lowercase hex, with its open
  * marks: each attribute only a wildcard admits, as the database holds it (\`OpenAttribute\`), at
  * the 0-based pre-order index of its element among the document's elements, the root 0, with its
@@ -537,7 +803,7 @@ const writeCommand = Command.make(
  * these.
  *
  * Written by the admission run (\`packages/qti-pie/packages/pantry/scripts/admit.ts\`) at edullm
- * ${commit}: ${String(judged)} documents judged, ${String(admitted.length)} admitted, by the schema's laws at
+ * ${commit}: ${String(judged)} documents judged, ${String(admitted)} admitted, by the schema's laws at
  * that commit. Do not edit it: run the admission again when a document a suite opens changes, and
  * when a law lands that moves a verdict (follow-up 5's template needs, the normative half of G1,
  * refuse 1EdTech's slider-1, which this set admits).
@@ -551,57 +817,62 @@ const writeCommand = Command.make(
 export const admittedDocuments: ReadonlyMap<
   string,
   readonly (readonly [element: number, namespace: string, local: string])[]
-> = new Map([
-${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(held)}],`).join("\n")}
-]);
-`;
-    const target = path.join(import.meta.dirname, "../../plate/src/test/admitted-digests.ts");
-    const digestByName = new Map<string, string>(
-      admitted.map(({ digest, name }) => [name, digest]),
+> = new Map([`;
+    const home = yield* Config.String("HOME").pipe(Config.withDefault(homedir()));
+    const cache = path.join(home, ".cache/qti-pie/admitted", commit);
+
+    yield* fs.writeFileString(target, `${head}\n`);
+    yield* linesTo(
+      target,
+      Stream.map(
+        admittedIn("suite"),
+        ({ digest, marks }) => `  ["${digest}", ${JSON.stringify(marks)}],`,
+      ),
+      "a",
     );
-    /**
-     * The rows of the admitted documents in `plate`'s set, each with its document's digest, read
-     * from the roster by its package's name.
-     */
-    const admittedRows = <Row extends { readonly package: string }>(rows: readonly Row[]) =>
-      rows.flatMap((row) =>
-        Option.match(Option.fromUndefinedOr(digestByName.get(row.package)), {
-          onNone: () => [],
-          onSome: (digest) => [{ ...row, digest }],
-        }),
-      );
+    yield* fs.writeFileString(target, "]);\n", { flag: "a" });
+    yield* fs.makeDirectory(cache, { recursive: true });
+
     const dumps = [
       {
         file: "documents.jsonl",
-        lines: admitted.map(({ at, digest }) => JSON.stringify({ digest, path: at })),
+        lines: Stream.map(admittedIn("suite"), ({ at, digest }) =>
+          JSON.stringify({ digest, path: at }),
+        ),
       },
       {
         file: "nodes.jsonl",
-        lines: admittedRows(nodes).map(({ digest, kind, path: at, start }) =>
-          JSON.stringify({ digest, kind, path: at, start }),
+        lines: Stream.map(
+          admittedRows("nodes.raw.jsonl", NodeRow),
+          ({ digest, kind, path: at, start }) => JSON.stringify({ digest, kind, path: at, start }),
         ),
       },
       {
         file: "references.jsonl",
-        lines: admittedRows(references).map(({ digest, kind, name, path: at, scope, start }) =>
-          JSON.stringify({ digest, kind, name, path: at, scope, start }),
+        lines: Stream.map(
+          admittedRows("references.raw.jsonl", ReferenceRow),
+          ({ digest, kind, name, path: at, scope, start }) =>
+            JSON.stringify({ digest, kind, name, path: at, scope, start }),
         ),
       },
       {
         file: "srcsets.jsonl",
-        lines: admittedRows(srcsets).map(({ digest, kind, path: at, start }) =>
-          JSON.stringify({ digest, kind, path: at, start }),
+        lines: Stream.map(
+          admittedRows("srcsets.raw.jsonl", SrcsetRow),
+          ({ digest, kind, path: at, start }) => JSON.stringify({ digest, kind, path: at, start }),
         ),
       },
       {
         file: "reference-attributes.jsonl",
-        lines: grammar.references.referenceAttribute.rows.map(({ form, kind, name }) =>
-          JSON.stringify({ form, kind, name }),
+        lines: Stream.fromIterable(
+          grammar.references.referenceAttribute.rows.map(({ form, kind, name }) =>
+            JSON.stringify({ form, kind, name }),
+          ),
         ),
       },
       {
         file: "open-attributes.jsonl",
-        lines: admittedRows(attributes).map((row) =>
+        lines: Stream.map(admittedRows("open-attributes.raw.jsonl", OpenAttributeRow), (row) =>
           JSON.stringify({
             class: row.class,
             digest: row.digest,
@@ -613,31 +884,30 @@ ${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(he
         ),
       },
     ];
-    const home = yield* Config.String("HOME").pipe(Config.withDefault(homedir()));
-    const cache = path.join(home, ".cache/qti-pie/admitted", commit);
 
-    yield* fs.writeFileString(target, moduleText);
-    yield* fs.makeDirectory(cache, { recursive: true });
     yield* Effect.forEach(
-      dumps.flatMap(({ file, lines }) => [
-        { at: path.join(directory, file), text: lines.map((line) => `${line}\n`).join("") },
-        { at: path.join(cache, file), text: lines.map((line) => `${line}\n`).join("") },
-      ]),
-      ({ at, text }) => fs.writeFileString(at, text),
+      dumps,
+      ({ file, lines }) =>
+        Effect.andThen(
+          linesTo(path.join(directory, file), lines, "w"),
+          fs.copyFile(path.join(directory, file), path.join(cache, file)),
+        ),
       { discard: true },
     );
     yield* Option.match(snapshot, {
       onNone: () => Effect.void,
       onSome: (file) =>
-        fs.writeFileString(
+        linesTo(
           file,
-          documentsOf("snapshot")
-            .map(({ digest, marks: held }) => `${JSON.stringify({ digest, marks: held })}\n`)
-            .join(""),
+          Stream.map(admittedIn("snapshot"), ({ digest, marks }) =>
+            JSON.stringify({ digest, marks }),
+          ),
+          "w",
         ),
     });
+    yield* fs.remove(roster, { recursive: true });
     yield* Console.log(
-      `${String(admitted.length)} admitted documents written to ${target}, their rows to ${cache}`,
+      `${String(admitted)} admitted documents written to ${target}, their rows to ${cache}`,
     );
   }),
 );

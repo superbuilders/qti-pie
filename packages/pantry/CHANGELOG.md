@@ -8,6 +8,12 @@
   a package past that runs alone, as a write judged alone does. Both are taken through one turnstile, so no admission
   overtakes another. It admitted one package for each CPU at once, so a process held that many of the largest
   packages and ran out of a 4 GiB heap on a roster of forms.
+- `scripts/admit.ts` streams each step, its command line unchanged: `packages` reads, packages and drops each
+  document, keeping each digest's places in the run's directory (`places/`, `firsts.jsonl`, removed when it ends);
+  `import` appends each verdict to `verdicts.jsonl` as it is decided, in that order; `write` reads a document's rows at
+  a time and keeps the roster on disk (`roster/`, removed when it ends). `write` takes the admitted documents from the
+  stored packages (`documents.raw.jsonl`, which `scripts/admit-rows.sql` now exports with each document's nodes and open
+  attributes, every file in code point order) and no longer reads `verdicts.jsonl`.
 
 ## Unreleased: a WebM file's type is the kind its references fix, never its extension
 
