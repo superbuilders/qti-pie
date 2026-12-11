@@ -280,6 +280,25 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
         ({ facts: {}, params: { identifier: test?.identifier ?? "" } }) as const;
       const [answer] = [...(yield* db.workload.testItemsOf.once(inputOf(larger)))];
       assert.strictEqual(answer?.refs.length, moreRefs, "each live item ref, with its item");
+      const [reply] = [
+        ...(yield* db.workload.replyOf.once({
+          facts: {},
+          params: { identifier: larger?.identifier ?? "", kind: "test" },
+        })),
+      ];
+      for (const field of [
+        "body",
+        "bodySlotCount",
+        "createdAt",
+        "number",
+        "revision",
+        "seq",
+        "updatedAt",
+        "xml",
+        "xmlSlotCount",
+      ] as const) {
+        assert.deepStrictEqual(answer?.[field], reply?.[field], `testItemsOf's test, ${field}`);
+      }
 
       return [
         yield* db.workload.testItemsOf.measure(inputOf(smaller)),

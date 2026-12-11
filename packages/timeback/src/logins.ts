@@ -1465,8 +1465,13 @@ export const standingsOf = g.answered(
 
 /**
  * `/questions`' read in one statement, as TimeBack's `questions.ts` answers: the test's latest
- * change where the test is live (a withdrawn or missing test is no row, a 404), its revision and
- * document, and nested, each item ref of that document in document order whose item is live, with
+ * change where the test is live (a withdrawn or missing test is no row, a 404) with every fact it
+ * states, as {@link replyOf}'s row states them; its version's document, its XML (`Content`) and its
+ * body, with their media and reference slots joined to their fills as its items' are, and its
+ * owner, metadata and tools; so the test and its items are one snapshot and `/questions` reads no
+ * `replyOf` beside it, which a write landing between the two calls would answer with another
+ * revision (QTI-service, 2026-12-11). The test's JSON content is not read: `/questions` serves none
+ * of it. And nested, each item ref of that document in document order whose item is live, with
  * that item as its GET gives it: its current change's fields, its version's texts and body with
  * their slots, and its metadata; a ref whose item is missing or withdrawn is left out. Each ref
  * reads its item's `CurrentChange` once, by its key, in the one rule that finds the ref and its
@@ -1483,14 +1488,100 @@ export const testItemsOf = g.answered(
     .query(Timeback)
     .rule((r) => {
       const identifier = g.param("identifier", DocumentIdentifier);
-      const { revision, version } = g.v(CurrentChange, "testLatest");
-      const { package: pkg, path } = g.v(VersionDocument, "testDocument");
+      const {
+        createdAt,
+        hasMetadata,
+        hasOwner,
+        hasTools,
+        metadataSeq,
+        ownerSeq,
+        revision,
+        seq,
+        toolsSeq,
+        updatedAt,
+        version,
+      } = g.v(CurrentChange, "testLatest");
+      const {
+        bodyDigest,
+        digest,
+        extractor,
+        name,
+        package: pkg,
+        path,
+      } = g.v(VersionDocument, "testDocument");
+      const { text: xml } = g.v(Content, "testText");
+      const { slots: jsonSlotCount, xmlSlots: xmlSlotCount } = g.v(ContentJson, "testJson");
+      const { body, slots: bodySlotCount } = g.v(BodyContent, "testBodyText");
 
       return r
-        .match(CurrentChange, { identifier, kind: "test", revision, standing: "live", version })
-        .match(VersionDocument, { identifier, kind: "test", number: version, package: pkg, path })
-        .find({ package: pkg, path, revision, version });
+        .match(CurrentChange, {
+          createdAt,
+          hasMetadata,
+          hasOwner,
+          hasTools,
+          identifier,
+          kind: "test",
+          metadataSeq,
+          ownerSeq,
+          revision,
+          seq,
+          standing: "live",
+          toolsSeq,
+          updatedAt,
+          version,
+        })
+        .match(VersionDocument, {
+          bodyDigest,
+          digest,
+          extractor,
+          identifier,
+          kind: "test",
+          name,
+          number: version,
+          package: pkg,
+          path,
+        })
+        .match(Content, { digest, text: xml })
+        .match(ContentJson, {
+          extractor,
+          slots: jsonSlotCount,
+          xml: digest,
+          xmlSlots: xmlSlotCount,
+        })
+        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+        .find({
+          body,
+          bodyDigest,
+          bodySlotCount,
+          createdAt,
+          digest,
+          extractor,
+          hasMetadata,
+          hasOwner,
+          hasTools,
+          identifier,
+          jsonSlotCount,
+          kind: DocumentRoot.handle("test"),
+          metadataSeq,
+          name,
+          number: version,
+          ownerSeq,
+          package: pkg,
+          path,
+          revision,
+          seq,
+          toolsSeq,
+          updatedAt,
+          xml,
+          xmlSlotCount,
+        });
     })
+    .attach("xmlSlots", (test) => joinedXmlSlotsOf(test), "array")
+    .attach("xmlRefSlots", (test) => joinedXmlRefSlotsOf(test), "array")
+    .attach("bodySlots", (test) => joinedBodySlotsOf(test), "array")
+    .attach("owner", (test) => ownerOf(test), "array")
+    .attach("metadata", (test) => metadataOf(test), "array")
+    .attach("tools", (test) => toolsOf(test), "array")
     .attach(
       "refs",
       (test) =>
