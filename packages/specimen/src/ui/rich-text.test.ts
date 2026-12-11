@@ -528,6 +528,7 @@ const plainIsland = createElement(ExtendedText, {
   response,
   root: { className: undefined },
   size: { cols: undefined, rows: undefined },
+  typedNumber: undefined,
 });
 
 /**
