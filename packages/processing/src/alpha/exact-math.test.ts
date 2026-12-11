@@ -2,10 +2,10 @@
  * An answer's exact reading is held to its key's budget (`budgetOf`): the term operations it may
  * do, `(t + n)²` for a key of `t` terms and an answer of `n` code points, charged before they are
  * done, and the bits a power of a constant may make, counted before it is computed. The answers
- * that took the reading 9 to 25 seconds and more (a radical to a power of a billion, a constant to
- * a power with a half or a variable beside a billion, a product of twenty binomials) are refused
- * within the budget; and a product of linear factors is still credited against its expansion,
- * which the test computes itself (a second implementation: the coefficients by convolution over
+ * whose exact reading took 9 to 25 seconds and more (a radical to a power of a billion, a constant
+ * to a power with a half or a variable beside a billion, a product of twenty binomials) are refused
+ * within the budget; and a product of linear factors is still credited against its expansion, which
+ * the test computes itself (a second implementation: the coefficients by convolution over
  * integers), so the budget refuses no answer that only writes its key's polynomial out of order.
  */
 import { drawn, explore } from "@bjornpagen/testing/explore";

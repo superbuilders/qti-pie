@@ -10,8 +10,9 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { configurationMediaTypes } from "#pantry/qti/configuration-media-policy.ts";
 import { kindedMediaTypes } from "#pantry/qti/kinded-media-policy.ts";
-import { configurationMediaTypes, extensionMediaTypes } from "#pantry/qti/media-policy.ts";
+import { extensionMediaTypes } from "#pantry/qti/media-policy.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
@@ -190,11 +191,11 @@ export const SessionSetting = g.closed.unordered("SessionSetting", [
 
 /**
  * The type a media entry is served as: every type of the player's media policy
- * (`#pantry/qti/media-policy.ts` and `#pantry/qti/kinded-media-policy.ts`), which admission holds
- * each media entry to before it is stored; or `withheld`, an entry no document references that the
- * policy serves as no type (a stylesheet, a schema, an HTML page), stored so an export round-trips
- * and served to no one. A referenced entry the policy does not serve is refused at admission
- * (`media-policy-type`).
+ * (`#pantry/qti/media-policy.ts`, `#pantry/qti/kinded-media-policy.ts` and
+ * `#pantry/qti/configuration-media-policy.ts`), which admission holds each media entry to before it
+ * is stored; or `withheld`, an entry no document references that the policy serves as no type (a
+ * stylesheet, a schema, an HTML page), stored so an export round-trips and served to no one. A
+ * referenced entry the policy does not serve is refused at admission (`media-policy-type`).
  */
 export const MediaType = g.closed.unordered("MediaType", [
   "application/json",

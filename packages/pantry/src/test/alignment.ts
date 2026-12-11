@@ -921,6 +921,11 @@ const readingEntries = {
       "pantry's `SessionControl` and `MaxAttempts` (`src/qti/overlay-queries/tests.ts`) store each written setting by its scope; the ledger resolves the nearest scope's (`#ledger/member-controls.ts`)",
     status: "G",
   },
+  "key-short-under-repair": {
+    owner:
+      "`@qti-pie/processing`'s compile refuses under `undeclared-scoring` an item whose processing a repair of its shape wrote and whose own key earns less than full credit (`keyGradedUnderRepair`, `src/compile/score-laws.ts`), held over TimeBack's items (`src/alpha/timeback-score-laws.test.ts`); pantry stores the processing as written",
+    status: "G",
+  },
   "key-text-length": {
     owner:
       "the key text types of `src/qti/limits.ts`, each a `str.bytes` bound of what one B-tree entry leaves the text in the widest key it stands in (a path's `entryPathBytes`, a QTI identifier's `identifierBytes` and the rest, each derived beside its type), the oracle's Key text bound (rule `key-text-bound`, measured in UTF-8 bytes) over the schema's key copies and the texts the host writes where they stand (`src/test/key-copies.ts`, `src/test/oracle.ts` `keyTexts`), held to the import's rows by `src/test/keys.oracle.test.ts`. The import writes every text whatever its length, so the database refuses an over-long one under `key-text-bound`, the oracle's rule",
@@ -1263,6 +1268,11 @@ const readingEntries = {
     owner: "plate checks responses; pantry stores `pattern-mask` as written",
     status: "G",
   },
+  "pattern-mask-key": {
+    owner:
+      "`@qti-pie/processing`'s key gate judges no key by its box's `pattern-mask` (`enterableKey`, `src/compile/key.ts`), held in `src/compile/key.test.ts` and over TimeBack's items (`src/alpha/timeback-key-fates.test.ts`); pantry stores the mask and the key as written",
+    status: "G",
+  },
   "pattern-mask-numeric": {
     owner: "plate checks responses; pantry stores `pattern-mask` as written",
     status: "G",
@@ -1482,6 +1492,11 @@ const readingEntries = {
       "the Schematron the ASI XSDs embed, each rule to its law (docs/research/unowned-readings.md §9), its extension-attribute lists to reading `extension-attribute-lists`'s AL1 rows, and `RULE_SET_ARIA_ROLES_1` to AL1 (`headingRole`, `h1`'s `role` heading, tab or presentation; `readingRefusals`, no `role` on `source`, `src/grammar/attributes.ts`); mastery-range, string-identifier-distinct and reading `outcome-only-expressions` in W5",
     status: "P",
   },
+  "score-above-maximum": {
+    owner:
+      "`@qti-pie/processing`'s compile bounds SCORE over every path of the response processing in exact arithmetic and refuses under `undeclared-scoring` an item whose SCORE can pass its `normal-maximum` (`scoreWithinMaximum`, `src/compile/score-laws.ts`), held in `src/compile/scoring-law.test.ts` and over TimeBack's items (`src/alpha/timeback-score-laws.test.ts`); pantry stores the processing as written",
+    status: "G",
+  },
   "score-read-mappings": {
     owner:
       "`@qti-pie/processing`'s scoring law (`src/compile/score-reads.ts`), which bounds only the mappings SCORE reads; plate and pantry score nothing by it",
@@ -1514,6 +1529,11 @@ const readingEntries = {
   "selection-without-replacement": {
     owner:
       '"Selection bound": `SelectionWithoutReplacement` into `BoundedSelection`, each part counted once (`src/qti/overlay-queries/tests.ts`); the oracle\'s `selectionLawsOf` (`src/test/oracle-laws/tests.ts`)',
+    status: "G",
+  },
+  "service-posting": {
+    owner:
+      "`@qti-pie/processing`'s Alpha service grades a TimeBack answer with the item kind, an unoffered identifier beside an offered one dropped by the binding (`timeBackResponses`), and replies one admission refuses 0 and incorrect out of the item's full marks (`timeBackSummary`, `src/alpha/service.ts`), held by `src/alpha/timeback-posting.test.ts`; pantry stores no response",
     status: "G",
   },
   "shared-vocabulary-data-attributes": {

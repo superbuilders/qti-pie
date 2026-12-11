@@ -65,6 +65,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { closuresAt, repoPathOf } from "@bjornpagen/testing/closure";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result, Schema } from "effect";
+import { configurationMediaTypes } from "@qti-pie/pantry/qti/configuration-media-policy.ts";
 import { kindedMediaTypes } from "@qti-pie/pantry/qti/kinded-media-policy.ts";
 import { extensionMediaTypes } from "@qti-pie/pantry/qti/media-policy.ts";
 import type { Closure, ClosureUnread } from "#tools/module-graph.ts";
@@ -997,10 +998,11 @@ describe("MathLive's browser build, as a host's server builds and its page load 
 });
 
 /**
- * Pantry's two media policy leaves, each by the file its specifier names as an application
+ * Pantry's three media policy leaves, each by the file its specifier names as an application
  * resolves it, through pantry's exports map, so a remap of the specifier to another module is the
- * module read, with the record it exports: the extensions that fix their files' type, and the
- * types of the extensions whose type the reference decides.
+ * module read, with the record it exports: the extensions that fix their files' type, the types of
+ * the extensions whose type the reference decides, and the types of a Portable Custom
+ * Interaction's configuration files.
  */
 const mediaPolicyLeaves = [
   {
@@ -1012,6 +1014,11 @@ const mediaPolicyLeaves = [
     file: fileURLToPath(import.meta.resolve("@qti-pie/pantry/qti/kinded-media-policy.ts")),
     name: "kindedMediaTypes",
     record: kindedMediaTypes,
+  },
+  {
+    file: fileURLToPath(import.meta.resolve("@qti-pie/pantry/qti/configuration-media-policy.ts")),
+    name: "configurationMediaTypes",
+    record: configurationMediaTypes,
   },
 ] as const;
 
@@ -1036,6 +1043,10 @@ describe("pantry's media policy", () => {
 
   it("is a leaf for the extensions whose type the reference decides: @qti-pie/pantry/qti/kinded-media-policy.ts resolves to one exported const object of string keys and string literal values, as const, and nothing else", () => {
     holdsLeaf(mediaPolicyLeaves[1]);
+  });
+
+  it("is a leaf for a Portable Custom Interaction's configuration files: @qti-pie/pantry/qti/configuration-media-policy.ts resolves to one exported const object of string keys and string literal values, as const, and nothing else", () => {
+    holdsLeaf(mediaPolicyLeaves[2]);
   });
 
   it("has one home: no other module of pantry's src/ writes a row of either record", () => {

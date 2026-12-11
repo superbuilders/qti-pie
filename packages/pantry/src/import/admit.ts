@@ -73,8 +73,9 @@ import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaUnstored } from "#pantry/package/media.ts";
 import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 import { judgeOriginOf, readerOriginOf } from "#pantry/package/refusal-origin.ts";
+import { configurationMediaTypes } from "#pantry/qti/configuration-media-policy.ts";
 import { kindedMediaTypes } from "#pantry/qti/kinded-media-policy.ts";
-import { configurationMediaTypes, extensionMediaTypes } from "#pantry/qti/media-policy.ts";
+import { extensionMediaTypes } from "#pantry/qti/media-policy.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
@@ -1171,7 +1172,7 @@ const implicitConfigurationsOf = (document: AdmittedDocument): readonly string[]
 
 /**
  * The types the policy serves a PCI's configuration as, by extension
- * (`configurationMediaTypes` of `#pantry/qti/media-policy.ts`).
+ * (`configurationMediaTypes` of `#pantry/qti/configuration-media-policy.ts`).
  */
 const configurationTypes: ReadonlyMap<string, MediaType> = new Map(
   Object.entries(configurationMediaTypes),
