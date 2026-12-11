@@ -2330,7 +2330,7 @@ describe("CAT 1.0's candidate sessions", () => {
           }).pipe(bounded),
       );
       it.effect(
-        "holds each engine call's read of its registration's end under the end row's own lock, which the registration's write borrows too, and no unit's",
+        "holds each engine call's read of its registration's end under its registration's bulk unit, which the registration's write borrows too",
         () =>
           Effect.gen(function* borrowedEnd() {
             const snapshot = yield* snapshotIn(`${resultMigrations}/qti/snapshot.json`);
@@ -2346,7 +2346,7 @@ describe("CAT 1.0's candidate sessions", () => {
                     ({ call }) =>
                       call.kind === "change" &&
                       call.locks.some(
-                        (lock) => lock.kind === "rows" && lock.relation === "CatSectionEnd",
+                        (lock) => lock.kind === "unit" && lock.unit === "CatRegistration",
                       ),
                   ),
                 )
@@ -2355,7 +2355,7 @@ describe("CAT 1.0's candidate sessions", () => {
             assertThat(
               borrowers,
               setOf(["catAnswerGraded", "catEndPartGraded", "catOpen", "catRecord", "catStart"]),
-              "the served writes that borrow CatSectionEnd's derived unit at its primary key: the four that call an engine for a session, each reading its registration's end absent, and the registration's write, which writes the end",
+              "the served writes that borrow the bulk unit CatRegistration: the four that call an engine for a session, each reading its registration's end absent, and the registration's write, which writes the end",
             );
           }),
       );

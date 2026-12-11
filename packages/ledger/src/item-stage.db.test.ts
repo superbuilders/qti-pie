@@ -15,8 +15,9 @@
  * is refused ("Graded on its predecessor") and answered as stale (`#ledger/grading/shell.ts` Stale)
  * after its one read, never graded again (Bjorn's rule of 2026-11-21: only den and a queue's
  * redelivery retry), so a mutant driver that grades it again reads twice and is killed; and a write
- * that stores the attempt with no grade is refused ("Graded with its attempt"), so a mutant that
- * skips the grade is killed.
+ * that stores the attempt with no grade is refused by a law that requires its grade ("Graded with
+ * its attempt", or "Graded on a read", the read its grade names, which grizzle may report first),
+ * so a mutant that skips the grade is killed.
  *
  * @module
  */
@@ -405,8 +406,11 @@ describe("an item stage's answer, graded", () => {
                 Result.isFailure(mutant) &&
                   mutant.failure._tag === "refused" &&
                   "refused" in mutant.failure &&
-                  refusedBy(mutant.failure.refused, ["Graded with its attempt"]),
-                "the mutant that writes the attempt with no grade is refused by its law, and killed",
+                  refusedBy(mutant.failure.refused, [
+                    "Graded with its attempt",
+                    "Graded on a read",
+                  ]),
+                "the mutant that writes the attempt with no grade is refused by a law that requires its grade, and killed",
               );
             }).pipe(bounded);
           }).pipe(Effect.orDie),
