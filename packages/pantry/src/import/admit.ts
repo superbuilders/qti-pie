@@ -1315,10 +1315,13 @@ const rubricNodeOf = (
  *   entry `module` lists it, a `qti-interaction-module` of its own modules child whose `id` is that
  *   name (`pci-entry-module`); one that names none, as the XSD's optional `module` allows, loads
  *   every module it lists, as plate's frame does with no entry
- *   (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists is located by an absolute
- *   `https` URI, admitted as written ({@link httpsModuleLocation}), or in the package, its
- *   `primary-path` or `fallback-path` resolved from the package's root with `.js` appended unless
- *   it ends so, whose file the media policy serves (`pci-module-location`); and each configuration
+ *   (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists that writes a location is
+ *   located by an absolute `https` URI, admitted as written ({@link httpsModuleLocation}), or in
+ *   the package, its `primary-path` or `fallback-path` resolved from the package's root with `.js`
+ *   appended unless it ends so, whose file the media policy serves (`pci-module-location`), and one
+ *   that writes none, as the XSD's optional paths allow, is resolved by its id through its
+ *   configuration's paths or its base's `module_resolution.json` (the implementation guide,
+ *   §3.7.12.2); and each configuration
  *   its modules child writes names such a file (`pci-configuration-location`).
  * - `rubric-text-block`: a `qti-rubric-block` whose `use` is a rubric text's (`ext:criteria`,
  *   `ext:grading-prompt`) that shows more than its text or stands elsewhere than directly in an
@@ -1406,6 +1409,7 @@ const strictSubset = (
           Option.toArray(attributeValueOf(listedModule, name)),
         );
         if (
+          locations.length > 0 &&
           !locations.some((value) => isHttpsModuleLocation(value) || located("module", value))
         ) {
           refusals.push(

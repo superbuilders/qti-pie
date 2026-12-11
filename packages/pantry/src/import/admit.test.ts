@@ -1133,6 +1133,32 @@ describe("import/admit.ts, the strict subset", () => {
         ["pci-module-location", "media-external"],
         "an http module location is held as before",
       );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted(
+            files(
+              '<qti-interaction-modules primary-configuration="modules/config.json"><qti-interaction-module id="m"/></qti-interaction-modules>',
+              "m",
+              { "modules/config.json": '{"paths":{"m":"https://pci.example.org/modules/m"}}' },
+            ),
+          ),
+        ),
+        [],
+        "a module that writes no location is resolved by its id through its configuration's paths (QTI 3.0.1 IG §3.7.12.2), admitted as written",
+      );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted(
+            files(
+              '<qti-interaction-modules primary-configuration="modules/config.json"><qti-interaction-module id="m"/></qti-interaction-modules>',
+              "m",
+              {},
+            ),
+          ),
+        ),
+        ["file-exists", "pci-configuration-location"],
+        "a configuration it writes still names a file of the package",
+      );
       const configured = (configuration: string, held: Readonly<Record<string, string>>) =>
         admitted(
           files(
