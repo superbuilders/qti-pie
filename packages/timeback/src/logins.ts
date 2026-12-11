@@ -699,6 +699,7 @@ const replyOfKey = <PI, PK, O>(key: {
         package: pkg,
         path,
         source,
+        title,
       } = g.v(VersionDocument, "replyDocument");
       const { text: xml } = g.v(Content, "replyText");
       const {
@@ -736,6 +737,7 @@ const replyOfKey = <PI, PK, O>(key: {
           package: pkg,
           path,
           source,
+          title,
         })
         .where(g.Logic.eq(standing, "live"))
         .match(Content, { digest, text: xml })
@@ -771,6 +773,7 @@ const replyOfKey = <PI, PK, O>(key: {
           seq,
           source,
           standing,
+          title,
           toolsSeq,
           updatedAt,
           xml,
@@ -1759,6 +1762,7 @@ export const testItemsOf = g.answered(
         name,
         package: pkg,
         path,
+        title,
       } = g.v(VersionDocument, "testDocument");
       const { text: xml } = g.v(Content, "testText");
       const { slots: jsonSlotCount, xmlSlots: xmlSlotCount } = g.v(ContentJson, "testJson");
@@ -1791,6 +1795,7 @@ export const testItemsOf = g.answered(
           number: version,
           package: pkg,
           path,
+          title,
         })
         .match(Content, { digest, text: xml })
         .match(ContentJson, {
@@ -1821,6 +1826,7 @@ export const testItemsOf = g.answered(
           path,
           revision,
           seq,
+          title,
           toolsSeq,
           updatedAt,
           xml,
@@ -1863,6 +1869,7 @@ export const testItemsOf = g.answered(
               extractor,
               package: pkg,
               path,
+              title,
             } = g.v(VersionDocument, "itemDocument");
             const { text: xml } = g.v(Content, "itemText");
             const {
@@ -1905,6 +1912,7 @@ export const testItemsOf = g.answered(
                 number: version,
                 package: pkg,
                 path,
+                title,
               })
               .match(Content, { digest, text: xml })
               .match(ContentJson, {
@@ -1938,6 +1946,7 @@ export const testItemsOf = g.answered(
                 revision,
                 section,
                 start,
+                title,
                 toolsSeq,
                 updatedAt,
                 xml,

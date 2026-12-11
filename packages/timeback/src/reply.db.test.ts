@@ -407,6 +407,7 @@ const createdItem = (name: string, pkg: string) => {
             seq: 0n,
             source: xmlDigest,
             sourceIdentifier: version.identifier,
+            title: new TextEncoder().encode(name),
           },
         ],
         VersionListing: [{ ...version, titleFolded: folded(name), titleOrder: titleOrderOf(name) }],

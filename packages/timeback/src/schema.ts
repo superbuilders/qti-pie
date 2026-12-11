@@ -47,18 +47,24 @@
  *   Timeback does), and the change that added it, numbered above its predecessor's version and at
  *   most its own ("Version of a change"), so no version is added without its change, nor later.
  * - **{@link VersionDocument}** `(kind, identifier, number) → name, package, path, digest, extractor,
- *   bodyDigest, source`: the kept arm, the pantry document a kept version is: its root is the key's
- *   kind, its identifier the key's name, and its text's digest and extractor are carried, held
- *   equal to the document's, so a GET goes from the version straight to `Content` (Neon round 2
- *   A-10); the body it serves ({@link BodyContent}, by digest); and `source`, the digest of the
- *   source it was written from, as its writer sent it, raw, which a write compares with its own
- *   source's to tell whether its content changed, whatever the converter now makes of it (a revert
- *   copies its target's); and `sourceIdentifier`, the identifier its source's root carried as
- *   written, which the old service seeded grading (shuffles) and posted `itemIdentifier` from, and
- *   which may differ from the key and from the NCName the stored document carries (QTI-service's
- *   G3: one of TimeBack's 3,474,331 items differs from its key; every one is a DocumentIdentifier).
- *   The body, the source and its root's identifier are fields of the version, not relations beside
- *   it: each kept version has exactly one of each (Neon, timeback-indexes #4).
+ *   bodyDigest, source, sourceIdentifier, title`: the kept arm, the pantry document a kept version
+ *   is: its root is the key's kind, its identifier the key's name, and its text's digest and
+ *   extractor are carried, held equal to the document's, so a GET goes from the version straight to
+ *   `Content` (Neon round 2 A-10); the body it serves ({@link BodyContent}, by digest); and
+ *   `source`, the digest of the source it was written from, as its writer sent it, raw, which a
+ *   write compares with its own source's to tell whether its content changed, whatever the
+ *   converter now makes of it (a revert copies its target's); and `sourceIdentifier`, the
+ *   identifier its source's root carried as written, which the old service seeded grading
+ *   (shuffles) and posted `itemIdentifier` from, and which may differ from the key and from the
+ *   NCName the stored document carries (QTI-service's G3: one of TimeBack's 3,474,331 items differs
+ *   from its key; every one is a DocumentIdentifier). And `title`, the version's column title as
+ *   its writer stated it (TimeBack's `title` column), its UTF-8 bytes, which `/questions`'
+ *   `fields=title` serves and a list sorts by (its fold, `VersionListing`), apart from any `title`
+ *   member the body holds, which a GET serves in its place as the old service did (QTI-service's
+ *   ask 4a: a body title of 0.25 beside a text column); bytes, since 236 of TimeBack's item titles
+ *   are not NFC. The body, the source, its root's identifier and the title are fields of the
+ *   version, not relations beside it: each kept version has exactly one of each (Neon,
+ *   timeback-indexes #4).
  * - **{@link DocumentOwner}**, **{@link DocumentMetadata}** (its value as RFC 8785 text) and
  *   **{@link TestTools}** (a test's `toolsEnabled`, its tools {@link TestTool}), each `(kind,
  *   identifier, seq)`: closed, a row exactly where that change says it set the fact present ("Fact
@@ -505,6 +511,7 @@ export const VersionDocument = named(
       seq: g.natural,
       source: g.sha256,
       sourceIdentifier: DocumentIdentifier,
+      title: g.bytea,
     },
     ["identifier", "kind", "number"],
   ),

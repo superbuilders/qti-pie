@@ -440,6 +440,7 @@ export interface Published {
       readonly seq: bigint;
       readonly source: g.Sha256;
       readonly sourceIdentifier: string;
+      readonly title: Uint8Array<ArrayBuffer>;
     }[];
     readonly VersionListing: readonly {
       readonly identifier: string;
@@ -635,6 +636,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             seq: 0n,
             source: digest,
             sourceIdentifier: identifier,
+            title: new TextEncoder().encode(identifier),
           },
         ],
         VersionListing: [
@@ -776,6 +778,7 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
         package: pkg,
         source: digest,
         sourceIdentifier: identifier,
+        title: new TextEncoder().encode(identifier),
       })),
       VersionListing: template.timeback.VersionListing.map((row) => ({
         ...row,

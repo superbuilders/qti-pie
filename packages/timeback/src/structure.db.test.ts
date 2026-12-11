@@ -6,6 +6,8 @@
  * twice is two entries), and looks each up by its identifier attribute, never its href; and against
  * the laws that make a structure the source does not have unstorable.
  *
+ * - A test's column title, not NFC and not its body's title, is served byte for byte (QTI-service's
+ *   ask 4a), its body keeping its own.
  * - A test whose refs name A, B and A again (the canonical text's identifiers renamed `r0`, `r1`,
  *   `r2`, as pantry refuses a repeated one) answers `/questions` (`testItemsOf`) with A, B, A in
  *   document order, each its item's current reply, and its GET (`replyOf`) with its part, its
@@ -60,6 +62,12 @@ const utf8 = (text: string) => new TextEncoder().encode(text);
 const textOf = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 
 /**
+ * The test's column title: not NFC (`e` and a combining acute, as 236 of TimeBack's item titles are
+ * not), and not its body's title, as the old service kept a column title beside a body's own.
+ */
+const columnTitle = new TextEncoder().encode("Quiz cafe\u0301");
+
+/**
  * A test's publish, its structure's facts changed as `alter` says.
  *
  * @param test - The test.
@@ -105,11 +113,21 @@ describe("a test's structure", () => {
         if (a === undefined || b === undefined) {
           return yield* Effect.die(new Error("the two items are built"));
         }
-        const test = yield* publishedOf(`${run}-test`, packageNameOf(2), {
+        const published = yield* publishedOf(`${run}-test`, packageNameOf(2), {
           itemRefs: [a.identifier, b.identifier, a.identifier],
           kind: "test",
           refNames: ["r0", "r1", "r2"],
         });
+        const test: Published = {
+          ...published,
+          timeback: {
+            ...published.timeback,
+            VersionDocument: published.timeback.VersionDocument.map((row) => ({
+              ...row,
+              title: columnTitle,
+            })),
+          },
+        };
         const [part] = test.structure.parts;
         const [, secondRef] = test.structure.refs;
         if (part === undefined || secondRef === undefined) {
@@ -278,6 +296,9 @@ describe("a test's structure", () => {
             [0n, 0n, true, "S"],
           ],
         );
+        assert.deepStrictEqual(read.reply?.title, columnTitle, "the column title, byte for byte");
+        assert.notInclude(read.reply?.body ?? "", "Quiz", "the body keeps its own title");
+        assert.deepStrictEqual(read.questions?.title, columnTitle);
         assert.deepStrictEqual(
           read.reply?.parts.map((p) => [
             p.part,
