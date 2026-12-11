@@ -34,6 +34,7 @@ const codecRules = [
   "pci-module-location",
   "pci-configuration-location",
   "xi-include",
+  "media-external",
 ] as const satisfies readonly DisjointFromLaws<CodecRule>[];
 
 /**
@@ -44,12 +45,15 @@ const codecRules = [
  * (`media-policy-type`), a digital material with no `mime-type` (`digital-material-mime-type`), a
  * PCI's entry module, module and configuration paths each an entry of the package
  * (`pci-entry-module`, `pci-module-location`, `pci-configuration-location`), and an `xi:include`
- * element (`xi-include`: 0 of 3,474,331 TimeBack items hold one).
+ * element (`xi-include`: 0 of 3,474,331 TimeBack items hold one); and a media file named outside
+ * the package (`media-external`: every medium lives in the one bucket addressed by its SHA-256,
+ * which a package's own entries fill).
  */
 type CodecRule =
   | "digital-material-mime-type"
   | "href-path"
   | "manifest-root"
+  | "media-external"
   | "media-policy-type"
   | "package-budget"
   | "pci-configuration-location"
@@ -100,6 +104,7 @@ export const limitRules = [
  */
 export const subsetRules: ReadonlySet<string> = new Set<(typeof codecRules)[number]>([
   "digital-material-mime-type",
+  "media-external",
   "media-policy-type",
   "pci-configuration-location",
   "pci-entry-module",

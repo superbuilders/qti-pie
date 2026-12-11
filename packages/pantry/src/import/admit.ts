@@ -17,6 +17,7 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import { Array as Arr, Effect, Option } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
@@ -742,6 +743,10 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
       }
     }
 
+    for (const problem of externalMediaOf(document)) {
+      problems.push(problem);
+    }
+
     for (const problem of strictSubset(document, byPath)) {
       problems.push(problem);
     }
@@ -772,6 +777,58 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
 
   return { documents, manifest, media: media.entries, name, usageDataRoots };
 });
+
+/**
+ * The attributes that name a medium a player loads, by `kind name`: an image's, a sound's or a
+ * film's source (`img`, `audio`, `video`, `source` `src`, and `source` `srcset`), an object's
+ * `data`, a film's `poster`, and a PCI's module and configuration paths. A hyperlink (`a` `href`)
+ * is navigation, never a medium; a stimulus ref by `urn:timeback:stimulus:<identifier>` names a
+ * document resolved by Timeback, and an adaptive engine ref's `href` an engine's identity
+ * (`#pantry/import/references.ts`), so neither is one.
+ */
+const mediaAttributes: ReadonlySet<string> = new Set([
+  "audio src",
+  "img src",
+  "object data",
+  "qti-interaction-module fallback-path",
+  "qti-interaction-module primary-path",
+  "qti-interaction-modules primary-configuration",
+  "qti-interaction-modules secondary-configuration",
+  "source src",
+  "source srcset",
+  "video poster",
+  "video src",
+]);
+
+/**
+ * A reference as written that leaves the package: one with a URI scheme (RFC 3986 §3.1) or a
+ * leading `/`, which names a path of a host, never of the package.
+ */
+const outsideForm = regex("^(?:[A-Za-z][A-Za-z0-9+.-]*:|/)", "u");
+
+/**
+ * Every medium a document names outside its package (`media-external`): each attribute of
+ * {@link mediaAttributes} whose value, or `srcset` candidate, has a URI scheme or a leading `/`.
+ * Every medium lives in the one bucket addressed by its SHA-256, which only a package's own entries
+ * fill (Bjorn's media rule), so a converter fetches each such file into the package and names it
+ * by its path.
+ *
+ * @param document - The stored document.
+ * @returns Its breaches, in document order.
+ */
+const externalMediaOf = (document: AdmittedDocument): readonly Problem[] =>
+  fileReferencesOf(document).flatMap(({ kind, name, written }) =>
+    Option.exists(name, (attribute) => mediaAttributes.has(`${kind} ${attribute}`)) &&
+    outsideForm.test(written)
+      ? [
+          ruled(
+            document.path,
+            "media-external",
+            `its ${kind}'s ${Option.getOrElse(name, () => "")} names ${written}, outside the package: every medium is an entry of its package, stored in the one bucket by its digest. Put the file in the package and name it by its path`,
+          ),
+        ]
+      : [],
+  );
 
 /**
  * Whether an entry is one the player's media policy serves by its extension alone: an entry a

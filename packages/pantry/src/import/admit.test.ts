@@ -9,6 +9,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect, Exit } from "effect";
+
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { elementOfText } from "#pantry/export/text.ts";
@@ -249,8 +250,8 @@ describe("import/admit.ts, File exists", () => {
         ]);
         assert.deepStrictEqual(
           rulesOf(yield* admitted({ ...base, "item.xml": imaged("https://example.org/a.png") })),
-          [],
-          "an external reference names no entry, and none is asked for (reading `absolute-hrefs`)",
+          ["media-external"],
+          "an external reference names no entry, so File exists asks for none (reading `absolute-hrefs`); a medium named outside is media-external's",
         );
       }),
   );
@@ -283,6 +284,137 @@ describe("import/admit.ts, a stimulus ref outside its package", () => {
           rulesOf(yield* admitted({ ...base, "item.xml": referring(`stimuli/${href.slice(22)}`) })),
           ["file-exists"],
           "a relative href names an entry of the package (RFC 3986 §5.2), and this package holds none there",
+        );
+      }),
+  );
+});
+
+describe("import/admit.ts, media-external", () => {
+  /**
+   * The base item with a fragment after its prompt.
+   */
+  const withFragment = (fragment: string) =>
+    itemWith('<p id="intro">Pick one.</p>', `<p id="intro">Pick one.</p>${fragment}`);
+  /**
+   * The rules admission refuses the base item under with a fragment after its prompt.
+   *
+   * @param fragment - The fragment.
+   * @returns The rules.
+   */
+  const refusedWith = (fragment: string) =>
+    Effect.map(admitted({ ...base, "item.xml": withFragment(fragment) }), rulesOf);
+
+  it.effect("refuses an img src by a host's URL", () =>
+    Effect.gen(function* anImgSrcByAHostS() {
+      assert.include(
+        yield* refusedWith('<p><img src="https://cdn.example.org/a.png" alt="A"/></p>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses an img src by a data: URI", () =>
+    Effect.gen(function* anImgSrcByAData() {
+      assert.include(
+        yield* refusedWith('<p><img src="data:image/png;base64,AAAA" alt="A"/></p>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses an img src by a host path", () =>
+    Effect.gen(function* anImgSrcByAHostPath() {
+      assert.include(yield* refusedWith('<p><img src="/a.png" alt="A"/></p>'), "media-external");
+    }),
+  );
+
+  it.effect("refuses an audio src", () =>
+    Effect.gen(function* anAudioSrc() {
+      assert.include(
+        yield* refusedWith('<audio src="https://cdn.example.org/a.webm"/>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses a video src", () =>
+    Effect.gen(function* aVideoSrc() {
+      assert.include(
+        yield* refusedWith('<video src="https://cdn.example.org/a.webm"/>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses a video poster", () =>
+    Effect.gen(function* aVideoPoster() {
+      assert.include(
+        yield* refusedWith('<video poster="https://cdn.example.org/a.png"/>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses a source src", () =>
+    Effect.gen(function* aSourceSrc() {
+      assert.include(
+        yield* refusedWith('<audio><source src="https://cdn.example.org/a.webm"/></audio>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses a source srcset", () =>
+    Effect.gen(function* aSourceSrcset() {
+      assert.include(
+        yield* refusedWith('<audio><source srcset="https://cdn.example.org/a.png 2x"/></audio>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses an object data", () =>
+    Effect.gen(function* anObjectData() {
+      assert.include(
+        yield* refusedWith('<p><object data="https://cdn.example.org/a.svg">An SVG</object></p>'),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses a PCI's module and configuration named outside the package", () =>
+    Effect.gen(function* pci() {
+      const rules = rulesOf(
+        yield* admitted({
+          ...base,
+          "item.xml": withFragment(
+            '<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:x:pci" module="m"><qti-interaction-modules primary-configuration="https://cdn.example.org/cfg.json"><qti-interaction-module id="m" primary-path="https://cdn.example.org/m"/></qti-interaction-modules><qti-interaction-markup/></qti-portable-custom-interaction>',
+          ),
+        }),
+      );
+      assert.include(rules, "media-external", rules.join(", "));
+    }),
+  );
+
+  it.effect(
+    "admits a hyperlink, an external stimulus ref and a package-local medium: none is media named outside",
+    () =>
+      Effect.gen(function* admittedForms() {
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted({
+              ...base,
+              "a.png": "png",
+              "item.xml": itemWith(
+                "<qti-item-body>",
+                '<qti-assessment-stimulus-ref identifier="S" href="urn:timeback:stimulus:s1"/><qti-item-body>',
+              ).replace(
+                '<p id="intro">Pick one.</p>',
+                '<p id="intro">Pick one. <a href="https://example.org/video">Watch</a><img src="a.png" alt="A"/></p>',
+              ),
+            }),
+          ),
+          [],
         );
       }),
   );
