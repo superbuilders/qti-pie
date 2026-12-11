@@ -12,11 +12,11 @@
  *   key, which nothing scores, so the child sees the same box and choices and the choice alone
  *   decides the grade. The core requires a multi-part item's rules to read every part, so the new
  *   response is read by a condition with no rules, which changes nothing.
- * - Two or more interactions of one kind bound to one single response with one key ("a square has [4]
- *   right angles, so it has [4] pairs of perpendicular sides"): each later interaction is bound to
- *   a response of its own, declared as the first with the same key, and each match of the response
- *   with its key requires every one of them to match its own. The item is credited when every box
- *   is correct.
+ * - Two or more interactions of one kind, offering the same choices, bound to one single response
+ *   with one key ("a square has [4] right angles, so it has [4] pairs of perpendicular sides"):
+ *   each later interaction is bound to a response of its own, declared as the first with the same
+ *   key, and each match of the response with its key requires every one of them to match its own.
+ *   The item is credited when every box is correct.
  *
  * A shape the rewrite cannot keep exact (a response read other than by a match with its key, a
  * template other than `match_correct`) is listed and left, so `choiceIdentity` refuses it. The item
@@ -107,6 +107,36 @@ const typed: ReadonlySet<string> = new Set([
  */
 const qtiDescendants = (root: XmlElement): readonly XmlElement[] =>
   qtiChildren(root).flatMap((child) => [child, ...qtiDescendants(child)]);
+
+/**
+ * The choices an interaction offers, as one text: each choice's identifier, sorted and joined. Two
+ * boxes bound apart take one posted value each; a value one box offers and its sibling does not
+ * would refuse the whole answer, so only boxes offering the same choices are split.
+ *
+ * @param interaction - The interaction.
+ * @returns Its offered identifiers.
+ */
+const offeredOf = (interaction: XmlElement): string =>
+  qtiDescendants(interaction)
+    .filter((element) => offeredChoices.has(element.local))
+    .map((element) => collapsed(attributeOf(element, "identifier") ?? ""))
+    .toSorted()
+    .join(" ");
+
+/**
+ * The elements by which an interaction offers a choice.
+ */
+const offeredChoices: ReadonlySet<string> = new Set([
+  "qti-associable-hotspot",
+  "qti-gap",
+  "qti-gap-img",
+  "qti-gap-text",
+  "qti-hotspot-choice",
+  "qti-hottext",
+  "qti-inline-choice",
+  "qti-simple-associable-choice",
+  "qti-simple-choice",
+]);
 
 /**
  * An element with one attribute in no namespace set.
@@ -322,12 +352,13 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
     if (
       first === undefined ||
       !rest.every((element) => element.local === first.local) ||
+      !rest.every((element) => offeredOf(element) === offeredOf(first)) ||
       collapsed(attributeOf(declaration, "cardinality") ?? "") !== "single" ||
       !keyed ||
       !(byTemplate || (reads.length > 0 && onlyMatched))
     ) {
       listed.push({
-        detail: `${response} is bound by ${rest.length} interactions and read other than by a match with its one key`,
+        detail: `${response} is bound by ${rest.length} interactions that offer different choices, or read other than by a match with its one key`,
         response,
       });
       continue;

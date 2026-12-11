@@ -299,4 +299,36 @@ describe("sharedResponses", () => {
     assert.strictEqual(done.root, root);
     assert.deepStrictEqual([done.apart, done.listed], [[], []]);
   });
+
+  it.effect(
+    "splits only boxes that offer the same choices, so no copy names a choice its box lacks",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "two inline choices bound to R, the second offering the first's choices, a superset, a subset, or others",
+          members: [
+            { offered: ["o0", "o1"], split: true },
+            { offered: ["o0", "o1", "o2"], split: false },
+            { offered: ["o0"], split: false },
+            { offered: ["p0", "p1"], split: false },
+          ],
+          oracle:
+            "QTI-service's ruling (grading 1b): a copy posted to a box that does not offer it refuses the whole answer, so only boxes offering the same choices are split; upstream credited no differing pair (6 store items, each 200 and 0)",
+          suite: "processing/alpha/shared-responses-offered",
+        },
+        ({ offered, split }) => {
+          const second = `<qti-inline-choice-interaction response-identifier="R">${offered.map((id) => `<qti-inline-choice identifier="${id}">${id}</qti-inline-choice>`).join("")}</qti-inline-choice-interaction>`;
+          const done = sharedResponses(
+            rootOf(item(`<p>Has ${box("R")} angles, so ${second} pairs.</p>`)),
+          );
+          assert.strictEqual(done.apart.length, split ? 1 : 0);
+          assert.strictEqual(done.listed.length, split ? 0 : 1);
+          assert.deepStrictEqual(
+            apartAnswers(done.apart, { R: "o0" }),
+            split ? { R: "o0", R_2: "o0" } : { R: "o0" },
+          );
+        },
+      ),
+  );
 });
