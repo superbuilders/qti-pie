@@ -578,9 +578,51 @@ export const submittedResponsesOf = (member: ClosingMember): ReadonlyMap<string,
 };
 
 /**
+ * A pending attempt's answers in, found by grading to a fixed point over its stored demands
+ * (`ApplicationDemand`, `pending.demands`, each an operator's place): a grade with the answers in
+ * so far (`demandsOf`) demands the places it reaches, a reply or decline recorded of a stored one
+ * of them is its answer ({@link answersOf}, which needs the grade's own `Demand` of the place: its
+ * operator's name, rubric and answer type), and the next grade, with that answer in, reaches the
+ * places behind it, a grader guarded on another's score among them. Each pass adds at least one
+ * stored place not known before, or the loop stops: at most `|ApplicationDemand places| + 1`
+ * gradings, `passes`. One grade with no answer in reaches only the places no answer guards, so a
+ * reply to a place behind one would be dropped and the attempt never complete.
+ *
+ * @param pending - The attempt's rows.
+ * @param demandsOf - Its grade's demands with the answers given in.
+ * @returns Its answers in, by place, and the gradings made.
+ */
+export const answersInOf = (
+  pending: PendingRows,
+  demandsOf: (evaluations: ReadonlyMap<number, Evaluation>) => readonly Demand[],
+): { readonly evaluations: ReadonlyMap<number, Evaluation>; readonly passes: number } => {
+  const stored = new Set(pending.demands.map(({ operator }) => Number(operator)));
+  const known = new Map<number, Demand>();
+  let evaluations: ReadonlyMap<number, Evaluation> = new Map();
+  let passes = 0;
+  for (;;) {
+    passes += 1;
+    const found = demandsOf(evaluations).filter(
+      ({ place }) => stored.has(place) && !known.has(place),
+    );
+    if (found.length === 0) {
+      return { evaluations, passes };
+    }
+
+    for (const demand of found) {
+      known.set(demand.place, demand);
+    }
+    evaluations = answersOf(pending, [...known.values()]);
+  }
+};
+
+/**
  * An attempt waiting on a demand as the grader's member: the attempt as its grade read it (its
  * responses, its session as of its read) with the replies recorded so far, so a rebuild of its
  * grade reads what the pending grade did ("Graded on a read").
+ *
+ * Its answers in are found by grading to a fixed point over its stored demands
+ * ({@link answersInOf}), at most `|ApplicationDemand places| + 1` gradings.
  *
  * @param item - Its item's program.
  * @param ref - Its member's item ref.
@@ -635,21 +677,22 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
     seed,
     take,
   };
-  const unanswered = gradeAnswer({
-    answered: { kind: "member", ref: ref.identifier, test: scope.test },
-    context: scope.context,
-    evaluations: new Map(),
-    readAt: { microseconds: pending.readAt },
-    responses,
-    session,
-  });
-  const demands =
-    !("failure" in unanswered) && unanswered.result.kind === "pending"
-      ? unanswered.result.demands
-      : [];
+  const demandsOf = (evaluations: ReadonlyMap<number, Evaluation>) => {
+    const pass = gradeAnswer({
+      answered: { kind: "member", ref: ref.identifier, test: scope.test },
+      context: scope.context,
+      evaluations,
+      readAt: { microseconds: pending.readAt },
+      responses,
+      session,
+    });
+
+    return !("failure" in pass) && pass.result.kind === "pending" ? pass.result.demands : [];
+  };
+  const { evaluations } = answersInOf(pending, demandsOf);
 
   return {
-    evaluations: answersOf(pending, demands),
+    evaluations,
     item,
     ref,
     responses,

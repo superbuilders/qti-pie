@@ -207,7 +207,11 @@ describe("an essay whose grading declined", () => {
         }
 
         const operator = BigInt(demand.place);
-        const rows = (over: Partial<PendingRows>): PendingRows => ({ ...base, ...over });
+        const rows = (over: Partial<PendingRows>): PendingRows => ({
+          ...base,
+          demands: [{ operator }],
+          ...over,
+        });
 
         const unscored = yield* gradedOf(item, test, rows({ declines: declined(operator) }));
         assert.deepStrictEqual(verdictOf(unscored.result), { kind: "unscored" }, "declined");
