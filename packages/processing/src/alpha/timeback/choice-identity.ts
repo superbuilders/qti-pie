@@ -902,14 +902,29 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
     return next === text ? element : { ...element, children: [{ kind: "text", value: next }] };
   };
 
+  /**
+   * A map of elements read again by their places: `mapped` hands each element on with its
+   * children mapped, a new object where a child changed, at the same place.
+   *
+   * @param byElement - The map, by element.
+   * @returns It, by place.
+   */
+  const byPlace = <Value>(byElement: ReadonlyMap<XmlElement, Value>): ReadonlyMap<number, Value> =>
+    new Map([...byElement].map(([element, value]) => [element.start, value] as const));
+  const renamedAt = byPlace(renamedChoices);
+  const groupAt = byPlace(groupOf);
+  const shownAt = byPlace(feedbackRenamed);
+  const carriedAt = byPlace(outcomeLiterals);
+  const literalAt = byPlace(literals);
+  const declaredAt = byPlace(declared);
   const renamed = mapped(root, (element) => {
     let next = element;
-    const minted = renamedChoices.get(element);
+    const minted = renamedAt.get(element.start);
     if (minted !== undefined) {
       next = withAttribute(next, "identifier", minted);
     }
 
-    const pool = groupOf.get(element);
+    const pool = groupAt.get(element.start);
     const renames = pool === undefined ? undefined : responses.get(pool.response);
     if (pool !== undefined && renames !== undefined) {
       const other =
@@ -926,12 +941,12 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
       }
     }
 
-    const shown = feedbackRenamed.get(element);
+    const shown = shownAt.get(element.start);
     if (shown !== undefined) {
       next = withAttribute(next, "identifier", shown);
     }
 
-    const carriedRenames = outcomeLiterals.get(element);
+    const carriedRenames = carriedAt.get(element.start);
     if (carriedRenames !== undefined) {
       const text = textIn(next);
       const carriedName = carriedRenames.get(collapsed(text));
@@ -941,7 +956,7 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
         : { ...next, children: [{ kind: "text", value: carriedName }] };
     }
 
-    const response = literals.get(element) ?? declared.get(element);
+    const response = literalAt.get(element.start) ?? declaredAt.get(element.start);
 
     return response === undefined ? next : textOfValue(next, response);
   });

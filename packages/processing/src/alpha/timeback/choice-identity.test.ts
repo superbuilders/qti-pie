@@ -613,6 +613,23 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
       assert.isTrue(after.ok, after.ok ? "" : after.refusal.detail);
     });
 
+    it("renames a choice that holds the feedback it shows, the feedback renamed with it", () => {
+      const choices = (response: string): string =>
+        `<qti-choice-interaction response-identifier="${response}" max-choices="1">${["X", "Y"].map((id) => `<qti-simple-choice identifier="${id}">${id}<qti-feedback-inline outcome-identifier="FB_${response}" identifier="${id}" show-hide="show">about ${id}</qti-feedback-inline></qti-simple-choice>`).join("")}</qti-choice-interaction>`;
+      const declared = (response: string): string =>
+        `<qti-response-declaration identifier="${response}" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>X</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="FB_${response}" cardinality="single" base-type="identifier"/>`;
+      const xml = `<qti-assessment-item xmlns="${ns}" identifier="f" title="T" adaptive="false" time-dependent="false">${declared("P")}${declared("Q")}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body>${choices("P")}${choices("Q")}</qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-and><qti-match><qti-variable identifier="P"/><qti-correct identifier="P"/></qti-match><qti-match><qti-variable identifier="Q"/><qti-correct identifier="Q"/></qti-match></qti-and><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-set-outcome-value identifier="FB_P"><qti-variable identifier="P"/></qti-set-outcome-value><qti-set-outcome-value identifier="FB_Q"><qti-variable identifier="Q"/></qti-set-outcome-value></qti-response-processing></qti-assessment-item>`;
+      const done = renamedOf(xml);
+      const named = (local: string): readonly (string | undefined)[] =>
+        qtiDescendantsOf(done.root)
+          .filter((element) => element.local === local)
+          .map((element) => element.attributes.find((each) => each.local === "identifier")?.value);
+      assert.deepStrictEqual(named("qti-simple-choice"), ["X", "Y", "tb_c_2_X", "tb_c_2_Y"]);
+      assert.deepStrictEqual(named("qti-feedback-inline"), ["X", "Y", "tb_c_2_X", "tb_c_2_Y"]);
+      const after = compileItem(done.root, { sha256: "6".repeat(64) }, noRubrics);
+      assert.isTrue(after.ok, after.ok ? "" : after.refusal.detail);
+    });
+
     it("compiles on the core's entry once renamed, where the core refuses it as stored", () => {
       const done = renamedOf(carried);
       const before = compiledFrom(carried);

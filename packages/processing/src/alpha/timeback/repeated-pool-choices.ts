@@ -358,7 +358,12 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
     for (const { choices, side } of poolsOf(interaction)) {
       const byIdentifier = new Map<string, XmlElement[]>();
       for (const choice of choices) {
-        const identifier = collapsed(attributeOf(choice, "identifier") ?? "");
+        const written = attributeOf(choice, "identifier");
+        if (written === undefined) {
+          continue;
+        }
+
+        const identifier = collapsed(written);
         byIdentifier.set(identifier, [...(byIdentifier.get(identifier) ?? []), choice]);
       }
 
