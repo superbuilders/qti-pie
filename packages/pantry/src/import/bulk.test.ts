@@ -1,16 +1,16 @@
 /**
- * `bulkLoad` (`#pantry/import/bulk.ts`), the one driver of a load's published writes, over calls of
- * its own (`ImportCalls`, the import's seam): the oracle is the runbook's order, stated by hand. A
- * phase's batches are all admitted on the worker pool and written before the next phase's first; a
- * package admission refuses is named by the refusal; each phase refreshes the
- * statistics once early, when its committed packages reach the caller's number, and once at its
- * end; every package is written under its caller's name; and a load run again finds every package
- * stored, `unchanged`.
+ * `loadRefreshing` (`#pantry/import/bulk.ts`), `bulkLoad`'s driver with its refresh given, the one
+ * driver of a load's published writes, over calls of its own (`ImportCalls`, the import's seam):
+ * the oracle is the runbook's order, stated by hand. A phase's batches are all admitted on the
+ * worker pool and written before the next phase's first; a package admission refuses is named by
+ * the refusal; each phase refreshes the statistics once early, when its committed packages reach
+ * the caller's number, and once at its end; every package is written under its caller's name; and a
+ * load run again finds every package stored, `unchanged`.
  */
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
-import { bulkLoad } from "#pantry/import/bulk.ts";
+import { loadRefreshing } from "#pantry/import/bulk.ts";
 import type { ImportCalls } from "#pantry/import/package.ts";
 import { PackagesRefused } from "#pantry/import/package.ts";
 import type { Loaded } from "#pantry/import/pool.ts";
@@ -87,12 +87,9 @@ describe("import/bulk.ts", () => {
           stimuli: [[batchOf(packages, ["s0000001"])], [batchOf(packages, ["s0000002"])]],
           tests: [[batchOf(packages, ["t0000001"])]],
         };
-        const statistics = {
-          earlyAfter: 2,
-          refresh: (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`)),
-        };
+        const refresh = (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`));
 
-        const first = yield* bulkLoad(calls, phases, statistics).pipe(
+        const first = yield* loadRefreshing(calls, phases, 2, refresh).pipe(
           Effect.provide(memoryMediaStore),
         );
         const stimuli = events.slice(0, events.indexOf("refresh stimuli"));
@@ -119,7 +116,7 @@ describe("import/bulk.ts", () => {
           ],
         );
 
-        const again = yield* bulkLoad(calls, phases, statistics).pipe(
+        const again = yield* loadRefreshing(calls, phases, 2, refresh).pipe(
           Effect.provide(memoryMediaStore),
         );
         assert.deepStrictEqual(
@@ -138,10 +135,11 @@ describe("import/bulk.ts", () => {
         name: StoredName.make("b0000001"),
       };
       const error = yield* Effect.flip(
-        bulkLoad(
+        loadRefreshing(
           callsOf(events),
           { items: [[[packageNamed("a0000001"), broken]]], stimuli: [], tests: [] },
-          { earlyAfter: 1, refresh: () => Effect.void },
+          1,
+          () => Effect.void,
         ).pipe(Effect.provide(memoryMediaStore)),
       );
       assert.instanceOf(error, PackagesRefused);
