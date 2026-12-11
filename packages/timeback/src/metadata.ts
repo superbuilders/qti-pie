@@ -9,6 +9,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Result, Schema } from "effect";
+import { metadataFacetsOf } from "#timeback/list-facts.ts";
 
 /**
  * A JSON value (RFC 8259), as a document's `metadata` holds one: a scalar, an array, an object or
@@ -241,6 +242,10 @@ export interface MetadataFacts {
     readonly strings: bigint;
     readonly value: string;
   })[];
+  readonly MetadataFacet: readonly (MetadataChange & {
+    readonly facet: "grade" | "subject";
+    readonly value: string;
+  })[];
   readonly MetadataString: readonly (MetadataChange &
     MetadataStringRow & { readonly place: bigint; readonly strings: bigint })[];
 }
@@ -271,6 +276,10 @@ export const metadataFactsOf = (
 
   return Result.succeed({
     DocumentMetadata: [{ ...change, strings: count, value: text }],
+    MetadataFacet:
+      change.kind === "test"
+        ? metadataFacetsOf(value).map((facet) => ({ ...change, ...facet }))
+        : [],
     MetadataString: strings.success.map((row, place) => ({
       ...change,
       ...row,

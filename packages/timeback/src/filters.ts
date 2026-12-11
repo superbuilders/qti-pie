@@ -1,0 +1,1488 @@
+/**
+ * The filters of TimeBack's lists (lane TIMEBACK-PERF, L1b): `filter=`'s clauses and the facets of
+ * `/api/assessment-items` and `/assessment-tests`, over each live key of a kind and the list facts
+ * its writers state (`#timeback/list-facts.ts`). Clauses arrive as relation parameters, split by
+ * the type of what they compare and by polarity: a positive clause (`=`, `<`, `<=`, `>`, `>=`)
+ * holds where some value of its field does, so an absent value never; a `!=` clause holds where no
+ * value of its field equals its bound, so an absent value always (TimeBack's `IS DISTINCT FROM`,
+ * and its lax jsonpath's `NOT exists`). The caller puts every clause of an `AND` filter, and every
+ * facet, among the clauses that must all hold (`…All`), and every clause of an `OR` filter among
+ * those of which one must (`…Any`): a key is listed where no required clause fails, and some
+ * alternative holds or none was sent. Parsing, every 400, the bounds' forms (`titleOrderOf` of a
+ * title, a time's microseconds, a count's negative bound folded) and the tests' and stimuli's regex
+ * `query=` are the caller's. A page reads every live key of the kind once, as TimeBack's filtered
+ * pages did, and probes it once a clause it is sent: each rule is of one field and reads nothing
+ * unless the call sends a clause of that field (an uncorrelated `EXISTS`, PostgreSQL's one-time
+ * filter), and a required clause's failure reads the key's `LiveEntry` row once, by the clause's
+ * negated comparison or the absence of a fact that meets it read off the fact's key. A `metadata.*`
+ * clause reads it twice: its strings' value is a text no index key holds, so its facts are read
+ * through the key's `LiveEntry` row.
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
+import {
+  DocumentOwner,
+  DocumentTime,
+  ListFactValue,
+  ListFold,
+  ListOp,
+  ListTextField,
+  ListTimeField,
+  LiveEntry,
+  MetadataFacet,
+  MetadataFacetKind,
+  MetadataPath,
+  MetadataString,
+  MetadataText,
+  ReferenceTarget,
+  TestModeKind,
+  Timeback,
+  VersionDocument,
+  VersionItemCount,
+  VersionItemType,
+  VersionPrompt,
+  VersionTestMode,
+} from "#timeback/schema.ts";
+
+/**
+ * The kind a filtered list reads.
+ */
+const listKind = g.param("kind", g.closedId(DocumentRoot));
+
+/**
+ * The headings of a filter's clauses, by what they compare: a positive clause and a `!=` one each.
+ */
+const textClause = {
+  field: g.closedId(ListTextField),
+  op: g.closedId(ListOp),
+  value: ListFactValue,
+} as const;
+const textNeClause = { field: g.closedId(ListTextField), value: ListFactValue } as const;
+const timeClause = {
+  field: g.closedId(ListTimeField),
+  op: g.closedId(ListOp),
+  value: DocumentTime,
+} as const;
+const timeNeClause = { field: g.closedId(ListTimeField), value: DocumentTime } as const;
+const countClause = { op: g.closedId(ListOp), value: g.natural } as const;
+const countNeClause = { value: g.natural } as const;
+const metaClause = {
+  depth: g.natural,
+  op: g.closedId(ListOp),
+  path: MetadataPath,
+  value: MetadataText,
+} as const;
+const metaNeClause = { depth: g.natural, path: MetadataPath, value: MetadataText } as const;
+
+/**
+ * The headings of the facets, each a clause that must hold: items' `subject=` and `grade=` (some
+ * live test naming the item has it), tests' `navigationMode=` and `submissionMode=`, items'
+ * `search=`.
+ */
+const itemFacetClause = { facet: g.closedId(MetadataFacetKind), value: ListFactValue } as const;
+const modeClause = { mode: g.closedId(TestModeKind), value: ListFactValue } as const;
+const promptClause = { term: ListFold } as const;
+
+/**
+ * Each live key of the kind and each positive text clause its field's value meets.
+ */
+const textHolds = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("clauses", textClause);
+    const c = g.v(clauses, "textHoldsIdentifierClause");
+    const e = g.v(LiveEntry, "textHoldsIdentifier");
+    const identifier = e.identifier;
+
+    return r
+      .match(clauses, { field: "identifier", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "identifier" }))
+      .match(LiveEntry, { identifier, kind: listKind })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(identifier, c.value)]),
+        ]),
+      )
+      .find({ field: ListTextField.handle("identifier"), identifier, op: c.op, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textClause);
+    const c = g.v(clauses, "textHoldsTitleClause");
+    const e = g.v(LiveEntry, "textHoldsTitle");
+    const identifier = e.identifier;
+    const titleOrder = e.titleOrder;
+
+    return r
+      .match(clauses, { field: "title", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "title" }))
+      .match(LiveEntry, { identifier, kind: listKind, titleOrder })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(titleOrder, c.value)]),
+        ]),
+      )
+      .find({ field: ListTextField.handle("title"), identifier, op: c.op, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textClause);
+    const c = g.v(clauses, "textHoldsOwnerClause");
+    const e = g.v(LiveEntry, "textHoldsOwner");
+    const identifier = e.identifier;
+    const ownerSeq = e.ownerSeq;
+    const owner = g.v(DocumentOwner, "textHoldsOwnerOwner").owner;
+
+    return r
+      .match(clauses, { field: "owner", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "owner" }))
+      .match(LiveEntry, { hasOwner: true, identifier, kind: listKind, ownerSeq })
+      .match(DocumentOwner, { identifier, kind: listKind, owner, seq: ownerSeq })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(owner, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(owner, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(owner, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(owner, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(owner, c.value)]),
+        ]),
+      )
+      .find({ field: ListTextField.handle("owner"), identifier, op: c.op, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textClause);
+    const c = g.v(clauses, "textHoldsTypeClause");
+    const e = g.v(LiveEntry, "textHoldsType");
+    const identifier = e.identifier;
+    const version = e.version;
+    const itemType = g.v(VersionItemType, "textHoldsTypeType").itemType;
+
+    return r
+      .match(clauses, { field: "type", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "type" }))
+      .match(LiveEntry, { identifier, kind: listKind, version })
+      .match(VersionItemType, { identifier, itemType, kind: listKind, number: version })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(itemType, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(itemType, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(itemType, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(itemType, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(itemType, c.value)]),
+        ]),
+      )
+      .find({ field: ListTextField.handle("type"), identifier, op: c.op, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textClause);
+    const c = g.v(clauses, "textHoldsSubjectClause");
+    const e = g.v(LiveEntry, "textHoldsSubject");
+    const identifier = e.identifier;
+    const metadataSeq = e.metadataSeq;
+    const actual = g.v(MetadataFacet, "textHoldsSubjectFacet").value;
+
+    return r
+      .match(clauses, { field: "subject", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "subject" }))
+      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(MetadataFacet, {
+        facet: "subject",
+        identifier,
+        kind: listKind,
+        seq: metadataSeq,
+        value: actual,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(actual, c.value)]),
+        ]),
+      )
+      .find({ field: ListTextField.handle("subject"), identifier, op: c.op, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textClause);
+    const c = g.v(clauses, "textHoldsGradeClause");
+    const e = g.v(LiveEntry, "textHoldsGrade");
+    const identifier = e.identifier;
+    const metadataSeq = e.metadataSeq;
+    const actual = g.v(MetadataFacet, "textHoldsGradeFacet").value;
+
+    return r
+      .match(clauses, { field: "grade", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "grade" }))
+      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(MetadataFacet, {
+        facet: "grade",
+        identifier,
+        kind: listKind,
+        seq: metadataSeq,
+        value: actual,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(actual, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(actual, c.value)]),
+        ]),
+      )
+      .find({ field: ListTextField.handle("grade"), identifier, op: c.op, value: c.value });
+  });
+
+/**
+ * Each live key of the kind and each `!=` text clause whose bound its field's value equals.
+ */
+const textEquals = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("clauses", textNeClause);
+    const c = g.v(clauses, "textEqualsIdentifierClause");
+    const e = g.v(LiveEntry, "textEqualsIdentifier");
+    const identifier = e.identifier;
+
+    return r
+      .match(clauses, { field: "identifier", value: c.value })
+      .where(r.exists(clauses, { field: "identifier" }))
+      .match(LiveEntry, { identifier, kind: listKind })
+      .where(g.Logic.eq(identifier, c.value))
+      .find({ field: ListTextField.handle("identifier"), identifier, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textNeClause);
+    const c = g.v(clauses, "textEqualsTitleClause");
+    const e = g.v(LiveEntry, "textEqualsTitle");
+    const identifier = e.identifier;
+    const titleOrder = e.titleOrder;
+
+    return r
+      .match(clauses, { field: "title", value: c.value })
+      .where(r.exists(clauses, { field: "title" }))
+      .match(LiveEntry, { identifier, kind: listKind, titleOrder })
+      .where(g.Logic.eq(titleOrder, c.value))
+      .find({ field: ListTextField.handle("title"), identifier, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textNeClause);
+    const c = g.v(clauses, "textEqualsOwnerClause");
+    const e = g.v(LiveEntry, "textEqualsOwner");
+    const identifier = e.identifier;
+    const ownerSeq = e.ownerSeq;
+    const owner = g.v(DocumentOwner, "textEqualsOwnerOwner").owner;
+
+    return r
+      .match(clauses, { field: "owner", value: c.value })
+      .where(r.exists(clauses, { field: "owner" }))
+      .match(LiveEntry, { hasOwner: true, identifier, kind: listKind, ownerSeq })
+      .match(DocumentOwner, { identifier, kind: listKind, owner, seq: ownerSeq })
+      .where(g.Logic.eq(owner, c.value))
+      .find({ field: ListTextField.handle("owner"), identifier, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textNeClause);
+    const c = g.v(clauses, "textEqualsTypeClause");
+    const e = g.v(LiveEntry, "textEqualsType");
+    const identifier = e.identifier;
+    const version = e.version;
+    const itemType = g.v(VersionItemType, "textEqualsTypeType").itemType;
+
+    return r
+      .match(clauses, { field: "type", value: c.value })
+      .where(r.exists(clauses, { field: "type" }))
+      .match(LiveEntry, { identifier, kind: listKind, version })
+      .match(VersionItemType, { identifier, itemType, kind: listKind, number: version })
+      .where(g.Logic.eq(itemType, c.value))
+      .find({ field: ListTextField.handle("type"), identifier, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textNeClause);
+    const c = g.v(clauses, "textEqualsSubjectClause");
+    const e = g.v(LiveEntry, "textEqualsSubject");
+    const identifier = e.identifier;
+    const metadataSeq = e.metadataSeq;
+    const actual = g.v(MetadataFacet, "textEqualsSubjectFacet").value;
+
+    return r
+      .match(clauses, { field: "subject", value: c.value })
+      .where(r.exists(clauses, { field: "subject" }))
+      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(MetadataFacet, {
+        facet: "subject",
+        identifier,
+        kind: listKind,
+        seq: metadataSeq,
+        value: actual,
+      })
+      .where(g.Logic.eq(actual, c.value))
+      .find({ field: ListTextField.handle("subject"), identifier, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", textNeClause);
+    const c = g.v(clauses, "textEqualsGradeClause");
+    const e = g.v(LiveEntry, "textEqualsGrade");
+    const identifier = e.identifier;
+    const metadataSeq = e.metadataSeq;
+    const actual = g.v(MetadataFacet, "textEqualsGradeFacet").value;
+
+    return r
+      .match(clauses, { field: "grade", value: c.value })
+      .where(r.exists(clauses, { field: "grade" }))
+      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(MetadataFacet, {
+        facet: "grade",
+        identifier,
+        kind: listKind,
+        seq: metadataSeq,
+        value: actual,
+      })
+      .where(g.Logic.eq(actual, c.value))
+      .find({ field: ListTextField.handle("grade"), identifier, value: c.value });
+  });
+
+/**
+ * Each live key of the kind and each positive time clause its field meets.
+ */
+const timeHolds = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("clauses", timeClause);
+    const c = g.v(clauses, "timeHoldsCreatedAtClause");
+    const { createdAt, identifier } = g.v(LiveEntry, "timeHoldsCreatedAt");
+
+    return r
+      .match(clauses, { field: "createdAt", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "createdAt" }))
+      .match(LiveEntry, { createdAt, identifier, kind: listKind })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(createdAt, c.value)]),
+        ]),
+      )
+      .find({ field: ListTimeField.handle("createdAt"), identifier, op: c.op, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", timeClause);
+    const c = g.v(clauses, "timeHoldsUpdatedAtClause");
+    const { identifier, updatedAt } = g.v(LiveEntry, "timeHoldsUpdatedAt");
+
+    return r
+      .match(clauses, { field: "updatedAt", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "updatedAt" }))
+      .match(LiveEntry, { identifier, kind: listKind, updatedAt })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(updatedAt, c.value)]),
+        ]),
+      )
+      .find({ field: ListTimeField.handle("updatedAt"), identifier, op: c.op, value: c.value });
+  });
+
+/**
+ * Each live key of the kind and each `!=` time clause whose bound its field equals.
+ */
+const timeEquals = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("clauses", timeNeClause);
+    const c = g.v(clauses, "timeEqualsCreatedAtClause");
+    const { createdAt, identifier } = g.v(LiveEntry, "timeEqualsCreatedAt");
+
+    return r
+      .match(clauses, { field: "createdAt", value: c.value })
+      .where(r.exists(clauses, { field: "createdAt" }))
+      .match(LiveEntry, { createdAt, identifier, kind: listKind })
+      .where(g.Logic.eq(createdAt, c.value))
+      .find({ field: ListTimeField.handle("createdAt"), identifier, value: c.value });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", timeNeClause);
+    const c = g.v(clauses, "timeEqualsUpdatedAtClause");
+    const { identifier, updatedAt } = g.v(LiveEntry, "timeEqualsUpdatedAt");
+
+    return r
+      .match(clauses, { field: "updatedAt", value: c.value })
+      .where(r.exists(clauses, { field: "updatedAt" }))
+      .match(LiveEntry, { identifier, kind: listKind, updatedAt })
+      .where(g.Logic.eq(updatedAt, c.value))
+      .find({ field: ListTimeField.handle("updatedAt"), identifier, value: c.value });
+  });
+
+/**
+ * Each live test and each positive `qti-assessment-item-count` clause its count meets.
+ */
+const countHolds = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", countClause);
+  const c = g.v(clauses, "countHoldsClause");
+  const { identifier, version } = g.v(LiveEntry, "countHolds");
+  const { items } = g.v(VersionItemCount, "countHoldsCount");
+
+  return r
+    .match(clauses, { op: c.op, value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { identifier, kind: listKind, version })
+    .match(VersionItemCount, { identifier, items, kind: listKind, number: version })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(items, c.value)]),
+      ]),
+    )
+    .find({ identifier, op: c.op, value: c.value });
+});
+
+/**
+ * Each live test and each `!=` count clause whose bound its count equals.
+ */
+const countEquals = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", countNeClause);
+  const c = g.v(clauses, "countEqualsClause");
+  const { identifier, version } = g.v(LiveEntry, "countEquals");
+  const { items } = g.v(VersionItemCount, "countEqualsCount");
+
+  return r
+    .match(clauses, { value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { identifier, kind: listKind, version })
+    .match(VersionItemCount, { identifier, items, kind: listKind, number: version })
+    .where(g.Logic.eq(items, c.value))
+    .find({ identifier, value: c.value });
+});
+
+/**
+ * Each live key of the kind and each positive `metadata.*` clause some string at its path meets
+ * (TimeBack's lax jsonpath).
+ */
+const metaHolds = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", metaClause);
+  const c = g.v(clauses, "metaHoldsClause");
+  const { identifier, metadataSeq } = g.v(LiveEntry, "metaHolds");
+  const { value: actual } = g.v(MetadataString, "metaHoldsString");
+
+  return r
+    .match(clauses, { depth: c.depth, op: c.op, path: c.path, value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+    .match(MetadataString, {
+      depth: c.depth,
+      identifier,
+      kind: listKind,
+      path: c.path,
+      seq: metadataSeq,
+      value: actual,
+    })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(actual, c.value)]),
+      ]),
+    )
+    .find({ depth: c.depth, identifier, op: c.op, path: c.path, value: c.value });
+});
+
+/**
+ * Each live key of the kind and each `!=` `metadata.*` clause some string at its path equals.
+ */
+const metaEquals = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", metaNeClause);
+  const c = g.v(clauses, "metaEqualsClause");
+  const { identifier, metadataSeq } = g.v(LiveEntry, "metaEquals");
+
+  return r
+    .match(clauses, { depth: c.depth, path: c.path, value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+    .match(MetadataString, {
+      depth: c.depth,
+      identifier,
+      kind: listKind,
+      path: c.path,
+      seq: metadataSeq,
+      value: c.value,
+    })
+    .find({ depth: c.depth, identifier, path: c.path, value: c.value });
+});
+
+/**
+ * Each live item and each `subject=` or `grade=` facet some live test naming it has: TimeBack's
+ * items' facets (`identifier IN (SELECT unnest(item_identifiers) …)`).
+ */
+const itemFacetHolds = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", itemFacetClause);
+  const c = g.v(clauses, "itemFacetClause");
+  const test = g.v(LiveEntry, "itemFacetTest");
+  const { package: pkg, path } = g.v(VersionDocument, "itemFacetDocument");
+  const { identifier } = g.v(ReferenceTarget, "itemFacetRef");
+
+  return r
+    .match(clauses, { facet: c.facet, value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, {
+      hasMetadata: true,
+      identifier: test.identifier,
+      kind: "test",
+      metadataSeq: test.metadataSeq,
+      version: test.version,
+    })
+    .match(MetadataFacet, {
+      facet: c.facet,
+      identifier: test.identifier,
+      kind: "test",
+      seq: test.metadataSeq,
+      value: c.value,
+    })
+    .match(VersionDocument, {
+      identifier: test.identifier,
+      kind: "test",
+      number: test.version,
+      package: pkg,
+      path,
+    })
+    .match(ReferenceTarget, { identifier, kind: listKind, package: pkg, path, refKind: "itemRef" })
+    .find({ facet: c.facet, identifier, value: c.value });
+});
+
+/**
+ * Each owner value of a key's change and each positive `owner` clause it meets, read off
+ * `DocumentOwner`'s key alone.
+ */
+const ownerMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textClause);
+  const c = g.v(clauses, "ownerMeetsClause");
+  const { identifier, owner, seq } = g.v(DocumentOwner, "ownerMeetsFact");
+
+  return r
+    .match(clauses, { field: "owner", op: c.op, value: c.value })
+    .where(r.exists(clauses, { field: "owner" }))
+    .match(DocumentOwner, { identifier, kind: listKind, owner, seq })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(owner, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(owner, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(owner, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(owner, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(owner, c.value)]),
+      ]),
+    )
+    .find({ identifier, op: c.op, seq, value: c.value });
+});
+
+/**
+ * Each owner value of a key's change and each `!=` `owner` clause it equals, read off
+ * `DocumentOwner`'s key alone.
+ */
+const ownerEquals = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textNeClause);
+  const c = g.v(clauses, "ownerEqualsClause");
+  const { identifier, seq } = g.v(DocumentOwner, "ownerEqualsFact");
+
+  return r
+    .match(clauses, { field: "owner", value: c.value })
+    .where(r.exists(clauses, { field: "owner" }))
+    .match(DocumentOwner, { identifier, kind: listKind, owner: c.value, seq })
+    .find({ identifier, seq, value: c.value });
+});
+
+/**
+ * Each type value of a key's version and each positive `type` clause it meets, read off
+ * `VersionItemType`'s key alone.
+ */
+const typeMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textClause);
+  const c = g.v(clauses, "typeMeetsClause");
+  const { identifier, itemType, number } = g.v(VersionItemType, "typeMeetsFact");
+
+  return r
+    .match(clauses, { field: "type", op: c.op, value: c.value })
+    .where(r.exists(clauses, { field: "type" }))
+    .match(VersionItemType, { identifier, itemType, kind: listKind, number })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(itemType, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(itemType, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(itemType, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(itemType, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(itemType, c.value)]),
+      ]),
+    )
+    .find({ identifier, number, op: c.op, value: c.value });
+});
+
+/**
+ * Each type value of a key's version and each `!=` `type` clause it equals, read off
+ * `VersionItemType`'s key alone.
+ */
+const typeEquals = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textNeClause);
+  const c = g.v(clauses, "typeEqualsClause");
+  const { identifier, number } = g.v(VersionItemType, "typeEqualsFact");
+
+  return r
+    .match(clauses, { field: "type", value: c.value })
+    .where(r.exists(clauses, { field: "type" }))
+    .match(VersionItemType, { identifier, itemType: c.value, kind: listKind, number })
+    .find({ identifier, number, value: c.value });
+});
+
+/**
+ * Each subject value of a key's change and each positive `subject` clause it meets, read off
+ * `MetadataFacet`'s key alone.
+ */
+const subjectMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textClause);
+  const c = g.v(clauses, "subjectMeetsClause");
+  const { identifier, seq, value: actual } = g.v(MetadataFacet, "subjectMeetsFact");
+
+  return r
+    .match(clauses, { field: "subject", op: c.op, value: c.value })
+    .where(r.exists(clauses, { field: "subject" }))
+    .match(MetadataFacet, { facet: "subject", identifier, kind: listKind, seq, value: actual })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(actual, c.value)]),
+      ]),
+    )
+    .find({ identifier, op: c.op, seq, value: c.value });
+});
+
+/**
+ * Each subject value of a key's change and each `!=` `subject` clause it equals, read off
+ * `MetadataFacet`'s key alone.
+ */
+const subjectEquals = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textNeClause);
+  const c = g.v(clauses, "subjectEqualsClause");
+  const { identifier, seq } = g.v(MetadataFacet, "subjectEqualsFact");
+
+  return r
+    .match(clauses, { field: "subject", value: c.value })
+    .where(r.exists(clauses, { field: "subject" }))
+    .match(MetadataFacet, { facet: "subject", identifier, kind: listKind, seq, value: c.value })
+    .find({ identifier, seq, value: c.value });
+});
+
+/**
+ * Each grade value of a key's change and each positive `grade` clause it meets, read off
+ * `MetadataFacet`'s key alone.
+ */
+const gradeMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textClause);
+  const c = g.v(clauses, "gradeMeetsClause");
+  const { identifier, seq, value: actual } = g.v(MetadataFacet, "gradeMeetsFact");
+
+  return r
+    .match(clauses, { field: "grade", op: c.op, value: c.value })
+    .where(r.exists(clauses, { field: "grade" }))
+    .match(MetadataFacet, { facet: "grade", identifier, kind: listKind, seq, value: actual })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(actual, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(actual, c.value)]),
+      ]),
+    )
+    .find({ identifier, op: c.op, seq, value: c.value });
+});
+
+/**
+ * Each grade value of a key's change and each `!=` `grade` clause it equals, read off
+ * `MetadataFacet`'s key alone.
+ */
+const gradeEquals = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", textNeClause);
+  const c = g.v(clauses, "gradeEqualsClause");
+  const { identifier, seq } = g.v(MetadataFacet, "gradeEqualsFact");
+
+  return r
+    .match(clauses, { field: "grade", value: c.value })
+    .where(r.exists(clauses, { field: "grade" }))
+    .match(MetadataFacet, { facet: "grade", identifier, kind: listKind, seq, value: c.value })
+    .find({ identifier, seq, value: c.value });
+});
+
+/**
+ * Each test version's item count and each positive count clause it meets.
+ */
+const countMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", countClause);
+  const c = g.v(clauses, "countMeetsClause");
+  const { identifier, items, number } = g.v(VersionItemCount, "countMeetsFact");
+
+  return r
+    .match(clauses, { op: c.op, value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(VersionItemCount, { identifier, items, kind: listKind, number })
+    .where(
+      g.Logic.or([
+        g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.eq(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.ge(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.gt(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.le(items, c.value)]),
+        g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.lt(items, c.value)]),
+      ]),
+    )
+    .find({ identifier, number, op: c.op, value: c.value });
+});
+
+/**
+ * Each test version's item count and each `!=` count clause it equals.
+ */
+const countEqualsFact = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", countNeClause);
+  const c = g.v(clauses, "countEqualsFactClause");
+  const { identifier, number } = g.v(VersionItemCount, "countEqualsFactFact");
+
+  return r
+    .match(clauses, { value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(VersionItemCount, { identifier, items: c.value, kind: listKind, number })
+    .find({ identifier, number, value: c.value });
+});
+
+/**
+ * Each test version's modes and each `navigationMode=` or `submissionMode=` facet it holds.
+ */
+const modeMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", modeClause);
+  const c = g.v(clauses, "modeMeetsClause");
+  const { identifier, number } = g.v(VersionTestMode, "modeMeetsFact");
+
+  return r
+    .match(clauses, { mode: c.mode, value: c.value })
+    .where(r.exists(clauses, {}))
+    .match(VersionTestMode, { identifier, kind: listKind, mode: c.mode, number, value: c.value })
+    .find({ identifier, mode: c.mode, number, value: c.value });
+});
+
+/**
+ * Each item version's folded prompt and each `search=` term it holds.
+ */
+const promptMeets = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", promptClause);
+  const c = g.v(clauses, "promptMeetsClause");
+  const { identifier, number, promptFolded } = g.v(VersionPrompt, "promptMeetsFact");
+
+  return r
+    .match(clauses, { term: c.term })
+    .where(r.exists(clauses, {}))
+    .match(VersionPrompt, { identifier, kind: listKind, number, promptFolded })
+    .where(g.Text.contains(promptFolded, c.term))
+    .find({ identifier, number, term: c.term });
+});
+
+/**
+ * Each live key of the kind a required clause or facet fails: a positive clause its field meets
+ * with no value, a `!=` clause whose bound its field holds, a facet it does not have. Each rule is
+ * of one field, gated by an uncorrelated `EXISTS` of its clauses of that field, PostgreSQL's
+ * one-time filter, so a field the call sends no clause of reads nothing; and each reads a key's
+ * `LiveEntry` row once a clause it is sent: a field `LiveEntry` holds by the clause's negated
+ * comparison, any other by the absence of a value of its fact that meets it, read off the fact's
+ * key alone.
+ */
+const allFails = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("textAll", textClause);
+    const c = g.v(clauses, "textAllIdentifierClause");
+    const e = g.v(LiveEntry, "textAllIdentifierKey");
+
+    return r
+      .match(clauses, { field: "identifier", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "identifier" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.ne(e.identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.lt(e.identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.le(e.identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.gt(e.identifier, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.ge(e.identifier, c.value)]),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAll", textClause);
+    const c = g.v(clauses, "textAllTitleClause");
+    const e = g.v(LiveEntry, "textAllTitleKey");
+
+    return r
+      .match(clauses, { field: "title", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "title" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, titleOrder: e.titleOrder })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.ne(e.titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.lt(e.titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.le(e.titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.gt(e.titleOrder, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.ge(e.titleOrder, c.value)]),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAll", textClause);
+    const ownerMeetsOf = ownerMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAllOwnerClause");
+    const e = g.v(LiveEntry, "textAllOwnerKey");
+
+    return r
+      .match(clauses, { field: "owner", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "owner" }))
+      .match(LiveEntry, {
+        hasOwner: e.hasOwner,
+        identifier: e.identifier,
+        kind: listKind,
+        ownerSeq: e.ownerSeq,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.not(e.hasOwner),
+          r.not(ownerMeetsOf, {
+            identifier: e.identifier,
+            op: c.op,
+            seq: e.ownerSeq,
+            value: c.value,
+          }),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAll", textClause);
+    const typeMeetsOf = typeMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAllTypeClause");
+    const e = g.v(LiveEntry, "textAllTypeKey");
+
+    return r
+      .match(clauses, { field: "type", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "type" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(
+        r.not(typeMeetsOf, {
+          identifier: e.identifier,
+          number: e.version,
+          op: c.op,
+          value: c.value,
+        }),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAll", textClause);
+    const subjectMeetsOf = subjectMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAllSubjectClause");
+    const e = g.v(LiveEntry, "textAllSubjectKey");
+
+    return r
+      .match(clauses, { field: "subject", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "subject" }))
+      .match(LiveEntry, {
+        hasMetadata: e.hasMetadata,
+        identifier: e.identifier,
+        kind: listKind,
+        metadataSeq: e.metadataSeq,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.not(e.hasMetadata),
+          r.not(subjectMeetsOf, {
+            identifier: e.identifier,
+            op: c.op,
+            seq: e.metadataSeq,
+            value: c.value,
+          }),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAll", textClause);
+    const gradeMeetsOf = gradeMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAllGradeClause");
+    const e = g.v(LiveEntry, "textAllGradeKey");
+
+    return r
+      .match(clauses, { field: "grade", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "grade" }))
+      .match(LiveEntry, {
+        hasMetadata: e.hasMetadata,
+        identifier: e.identifier,
+        kind: listKind,
+        metadataSeq: e.metadataSeq,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.not(e.hasMetadata),
+          r.not(gradeMeetsOf, {
+            identifier: e.identifier,
+            op: c.op,
+            seq: e.metadataSeq,
+            value: c.value,
+          }),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("timeAll", timeClause);
+    const c = g.v(clauses, "timeAllCreatedAtClause");
+    const e = g.v(LiveEntry, "timeAllCreatedAtKey");
+
+    return r
+      .match(clauses, { field: "createdAt", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "createdAt" }))
+      .match(LiveEntry, { createdAt: e.createdAt, identifier: e.identifier, kind: listKind })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.ne(e.createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.lt(e.createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.le(e.createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.gt(e.createdAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.ge(e.createdAt, c.value)]),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("timeAll", timeClause);
+    const c = g.v(clauses, "timeAllUpdatedAtClause");
+    const e = g.v(LiveEntry, "timeAllUpdatedAtKey");
+
+    return r
+      .match(clauses, { field: "updatedAt", op: c.op, value: c.value })
+      .where(r.exists(clauses, { field: "updatedAt" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, updatedAt: e.updatedAt })
+      .where(
+        g.Logic.or([
+          g.Logic.and([g.Logic.eq(c.op, "eq"), g.Logic.ne(e.updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "ge"), g.Logic.lt(e.updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "gt"), g.Logic.le(e.updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "le"), g.Logic.gt(e.updatedAt, c.value)]),
+          g.Logic.and([g.Logic.eq(c.op, "lt"), g.Logic.ge(e.updatedAt, c.value)]),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("countAll", countClause);
+    const countMeetsOf = countMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "countAllClause");
+    const e = g.v(LiveEntry, "countAllKey");
+
+    return r
+      .match(clauses, { op: c.op, value: c.value })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(
+        r.not(countMeetsOf, {
+          identifier: e.identifier,
+          number: e.version,
+          op: c.op,
+          value: c.value,
+        }),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("metaAll", metaClause);
+    const metaHoldsOf = metaHolds.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "metaAllClause");
+    const e = g.v(LiveEntry, "metaAllKey");
+
+    return r
+      .match(clauses, { depth: c.depth, op: c.op, path: c.path, value: c.value })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(
+        r.not(metaHoldsOf, {
+          depth: c.depth,
+          identifier: e.identifier,
+          op: c.op,
+          path: c.path,
+          value: c.value,
+        }),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const equals = textEquals.bind({
+      clauses: r.relation("textAllNe", textNeClause),
+      kind: listKind,
+    });
+    const { identifier } = g.v(equals, "textAllNeMet");
+
+    return r.match(equals, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const equals = timeEquals.bind({
+      clauses: r.relation("timeAllNe", timeNeClause),
+      kind: listKind,
+    });
+    const { identifier } = g.v(equals, "timeAllNeMet");
+
+    return r.match(equals, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const equals = countEquals.bind({
+      clauses: r.relation("countAllNe", countNeClause),
+      kind: listKind,
+    });
+    const { identifier } = g.v(equals, "countAllNeMet");
+
+    return r.match(equals, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const equals = metaEquals.bind({
+      clauses: r.relation("metaAllNe", metaNeClause),
+      kind: listKind,
+    });
+    const { identifier } = g.v(equals, "metaAllNeMet");
+
+    return r.match(equals, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("itemFacets", itemFacetClause);
+    const holds = itemFacetHolds.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "itemFacetsClause");
+    const e = g.v(LiveEntry, "itemFacetsKey");
+
+    return r
+      .match(clauses, { facet: c.facet, value: c.value })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(r.not(holds, { facet: c.facet, identifier: e.identifier, value: c.value }))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("modes", modeClause);
+    const modeMeetsOf = modeMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "modesClause");
+    const e = g.v(LiveEntry, "modesKey");
+
+    return r
+      .match(clauses, { mode: c.mode, value: c.value })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(
+        r.not(modeMeetsOf, {
+          identifier: e.identifier,
+          mode: c.mode,
+          number: e.version,
+          value: c.value,
+        }),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("prompts", promptClause);
+    const promptMeetsOf = promptMeets.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "promptsClause");
+    const e = g.v(LiveEntry, "promptsKey");
+
+    return r
+      .match(clauses, { term: c.term })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(r.not(promptMeetsOf, { identifier: e.identifier, number: e.version, term: c.term }))
+      .find({ identifier: e.identifier });
+  });
+
+/**
+ * Each live key of the kind an alternative clause holds of: a positive clause its field meets, a
+ * `!=` clause whose bound its field does not hold, each rule of one field gated as
+ * {@link allFails}'s are.
+ */
+const anyHolds = g
+  .query(Timeback)
+  .rule((r) => {
+    const holds = textHolds.bind({ clauses: r.relation("textAny", textClause), kind: listKind });
+    const { identifier } = g.v(holds, "textAnyMet");
+
+    return r.match(holds, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const holds = timeHolds.bind({ clauses: r.relation("timeAny", timeClause), kind: listKind });
+    const { identifier } = g.v(holds, "timeAnyMet");
+
+    return r.match(holds, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const holds = countHolds.bind({ clauses: r.relation("countAny", countClause), kind: listKind });
+    const { identifier } = g.v(holds, "countAnyMet");
+
+    return r.match(holds, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const holds = metaHolds.bind({ clauses: r.relation("metaAny", metaClause), kind: listKind });
+    const { identifier } = g.v(holds, "metaAnyMet");
+
+    return r.match(holds, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAnyNe", textNeClause);
+    const c = g.v(clauses, "textAnyNeIdentifierClause");
+    const e = g.v(LiveEntry, "textAnyNeIdentifierKey");
+
+    return r
+      .match(clauses, { field: "identifier", value: c.value })
+      .where(r.exists(clauses, { field: "identifier" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(g.Logic.ne(e.identifier, c.value))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAnyNe", textNeClause);
+    const c = g.v(clauses, "textAnyNeTitleClause");
+    const e = g.v(LiveEntry, "textAnyNeTitleKey");
+
+    return r
+      .match(clauses, { field: "title", value: c.value })
+      .where(r.exists(clauses, { field: "title" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, titleOrder: e.titleOrder })
+      .where(g.Logic.ne(e.titleOrder, c.value))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAnyNe", textNeClause);
+    const ownerEqualsOf = ownerEquals.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAnyNeOwnerClause");
+    const e = g.v(LiveEntry, "textAnyNeOwnerKey");
+
+    return r
+      .match(clauses, { field: "owner", value: c.value })
+      .where(r.exists(clauses, { field: "owner" }))
+      .match(LiveEntry, {
+        hasOwner: e.hasOwner,
+        identifier: e.identifier,
+        kind: listKind,
+        ownerSeq: e.ownerSeq,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.not(e.hasOwner),
+          r.not(ownerEqualsOf, { identifier: e.identifier, seq: e.ownerSeq, value: c.value }),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAnyNe", textNeClause);
+    const typeEqualsOf = typeEquals.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAnyNeTypeClause");
+    const e = g.v(LiveEntry, "textAnyNeTypeKey");
+
+    return r
+      .match(clauses, { field: "type", value: c.value })
+      .where(r.exists(clauses, { field: "type" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(r.not(typeEqualsOf, { identifier: e.identifier, number: e.version, value: c.value }))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAnyNe", textNeClause);
+    const subjectEqualsOf = subjectEquals.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAnyNeSubjectClause");
+    const e = g.v(LiveEntry, "textAnyNeSubjectKey");
+
+    return r
+      .match(clauses, { field: "subject", value: c.value })
+      .where(r.exists(clauses, { field: "subject" }))
+      .match(LiveEntry, {
+        hasMetadata: e.hasMetadata,
+        identifier: e.identifier,
+        kind: listKind,
+        metadataSeq: e.metadataSeq,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.not(e.hasMetadata),
+          r.not(subjectEqualsOf, { identifier: e.identifier, seq: e.metadataSeq, value: c.value }),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("textAnyNe", textNeClause);
+    const gradeEqualsOf = gradeEquals.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "textAnyNeGradeClause");
+    const e = g.v(LiveEntry, "textAnyNeGradeKey");
+
+    return r
+      .match(clauses, { field: "grade", value: c.value })
+      .where(r.exists(clauses, { field: "grade" }))
+      .match(LiveEntry, {
+        hasMetadata: e.hasMetadata,
+        identifier: e.identifier,
+        kind: listKind,
+        metadataSeq: e.metadataSeq,
+      })
+      .where(
+        g.Logic.or([
+          g.Logic.not(e.hasMetadata),
+          r.not(gradeEqualsOf, { identifier: e.identifier, seq: e.metadataSeq, value: c.value }),
+        ]),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("timeAnyNe", timeNeClause);
+    const c = g.v(clauses, "timeAnyNeCreatedAtClause");
+    const e = g.v(LiveEntry, "timeAnyNeCreatedAtKey");
+
+    return r
+      .match(clauses, { field: "createdAt", value: c.value })
+      .where(r.exists(clauses, { field: "createdAt" }))
+      .match(LiveEntry, { createdAt: e.createdAt, identifier: e.identifier, kind: listKind })
+      .where(g.Logic.ne(e.createdAt, c.value))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("timeAnyNe", timeNeClause);
+    const c = g.v(clauses, "timeAnyNeUpdatedAtClause");
+    const e = g.v(LiveEntry, "timeAnyNeUpdatedAtKey");
+
+    return r
+      .match(clauses, { field: "updatedAt", value: c.value })
+      .where(r.exists(clauses, { field: "updatedAt" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, updatedAt: e.updatedAt })
+      .where(g.Logic.ne(e.updatedAt, c.value))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("countAnyNe", countNeClause);
+    const countEqualsFactOf = countEqualsFact.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "countAnyNeClause");
+    const e = g.v(LiveEntry, "countAnyNeKey");
+
+    return r
+      .match(clauses, { value: c.value })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(
+        r.not(countEqualsFactOf, { identifier: e.identifier, number: e.version, value: c.value }),
+      )
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("metaAnyNe", metaNeClause);
+    const metaEqualsOf = metaEquals.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "metaAnyNeClause");
+    const e = g.v(LiveEntry, "metaAnyNeKey");
+
+    return r
+      .match(clauses, { depth: c.depth, path: c.path, value: c.value })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(
+        r.not(metaEqualsOf, {
+          depth: c.depth,
+          identifier: e.identifier,
+          path: c.path,
+          value: c.value,
+        }),
+      )
+      .find({ identifier: e.identifier });
+  });
+
+/**
+ * Each live key of the kind a filter lists: no required clause or facet fails of it, and an
+ * alternative clause holds of it or none was sent.
+ */
+const matching = g.query(Timeback).rule((r) => {
+  const fails = allFails.bind({
+    countAll: r.relation("countAll", countClause),
+    countAllNe: r.relation("countAllNe", countNeClause),
+    itemFacets: r.relation("itemFacets", itemFacetClause),
+    kind: listKind,
+    metaAll: r.relation("metaAll", metaClause),
+    metaAllNe: r.relation("metaAllNe", metaNeClause),
+    modes: r.relation("modes", modeClause),
+    prompts: r.relation("prompts", promptClause),
+    textAll: r.relation("textAll", textClause),
+    textAllNe: r.relation("textAllNe", textNeClause),
+    timeAll: r.relation("timeAll", timeClause),
+    timeAllNe: r.relation("timeAllNe", timeNeClause),
+  });
+  const holds = anyHolds.bind({
+    countAny: r.relation("countAny", countClause),
+    countAnyNe: r.relation("countAnyNe", countNeClause),
+    kind: listKind,
+    metaAny: r.relation("metaAny", metaClause),
+    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+    textAny: r.relation("textAny", textClause),
+    textAnyNe: r.relation("textAnyNe", textNeClause),
+    timeAny: r.relation("timeAny", timeClause),
+    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+  });
+  const { identifier } = g.v(LiveEntry, "matched");
+
+  return r
+    .match(LiveEntry, { identifier, kind: listKind })
+    .where(
+      g.Logic.and([
+        r.not(fails, { identifier }),
+        g.Logic.or([
+          r.exists(holds, { identifier }),
+          g.Logic.not(
+            g.Logic.or([
+              r.exists(r.relation("countAny", countClause), {}),
+              r.exists(r.relation("countAnyNe", countNeClause), {}),
+              r.exists(r.relation("metaAny", metaClause), {}),
+              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
+              r.exists(r.relation("textAny", textClause), {}),
+              r.exists(r.relation("textAnyNe", textNeClause), {}),
+              r.exists(r.relation("timeAny", timeClause), {}),
+              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
+            ]),
+          ),
+        ]),
+      ]),
+    )
+    .find({ identifier });
+});
+
+/**
+ * A kind's filtered listing, unordered: each listed key's `LiveEntry` key and the fields lists sort
+ * by, as `#timeback/logins.ts`'s unfiltered listing.
+ */
+const filteredOf = g.query(Timeback).rule((r) => {
+  const listed = matching.bind({
+    countAll: r.relation("countAll", countClause),
+    countAllNe: r.relation("countAllNe", countNeClause),
+    countAny: r.relation("countAny", countClause),
+    countAnyNe: r.relation("countAnyNe", countNeClause),
+    itemFacets: r.relation("itemFacets", itemFacetClause),
+    kind: listKind,
+    metaAll: r.relation("metaAll", metaClause),
+    metaAllNe: r.relation("metaAllNe", metaNeClause),
+    metaAny: r.relation("metaAny", metaClause),
+    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+    modes: r.relation("modes", modeClause),
+    prompts: r.relation("prompts", promptClause),
+    textAll: r.relation("textAll", textClause),
+    textAllNe: r.relation("textAllNe", textNeClause),
+    textAny: r.relation("textAny", textClause),
+    textAnyNe: r.relation("textAnyNe", textNeClause),
+    timeAll: r.relation("timeAll", timeClause),
+    timeAllNe: r.relation("timeAllNe", timeNeClause),
+    timeAny: r.relation("timeAny", timeClause),
+    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+  });
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "filtered");
+
+  return r
+    .match(listed, { identifier })
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * The direction a list's ties run in, against its sort's (TimeBack's `column ASC, id DESC`).
+ */
+const against = { asc: "desc", desc: "asc" } as const;
+
+/**
+ * Build a filtered listing in one sort, its ties as an unfiltered list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const filteredListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "asc" | "desc") =>
+  filteredOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const filteredIdentifierListingOf = (order: "asc" | "desc") =>
+  filteredOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A filtered list's `total`: the count of the keys it lists.
+ */
+export const filterCountOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const listed = matching.bind({
+      countAll: r.relation("countAll", countClause),
+      countAllNe: r.relation("countAllNe", countNeClause),
+      countAny: r.relation("countAny", countClause),
+      countAnyNe: r.relation("countAnyNe", countNeClause),
+      itemFacets: r.relation("itemFacets", itemFacetClause),
+      kind: listKind,
+      metaAll: r.relation("metaAll", metaClause),
+      metaAllNe: r.relation("metaAllNe", metaNeClause),
+      metaAny: r.relation("metaAny", metaClause),
+      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+      modes: r.relation("modes", modeClause),
+      prompts: r.relation("prompts", promptClause),
+      textAll: r.relation("textAll", textClause),
+      textAllNe: r.relation("textAllNe", textNeClause),
+      textAny: r.relation("textAny", textClause),
+      textAnyNe: r.relation("textAnyNe", textNeClause),
+      timeAll: r.relation("timeAll", timeClause),
+      timeAllNe: r.relation("timeAllNe", timeNeClause),
+      timeAny: r.relation("timeAny", timeClause),
+      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+    });
+    const { identifier } = g.v(listed, "counted");
+
+    return r.match(listed, { identifier }).find({ found: r.count() });
+  }),
+);
+
+/**
+ * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
+ * window, and their count. A page's replies are `repliesOf`'s.
+ */
+export const filterMembers = {
+  filterCountOf,
+  filterCreatedAtAsc: g.answered(g.paged(filteredListingOf("createdAt", "asc"))),
+  filterCreatedAtDesc: g.answered(g.paged(filteredListingOf("createdAt", "desc"))),
+  filterIdentifierAsc: g.answered(g.paged(filteredIdentifierListingOf("asc"))),
+  filterIdentifierDesc: g.answered(g.paged(filteredIdentifierListingOf("desc"))),
+  filterTitleAsc: g.answered(g.paged(filteredListingOf("titleOrder", "asc"))),
+  filterTitleDesc: g.answered(g.paged(filteredListingOf("titleOrder", "desc"))),
+  filterUpdatedAtAsc: g.answered(g.paged(filteredListingOf("updatedAt", "asc"))),
+  filterUpdatedAtDesc: g.answered(g.paged(filteredListingOf("updatedAt", "desc"))),
+} as const;

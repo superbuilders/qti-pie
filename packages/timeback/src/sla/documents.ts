@@ -30,6 +30,7 @@ import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
+import { itemTypeOf, testItemCountOf } from "#timeback/list-facts.ts";
 import { storedJsonOf } from "#timeback/publish.ts";
 import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
@@ -426,7 +427,22 @@ export interface Published {
       readonly titleFolded: string;
       readonly titleOrder: string;
     }[];
+    readonly VersionItemCount: readonly {
+      readonly identifier: string;
+      readonly items: bigint;
+      readonly kind: "item" | "test";
+      readonly number: bigint;
+    }[];
+    readonly VersionItemType: readonly {
+      readonly identifier: string;
+      readonly itemType: string;
+      readonly kind: "item" | "test";
+      readonly number: bigint;
+    }[];
+    readonly VersionPrompt: readonly never[];
     readonly VersionRepair: readonly never[];
+    readonly VersionTestMode: readonly never[];
+    readonly MetadataFacet: readonly never[];
   };
   /**
    * The stored canonical text's size in UTF-8 bytes.
@@ -614,6 +630,7 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
             ]),
           ).values(),
         ],
+        MetadataFacet: [],
         MetadataString: [],
         ReferenceTarget: targets,
         ResponseRename: [],
@@ -647,6 +664,20 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
         ],
         VersionInteraction:
           shape.kind === "item" ? [{ identifier, kind: "item", number: 0n, type: "choice" }] : [],
+        VersionItemCount:
+          shape.kind === "test"
+            ? [{ ...key, items: testItemCountOf(shape.itemRefs), number: 0n }]
+            : [],
+        VersionItemType:
+          shape.kind === "item"
+            ? [
+                {
+                  ...key,
+                  itemType: itemTypeOf(new Set(qti.Interaction.map((one) => one.kind))),
+                  number: 0n,
+                },
+              ]
+            : [],
         VersionListing: [
           {
             ...key,
@@ -655,7 +686,9 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
             titleOrder: titleOrderOf(new TextEncoder().encode(identifier)),
           },
         ],
+        VersionPrompt: [],
         VersionRepair: [],
+        VersionTestMode: [],
       },
     };
 
@@ -787,6 +820,8 @@ export const rekeyed = (template: Published, identifier: string): Published => {
         ...row,
         identifier,
       })),
+      VersionItemCount: template.timeback.VersionItemCount.map((row) => ({ ...row, identifier })),
+      VersionItemType: template.timeback.VersionItemType.map((row) => ({ ...row, identifier })),
       VersionListing: template.timeback.VersionListing.map((row) => ({
         ...row,
         identifier,
@@ -833,6 +868,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   JsonSlot: documents.flatMap((one) => one.timeback.JsonSlot),
   JsonSlotMedia: documents.flatMap((one) => one.timeback.JsonSlotMedia),
   MediaFile: documents.flatMap((one) => one.timeback.MediaFile),
+  MetadataFacet: documents.flatMap((one) => one.timeback.MetadataFacet),
   MetadataString: documents.flatMap((one) => one.timeback.MetadataString),
   ReferenceTarget: documents.flatMap((one) => one.timeback.ReferenceTarget),
   ResponseRename: documents.flatMap((one) => one.timeback.ResponseRename),
@@ -845,8 +881,12 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   TitleBytes: documents.flatMap((one) => one.timeback.TitleBytes),
   VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
   VersionInteraction: documents.flatMap((one) => one.timeback.VersionInteraction),
+  VersionItemCount: documents.flatMap((one) => one.timeback.VersionItemCount),
+  VersionItemType: documents.flatMap((one) => one.timeback.VersionItemType),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
+  VersionPrompt: documents.flatMap((one) => one.timeback.VersionPrompt),
   VersionRepair: documents.flatMap((one) => one.timeback.VersionRepair),
+  VersionTestMode: documents.flatMap((one) => one.timeback.VersionTestMode),
 });
 /**
  * The structure facts of a test's publish: its `TestStructure` row and each of its families' rows,
@@ -1072,6 +1112,7 @@ export const putInputOf = (document: Published, caller: PutCaller) => {
       gapRenames: [],
       identifier: document.identifier,
       kind: "item" as const,
+      metadataFacets: [],
       metadataStrings: [],
       ownOnly: caller.ownOnly,
       responseRenames: [],
@@ -1084,7 +1125,11 @@ export const putInputOf = (document: Published, caller: PutCaller) => {
       titleFolded: listing.titleFolded,
       titleOrder: listing.titleOrder,
       versionInteractions: timeback.VersionInteraction.map(({ kind, type }) => ({ kind, type })),
+      versionItemCount: document.timeback.VersionItemCount.map(({ items }) => ({ items })),
+      versionItemType: document.timeback.VersionItemType.map(({ itemType }) => ({ itemType })),
+      versionPrompt: [],
       versionRepairs: [],
+      versionTestModes: [],
     },
   };
 };

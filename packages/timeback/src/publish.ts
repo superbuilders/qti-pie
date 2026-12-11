@@ -36,6 +36,7 @@ import { Effect, Option, Schema, Struct } from "effect";
 import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
+import { itemTypeOf, testItemCountOf, testModesOf } from "#timeback/list-facts.ts";
 import { withoutDeclaration } from "#timeback/sent.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
@@ -632,6 +633,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     );
   const content = yield* jsonOf(input.content, Option.some(text));
   const body = yield* jsonOf(input.body, Option.none());
+  const bodyValue: unknown = JSON.parse(strict.decode(input.body));
   const bodyDigest = g.Sha256.ofBytes(body.bytes);
   const contentDigest = g.Sha256.ofBytes(content.bytes);
 
@@ -898,6 +900,23 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         })),
       ),
       interactions: input.kind === "item" ? [{ type: munged.interactionType }] : [],
+      itemCounts:
+        input.kind === "test"
+          ? [
+              {
+                items: testItemCountOf(
+                  targets
+                    .filter((target) => target.kind === "item")
+                    .map((target) => target.identifier),
+                ),
+              },
+            ]
+          : [],
+      itemTypes:
+        input.kind === "item"
+          ? [{ itemType: itemTypeOf(new Set(qti.Interaction.map((row) => row.kind))) }]
+          : [],
+      prompts: [],
       renames,
       repairs,
       responseRenames,
@@ -910,6 +929,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
           ]),
         ).values(),
       ],
+      testModes: input.kind === "test" ? testModesOf(bodyValue) : [],
     },
   };
 });
@@ -954,7 +974,14 @@ export const versionFactsAt = (
       kind: "item" as const,
       ...interaction,
     })),
+    VersionItemCount: version.itemCounts.map((count) => ({ ...key, ...count })),
+    VersionItemType: version.itemTypes.map((type) => ({ ...key, ...type })),
+    VersionPrompt: version.prompts.map((prompt: { readonly promptFolded: string }) => ({
+      ...key,
+      ...prompt,
+    })),
     VersionRepair: version.repairs.map((repair) => ({ ...key, ...repair })),
+    VersionTestMode: version.testModes.map((mode) => ({ ...key, ...mode })),
   };
 };
 

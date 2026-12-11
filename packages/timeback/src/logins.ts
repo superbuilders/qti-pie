@@ -48,6 +48,8 @@ import {
 } from "@qti-pie/pantry/qti/logins.ts";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { facetMembers } from "#timeback/facet-lists.ts";
+import { filterMembers } from "#timeback/filters.ts";
 import { createdOrdinalOf } from "#timeback/ordinal.ts";
 import {
   feedbackCreate,
@@ -78,27 +80,30 @@ import {
   IdentifierFold,
   JsonSlot,
   JsonSlotMedia,
+  ListFactValue,
   ListFold,
   LiveEntry,
   MediaFile,
   MediaUrl,
+  MetadataFacet,
+  MetadataFacetKind,
+  MetadataJson,
   MetadataPath,
   MetadataString,
   MetadataText,
   OwnerSub,
   ResponseRename,
   ResponseValueShift,
+  PutAttempt,
+  PutOutcome,
   RevisionFloor,
   SourceBytes,
   SourceSlot,
   ResponseShape,
   TitleBytes,
-  PutAttempt,
-  PutOutcome,
   TestTools,
   VersionListing,
   VersionContent,
-  MetadataJson,
   ToolName,
   Standing,
   StructureAttribute,
@@ -108,11 +113,17 @@ import {
   StructurePart,
   StructureRule,
   StructureSection,
+  TestModeKind,
   TestTool,
   Timeback,
+  TimebackLists,
   VersionDocument,
   VersionInteraction,
   VersionRepair,
+  VersionItemCount,
+  VersionItemType,
+  VersionPrompt,
+  VersionTestMode,
 } from "#timeback/schema.ts";
 
 /**
@@ -125,19 +136,19 @@ const { Content } = Qti.relations;
  * over `Qti` (pantry's writes) beside one over the level. Every relation is closed, so it inserts
  * and never updates or deletes.
  */
-export const Writer = g.role(Timeback, "writer", g.wholeEntriesOf(Timeback), {
+export const Writer = g.role(TimebackLists, "writer", g.wholeEntriesOf(TimebackLists), {
   contexts: [],
   scope: {},
-  writes: g.wholeWritesOf(Timeback),
+  writes: g.wholeWritesOf(TimebackLists),
 });
 
 /**
  * The loader role: as the writer's, for the bulk load's own login.
  */
-export const Loader = g.role(Timeback, "loader", g.wholeEntriesOf(Timeback), {
+export const Loader = g.role(TimebackLists, "loader", g.wholeEntriesOf(TimebackLists), {
   contexts: [],
   scope: {},
-  writes: g.wholeWritesOf(Timeback),
+  writes: g.wholeWritesOf(TimebackLists),
 });
 
 /**
@@ -150,7 +161,7 @@ export const Loader = g.role(Timeback, "loader", g.wholeEntriesOf(Timeback), {
  * whole (grizzle's `OutsideRole` at `workload`, as pantry's `Uploader` notes), so that is the least
  * grizzle admits for this program.
  */
-export const MetadataWriter = g.role(Timeback, "metadata", g.wholeEntriesOf(Timeback), {
+export const MetadataWriter = g.role(TimebackLists, "metadata", g.wholeEntriesOf(TimebackLists), {
   contexts: [],
   scope: {},
   writes: g.writesUnder("insert", ["DocumentChange", "DocumentMetadata", "MetadataString"]),
@@ -159,7 +170,7 @@ export const MetadataWriter = g.role(Timeback, "metadata", g.wholeEntriesOf(Time
 /**
  * The reader role: every relation whole, writing nothing.
  */
-export const Reader = g.role(Timeback, "reader", g.wholeEntriesOf(Timeback), {
+export const Reader = g.role(TimebackLists, "reader", g.wholeEntriesOf(TimebackLists), {
   contexts: [],
   scope: {},
   writes: {},
@@ -1315,6 +1326,7 @@ const changeFacts = {
   JsonSlot: [],
   JsonSlotMedia: [],
   MediaFile: [],
+  MetadataFacet: [],
   MetadataString: [],
   ResponseRename: [],
   ResponseShape: [],
@@ -1326,8 +1338,12 @@ const changeFacts = {
   TitleBytes: [],
   VersionDocument: [],
   VersionInteraction: [],
+  VersionItemCount: [],
+  VersionItemType: [],
   VersionListing: [],
+  VersionPrompt: [],
   VersionRepair: [],
+  VersionTestMode: [],
 } as const;
 
 /**
@@ -2315,6 +2331,77 @@ const putFacts = g.ChangeSet.empty(Timeback)
     }),
   )
   .insert(
+    VersionItemType,
+    g.query(Timeback).rule((r) => {
+      const sent = r.relation("versionItemType", { itemType: ListFactValue });
+      const { number } = g.v(r.relation("advanced", advancedFields), "typed");
+      const { itemType } = g.v(sent, "itemType");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(sent, { itemType })
+        .find({ identifier: putIdentifier, itemType, kind: putKind, number });
+    }),
+  )
+  .insert(
+    VersionItemCount,
+    g.query(Timeback).rule((r) => {
+      const sent = r.relation("versionItemCount", { items: g.natural });
+      const { number } = g.v(r.relation("advanced", advancedFields), "counted");
+      const { items } = g.v(sent, "items");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(sent, { items })
+        .find({ identifier: putIdentifier, items, kind: putKind, number });
+    }),
+  )
+  .insert(
+    VersionTestMode,
+    g.query(Timeback).rule((r) => {
+      const sent = r.relation("versionTestModes", {
+        mode: g.closedId(TestModeKind),
+        value: ListFactValue,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "moded");
+      const { mode, value } = g.v(sent, "mode");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(sent, { mode, value })
+        .find({ identifier: putIdentifier, kind: putKind, mode, number, value });
+    }),
+  )
+  .insert(
+    VersionPrompt,
+    g.query(Timeback).rule((r) => {
+      const sent = r.relation("versionPrompt", { promptFolded: ListFold });
+      const { number } = g.v(r.relation("advanced", advancedFields), "prompted");
+      const { promptFolded } = g.v(sent, "prompt");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(sent, { promptFolded })
+        .find({ identifier: putIdentifier, kind: putKind, number, promptFolded });
+    }),
+  )
+  .insert(
+    MetadataFacet,
+    g.query(Timeback).rule((r) => {
+      const sent = r.relation("metadataFacets", {
+        facet: g.closedId(MetadataFacetKind),
+        value: ListFactValue,
+      });
+      const { seq } = g.v(r.relation("advanced", advancedFields), "faceted");
+      const { facet, value } = g.v(sent, "facet");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { seq, setsMetadata: true })
+        .match(sent, { facet, value })
+        .find({ facet, identifier: putIdentifier, kind: putKind, seq, value });
+    }),
+  )
+  .insert(
     ChoiceRename,
     g.query(Timeback).rule((r) => {
       const rows = r.relation("choiceRenames", {
@@ -3228,11 +3315,13 @@ export const timebackReaderSla = { millis: 16929 } as const;
  * @returns The login.
  */
 export const timebackReaderOf = (limit: LoginLimit) =>
-  g.login(Timeback, "timeback_reader_app", [Reader], {
+  g.login(TimebackLists, "timeback_reader_app", [Reader], {
     connections: limit.connections,
     sla: timebackReaderSla,
     workload: [
       g.workload(Reader, {
+        ...facetMembers,
+        ...filterMembers,
         ...listMembers,
         choiceRenamesOf,
         gradingReadAt,
@@ -3289,7 +3378,7 @@ export const timebackWriterSla = { millis: 44326 } as const;
  * @returns The login.
  */
 export const timebackWriterOf = (limit: LoginLimit) =>
-  g.login(Timeback, "timeback_writer_app", [Writer], {
+  g.login(TimebackLists, "timeback_writer_app", [Writer], {
     connections: limit.connections,
     sla: timebackWriterSla,
     workload: [
@@ -3382,7 +3471,7 @@ export const timebackMetadataSla = { millis: 1617215 } as const;
  * @returns The login.
  */
 export const timebackMetadataOf = (limit: LoginLimit) =>
-  g.login(Timeback, "timeback_metadata_app", [MetadataWriter], {
+  g.login(TimebackLists, "timeback_metadata_app", [MetadataWriter], {
     connections: limit.connections,
     sla: timebackMetadataSla,
     workload: [
@@ -3457,7 +3546,7 @@ export const versionDigestsMax = Math.floor(
  * @returns The login.
  */
 export const timebackLoaderOf = (limit: LoginLimit) =>
-  g.login(Timeback, "timeback_loader_app", [Loader], {
+  g.login(TimebackLists, "timeback_loader_app", [Loader], {
     connections: limit.connections,
     sla: timebackLoaderSla,
     workload: [

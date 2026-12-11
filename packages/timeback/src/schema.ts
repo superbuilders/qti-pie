@@ -188,6 +188,10 @@ export const documentLaws = {
     source:
       "Neon DOC-LEVEL review 2, timeback-layer-review D1, B2 and timeback-review-fold 4: an owner, a metadata value and a test's tools stand exactly where the change that writes them says they are present, and a version's renames, repairs and tools are families fixed at insert, so nothing is attached to a change after it",
   },
+  "Facts of a list": {
+    source:
+      "QTI-service's list routes (lane TIMEBACK-PERF, L1b): TimeBack's list filters and facets read an item's type, a test's item count, its parts' JSON-copy modes, an item's prompt and a test's subject and grade, stored columns of its own (beyond-qti-2 list-predicates.ts, document-store.ts derivedTestColumns); each kept version states its kind's facts, written by #timeback/list-facts.ts's host functions",
+  },
   "Feedback live once": {
     source:
       "TimeBack's partial unique index feedback_identifier_live (beyond-qti-2 0002) and the coordinator's ruling (2026-12-11): an identifier has at most one live row, every withdrawn one kept",
@@ -679,6 +683,113 @@ export const DocumentOwner = named(
     "kind",
     "seq",
   ]),
+);
+
+/**
+ * A list fact's value as TimeBack's columns held it: an item's type, a test's subject or grade, a
+ * test part's mode. Any text within a title's order key's bytes.
+ */
+export const ListFactValue = g.str.bytes(listOrderMaxBytes);
+
+/**
+ * Each kept item version's type, TimeBack's `assessment_items.type` (lists' `type=` and `filter=`):
+ * the first interaction of `#timeback/list-facts.ts`'s `itemTypeOf`'s order the item holds, else
+ * `unknown`; a loaded version's as TimeBack stored it. One a kept item version ("Facts of a list").
+ */
+export const VersionItemType = g.relation(
+  "VersionItemType",
+  { ...keyed, itemType: ListFactValue, number: g.natural },
+  ["identifier", "kind", "number"],
+);
+
+/**
+ * Each kept test version's count of item refs, TimeBack's `cardinality(item_identifiers)` (lists'
+ * `qti-assessment-item-count` and `hasQuestions=`): every item ref the test names, duplicates kept
+ * (`testItemCountOf`). One a kept test version ("Facts of a list").
+ */
+export const VersionItemCount = g.relation(
+  "VersionItemCount",
+  { ...keyed, items: g.natural, number: g.natural },
+  ["identifier", "kind", "number"],
+);
+
+/**
+ * Which mode of a test part a mode value is: its `navigationMode` or its `submissionMode`.
+ */
+export const TestModeKind = g.closed.unordered("TestModeKind", ["navigation", "submission"]);
+
+/**
+ * The text fields a list's filter compares (lane TIMEBACK-PERF, L1b): TimeBack's `identifier`,
+ * `title` (by its order key), `owner`, an item's `type`, a test's `qti-subject` and `qti-grade`.
+ */
+export const ListTextField = g.closed.unordered("ListTextField", [
+  "grade",
+  "identifier",
+  "owner",
+  "subject",
+  "title",
+  "type",
+]);
+
+/**
+ * The time fields a list's filter compares: TimeBack's `createdAt` and `updatedAt`.
+ */
+export const ListTimeField = g.closed.unordered("ListTimeField", ["createdAt", "updatedAt"]);
+
+/**
+ * A filter's comparisons that hold of a value it holds: TimeBack's `=`, `<`, `<=`, `>` and `>=`
+ * (`!=`, which holds of a value absent, is a clause of its own).
+ */
+export const ListOp = g.closed.unordered("ListOp", ["eq", "ge", "gt", "le", "lt"]);
+
+/**
+ * The equality facets a list of one facet value reads ({@link LiveFacet}).
+ */
+export const ListFacet = g.closed.unordered("ListFacet", [
+  "grade",
+  "navigation",
+  "submission",
+  "subject",
+  "type",
+]);
+
+/**
+ * Each mode a kept test version's parts hold in its body's JSON copy (`qti-test-part`), TimeBack's
+ * `navigationMode=` and `submissionMode=` (`body @> …`), each distinct value once
+ * (`testModesOf`). A test written as XML alone holds none ("Facts of a list").
+ */
+export const VersionTestMode = g.relation(
+  "VersionTestMode",
+  { ...keyed, mode: g.closedId(TestModeKind), number: g.natural, value: ListFactValue },
+  ["identifier", "kind", "number", "mode", "value"],
+);
+
+/**
+ * A loaded item version's prompt folded (`promptFoldOf` of TimeBack's `body->>'qti-prompt-text'`,
+ * where that is not null): TimeBack's items' `search=`. No write of the store's makes one
+ * ("Facts of a list").
+ */
+export const VersionPrompt = g.relation(
+  "VersionPrompt",
+  { ...keyed, number: g.natural, promptFolded: ListFold },
+  ["identifier", "kind", "number"],
+);
+
+/**
+ * Which tag of a test's metadata a facet is: its `subject` or its `grade`.
+ */
+export const MetadataFacetKind = g.closed.unordered("MetadataFacetKind", ["grade", "subject"]);
+
+/**
+ * A test's subject or grade as its metadata at a change gives it, TimeBack's derived columns
+ * (`metadataFacetsOf`: a subject where `metadata.subject` is a truthy primitive, a grade where
+ * `metadata.grade` is a primitive not null, each as its text): lists' `subject=`, `grade=` and
+ * `qti-subject`, `qti-grade`. None where the tag is absent ("Facts of a list").
+ */
+export const MetadataFacet = g.relation(
+  "MetadataFacet",
+  { ...keyed, facet: g.closedId(MetadataFacetKind), seq: g.natural, value: ListFactValue },
+  ["identifier", "kind", "seq", "facet"],
 );
 
 /**
@@ -1622,6 +1733,17 @@ export const TimebackStored = g.schema.extend(
     VersionListing,
     InteractionType,
     VersionInteraction,
+    VersionItemType,
+    VersionItemCount,
+    TestModeKind,
+    ListTextField,
+    ListTimeField,
+    ListOp,
+    ListFacet,
+    VersionTestMode,
+    VersionPrompt,
+    MetadataFacetKind,
+    MetadataFacet,
     DocumentOwner,
     DocumentMetadata,
     MetadataString,
@@ -1668,6 +1790,89 @@ export const TimebackStored = g.schema.extend(
   ],
   [
     timebackKey,
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "item")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+        g.on(VersionItemType, "kind", "identifier", "number"),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(VersionItemType, "kind", "identifier", "number"),
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "item")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+        g.on(VersionItemCount, "kind", "identifier", "number"),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(VersionItemCount, "kind", "identifier", "number"),
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(VersionTestMode, "kind", "identifier", "number"),
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(VersionPrompt, "kind", "identifier", "number"),
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "item")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.check("Facet_of_a_test", MetadataFacet, (f) => g.Logic.eq(f.kind, "test")),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
+        g.on(MetadataFacet, "kind", "identifier", "seq"),
+        g.on(DocumentMetadata, "kind", "identifier", "seq"),
+      ),
+    ),
     named(
       "Listing of a version",
       g.contained(
@@ -2820,8 +3025,12 @@ export const LiveEntry = g.derived(
       .match(DocumentChange, {
         at: c.at,
         createdAt: c.createdAt,
+        hasMetadata: c.hasMetadata,
+        hasOwner: c.hasOwner,
         identifier: c.identifier,
         kind: c.kind,
+        metadataSeq: c.metadataSeq,
+        ownerSeq: c.ownerSeq,
         seq: c.seq,
         standing: "live",
         updatedAt: c.updatedAt,
@@ -2845,10 +3054,14 @@ export const LiveEntry = g.derived(
       .find({
         at: c.at,
         createdAt: c.createdAt,
+        hasMetadata: c.hasMetadata,
+        hasOwner: c.hasOwner,
         identifier: c.identifier,
         identifierFolded,
         kind: c.kind,
+        metadataSeq: c.metadataSeq,
         ordinal,
+        ownerSeq: c.ownerSeq,
         titleFolded,
         titleOrder,
         updatedAt: c.updatedAt,
@@ -3176,3 +3389,215 @@ export const Timeback = g.schema.extend(
     named("Feedback live once", g.key(g.on(LiveFeedback, "identifier"))),
   ],
 );
+
+/**
+ * Each live key's equality facets beside the fields its lists sort by (lane TIMEBACK-PERF, L1b): an
+ * item's type, a test's subject and grade (its current metadata's), and each navigation and
+ * submission mode its current version's parts hold in their JSON copy (none for a test written as
+ * XML alone), one row a facet and value. It reads the stored {@link LiveEntry}, a level below it,
+ * and the one fact relation a facet's value is: so it is stored, and a write keeps it from the
+ * live rows its own key's change moved, one probe of a fact relation a moved row and rule of its
+ * kind (each rule is of the one kind "Facts of a list" lets its fact relation hold), and re-derives
+ * no key's live change of its own. A list of one facet value is one range of an index
+ * over its sort: TimeBack's `type=`, `subject=`, `grade=`, `navigationMode=` and `submissionMode=`
+ * alone, and a filter of one such equality. A value is read by its digest, which every index of a
+ * facet holds beside the sort it pages by, since a value as long as a title's would not fit one
+ * index row beside a title's key.
+ */
+export const LiveFacet = g.derived(
+  "LiveFacet",
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const e = g.v(LiveEntry, "typeEntry");
+      const { itemType: value } = g.v(VersionItemType, "typeFact");
+
+      return r
+        .match(LiveEntry, {
+          at: e.at,
+          createdAt: e.createdAt,
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          version: e.version,
+        })
+        .where(g.Logic.eq(e.kind, "item"))
+        .match(VersionItemType, {
+          identifier: e.identifier,
+          itemType: value,
+          kind: e.kind,
+          number: e.version,
+        })
+        .find({
+          at: e.at,
+          createdAt: e.createdAt,
+          facet: ListFacet.handle("type"),
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          value,
+          valueDigest: g.Crypto.sha256(value),
+        });
+    })
+    .rule((r) => {
+      const e = g.v(LiveEntry, "subjectEntry");
+      const { value } = g.v(MetadataFacet, "subjectFact");
+
+      return r
+        .match(LiveEntry, {
+          at: e.at,
+          createdAt: e.createdAt,
+          hasMetadata: e.hasMetadata,
+          identifier: e.identifier,
+          kind: e.kind,
+          metadataSeq: e.metadataSeq,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          version: e.version,
+        })
+        .where(g.Logic.eq(e.kind, "test"))
+        .where(e.hasMetadata)
+        .match(MetadataFacet, {
+          facet: "subject",
+          identifier: e.identifier,
+          kind: e.kind,
+          seq: e.metadataSeq,
+          value,
+        })
+        .find({
+          at: e.at,
+          createdAt: e.createdAt,
+          facet: ListFacet.handle("subject"),
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          value,
+          valueDigest: g.Crypto.sha256(value),
+        });
+    })
+    .rule((r) => {
+      const e = g.v(LiveEntry, "gradeEntry");
+      const { value } = g.v(MetadataFacet, "gradeFact");
+
+      return r
+        .match(LiveEntry, {
+          at: e.at,
+          createdAt: e.createdAt,
+          hasMetadata: e.hasMetadata,
+          identifier: e.identifier,
+          kind: e.kind,
+          metadataSeq: e.metadataSeq,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          version: e.version,
+        })
+        .where(g.Logic.eq(e.kind, "test"))
+        .where(e.hasMetadata)
+        .match(MetadataFacet, {
+          facet: "grade",
+          identifier: e.identifier,
+          kind: e.kind,
+          seq: e.metadataSeq,
+          value,
+        })
+        .find({
+          at: e.at,
+          createdAt: e.createdAt,
+          facet: ListFacet.handle("grade"),
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          value,
+          valueDigest: g.Crypto.sha256(value),
+        });
+    })
+    .rule((r) => {
+      const e = g.v(LiveEntry, "navigationEntry");
+      const { value } = g.v(VersionTestMode, "navigationFact");
+
+      return r
+        .match(LiveEntry, {
+          at: e.at,
+          createdAt: e.createdAt,
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          version: e.version,
+        })
+        .where(g.Logic.eq(e.kind, "test"))
+        .match(VersionTestMode, {
+          identifier: e.identifier,
+          kind: e.kind,
+          mode: "navigation",
+          number: e.version,
+          value,
+        })
+        .find({
+          at: e.at,
+          createdAt: e.createdAt,
+          facet: ListFacet.handle("navigation"),
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          value,
+          valueDigest: g.Crypto.sha256(value),
+        });
+    })
+    .rule((r) => {
+      const e = g.v(LiveEntry, "submissionEntry");
+      const { value } = g.v(VersionTestMode, "submissionFact");
+
+      return r
+        .match(LiveEntry, {
+          at: e.at,
+          createdAt: e.createdAt,
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          version: e.version,
+        })
+        .where(g.Logic.eq(e.kind, "test"))
+        .match(VersionTestMode, {
+          identifier: e.identifier,
+          kind: e.kind,
+          mode: "submission",
+          number: e.version,
+          value,
+        })
+        .find({
+          at: e.at,
+          createdAt: e.createdAt,
+          facet: ListFacet.handle("submission"),
+          identifier: e.identifier,
+          kind: e.kind,
+          ordinal: e.ordinal,
+          titleOrder: e.titleOrder,
+          updatedAt: e.updatedAt,
+          value,
+          valueDigest: g.Crypto.sha256(value),
+        });
+    }),
+);
+
+/**
+ * Timeback's lists' level above {@link Timeback}: {@link LiveFacet} alone, a stored derived relation
+ * over the stored {@link LiveEntry}, which grizzle admits only a level above the relation it reads.
+ * Every login of the installation is over it, so each write keeps it.
+ */
+export const TimebackLists = g.schema.extend([Timeback], "TimebackLists", [LiveFacet], []);

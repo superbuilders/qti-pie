@@ -38,9 +38,10 @@ const InstalledTables = Schema.Struct({
 });
 
 /**
- * The PostgreSQL schemas the Timeback level installs.
+ * The PostgreSQL schemas the Timeback levels install: `Timeback`'s and the lists' level above it,
+ * `TimebackLists`.
  */
-const levelSchemas = ["timeback", "timeback_stored"] as const;
+const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
 
 /**
  * The tables the level installs at grizzle 47f03b72: 27 with the lists (lane TIMEBACK-PERF), which
@@ -54,11 +55,12 @@ const levelSchemas = ["timeback", "timeback_stored"] as const;
  * since their package's facts sit under pantry's sealed `Package` unit rather than a unit of this
  * level's own, which the shared key leaves no room for. The feedback store's 5 relations and 2
  * stored derived ones (`FeedbackText`, `Feedback`, `FeedbackQuestion`, `FeedbackWithdrawn`,
- * `FeedbackQuestionWithdrawn`; `LiveFeedback`, `LiveQuestionFeedback`, lane TIMEBACK-FEEDBACK); and
- * D1's `PutAttempt`, always empty, and `TitleBytes`, each title once by its digest (lane
- * TIMEBACK-PERF), as generated.
+ * `FeedbackQuestionWithdrawn`; `LiveFeedback`, `LiveQuestionFeedback`, lane TIMEBACK-FEEDBACK);
+ * D1's `PutAttempt`, always empty, and `TitleBytes`, each title once by its digest; and the list
+ * facts of L1b, `VersionItemType`, `VersionItemCount`, `VersionTestMode`, `VersionPrompt` and
+ * `MetadataFacet`, and the stored `LiveFacet` (lane TIMEBACK-PERF), as generated.
  */
-const tableBudget = 50;
+const tableBudget = 56;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -67,11 +69,12 @@ const tableBudget = 50;
  * test structure's keys and law indexes (lane TIMEBACK-STRUCT); the feedback store's (lane
  * TIMEBACK-FEEDBACK): each relation's key, FeedbackQuestion's key on its feedback row, the feedback
  * key its question's type is held to, LiveFeedback's and LiveQuestionFeedback's keys, and the
- * floor's feedback ordinal's key; and D1's `PutAttempt` key and the place keys and gapless
+ * floor's feedback ordinal's key; D1's `PutAttempt` key and the place keys and gapless
  * containments of the five families it restates as place rows (findings row 74), and
- * `TitleBytes`'s key (lane TIMEBACK-PERF), as generated.
+ * `TitleBytes`'s key; and the list facts' keys and their containments' indexes (L1b), and
+ * `LiveFacet`'s key and one index a sort (lane TIMEBACK-PERF), as generated.
  */
-const indexBudget = 96;
+const indexBudget = 116;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

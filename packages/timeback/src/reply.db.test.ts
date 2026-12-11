@@ -449,6 +449,7 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
         })),
         MediaFile: [],
         MediaReference: imagePaths.map((target) => ({ package: pkg, path: itemPath, target })),
+        MetadataFacet: [],
         MetadataString: [],
         NormalMaximum: [],
         OperandLiteral: [],
@@ -499,6 +500,8 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
           },
         ],
         VersionInteraction: [{ ...version, type: "unknown" }],
+        VersionItemCount: [],
+        VersionItemType: [{ ...version, itemType: "unknown" }],
         VersionListing: [
           {
             ...version,
@@ -506,7 +509,9 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
             titleOrder: titleOrderOf(new TextEncoder().encode(name)),
           },
         ],
+        VersionPrompt: [],
         VersionRepair: [],
+        VersionTestMode: [],
       },
     },
     params: {
@@ -756,6 +761,7 @@ describe("a TimeBack GET", () => {
                   JsonSlot: [],
                   JsonSlotMedia: [],
                   MediaFile: [],
+                  MetadataFacet: [],
                   MetadataString: [],
                   ResponseRename: [],
                   ResponseShape: [],
@@ -767,8 +773,12 @@ describe("a TimeBack GET", () => {
                   TitleBytes: [],
                   VersionDocument: [],
                   VersionInteraction: [],
+                  VersionItemCount: [],
+                  VersionItemType: [],
                   VersionListing: [],
+                  VersionPrompt: [],
                   VersionRepair: [],
+                  VersionTestMode: [],
                 },
               },
               params: {

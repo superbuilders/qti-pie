@@ -11,12 +11,12 @@ import {
   timebackReaderOf,
   timebackWriterOf,
 } from "#timeback/logins.ts";
-import { Timeback } from "#timeback/schema.ts";
+import { TimebackLists } from "#timeback/schema.ts";
 
 /**
  * The schemas the configuration installs.
  */
-export const schemas = [Timeback] as const;
+export const schemas = [TimebackLists] as const;
 
 /**
  * An ECS service's deployment as the scheduler reads it: the tasks it keeps running
