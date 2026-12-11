@@ -62,6 +62,8 @@ export { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
 export { strayChoices } from "#processing/alpha/timeback/stray-choices.ts";
 export { repeatedPoolChoices } from "#processing/alpha/timeback/repeated-pool-choices.ts";
 export { sharedResponses } from "#processing/alpha/timeback/shared-responses.ts";
+export { unprefixedGaps } from "#processing/alpha/timeback/unprefixed-gaps.ts";
+export type { GapsNamed, UnprefixedGaps } from "#processing/alpha/timeback/unprefixed-gaps.ts";
 export type {
   ResponseApart,
   ResponseListed,
