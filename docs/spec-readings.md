@@ -962,6 +962,15 @@ against it. A reading that is not an information-model-over-XSD case says which 
   `pattern-mask` as written and checks no response. This is not a case of documents in conflict: the information
   model leaves the matched text open. (The renderer's phase-3 default, delivery spec section 5.1, applied in plate;
   2026-11-04.)
+- [`pattern-mask-key`] **A `pattern-mask` never judges an item's key: a correct response or a crediting map entry past its box's
+  mask is graded as written.** The information model gives the mask to "the candidate's response", which "must match in
+  order to be considered valid" (sections 5.48.4 and 5.162.5), and says nothing of the key; the core's key gate
+  (`compile/key.ts`) refuses a key no candidate can enter, and a mask decides only what a candidate can type, not what
+  value is graded, since grading compares values. So a key `2.49e-15` under `[0-9]+(\.[0-9]+)?`, which
+  `0.00000000000000249` enters, a key `-10` under that mask, and a key `352` under the literal word `NUMERIC` as a mask
+  are all graded as written, as TimeBack's old service graded them, and the mask stays in the content as delivery.
+  QTI-service's ruling of 2026-12-11 on 26 census items that scored lower than upstream. A point off its image or
+  stage still makes a key unenterable.
 - [`pattern-mask-escapes`] **In a `pattern-mask`, a category escape follows the Unicode version the engine ships, and `\i` and `\c` follow
   XML 1.0 Second Edition's name characters, as XML Schema 1.0 reads them.** The information model takes
   `pattern-mask`'s language from Appendix F of XML Schema Part 2 (sections 5.48.4 and 5.162.5). In XML Schema Part 2

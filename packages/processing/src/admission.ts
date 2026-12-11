@@ -109,8 +109,9 @@ export const minimumCodes = [
 /**
  * The tier (b) codes that say a response has no form the interaction's controls let a candidate
  * give: a text past its `pattern-mask`, a point past the image or stage it is placed on. Refused
- * only under `validate-responses`, like {@link minimumCodes}, but a key that breaks one is
- * unenterable.
+ * only under `validate-responses`, like {@link minimumCodes}; a key placed past its image or stage
+ * is unenterable, and a key past its mask is not, since a mask never judges a key
+ * (`#processing/compile/key.ts`).
  */
 export const formCodes = [
   "patternMismatch",

@@ -207,13 +207,13 @@ const cases: readonly {
   },
   {
     body: masked("^[0-9]*$"),
-    name: "a text entry key 12 under ^[0-9]*$, whose ^ and $ are literal in XSD's expressions (§5.162.5, XSD Appendix F)",
+    name: "a text entry key 12 under ^[0-9]*$, whose ^ and $ are literal in XSD's expressions: a mask never judges a key (reading pattern-mask-key)",
     response: response("single", "string", ["12"], []),
-    unenterable: true,
+    unenterable: false,
   },
   {
     body: masked("[0-9]+"),
-    name: "a text entry map entry crediting 3., which [0-9]+ refuses",
+    name: "a text entry map entry crediting 3., which [0-9]+ refuses: graded as written, a mask never judging a key",
     response: response(
       "single",
       "string",
@@ -223,7 +223,13 @@ const cases: readonly {
         ["3.", "1"],
       ],
     ),
-    unenterable: true,
+    unenterable: false,
+  },
+  {
+    body: masked("NUMERIC"),
+    name: "a text entry key 352 under the literal word NUMERIC as its mask, as TimeBack writes it",
+    response: response("single", "string", ["352"], []),
+    unenterable: false,
   },
   {
     body: pointed("0"),

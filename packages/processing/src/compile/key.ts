@@ -8,8 +8,14 @@
  * - Every tier (a) reason refuses it: a value no conforming interaction can produce, among them a
  *   choice the interaction does not draw (`unknownChoice`) and a gap given two texts
  *   (`gapMatchGapFull`), which no candidate can post however the test validates;
- * - A `patternMismatch` refuses it whatever `validate-responses` says, since a test can turn
- *   validation on for any ref of the item without the item being published again.
+ * - A form no control gives (`positionObjectOffStage`, `selectPointBeyond`) refuses it whatever
+ *   `validate-responses` says, since a test can turn validation on for any ref of the item without
+ *   the item being published again.
+ *
+ * A `pattern-mask` never judges a key (QTI-service, 2026-12-11; reading `pattern-mask-key`): the
+ * mask is delivery, what a player lets a candidate type, and grading compares values, so a key past
+ * its box's mask (`2.49e-15` under `[0-9]+(\.[0-9]+)?`, `352` under the literal word `NUMERIC`) is
+ * graded as written, as TimeBack's old service graded it.
  *
  * Such an item is valid QTI 3.0.1 and is stored as written; it is never served for credit, since a
  * key no candidate can enter makes the credit it earns unreachable (`unenterable-key`).
@@ -33,13 +39,15 @@ import type { Single, Value } from "#processing/value.ts";
 
 /**
  * Whether an admission code makes a key unenterable: every code but a minimum's
- * (`minimumCodes`), since a key short of a minimum is still an answer a candidate can post, and a
- * key past a limit (tier (a)) or of no form the controls give (`formCodes`) is none.
+ * (`minimumCodes`), since a key short of a minimum is still an answer a candidate can post, and
+ * but `patternMismatch`, since a mask governs typing, never a value graded; a key past a limit
+ * (tier (a)) or of a form the controls do not give (a point off its image or stage) is none.
  *
  * @param code - The code.
  * @returns Whether it refuses a key.
  */
-const refusesKey = (code: AdmissionCode): boolean => !minimumCodes.some((each) => each === code);
+const refusesKey = (code: AdmissionCode): boolean =>
+  code !== "patternMismatch" && !minimumCodes.some((each) => each === code);
 
 /**
  * A credited value as an answer posts it: the single itself for a single response, a container of
