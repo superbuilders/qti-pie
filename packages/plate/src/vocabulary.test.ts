@@ -1,4 +1,5 @@
 import { regex } from "arkregex";
+import { inCache } from "@qti-pie/inputs/cache.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
@@ -8,11 +9,13 @@ import type { Color } from "@ui-sdk/core/color";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, boolean, constant, element, int, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Schema } from "effect";
 import { ZoomFactor, catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import { boxHolds } from "#plate/test/box.ts";
+import { sharedVocabulary } from "#plate/test/inputs.ts";
 import {
   colourClasses,
   groundClasses,
@@ -646,5 +649,58 @@ describe("plate's colour vocabulary", () => {
       ),
       [],
     );
+  });
+});
+
+/**
+ * QTI 3's shared vocabulary as the suite's setup fetched and rendered it (`#plate/test/inputs.ts`).
+ */
+const sharedVocabularyText = readFileSync(
+  Effect.runSync(
+    Effect.gen(function* sharedVocabularyPath() {
+      return yield* inCache(sharedVocabulary.rendering.path);
+    }),
+  ),
+  "utf-8",
+);
+
+/**
+ * A list style class section 1 defines, by its heading (`1.1.7.2 .qti-list-style-type-none`).
+ */
+const definedListStyle = regex("1\\.1\\.7\\.\\d+ \\.qti-list-style-type-([a-z-]+)", "gu");
+
+/**
+ * A list style rule a stylesheet writes: the class and the list-style-type it sets.
+ */
+const listStyleRule = regex(
+  "\\.qti-list-style-type-([a-z-]+) \\{\\s*list-style-type: ([a-z-]+);",
+  "gu",
+);
+
+/**
+ * Each list style rule of a text, as `class: type`, in the text's order.
+ *
+ * @param text The text.
+ * @returns Its rules.
+ */
+const listStyleRules = (text: string): readonly string[] =>
+  [...text.matchAll(listStyleRule)].map(([, name, type]) => `${name ?? ""}: ${type ?? ""}`);
+
+describe("styles/theme.css's list styles", () => {
+  it("draw exactly the list styles both sections of QTI 3's shared vocabulary define, each with the list-style-type section 2 gives it", () => {
+    const body = sharedVocabularyText.slice(
+      sharedVocabularyText.lastIndexOf("1. SECTION 1: Shared Interaction Vocabulary"),
+    );
+    const defined = new Set([...body.matchAll(definedListStyle)].map(([, name]) => name));
+    const from = sharedVocabularyText.lastIndexOf("2.10 List Styles");
+    const styled = listStyleRules(
+      sharedVocabularyText.slice(from, sharedVocabularyText.indexOf("2.11 Layout", from)),
+    );
+
+    assertThat(
+      listStyleRules(theme),
+      multisetOf(styled.filter((rule) => defined.has(rule.slice(0, rule.indexOf(":"))))),
+    );
+    assert.include(listStyleRules(theme), "none: none");
   });
 });

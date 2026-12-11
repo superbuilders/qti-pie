@@ -3815,9 +3815,14 @@
   }
 
   /*
-   * List styles: the 45 names both sections of the vocabulary list, each class setting the
-   * list-style-type of its own name.
+   * List styles: the 46 names both sections of the vocabulary list (1.1.7, 2.10), each class
+   * setting the list-style-type of its own name; none draws no marker, as a list whose items write
+   * their own numbers needs.
    */
+  :where([data-plate-content]) .qti-list-style-type-none {
+    list-style-type: none;
+  }
+
   :where([data-plate-content]) .qti-list-style-type-arabic-indic {
     list-style-type: arabic-indic;
   }
