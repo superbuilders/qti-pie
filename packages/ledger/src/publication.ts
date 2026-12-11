@@ -184,26 +184,12 @@ const templateDefaultsOf = (
 };
 
 /**
- * Whether an item declares a variable of base type `file`, which plate's open refuses as a defect
- * (`DeliveredBaseType`, `@qti-pie/plate`'s `#plate/model/values.ts`): its printed text is not
- * judged until plate opens a file declaration.
- *
- * @param item - The compiled item.
- * @returns Whether one of its declarations is of base type `file`.
- */
-const declaresFile = (item: CompiledItem): boolean =>
-  [...item.declarations.values()].some(
-    ({ type }) => type.cardinality !== "record" && type.base === "file",
-  );
-
-/**
  * Judge every item and test of a package that compiled, the documents a delivery serves, by
  * plate's "Printed text bound": each opened from its canonical text's bytes, as the delivery opens
  * it; an item by `printedTextRefusal`, bounded by what its variables may hold
  * (`valueSizesOf`), its tests' template defaults among them; a test's rubrics by
  * `rubricPrintedTextRefusal`, bounded by what its outcomes may hold (`testValueSizesOf`). A
- * document plate leaves unchecked renders nothing and is not judged, nor is an item that declares a
- * variable of base type `file` ({@link declaresFile}), which plate does not open yet.
+ * document plate leaves unchecked renders nothing and is not judged.
  *
  * @param documents - The package's documents, as pantry admitted them.
  * @param items - The compiled items, by path.
@@ -218,8 +204,7 @@ const printedTextOf = Effect.fn("publication.printedText")(function* printedText
   const defaults = templateDefaultsOf(tests.map(({ test }) => test));
   const compiledTests = new Map(tests.map(({ path, test }) => [path, test]));
   for (const listed of documents) {
-    const compiled = items.get(listed.path);
-    const item = compiled === undefined || declaresFile(compiled) ? undefined : compiled;
+    const item = items.get(listed.path);
     const test = compiledTests.get(listed.path);
     if (item === undefined && test === undefined) {
       continue;
