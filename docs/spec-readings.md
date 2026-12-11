@@ -6092,6 +6092,18 @@ against it. A reading that is not an information-model-over-XSD case says which 
     declared values hold a coordinate no integer is (`3.5 -2`), and which the rules read only as an operand of `qti-match` or `qti-is-null` (its value or correct
     response), is declared a string response; QTI 3.0.1's point is two integers, and the old service compared
     point values as text (`comparison.ts:203-215`).
+  - `gap-capacity`, now the repair `gapBins` (`src/alpha/timeback/gap-bins.ts`): a Gap Match whose gaps are bins
+    (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`), which QTI 3.0.1 cannot write (the ASI XSD's
+    `GapDType` declares no `match-max`, and admission refuses a second choice, `gapMatchGapFull`), is rewritten into
+    the interaction QTI 3.0.1 gives bins, every identifier and pair kept, so its key, processing and recorded answers
+    stand (QTI-service's ruling, 2026-12-11): where the key repeats a pair, a Graphic Gap Match (§5.60, whose response
+    may repeat a pair), each gap a hotspot of its bin's capacity, on the item's own image where it draws its bins as
+    positioned boxes, else on a plain SVG of labelled boxes drawn deterministically (`binsSvg`) and stored at
+    `media/<sha256>.svg`; otherwise a Match (§5.88), the bins its second set. A gap is a bin where it writes a
+    `match-max` other than 1, or where the key fills it more than once from sources that may be placed more than
+    once; a key that repeats a pair into a gap writing no capacity from a bounded source is listed for a person, and
+    alternatives (`map_response` crediting either of two cards in one gap) are left as written. The read-time slots
+    (`tbcap.G.k`) and the answer's re-slotting it replaces are deleted.
   - At the text, before the item is parsed, the converter applies (`codemodContent`, then `codemodShims`;
     `codemodTimeBack` is both) STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
     dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
@@ -6300,20 +6312,22 @@ against it. A reading that is not an information-model-over-XSD case says which 
     decide the score and the verdict whatever SCORE held (`context.ts:136-153`, `scoredBy`), and required the grader
     operator's parent to name the outcome it sets (`custom-operator.ts:62-68`), which the rule keeps, so the reply is
     unchanged.
-  - `multi-correct-outside` (shim: applied in memory only, never written): `multi-correct-single`'s rewrite applied
+  - `multi-correct-outside` (shim: TimeBack's store write never carried it; the converter now writes it, `codemodShims`): `multi-correct-single`'s rewrite applied
     to an item an outside grader (`com.alpha-1edtech.ExternalApiScore`) grades, which the content rule leaves as
     stored; the stored form departs from the same clauses (IM §8.17, §5.35); the old service sent the outside grader
     the item's stored XML (`external-api-score.ts:126-141`), from which TimeBack's grader reads every correct value,
-    so the store keeps them and the grader is still sent the stored text, while the old service itself read every
-    `qti-correct` of such an item as NULL (`process.ts:267-274`).
-  - `ggm-image` (shim: applied in memory only, never written): a `qti-graphic-gap-match-interaction` that TimeBack's
+    while the old service itself read every `qti-correct` of such an item as NULL (`process.ts:267-274`). Written into
+    the content, the grader no longer finds them in the text a host posts it; whether the host posts the stored text
+    is QTI-service's to rule (open, with `outside-grader-operands`).
+  - `ggm-image` (shim: TimeBack's store write never carried it; the converter now writes it, `codemodShims`): a `qti-graphic-gap-match-interaction` that TimeBack's
     renderer draws from its `data-*` attributes, with no image child, gets a transparent 1x1 GIF `img` with empty
     `alt` (sized by its layout attributes where both are counts) first after any `qti-prompt`, and, with no gap
-    choice, one `qti-gap-text` per distinct source the key names, its `match-max` the key's pairs naming it; an image
-    written into the store would reach every TimeBack client; QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (one
+    choice, one `qti-gap-text` per distinct source the key names, its `match-max` the key's pairs naming it; written
+    into the content, the placeholder reaches every client that renders the item (whether an inline `data:` image
+    fits the one hash-addressed media store is QTI-service's to rule); QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (one
     image, one or more gap choices) and IM §5.60.7; the old service never read the body when it graded
     (`assessment-item.ts:455-484`, `process.ts:441-465`), so it graded the key literally.
-  - `full-marks` (shim: applied in memory only, never written): SCORE's declaration gets `normal-maximum` equal to
+  - `full-marks` (shim: TimeBack's store write never carried it; the converter now writes it, `codemodShims`): SCORE's declaration gets `normal-maximum` equal to
     the full marks the old service inferred, found by interpreting the program over every path (a positive MAXSCORE,
     else the first declared mapping's maximum where a `qti-map-response` ran, else the largest literal SCORE, else
     1), or an outside grader's scale (1, or 100 for the free-response grader); an item whose paths give different

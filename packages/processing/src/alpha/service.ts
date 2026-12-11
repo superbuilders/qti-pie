@@ -90,7 +90,7 @@ const asyncScores = (element: XmlElement): readonly XmlElement[] => [
  * Why an item's hand-off is refused, where it is: the first AsyncScore, in document order, that
  * writes no `definition`, or one that is not `https://` and a host name (letters, digits and
  * hyphens in two or more dot-separated labels, not every label a number, so no IP address in any
- * spelling, not `localhost`), with an optional port up to 65535 and path, or whose host the
+ * spelling, not `localhost`), with an optional port from 1 to 65535 and path, or whose host the
  * service does not hand off to. Every AsyncScore of the item is checked, so a second one cannot
  * name a host the first's check passed over. That refuses every URL the old service refused before
  * it handed off (async-score.ts `asyncGraderUrl`, grader-urls.ts `graderUrlRefusal`: none, no URL,
@@ -113,6 +113,7 @@ export const handoffRefusal = (root: XmlElement, graderHosts: GraderHosts): Refu
     const named =
       host !== undefined &&
       port <= 65_535 &&
+      (written?.[2] === undefined || port >= 1) &&
       host !== "localhost" &&
       !host.split(".").every((label) => numericLabel.test(label)) &&
       graderHosts(host);

@@ -849,7 +849,7 @@ const graderDefinitions: Gen<Option.Option<string>> = oneOf([
             " grader.example",
           ]),
         ),
-        source.draw(element(["", ":443", ":99999"])),
+        source.draw(element(["", ":0", ":443", ":99999"])),
         source.draw(element(["/async", ""])),
       ].join(""),
     ),
@@ -890,7 +890,7 @@ const handedOff = (written: Option.Option<string>, hosts: (host: string) => bool
     return false;
   }
 
-  const { hostname, password, protocol, username } = new URL(definition);
+  const { hostname, password, port, protocol, username } = new URL(definition);
 
   return (
     protocol === "https:" &&
@@ -900,6 +900,7 @@ const handedOff = (written: Option.Option<string>, hosts: (host: string) => bool
     !hostname.split(".").every(isDecimal) &&
     hostname !== "localhost" &&
     hostname.includes(".") &&
+    port !== "0" &&
     hosts(hostname)
   );
 };
@@ -931,7 +932,7 @@ describe("the old service's reading of its own operators", () => {
         ctx,
         exhaust(
           {
-            box: "no definition, an empty one, no URL, and every URL of a scheme (https, HTTPS, http), credentials or none, a host (two listed, one unlisted, one label, three IPv4 spellings, an IPv6 literal, localhost in capitals, a space before the name), no port, 443 or 99999, and /async or no path; each under the service's host list and under every host allowed",
+            box: "no definition, an empty one, no URL, and every URL of a scheme (https, HTTPS, http), credentials or none, a host (two listed, one unlisted, one label, three IPv4 spellings, an IPv6 literal, localhost in capitals, a space before the name), no port, 0, 443 or 99999, and /async or no path; each under the service's host list and under every host allowed",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"handed off" | "refused">(["handed off", "refused"]),
             generator: graderCases,

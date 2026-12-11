@@ -15,6 +15,9 @@
  *   {@link repairedTree} applies those a converter chooses, in their array's order, and names the
  *   ones that changed it. Each one's `apply` returns its argument itself where it changes nothing,
  *   so a fallback changed an item exactly where its result is another object.
+ * - Then the gap bins ({@link gapBins}): a Gap Match whose gaps are bins rewritten as a Graphic Gap
+ *   Match or a Match, every identifier and pair kept, an image drawn where the item has none
+ *   ({@link binsSvg}, stored at its `path`), an interaction no rewrite is exact for listed.
  * - Last, the choices interactions repeat one another's identifiers by ({@link choiceIdentity},
  *   fallback `choice-identity-per-interaction`): renamed by a recorded table, by which
  *   {@link renamedAnswers} maps an item's recorded answers.
@@ -46,6 +49,14 @@ export type {
   ChoiceShape,
   ResponseRenames,
 } from "#processing/alpha/timeback/choice-identity.ts";
+export { binsSvg, gapBins } from "#processing/alpha/timeback/gap-bins.ts";
+export type {
+  Bin,
+  BinRewrite,
+  DrawnImage,
+  GapBins,
+  ListedBins,
+} from "#processing/alpha/timeback/gap-bins.ts";
 export { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
 export { normalizeText } from "#processing/alpha/operators/normalize-text.ts";
 export { readInteger, readNumber } from "#processing/alpha/operators/read-number.ts";
