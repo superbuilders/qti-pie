@@ -1956,6 +1956,7 @@ var rule10 = {
 
 // ../rules/rp-declare/rule.ts
 var MATCH_CORRECT = "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml";
+var RESPONSE_RULES = new Set(["qti-exit-response", "qti-lookup-outcome-value", "qti-response-condition", "qti-response-processing-fragment", "qti-set-outcome-value"]);
 function generatedProgram(ids, p) {
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const match = (id) => `<${p}qti-match><${p}qti-variable identifier="${esc(id)}"/><${p}qti-correct identifier="${esc(id)}"/></${p}qti-match>`;
@@ -1982,6 +1983,14 @@ function apply8(xml) {
   });
   if (ids.length === 0)
     return null;
+  const rules = root.children.flatMap((c, k) => RESPONSE_RULES.has(c.local) ? [k] : []);
+  const body = root.children.findIndex((c) => c.local === "qti-item-body");
+  const feedbackAt = root.children.findIndex((c) => c.local === "qti-modal-feedback");
+  if (rules.length > 0 && body !== -1 && rules[0] > body && rules.every((k, n) => k === rules[0] + n) && (feedbackAt === -1 || feedbackAt > rules[rules.length - 1])) {
+    const first = root.children[rules[0]];
+    const last = root.children[rules[rules.length - 1]];
+    return xml.slice(0, first.start) + `<${p}qti-response-processing>` + xml.slice(first.start, last.end) + `</${p}qti-response-processing>` + xml.slice(last.end);
+  }
   const program = ids.length === 1 && ids[0] === "RESPONSE" ? `<${p}qti-response-processing template="${MATCH_CORRECT}"/>` : generatedProgram(ids, p);
   const next = root.children.find((c) => c.local === "qti-modal-feedback");
   const target = next ? next.start : xml.lastIndexOf("</", root.end - 1);

@@ -1,0 +1,63 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="_586254de873b4e0ca5d96718b523bc7b" title="Mathematics High School Question" adaptive="false" time-dependent="false" xml:lang="en">
+    <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float">
+        <qti-correct-response>
+            <qti-value>6.0</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+    <qti-item-body>
+        <qti-p>Circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>C</mi></mrow></semantics><annotation encoding="application/x-tex">C</annotation></math></qti-p>
+        <qti-p>with radius 2 has diameter</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">¯</mo></mover></mrow></semantics><annotation encoding="application/x-tex">\overline{AB}</annotation></math></qti-p>
+        <qti-p>. Circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>D</mi></mrow></semantics><annotation encoding="application/x-tex">D</annotation></math></qti-p>
+        <qti-p>is internally tangent to circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>C</mi></mrow></semantics><annotation encoding="application/x-tex">C</annotation></math></qti-p>
+        <qti-p>at</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>A</mi></mrow></semantics><annotation encoding="application/x-tex">A</annotation></math></qti-p>
+        <qti-p>. Circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>E</mi></mrow></semantics><annotation encoding="application/x-tex">E</annotation></math></qti-p>
+        <qti-p>is externally tangent to circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>C</mi></mrow></semantics><annotation encoding="application/x-tex">C</annotation></math></qti-p>
+        <qti-p>, externally tangent to circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>D</mi></mrow></semantics><annotation encoding="application/x-tex">D</annotation></math></qti-p>
+        <qti-p>, and tangent to</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">¯</mo></mover></mrow></semantics><annotation encoding="application/x-tex">\overline{AB}</annotation></math></qti-p>
+        <qti-p>. The radius of circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>D</mi></mrow></semantics><annotation encoding="application/x-tex">D</annotation></math></qti-p>
+        <qti-p>is three times the radius of circle</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>E</mi></mrow></semantics><annotation encoding="application/x-tex">E</annotation></math></qti-p>
+        <qti-p>, and can be written in the form</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msqrt><mrow><mi>m</mi><mo>-</mo><mi>n</mi></mrow></msqrt></mrow></semantics><annotation encoding="application/x-tex">\sqrt{m-n}</annotation></math></qti-p>
+        <qti-p>, where</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>m</mi></mrow></semantics><annotation encoding="application/x-tex">m</annotation></math></qti-p>
+        <qti-p>and</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>n</mi></mrow></semantics><annotation encoding="application/x-tex">n</annotation></math></qti-p>
+        <qti-p>are positive integers. Find</qti-p>
+        <qti-p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>m</mi><mo>+</mo><mi>n</mi></mrow></semantics><annotation encoding="application/x-tex">m+n</annotation></math></qti-p>
+        <qti-p>.</qti-p>
+        <qti-text-entry-interaction response-identifier="RESPONSE"/>
+    </qti-item-body>
+    <qti-set-outcome-value identifier="MAXSCORE">
+        <qti-base-value base-type="float">1.0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-response-condition>
+        <qti-response-if>
+            <qti-match>
+                <qti-variable identifier="RESPONSE"/>
+                <qti-base-value base-type="float">6.0</qti-base-value>
+            </qti-match>
+            <qti-set-outcome-value identifier="SCORE">
+                <qti-base-value base-type="float">1.0</qti-base-value>
+            </qti-set-outcome-value>
+        </qti-response-if>
+        <qti-response-else>
+            <qti-set-outcome-value identifier="SCORE">
+                <qti-base-value base-type="float">0.0</qti-base-value>
+            </qti-set-outcome-value>
+        </qti-response-else>
+    </qti-response-condition>
+    <qti-set-outcome-value identifier="FEEDBACK-INLINE">
+        <qti-variable identifier="RESPONSE"/>
+    </qti-set-outcome-value>
+</qti-assessment-item>

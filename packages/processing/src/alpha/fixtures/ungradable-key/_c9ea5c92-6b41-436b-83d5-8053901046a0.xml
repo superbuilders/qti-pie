@@ -1,0 +1,44 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 http://www.imsglobal.org/xsd/qti/qtiv3p0/imsqti_asiv3p0_v1p0.xsd" identifier="_c9ea5c92-6b41-436b-83d5-8053901046a0" title="Numeric Entry" adaptive="false" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="_b13354a5-fd91-cf0d-7216-e44c27eeb6ca" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value base-type="string">48\times 0.05+1\times 0.45</qti-value>
+      <qti-value base-type="string">\left(0.05\times 48\right)+\left(0.45\times 0.05\right)</qti-value>
+      <qti-value base-type="string">\left(48\times 0.05\right)+\left(1\times 0.45\right)</qti-value>
+      <qti-value base-type="string">0.05\times 48+0.45\times 1</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="_81de412e-5758-3524-404a-5e5979eca7fb" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value base-type="string">2\times \left(25\times 0.05+4\times 0.45\right)</qti-value>
+      <qti-value base-type="string">2\times \left[\left(25\times 0.05\right)+\left(4\times 0.45\right)\right]</qti-value>
+      <qti-value base-type="string">\left(25\times 0.05+4\times 0.45\right)\times 2</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="_c666e530-7852-4e92-b409-806f44f9aaad" cardinality="single" base-type="float">
+    <qti-correct-response>
+      <qti-value base-type="float">21.05</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <div><p>Katie went to a craft store to purchase the supplies she needed to make two types of jewelry. This table shows the costs of the supplies Katie needed. </p><p>​<b>Costs of Supplies</b></p><table><thead><tr><td>​Item</td><td>​Cost</td></tr></thead><tbody><tr><td>​bead</td><td>​&#36;0.05</td></tr><tr><td>​charm</td><td>​&#36;0.45</td></tr></tbody></table> This table shows the supplies needed to make each piece of jewelry.<div data-tagblock="true"><b> ​Supplies Needed</b></div><div style="text-align:center" data-tagblock="true"></div><div style="margin-left:20px" data-tagblock="true"></div><table><thead><tr><td style="text-align:center">​Type of Jewelry</td><td style="text-align:center">​ Beads</td><td style="text-align:center">​ Charms</td></tr></thead><tbody><tr><td style="text-align:center">​bracelet</td><td style="text-align:center">25​</td><td style="text-align:center">​4</td></tr><tr><td style="text-align:center">​necklace</td><td style="text-align:center">​48</td><td style="text-align:center">​1</td></tr></tbody></table>Katie purchased the exact amount of supplies for 2 bracelets and 1 necklace.<p>​<b>Part A</b></p><div class="question-body-text"><div>Write an expression to determine the cost of supplies to make 1 necklace.<p>​Enter your expression in the box provided. <span> </span><span> </span><qti-text-entry-interaction response-identifier="_b13354a5-fd91-cf0d-7216-e44c27eeb6ca" expected-length="20"></qti-text-entry-interaction><span> </span> </p><p>​ <span> </span> </p><p>​ <span> </span> </p><p><b>Part B</b></p><p>Write an expression to determine the cost of supplies to make 2 bracelets.</p><p>​Enter your expression in the box provided. <span> </span><span> </span><qti-text-entry-interaction response-identifier="_81de412e-5758-3524-404a-5e5979eca7fb" expected-length="20"></qti-text-entry-interaction><span> </span> <span> </span> </p><p>​</p><p><b>​Part C</b></p><p>​</p><p>​Katie started with &#36;30. How much money did she have left after purchasing the supplies?</p><p>​Enter your answer in the box provided; without the dollar sign.</p><p>​ <span> </span><span> </span><qti-text-entry-interaction response-identifier="_c666e530-7852-4e92-b409-806f44f9aaad" expected-length="20"></qti-text-entry-interaction><span> </span><span> </span></p></div></div></div>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-base-value base-type="float">0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-or></qti-or>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">3</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

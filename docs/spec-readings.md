@@ -6273,7 +6273,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
     declared response is `RESPONSE`, else inline rules setting SCORE to 1 when every declared response matches its
     correct response and to 0 otherwise; QTI 3.0.1 ASI §5.113 (ResponseProcessing [0..1]: without one no rule runs
     and every answer scores 0) and §2.5.1 (the `match_correct` URI); the old service generated that program
-    (`process.ts:203-221`, `templates.ts:82-121`).
+    (`process.ts:203-221`, `templates.ts:82-121`). An item that writes its response rules as its own children after
+    `qti-item-body` (a contiguous run, before any `qti-modal-feedback`) has them declared its
+    `qti-response-processing` instead, so it never holds two (QTICONVERT's two-processings list: the four such items
+    of DEC31's store, each a match of RESPONSE against its own key, so their rules and the generated program give
+    every answer one verdict, and each key grades as upstream replied: score 1, correct). (Lane HC-READINGS,
+    2026-12-11.)
   - `score-from-verdict`: an inline program that sets SCORE nowhere and conditions a branch on a `qti-and` or
     `qti-or` gets `SCORE = 1` (a float base value) right after each such branch's condition, where an abstract
     interpretation of the program proves that this reproduces the old verdict on every run; an item it cannot prove

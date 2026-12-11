@@ -10,17 +10,18 @@
  *   under `float` or `integer`, a directed pair written with a comma): `attribute`, upstream's
  *   compile refusal, or pantry's admission `typed-copy`. `typed-number-reading` leaves such a
  *   response as written, so it never makes the key readable.
- * - An item of several parts whose processing never reads a typed number response:
- *   `undeclared-scoring`. `typed-number-reading` leaves a response its processing never reads as
- *   written, so its refusal rule is not that response's only read.
+ * - An item of several parts whose processing never reads a typed number response, an empty `qti-or`
+ *   among them (QTICONVERT's empty-or list): `undeclared-scoring`. `typed-number-reading` leaves a
+ *   response its processing never reads as written, so its refusal rule is not that response's only
+ *   read, and an item whose parts are all numbers refuses as one with a string part does.
  * - An item whose interaction binds an undeclared response that its processing reads beside the one
  *   declared response no interaction binds, which the processing also reads under its own key:
  *   `unknown-identifier`. The codemod's `identifiers` rebinds the interaction only where that does
  *   not merge two responses the processing reads apart, so the merged key (`7` where the processing
  *   matches `2` and `7`) never contradicts the processing.
  *
- * Over QTI-service's lists: the 32 typed-copy, 466 admission typed-copy, 6 unkeyed and 8
- * key-contradicted items each refuse so.
+ * Over QTI-service's lists: the 32 typed-copy, 466 admission typed-copy, 6 unkeyed, 8
+ * key-contradicted and 23 empty-or items each refuse so.
  */
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
@@ -69,7 +70,7 @@ describe("an item whose key cannot be graded", () => {
     everyMember(
       ctx,
       {
-        box: "a TimeBack store item of each shape QTI-service's lists hold: an integer key of words, float keys in a power-of-ten notation, a directed pair written with a comma, a typed number response its processing never reads, and a rebind that would merge two responses",
+        box: "a TimeBack store item of each shape QTI-service's lists hold: an integer key of words, float keys in a power-of-ten notation, a directed pair written with a comma, a typed number response its processing never reads, an empty qti-or over number parts and over a string part, and a rebind that would merge two responses",
         members: members(),
         oracle:
           "upstream's refusal of each item (beyond-qti-2 9d08345, qti-pie 9b4f7067), recorded by QTI-service's compile census over DEC31",

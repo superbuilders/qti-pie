@@ -1,0 +1,42 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="_7e741938755641da84b8bd8c0985a1b0" title="Science: Foliated Metamorphic Rocks" adaptive="false" time-dependent="false" xml:lang="en">
+  
+  
+    <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+        <qti-correct-response>
+            <qti-value>1, 3</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+
+  
+  <qti-item-body>
+    <qti-prompt>Identify all of the following three metamorphic rocks that are considered foliated: 1) Phyllite; 2) Quartzite; 3) Schist.</qti-prompt>
+    <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="10"/>
+  </qti-item-body>
+
+  
+    <qti-set-outcome-value identifier="MAXSCORE">
+            <qti-base-value base-type="float">1.0</qti-base-value>
+        </qti-set-outcome-value>
+
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-match>
+                    <qti-variable identifier="RESPONSE"/>
+                    <qti-base-value base-type="string">1, 3</qti-base-value>
+                </qti-match>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">1.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-if>
+
+            <qti-response-else>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">0.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-else>
+        </qti-response-condition>
+
+        <qti-set-outcome-value identifier="FEEDBACK-INLINE">
+            <qti-variable identifier="RESPONSE"/>
+        </qti-set-outcome-value>
+    </qti-assessment-item>

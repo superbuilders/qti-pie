@@ -1,0 +1,35 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 http://www.imsglobal.org/xsd/qti/qtiv3p0/imsqti_asiv3p0_v1p0.xsd" identifier="_c905f1a0-9ab2-4eba-846c-56dddb647e88" title="Numeric Entry" adaptive="false" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="_07e958e1-cbfd-7e99-6cc7-eeec345844cf" cardinality="single" base-type="integer">
+    <qti-correct-response>
+      <qti-value base-type="integer">12</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="_94c9ee8c-d04e-99c7-317f-e6a78bee90f1" cardinality="single" base-type="float">
+    <qti-correct-response>
+      <qti-value base-type="float">12.7</qti-value>
+      <qti-value base-type="float">12.8</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <div><p class="question-body-text"><span style="background-color:initial;font-size:15px;font-family:'Open Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif">A landscaper is designing a display of flowers for an area in a public park. The flower seeds will be planted at points that lie on a circle that has a diameter of <span class="input__math" data-latex="8"></span> </span><span style="background-color:initial;font-family:'Open Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px">feet. The point where any seed is planted must be at least <span class="input__math" data-latex="2"></span> </span><span style="background-color:initial;font-family:'Open Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px">feet away from the seeds on either side of it. </span></p><p><b>Part A </b></p><p>​What is the maximum number of flower seeds that can be planted using the design?</p><p>​ Enter your answer in the box. </p><p>​</p><p>​ <span> </span><span> </span><qti-text-entry-interaction response-identifier="_07e958e1-cbfd-7e99-6cc7-eeec345844cf" expected-length="20"></qti-text-entry-interaction><span> </span><span> seeds.</span></p><p>​</p><p><b>Part B </b></p><p>After planting the flower seeds, the landscaper has <span class="input__math" data-latex="20"></span> seeds left over. The landscaper wants to plant all of the remaining seeds in another circle so that the seeds are <span class="input__math" data-latex="2"></span> feet apart. To the nearest tenth of a foot, what is the diameter of the smallest circle that the landscaper can use to plant all of the remaining seeds? </p><p>Enter your answer in the box.</p><p>​</p><p><span> </span><qti-text-entry-interaction response-identifier="_94c9ee8c-d04e-99c7-317f-e6a78bee90f1" expected-length="20"></qti-text-entry-interaction><span> </span><span> feet</span></p></div>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-base-value base-type="float">0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-or></qti-or>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">2</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

@@ -172,6 +172,37 @@ describe("STORE-DECLARE's codemod, as qti-pie owns it", () => {
     assert.strictEqual(compiled.ok ? "compiled" : compiled.refusal.code, "unknown-identifier");
   });
 
+  it("declares an item's response rules written outside any processing as its processing, never a second", () => {
+    const written =
+      rule("rp-declare")(
+        item(
+          `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"><qti-correct-response><qti-value>Carbon</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">Carbon</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+        ),
+      ) ?? assert.fail("rp-declare writes the processing");
+    const root = rootOf(written);
+    assert.deepStrictEqual(
+      qtiChildren(root).map((child) => child.local),
+      [
+        "qti-response-declaration",
+        "qti-outcome-declaration",
+        "qti-item-body",
+        "qti-response-processing",
+      ],
+    );
+    const compiled = compiledFrom(written);
+    const graded = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+    const grade = gradedOnce(
+      graded,
+      new Map([["RESPONSE", textValue("string", "Carbon")]]),
+      new Map(),
+    );
+    const summary = summaryOf(graded, "failure" in grade ? grade : grade.result, noGraderFeedback);
+    assert.deepStrictEqual(
+      summary.kind === "graded" ? [summary.score, summary.correct] : summary.kind,
+      [1, true],
+    );
+  });
+
   it("reads a text holding a character reference past U+10FFFF without throwing", () => {
     assert.doesNotThrow(() =>
       codemodContent(
