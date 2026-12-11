@@ -25,7 +25,7 @@ import {
   oracleAgreedNames,
   specOf,
 } from "#pantry/test/fixtures.ts";
-import { base, item, manifestOf, packageOf } from "#pantry/test/probe.ts";
+import { base, item, itemResource, manifestOf, packageOf, test } from "#pantry/test/probe.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 
 /**
@@ -230,6 +230,47 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     );
   },
 );
+
+describe("import/admit.ts, Structure identifier", () => {
+  it.effect(
+    "refuses a test whose part, section, section ref or item ref repeats another's identifier, whatever their kinds (QTI 3.0.1 §4.2.1, §5.159.1)",
+    () =>
+      Effect.gen(function* structure() {
+        const packaged = (text: string) => ({
+          ...base,
+          "imsmanifest.xml": manifestOf(
+            `${itemResource}<resource identifier="RT" type="imsqti_test_xmlv3p0" href="test.xml"><file href="test.xml"/></resource>`,
+          ),
+          "test.xml": text,
+        });
+        assert.deepStrictEqual(rulesOf(yield* admitted(packaged(test))), []);
+        assert.deepStrictEqual(
+          rulesOf(yield* admitted(packaged(test.replace('identifier="item"', 'identifier="P"')))),
+          ["structure-identifier"],
+          "an item ref named as its test part",
+        );
+        assert.deepStrictEqual(
+          rulesOf(yield* admitted(packaged(test.replace('identifier="S"', 'identifier=" item "')))),
+          ["structure-identifier"],
+          "a section named, collapsed, as an item ref",
+        );
+        assert.include(
+          rulesOf(
+            yield* admitted(
+              packaged(
+                test.replace(
+                  "</qti-assessment-section>",
+                  '<qti-assessment-section-ref identifier="S" href="s.xml"/></qti-assessment-section>',
+                ),
+              ),
+            ),
+          ),
+          "structure-identifier",
+          "a section ref named as its section; no stored row holds a section ref, so admission judges it",
+        );
+      }),
+  );
+});
 
 describe("import/admit.ts, File exists", () => {
   it.effect(

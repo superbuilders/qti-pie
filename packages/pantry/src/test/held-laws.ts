@@ -76,6 +76,7 @@ export const packageLaws: ReadonlySet<LawName> = new Set<LawName>([
   "Document entry",
   "File exists",
   "RootOfType",
+  "Structure identifier",
 ]);
 
 /**

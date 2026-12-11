@@ -604,6 +604,8 @@ const rootIdentifierOf = (tree: XdmDocument<Composed>): string =>
  * - "RootOfType" (`root-type-reverse`): such an entry's root is a root of some resource's type that
  *   names it; the document is read as the first such resource's type, and stored where that is an
  *   item's, a stimulus's or a test's (a metadata record stays a media entry);
+ * - "Structure identifier" (`structure-identifier`): no two parts, sections, section refs or item
+ *   refs of a test share an identifier;
  * - "File exists" (`file-exists`): a `cp:file` whose href resolves in the package names an entry, and
  *   so does each reference a stored document resolves in the package (`fileReferencesOf`);
  * - The strict subset ({@link strictSubset});
@@ -743,6 +745,10 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
       }
     }
 
+    for (const problem of repeatedStructureIdentifiersOf(document)) {
+      problems.push(problem);
+    }
+
     for (const problem of externalMediaOf(document)) {
       problems.push(problem);
     }
@@ -777,6 +783,59 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
 
   return { documents, manifest, media: media.entries, name, usageDataRoots };
 });
+
+/**
+ * The elements of a test whose identifiers share one namespace (QTI 3.0.1 §4.2.1: "The identifier
+ * of the section or item reference must be unique within the test and must not be the identifier
+ * of any testPart"; §5.159.1, the same of a test part; §7.5.3, each section ref's its own).
+ */
+const structureKinds: ReadonlySet<string> = new Set([
+  "qti-assessment-item-ref",
+  "qti-assessment-section",
+  "qti-assessment-section-ref",
+  "qti-test-part",
+]);
+
+/**
+ * Every identifier a test's part, section, section ref or item ref repeats ("Structure
+ * identifier", reading `test-identifier-namespace`), compared collapsed: the database holds the
+ * stored parts, sections and members to it (`TestIdentifier`), and admission every one of them,
+ * the section refs and the item refs no member stores among them.
+ *
+ * @param document - The stored document.
+ * @returns Its breaches, in document order, none for a document that is no test.
+ */
+const repeatedStructureIdentifiersOf = (document: AdmittedDocument): readonly Problem[] => {
+  if (document.root !== "test") {
+    return [];
+  }
+
+  const first = new Map<string, string>();
+  const problems: Problem[] = [];
+  walk(document.tree, ({ element, kind, path }) => {
+    if (!structureKinds.has(kind)) {
+      return;
+    }
+
+    for (const written of Option.toArray(attributeValueOf(element, "identifier"))) {
+      const identifier = collapsed(written);
+      const named = first.get(identifier);
+      if (named === undefined) {
+        first.set(identifier, path);
+        continue;
+      }
+
+      problems.push({
+        detail: `${path} names the identifier ${identifier}, which ${named} names already: each part, section, section ref and item ref of a test needs an identifier of its own (QTI 3.0.1 §4.2.1, §5.159.1). Rename one`,
+        entry: document.path,
+        law: Option.some("Structure identifier"),
+        rule: "structure-identifier",
+      });
+    }
+  });
+
+  return problems;
+};
 
 /**
  * The attributes that name a medium a player loads, by `kind name`: an image's, a sound's or a
