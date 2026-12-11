@@ -7,10 +7,11 @@
  *
  * - **Phases.** Stimuli, then items, then tests, each phase's batches committed by every writer
  *   before the next starts, since a test's `qti-package:` members name items stored before it.
- * - **Statistics.** Refreshed by grizzle's typed `analyze` as the migration identity, early in each
- *   phase, once its writers have committed the caller's number of packages, and again once every
- *   writer of the phase has joined: without them PostgreSQL plans the phase's reads over a table's
- *   empty statistics, which can stick at 0, and PlanetScale plans without advice (grizzle, e03-6).
+ * - **Statistics.** Refreshed by grizzle's typed `vacuumAnalyze` as the installation's owner, early
+ *   in each phase, once its writers have committed the caller's number of packages, and again once
+ *   every writer of the phase has joined: without them PostgreSQL plans the phase's reads over a
+ *   table's empty statistics, which can stick at 0, and PlanetScale plans without advice (grizzle,
+ *   e03-6).
  * - **Names.** Every package is stored under the name its caller gives it (`Loaded.name`, the
  *   converter's manifest's): the driver mints none, so a load re-run after a crash names each
  *   document as before, and each package it stored already is `unchanged`.
@@ -48,12 +49,13 @@ export interface LoadPhases<P extends Loaded = Loaded> {
 }
 
 /**
- * How a load refreshes the planner's statistics: grizzle's typed `analyze` of the installation
- * `schema` over `deployment` (`@bjornpagen/grizzle/deploy`), which ANALYZEs every table as the
- * migration identity, the role that holds MAINTAIN on them (a login's `Db` or pool holds none and
- * is refused 42501, so the type takes a `Deployment`, which no login's handle is), and states any
- * it counted empty of unknown size; and `earlyAfter`, the number of packages a phase's writers
- * commit before its early refresh, the caller's (grizzle: "after the first few thousand").
+ * How a load refreshes the planner's statistics: grizzle's typed `vacuumAnalyze` of the
+ * installation `schema` over `deployment` (`@bjornpagen/grizzle/deploy`), which vacuums and
+ * ANALYZEs every table (an immutable one frozen too) as the installation's owner, the role that
+ * holds MAINTAIN on them (a login's `Db` or pool holds none and is refused 42501, so the type takes
+ * a `Deployment`, which no login's handle is), and states any it counted empty of unknown size; and
+ * `earlyAfter`, the number of packages a phase's writers commit before its early refresh, the
+ * caller's (grizzle: "after the first few thousand").
  */
 export interface LoadStatistics {
   readonly deployment: gDeploy.Deployment;
@@ -65,8 +67,8 @@ export interface LoadStatistics {
  * A load's two statistics refreshes, by phase: `early`, while the phase's lanes still insert, which
  * corrects the planner's counts and must leave pages still being filled alone; and `end`, once
  * every lane has joined (the last of them the load's final refresh), which may also vacuum and
- * freeze the phase's settled tables. Two hooks, so each takes the grizzle call its moment needs:
- * both grizzle's `analyze` today; `end` becomes `vacuumAnalyze` when it lands.
+ * freeze the phase's settled tables. Two hooks, so each could take its own grizzle call; both take
+ * `vacuumAnalyze`, which grizzle measured safe beside inserting lanes (F-XID, E3).
  */
 export interface Refreshes<E, R> {
   readonly early: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>;
@@ -74,23 +76,27 @@ export interface Refreshes<E, R> {
 }
 
 /**
- * The statistics refresh a load runs, by phase: grizzle's `analyze` over the load's deployment.
+ * The statistics refresh a load runs, by phase: grizzle's `vacuumAnalyze` over the load's
+ * deployment.
  *
  * @param statistics - How the load refreshes the statistics.
  * @returns The refresh.
  */
-const analyzeOf =
+const vacuumAnalyzeOf =
   (statistics: LoadStatistics) =>
   (
     phase: keyof LoadPhases,
   ): Effect.Effect<
     void,
-    gDeploy.DeploymentError<gDeploy.AnalyzeReason>,
+    gDeploy.DeploymentError<gDeploy.VacuumAnalyzeReason>,
     FileSystem.FileSystem | Path.Path
   > =>
     gDeploy
-      .analyze(statistics.deployment, statistics.schema)
-      .pipe(Effect.asVoid, Effect.withSpan("import.bulkLoad.analyze", { attributes: { phase } }));
+      .vacuumAnalyze(statistics.deployment, statistics.schema)
+      .pipe(
+        Effect.asVoid,
+        Effect.withSpan("import.bulkLoad.vacuumAnalyze", { attributes: { phase } }),
+      );
 
 /**
  * Write a lane's batches one after another, admitting each next batch on the pool while the one
@@ -150,8 +156,8 @@ export const bulkLoad = <P extends Loaded, C>(
   statistics: LoadStatistics,
 ) =>
   loadRefreshing(calls, phases, statistics.earlyAfter, {
-    early: analyzeOf(statistics),
-    end: analyzeOf(statistics),
+    early: vacuumAnalyzeOf(statistics),
+    end: vacuumAnalyzeOf(statistics),
   });
 
 /**
