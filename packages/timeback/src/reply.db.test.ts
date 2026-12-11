@@ -35,6 +35,8 @@ import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { bundleDigestOf } from "#timeback/bundle.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
+import type { ReplySlot } from "#timeback/splice.ts";
+import { spliced } from "#timeback/splice.ts";
 
 /**
  * How many keys the store holds beside the measured one, from `TIMEBACK_REPLY_KEYS`: the gate's run
@@ -89,13 +91,22 @@ const servedHref = "stimuli/stim-1";
 const stimulusRef = { name: "href", start: 1n } as const;
 
 /**
- * An item whose prompt shows the image: one media reference, at `src`.
+ * An item whose prompt shows the image: one media reference, at `src`, and one stimulus ref, at
+ * `href`, each attribute's value as given (already written as an attribute's value).
  *
  * @param name - The item's identifier, the key's name.
+ * @param src - The image's `src` attribute value.
+ * @param href - The stimulus ref's `href` attribute value.
  * @returns Its canonical XML.
  */
-const itemXml = (name: string) =>
-  `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-assessment-stimulus-ref identifier="s" href="${stimulusUrn}" title="s"/><qti-item-body><p>Which is even? <img src="${imagePath}" alt="a pixel"/></p></qti-item-body></qti-assessment-item>`;
+const itemXml = (name: string, src: string, href: string) =>
+  `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-assessment-stimulus-ref identifier="s" href="${href}" title="s"/><qti-item-body><p>Which is even? <img src="${src}" alt="a pixel"/></p></qti-item-body></qti-assessment-item>`;
+
+/**
+ * The address a GET's host makes of the image: a signed grant's shape, its query holding `&`,
+ * which an XML attribute writes as `&amp;` and a JSON string as itself.
+ */
+const imageAddress = "https://media.test/m?sig=a&exp=1";
 
 /**
  * A slot of `text` at the first occurrence of the image's path: its UTF-16 range, as the host
@@ -121,14 +132,16 @@ const slotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
 };
 
 /**
- * QTI-service's JSON of an item's content, its stimulus ref's href as given.
+ * QTI-service's JSON of an item's content, its image's `src` and its stimulus ref's href as given
+ * (already written as a JSON string's characters).
  *
  * @param name - The item's identifier.
+ * @param src - The image's `src`.
  * @param href - The stimulus ref's href.
  * @returns The JSON text.
  */
-const contentOf = (name: string, href: string) =>
-  `{"body":{"img":{"src":"${imagePath}"}},"identifier":"${name}","stimulus":{"href":"${href}"}}`;
+const contentOf = (name: string, src: string, href: string) =>
+  `{"body":{"img":{"src":"${src}"}},"identifier":"${name}","stimulus":{"href":"${href}"}}`;
 
 /**
  * The reference slot of `text` at its stimulus ref's urn: its UTF-16 range, the first and only
@@ -152,26 +165,6 @@ const refSlotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
     units: BigInt(text.length),
   } as const;
 };
-
-/**
- * A text with each reference slot's range replaced by its served href, as a GET's host writes it
- * (the served href holds no character either encoding escapes).
- *
- * @param text - The stored text.
- * @param slots - Its reference slots.
- * @returns The served text.
- */
-const served = (
-  text: string,
-  slots: readonly { readonly from: bigint; readonly served: string; readonly to: bigint }[],
-) =>
-  slots
-    .toSorted((a, b) => (a.from < b.from ? 1 : -1))
-    .reduce(
-      (out, slot) =>
-        `${out.slice(0, Number(slot.from))}${slot.served}${out.slice(Number(slot.to))}`,
-      text,
-    );
 
 /**
  * The relations the read names, each read at one key.
@@ -216,9 +209,9 @@ const refSlotsRead = 2;
  * @returns The write's input.
  */
 const createdItem = (name: string, pkg: string) => {
-  const xml = itemXml(name);
+  const xml = itemXml(name, imagePath, stimulusUrn);
   const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
-  const content = contentOf(name, stimulusUrn);
+  const content = contentOf(name, imagePath, stimulusUrn);
   const body = JSON.stringify({ media: imagePath, title: name });
   const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
   const bundle = bundleDigestOf({
@@ -430,19 +423,33 @@ describe("a TimeBack GET", () => {
 
             assert.strictEqual(replies.length, 1, "the key's reply is one row");
             const [reply] = replies;
-            assert.strictEqual(reply?.xml, itemXml(name), "the reply's text is the stored one");
+            assert.strictEqual(
+              reply?.xml,
+              itemXml(name, imagePath, stimulusUrn),
+              "the reply's text is the stored one",
+            );
             assert.strictEqual(reply?.xmlSlots.length, 1, "the text's one slot");
             assert.strictEqual(reply?.jsonSlots.length, 1, "the JSON's one slot");
             assert.strictEqual(reply?.bodySlots.length, 1, "the body's one slot");
+            const filled = (
+              media: readonly ReplySlot[],
+              references: readonly (ReplySlot & { readonly served: string })[],
+            ) => [
+              ...media.map((slot) => ({ slot, value: imageAddress })),
+              ...references.map((slot) => ({ slot, value: slot.served })),
+            ];
             assert.strictEqual(
-              served(reply?.xml ?? "", reply?.xmlRefSlots ?? []),
-              itemXml(name).replace(stimulusUrn, servedHref),
-              "the XML serves the stimulus ref as the source item had it",
+              spliced(reply?.xml ?? "", filled(reply?.xmlSlots ?? [], reply?.xmlRefSlots ?? [])),
+              itemXml(name, "https://media.test/m?sig=a&amp;exp=1", servedHref),
+              "one splice serves the XML's image address and stimulus href",
             );
             assert.strictEqual(
-              served(reply?.content ?? "", reply?.jsonRefSlots ?? []),
-              contentOf(name, servedHref),
-              "the JSON serves the stimulus ref as the source item had it",
+              spliced(
+                reply?.content ?? "",
+                filled(reply?.jsonSlots ?? [], reply?.jsonRefSlots ?? []),
+              ),
+              contentOf(name, imageAddress, servedHref),
+              "one splice serves the JSON's image address and stimulus href",
             );
 
             const { tables } = yield* db.workload.replyOf.measure(input);

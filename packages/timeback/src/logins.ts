@@ -353,34 +353,52 @@ export const documentOf = g.answered(
  * and the digest of the file its target names in the version's package.
  *
  * @param at - The reply's row.
- * @returns Each slot's place, range and media digest.
+ * @returns Each slot's place, range, encoding and media digest (`#timeback/splice.ts`'s
+ *   `ReplySlot`).
  */
 const xmlSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { from, place, target, to } = g.v(XmlSlot, "xmlSlot");
+    const { encoding, from, place, target, to } = g.v(XmlSlot, "xmlSlot");
     const { mediaDigest } = g.v(Media, "xmlMedia");
 
     return r
-      .match(XmlSlot, { extractor: at.extractor, from, place, target, to, xml: at.digest })
+      .match(XmlSlot, {
+        encoding,
+        extractor: at.extractor,
+        from,
+        place,
+        target,
+        to,
+        xml: at.digest,
+      })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .find({ from, mediaDigest, place, to });
+      .find({ encoding, from, mediaDigest, place, to });
   });
 
 /**
  * Build the media slots of a reply's JSON content, as {@link xmlSlotsOf} builds its XML's.
  *
  * @param at - The reply's row.
- * @returns Each slot's place, range and media digest.
+ * @returns Each slot's place, range, encoding and media digest (`#timeback/splice.ts`'s
+ *   `ReplySlot`).
  */
 const jsonSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { from, place, target, to } = g.v(JsonSlot, "jsonSlot");
+    const { encoding, from, place, target, to } = g.v(JsonSlot, "jsonSlot");
     const { mediaDigest } = g.v(Media, "jsonMedia");
 
     return r
-      .match(JsonSlot, { extractor: at.extractor, from, place, target, to, xml: at.digest })
+      .match(JsonSlot, {
+        encoding,
+        extractor: at.extractor,
+        from,
+        place,
+        target,
+        to,
+        xml: at.digest,
+      })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .find({ from, mediaDigest, place, to });
+      .find({ encoding, from, mediaDigest, place, to });
   });
 
 /**
@@ -442,17 +460,18 @@ const jsonRefSlotsOf = (at: ReplyTerms) =>
  * Build the media slots of a reply's body, as {@link xmlSlotsOf} builds its XML's.
  *
  * @param at - The reply's row.
- * @returns Each slot's place, range and media digest.
+ * @returns Each slot's place, range, encoding and media digest (`#timeback/splice.ts`'s
+ *   `ReplySlot`).
  */
 const bodySlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { from, place, target, to } = g.v(BodySlot, "bodySlot");
+    const { encoding, from, place, target, to } = g.v(BodySlot, "bodySlot");
     const { mediaDigest } = g.v(Media, "bodyMedia");
 
     return r
-      .match(BodySlot, { bodyDigest: at.bodyDigest, from, place, target, to })
+      .match(BodySlot, { bodyDigest: at.bodyDigest, encoding, from, place, target, to })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .find({ from, mediaDigest, place, to });
+      .find({ encoding, from, mediaDigest, place, to });
   });
 
 /**
