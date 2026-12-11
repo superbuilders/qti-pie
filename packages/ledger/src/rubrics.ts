@@ -423,7 +423,7 @@ export const rubricDigestOf = (rubric: PublishedContent): g.Sha256 =>
  * @returns The rows, by relation; {@link RubricMisfit} for a version whose parts do not fit.
  */
 export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
-  function* publishedRubricRowsOf(pkg: string, rubrics: readonly PublishedRubric[]) {
+  function* publishedRubricRowsOf(pkg: g.Sha256, rubrics: readonly PublishedRubric[]) {
     for (const rubric of rubrics) {
       const reason = rubricMisfit(rubric);
       if (reason !== undefined) {

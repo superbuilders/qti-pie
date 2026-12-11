@@ -1,3 +1,4 @@
+import type * as g from "@bjornpagen/grizzle";
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -18,7 +19,9 @@ import { caseSla } from "#pantry/test/deadline.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
+import { readPackage } from "#pantry/import/admit.ts";
+import { nameHexOf, nameOfHex } from "#pantry/qti/limits.ts";
 import { captureCli, packageCopy } from "#pantry/test/cli.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
@@ -30,13 +33,16 @@ const fixtures = inject("fixtures");
  * export read again from the database.
  *
  * @param source - The package's directory.
- * @param name - The name it is stored under.
+ * @param named - The name it is stored under, as the envelope writes it: its hex.
  * @returns The report.
  */
-const sourceReport = (source: string, name: StoredName) =>
+const sourceReport = (source: string, named: string) =>
   Effect.gen(function* reportsSource() {
+    const name: g.Sha256 = Option.getOrElse(nameOfHex(named), () =>
+      assert.fail(`${named} is no package name`),
+    );
     const entries = yield* readEntries(PackageLocation.Directory({ path: source }));
-    const { documents } = yield* admitHeldEntries(entries, name);
+    const { documents } = yield* admitHeldEntries(entries);
 
     return yield* compareSource(
       byPath(comparedEntriesOf(documents.length, entries)),
@@ -94,19 +100,11 @@ describe("output.db.test.ts, on the run's database", () => {
     },
   )("--output on the run's database", (it) => {
     it.effect(
-      "--json import prints one line, the envelope with the package's name, and the same package again is unchanged under it",
+      "--json import prints one line, the envelope with the package's name, its content's digest, and the same package again is unchanged under it",
       () =>
         Effect.gen(function* importJson() {
-          const first = yield* captureCli(
-            qtiImport,
-            ["--json", fixtures.simple, "simple"],
-            Option.none(),
-          );
-          const again = yield* captureCli(
-            qtiImport,
-            ["--json", fixtures.simple, "simple"],
-            Option.none(),
-          );
+          const first = yield* captureCli(qtiImport, ["--json", fixtures.simple], Option.none());
+          const again = yield* captureCli(qtiImport, ["--json", fixtures.simple], Option.none());
 
           assert.isTrue(Exit.isSuccess(first.exit), first.stderr);
           assert.isTrue(Exit.isSuccess(again.exit), again.stderr);
@@ -121,11 +119,14 @@ describe("output.db.test.ts, on the run's database", () => {
             assert.fail("a real import printed the dry-run arm");
           }
 
-          assert.strictEqual(stored.data.package, "simple");
+          const name = nameHexOf(
+            packageNameOf(yield* readPackage(PackageLocation.Directory({ path: fixtures.simple }))),
+          );
+          assert.strictEqual(stored.data.package, name);
           assert.deepStrictEqual(
             repeated.data,
-            { outcome: "unchanged", package: "simple" },
-            "the contract's identity: a package is keyed by the name it is imported under and an import mints nothing, so a second import of the same bytes under that name names the same package and changes nothing, whatever the first found stored",
+            { outcome: "unchanged", package: name },
+            "the contract's identity: a package is keyed by its content's digest and an import mints nothing, so a second import of the same bytes names the same package and changes nothing, whatever the first found stored",
           );
         }),
     );
@@ -147,7 +148,7 @@ describe("output.db.test.ts, on the run's database", () => {
 
           const { exit, stderr } = yield* captureCli(
             qtiRoundtrip,
-            ["--json", "--yes", copy, "copy-output-relative-namespace"],
+            ["--json", "--yes", copy],
             Option.none(),
           );
           const error = Schema.decodeUnknownSync(Schema.fromJsonString(ErrorObject))(stderr);
@@ -169,7 +170,7 @@ describe("output.db.test.ts, on the run's database", () => {
           const copy = yield* packageCopy(fixtures.simple, "copy-output-json-simple");
           const { exit, stderr, stdout } = yield* captureCli(
             qtiRoundtrip,
-            ["--json", "--yes", copy, "copy-output-json-simple"],
+            ["--json", "--yes", copy],
             Option.none(),
           );
 
@@ -186,7 +187,7 @@ describe("output.db.test.ts, on the run's database", () => {
           assert.strictEqual(envelope.data.differing, 0);
           assert.deepStrictEqual(
             envelope.data.entries,
-            [...(yield* sourceReport(copy, StoredName.make(envelope.data.package)))],
+            [...(yield* sourceReport(copy, envelope.data.package))],
             "the entries are the exporter's comparison of the package's source with an export of the package the envelope names, read again from the database",
           );
         }),
@@ -199,15 +200,7 @@ describe("output.db.test.ts, on the run's database", () => {
           const copy = yield* packageCopy(fixtures.simple, "copy-output-jsonl-simple");
           const { exit, stderr, stdout } = yield* captureCli(
             qtiRoundtrip,
-            [
-              "--log-level",
-              "debug",
-              "--output",
-              "jsonl",
-              "--yes",
-              copy,
-              "copy-output-jsonl-simple",
-            ],
+            ["--log-level", "debug", "--output", "jsonl", "--yes", copy],
             Option.none(),
           );
 
@@ -215,7 +208,7 @@ describe("output.db.test.ts, on the run's database", () => {
 
           const lines = stdout.split("\n");
           const summary = Schema.decodeUnknownSync(summaryEnvelope)(lines.at(-1));
-          const report = yield* sourceReport(copy, StoredName.make(summary.data.package));
+          const report = yield* sourceReport(copy, summary.data.package);
 
           assert.strictEqual(lines.length, report.length + 1);
           assert.deepStrictEqual(

@@ -151,10 +151,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the run's exit code", 
       for (const [line, run] of [
         ["qti frobnicate", captureCli(qti, ["frobnicate"], Option.none())],
         ["qti-export only-one", captureCli(qtiExport, ["only-one"], Option.none())],
-        [
-          "qti-import /nonexistent simple",
-          captureCli(qtiImport, ["/nonexistent", "simple"], Option.none()),
-        ],
+        ["qti-import /nonexistent simple", captureCli(qtiImport, ["/nonexistent"], Option.none())],
       ] as const) {
         const { exit } = yield* run;
 
@@ -169,11 +166,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the run's exit code", 
     () =>
       Effect.gen(function* verboseAlias() {
         const help = yield* captureCli(qtiImport, ["--help"], Option.none());
-        const both = yield* captureCli(
-          qtiImport,
-          ["-v", "--quiet", "/nonexistent", "simple"],
-          Option.none(),
-        );
+        const both = yield* captureCli(qtiImport, ["-v", "--quiet", "/nonexistent"], Option.none());
 
         assert.include(help.stdout, "--verbose, -v");
         assert.include(both.stderr, "--quiet and --verbose ask for opposite things");
@@ -189,11 +182,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the run's exit code", 
           const dir = yield* scratchDirectory("read-first-");
           yield* fs.writeFileString(`${dir}/item.xml`, "<x/>");
 
-          const { exit, stderr } = yield* captureCli(
-            qtiImport,
-            ["--json", dir, "simple"],
-            Option.some({}),
-          );
+          const { exit, stderr } = yield* captureCli(qtiImport, ["--json", dir], Option.some({}));
 
           assert.strictEqual(exitCodeOf(exit), 1, stderr);
           assert.include(stderr, '"kind":"import-refused"');

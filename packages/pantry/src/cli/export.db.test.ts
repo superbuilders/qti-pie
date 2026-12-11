@@ -29,7 +29,10 @@ import { localMediaStore } from "#pantry/package/media.ts";
 import { PackageNotFound } from "#pantry/export/package.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
+import { readPackage } from "#pantry/import/admit.ts";
+import { packageNameOf, textDigestOf } from "#pantry/import/extract.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { exitCodeOf } from "#pantry/cli/run.ts";
 import { qtiExport } from "#pantry/qti-export.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
@@ -46,10 +49,25 @@ const fixtures = inject("fixtures");
 const root = path.resolve(import.meta.dirname, "..", "..", "work", "cli-export-db");
 
 /**
- * A package name, an NCName, that no package a test here imports has, so the run's database
- * holds no package under it.
+ * A package name's hex that no package a test here imports has, the digest of a text no package
+ * is, so the run's database holds no package under it.
  */
-const absentIdentifier = "NO-PACKAGE-HAS-THIS";
+const absentIdentifier = textDigestOf("no package has this").toHex();
+
+/**
+ * Import the `simple` fixture and give its name's hex, as `qti-import` prints it.
+ */
+const importedSimple = Effect.map(importDir(fixtures.simple), ({ package: name }) =>
+  nameHexOf(name),
+);
+
+/**
+ * The `simple` fixture's name's hex, the name its content gives it, read without importing it.
+ */
+const simpleHex = Effect.map(
+  readPackage(PackageLocation.Directory({ path: fixtures.simple })),
+  (pkg) => nameHexOf(packageNameOf(pkg)),
+);
 
 /**
  * Draw a mode of the absent-package box: a real export, which writes, or a dry run, which only
@@ -158,7 +176,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
         const folder = yield* fresh("dry-run");
         const absent = path.join(folder, "absent");
         const real = path.join(folder, "real");
-        const { package: id } = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
+        const id = yield* importedSimple;
 
         const text = yield* captureCli(qtiExport, ["--dry-run", absent, id], Option.none());
 
@@ -193,7 +211,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
         Effect.gen(function* dryRunJson() {
           const folder = yield* fresh("dry-run-json");
           const absent = path.join(folder, "absent");
-          const { package: id } = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
+          const id = yield* importedSimple;
           const { exit, stderr, stdout } = yield* captureCli(
             qtiExport,
             ["--json", "--dry-run", absent, id],
@@ -223,7 +241,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
       Effect.gen(function* dryRunRefused() {
         const fs = yield* FileSystem.FileSystem;
         const folder = yield* fresh("dry-run-refused");
-        const { package: id } = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
+        const id = yield* importedSimple;
         const file = path.join(folder, "a.txt");
 
         yield* fs.writeFileString(file, "kept");
@@ -243,7 +261,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
       Effect.gen(function* dryRunReplace() {
         const fs = yield* FileSystem.FileSystem;
         const folder = yield* fresh("dry-run-replace");
-        const { package: id } = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
+        const id = yield* importedSimple;
         const file = path.join(folder, "a.txt");
 
         yield* fs.writeFileString(file, "kept");
@@ -270,7 +288,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
         const folder = yield* fresh("link");
         const linked = path.join(folder, "linked");
         const link = path.join(folder, "link");
-        const { package: id } = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
+        const id = yield* importedSimple;
 
         yield* fs.makeDirectory(linked, { recursive: true });
         yield* fs.writeFileString(path.join(linked, "kept.txt"), "kept");
@@ -302,7 +320,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
                 literal: Formatter.format,
                 oracle: {
                   kind: "specification",
-                  name: "qti's help: --zip writes the export as a .zip file, adding .zip to the path when it lacks it; without it qti-export writes the directory <dir> and qti-roundtrip the directory work/export/<name>, whatever the path ends with. The written file is a zip by its first bytes, PKWARE's local file header signature",
+                  name: "qti's help: --zip writes the export as a .zip file, adding .zip to the path when it lacks it; without it qti-export writes the directory <dir>, whatever the path ends with, and qti-roundtrip the directory work/export/<name>, <name> the package name's hex. The written file is a zip by its first bytes, PKWARE's local file header signature",
                 },
                 suite: "pantry/cli/export-form",
               },
@@ -314,8 +332,9 @@ describe("cli/export.db.test.ts, on the run's database", () => {
                   const named =
                     program === "export"
                       ? path.join(folder, suffixed ? "out.zip" : "out")
-                      : path.join("work", "export", label);
-                  const expected = zip && !suffixed ? `${named}.zip` : named;
+                      : path.join("work", "export", yield* simpleHex);
+                  const expected =
+                    zip && !(program === "export" && suffixed) ? `${named}.zip` : named;
                   const written = [named, `${named}.zip`, `${named}.zip.zip`];
 
                   yield* Effect.forEach(
@@ -329,18 +348,10 @@ describe("cli/export.db.test.ts, on the run's database", () => {
                     program === "export"
                       ? yield* captureCli(
                           qtiExport,
-                          [
-                            ...flags,
-                            named,
-                            (yield* importDir(fixtures.simple, nameOf(fixtures.simple))).package,
-                          ],
+                          [...flags, named, yield* importedSimple],
                           Option.none(),
                         )
-                      : yield* captureCli(
-                          qtiRoundtrip,
-                          [...flags, fixtures.simple, label],
-                          Option.none(),
-                        );
+                      : yield* captureCli(qtiRoundtrip, [...flags, fixtures.simple], Option.none());
 
                   assert.isTrue(Exit.isSuccess(exit), stderr);
                   assert.strictEqual(

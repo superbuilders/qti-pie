@@ -15,6 +15,7 @@
  *
  * @module
  */
+import * as gDeploy from "@bjornpagen/grizzle/deploy";
 import path from "node:path";
 import { Array as Arr, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Client } from "pg";
@@ -82,6 +83,20 @@ export const copyDropped = (database: DatabaseCopyName) =>
   Effect.flatMap(clusterDatabase, (template) => databaseDropped(deploymentAt(template))).pipe(
     Effect.provideService(FileDatabase, Option.some(database)),
   );
+
+/**
+ * Rebuilds every index of the file's database, as a bulk load ends (`gDeploy.reindex`, as the
+ * run's migration identity, which owns them): each B-tree packed to its fillfactor, whatever order
+ * its rows arrived in, so a measure of the database's bytes after it is the program's, not the
+ * page splits of one insertion order. No session of the file may be in the database while it runs.
+ *
+ * @returns The reindex's report, one row a table. Fails with grizzle's `ReindexFailed`.
+ */
+export const fileReindexed = Effect.gen(function* fileReindexedOf() {
+  const template = yield* clusterDatabase;
+
+  return yield* gDeploy.reindex(deploymentAt(template), "qti");
+});
 
 /**
  * A database of one test file's own, `<run>_<file>`, which the scope drops when it closes; one a

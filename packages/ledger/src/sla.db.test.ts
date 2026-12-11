@@ -20,16 +20,17 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import { writeFileSync } from "node:fs";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Duration, Effect, FileSystem, Layer, Schema } from "effect";
+import { Array as Arr, Duration, Effect, FileSystem, Layer, Option, Schema } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { gradedCalls, saveAnchorOf } from "#ledger/test/graded-calls.ts";
@@ -84,7 +85,8 @@ const testXml = `<?xml version="1.0" encoding="UTF-8"?><qti-assessment-test xmln
 /**
  * The package's manifest: the test and every item.
  *
- * @param name - The package's name.
+ * @param name - The package's label, its manifest's identifier, which makes each package's content,
+ *   and so its name, its own.
  * @returns Its text.
  */
 const manifestOf = (name: string) =>
@@ -98,9 +100,9 @@ const manifestOf = (name: string) =>
   ).join("")}</resources></manifest>`;
 
 /**
- * Read the measured package under a name, as the import reads it.
+ * Read the measured package, as the import reads it, named by its content.
  *
- * @param name - The package's name.
+ * @param name - The package's label (its manifest's identifier and its folder's prefix).
  * @returns The package.
  */
 const packageOf = (name: string) =>
@@ -115,10 +117,7 @@ const packageOf = (name: string) =>
         yield* fs.writeFileString(`${dir}/items/i${String(k)}.xml`, itemXml(`i${String(k)}`));
       }
 
-      return yield* readPackageInMemory(
-        PackageLocation.Directory({ path: dir }),
-        StoredName.make(name),
-      );
+      return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
     }),
   );
 
@@ -165,7 +164,12 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
         const publishes = yield* Effect.forEach(
           Array.from({ length: sittings }, (_, k) => k),
           (k) =>
-            Effect.flatMap(packageOf(`sla-${String(k)}`), (pkg) => timed(publishedOf(pkg, []))),
+            Effect.flatMap(packageOf(`sla-${String(k)}`), (pkg) =>
+              Effect.map(timed(publishedOf(pkg, [])), (one) => ({
+                ...one,
+                name: packageNameOf(pkg),
+              })),
+            ),
         );
         report["publish"] = {
           cold: true,
@@ -184,7 +188,12 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
         }).pipe(Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })));
         const response = yield* cellRowsOf(new Map([["RESPONSE", textValue("string", "yes")]]));
 
-        const sit = (child: string, pkg: string) =>
+        const nameOf = (k: number) =>
+          Option.getOrThrowWith(
+            Option.fromUndefinedOr(publishes[k]),
+            () => new Error(`sla-${String(k)}: not published`),
+          ).name;
+        const sit = (child: string, pkg: g.Sha256) =>
           Effect.gen(function* sitting() {
             const key = { child, stage: toSittingKey(1n) };
             const take = yield* timed(
@@ -243,7 +252,7 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
 
         const ends = [];
         for (let k = 0; k < sittings; k += 1) {
-          const sat = yield* sit(`user_sla${String(k)}`, `sla-${String(k)}`);
+          const sat = yield* sit(`user_sla${String(k)}`, nameOf(k));
           const endCall = Effect.flatMap(gradedCalls, (fresh) =>
             fresh.endPart({ ...sat.key, by: "candidate", part: "P" }),
           );
@@ -255,7 +264,7 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
           save();
         }
 
-        const seated = yield* sit("user_slaseat", "sla-0");
+        const seated = yield* sit("user_slaseat", nameOf(0));
         const migration = yield* migrationClientOf(connection.database);
         yield* Effect.promise(() => migration.connect());
         const seatTable = yield* Effect.promise(() =>

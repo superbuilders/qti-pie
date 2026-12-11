@@ -36,7 +36,6 @@ import { writeAdmissionPackage } from "@qti-pie/pantry/package/admission.ts";
 import { admitPackage } from "@qti-pie/pantry/test/admission.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { localMediaStore } from "@qti-pie/pantry/package/media.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { openAdmitted, unsupportedFeatures } from "@qti-pie/plate";
 import { everyCase } from "@qti-pie/specimen/specimen";
 import { Effect, FileSystem, Formatter, Layer, Option } from "effect";
@@ -101,7 +100,7 @@ layer(importer, { excludeTestServices: true })(
                       folder: Option.none(),
                     });
 
-                    const name = StoredName.make(`sp-${run}-${digest}`);
+                    const name = `sp-${run}-${digest}`;
                     const verdict = yield* admitPackage(db.workload, folder, name);
 
                     assert.deepStrictEqual(verdict, { _tag: "Admitted", name });

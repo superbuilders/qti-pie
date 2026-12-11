@@ -22,7 +22,6 @@
  * @module
  */
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -53,7 +52,7 @@ import type { LedgerLawName } from "#ledger/laws.ts";
 import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
@@ -62,9 +61,10 @@ import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 const copy = "item_stage";
 
 /**
- * This run's package, so a replay of the file meets no package of an earlier run.
+ * The package's label: its folder's prefix and what an assertion names it by. Its name is its
+ * content's digest ({@link name}).
  */
-const name = StoredName.make(`item-stage-${randomBytes(6).toString("hex")}`);
+const label = "item-stage";
 
 /**
  * The item's document, at the package's root.
@@ -93,7 +93,17 @@ const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
  * The package's manifest: the one item.
  */
 const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${name}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource></resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${label}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource></resources></manifest>`;
+
+/**
+ * The package's name, its content's digest, as its publish names it.
+ */
+const name = await nameOfFiles(
+  Object.fromEntries([
+    ["imsmanifest.xml", manifestXml],
+    [ITEM, itemXml],
+  ]),
+);
 
 /**
  * The suite's host-row decoder, which a decision's rows pass through as the write takes them.
@@ -181,14 +191,14 @@ const refusedBy = (refused: g.BrokenLaws, names: readonly LedgerLawName[]) =>
 const published = Effect.scoped(
   Effect.gen(function* publish() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${label}-` });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml);
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
     const outcome = yield* publishedOf(
-      yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), name),
+      yield* readPackageInMemory(PackageLocation.Directory({ path: dir })),
       [],
     );
-    assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);
+    assert.include(["accepted", "unchanged"], outcome._tag, `${label}: published`);
   }),
 );
 

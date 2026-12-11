@@ -37,9 +37,10 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/pantry/import/program.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
-import { PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageName, QtiIdentifier, nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/pantry/qti/logins.ts";
 import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
@@ -237,7 +238,7 @@ const printedTextOf = Effect.fn("publication.printedText")(function* printedText
  * the stimuli its passages are, and a test, whose rubric blocks the candidate reads, every root
  * pantry admits.
  *
- * @param pkg - The package's name, which a refusal names.
+ * @param pkg - The package's name's hex (`nameHexOf`), which a refusal names.
  * @param documents - The package's documents, as pantry admitted them.
  * @returns Every refused document's refusals.
  */
@@ -286,7 +287,7 @@ export interface ForeignReads {
  */
 export const foreignRecordedOf = <
   Ref extends {
-    readonly itemPackage: string;
+    readonly itemPackage: g.Sha256;
     readonly itemPath: string;
     readonly path: string;
     readonly start: bigint;
@@ -301,15 +302,20 @@ export const foreignRecordedOf = <
 ): Effect.Effect<readonly { readonly path: Ref["path"]; readonly start: Ref["start"] }[], E, R> =>
   Effect.map(
     Effect.forEach(
-      Map.groupBy(refs, ({ itemPackage }) => itemPackage),
-      ([itemPackage, named]) =>
-        Effect.map(recordedOf(itemPackage), (items) => {
-          const recorded = new Set(Array.from(items, ({ path }) => path));
+      Map.groupBy(refs, ({ itemPackage }) => nameHexOf(itemPackage)).values(),
+      (named) => {
+        const [first] = named;
 
-          return named.flatMap(({ itemPath, path, start }) =>
-            recorded.has(itemPath) ? [{ path, start }] : [],
-          );
-        }),
+        return first === undefined
+          ? Effect.succeed([])
+          : Effect.map(recordedOf(first.itemPackage), (items) => {
+              const recorded = new Set(Array.from(items, ({ path }) => path));
+
+              return named.flatMap(({ itemPath, path, start }) =>
+                recorded.has(itemPath) ? [{ path, start }] : [],
+              );
+            });
+      },
     ),
     (each) => each.flat(),
   );
@@ -331,7 +337,8 @@ export const foreignRecordedOf = <
  * media files, each with its digest, go in the application's store before the call, as pantry's
  * `importPackage` puts them.
  *
- * @param pkg - The package, as `readPackage` or `admitEntries` read it under its name.
+ * @param pkg - The package, as `readPackage` or `admitEntries` read it. Its name is its content's
+ *   digest (`packageNameOf` of `@qti-pie/pantry/import/extract.ts`), which no caller gives.
  * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
  * @param rubrics - The rubric versions its items apply, each whole, as the host's rubric source
  *   publishes them (C6's form-kit export): every version an item's `rubric-score` names, whether or
@@ -348,14 +355,15 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   reads: ForeignReads,
   rubrics: readonly PublishedRubric[],
 ) {
-  const rows = yield* admitPackage(pkg);
+  const rows = yield* admitPackage(pkg, packageNameOf(pkg));
+  const hex = nameHexOf(rows.package);
   const rubricRows = yield* publishedRubricRowsOf(rows.package, rubrics);
   const ownRefs = rows.insert.TestMember.flatMap(({ document, itemPackage, path }) =>
-    itemPackage === rows.package ? [{ path, target: document }] : [],
+    nameHexOf(itemPackage) === hex ? [{ path, target: document }] : [],
   );
   const { items, tests, verdicts } = yield* verdictsOf(rows.documents, ownRefs, rubricsOf(rubrics));
   yield* printedTextOf(rows.documents, items, tests);
-  const readAloudRefused = yield* readAloudRefusedOf(rows.package, rows.documents);
+  const readAloudRefused = yield* readAloudRefusedOf(hex, rows.documents);
   const traits = yield* foreignTraitsOf(rows.package, rows.foreign, (itemPackages) =>
     reads.itemTraitsOf.once({
       facts: {},

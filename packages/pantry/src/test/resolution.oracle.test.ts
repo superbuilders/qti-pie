@@ -37,7 +37,7 @@ import {
 import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
 import type { HrefResolution, PackageItemResolution } from "#pantry/import/href.ts";
-import { ncNameForm } from "#pantry/test/oracle-laws/typed.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { oraclePackageItemOf, oracleValueOf, resolve } from "#pantry/test/resolution.ts";
 import type { OracleHrefResolution, OraclePackageItem } from "#pantry/test/resolution.ts";
 
@@ -541,13 +541,20 @@ describe("import/overlays/package.ts resolveIn against test/resolution.ts", () =
 
 /**
  * An item ref's `href` read as another package's item by the importer (`packageItemRefOf`): its
- * value collapsed, as an `xs:anyURI` reads it, and none where it is of another scheme.
+ * value collapsed, as an `xs:anyURI` reads it, and none where it is of another scheme; the package
+ * it names written as its name's hex (`nameHexOf`), the form the oracle reads.
  *
  * @param lexical - The href as written.
  * @returns What it names, `undefined` for none.
  */
-const importerItemOf = (lexical: string): PackageItemResolution | undefined =>
-  Option.getOrUndefined(packageItemRefOf(hrefTextOf(collapsed(lexical))));
+const importerItemOf = (lexical: string): OraclePackageItem | undefined =>
+  Option.getOrUndefined(
+    Option.map(
+      packageItemRefOf(hrefTextOf(collapsed(lexical))),
+      (read: PackageItemResolution): OraclePackageItem =>
+        read.scope === "package" ? { ...read, itemPackage: nameHexOf(read.itemPackage) } : read,
+    ),
+  );
 
 /**
  * An item ref's `href` read as another package's item by the law oracle (`oraclePackageItemOf`).
@@ -564,7 +571,7 @@ const oracleItemOf = (lexical: string): OraclePackageItem | undefined =>
  */
 interface PlantedItem {
   readonly name: PlantedItemName;
-  readonly readOf: (lexical: string) => PackageItemResolution | undefined;
+  readonly readOf: (lexical: string) => OraclePackageItem | undefined;
 }
 
 /**
@@ -572,7 +579,7 @@ interface PlantedItem {
  */
 type PlantedItemName =
   | "folds the scheme by Unicode"
-  | "holds the name to XML Schema's NCNames"
+  | "reads the name in either case"
   | "keeps the name encoded"
   | "keeps the dot segments";
 
@@ -587,8 +594,8 @@ const afterSchemeOf = (lexical: string): string =>
 
 /**
  * The planted bugs: reading the scheme after Unicode compatibility normalization, which makes the
- * Kelvin sign a `k`; holding the package's name to `xs:NCName`, XML Schema's Second Edition
- * characters, which refuses a stored name such as `pool€`; storing the package's name as written,
+ * Kelvin sign a `k`; reading the package's name in capital hex digits as in lower case, which names
+ * a package by a spelling its name never has; storing the package's name as written,
  * never decoded; and storing the path as written after the name, its dot segments kept.
  */
 const plantedItems: readonly PlantedItem[] = [
@@ -597,13 +604,14 @@ const plantedItems: readonly PlantedItem[] = [
     readOf: (lexical) => importerItemOf(lexical.normalize("NFKC")),
   },
   {
-    name: "holds the name to XML Schema's NCNames",
+    name: "reads the name in either case",
     readOf: (lexical) => {
-      const read = importerItemOf(lexical);
+      const after = afterSchemeOf(lexical);
+      const written = after.slice(0, after.includes("/") ? after.indexOf("/") : after.length);
 
-      return read?.scope === "package" && !ncNameForm.test(read.itemPackage)
-        ? { limit: "package", scope: "unresolved" }
-        : read;
+      return importerItemOf(
+        written === "" ? lexical : lexical.replace(written, written.toLowerCase()),
+      );
     },
   },
   {
@@ -631,45 +639,52 @@ const plantedItems: readonly PlantedItem[] = [
 ];
 
 /**
+ * A package's name as an href writes it: 64 lowercase hex digits, a SHA-256's
+ * (`#pantry/qti/limits.ts`); a fixture of the search, any digest's spelling, that starts with `0`
+ * so an encoding of its first digit is `%30`.
+ */
+const pool = "0123456789abcdef".repeat(4);
+
+/**
  * The adversarial item ref hrefs, each drawn by name: the scheme's case and a look-alike, a name
- * missing, encoded, of XML 1.0 Fifth Edition's characters alone, outside the NCNames or past its
- * bound, and a path that is empty, the root itself, absolute, climbing, encoded or under a limit of
- * its own.
+ * missing, encoded, in capitals, of no hex digits, a digit short or a digit long, and a path that
+ * is empty, the root itself, absolute, climbing, encoded or under a limit of its own.
  */
 const itemAdversarial = [
-  { lexical: "qti-package:pool/items/i.xml", name: "a pool's item" },
-  { lexical: "QTI-Package:pool/items/i.xml", name: "the scheme in capitals" },
-  { lexical: "qti-pacKage:pool/i.xml", name: "a Kelvin sign in the scheme" },
-  { lexical: "qti-package:pool", name: "no path" },
-  { lexical: "qti-package:pool/", name: "an empty path" },
+  { lexical: `qti-package:${pool}/items/i.xml`, name: "a pool's item" },
+  { lexical: `QTI-Package:${pool}/items/i.xml`, name: "the scheme in capitals" },
+  { lexical: `qti-pacKage:${pool}/i.xml`, name: "a Kelvin sign in the scheme" },
+  { lexical: `qti-package:${pool}`, name: "no path" },
+  { lexical: `qti-package:${pool}/`, name: "an empty path" },
   { lexical: "qti-package:/items/i.xml", name: "no name" },
-  { lexical: "qti-package://pool/i.xml", name: "an authority" },
-  { lexical: "qti-package:1pool/i.xml", name: "a name that is no NCName" },
+  { lexical: `qti-package://${pool}/i.xml`, name: "an authority" },
+  { lexical: "qti-package:pool/i.xml", name: "a name of no hex digits" },
+  { lexical: `qti-package:${pool.toUpperCase()}/i.xml`, name: "a name in capitals" },
+  { lexical: `qti-package:${pool.slice(1)}/i.xml`, name: "a name a digit short" },
   { lexical: "qti-package:a:b/i.xml", name: "a colon in the name" },
-  { lexical: "qti-package:p%C3%A9t/i.xml", name: "an encoded name" },
-  { lexical: "qti-package:pool€/i.xml", name: "a name of XML 1.0 Fifth Edition's characters" },
+  { lexical: `qti-package:%30${pool.slice(1)}/i.xml`, name: "an encoded name" },
   { lexical: "qti-package:p%zz/i.xml", name: "a stray % in the name" },
   { lexical: "qti-package:p%FF/i.xml", name: "no UTF-8 in the name" },
   { lexical: "qti-package:p%2Fq/i.xml", name: "an encoded / in the name" },
   { lexical: "qti-package:p\\q/i.xml", name: "a backslash in the name" },
-  { lexical: `qti-package:${"p".repeat(256)}/i.xml`, name: "a name past its bound" },
-  { lexical: "qti-package:pool/../i.xml", name: "a climb past the root" },
-  { lexical: "qti-package:pool/a/../i.xml", name: "a climb within" },
-  { lexical: "qti-package:pool/./i.xml", name: "a dot segment" },
-  { lexical: "qti-package:pool/.", name: "the root itself" },
-  { lexical: "qti-package:pool//i.xml", name: "an absolute path" },
-  { lexical: "qti-package:pool/http://h.org/i.xml", name: "a scheme in the path" },
-  { lexical: "qti-package:pool/i%2Fj.xml", name: "an encoded / in the path" },
-  { lexical: "qti-package:pool/1:i.xml", name: "a colon first in the path" },
-  { lexical: "qti-package:pool/a\\b.xml", name: "a backslash in the path" },
-  { lexical: "qti-package:pool/my%20item.xml", name: "an encoded space in the path" },
-  { lexical: "qti-package:pool/i.xml#f", name: "a fragment" },
-  { lexical: "qti-package:pool/i.xml?q", name: "a query" },
-  { lexical: "qti-package:pool?x/i.xml", name: "a query before the path" },
-  { lexical: "  qti-package:pool/i.xml\t", name: "whitespace around" },
+  { lexical: `qti-package:${pool}0/i.xml`, name: "a name a digit long" },
+  { lexical: `qti-package:${pool}/../i.xml`, name: "a climb past the root" },
+  { lexical: `qti-package:${pool}/a/../i.xml`, name: "a climb within" },
+  { lexical: `qti-package:${pool}/./i.xml`, name: "a dot segment" },
+  { lexical: `qti-package:${pool}/.`, name: "the root itself" },
+  { lexical: `qti-package:${pool}//i.xml`, name: "an absolute path" },
+  { lexical: `qti-package:${pool}/http://h.org/i.xml`, name: "a scheme in the path" },
+  { lexical: `qti-package:${pool}/i%2Fj.xml`, name: "an encoded / in the path" },
+  { lexical: `qti-package:${pool}/1:i.xml`, name: "a colon first in the path" },
+  { lexical: `qti-package:${pool}/a\\b.xml`, name: "a backslash in the path" },
+  { lexical: `qti-package:${pool}/my%20item.xml`, name: "an encoded space in the path" },
+  { lexical: `qti-package:${pool}/i.xml#f`, name: "a fragment" },
+  { lexical: `qti-package:${pool}/i.xml?q`, name: "a query" },
+  { lexical: `qti-package:${pool}?x/i.xml`, name: "a query before the path" },
+  { lexical: `  qti-package:${pool}/i.xml\t`, name: "whitespace around" },
   { lexical: "items/i.xml", name: "a relative href" },
   { lexical: "https://h.org/i.xml", name: "another scheme" },
-  { lexical: "qti-packages:pool/i.xml", name: "a longer scheme" },
+  { lexical: `qti-packages:${pool}/i.xml`, name: "a longer scheme" },
 ] as const;
 
 /**
@@ -691,24 +706,24 @@ const itemSchemes = [
 ] as const;
 
 /**
- * The names a swarmed item ref href writes: NCNames plain and encoded, and names that are none.
+ * The names a swarmed item ref href writes: a package name's hex plain, in capitals and encoded,
+ * and names that are none.
  */
 const itemNames = [
+  pool,
+  pool.toUpperCase(),
+  `%30${pool.slice(1)}`,
+  `${pool.slice(0, 63)}%66`,
+  pool.slice(1),
+  `${pool}0`,
   "pool",
-  "p.q-r_s",
   "é",
-  "pool€",
-  "%C3%A9t",
-  "%70ool",
-  "1p",
   "",
   "a:b",
   "%zz",
   "%FF",
   "%2F",
   "a b",
-  "p".repeat(255),
-  "p".repeat(256),
 ] as const;
 
 /**
@@ -778,7 +793,7 @@ const itemSituations: readonly [ItemSituation, ...ItemSituation[]] = [
   "limit backslash",
   "limit colon",
   "caught: folds the scheme by Unicode",
-  "caught: holds the name to XML Schema's NCNames",
+  "caught: reads the name in either case",
   "caught: keeps the name encoded",
   "caught: keeps the dot segments",
 ];

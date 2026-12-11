@@ -13,6 +13,7 @@
  *
  * @module
  */
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { processingSeed } from "@qti-pie/processing";
 import { Effect } from "effect";
 import { contextOf, memberDefaultsOf, sittingProgramsFor } from "#ledger/grading/sitting-input.ts";
@@ -53,7 +54,7 @@ export const openSittingItem = Effect.fnUntraced(function* openSittingItem<E, R>
     test,
     rows.identifier,
     context,
-    processingSeed(sitting.seed, rows.package, rows.identifier),
+    processingSeed(sitting.seed, nameHexOf(rows.package), rows.identifier),
   );
 
   return yield* openSessionItem(

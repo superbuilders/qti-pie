@@ -109,7 +109,7 @@ export interface CatParams {
   readonly catCalls: readonly (OfSection & {
     readonly n: bigint;
     readonly path: string;
-    readonly testPackage: string;
+    readonly testPackage: g.Sha256;
   })[];
   /**
    * An answer's `Context` session identifiers, `j` from 1 (`CatEngineContext`).
@@ -161,7 +161,7 @@ export interface CatParams {
    * document, the variable's latest feed (`CatItemOutcomeLatest`, put).
    */
   readonly catItemOutcomeLatest: readonly (OfOutcome & {
-    readonly package: string;
+    readonly package: g.Sha256;
     readonly path: string;
     readonly target: string;
   })[];
@@ -188,7 +188,7 @@ export interface CatParams {
    * The pool item an outcome is of, by its item's package and document (`CatOutcomeItem`).
    */
   readonly catOutcomeItems: readonly (OfOutcome & {
-    readonly package: string;
+    readonly package: g.Sha256;
     readonly path: string;
   })[];
   /**
@@ -236,7 +236,7 @@ export interface CatParams {
    * A member placed, by its item's package and document (`MemberPlace`).
    */
   readonly catPlaces: readonly {
-    readonly package: string;
+    readonly package: g.Sha256;
     readonly path: string;
     readonly place: bigint;
     readonly prior: bigint;
@@ -259,7 +259,7 @@ export interface CatParams {
    * A member of a shuffling section placed, by its item's package and document (`ShuffleRank`).
    */
   readonly catRanks: readonly {
-    readonly package: string;
+    readonly package: g.Sha256;
     readonly path: string;
     readonly ref: bigint;
     readonly section: bigint;
@@ -269,7 +269,7 @@ export interface CatParams {
    * (`CatSubmissionAttempt`).
    */
   readonly catReported: readonly (OfStage & {
-    readonly package: string;
+    readonly package: g.Sha256;
     readonly path: string;
   })[];
   /**
@@ -279,7 +279,7 @@ export interface CatParams {
   readonly catRequests: readonly (OfSection & {
     readonly n: bigint;
     readonly path: string;
-    readonly testPackage: string;
+    readonly testPackage: g.Sha256;
   })[];
   /**
    * A session the engine created (`CatSession`).

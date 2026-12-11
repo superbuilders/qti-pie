@@ -20,7 +20,6 @@ import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { testItemRefsMax } from "#timeback/logins.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import {
   createParamsOf,
   factsText,
@@ -85,17 +84,17 @@ describe.skipIf(!requested)("timeback_writer_app at its worst publish", () => {
         login: writerLogin,
         pool: { instances: 1, kind: "kept" },
       });
-      const template = yield* publishedOf("sla-template", packageNameOf(0), refItem);
-      const check = yield* publishedOf("sla-check", packageNameOf(1), refItem);
+      const template = yield* publishedOf("sla-template", refItem);
+      const check = yield* publishedOf("sla-check", refItem);
       assert.strictEqual(
-        factsText(rekeyed(template, "sla-check", packageNameOf(1))),
+        factsText(rekeyed(template, "sla-check")),
         factsText(check),
         "a re-keyed item's facts are its admission's",
       );
       const items = Array.from({ length: testItemRefsMax }, (_, k) =>
-        rekeyed(template, `sla-ref-${String(k)}`, packageNameOf(k + 2)),
+        rekeyed(template, `sla-ref-${String(k)}`),
       );
-      const test = yield* publishedOf("sla-test", packageNameOf(testItemRefsMax + 2), {
+      const test = yield* publishedOf("sla-test", {
         itemRefs: items.map((item) => item.identifier),
         kind: "test",
       });

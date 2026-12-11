@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { standInName } from "#ledger/test/package-name.ts";
 import { noRubrics } from "@qti-pie/processing";
 import type { Source } from "@bjornpagen/testing/source";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
@@ -34,6 +35,11 @@ import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { SubmitRows } from "#ledger/grading/sitting-input.ts";
 import { toSittingKey } from "#ledger/keys.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN = standInName("package");
 
 /**
  * A document the suite's programs read that it does not hold: the suite's defect.
@@ -165,7 +171,7 @@ const rowsOfCase = (each: Case) =>
           at: 5n,
           multiple: cells.multiples,
           ordered: cells.ordereds,
-          package: "package",
+          package: STAND_IN,
           path,
           record: cells.fields,
           single: cells.singles,
@@ -178,10 +184,10 @@ const rowsOfCase = (each: Case) =>
       child: "child",
       closing: each.forced
         ? [
-            { package: "package", path: "q1.xml" },
-            { package: "package", path: "q2.xml" },
+            { package: STAND_IN, path: "q1.xml" },
+            { package: STAND_IN, path: "q2.xml" },
           ]
-        : [{ package: "package", path: "q1.xml" }],
+        : [{ package: STAND_IN, path: "q1.xml" }],
       contexts: [],
       counts: [],
       durations: [],
@@ -189,10 +195,10 @@ const rowsOfCase = (each: Case) =>
       fedItems: [],
       fedTest: [],
       members: [
-        { item: "q1", package: "package", path: "q1.xml", start: 10n },
-        { item: "q2", package: "package", path: "q2.xml", start: 20n },
+        { item: "q1", package: STAND_IN, path: "q1.xml", start: 10n },
+        { item: "q2", package: STAND_IN, path: "q2.xml", start: 20n },
       ],
-      package: "package",
+      package: STAND_IN,
       parts,
       pending: [],
       readAt: 9n,
@@ -291,7 +297,7 @@ describe("a part's end", () => {
                   rowsOf(
                     new Map([["SCORE", single("float", scoreOf(lefts.get(path) ?? "unsaved"))]]),
                   ),
-                  (cells) => cells.singles.map((row) => ({ ...row, package: "package", path })),
+                  (cells) => cells.singles.map((row) => ({ ...row, package: STAND_IN, path })),
                 ),
               );
               assert.deepStrictEqual(

@@ -40,7 +40,6 @@ import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { timebackConnections } from "#timeback/installations.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import { storedJsonOf } from "#timeback/publish.ts";
 import { servedTextsOf, sourcePlaceholderOf } from "#timeback/splice.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
@@ -330,15 +329,40 @@ const readRelations = [
 
 /**
  * The parameters and facts of a create that publishes a new item package: the key `name`, its
- * version 0 the package `pkg` of the item's canonical text (pantry's `Content`, the converted text
- * only grading reads), its source (the text with each image's `src` its placeholder, as a writer's
- * addresses are stored) with its slots and content JSON, and its body, with its slot, and bundle.
+ * version 0 the package of the item's canonical text, named by its bundle's digest (pantry's
+ * `Content`, the converted text only grading reads), its source (the text with each image's `src`
+ * its placeholder, as a writer's addresses are stored) with its slots and content JSON, and its
+ * body, with its slot, and bundle.
  *
  * @param name - The key's identifier and name.
- * @param pkg - The package's name.
  * @returns The write's input.
  */
-const createdItem = (name: string, pkg: string) => {
+const createdItem = (name: string) => {
+  const xml = itemXml(name, imagePaths, stimulusUrn);
+  const xmlDigest = g.Sha256.ofBytes(utf8(xml));
+  const media = imagePaths.map((path, k) => ({ mediaDigest: imageDigests[k] ?? xmlDigest, path }));
+
+  return createdItemIn(
+    name,
+    bundleDigestOf({
+      digest: xmlDigest,
+      extractor: "t1",
+      media,
+      structure: noStructure,
+      targets: [{ ...stimulusRef, identifier: "stim-1", kind: "stimulus" }],
+    }),
+  );
+};
+
+/**
+ * {@link createdItem}'s input under the package name `pkg`, which a caller restating the item's
+ * text names by that text's bundle.
+ *
+ * @param name - The key's identifier and name.
+ * @param pkg - The package's name, its bundle's digest.
+ * @returns The write's input.
+ */
+const createdItemIn = (name: string, pkg: g.Sha256) => {
   const xml = itemXml(name, imagePaths, stimulusUrn);
   const xmlDigest = g.Sha256.ofBytes(utf8(xml));
   const sourceText = itemXml(name, placeholders, stimulusUrn);
@@ -351,13 +375,6 @@ const createdItem = (name: string, pkg: string) => {
   const body = utf8(bodyText);
   const bodyDigest = g.Sha256.ofBytes(body);
   const media = imagePaths.map((path, k) => ({ mediaDigest: imageDigests[k] ?? xmlDigest, path }));
-  const bundle = bundleDigestOf({
-    digest: xmlDigest,
-    extractor: "t1",
-    media,
-    structure: noStructure,
-    targets: [{ ...stimulusRef, identifier: "stim-1", kind: "stimulus" }],
-  });
   const packageDigest = g.Sha256.ofBytes(
     utf8(
       [
@@ -439,7 +456,6 @@ const createdItem = (name: string, pkg: string) => {
         OutcomeExternalScored: [],
         OutcomeHiddenFromCandidate: [],
         Package: [{ digest: packageDigest, package: pkg }],
-        PackageBundle: [{ bundle, package: pkg }],
         ReferenceTarget: [
           {
             ...stimulusRef,
@@ -501,13 +517,19 @@ const createdItem = (name: string, pkg: string) => {
  * slot but the JSON's one.
  *
  * @param name - The key's identifier and name.
- * @param pkg - The package's name.
  * @returns The write's input.
  */
-const plainItem = (name: string, pkg: string) => {
-  const created = createdItem(name, pkg);
+const plainItem = (name: string) => {
   const xml = `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-item-body><p>Which is even?</p></qti-item-body></qti-assessment-item>`;
   const xmlDigest = g.Sha256.ofBytes(utf8(xml));
+  const pkg = bundleDigestOf({
+    digest: xmlDigest,
+    extractor: "t1",
+    media: [],
+    structure: noStructure,
+    targets: [],
+  });
+  const created = createdItemIn(name, pkg);
   const body = utf8(`{"title":"${name}"}`);
   const bodyDigest = g.Sha256.ofBytes(body);
   const sourced = sourceFactsOf(xml, [], { identifier: name, rawXml: xml });
@@ -528,18 +550,6 @@ const plainItem = (name: string, pkg: string) => {
         Package: [
           {
             digest: g.Sha256.ofBytes(utf8(`${itemPath} ${g.Sha256.toHex(xmlDigest)}`)),
-            package: pkg,
-          },
-        ],
-        PackageBundle: [
-          {
-            bundle: bundleDigestOf({
-              digest: xmlDigest,
-              extractor: "t1",
-              media: [],
-              structure: noStructure,
-              targets: [],
-            }),
             package: pkg,
           },
         ],
@@ -574,13 +584,13 @@ const gradedSource = utf8(
  * {@link gradedSource}, with that source's bytes, slots and content JSON, or with none of them.
  *
  * @param name - The key's identifier and name.
- * @param pkg - The package's name.
  * @param kept - Whether the write states the source.
  * @returns The write's input.
  */
-const gradedItem = (name: string, pkg: string, kept: boolean) => {
-  const created = createdItem(name, pkg);
+const gradedItem = (name: string, kept: boolean) => {
+  const created = createdItem(name);
   const { insert } = created.facts;
+  const [document] = insert.Document;
   const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(gradedSource);
   const sourced = sourceFactsOf(text, [], { identifier: name, rawXml: text });
 
@@ -605,7 +615,7 @@ const gradedItem = (name: string, pkg: string, kept: boolean) => {
             elementChildren: 1n,
             hasOpenAttribute: false,
             language: "response",
-            package: pkg,
+            package: document.package,
             path: itemPath,
             start: 2n,
           },
@@ -689,9 +699,9 @@ describe("a TimeBack GET", () => {
 
             yield* Effect.forEach(
               names,
-              (identifier, k) =>
+              (identifier) =>
                 Effect.flatMap(
-                  db.workload.createItemPublished.once(createdItem(identifier, packageNameOf(k))),
+                  db.workload.createItemPublished.once(createdItem(identifier)),
                   (outcome) =>
                     Effect.sync(() =>
                       assert.strictEqual(outcome._tag, "accepted", `${identifier}: published`),
@@ -701,9 +711,7 @@ describe("a TimeBack GET", () => {
             );
 
             const unkept = yield* Effect.flip(
-              db.workload.createItemPublished.once(
-                gradedItem(`graded-lost-${run}`, packageNameOf(keys + 2), false),
-              ),
+              db.workload.createItemPublished.once(gradedItem(`graded-lost-${run}`, false)),
             );
             const unkeptLaws =
               unkept._tag === "refused" &&
@@ -717,14 +725,10 @@ describe("a TimeBack GET", () => {
               unkeptLaws,
               "is refused by a law that holds a version to its source and its source's JSON",
             );
-            const kept = yield* db.workload.createItemPublished.once(
-              gradedItem(gradedName, packageNameOf(keys + 3), true),
-            );
+            const kept = yield* db.workload.createItemPublished.once(gradedItem(gradedName, true));
             assert.strictEqual(kept._tag, "accepted", "an outside-graded version keeps its source");
 
-            const plain = yield* db.workload.createItemPublished.once(
-              plainItem(plainName, packageNameOf(keys + 1)),
-            );
+            const plain = yield* db.workload.createItemPublished.once(plainItem(plainName));
             assert.strictEqual(plain._tag, "accepted", "the plain item is published");
 
             const withdrawn = yield* db.workload.continueWrite.once({
@@ -1037,8 +1041,7 @@ describe("a bulk metadata write", () => {
 
           yield* Effect.forEach(
             names,
-            (identifier, k) =>
-              db.workload.createItemPublished.once(createdItem(identifier, packageNameOf(k))),
+            (identifier) => db.workload.createItemPublished.once(createdItem(identifier)),
             { discard: true },
           );
         }),

@@ -24,14 +24,21 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-
 import { admitEntries, heldEntriesOf } from "#pantry/import/admit.ts";
-import { factsOf } from "#pantry/import/extract.ts";
+import { factsOf, packageNameOf } from "#pantry/import/extract.ts";
+import type { QtiPackage } from "#pantry/import/admit.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#pantry/test/fixtures.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+
+/**
+ * A package's rows under the name its content gives it (`packageNameOf`).
+ *
+ * @param pkg - The package, as admission kept it.
+ * @returns Its rows and foreign item refs.
+ */
+const namedFactsOf = (pkg: QtiPackage) => factsOf(pkg, packageNameOf(pkg));
 
 /**
  * The most CPU time admission may spend per 5 KB of XML, in milliseconds: the steady state measured
@@ -47,11 +54,6 @@ const ratchetMsPer5KB = 2.5;
  * How many times each package is admitted after its warming admission, its least CPU time kept.
  */
 const rounds = 7;
-
-/**
- * The name every package is admitted under.
- */
-const name = StoredName.make("p0000000");
 
 layer(NodeServices.layer, { excludeTestServices: true })(
   "import/admit.ts, its CPU budget",
@@ -75,7 +77,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           }
 
           const entries = stored.value;
-          if (Exit.isSuccess(yield* Effect.exit(admitEntries(entries, name)))) {
+          if (Exit.isSuccess(yield* Effect.exit(admitEntries(entries)))) {
             packages.push(entries);
             bytes += held
               .filter(({ path }) => path.endsWith(".xml"))
@@ -87,7 +89,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         for (let round = 0; round < rounds; round += 1) {
           for (const [at, entries] of packages.entries()) {
             const before = process.cpuUsage();
-            factsOf(yield* admitEntries(entries, name));
+            namedFactsOf(yield* admitEntries(entries));
             const spent = process.cpuUsage(before);
             least[at] = Math.min(least[at] ?? Number.POSITIVE_INFINITY, spent.user + spent.system);
           }

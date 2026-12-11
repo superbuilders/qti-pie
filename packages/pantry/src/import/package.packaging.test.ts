@@ -15,7 +15,6 @@ import { describe } from "vitest";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
 import { materialize } from "#pantry/test/fixtures.ts";
 import { importAgreesWithOracle } from "#pantry/test/oracle-verdict.ts";
 import { packagingFixtures } from "#pantry/test/packaging.dictionary.ts";
@@ -63,7 +62,7 @@ describe("import/package.packaging.test.ts, on the run's database", () => {
     it.effect(`refuses ${danglingIncludeName} under xi-include, as every include`, () =>
       Effect.gen(function* includeTarget() {
         const dir = yield* materializeProcessing(danglingIncludeName);
-        const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
+        const refused = yield* Effect.flip(importDir(dir));
         const named: readonly string[] =
           refused instanceof ImportRefused ? refused.rules : [refused._tag];
 

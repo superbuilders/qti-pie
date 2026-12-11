@@ -82,7 +82,6 @@ import { Effect, Layer, Option, Stream } from "effect";
 import { FileDatabase } from "#pantry/db/connection.ts";
 import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
 import { admitPackage } from "#pantry/test/admission.ts";
 import { bounded } from "#pantry/test/deadline.ts";
 
@@ -100,7 +99,7 @@ const admitted = Effect.gen(function* admitted() {
   };
 
   return yield* Stream.fromIterable(roster).pipe(
-    Stream.mapEffect(([folder, name]) => admitPackage(workload, folder, StoredName.make(name)).pipe(bounded), {
+    Stream.mapEffect(([folder, name]) => admitPackage(workload, folder, name).pipe(bounded), {
       concurrency: availableParallelism(),
       unordered: true,
     }),

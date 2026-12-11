@@ -79,7 +79,7 @@ interface Application {
   readonly at: bigint;
   readonly child: string;
   readonly operator: bigint;
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly stage: SittingKeyValue;
 }
@@ -500,7 +500,7 @@ const gradedCallsOver = (
      */
     const openCat = (
       call: SittingCall & {
-        readonly package: string;
+        readonly package: g.Sha256;
         readonly path: string;
         readonly seed: g.Marked<g.Uuid, typeof decisionSeedKey>;
       },
@@ -533,7 +533,7 @@ const gradedCallsOver = (
      * @returns The write's outcome, the refusal or the closed session.
      */
     const answerStage = (
-      call: SittingCall & { readonly package: string; readonly path: string },
+      call: SittingCall & { readonly package: g.Sha256; readonly path: string },
       posted: Posted,
     ) =>
       answerStageItem(

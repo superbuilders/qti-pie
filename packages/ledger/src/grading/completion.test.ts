@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { standInName } from "#ledger/test/package-name.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { subset } from "@bjornpagen/testing/gen";
@@ -23,6 +24,16 @@ import { cellOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import { latestReplies } from "#ledger/grading/sitting-input.ts";
 import type { PendingRows } from "#ledger/grading/sitting-input.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN_OTHER = standInName("other");
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN_PKG = standInName("pkg");
 
 /**
  * The attempt the replies answer: an essay's at instant 10, with no values of its own.
@@ -57,7 +68,7 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   ),
   multiple: [],
   ordered: [],
-  package: "pkg",
+  package: STAND_IN_PKG,
   path: "items/essay.xml",
   pendingIn: [],
   prior: { tag: "first" },
@@ -100,15 +111,21 @@ const replies: readonly Reply[] = [
   {
     at: 10n,
     operator: 3n,
-    package: "pkg",
+    package: STAND_IN_PKG,
     path: "items/essay.xml",
     reply: levels("Named with its direction.", 2, 1),
   },
-  { at: 10n, operator: 7n, package: "pkg", path: "items/essay.xml", reply: levels("", 1, 0) },
+  {
+    at: 10n,
+    operator: 7n,
+    package: STAND_IN_PKG,
+    path: "items/essay.xml",
+    reply: levels("", 1, 0),
+  },
   {
     at: 10n,
     operator: 9n,
-    package: "pkg",
+    package: STAND_IN_PKG,
     path: "items/essay.xml",
     reply: { check: "copied", feedback: "The passage typed back.", kind: "zero-check" },
   },
@@ -122,21 +139,21 @@ const strangers: readonly Reply[] = [
   {
     at: 11n,
     operator: 3n,
-    package: "pkg",
+    package: STAND_IN_PKG,
     path: "items/essay.xml",
     reply: levels("Another attempt.", 0, 0),
   },
   {
     at: 10n,
     operator: 3n,
-    package: "pkg",
+    package: STAND_IN_PKG,
     path: "items/other.xml",
     reply: levels("Another item.", 1, 1),
   },
   {
     at: 10n,
     operator: 3n,
-    package: "other",
+    package: STAND_IN_OTHER,
     path: "items/essay.xml",
     reply: levels("Another package's item at the same document.", 1, 1),
   },

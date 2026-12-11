@@ -19,7 +19,6 @@ import { bounded, caseSla } from "#pantry/test/deadline.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -71,7 +70,7 @@ describe("export/package.db.test.ts, on the run's database", () => {
         Effect.scoped(
           Effect.gen(function* ordered() {
             const dir = yield* scopedPackage(orderedPackage);
-            const imported = yield* importDir(dir, nameOf(dir));
+            const imported = yield* importDir(dir);
             const paths: readonly string[] = (yield* exportEntries(
               imported.package,
               boundBy(caseSla),

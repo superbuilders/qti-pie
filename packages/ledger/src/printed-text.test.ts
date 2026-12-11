@@ -25,7 +25,6 @@ import { acceptedItem, openAdmitted, redact } from "@qti-pie/plate";
 import type { Redacted } from "@qti-pie/plate";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import {
   compileItem,
   compileTest,
@@ -76,7 +75,7 @@ const itemXmlOf = (members: number, slots: number) =>
 /**
  * The manifest of a package of the one item.
  *
- * @param pkg - The package's name, its manifest's identifier too.
+ * @param pkg - The case's label for its package, its manifest's identifier.
  * @param withTest - Whether the package holds {@link TEST} too.
  * @returns The manifest.
  */
@@ -85,9 +84,9 @@ const manifestXmlOf = (pkg: string, withTest: boolean) =>
 <manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource>${withTest ? `<resource identifier="test" type="imsqti_test_xmlv3p0" href="${TEST}"><file href="${TEST}"/><dependency identifierref="item"/></resource>` : ""}</resources></manifest>`;
 
 /**
- * The package of the one item, read under its name from a folder of the scope's.
+ * The package of the one item, read from a folder of the scope's.
  *
- * @param pkg - The package's name.
+ * @param pkg - The case's label for its package, its folder's prefix.
  * @param xml - The item's document.
  * @param testXml - The test's document, none for a package of the item alone.
  * @returns The read package.
@@ -102,10 +101,7 @@ const packageOf = (pkg: string, xml: string, testXml: Option.Option<string>) =>
       yield* fs.writeFileString(`${dir}/${TEST}`, testXml.value);
     }
 
-    return yield* readPackageInMemory(
-      PackageLocation.Directory({ path: dir }),
-      StoredName.make(pkg),
-    );
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
   });
 
 /**

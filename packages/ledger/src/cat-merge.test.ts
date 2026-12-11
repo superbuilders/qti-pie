@@ -31,6 +31,7 @@
  *
  * @module
  */
+import { standInName } from "#ledger/test/package-name.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, element, oneOf } from "@bjornpagen/testing/gen";
@@ -46,6 +47,11 @@ import type { ValueType } from "@qti-pie/processing/value.ts";
 import type { CatOutcomeIgnoreCauseTerm } from "#ledger/cat/rosters.ts";
 import { mergedOf, mergedRowsOf } from "#ledger/cat-merge.ts";
 import type { Merged, MergedRows, MergeScope, Reported } from "#ledger/cat-merge.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN = standInName("p");
 
 /**
  * The names an engine reports and a declaration maps.
@@ -596,7 +602,7 @@ const itemAnswerHolds = (
   const outcomes = [first, second].map((reported, index) => ({
     merged: checked(scope, item, reported, c),
     o: BigInt(index + 1),
-    owner: { item: { package: "p", path: "q.xml" }, kind: "item" } as const,
+    owner: { item: { package: STAND_IN, path: "q.xml" }, kind: "item" } as const,
   }));
   const rows = mergedRowsOf(outcomes);
   const expected = new Map<string, bigint>();
@@ -613,7 +619,7 @@ const itemAnswerHolds = (
 
   const latest: MergedRows["latest"] = [...expected].map(([target, o]) => ({
     o,
-    owner: { item: { package: "p", path: "q.xml" }, kind: "item" },
+    owner: { item: { package: STAND_IN, path: "q.xml" }, kind: "item" },
     target,
   }));
   assertThat(rows.latest, setOf(latest), "each variable's latest feed");

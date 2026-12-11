@@ -1,4 +1,5 @@
 import path from "node:path";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -33,7 +34,10 @@ import {
 import type { OutputMode } from "#pantry/cli/output.ts";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
 import { asProgram, exitCodeOf } from "#pantry/cli/run.ts";
-import { RepeatedPackageNames } from "#pantry/import/package.ts";
+import { readPackage } from "#pantry/import/admit.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import type { RefusalLaw, RefusalOf } from "#pantry/import/refusal.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
@@ -52,6 +56,21 @@ const fixtures = inject("fixtures");
  * The scratch folders of this file, under `work/cli-present-*`, the run's own.
  */
 const scratch = fileScratchDirectory("cli-present-");
+
+/**
+ * A defect an importer might die with: a tagged error no command names, which a failure prints as
+ * an unexpected one.
+ */
+class ImporterDefect extends Schema.TaggedError<ImporterDefect>()("ImporterDefect", {
+  packages: Schema.Array(Schema.String),
+}) {
+  /**
+   * The packages it names, in one sentence.
+   */
+  override get message(): string {
+    return `The importer met ${this.packages.join(", ")} in a state it holds impossible.`;
+  }
+}
 
 /**
  * One line of standard error, decoded as the error object a reader parses.
@@ -136,7 +155,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the JSON error shape",
     Effect.gen(function* missingJson() {
       const { stderr, stdout } = yield* captureCli(
         qtiImport,
-        ["--json", "/nonexistent", "simple"],
+        ["--json", "/nonexistent"],
         Option.none(),
       );
 
@@ -158,7 +177,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the JSON error shape",
 
       const { stderr } = yield* captureCli(
         qtiImport,
-        ["--json", fixtures.simple, "simple"],
+        ["--json", fixtures.simple],
         Option.some(env),
       );
       const error = errorLine(stderr);
@@ -170,14 +189,25 @@ layer(NodeServices.layer, { excludeTestServices: true })("the JSON error shape",
 
   /**
    * This holds roundtrip to calling the guard, requireReplaceable, before the import, whose
-   * settings here reach no database.
+   * settings here reach no database; its export goes to work/export/<name>, the package's name's
+   * hex.
    */
   const earlierExport = Effect.gen(function* earlierExport() {
     const fs = yield* FileSystem.FileSystem;
     const env = scratchEnv(scratch);
     const label = "present-replace-simple";
     const copy = yield* packageCopy(fixtures.simple, label);
-    const folder = path.resolve("work", "export", label);
+    const folder = path.resolve(
+      "work",
+      "export",
+      nameHexOf(
+        packageNameOf(
+          yield* readPackage(PackageLocation.Directory({ path: copy })).pipe(
+            Effect.provide(memoryMediaStore),
+          ),
+        ),
+      ),
+    );
     const file = path.join(folder, "earlier.txt");
 
     yield* fs.remove(folder, { force: true, recursive: true });
@@ -185,11 +215,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the JSON error shape",
     yield* makeScratch(env);
     yield* fs.writeFileString(file, "kept");
 
-    const { exit, stderr } = yield* captureCli(
-      qtiRoundtrip,
-      ["--json", copy, label],
-      Option.some(env),
-    );
+    const { exit, stderr } = yield* captureCli(qtiRoundtrip, ["--json", copy], Option.some(env));
 
     assert.strictEqual(errorLine(stderr).kind, "target-not-empty");
     assert.strictEqual(exitCodeOf(exit), 1);
@@ -670,29 +696,28 @@ layer(NodeServices.layer, { excludeTestServices: true })("every origin of a refu
 });
 
 layer(NodeServices.layer, { excludeTestServices: true })("a failure qti names", (it) => {
-  it.effect("a defect the importer names prints its message, its tag, its help and its trace", () =>
-    Effect.gen(function* conflict() {
-      const dying = ending("import", () => new RepeatedPackageNames({ packages: ["a"] }), true);
-      const text = yield* captureCli(dying, [], Option.none());
-      const json = yield* captureCli(dying, ["--json"], Option.none());
-      const error = errorLine(json.stderr.split("\n")[0] ?? "");
+  it.effect(
+    "a defect no import names prints as an unexpected failure, exit 70: its trace in text, its message under --json",
+    () =>
+      Effect.gen(function* unnamedDefect() {
+        const dying = ending("import", () => new ImporterDefect({ packages: ["a"] }), true);
+        const text = yield* captureCli(dying, [], Option.none());
+        const json = yield* captureCli(dying, ["--json"], Option.none());
+        const error = errorLine(json.stderr.split("\n")[0] ?? "");
 
-      assert.strictEqual(exitCodeOf(text.exit), 70);
-      assert.isTrue(
-        text.stderr.startsWith(
-          "error[internal]: The batch names a more than once. Name each package once in a batch.",
-        ),
-        text.stderr,
-      );
-      assert.include(text.stderr, "\n  failure: RepeatedPackageNames\n");
-      assert.include(
-        text.stderr,
-        "= help: This is a defect in qti, not in the package, and nothing was written.",
-      );
-      assert.include(text.stderr.split("= help:")[1] ?? "", "RepeatedPackageNames");
-      assert.isTrue(matchesCommittedError(json.stderr), json.stderr);
-      assert.strictEqual(error.failure, "RepeatedPackageNames");
-      assert.strictEqual(error.exit_code, 70);
-    }),
+        assert.strictEqual(exitCodeOf(text.exit), 70);
+        assert.isTrue(
+          text.stderr.startsWith("error[internal]: an unexpected failure ended the run."),
+          text.stderr,
+        );
+        assert.include(text.stderr, "ImporterDefect", "the trace names what the run died with");
+        assert.isTrue(matchesCommittedError(json.stderr), json.stderr);
+        assert.include(
+          error.message,
+          "The importer met a in a state it holds impossible.",
+          "under --json the message is the defect's own",
+        );
+        assert.strictEqual(error.exit_code, 70);
+      }),
   );
 });

@@ -88,7 +88,7 @@ export interface GradedAttempt {
    * The digest of the grade's whole input (its proof's `inputDigest`).
    */
   readonly inputDigest: g.Sha256;
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly prior: MemberGrade["prior"];
   /**

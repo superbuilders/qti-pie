@@ -32,7 +32,6 @@ import { Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import type { Published } from "#timeback/sla/documents.ts";
 import {
   createParamsOf,
@@ -110,13 +109,13 @@ describe("a test's structure", () => {
           pool: { instances: 1, kind: "kept" },
         });
         const items = yield* Effect.forEach([0, 1], (k) =>
-          publishedOf(`${run}-item-${String(k)}`, packageNameOf(k), itemShape),
+          publishedOf(`${run}-item-${String(k)}`, itemShape),
         );
         const [a, b] = items;
         if (a === undefined || b === undefined) {
           return yield* Effect.die(new Error("the two items are built"));
         }
-        const builtTest = yield* publishedOf(`${run}-test`, packageNameOf(2), {
+        const builtTest = yield* publishedOf(`${run}-test`, {
           itemRefs: [a.identifier, b.identifier, a.identifier],
           kind: "test",
           refNames: ["r0", "r1", "r2"],
@@ -131,7 +130,7 @@ describe("a test's structure", () => {
             })),
           },
         };
-        const nestedTest = yield* publishedOf(`${run}-nested`, packageNameOf(3), {
+        const nestedTest = yield* publishedOf(`${run}-nested`, {
           itemRefs: [a.identifier, b.identifier],
           kind: "test",
           nested: true,

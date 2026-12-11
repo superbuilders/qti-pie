@@ -13,6 +13,8 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import {
   declaredAs,
@@ -97,7 +99,7 @@ export interface SubmitRows {
   readonly attempts: readonly (ValueRows &
     SubmissionRows & {
       readonly at: bigint;
-      readonly package: string;
+      readonly package: g.Sha256;
       readonly path: string;
       readonly processing: AttemptProcessingValue;
     })[];
@@ -124,7 +126,7 @@ export interface SubmitRows {
   })[];
   readonly parts: readonly { readonly part: string; readonly start: bigint }[];
   readonly pending: readonly PendingRows[];
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly readAt: bigint;
   readonly saves: readonly (ValueRows & ItemOf & { readonly at: bigint })[];
   readonly seed: string;
@@ -166,7 +168,7 @@ export interface PendingRows extends ValueRows, SubmissionRows {
     readonly feedback: string;
     readonly operator: bigint;
   }[];
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly pendingIn: readonly { readonly part: bigint }[];
   readonly prior: PriorGradeValue;
@@ -828,7 +830,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
     }
 
     const ref = { identifier: member.item, occurrence: 1n };
-    const seed = processingSeed(rows.seed, member.package, member.item);
+    const seed = processingSeed(rows.seed, nameHexOf(member.package), member.item);
     const take = yield* takeOf(test, item, member.item, context, seed);
     const duration = Option.match(atItem(rows.durations, member), {
       onNone: () => 0,
@@ -893,7 +895,9 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
         Option.fromNullishOr(rows.pending.find((row) => sameItem(row, member) && row.at === at)),
         {
           onNone: () =>
-            Effect.die(new UnreadAttempt({ package: member.package, path: member.path })),
+            Effect.die(
+              new UnreadAttempt({ package: nameHexOf(member.package), path: member.path }),
+            ),
           onSome: Effect.succeed,
         },
       );
@@ -912,7 +916,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
     readAt: { microseconds: rows.readAt },
     startedAt: { microseconds: rows.started },
     test,
-    testSeed: processingSeed(rows.seed, rows.package, test.identifier),
+    testSeed: processingSeed(rows.seed, nameHexOf(rows.package), test.identifier),
     unpresented,
   } satisfies SittingInput;
 });

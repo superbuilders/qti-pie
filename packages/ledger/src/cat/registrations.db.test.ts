@@ -32,7 +32,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { Duration, Effect, FileSystem, Formatter, Result } from "effect";
 import {
   catSectionOf,
@@ -68,9 +68,9 @@ import {
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
- * The package's name.
+ * The package's label: its folder's prefix and what an assertion names it by.
  */
-const testPackage = "catreg";
+const testLabel = "catreg";
 
 /**
  * QTI 3.0's assessment namespace.
@@ -206,25 +206,27 @@ const entries: ReadonlyMap<string, Uint8Array> = new Map([
 ]);
 
 /**
+ * The package's name, its content's digest, as its publish names it.
+ */
+const testPackage = await nameOfFiles(Object.fromEntries(entries));
+
+/**
  * The package, published through the publisher's login (`publishedOf`): accepted the first time,
  * and unchanged after.
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testPackage}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testLabel}-` });
     for (const [path, bytes] of entries) {
       yield* fs.writeFile(`${dir}/${path}`, bytes);
     }
 
     const outcome = yield* publishedOf(
-      yield* readPackageInMemory(
-        PackageLocation.Directory({ path: dir }),
-        StoredName.make(testPackage),
-      ),
+      yield* readPackageInMemory(PackageLocation.Directory({ path: dir })),
       [],
     );
-    assert.include(["accepted", "unchanged"], outcome._tag, `${testPackage}: published`);
+    assert.include(["accepted", "unchanged"], outcome._tag, `${testLabel}: published`);
   }),
 );
 

@@ -11,13 +11,15 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import { Effect, Option } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#pantry/import/admit.ts";
 import { boundBreachesOf } from "#pantry/import/bounds.ts";
-import { factsOf } from "#pantry/import/extract.ts";
+import { factsOf, insertNamed } from "#pantry/import/extract.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import type { ForeignItemRef, Insert } from "#pantry/import/extract.ts";
-import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
+import type { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * Everything one package is written as: its name; every row of its insert, the facts of every
@@ -35,7 +37,7 @@ export interface PackageProgram {
   readonly foreign: readonly ForeignItemRef[];
   readonly insert: Insert;
   readonly media: readonly MediaEntry[];
-  readonly package: StoredName;
+  readonly package: g.Sha256;
 }
 
 /**
@@ -46,16 +48,19 @@ export interface PackageProgram {
  * types.
  *
  * @param pkg - The package, as admission kept it.
+ * @param name - Its name: `packageNameOf` of `#pantry/import/extract.ts` for a package pantry
+ *   imports itself, or the digest a level above pantry names it by.
  * @returns The program. Fails with `ImportRefused` under `key-text-bound` where a text of its rows
  *   is past its field's bound, naming the first and counting the rest.
  */
 export const admitPackage = Effect.fn("import.admitPackage")(function* admitPackage(
   pkg: QtiPackage,
+  name: g.Sha256,
 ): Effect.fn.Return<PackageProgram, ImportRefused> {
-  const { foreign, insert } = factsOf(pkg);
+  const { foreign, insert } = factsOf(pkg, name);
   const [breach, ...more] = boundBreachesOf(insert);
   if (breach !== undefined) {
-    const entry = Option.getOrElse(breach.path, () => pkg.name);
+    const entry = Option.getOrElse(breach.path, () => nameHexOf(name));
 
     return yield* new ImportRefused({
       detail: `${entry}: ${breach.relation}.${breach.field} holds a text of ${String(breach.bytes)} UTF-8 bytes, past the ${String(breach.bound)} its declaration bounds it to. Shorten the text${more.length > 0 ? `, and ${String(more.length)} more text(s) past their bounds` : ""}`,
@@ -78,8 +83,25 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
     foreign,
     insert,
     media: pkg.media,
-    package: pkg.name,
+    package: name,
   };
+});
+
+/**
+ * A package's program under another name: its rows re-stated ({@link insertNamed} of
+ * `#pantry/import/extract.ts`), its foreign item refs as they are (they name other packages). What
+ * a level above pantry names a package by after admission, from the program itself (Timeback's
+ * bundle digest, which reads the package's external references): the program is then exactly the
+ * one {@link admitPackage} builds under that name.
+ *
+ * @param program - The program.
+ * @param name - The new name.
+ * @returns The program under `name`.
+ */
+export const programNamed = (program: PackageProgram, name: g.Sha256): PackageProgram => ({
+  ...program,
+  insert: insertNamed(program.insert, program.foreign, name),
+  package: name,
 });
 
 /**
@@ -98,18 +120,18 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
  * @returns Each item ref's traits, at its element, as `ItemRefTrait` rows.
  */
 export const foreignTraitsOf = <Trait, E, R>(
-  pkg: string,
+  pkg: g.Sha256,
   refs: Iterable<ForeignItemRef>,
   traitsOf: (
-    itemPackages: readonly string[],
+    itemPackages: readonly g.Sha256[],
   ) => Effect.Effect<
-    Iterable<{ readonly package: string; readonly path: string; readonly trait: Trait }>,
+    Iterable<{ readonly package: g.Sha256; readonly path: string; readonly trait: Trait }>,
     E,
     R
   >,
 ): Effect.Effect<
   readonly {
-    readonly package: string;
+    readonly package: g.Sha256;
     readonly path: string;
     readonly start: bigint;
     readonly trait: Trait;
@@ -118,15 +140,19 @@ export const foreignTraitsOf = <Trait, E, R>(
   R
 > => {
   const named = [...refs];
-  const itemPackages = [...new Set(named.map(({ itemPackage }) => itemPackage))];
+  const itemPackages = [
+    ...new Map(
+      named.map(({ itemPackage }) => [nameHexOf(itemPackage), itemPackage] as const),
+    ).values(),
+  ];
 
   return itemPackages.length === 0
     ? Effect.succeed([])
     : Effect.map(traitsOf(itemPackages), (traits) => {
-        const byItem = Map.groupBy(traits, (row) => `${row.package}/${row.path}`);
+        const byItem = Map.groupBy(traits, (row) => `${nameHexOf(row.package)}/${row.path}`);
 
         return named.flatMap(({ itemPackage, itemPath, path, start }) =>
-          (byItem.get(`${itemPackage}/${itemPath}`) ?? []).map(({ trait }) => ({
+          (byItem.get(`${nameHexOf(itemPackage)}/${itemPath}`) ?? []).map(({ trait }) => ({
             package: pkg,
             path,
             start,
@@ -145,7 +171,7 @@ export const foreignTraitsOf = <Trait, E, R>(
  * package of the batch states them before either is stored.
  *
  * @param programs - The batch's programs.
- * @returns Each package's item traits, by its name.
+ * @returns Each package's item traits, by its name's hex.
  */
 export const batchTraitsOf = (
   programs: readonly PackageProgram[],
@@ -198,6 +224,6 @@ export const batchTraitsOf = (
         }));
       });
 
-      return [program.package, traits] as const;
+      return [nameHexOf(program.package), traits] as const;
     }),
   );

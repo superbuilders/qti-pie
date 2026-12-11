@@ -31,7 +31,6 @@ import { Array as Arr, Duration, Effect, Formatter } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import { documentTimeKey, listOrderMaxBytes } from "#timeback/schema.ts";
 import { identifierBytes } from "@qti-pie/pantry/qti/limits.ts";
 import type { Published } from "#timeback/sla/documents.ts";
@@ -179,7 +178,7 @@ describe("a list of live items", () => {
         login: readerLogin,
         pool: { instances: 1, kind: "kept" },
       });
-      const template = yield* publishedOf(`${run}-template`, packageNameOf(0), {
+      const template = yield* publishedOf(`${run}-template`, {
         bytes: 0,
         kind: "item",
         media: 0,
@@ -203,8 +202,8 @@ describe("a list of live items", () => {
         title: widestTitle(),
         updatedAt: epoch + 1_000_000_500n,
       });
-      const items: readonly Published[] = listed.map((row, k) => {
-        const item = rekeyed(template, row.identifier, packageNameOf(k + 1));
+      const items: readonly Published[] = listed.map((row) => {
+        const item = rekeyed(template, row.identifier);
 
         return {
           ...item,

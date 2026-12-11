@@ -14,7 +14,6 @@ import { readPackage } from "#pantry/import/admit.ts";
 import { writePackageOf } from "#pantry/package/admission.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
 import { item } from "#pantry/test/probe.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 
@@ -30,10 +29,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("writePackageOf", (it) 
             { at, bytes: new TextEncoder().encode(item), folder: Option.none() },
             { at: "notes.txt", bytes: new TextEncoder().encode("notes\n"), folder: Option.none() },
           ]);
-          const read = yield* readPackage(
-            PackageLocation.Directory({ path: out }),
-            StoredName.make("admission"),
-          ).pipe(Effect.provide(memoryMediaStore));
+          const read = yield* readPackage(PackageLocation.Directory({ path: out })).pipe(
+            Effect.provide(memoryMediaStore),
+          );
 
           assert.deepStrictEqual(
             read.documents.map(({ path }) => path),

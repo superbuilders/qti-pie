@@ -76,7 +76,6 @@ import { judgeOriginOf, readerOriginOf } from "#pantry/package/refusal-origin.ts
 import { kindedMediaTypes } from "#pantry/qti/kinded-media-policy.ts";
 import { configurationMediaTypes, extensionMediaTypes } from "#pantry/qti/media-policy.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 import type * as g from "@bjornpagen/grizzle";
@@ -155,8 +154,8 @@ export interface MediaEntry {
 }
 
 /**
- * A package as admission keeps it ({@link admitEntries}): its name, its manifest's canonical text
- * and tree, its stored documents in the manifest's order, and every other entry.
+ * A package as admission keeps it ({@link admitEntries}): its manifest's canonical text and tree,
+ * its stored documents in the manifest's order, and every other entry.
  */
 export interface QtiPackage {
   readonly documents: readonly AdmittedDocument[];
@@ -169,7 +168,6 @@ export interface QtiPackage {
    * reader reads as XML has no root here.
    */
   readonly usageDataRoots: ReadonlyMap<string, string>;
-  readonly name: StoredName;
 }
 
 /**
@@ -643,7 +641,7 @@ const rootIdentifierOf = (tree: XdmDocument<Composed>): string =>
   Option.getOrElse(attributeValueOf(tree.root, "identifier"), () => "");
 
 /**
- * Admit a package's entries under its name, in two passes, as the database judged a package after
+ * Admit a package's entries, in two passes, as the database judged a package after
  * its reader had read every document: first the manifest and every document its resources name
  * that an entry holds, each read once and canonicalized ({@link canonicalOf}), the reader's or the
  * codec's first refusal refusing the package; then every law, its breaches gathered across the
@@ -669,19 +667,17 @@ const rootIdentifierOf = (tree: XdmDocument<Composed>): string =>
  * of its extension.
  *
  * @param entries - The package's entries, as `readEntries` read them.
- * @param name - The package's name.
  * @returns The package; the reader's or the codec's first refusal, or the refusal of every law's
  *   breaches.
  */
 export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntries(
   entries: readonly PackageFile[],
-  name: StoredName,
 ): Effect.fn.Return<QtiPackage, ImportRefused> {
   const manifestEntry = entries.find((entry): entry is HeldFile => entry.kind === "manifest");
   if (manifestEntry === undefined) {
     return yield* Effect.fail(
       containerRefusalOf(
-        new PackageReadError({ dir: name, path: manifestPath, rule: "manifest-root" }),
+        new PackageReadError({ dir: "the package", path: manifestPath, rule: "manifest-root" }),
       ),
     );
   }
@@ -867,7 +863,7 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     }
   }
 
-  return { documents, manifest, media: media.entries, name, usageDataRoots };
+  return { documents, manifest, media: media.entries, usageDataRoots };
 });
 
 /**
@@ -1581,17 +1577,14 @@ export { fileReferencesOf } from "#pantry/import/references.ts";
 import { fileReferencesOf } from "#pantry/import/references.ts";
 
 /**
- * Read the package at `location` under the name its caller gives it, and admit it
- * ({@link admitEntries}).
+ * Read the package at `location`, and admit it ({@link admitEntries}).
  *
  * @param location - The package's directory or `.zip` file.
- * @param name - The package's name.
  * @returns The package. Fails with `ImportRefused` naming the rule the reader, the container, the
  *   codec or a law refused it under, and with the platform's error when it cannot be read.
  */
 export const readPackage = Effect.fn("import.readPackage")(function* readPackage(
   location: PackageLocation,
-  name: StoredName,
 ): Effect.fn.Return<
   QtiPackage,
   ImportRefused | MediaUnstored | PlatformError.PlatformError,
@@ -1605,7 +1598,7 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
     }),
   );
 
-  return yield* admitEntries(yield* heldEntriesOf(entries), name);
+  return yield* admitEntries(yield* heldEntriesOf(entries));
 });
 
 /**
@@ -1683,11 +1676,10 @@ export const heldEntriesOf = Effect.fn("import.heldEntriesOf")(function* heldEnt
  * {@link admitEntries}.
  *
  * @param held - The package's entries, with their bytes.
- * @param name - The package's name.
  * @returns The package.
  */
-export const admitHeldEntries = (held: readonly HeldFile[], name: StoredName) =>
-  Effect.flatMap(heldEntriesOf(held), (entries) => admitEntries(entries, name));
+export const admitHeldEntries = (held: readonly HeldFile[]) =>
+  Effect.flatMap(heldEntriesOf(held), admitEntries);
 
 /**
  * A document's verdict, judged alone: admitted, with its canonical text, or refused, with the rules

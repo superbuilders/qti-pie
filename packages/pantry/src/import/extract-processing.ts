@@ -362,7 +362,7 @@ const rubricKinds: ReadonlySet<string> = new Set(["qti-rubric-block", "qti-rubri
  * @param pkg - Its package's name, which every row states.
  * @returns Its facts.
  */
-export const processingFactsOf = (document: AdmittedDocument, pkg: string): ProcessingFacts => {
+export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): ProcessingFacts => {
   const visited: Visited[] = [];
   const byElement = new Map<XdmElement<Composed>, Visited>();
   walk(document.tree, (at) => {

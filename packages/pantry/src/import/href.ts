@@ -9,10 +9,11 @@
  * @module
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2 | RFC 3986, §5.2}
  */
+import type * as g from "@bjornpagen/grizzle";
 import { regex } from "arkregex";
 import { resolveWithin } from "@bjornpagen/grizzle-text/uri";
-import { Option, Result, Schema } from "effect";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { Option, Result } from "effect";
+import { nameOfHex } from "#pantry/qti/limits.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 
 /**
@@ -407,19 +408,20 @@ const packageScheme = regex("^[Qq][Tt][Ii]-[Pp][Aa][Cc][Kk][Aa][Gg][Ee]:", "u");
  * {@link Limit}, refused under "Href form".
  */
 export type PackageItemResolution =
-  | { readonly itemPackage: string; readonly itemPath: string; readonly scope: "package" }
+  | { readonly itemPackage: g.Sha256; readonly itemPath: string; readonly scope: "package" }
   | { readonly limit: Limit; readonly scope: "unresolved" };
 
 /**
  * Read an item ref's `href` as the name of another package's item (spec reading
  * `package-item-ref`), where it has the scheme `qti-package:`: its path piece ({@link hrefPathOf})
- * after the scheme is the package's name as one segment, percent-encoded as any segment is (RFC
- * 3986, §2.1), then a `/`, then the item document's path from that package's root, resolved as a
- * `package` value is ({@link resolveFromRoot}): its dot segments removed and each segment decoded.
- * Its query and fragment name nothing, as any item ref's do.
+ * after the scheme is the package's name as one segment, its 64 lowercase hex digits (`nameHexOf`
+ * of `#pantry/qti/limits.ts`), percent-encoded as any segment is (RFC 3986, §2.1), then a `/`, then
+ * the item document's path from that package's root, resolved as a `package` value is ({@link
+ * resolveFromRoot}): its dot segments removed and each segment decoded. Its query and fragment name
+ * nothing, as any item ref's do.
  *
  * A name that meets a {@link Limit} as written or decoded is unresolved under it; one that decodes
- * to no `PackageName` ({@link StoredName}), or a path that is empty, starts with `/`, has a
+ * to no package name's hex ({@link nameOfHex}), or a path that is empty, starts with `/`, has a
  * scheme, climbs above the package's root or resolves to the root itself (`.`), names no item of a
  * package, under `package`.
  *
@@ -446,7 +448,8 @@ export const packageItemRefOf = (value: string): Option.Option<PackageItemResolu
     return Option.some({ limit: name.failure, scope: "unresolved" });
   }
 
-  if (!Schema.is(StoredName)(name.success)) {
+  const itemPackage = nameOfHex(name.success);
+  if (Option.isNone(itemPackage)) {
     return Option.some({ limit: "package", scope: "unresolved" });
   }
 
@@ -456,7 +459,7 @@ export const packageItemRefOf = (value: string): Option.Option<PackageItemResolu
       return Option.some(
         item.path === ""
           ? { limit: "package", scope: "unresolved" }
-          : { itemPackage: name.success, itemPath: item.path, scope: "package" },
+          : { itemPackage: itemPackage.value, itemPath: item.path, scope: "package" },
       );
     }
     case "unresolved": {

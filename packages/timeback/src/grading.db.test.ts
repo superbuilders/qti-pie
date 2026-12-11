@@ -26,7 +26,6 @@ import { Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import type { Published } from "#timeback/sla/documents.ts";
 import { loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
 
@@ -169,7 +168,7 @@ describe("a grading read", () => {
           pool: { instances: 1, kind: "kept" },
         });
         const items = yield* Effect.forEach([0, 1], (k) =>
-          publishedOf(`${run}-item-${String(k)}`, packageNameOf(k), itemShape),
+          publishedOf(`${run}-item-${String(k)}`, itemShape),
         );
         const [renamed, plain] = items;
         if (renamed === undefined || plain === undefined) {

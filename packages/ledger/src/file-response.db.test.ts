@@ -19,7 +19,6 @@
  * @module
  */
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
@@ -30,7 +29,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { sameScalar, sameSingle, single, textOf } from "@qti-pie/processing/value.ts";
 import type { QtiFile, SingleOf, Text, Value, ValueType } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result, Struct } from "effect";
@@ -47,9 +46,10 @@ import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 const copy = "file_response";
 
 /**
- * This run's package, so a replay of the file meets no package of an earlier run.
+ * The package's label: its folder's prefix and what an assertion names it by. Its name is its
+ * content's digest ({@link name}).
  */
-const name = StoredName.make(`file-response-${randomBytes(6).toString("hex")}`);
+const label = "file-response";
 
 /**
  * The upload item's document, at the package's root.
@@ -94,7 +94,18 @@ const testXml = `<?xml version="1.0" encoding="UTF-8"?>
  * The package's manifest: the item and the test over it.
  */
 const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${name}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource><resource identifier="test" type="imsqti_test_xmlv3p0" href="${TEST}"><file href="${TEST}"/><dependency identifierref="item"/></resource></resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${label}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource><resource identifier="test" type="imsqti_test_xmlv3p0" href="${TEST}"><file href="${TEST}"/><dependency identifierref="item"/></resource></resources></manifest>`;
+
+/**
+ * The package's name, its content's digest, as its publish names it.
+ */
+const name = await nameOfFiles(
+  Object.fromEntries([
+    ["imsmanifest.xml", manifestXml],
+    [ITEM, itemXml],
+    [TEST, testXml],
+  ]),
+);
 
 /**
  * The suite's host-row decoder, which a decision's rows pass through as the write takes them.
@@ -233,15 +244,15 @@ const declared: readonly { readonly type: ValueType; readonly variable: string }
 const published = Effect.scoped(
   Effect.gen(function* publish() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${label}-` });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml);
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
     yield* fs.writeFileString(`${dir}/${TEST}`, testXml);
     const outcome = yield* publishedOf(
-      yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), name),
+      yield* readPackageInMemory(PackageLocation.Directory({ path: dir })),
       [],
     );
-    assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);
+    assert.include(["accepted", "unchanged"], outcome._tag, `${label}: published`);
   }),
 );
 

@@ -10,13 +10,14 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
-
+import { packageNameOf } from "#pantry/import/extract.ts";
+import { admitPackage } from "#pantry/import/program.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { importPackagesThrough } from "#pantry/import/package.ts";
+import { importAdmittedThrough, importPackagesThrough } from "#pantry/import/package.ts";
 import type { ImportCalls } from "#pantry/import/package.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
 import { admitInMemory, base, item, packageOf } from "#pantry/test/probe.ts";
 
 /**
@@ -53,12 +54,12 @@ const callsOf = (taken: number[]): ImportCalls<QtiPackage, never> => ({
 
     taken.push(texts);
 
-    return Effect.succeed(new Set(insert.Package.map(({ package: pkg }): string => pkg)));
+    return Effect.succeed(insert.Package.map(({ package: pkg }) => pkg));
   },
 });
 
 /**
- * The base item admitted under a name, its prompt numbered so every package's text differs.
+ * The base item admitted, its prompt numbered so every package's text, and so its name, differs.
  *
  * @param at - Its number.
  * @returns The package.
@@ -66,7 +67,6 @@ const callsOf = (taken: number[]): ImportCalls<QtiPackage, never> => ({
 const packageAt = (at: number) =>
   admitInMemory(
     packageOf({ ...base, "item.xml": item.replace("Pick one.", `Pick one, ${String(at)}.`) }),
-    StoredName.make(`p${String(at).padStart(7, "0")}`),
   );
 
 describe("import/package.ts, a batch past the transport's bound", () => {
@@ -96,6 +96,46 @@ describe("import/package.ts, a batch past the transport's bound", () => {
         packages.length,
       );
     }),
+  );
+
+  it.effect(
+    "hands every document of one content to the write, writes the package once, reports it for each",
+    () =>
+      Effect.gen(function* sameContent() {
+        const pkg = yield* packageAt(1);
+        const name = packageNameOf(pkg);
+        const program = yield* admitPackage(pkg, name);
+        const handed: string[] = [];
+        const packageRows: number[] = [];
+        const imported = yield* importAdmittedThrough(
+          {
+            itemTraits: () => Effect.succeed([]),
+            storedContent: () => Effect.succeed(new Set<string>()),
+            write: (insert, documents) => {
+              for (const document of documents) {
+                handed.push(document);
+              }
+              packageRows.push(insert.Package.length);
+
+              return Effect.succeed(insert.Package.map(({ package: stored }) => stored));
+            },
+          },
+          [
+            { program, source: "first key" },
+            { program, source: "second key" },
+          ],
+        ).pipe(Effect.provide(memoryMediaStore));
+
+        assert.deepStrictEqual(handed, ["first key", "second key"]);
+        assert.deepStrictEqual(packageRows, [1]);
+        assert.deepStrictEqual(
+          imported.map(({ outcome, package: stored }) => [outcome, nameHexOf(stored)]),
+          [
+            ["accepted", nameHexOf(name)],
+            ["accepted", nameHexOf(name)],
+          ],
+        );
+      }),
   );
 
   it.effect("refuses a single package past the bound with grizzle's error", () =>

@@ -10,6 +10,7 @@
  * own first.
  */
 import { regex } from "arkregex";
+import { textDigestOf } from "#pantry/import/extract.ts";
 import { element, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { branchTo, testText } from "#pantry/test/gen/base-test.ts";
@@ -23,6 +24,12 @@ import {
   withText,
 } from "#pantry/test/oracle-complete/mutation.ts";
 import type { Base, Mutation } from "#pantry/test/oracle-complete/mutation.ts";
+
+/**
+ * Two other packages' names, as a `qti-package:` href writes them: any digests' hex.
+ */
+const pool = textDigestOf("pool").toHex();
+const otherPool = textDigestOf("pool 2").toHex();
 
 /**
  * The every-relation bank.
@@ -266,8 +273,8 @@ export const testMutations = {
   },
   /**
    * Package item ref target (reading `package-item-ref`): a bank member's href names an item of
-   * another package by the scheme `qti-package:`, in either case, its name percent-encoded or not,
-   * which no package judged alone holds, since none is published before it.
+   * another package by the scheme `qti-package:`, in either case, its name (64 hex digits)
+   * percent-encoded or not, which no package judged alone holds, since none is published before it.
    */
   "Package item ref target": {
     law: "Package item ref target",
@@ -276,10 +283,10 @@ export const testMutations = {
         drawnIn(bank, (text) => (source) => {
           const href = source.draw(
             element([
-              "qti-package:pool/items/item.xml",
-              "QTI-Package:Pool.2/item.xml",
-              "qti-package:_bank-3/a/b%20c.xml",
-              "qti-package:pool%E2%82%AC/items/../item.xml",
+              `qti-package:${pool}/items/item.xml`,
+              `QTI-Package:${otherPool}/item.xml`,
+              `qti-package:%${pool.charCodeAt(0).toString(16)}${pool.slice(1)}/a/b%20c.xml`,
+              `qti-package:${pool}/items/../item.xml`,
             ]),
           );
 

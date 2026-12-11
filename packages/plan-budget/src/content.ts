@@ -38,9 +38,10 @@ const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 const itemCount = 20;
 
 /**
- * The package's name.
+ * The package's label: its manifest's identifier and its folder's prefix. Its name is its content's
+ * digest, which the store computes (`packageNameOf` of `@qti-pie/pantry/import/extract.ts`).
  */
-export const choicePackage = "plan-budget";
+export const choiceLabel = "plan-budget";
 
 /**
  * The package's items' identifiers, in their order in both tests.
@@ -269,7 +270,7 @@ const manifest = () => {
     .join("");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${choicePackage}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources>${tests}${resources}</resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${choiceLabel}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources>${tests}${resources}</resources></manifest>`;
 };
 
 /**

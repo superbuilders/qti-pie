@@ -13,7 +13,7 @@ import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { Array as Arr, Effect, Option, Queue, Semaphore } from "effect";
 import type { Scope } from "effect";
-import type { Admitted, Named } from "#pantry/import/package.ts";
+import type { Admitted } from "#pantry/import/package.ts";
 import { PackagesRefused } from "#pantry/import/package.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { programOf, wireOf } from "#pantry/import/wire.ts";
@@ -21,11 +21,13 @@ import type { WorkerAnswer } from "#pantry/import/wire.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 
 /**
- * A document a load admits on the pool: its entries, as the package reader read them, under the
- * caller's name.
+ * A document a load admits on the pool: its entries, as the package reader read them, and the
+ * caller's label for it, which a refusal names it by (its directory, its Timeback key): a package
+ * has its name only once admitted, from its content.
  */
-export interface Loaded extends Named {
+export interface Loaded {
   readonly entries: readonly PackageFile[];
+  readonly label: string;
 }
 
 /**
@@ -57,7 +59,7 @@ const admitOn = <P extends Loaded>(
       };
       worker.once("message", onMessage);
       worker.once("error", onError);
-      worker.postMessage({ entries: wireOf(doc.entries), name: doc.name }, []);
+      worker.postMessage(wireOf(doc.entries), []);
     }),
     (answer): Effect.Effect<Admitted<P>, PackagesRefused> => {
       if (answer._tag === "Admitted") {
@@ -66,11 +68,14 @@ const admitOn = <P extends Loaded>(
 
       if (answer._tag === "Refused") {
         return Effect.fail(
-          new PackagesRefused({ packages: [doc.name], refusal: new ImportRefused(answer.refusal) }),
+          new PackagesRefused({
+            packages: [doc.label],
+            refusal: new ImportRefused(answer.refusal),
+          }),
         );
       }
 
-      return Effect.die(new Error(`admitting ${doc.name} on a worker: ${answer.message}`));
+      return Effect.die(new Error(`admitting ${doc.label} on a worker: ${answer.message}`));
     },
   );
 

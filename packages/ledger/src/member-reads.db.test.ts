@@ -31,6 +31,7 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -38,7 +39,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import {
   choiceItems,
-  choicePackage,
+  choiceLabel,
   drillItems,
   drillTest,
   rateTest,
@@ -50,7 +51,7 @@ import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { gradedCalls } from "#ledger/test/graded-calls.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { scannedRowsOf } from "#ledger/test/scanned-rows.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
@@ -70,33 +71,31 @@ const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 /**
  * The planning budget's package, published through the publisher's login (`publishedOf`): accepted
- * the first time, and unchanged on a replay.
+ * the first time, and unchanged on a replay. Its name is its content's digest, which it returns.
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${choicePackage}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${choiceLabel}-` });
     writeChoicePackage(dir);
 
-    const published = yield* publishedOf(
-      yield* readPackageInMemory(
-        PackageLocation.Directory({ path: dir }),
-        StoredName.make(choicePackage),
-      ),
-      [],
-    );
+    const read = yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
+    const published = yield* publishedOf(read, []);
 
     assert.include(["accepted", "unchanged"], published._tag, "the package is published");
+
+    return packageNameOf(read);
   }),
 );
 
 /**
  * A fresh child's sitting of `test`, taken, and its read of its item sessions counted.
  *
+ * @param pkg - The package's name.
  * @param test - The test's path in the package.
  * @returns The sessions the read returned and the rows its scans returned.
  */
-const measuredSitting = (test: string) =>
+const measuredSitting = (pkg: g.Sha256, test: string) =>
   Effect.gen(function* measure() {
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
@@ -105,7 +104,7 @@ const measuredSitting = (test: string) =>
       facts: {},
       params: {
         child,
-        package: choicePackage,
+        package: pkg,
         path: test,
         seed: DECISION,
         stage: toSittingKey(1n),
@@ -130,16 +129,17 @@ const measuredSitting = (test: string) =>
  * with its graded submit, as the test runtime does: every member submitted and graded in
  * TypeScript, so it is final.
  *
+ * @param pkg - The package's name.
  * @param child - The child.
  */
-const endedSitting = (child: string) =>
+const endedSitting = (pkg: g.Sha256, child: string) =>
   Effect.gen(function* end() {
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
-      params: { ...sitting, package: choicePackage, path: stdTest, seed: DECISION },
+      params: { ...sitting, package: pkg, path: stdTest, seed: DECISION },
     });
     assert.strictEqual(taken._tag, "accepted", `${child}: taken`);
 
@@ -160,9 +160,9 @@ describe("a sitting's reads, by key", () => {
     (it) => {
       it.effect("reads a session of a 210-member drill in no more rows than one of 20", () =>
         Effect.gen(function* perSession() {
-          yield* publish;
-          const rate = yield* measuredSitting(rateTest);
-          const drill = yield* measuredSitting(drillTest);
+          const pkg = yield* publish;
+          const rate = yield* measuredSitting(pkg, rateTest);
+          const drill = yield* measuredSitting(pkg, drillTest);
 
           assert.strictEqual(
             rate.sessions,
@@ -186,9 +186,9 @@ describe("a sitting's reads, by key", () => {
         "reads a child's ended sitting, its review, its sessions' state and whether it awaits evaluation, in no more rows as others end",
         () =>
           Effect.gen(function* ended() {
-            yield* publish;
+            const pkg = yield* publish;
             const child = `ended-reads-${run}`;
-            yield* endedSitting(child);
+            yield* endedSitting(pkg, child);
 
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
@@ -222,7 +222,7 @@ describe("a sitting's reads, by key", () => {
             const alone = yield* counted;
 
             for (const item of choiceItems) {
-              yield* endedSitting(`ended-reads-${run}-${item}`);
+              yield* endedSitting(pkg, `ended-reads-${run}-${item}`);
             }
 
             const among = yield* counted;

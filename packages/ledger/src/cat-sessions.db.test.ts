@@ -76,7 +76,8 @@ import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { snapshotIn } from "@qti-pie/plan-budget/served.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result, Schema } from "effect";
@@ -114,9 +115,9 @@ import { grader, ResultSuite } from "#ledger/test/result-level.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
- * The package's name.
+ * The package's label: its folder's prefix and what an assertion names it by.
  */
-const testPackage = "catses";
+const testLabel = "catses";
 
 /**
  * This run's children, so a replay of the file meets no sitting of an earlier run.
@@ -354,20 +355,22 @@ const entries: ReadonlyMap<string, Uint8Array> = new Map([
 ]);
 
 /**
+ * The package's name, its content's digest, as its publish names it.
+ */
+const testPackage = await nameOfFiles(Object.fromEntries(entries));
+
+/**
  * The package as the import reads it, the tree its publish stores and its programs compile from.
  */
 const packageRead = Effect.scoped(
   Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testPackage}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testLabel}-` });
     for (const [path, bytes] of entries) {
       yield* fs.writeFile(`${dir}/${path}`, bytes);
     }
 
-    return yield* readPackageInMemory(
-      PackageLocation.Directory({ path: dir }),
-      StoredName.make(testPackage),
-    );
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
   }),
 );
 
@@ -377,7 +380,7 @@ const packageRead = Effect.scoped(
  */
 const publish = Effect.gen(function* publishPackage() {
   const outcome = yield* publishedOf(yield* packageRead, [essayRubric]);
-  assert.include(["accepted", "unchanged"], outcome._tag, `${testPackage}: published`);
+  assert.include(["accepted", "unchanged"], outcome._tag, `${testLabel}: published`);
 });
 
 /**
@@ -855,7 +858,7 @@ const sequencesOf = (input: unknown) =>
 const shownOrderOf = (identifier: string): string => {
   const keyed = (key: string, fields: readonly string[]) =>
     createHmac("sha256", key).update(fields.join("\u001F")).digest("hex");
-  const seed = keyed(DECISION, ["shuffle", testPackage, identifier]);
+  const seed = keyed(DECISION, ["shuffle", nameHexOf(testPackage), identifier]);
   const ranked = ["A", "B", "C"].toSorted((x, y) => {
     const [a, b] = [keyed(seed, ["RESPONSE", x]), keyed(seed, ["RESPONSE", y])];
 

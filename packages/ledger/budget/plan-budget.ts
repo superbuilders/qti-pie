@@ -75,7 +75,7 @@ import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
 import { accepted, acceptedOrHeld, opened, read } from "@qti-pie/plan-budget/calls.ts";
 import {
   choiceItems,
-  choicePackage,
+  choiceLabel,
   drillItems,
   drillTest,
   itemPathOf,
@@ -117,7 +117,8 @@ import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 const { values } = parseArgs({
@@ -340,11 +341,6 @@ type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
 const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 
 /**
- * The package's name as pantry reads it under.
- */
-const choiceName = StoredName.make(choicePackage);
-
-/**
  * An adaptive section the run's tests hold: none, so no CAT step calls an engine.
  */
 class NoAdaptiveSection extends Schema.TaggedError<NoAdaptiveSection>()("NoAdaptiveSection", {
@@ -389,6 +385,10 @@ const theRow = <Row>(child: string, rows: Iterable<Row>) =>
  */
 const scriptOf = (listed: Listed, fixture: Fixture) => {
   /**
+   * The package's name, its content's digest (`packageNameOf`), which its publish stores it under.
+   */
+  const choiceName = packageNameOf(listed);
+  /**
    * The programs the graded calls run, compiled once a document from its canonical text as the
    * package's one read gives it, the text the publish stores, outside the database, so no measured
    * action's database time holds a read of a document's text, which a grade's process reads once a
@@ -430,7 +430,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
       "takeSitting",
       db.workload.takeSitting.once({
         facts: {},
-        params: { ...sittingOf(child), package: choicePackage, path: test, seed: DECISION },
+        params: { ...sittingOf(child), package: choiceName, path: test, seed: DECISION },
       }),
     );
 
@@ -924,13 +924,10 @@ const program = (run: Run) =>
       yield* fs.makeDirectory(scratch, { recursive: true });
       const packageDir = yield* fs.makeTempDirectoryScoped({
         directory: scratch,
-        prefix: `${choicePackage}-`,
+        prefix: `${choiceLabel}-`,
       });
       writeChoicePackage(packageDir);
-      const listed = yield* readPackageInMemory(
-        PackageLocation.Directory({ path: packageDir }),
-        choiceName,
-      );
+      const listed = yield* readPackageInMemory(PackageLocation.Directory({ path: packageDir }));
       const fixture = yield* fixtureOf;
       const {
         answer,
@@ -1168,7 +1165,9 @@ const program = (run: Run) =>
       }
 
       yield* publish;
-      yield* Effect.logInfo(`${choicePackage} published, or held already`);
+      yield* Effect.logInfo(
+        `${choiceLabel} (${nameHexOf(packageNameOf(listed))}) published, or held already`,
+      );
 
       const verdicts = yield* measureActions(
         {

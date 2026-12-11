@@ -66,6 +66,7 @@
  *
  * @module
  */
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/processing";
 import type { AnswerGrade, CompiledTest, MemberRef, Submitted } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
@@ -190,7 +191,7 @@ export interface CatRows {
     readonly section: bigint;
     readonly start: bigint;
   })[];
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly partEnds: readonly { readonly part: bigint }[];
   readonly parts: SubmitRows["parts"];
   readonly pending: SubmitRows["pending"];
@@ -252,7 +253,7 @@ export interface SectionRef {
   readonly n: bigint;
   readonly path: string;
   readonly section: bigint;
-  readonly testPackage: string;
+  readonly testPackage: g.Sha256;
 }
 
 /**
@@ -1675,7 +1676,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
                   opened.accepted,
                   shuffleSeed(rows.seed, {
                     identifier: reported.item.identifier,
-                    package: of.package,
+                    package: nameHexOf(of.package),
                   }),
                 );
 
@@ -1756,7 +1757,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           return { fed: input.fed.test, run: Option.none<ReadonlyMap<string, Value>>() };
         }
 
-        const seed = processingSeed(rows.seed, each.package, each.identifier);
+        const seed = processingSeed(rows.seed, nameHexOf(each.package), each.identifier);
         carried.push({
           duration: Number(each.duration) / 1_000_000,
           item: each.item,

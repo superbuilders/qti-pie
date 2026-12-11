@@ -11,7 +11,7 @@
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Duration, type Effect, Result } from "effect";
-import type { ImportCalls, Named } from "#pantry/import/package.ts";
+import type { ImportCalls } from "#pantry/import/package.ts";
 
 /**
  * A boundary's binding of one call: the call with its deadline provided, so it requires none.
@@ -51,7 +51,7 @@ export const boundBy =
  * @param bound - The boundary's binding of one call.
  * @returns The calls, each with its deadline.
  */
-export const boundImportCalls = <P extends Named>(
+export const boundImportCalls = <P>(
   calls: ImportCalls<P>,
   bound: CallBound,
 ): ImportCalls<P, never> => ({

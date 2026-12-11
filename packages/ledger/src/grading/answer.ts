@@ -16,6 +16,8 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { gradeAnswer, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
   AnswerGrade,
@@ -83,12 +85,12 @@ export interface AnswerRows extends Pick<
    * The answered item's package, the test's or the one a `qti-package:` item ref names (spec
    * reading `package-item-ref`).
    */
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
   /**
    * The sitting's test's package.
    */
-  readonly testPackage: string;
+  readonly testPackage: g.Sha256;
 }
 
 /**
@@ -222,7 +224,7 @@ export const memberSessionOf = Effect.fnUntraced(function* memberSessionOf<E, R>
   );
   const item = yield* programs.item({ package: rows.package, path: rows.path });
   const context = yield* contextOf(test, rows.contexts);
-  const seed = processingSeed(rows.seed, rows.package, rows.item);
+  const seed = processingSeed(rows.seed, nameHexOf(rows.package), rows.item);
   const take = yield* takeOf(test, item, rows.item, context, seed);
   const { current, session } = yield* sessionOf(item, take, seed, rows);
 
@@ -256,7 +258,7 @@ export const stageSessionOf = Effect.fnUntraced(function* stageSessionOf<E, R>(
 ) {
   const item = yield* programs.item({ package: rows.package, path: rows.path });
   const context = yield* contextOf(item, rows.contexts);
-  const seed = processingSeed(rows.seed, rows.package, item.identifier);
+  const seed = processingSeed(rows.seed, nameHexOf(rows.package), item.identifier);
   const take = yield* stageTakeOf(item, context, seed);
   const { current, session } = yield* sessionOf(item, take, seed, rows);
 

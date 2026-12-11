@@ -1302,7 +1302,7 @@ export const catSectionDigestsOf = (section: Section): CatSectionDigests => ({
  * section's place in it.
  */
 export interface CatSectionKey {
-  readonly testPackage: string;
+  readonly testPackage: g.Sha256;
   readonly path: string;
   readonly section: bigint;
 }

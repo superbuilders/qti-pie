@@ -15,13 +15,13 @@ import type { Child, Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import type { AdmittedDocument } from "#pantry/import/admit.ts";
 import { testFactsOf } from "#pantry/import/extract-test.ts";
+import { packageNameOf, textDigestOf } from "#pantry/import/extract.ts";
 import type { ItemSummary, TestFacts } from "#pantry/import/extract-test.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
-
-import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 const shredGrammar = shredGrammarOf(grammar);
@@ -63,8 +63,8 @@ const plain = (identifier: string): ItemSummary => ({
 });
 
 /**
- * The facts' rows without their package and path, every bigint written as a number, for a
- * comparison stated by hand.
+ * The facts' rows without their package and path, every bigint written as a number and every
+ * digest as its hex, for a comparison stated by hand.
  */
 const plainRows = (rows: readonly object[]) =>
   rows.map((row) =>
@@ -73,10 +73,25 @@ const plainRows = (rows: readonly object[]) =>
         .filter(([key]) => key !== "package" && key !== "path")
         .map(([key, value]: readonly [string, unknown]): readonly [string, unknown] => [
           key,
-          typeof value === "bigint" ? Number(value) : value,
+          typeof value === "bigint"
+            ? Number(value)
+            : value instanceof Uint8Array
+              ? value.toHex()
+              : value,
         ]),
     ),
   );
+
+/**
+ * The package the hand-written tests are read under: any name serves, the extractor stamping it on
+ * every row as given, so a digest of a fixed text.
+ */
+const pkg = textDigestOf("p");
+
+/**
+ * Another package's name, as a `qti-package:` href writes it: any digest's 64 hex digits.
+ */
+const other = textDigestOf("other").toHex();
 
 describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.19, Table 7.40)", () => {
   it.effect(
@@ -91,7 +106,7 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
         ]);
         const facts = testFactsOf(document, {
           itemOf: (path) => Option.fromUndefinedOr(items.get(path)),
-          package: "p",
+          package: pkg,
           usageDataRootOf: () => Option.none(),
         });
 
@@ -135,7 +150,7 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
           {
             document: "items/a.xml",
             item: "A",
-            itemPackage: "p",
+            itemPackage: pkg.toHex(),
             k: 0,
             kind: "itemRef",
             name: "href",
@@ -148,7 +163,7 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
           {
             document: "items/b.xml",
             item: "B",
-            itemPackage: "p",
+            itemPackage: pkg.toHex(),
             k: 1,
             kind: "itemRef",
             name: "href",
@@ -182,11 +197,11 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
 
   it.effect("judges each test-local undelivered rule a two-part test breaks", () =>
     Effect.gen(function* twoParts() {
-      const xml = `<qti-assessment-test xmlns="${asi}" identifier="T2" title="T2"><qti-time-limits max-time="0"/><qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="simultaneous"><qti-time-limits max-time="20" min-time="30"/><qti-assessment-section identifier="S1" title="S1" visible="true"><qti-item-session-control validate-responses="true" allow-comment="true" max-attempts="3"/><qti-selection select="1" with-replacement="true"/><qti-assessment-item-ref identifier="X" href="qti-package:other/items/x.xml"><qti-item-session-control max-attempts="0"/></qti-assessment-item-ref><qti-assessment-item-ref identifier="Y" href="https://example.org/y.xml"/></qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S2" title="S2" visible="true"><qti-assessment-item-ref identifier="Z" href="z.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>`;
+      const xml = `<qti-assessment-test xmlns="${asi}" identifier="T2" title="T2"><qti-time-limits max-time="0"/><qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="simultaneous"><qti-time-limits max-time="20" min-time="30"/><qti-assessment-section identifier="S1" title="S1" visible="true"><qti-item-session-control validate-responses="true" allow-comment="true" max-attempts="3"/><qti-selection select="1" with-replacement="true"/><qti-assessment-item-ref identifier="X" href="qti-package:${other}/items/x.xml"><qti-item-session-control max-attempts="0"/></qti-assessment-item-ref><qti-assessment-item-ref identifier="Y" href="https://example.org/y.xml"/></qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S2" title="S2" visible="true"><qti-assessment-item-ref identifier="Z" href="z.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>`;
       const { document } = yield* documentOf("t.xml", new TextEncoder().encode(xml));
       const facts: TestFacts = testFactsOf(document, {
         itemOf: (path) => (path === "z.xml" ? Option.some(plain("Z")) : Option.none()),
-        package: "p",
+        package: pkg,
         usageDataRootOf: () => Option.none(),
       });
 
@@ -210,18 +225,22 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
       assert.deepStrictEqual(
         facts.TestMember.map(({ document: target, item, itemPackage, k }) => [
           item,
-          itemPackage,
+          itemPackage.toHex(),
           target,
           Number(k),
         ]),
         [
-          ["X", "other", "items/x.xml", 0],
-          ["Z", "p", "z.xml", 1],
+          ["X", other, "items/x.xml", 0],
+          ["Z", pkg.toHex(), "z.xml", 1],
         ],
       );
       assert.deepStrictEqual(
-        facts.foreign.map(({ itemPackage, itemPath, path }) => [itemPackage, itemPath, path]),
-        [["other", "items/x.xml", "t.xml"]],
+        facts.foreign.map(({ itemPackage, itemPath, path }) => [
+          itemPackage.toHex(),
+          itemPath,
+          path,
+        ]),
+        [[other, "items/x.xml", "t.xml"]],
       );
       assert.deepStrictEqual(
         facts.TestPart.map(({ ordinal, part }) => [part, Number(ordinal)]),
@@ -278,12 +297,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("testFactsOf over the c
       const packages = yield* materializeCorpus();
       let tests = 0;
       let members = 0;
-      for (const { dir, name } of packages) {
+      for (const { dir } of packages) {
         const entries = yield* Effect.orDie(readEntries(PackageLocation.Directory({ path: dir })));
-        const admitted = yield* Effect.option(admitInMemory(entries, StoredName.make(name)));
+        const admitted = yield* Effect.option(admitInMemory(entries));
         if (Option.isNone(admitted)) {
           continue;
         }
+        const named = packageNameOf(admitted.value);
 
         const items = new Set<string>(
           admitted.value.documents.filter(({ root }) => root === "item").map(({ path }) => path),
@@ -297,7 +317,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("testFactsOf over the c
           tests += 1;
           const facts = testFactsOf(document, {
             itemOf: (path) => (items.has(path) ? Option.some(plain("")) : Option.none()),
-            package: name,
+            package: named,
             usageDataRootOf: () => Option.none(),
           });
           const crust = yield* readXml(new TextEncoder().encode(document.text));
@@ -377,7 +397,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("testFactsOf over the c
           Effect.map(documentOf("t.xml", new TextEncoder().encode(testOf(refs))), ({ document }) =>
             testFactsOf(document, {
               itemOf: (path) => (path === "a.xml" ? Option.some(plain("A")) : Option.none()),
-              package: "p",
+              package: pkg,
               usageDataRootOf: (path) => (path === "usage.xml" ? Option.some(root) : Option.none()),
             }).UndeliverableTest.map(({ rule }) => rule),
           );

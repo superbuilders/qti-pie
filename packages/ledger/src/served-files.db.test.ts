@@ -15,7 +15,7 @@
  * @module
  */
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
@@ -25,7 +25,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { extensionMediaTypes } from "@qti-pie/pantry/qti/media-policy.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option } from "effect";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -36,9 +36,10 @@ import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite
 const copy = "served_files";
 
 /**
- * This run's packages' prefix, so a replay of the file meets no package of an earlier run.
+ * The packages' label: their folders' prefix and what an assertion names a case's package by. A
+ * package's name is its content's digest, so each assignment's package is a name of its own.
  */
-const name = `served-files-${randomBytes(6).toString("hex")}`;
+const name = "served-files";
 
 /**
  * The item whose read the case holds, and its sibling in the same package.
@@ -120,25 +121,24 @@ const itemXmlOf = (identifier: string, entries: readonly string[]) =>
 /**
  * The manifest of a package of the item and its sibling, listing every file the package holds.
  *
- * @param pkg - The package's name, its manifest's identifier.
  * @returns Its XML.
  */
-const manifestXmlOf = (pkg: string) => {
+const manifestXmlOf = () => {
   const files = [...picturePaths, STYLESHEET].map((entry) => `<file href="${entry}"/>`).join("");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/>${files}</resource><resource identifier="sibling" type="imsqti_item_xmlv3p0" href="${SIBLING}"><file href="${SIBLING}"/>${files}</resource></resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${name}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/>${files}</resource><resource identifier="sibling" type="imsqti_item_xmlv3p0" href="${SIBLING}"><file href="${SIBLING}"/>${files}</resource></resources></manifest>`;
 };
 
 /**
  * A package whose pictures are named as `namedBy` assigns them, published through the suite's
  * publisher, and its item's files as its read gives them (`servedItemOf`).
  *
- * @param pkg - The package's name.
+ * @param pkg - The case's label for the package, which its folder and assertions name it by.
  * @param namedBy - Who names each picture, in {@link pictures}' order.
  * @returns The item's files, each with its digest as hexadecimal and its type.
  */
-const servedFilesOf = (pkg: StoredName, namedBy: readonly Namer[]) =>
+const servedFilesOf = (pkg: string, namedBy: readonly Namer[]) =>
   Effect.scoped(
     Effect.gen(function* publishPackage() {
       const { suite } = yield* SuiteLogin;
@@ -146,7 +146,7 @@ const servedFilesOf = (pkg: StoredName, namedBy: readonly Namer[]) =>
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${pkg}-` });
       const namedIn = (document: "item" | "sibling") =>
         picturePaths.filter((_, at) => namedBy[at] === document || namedBy[at] === "both");
-      yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg));
+      yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf());
       yield* fs.writeFileString(`${dir}/${ITEM}`, itemXmlOf("item", namedIn("item")));
       yield* fs.writeFileString(`${dir}/${SIBLING}`, itemXmlOf("sibling", namedIn("sibling")));
       yield* fs.makeDirectory(`${dir}/pictures`, { recursive: true });
@@ -154,16 +154,14 @@ const servedFilesOf = (pkg: StoredName, namedBy: readonly Namer[]) =>
         yield* fs.writeFile(`${dir}/${entry}`, bytesOf(entry));
       }
 
-      const published = yield* publishedOf(
-        yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), pkg),
-        [],
-      );
+      const read = yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
+      const published = yield* publishedOf(read, []);
       assert.include(["accepted", "unchanged"], published._tag, `${pkg}: published`);
 
       const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
       const found = yield* db.workload.servedItemOf.once({
         facts: {},
-        params: { package: pkg, path: ITEM },
+        params: { package: packageNameOf(read), path: ITEM },
       });
       const item = Option.getOrThrowWith(
         Option.fromUndefinedOr(Arr.fromIterable(found)[0]?.item[0]),
@@ -211,7 +209,7 @@ describe("the files an item's read serves", () => {
                     for (const namer of namedBy) {
                       c.note(`named by ${namer}`);
                     }
-                    const pkg = StoredName.make(`${name}-${namedBy.join("-")}`);
+                    const pkg = `${name}-${namedBy.join("-")}`;
                     const served = yield* servedFilesOf(pkg, namedBy);
                     const expected = pictures
                       .filter((_, at) => namedBy[at] === "item" || namedBy[at] === "both")

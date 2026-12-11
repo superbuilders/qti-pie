@@ -82,7 +82,6 @@ import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { itemsMetadataMax, testItemRefsMax } from "#timeback/logins.ts";
-import { packageNameOf, packageNumberOf } from "#timeback/package-name.ts";
 import type { DocumentShape, Published } from "#timeback/sla/documents.ts";
 import {
   createParamsOf,
@@ -635,39 +634,20 @@ const measureSlas = Effect.gen(function* measureSlas() {
     media: 0,
     stimulusRefs: 0,
   };
-  const [last] = yield* Effect.provide(
-    Effect.flatMap(gRuntime.Db.open(loaderLogin.roles.loader, {}), (db) =>
-      perCall(loaderLogin)(db.workload.lastPackage.once()),
-    ),
-    loaderLayer,
-    { local: true },
-  );
-  let nextPackage = last === undefined ? 0 : packageNumberOf(last.package) + 1;
-  const nextNames = (count: number) =>
-    Effect.sync(() => {
-      const taken = Array.from({ length: count }, (_, k) => packageNameOf(nextPackage + k));
-      nextPackage += count;
-
-      return taken;
-    });
-  const [templateName, checkName] = yield* nextNames(2);
-  const template = yield* publishedOf(`${run}-template`, templateName ?? "", small);
-  const admittedCheck = yield* publishedOf(`${run}-check`, checkName ?? "", small);
-  if (factsText(rekeyed(template, `${run}-check`, checkName ?? "")) !== factsText(admittedCheck)) {
+  const template = yield* publishedOf(`${run}-template`, small);
+  const admittedCheck = yield* publishedOf(`${run}-check`, small);
+  if (factsText(rekeyed(template, `${run}-check`)) !== factsText(admittedCheck)) {
     return yield* Effect.die(
       new Error("a re-keyed small item's facts differ from its admission's: fix rekeyed"),
     );
   }
-  const documentsOf = (prefix: string, shape: DocumentShape, count: number) =>
-    Effect.flatMap(nextNames(count), (pkgs) =>
-      shape === small
-        ? Effect.succeed(
-            pkgs.map((pkg, k) => rekeyed(template, `${run}-${prefix}-${String(k)}`, pkg)),
-          )
-        : Effect.forEach(pkgs, (pkg, k) =>
-            publishedOf(`${run}-${prefix}-${String(k)}`, pkg, shape),
-          ),
-    );
+  const documentsOf = (prefix: string, shape: DocumentShape, count: number) => {
+    const identifiers = Array.from({ length: count }, (_, k) => `${run}-${prefix}-${String(k)}`);
+
+    return shape === small
+      ? Effect.succeed(identifiers.map((identifier) => rekeyed(template, identifier)))
+      : Effect.forEach(identifiers, (identifier) => publishedOf(identifier, shape));
+  };
   const loadAll = (documents: readonly Published[]) =>
     Effect.provide(
       Effect.gen(function* fill() {

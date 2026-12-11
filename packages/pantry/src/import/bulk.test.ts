@@ -4,9 +4,11 @@
  * the oracle is the runbook's order, stated by hand. A phase's batches are all admitted on the
  * worker pool and written before the next phase's first; a package admission refuses is named by
  * the refusal; each phase refreshes the statistics once early, when its committed packages reach
- * the caller's number, and once at its end; every package is written under its caller's name; and a
- * load run again finds every package stored, `unchanged`.
+ * the caller's number, and once at its end; every package is written under the name its content
+ * gives it, which the caller's label for it names in the outcome; and a load run again finds every
+ * package stored, `unchanged`.
  */
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
@@ -15,41 +17,48 @@ import type { ImportCalls } from "#pantry/import/package.ts";
 import { PackagesRefused } from "#pantry/import/package.ts";
 import type { Loaded } from "#pantry/import/pool.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
 import { base, item, packageOf } from "#pantry/test/probe.ts";
 
 /**
- * The base item's entries under a name, its prompt numbered so every package's text differs.
+ * The base item's entries under a label, its prompt numbered by the label so every package's text,
+ * and so its name, differs.
  *
- * @param pkg - Its name.
+ * @param label - Its label.
  * @returns The document to load.
  */
-const packageNamed = (pkg: string): Loaded => ({
-  entries: packageOf({ ...base, "item.xml": item.replace("Pick one.", `Pick ${pkg}.`) }),
-  name: StoredName.make(pkg),
+const packageNamed = (label: string): Loaded => ({
+  entries: packageOf({ ...base, "item.xml": item.replace("Pick one.", `Pick ${label}.`) }),
+  label,
 });
 
 /**
- * Calls that write to a store of their own, recording each write's packages and founding each
- * package the store does not hold yet.
+ * Calls that write to a store of their own, recording each write's packages by their labels and
+ * founding each package the store does not hold yet, by its name's hex, its `Package` row; each
+ * name's label goes to `labels`, a write's `Package` rows in the order of its packages.
  *
- * @param events - Where each write's names go, as `write a,b`.
+ * @param events - Where each write's labels go, sorted, as `write a,b`.
+ * @param labels - Each written package's label, by its name's hex.
  * @returns The calls.
  */
-const callsOf = (events: string[]): ImportCalls<Loaded, never> => {
+const callsOf = (events: string[], labels: Map<string, string>): ImportCalls<Loaded, never> => {
   const stored = new Set<string>();
 
   return {
     itemTraits: () => Effect.succeed([]),
     storedContent: () => Effect.succeed(new Set()),
-    write: (_insert, packages) =>
+    write: (insert, packages) =>
       Effect.sync(() => {
-        events.push(`write ${packages.map(({ name }) => name).join(",")}`);
-        const founded = new Set(
-          packages.map(({ name }): string => name).filter((name) => !stored.has(name)),
+        events.push(
+          `write ${packages
+            .map(({ label }) => label)
+            .toSorted()
+            .join(",")}`,
         );
+        const names = insert.Package.map(({ package: name }) => name);
+        names.forEach((name, at) => labels.set(nameHexOf(name), packages[at]?.label ?? ""));
+        const founded = names.filter((name) => !stored.has(nameHexOf(name)));
         for (const name of founded) {
-          stored.add(name);
+          stored.add(nameHexOf(name));
         }
 
         return founded;
@@ -75,13 +84,14 @@ const batchOf = (packages: ReadonlyMap<string, Loaded>, names: readonly string[]
 
 describe("import/bulk.ts", () => {
   it.effect(
-    "writes phase by phase under the caller's names, refreshes each phase early and at its end, and finds a load run again unchanged",
+    "writes phase by phase under the names the packages' contents give them, refreshes each phase early and at its end, and finds a load run again unchanged",
     () =>
       Effect.gen(function* load() {
         const names = ["s0000001", "s0000002", "i0000001", "i0000002", "i0000003", "t0000001"];
         const packages = new Map(names.map((name) => [name, packageNamed(name)] as const));
         const events: string[] = [];
-        const calls = callsOf(events);
+        const labels = new Map<string, string>();
+        const calls = callsOf(events, labels);
         const phases = {
           items: [[batchOf(packages, ["i0000001", "i0000002"]), batchOf(packages, ["i0000003"])]],
           stimuli: [[batchOf(packages, ["s0000001"])], [batchOf(packages, ["s0000002"])]],
@@ -108,7 +118,7 @@ describe("import/bulk.ts", () => {
           "refresh tests",
         ]);
         assert.deepStrictEqual(
-          first.flat(3).map(({ outcome, package: pkg }) => `${pkg} ${outcome}`),
+          first.flat(3).map(({ outcome, package: pkg }) => `${labels.get(pkg.toHex())} ${outcome}`),
           [
             "s0000001 accepted",
             "s0000002 accepted",
@@ -125,7 +135,7 @@ describe("import/bulk.ts", () => {
         assert.deepStrictEqual(
           again.flat(3).map(({ outcome }) => outcome),
           names.map(() => "unchanged"),
-          "a load re-run under the same names finds every package stored",
+          "a load re-run of the same contents finds every package stored",
         );
       }),
   );
@@ -135,11 +145,11 @@ describe("import/bulk.ts", () => {
       const events: string[] = [];
       const broken: Loaded = {
         entries: packageOf({ ...base, "item.xml": item.replace("</qti-item-body>", "") }),
-        name: StoredName.make("b0000001"),
+        label: "b0000001",
       };
       const error = yield* Effect.flip(
         loadRefreshing(
-          callsOf(events),
+          callsOf(events, new Map()),
           { items: [[[packageNamed("a0000001"), broken]]], stimuli: [], tests: [] },
           1,
           { early: () => Effect.void, end: () => Effect.void },
@@ -165,9 +175,9 @@ describe("import/bulk.ts", () => {
         const calls: ImportCalls<Loaded, never> = {
           itemTraits: () => Effect.succeed([]),
           storedContent: () => Effect.succeed(new Set()),
-          write: (_insert, batch) =>
+          write: (insert, batch) =>
             Effect.gen(function* write() {
-              const names = batch.map(({ name }): string => name);
+              const names = batch.map(({ label }): string => label);
               events.push(`begin ${names.join(",")}`);
               if (names.some((name) => slow.has(name))) {
                 for (let turn = 0; turn < 64; turn += 1) {
@@ -177,7 +187,7 @@ describe("import/bulk.ts", () => {
 
               events.push(`commit ${names.join(",")}`);
 
-              return new Set(names);
+              return insert.Package.map(({ package: name }) => name);
             }),
         };
         yield* loadRefreshing(

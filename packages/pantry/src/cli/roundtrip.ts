@@ -61,9 +61,9 @@ export const RoundtripData = Schema.Union([RoundtripReport, RoundtripPreview]);
  * XML's: both are equal. Any other entry differs, `at` saying where: `missing` for an entry the
  * export lacks, `extra` for one only the export writes, or the first differing byte.
  *
- * A package the database already holds, the same package under its name, imports unchanged and is
- * exported and compared as one just imported is; another package under a stored name is refused,
- * so the package stored under the name is always the one the import read.
+ * A package the database already holds, the same content and so the same name, imports unchanged
+ * and is exported and compared as one just imported is, so the package stored under the name is
+ * always the one the import read.
  *
  * An export already at `work/export/<name>` needs `--yes`, which replaces it, and the old one goes
  * only once the new export is written and compared.
@@ -84,28 +84,27 @@ export const roundtripDefinition = <Name extends string>(commandName: Name) =>
   Command.make(commandName, {
     dir: Argument.String("dir"),
     dryRun: dryRunFlag,
-    name: Argument.String("name"),
     yes: yesFlag,
     zip: zipFlag,
   }).pipe(
     Command.withDescription(
-      "Import <dir> under the name <name>, export it to work/export/<name> (under --zip a zip file there, adding .zip when <name> lacks it), and compare the export with the package the import read (writes the database, the local media store and work/export/<name>; with --dry-run it reads and checks the package, says whether the export would be created or replaced, and writes nothing, and the database's own checks do not run). An export already at work/export/<name> is replaced only with --yes, and the old one goes once the new export is written",
+      "Import <dir>, export it to work/export/<name>, where <name> is the package's name, the SHA-256 of its content in hex (under --zip a zip file there, adding .zip), and compare the export with the package the import read (writes the database, the local media store and work/export/<name>; with --dry-run it reads and checks the package, says whether the export would be created or replaced, and writes nothing, and the database's own checks do not run). An export already at work/export/<name> is replaced only with --yes, and the old one goes once the new export is written",
     ),
     Command.withExamples([
       {
-        command: "qti-roundtrip ./my-package my-package",
+        command: "qti-roundtrip ./my-package",
         description: "Import a package, export it again and compare the two",
       },
       {
-        command: "qti-roundtrip --zip ./my-package.zip my-package",
+        command: "qti-roundtrip --zip ./my-package.zip",
         description: "Do the same with a zipped package, writing the export as a zip file",
       },
       {
-        command: "qti-roundtrip --dry-run ./my-package my-package",
+        command: "qti-roundtrip --dry-run ./my-package",
         description: "Read and check a package and say where the export would go, writing nothing",
       },
       {
-        command: "qti-roundtrip --output jsonl ./my-package my-package",
+        command: "qti-roundtrip --output jsonl ./my-package",
         description: "Print one line of JSON per entry, then a summary line",
       },
     ]),

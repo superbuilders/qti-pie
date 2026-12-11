@@ -13,7 +13,7 @@ import { readPackage } from "#pantry/import/admit.ts";
 import { admitPackage } from "#pantry/import/program.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
 
 /**
  * How much a package holds: the rows it would write and the relations they fall in, and that no
@@ -35,11 +35,10 @@ export interface Preview {
 }
 
 /**
- * Read the package at `location` under `name` as the import does and count what it would write,
- * without opening the database.
+ * Read the package at `location` as the import does, named by its content, and count what it would
+ * write, without opening the database.
  *
- * @param location - The package's directory or `.zip` file.
- * @param name - The name the package would be stored under. Its media go to a store of the
+ * @param location - The package's directory or `.zip` file. Its media go to a store of the
  *   preview's own, in memory, so a dry run writes no file.
  * @returns The counts. Fails with `ImportRefused` naming the rule the reader, the container, the
  *   codec or the host's judge refused the package under, and with the platform's error when the
@@ -47,11 +46,9 @@ export interface Preview {
  */
 export const previewPackage = Effect.fn("import.previewPackage")(function* previewPackage(
   location: PackageLocation,
-  name: StoredName,
 ) {
-  const program = yield* admitPackage(
-    yield* readPackage(location, name).pipe(Effect.provide(memoryMediaStore)),
-  );
+  const pkg = yield* readPackage(location).pipe(Effect.provide(memoryMediaStore));
+  const program = yield* admitPackage(pkg, packageNameOf(pkg));
   const counts = Object.values(program.insert).map((rows: readonly unknown[]) => rows.length);
   const preview: Preview = {
     databaseChecked: false,

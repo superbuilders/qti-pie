@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { standInName } from "#ledger/test/package-name.ts";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { characterOf, codePoint, element, oneOf, string } from "@bjornpagen/testing/gen";
@@ -26,6 +27,11 @@ import { regex } from "arkregex";
 import { Duration, Effect } from "effect";
 import { publishedRubricRowsOf, rubricDigestOf, rubricsFromRows } from "#ledger/rubrics.ts";
 import type { PublishedRubric, RubricRows } from "#ledger/rubrics.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN = standInName("pkg");
 
 /**
  * XML's white space at either end of a text, which a canonical body holds none of.
@@ -123,7 +129,7 @@ const versions: readonly PublishedRubric[] = [
 describe("a rubric version's publication", () => {
   it.effect("writes each version whole, any model id, and reads back as the version it was", () =>
     Effect.gen(function* written() {
-      const rows = yield* publishedRubricRowsOf("pkg", versions);
+      const rows = yield* publishedRubricRowsOf(STAND_IN, versions);
       assert.deepStrictEqual(
         rows.RubricVersion.map(({ model }) => model),
         versions.map(({ model }) => model),
@@ -173,7 +179,7 @@ describe("a rubric version's publication", () => {
     Effect.gen(function* misfit() {
       const [first] = versions;
       const failed = yield* Effect.flip(
-        publishedRubricRowsOf("pkg", [
+        publishedRubricRowsOf(STAND_IN, [
           { ...(first ?? assert.fail("a version")), criteria: [{ criterion: "ideas", top: 0 }] },
         ]),
       );
@@ -253,7 +259,7 @@ describe("a rubric version's text", () => {
               const base = versions[at] ?? assert.fail("a version");
               const version: PublishedRubric = { ...base, text: { body, form } };
               assert.isUndefined(rubricMisfit(version), "a canonical body fits");
-              const rows = yield* publishedRubricRowsOf("pkg", [version]);
+              const rows = yield* publishedRubricRowsOf(STAND_IN, [version]);
               const [row = assert.fail("a version row")] = rows.RubricVersion;
               const read: RubricRows = [
                 {

@@ -12,6 +12,7 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -20,7 +21,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { admitPackage } from "@qti-pie/pantry/import/program.ts";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { resultUploader } from "#ledger/test/result-installations.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
@@ -47,7 +48,8 @@ import {
 const copy = "publisher";
 
 /**
- * This run's package name, so a replay of the file meets no package of an earlier run.
+ * This run's packages' label prefix, written into each case's item, so a replay of the file meets
+ * no package of an earlier run: a package's name is its content's digest.
  */
 const name = `publisher-${randomBytes(6).toString("hex")}`;
 
@@ -58,14 +60,18 @@ const ITEM = "choice.xml";
 
 /**
  * A choice whose processing `@qti-pie/processing` compiles: one `CompileVerdict` row, `compiled`.
+ * Its title is the case's label, so each case's package is a content, and a name, of its own.
+ *
+ * @param label - The case's label for its package.
+ * @returns The item's document.
  */
-const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="choice" title="Choice" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
+const itemXmlOf = (label: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="choice" title="${label}" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
 
 /**
- * The manifest of a package of the one item, under its name.
+ * The manifest of a package of the one item.
  *
- * @param pkg - The package's name, its manifest's identifier too.
+ * @param pkg - The case's label for its package, its manifest's identifier.
  * @returns The manifest.
  */
 const manifestXmlOf = (pkg: string) =>
@@ -73,9 +79,9 @@ const manifestXmlOf = (pkg: string) =>
 <manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource></resources></manifest>`;
 
 /**
- * The package of the one item, read under its name from a folder of the scope's.
+ * The package of the one item, read from a folder of the scope's.
  *
- * @param pkg - The package's name.
+ * @param pkg - The case's label for its package, its item's title.
  * @returns The read package.
  */
 const readOf = (pkg: string) =>
@@ -83,12 +89,9 @@ const readOf = (pkg: string) =>
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${pkg}-` });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg));
-    yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
+    yield* fs.writeFileString(`${dir}/${ITEM}`, itemXmlOf(pkg));
 
-    return yield* readPackageInMemory(
-      PackageLocation.Directory({ path: dir }),
-      StoredName.make(pkg),
-    );
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
   });
 
 /**
@@ -120,7 +123,7 @@ const asOwner = <Row extends Record<string, unknown>>(query: string, params: rea
  * @param pkg - The package's name.
  * @returns Each verdict's path.
  */
-const storedVerdictsOf = (pkg: string) =>
+const storedVerdictsOf = (pkg: g.Sha256) =>
   Effect.gen(function* storedVerdicts() {
     const [table] = yield* asOwner<{ table: string }>(
       "SELECT format('%I.%I', n.nspname, c.relname) AS table FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND c.relname = $1",
@@ -132,7 +135,7 @@ const storedVerdictsOf = (pkg: string) =>
     );
     const rows = yield* asOwner<{ path: string }>(
       `SELECT path FROM ${found.table} WHERE package = $1 ORDER BY path`,
-      [pkg],
+      [Buffer.from(pkg)],
     );
 
     return rows.map(({ path }) => path);
@@ -178,21 +181,27 @@ describe("the publisher's login, the one door", () => {
               const { publisher } = yield* SuiteLogin;
               const pkg = `${name}-door`;
               const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
-              const { input } = yield* publishInputOf(yield* readOf(pkg), db.workload, []);
+              const read = yield* readOf(pkg);
+              const named = packageNameOf(read);
+              const { input } = yield* publishInputOf(read, db.workload, []);
 
-              assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: no verdict before`);
+              assert.deepStrictEqual(
+                yield* storedVerdictsOf(named),
+                [],
+                `${pkg}: no verdict before`,
+              );
 
               const first = yield* db.workload.publish.once(input);
               assert.strictEqual(first._tag, "accepted", `${pkg}: published`);
               assert.deepStrictEqual(
-                yield* storedVerdictsOf(pkg),
+                yield* storedVerdictsOf(named),
                 [ITEM],
                 `${pkg}: the item's verdict is stored by the call that founded the package`,
               );
 
               const again = yield* db.workload.publish.once(input);
               assert.strictEqual(again._tag, "unchanged", `${pkg}: the same package again`);
-              assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [ITEM], `${pkg}: still one`);
+              assert.deepStrictEqual(yield* storedVerdictsOf(named), [ITEM], `${pkg}: still one`);
             }),
           ),
         ).pipe(bounded),
@@ -387,7 +396,9 @@ describe("the publisher's login, the one door", () => {
             const { connection } = yield* SuiteLogin;
             const uploader = yield* uploaderServed;
             const pkg = `${name}-alone`;
-            const rows = yield* admitPackage(yield* readOf(pkg));
+            const read = yield* readOf(pkg);
+            const named = packageNameOf(read);
+            const rows = yield* admitPackage(read, named);
             const outcome = yield* Effect.result(
               Effect.flatMap(gRuntime.Db.open(uploader.roles.uploader, {}), (db) =>
                 db.workload.insertPackageWrite.once({
@@ -416,7 +427,7 @@ describe("the publisher's login, the one door", () => {
               ["Ledger: Compiled at publication"],
               `${pkg}: refused under the ledger's law`,
             );
-            assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: nothing stored`);
+            assert.deepStrictEqual(yield* storedVerdictsOf(named), [], `${pkg}: nothing stored`);
           }),
         ).pipe(bounded),
     );

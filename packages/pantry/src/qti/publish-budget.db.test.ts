@@ -22,6 +22,7 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -36,6 +37,17 @@ import { migrationClientOf } from "#pantry/test/file-database.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { bounded } from "#pantry/test/deadline.ts";
 import { itemFacts, itemText, lettersOf } from "#pantry/qti/written-items.ts";
+import { textDigestOf } from "#pantry/import/extract.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
+
+/**
+ * A hand-written package's name: any digest serves, the facts written by hand under it, so the
+ * digest of its label.
+ *
+ * @param label - The package's label.
+ * @returns Its name.
+ */
+const nameOf = (label: string) => textDigestOf(label);
 
 /**
  * The relation locks a warm item publish holds at grizzle 79943d0c, measured 63, the ratchet:
@@ -249,7 +261,7 @@ const searchesBetween = (before: ReadonlyMap<string, number>, after: ReadonlyMap
  * @param text - The text it stores.
  * @param bound - The searches its read may make.
  */
-const textReadWithin = (pkg: string, text: string, bound: number) =>
+const textReadWithin = (pkg: g.Sha256, text: string, bound: number) =>
   Effect.gen(function* textRead() {
     const before = yield* searchesNow;
     const [row] = yield* Effect.gen(function* readText() {
@@ -264,16 +276,16 @@ const textReadWithin = (pkg: string, text: string, bound: number) =>
     const made = searchesBetween(before, yield* searchesNow);
     const sum = (counts: typeof made) => counts.reduce((all, [, count]) => all + count, 0);
 
-    assert.strictEqual(row?.text, text, `${pkg}'s text read back whole`);
+    assert.strictEqual(row?.text, text, `${nameHexOf(pkg)}'s text read back whole`);
     assert.isAtMost(
       sum(made.filter(([index]) => !prologueIndex(index))),
       bound,
-      `${pkg}'s documentTextOf searched ${JSON.stringify(made)}`,
+      `${nameHexOf(pkg)}'s documentTextOf searched ${JSON.stringify(made)}`,
     );
     assert.isAtMost(
       sum(made),
       bound + prologueSearches,
-      `${pkg}'s documentTextOf call searched ${JSON.stringify(made)}, grizzle's prologue included`,
+      `${nameHexOf(pkg)}'s documentTextOf call searched ${JSON.stringify(made)}, grizzle's prologue included`,
     );
     yield* Effect.logInfo("documentTextOf searches", pkg, made);
   });
@@ -293,12 +305,12 @@ describe("qti/publish-budget.db.test.ts, on a copy of the run's database", () =>
           const published = yield* Effect.gen(function* publish() {
             const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
             const first = yield* db.workload.insertItemWrite.once({
-              facts: { insert: itemFacts("pbudget1", inline) },
+              facts: { insert: itemFacts(nameOf("pbudget1"), "pbudget1", inline) },
               params: {},
             });
             const firstLocks = yield* probeRead;
             const warm = yield* db.workload.insertItemWrite.once({
-              facts: { insert: itemFacts("pbudget2", outOfLine) },
+              facts: { insert: itemFacts(nameOf("pbudget2"), "pbudget2", outOfLine) },
               params: {},
             });
             const warmLocks = yield* probeRead;
@@ -338,8 +350,8 @@ describe("qti/publish-budget.db.test.ts, on a copy of the run's database", () =>
           yield* Effect.logInfo("publish locks", published.firstLocks, published.warmLocks);
 
           yield* sessionsEnded;
-          yield* textReadWithin("pbudget1", inline, textSearchBound - 1);
-          yield* textReadWithin("pbudget2", outOfLine, textSearchBound);
+          yield* textReadWithin(nameOf("pbudget1"), inline, textSearchBound - 1);
+          yield* textReadWithin(nameOf("pbudget2"), outOfLine, textSearchBound);
         }).pipe(bounded),
     );
   });

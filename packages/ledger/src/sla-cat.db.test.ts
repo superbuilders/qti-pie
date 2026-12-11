@@ -26,7 +26,7 @@ import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Duration, Effect, FileSystem } from "effect";
 import { catSectionOf, registerSection } from "#ledger/cat/registrations.ts";
@@ -63,9 +63,10 @@ const poolSize = Number(process.env["QTI_PIE_SLA_CAT_POOL"] ?? "500");
 const stageSize = Number(process.env["QTI_PIE_SLA_CAT_STAGE"] ?? "50");
 
 /**
- * The package's name.
+ * The test package's label: its folder's prefix. Its name is its content's digest
+ * ({@link testPackage}).
  */
-const testPackage = "slacat";
+const testLabel = "slacat";
 
 /**
  * The test's path.
@@ -164,20 +165,22 @@ const entries: ReadonlyMap<string, Uint8Array> = new Map([
 ]);
 
 /**
+ * The package's name, its content's digest, as its publish names it.
+ */
+const testPackage = await nameOfFiles(Object.fromEntries(entries));
+
+/**
  * The package as the import reads it.
  */
 const packageRead = Effect.scoped(
   Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testPackage}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testLabel}-` });
     for (const [file, bytes] of entries) {
       yield* fs.writeFile(`${dir}/${file}`, bytes);
     }
 
-    return yield* readPackageInMemory(
-      PackageLocation.Directory({ path: dir }),
-      StoredName.make(testPackage),
-    );
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
   }),
 );
 

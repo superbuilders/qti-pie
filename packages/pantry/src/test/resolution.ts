@@ -21,8 +21,6 @@
  */
 import { regex } from "arkregex";
 import { Array as Arr } from "effect";
-import { nameMaxBytes, utf8Length } from "#pantry/qti/limits.ts";
-import { fifthEditionNcNameForm } from "#pantry/test/oracle-laws/typed.ts";
 
 /**
  * The whitespace class an href's attribute type reads its value under (XML Schema Part 2, §4.3.6).
@@ -662,9 +660,8 @@ const asciiLowerOf = (text: string): string =>
  * - No `/` after the name names no item (`package`).
  * - The name is one segment, percent-decoded as UTF-8 ({@link decodedOf}): a `%` that starts no
  *   percent-encoding (`percent`), octets that spell no UTF-8 (`octets`), or a decoded `/` or U+0000
- *   (`separator`) leave it unread; a name that is no NCName by XML 1.0 Fifth Edition's characters
- *   ({@link fifthEditionNcNameForm}) of at most `nameMaxBytes` UTF-8 bytes names no package
- *   (`package`).
+ *   (`separator`) leave it unread; a name that is not 64 lowercase hex digits, a SHA-256 as a
+ *   package's name is written (`#pantry/qti/limits.ts`), names no package (`package`).
  * - The path is resolved as a reference against the package's root, the root's own document being its
  *   manifest ({@link resolve}): one under a limit is under it, and one that is empty, absolute,
  *   outside the root or the root itself names no item (`package`).
@@ -697,7 +694,10 @@ export const oraclePackageItemOf = (value: string): OraclePackageItem | undefine
     return { limit: decoded.limit, scope: "unresolved" };
   }
 
-  if (!fifthEditionNcNameForm.test(decoded.name) || utf8Length(decoded.name) > nameMaxBytes) {
+  if (
+    decoded.name.length !== 64 ||
+    !Arr.fromIterable(decoded.name).every((c) => (c >= "0" && c <= "9") || (c >= "a" && c <= "f"))
+  ) {
     return { limit: "package", scope: "unresolved" };
   }
 

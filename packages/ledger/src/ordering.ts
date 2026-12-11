@@ -35,12 +35,13 @@ end `,
 
 /**
  * A shuffling section's member's rank in its sitting's order: the keyed digest of `ordering`, the
- * test's package and the member's item ref's identifier, under the sitting's decision seed.
+ * test's package's name as its 64 lowercase hex digits (pantry's `nameHexOf`) and the member's item
+ * ref's identifier, under the sitting's decision seed.
  */
 export const orderingRank = g.fn("orderingRank", {
-  args: { decision: g.uuid, identifier: anyText, package: anyText },
+  args: { decision: g.uuid, identifier: anyText, package: g.sha256 },
   body: g.fn.body`
-  select keyed_digest(key => decision::text, message => 'ordering' || chr(31) || package || chr(31) || identifier)
+  select keyed_digest(key => decision::text, message => 'ordering' || chr(31) || encode(package, 'hex') || chr(31) || identifier)
 `,
   calls: [keyedDigest],
   language: "sql",

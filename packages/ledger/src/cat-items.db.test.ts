@@ -23,6 +23,7 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -31,7 +32,8 @@ import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Effect, FileSystem, Result, Schema, Struct } from "effect";
 import { catSectionOf, registerSection } from "#ledger/cat/registrations.ts";
@@ -56,14 +58,14 @@ import { ResultLevel } from "#ledger/test/result-level.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
- * The item package's name.
+ * The item package's label: its folder's prefix and what an assertion names it by.
  */
-const itemPackage = "catitems";
+const itemLabel = "catitems";
 
 /**
- * The test package's name.
+ * The test package's label.
  */
-const testPackage = "catrefs";
+const testLabel = "catrefs";
 
 /**
  * This run's children, so a replay of the file meets no sitting of an earlier run.
@@ -127,7 +129,7 @@ const poolItems = [
  * @returns The ref's text.
  */
 const foreignRef = (item: string): string =>
-  `<qti-assessment-item-ref identifier="${item}" href="qti-package:${itemPackage}/${item}.xml"/>`;
+  `<qti-assessment-item-ref identifier="${item}" href="qti-package:${nameHexOf(itemPackage)}/${item}.xml"/>`;
 
 /**
  * A section `identifier` of static members `items`.
@@ -228,6 +230,11 @@ const itemEntries: ReadonlyMap<string, Uint8Array> = new Map(
 );
 
 /**
+ * The item package's name, its content's digest, which the test package's refs name it by.
+ */
+const itemPackage = await nameOfFiles(Object.fromEntries(itemEntries));
+
+/**
  * The test package's entries: its manifest, its tests, its own item `own` at `a.xml`, the path
  * of the item package's `a`, the settings file and the usage data.
  */
@@ -254,9 +261,14 @@ const testEntries: ReadonlyMap<string, Uint8Array> = new Map([
 ]);
 
 /**
- * A package as the import reads it, under `name`.
+ * The test package's name, its content's digest.
+ */
+const testPackage = await nameOfFiles(Object.fromEntries(testEntries));
+
+/**
+ * A package as the import reads it.
  *
- * @param name - Its name.
+ * @param name - Its label, its folder's prefix.
  * @param entries - Its entries.
  * @returns The package read.
  */
@@ -269,10 +281,7 @@ const packageRead = (name: string, entries: ReadonlyMap<string, Uint8Array>) =>
         yield* fs.writeFile(`${dir}/${path}`, bytes);
       }
 
-      return yield* readPackageInMemory(
-        PackageLocation.Directory({ path: dir }),
-        StoredName.make(name),
-      );
+      return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
     }),
   );
 
@@ -281,14 +290,10 @@ const packageRead = (name: string, entries: ReadonlyMap<string, Uint8Array>) =>
  * the first time and unchanged after.
  */
 const publish = Effect.gen(function* publishPackages() {
-  const items = yield* publishedOf(yield* packageRead(itemPackage, itemEntries), []);
-  assert.include(["accepted", "unchanged"], items._tag, `${itemPackage}: published`);
-  const refs = yield* publishedOf(yield* packageRead(testPackage, testEntries), []);
-  assert.include(
-    ["accepted", "unchanged"],
-    refs._tag,
-    `${testPackage}: published, after its items`,
-  );
+  const items = yield* publishedOf(yield* packageRead(itemLabel, itemEntries), []);
+  assert.include(["accepted", "unchanged"], items._tag, `${itemLabel}: published`);
+  const refs = yield* publishedOf(yield* packageRead(testLabel, testEntries), []);
+  assert.include(["accepted", "unchanged"], refs._tag, `${testLabel}: published, after its items`);
 });
 
 /**
@@ -423,7 +428,7 @@ const sittingOf = (name: string, path: TestPath, engine: CatEngine) =>
       }),
     );
     const calls = yield* gradedCallsWith(
-      yield* packageRead(testPackage, testEntries),
+      yield* packageRead(testLabel, testEntries),
       new Map([["scripted", engine]]),
       new Map(),
     );
@@ -446,13 +451,13 @@ const refusedLawsOf = (outcome: Result.Result<unknown, gRuntime.CallError>): rea
     : [];
 
 /**
- * An item as SV-KEY-01 names it: `package path`.
+ * An item as SV-KEY-01 names it: `package path`, the package by its name's hex.
  *
  * @param pkg - Its package.
  * @param path - Its document's path.
  * @returns Its name.
  */
-const itemNamed = (pkg: string, path: string): string => `${pkg} ${path}`;
+const itemNamed = (pkg: g.Sha256, path: string): string => `${nameHexOf(pkg)} ${path}`;
 
 /**
  * A sitting's facts, each named by its item ({@link itemNamed}): its places (`MemberPlace`, with

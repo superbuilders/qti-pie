@@ -5,9 +5,10 @@
  * identifier its callers name it by (Timeback's, in every URL), its kind the root of its documents
  * (pantry's `DocumentRoot`). Each content a key ever had is a version, numbered from 0 with no gap,
  * and each kept version names one admitted document, `(package, path)`, of a one-document package
- * pantry admitted whole. A change of content never touches a package: it publishes another and
- * adds a version, or, where a stored package resolves to everything the new one would (its
- * {@link PackageBundle}), names that package again.
+ * pantry admitted whole. A change of content never touches a package: it adds a version naming the
+ * package of its bundle, whose name is the bundle's SHA-256 (`bundleDigestOf` of
+ * `#timeback/bundle.ts`, everything the package resolves to), so it publishes that package where
+ * none is stored and names the stored one where it is, by construction ("Bundle once").
  *
  * - **{@link DocumentKey}** `(kind, identifier) → name, identifierFolded, ordinal, ordinalFloor`: the
  *   key, kept for good once written. `ordinal` is its place in TimeBack's insert order, which a
@@ -80,9 +81,6 @@
  *   the key each external reference of a bundled document names, one of pantry's
  *   `DocumentReference` rows of scope `external`, every one of them ("Reference target"), a fact of
  *   the document's bytes: the key need not exist.
- * - **{@link PackageBundle}** `package → bundle`: the digest of everything a Timeback package
- *   resolves to (`#timeback/bundle.ts`), unique, so a write reuses a stored package only where it
- *   would publish that very package.
  * - **{@link SourceBytes}** `source → bytes, octets, slots` and **{@link SourceSlot}** `(source,
  *   place) → …, mediaDigest`: each version's source, the bytes its writer sent with every media
  *   address its digest's placeholder, by the digest of those bytes, and each address a slot in byte
@@ -111,7 +109,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { EntryPath, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import {
   DocumentRoot,
   ExtractorVersion,
@@ -149,7 +147,7 @@ export const documentLaws = {
   },
   "Bundle once": {
     source:
-      "design T (Neon round 2 A-3): a package is reused only where everything it resolves to is the same, its text, extractor, media and reference targets, so a bundle names one package",
+      "design T (Neon round 2 A-3) and lane PKG-NAMING (approved 2026-12-11): a package's name is the SHA-256 of its bundle, everything it resolves to (its text, extractor, media, reference targets and a test's structure), so a bundle is one package by construction and a version names a stored package",
   },
   "Change step": {
     source:
@@ -515,17 +513,6 @@ export const DocumentVersion = named(
   ),
 );
 
-/**
- * A Timeback package's name: `p` and seven base-36 digits, lowercase, zero-padded, so every name
- * is 8 bytes and text order is number order. Names are given in increasing order, one counter for
- * every kind (a live write takes the greatest stored name's successor; a bulk load, each writer a
- * disjoint ascending range), so a package's rows, every one of which leads its key with the name,
- * are appended at the right edge of each index rather than at a random place, as a digest name
- * would be: measured, a primary key over digest names was 2.2 times larger, its leaves about 65%
- * full against 87%.
- */
-export const ContentPackageName = g.str.regex("^p[0-9a-z]{7}$");
-
 export const VersionDocument = named(
   "Version kind",
   g.relation(
@@ -538,7 +525,7 @@ export const VersionDocument = named(
       extractor: g.closedId(ExtractorVersion),
       name: QtiIdentifier,
       number: g.natural,
-      package: ContentPackageName,
+      package: PackageName,
       path: EntryPath,
       renamedResponses: g.drawn(g.natural),
       renames: g.drawn(g.natural),
@@ -918,7 +905,7 @@ export const ReferenceTarget = named(
       identifier: DocumentIdentifier,
       kind: g.closedId(DocumentRoot),
       name: DocumentReference.fields.name,
-      package: ContentPackageName,
+      package: PackageName,
       path: EntryPath,
       refKind: g.closedId(ReferenceKind),
       scope: g.closedId(ReferenceScope, { only: ["external"] }),
@@ -926,19 +913,6 @@ export const ReferenceTarget = named(
     },
     ["package", "path", "start", "name"],
   ),
-);
-
-/**
- * A Timeback package's bundle: the SHA-256 of everything it resolves to, its document's text (by
- * digest), the extractor that wrote its facts, its media files and its reference targets, written
- * by the publisher (`bundleTextOf` of `#timeback/bundle.ts`). Unique, so a write whose bundle is
- * stored names that package as its version with no publish ({@link bundleOf} of
- * `#timeback/logins.ts`: a revert, or AlphaTest's copy), and the same text beside another image or
- * naming another key is a package of its own.
- */
-export const PackageBundle = named(
-  "Bundle once",
-  g.relation("PackageBundle", { bundle: g.sha256, package: ContentPackageName }, ["package"]),
 );
 
 /**
@@ -1200,18 +1174,10 @@ export const StructureRuleKind = g.closed.unordered("StructureRuleKind", [
 ]);
 
 /**
- * The unit of a package's own facts at this level ({@link PackageBundle}, {@link ReferenceTarget},
- * {@link TestStructure} and its families): a Timeback package, by its name. It is sealed at
- * founding, so the publish that first stores a package writes all of them whole and no later write
- * appends to them: a test's structure is complete as its converter wrote it, with no count to
- * keep, as {@link timebackSource} seals a source's projections ("Test structure").
- */
-const timebackPackage = g.unit.sealed("TimebackPackage", { package: ContentPackageName }, "keyed");
-
-/**
  * A kept test version's structure, by its package and path: the anchor of its parts, direct
  * sections, item refs, rules and root outcome declarations, each written whole by the publish that
- * founds the package ({@link timebackPackage}). Every kept test version names one, and only a test
+ * founds the package (pantry's sealed `PackageUnit`, which every relation keyed by a package's name
+ * holds at this level too). Every kept test version names one, and only a test
  * document has one. Its rows are facts of the version's source as the converter parsed it once (the
  * TESTS lane's field list, with the old service's repairs), not of the stored canonical text, which
  * may differ (an item ref's identifier renamed where two refs share one, which pantry refuses), so
@@ -1223,7 +1189,7 @@ export const TestStructure = named(
   g.relation(
     "TestStructure",
     {
-      package: ContentPackageName,
+      package: PackageName,
       path: EntryPath,
       root: g.closedId(DocumentRoot, { only: ["test"] }),
     },
@@ -1241,7 +1207,7 @@ export const StructurePart = named(
   g.relation.generated(
     "StructurePart",
     {
-      package: ContentPackageName,
+      package: PackageName,
       part: g.natural,
       path: EntryPath,
       scopeKind: g.closedId(ScopeKind, { only: ["part"] }),
@@ -1271,7 +1237,7 @@ export const StructureSection = named(
     {
       fixed: g.bool,
       ordinal: g.natural,
-      package: ContentPackageName,
+      package: PackageName,
       part: g.natural,
       partStart: g.natural,
       path: EntryPath,
@@ -1316,7 +1282,7 @@ export const StructureAttribute = named(
     "StructureAttribute",
     {
       name: g.closedId(StructureAttributeName),
-      package: ContentPackageName,
+      package: PackageName,
       path: EntryPath,
       scopeKind: g.closedId(ScopeKind, { only: ["member", "part", "section"] }),
       start: g.natural,
@@ -1345,7 +1311,7 @@ export const StructureItemRef = named(
       kind: g.closedId(DocumentRoot, { only: ["item"] }),
       name: g.closedId(DocumentReference.fields.name.roster, { only: ["href"] }),
       ordinal: g.natural,
-      package: ContentPackageName,
+      package: PackageName,
       part: g.natural,
       path: EntryPath,
       scopeKind: g.closedId(ScopeKind, { only: ["member"] }),
@@ -1365,7 +1331,7 @@ export const StructureNestedRef = named(
   g.relation(
     "StructureNestedRef",
     {
-      package: ContentPackageName,
+      package: PackageName,
       path: EntryPath,
       section: StructureBytes,
       start: g.natural,
@@ -1387,7 +1353,7 @@ export const StructureRule = named(
       json: StructureBytes,
       owner: g.natural,
       ownerKind: g.closedId(ScopeKind, { only: ["part", "section", "member"] }),
-      package: ContentPackageName,
+      package: PackageName,
       path: EntryPath,
       place: g.natural,
       rule: g.closedId(StructureRuleKind),
@@ -1408,7 +1374,7 @@ export const StructureOutcome = named(
   "Test structure",
   g.relation.generated(
     "StructureOutcome",
-    { json: StructureBytes, package: ContentPackageName, path: EntryPath, place: g.natural },
+    { json: StructureBytes, package: PackageName, path: EntryPath, place: g.natural },
     ["package", "path", "place"],
     (o) => ({
       prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(o.place), 1n), g.int8)),
@@ -1584,7 +1550,6 @@ export const TimebackStored = g.schema.extend(
     GapRename,
     VersionRepair,
     ReferenceTarget,
-    PackageBundle,
     SourceBytes,
     SlotEncoding,
     SlotFill,
@@ -1811,12 +1776,7 @@ export const TimebackStored = g.schema.extend(
         g.on(Document, "package", "path", "root", "identifier", "digest", "extractor"),
       ),
     ),
-    named(
-      "Bundle once",
-      g.contained(g.on(VersionDocument, "package"), g.on(PackageBundle, "package")),
-    ),
-    named("Bundle once", g.key(g.on(PackageBundle, "bundle"))),
-    named("Bundle once", g.contained(g.on(PackageBundle, "package"), g.on(Package, "package"))),
+    named("Bundle once", g.contained(g.on(VersionDocument, "package"), g.on(Package, "package"))),
     named(
       "Fact of a change",
       g.mirrors(
@@ -2016,13 +1976,12 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Reference target",
-      g.contained(g.on(ReferenceTarget, "package"), g.on(PackageBundle, "package")),
+      g.contained(g.on(ReferenceTarget, "package"), g.on(Package, "package")),
     ),
     timebackSource,
     timebackContent,
     timebackBody,
     timebackMedia,
-    timebackPackage,
     named("Source kept", g.contained(g.on(VersionDocument, "source"), g.on(SourceBytes, "source"))),
     named("Media slot", g.key(g.on(SourceSlot, "source", "place", "to"))),
     named(
@@ -2517,8 +2476,9 @@ export const TimebackStored = g.schema.extend(
 );
 
 /**
- * Each external reference of a bundled package's document: the references {@link ReferenceTarget}
- * must name, every one ("Reference target"). A law's side, read at COMMIT.
+ * Each external reference of a Timeback package's document, a package some version names: the
+ * references {@link ReferenceTarget} must name, every one ("Reference target"). A law's side, read
+ * at COMMIT.
  */
 export const BundledExternalReference = g.derived(
   "BundledExternalReference",
@@ -2527,7 +2487,7 @@ export const BundledExternalReference = g.derived(
 
     return r
       .match(DocumentReference, { name, package: pkg, path, scope: "external", start })
-      .match(PackageBundle, { package: pkg })
+      .match(VersionDocument, { package: pkg, path })
       .find({ name, package: pkg, path, start });
   }),
 );

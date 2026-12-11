@@ -8,7 +8,7 @@
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { databaseNotChecked } from "#pantry/cli/args.ts";
-import { requireName, withUploaderApp } from "#pantry/cli/engine.ts";
+import { withUploaderApp } from "#pantry/cli/engine.ts";
 import { ImportData, importDefinition, reportImported } from "#pantry/cli/import.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
@@ -22,7 +22,7 @@ import { previewPackage } from "#pantry/import/preview.ts";
 import { locatePackage, readEntries } from "#pantry/package/read.ts";
 
 /**
- * Import the package in `dir` under `name`, or under `--dry-run` read and check it and print how
+ * Import the package in `dir`, or under `--dry-run` read and check it and print how
  * much it holds ({@link importDefinition} says what each does). The package is read first, before
  * any setting of the database is read, so a package the reader refuses is refused as itself; the
  * importer then runs inside the uploader login's pool (`withUploaderApp`).
@@ -30,19 +30,15 @@ import { locatePackage, readEntries } from "#pantry/package/read.ts";
 const handleImport = Effect.fn("cli.import")(function* importHandler({
   dir,
   dryRun,
-  name,
 }: {
   readonly dir: string;
   readonly dryRun: boolean;
-  readonly name: string;
 }) {
   const mode = yield* OutputModeOfRun;
 
   const location = yield* locatePackage(dir);
-  const named = yield* requireName(name);
-
   if (dryRun) {
-    const { relations, rows } = yield* previewPackage(location, named);
+    const { relations, rows } = yield* previewPackage(location);
 
     yield* emitSuccess(mode, {
       command: "import",
@@ -64,7 +60,7 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
   );
   const [stored] = yield* withUploaderApp(
     Effect.gen(function* importOnPool() {
-      const pkg = yield* admitHeldEntries(held, named);
+      const pkg = yield* admitHeldEntries(held);
       const db = yield* uploaderDb;
 
       return yield* importPackagesThrough(
@@ -73,7 +69,6 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
       ).pipe(
         Effect.catchTags({
           PackagesRefused: ({ refusal }) => Effect.fail(refusal),
-          RepeatedPackageNames: (repeated) => Effect.die(repeated),
         }),
       );
     }),

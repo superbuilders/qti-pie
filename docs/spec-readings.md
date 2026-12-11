@@ -3007,8 +3007,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
   Each bound is a stated limit of the representation (reading `nothing-valid-refused`, the key-text bound), stated
   once in `packages/pantry/src/qti/limits.ts`, where each names its owner and derivation, and a longer text is
   refused at import under `key-text-bound`. In UTF-8 bytes:
-  - a package's name, 255 (`nameMaxBytes`, Linux's `NAME_MAX`, since every producer writes a package as a
-    directory of its name; reading `package-name`);
+  - a package's name, 32 bytes, no text: the SHA-256 of its content (`nameBytes`, reading `package-name`); the
+    bounds below were derived beside a name of 255 bytes, so each key holds them with bytes to spare;
   - an entry's path, 790 (`entryPathBytes`);
   - a QTI identifier, or an item variable's name, 503 (`identifierBytes`);
   - a LOM text, 804 (`lomTextBytes`);
@@ -4129,28 +4129,39 @@ against it. A reading that is not an information-model-over-XSD case says which 
   surrogate). Such a value is its element's `DataSsml` row marked `unheld`, with no member, and is refused under the
   law "Data SSML text" (rule `data-ssml-text`), a stated limit of the representation, never a law of the
   specification and never a failed call (Amended 2026-12-09, Neon round 3 pantry-vocab-1 a2a).
-- [`package-name`] **A package is stored under the name its importer is given, and its manifest's identifier and version are its
-  data.** IMS Content Packaging 1.2 says of a manifest's `identifier` "An identifier, provided by an author or
-  authoring tool, that is unique within the Manifest" (section 6.11.4), and of its `version` that it "Is used to
-  distinguish between manifests with the same identifier"; its best practice expects identifiers to meet when
-  packages are aggregated. No QTI or IMS Content Packaging text makes the identifier unique across packages, and
-  1EdTech's examples share four (`simple` and `svg`, `CASE` and `externalMetadata`, and two other groups). So the
-  store does not key a package by it: a package is stored under a name its importer's caller gives it (`PackageName`,
-  an NCName of at most the bound reading `key-text-length` gives a package's name), the key `Package` and every row of
-  the package hold. An
-  import under a name no package holds stores the package; the same package under its name is no change; another
-  package under a stored name is refused on the keys the two share, so a name is one revision for as long as it
-  stands. No import touches a package because its manifest shares an identifier. The manifest's `identifier` is data,
-  its attribute's `value` (collapsed, decision 457 (3)), held by its own laws: AL3 requires it, its value domain
-  reads it as an `xs:ID`, and "DocumentId key" holds it apart from the resources' identifiers, all IDs of the
-  manifest. Its `version` is its `Attribute` row as written, which no law reads, IMS Content Packaging giving it no
-  constraint. A manifest that writes no identifier, or one that is no `xs:ID`, is refused by those laws in the
-  database, as any attribute is, and no longer before any row is built. This binds pantry alone: plate names no
-  package. This is not a case of documents in conflict. (Decided 2026-11-14 by the operator's ruling on the
-  conformance sweep's F1, "a package is keyed by the name it's imported under"; it replaces the manifest-identifier
-  key of the identity cutover, `96119f9f`, under which importing `svg` erased `simple`.) (Amended 2026-11-18 by the
-  content cutover, decision S1/S2: the replacing import is deleted, so a stored name refuses another package; no
-  verdict moved.)
+- [`package-name`] **A package is named by the SHA-256 of its content, which its writer computes and no caller
+  chooses, and its manifest's identifier and version are its data.** IMS Content Packaging 1.2 says of a manifest's
+  `identifier` "An identifier, provided by an author or authoring tool, that is unique within the Manifest" (section
+  6.11.4), and of its `version` that it "Is used to distinguish between manifests with the same identifier"; its best
+  practice expects identifiers to meet when packages are aggregated. No QTI or IMS Content Packaging text makes the
+  identifier unique across packages, and 1EdTech's examples share four (`simple` and `svg`, `CASE` and
+  `externalMetadata`, and two other groups). So the store does not key a package by it. A package's name
+  (`PackageName`, a `g.sha256`, `src/qti/limits.ts`) is the digest of everything its rows hold: pantry's own import
+  names a package by its `Package.digest`, the SHA-256 of its sorted (path, entry digest) list (`packageNameOf`,
+  `src/import/extract.ts`); a level above pantry that stores more of a package names it by the digest of all it
+  stores (Timeback's bundle, `bundleDigestOf` of `@qti-pie/timeback`'s `bundle.ts`, which adds the extractor and the
+  external references' targets). The name is the key `Package` and every row of the package hold. So two imports of
+  one content are one name, the second stating exactly the first's facts, which insert nothing; two contents are two
+  names, so a changed package is another package and no import replaces one; and two concurrent writers of one
+  content cannot leave two packages. A different package under a stored name would take a SHA-256 collision, and
+  were one met, "Package key" and "Package sealed" refuse the second package's differing rows, so a stored package is
+  never replaced or merged. Admission reads no name (`admitEntries`); the writer names the admitted package
+  (`admitPackage(pkg, name)`), and a level that names it by more than its entries re-states its rows under the
+  digest it computes from them (`programNamed`), which reads no name but to state it. The command line prints a
+  name as its 64 lowercase hex digits and `export` takes it so. No import touches a package because its manifest
+  shares an identifier. The manifest's `identifier` is data, its attribute's `value` (collapsed, decision 457 (3)),
+  held by its own laws: AL3 requires it, its value domain reads it as an `xs:ID`, and "DocumentId key" holds it apart
+  from the resources' identifiers, all IDs of the manifest; a derived manifest (a one-document package's) is
+  identified as `M-` and the name's hex, an NCName. Its `version` is its `Attribute` row as written, which no law
+  reads, IMS Content Packaging giving it no constraint. A manifest that writes no identifier, or one that is no
+  `xs:ID`, is refused by those laws in the database, as any attribute is. This binds pantry and the levels above it:
+  plate names no package. This is not a case of documents in conflict. (Decided 2026-11-14 by the operator's ruling
+  on the conformance sweep's F1, "a package is keyed by the name it's imported under", which replaced the
+  manifest-identifier key of the identity cutover, `96119f9f`; amended 2026-11-18 by the content cutover, decision
+  S1/S2. Superseded 2026-12-11 by Bjorn's approval, relayed by the coordinator, of lane PKG-NAMING's measurement: a
+  package is named by its content's SHA-256, a raw 32-byte key, no longer by its caller; measured at 3,474,328
+  packages, +30% of the package-keyed relations' bytes over sequential names and one more B-tree level on
+  `Package`'s key, against a name no caller can mint twice for one content.)
 - [`match-group-both-sides`] **A choice's `match-group` binds on both sides of every pair.** The information model says of `matchGroup`: "A
   set of choices that this choice may be associated with, all others are excluded. If no matchGroup is given, or if
   it is empty, then all other choices may be associated with this one subject to their own matching constraints."
@@ -7128,9 +7139,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   written.** QTI 3.0.1 says of an item ref's `href` only "The URI used to refer to the item's file (e.g., elsewhere
   in the same content package)" (information model §5.6.5), which gives the package as an example, and IMS Content
   Packaging resolves a relative `href` within its own package, so no source names a URI form for another package's
-  item, nor a store's names. A pantry package is stored under its name, a `PackageName` (an NCName of at most 255
-  UTF-8 bytes, `src/qti/limits.ts`), and sealed at founding, so a name is one revision forever ("Package key",
-  "Package sealed"): the stable identity another package can name. This reading states a scheme of pantry's own for
+  item, nor a store's names. A pantry package is stored under its name, a `PackageName`, the SHA-256 of its content
+  (reading `package-name`, `src/qti/limits.ts`), and sealed at founding, so a name is one content forever ("Package
+  key", "Package sealed"): the stable identity another package can name, written in an `href` as its 64 lowercase
+  hex digits (`nameHexOf`). This reading states a scheme of pantry's own for
   it. An item ref's `href` whose scheme, read without regard to ASCII case (RFC 3986 §3.1; the Kelvin sign is no
   `k`), is `qti-package` names the item of the package whose name is the text after the colon up to the first `/`,
   percent-decoded as UTF-8 (RFC 3986 §2.1), at the path that follows up to the first `?` or `#`, resolved against
@@ -7139,7 +7151,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   `xml:base` in scope changes it, and a relative `href` never reaches another package (reading `href-resolution`).
   The importer writes the pair on the item ref's row, `PackageItemRef (package, path, start) → itemPackage, itemPath`
   (`src/qti/package.ts`), beside its `Reference` of the scope `package`, the two mirrored ("Reference overlay"). An
-  `href` of the scheme with no `/` after the name, a name that is no `PackageName`, or a path that is empty,
+  `href` of the scheme with no `/` after the name, a name that is no 64 lowercase hex digits, or a path that is empty,
   absolute, has a scheme, climbs above the root or is the root itself names no item, and is refused under the stated
   limit "Href form" (limit `package`, or the limit its name meets as written or decoded), as any `href` this
   representation reads no name from; it is never `external`, since the scheme is pantry's. The database holds each

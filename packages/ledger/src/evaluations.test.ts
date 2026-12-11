@@ -1,3 +1,4 @@
+import { standInName } from "#ledger/test/package-name.ts";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as g from "@bjornpagen/grizzle";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -15,6 +16,11 @@ import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN = standInName("registry");
 
 /**
  * A grader version of `rubric-score`, which the composition below registers: the installation's own
@@ -63,7 +69,7 @@ const application = {
   child: "user_registry",
   evaluated: 1_763_600_000_000_001n,
   operator: 7n,
-  package: "registry",
+  package: STAND_IN,
   path: "items/essay.xml",
   stage: toSittingKey(0n),
 } as const;

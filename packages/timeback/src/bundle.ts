@@ -1,14 +1,14 @@
 /**
- * A Timeback package's bundle (`PackageBundle` of `#timeback/schema.ts`): the SHA-256 of everything
- * a stored package resolves to, so a write reuses a stored package (`bundleOf` of
- * `#timeback/logins.ts`) only where the package it would publish is that package in every part a
- * read can see: its document's canonical text (by `Content`'s digest), the extractor that wrote its
- * facts, each media file (its entry path and the digest of its bytes), each external reference's
- * target key, and a test's structure as its source holds it (`TestStructure`
- * and its kin), which the canonical text need not determine (an item ref's identifier renamed there
- * where two refs share one). The same text beside another image, under another extractor, naming
- * another version's key or of another source structure is another bundle, so it is published as a
- * package of its own (design T, Neon round 2 A-3; Neon, TIMEBACK-STRUCT r1 s1 #4).
+ * A Timeback package's bundle, whose SHA-256 is the package's name (pantry's `PackageName`): the
+ * digest of everything a stored package resolves to, so a write names a stored package only where
+ * the package it would publish is that package in every part a read can see: its document's
+ * canonical text (by `Content`'s digest), the extractor that wrote its facts, each media file (its
+ * entry path and the digest of its bytes), each external reference's target key, and a test's
+ * structure as its source holds it (`TestStructure` and its kin), which the canonical text need not
+ * determine (an item ref's identifier renamed there where two refs share one). The same text beside
+ * another image, under another extractor, naming another version's key or of another source
+ * structure is another bundle, so it is published as a package of its own (design T, Neon round 2
+ * A-3; Neon, TIMEBACK-STRUCT r1 s1 #4).
  *
  * The digest is of one canonical text, a JSON array that names each part once and sorts each set
  * by its key, so the same bundle always has the same digest, whatever order its parts were read
@@ -219,7 +219,7 @@ export const bundleTextOf = (bundle: Bundle): string =>
   ]);
 
 /**
- * A bundle's digest, `PackageBundle.bundle`: the SHA-256 of the UTF-8 of {@link bundleTextOf}'s
+ * A bundle's digest, the name of its package: the SHA-256 of the UTF-8 of {@link bundleTextOf}'s
  * text. That text is JSON, which writes an unpaired surrogate of any part as an escape, so its
  * UTF-8 is exact.
  *

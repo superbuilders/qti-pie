@@ -5,14 +5,12 @@
  */
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Match, Option, Schema } from "effect";
-import type { Effect } from "effect";
 import { CliError } from "effect/cli";
 import type { Command } from "effect/cli";
 import { BadName, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
 import { ConflictingOutputModes } from "#pantry/cli/output.ts";
 import type { Kind } from "#pantry/cli/output.ts";
 import { ConflictingVerbosity } from "#pantry/cli/verbosity.ts";
-import type { importPackages } from "#pantry/import/package.ts";
 import { NoPackageAt } from "#pantry/package/read.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 import type { qtiExport } from "#pantry/qti-export.ts";
@@ -211,7 +209,6 @@ type UnclassifiedTag = Exclude<
   >,
   | OwnError["_tag"]
   | KindedTag
-  | ImportDefectTag
   | MediaTag
   | (typeof ImportRefusedFields.Type)["_tag"]
   | gRuntime.CallErrorKind
@@ -263,46 +260,6 @@ const isMediaTag = (tag: string): tag is MediaTag => Object.hasOwn(mediaFailures
  * The tags of the tagged failures among `E`.
  */
 type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
-
-/**
- * Every other way the import ends (`#pantry/import/package.ts`), besides a refusal
- * ({@link ImportRefusedFields}, a batch's `PackagesRefused` read as the refusal it carries), a
- * kinded tag, a media failure and a call error: a batch naming one package twice, which the command
- * line, importing one package, never sends. It is a defect of qti, never of the package; the codec
- * refusing a value the extractor wrote is grizzle's `input` call error, `internal` by its kind.
- */
-export type ImportDefectTag = Exclude<
-  TagOf<Effect.Error<ReturnType<typeof importPackages>>>,
-  | KindedTag
-  | MediaTag
-  | (typeof ImportRefusedFields.Type)["_tag"]
-  | "PackagesRefused"
-  | gRuntime.CallErrorKind
->;
-
-/**
- * What to do next after an import that ended on a defect of qti.
- */
-const importDefectHelp =
-  "This is a defect in qti, not in the package, and nothing was written. Report it with the command you ran and everything it printed.";
-
-/**
- * The help of each import defect, by its tag: every one's is {@link importDefectHelp}. It is checked
- * against the import's error union both ways, so a failure it gains fails to compile here until it
- * is named, and one it loses until its row goes. Each such failure's kind is `internal`.
- */
-const importDefectHelps = {
-  RepeatedPackageNames: importDefectHelp,
-} as const satisfies Readonly<Record<ImportDefectTag, string>>;
-
-/**
- * Test whether a tag is one {@link importDefectHelps} names.
- *
- * @param tag - A failure's tag.
- * @returns Whether it is an import defect's.
- */
-const isImportDefectTag = (tag: string): tag is ImportDefectTag =>
-  Object.hasOwn(importDefectHelps, tag);
 
 /**
  * The fields of an `ImportRefused` (`#pantry/import/refusal.ts`) the command line reads: its rules
@@ -490,7 +447,6 @@ const refusalOf = (failure: unknown) =>
  * - `Uncompiled`: grizzle refusing one of qti's programs before any SQL was sent. The cause is qti's
  *   schema or program, the same for every package, so retrying or checking the cluster cannot
  *   help.
- * - `ImportDefect`: one of the import's defects, a defect of qti that it names by its tag.
  * - `Refused`: a refused import, with the rules it was refused under and its origin, the reader's or
  *   the database's account.
  * - `Media`: the media store's failure of a package's media.
@@ -499,7 +455,6 @@ const refusalOf = (failure: unknown) =>
  */
 export type Classified =
   | { readonly _tag: "Call"; readonly kind: gRuntime.CallErrorKind }
-  | { readonly _tag: "ImportDefect"; readonly tag: ImportDefectTag }
   | { readonly _tag: "Media"; readonly tag: MediaTag }
   | { readonly _tag: "Own"; readonly error: OwnError }
   | {
@@ -554,10 +509,6 @@ export const classifyFailure = (failure: unknown): Classified => {
     {
       onNone: (): Classified => ({ _tag: "Unnamed" }),
       onSome: (tag): Classified => {
-        if (isImportDefectTag(tag)) {
-          return { _tag: "ImportDefect", tag };
-        }
-
         if (isMediaTag(tag)) {
           return { _tag: "Media", tag };
         }
@@ -612,7 +563,6 @@ const described = (kind: Kind, help: string): FailureDescription => ({
 export const describeClassified = (classified: Classified): FailureDescription =>
   Match.valueTags(classified, {
     Call: ({ kind }) => described(callErrorKinds[kind], callErrorHelp[kind]),
-    ImportDefect: ({ tag }) => described("internal", importDefectHelps[tag]),
     Media: ({ tag }) => described(mediaFailures[tag].kind, mediaFailures[tag].help),
     Own: ({ error }) => described(ownKinds[error._tag], ownHelpOf(error)),
     Refused: ({ origin }) =>

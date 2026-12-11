@@ -23,6 +23,8 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { cellOf, feedbackOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import type { SittingKeyValue } from "#ledger/keys.ts";
@@ -85,7 +87,7 @@ export interface CompletionRows extends Pick<
       readonly at: bigint;
       readonly completionStatus: string;
       readonly count: { readonly count: bigint };
-      readonly package: string;
+      readonly package: g.Sha256;
       readonly path: string;
     })[];
   readonly endDurations: readonly (ItemOf & { readonly micros: bigint })[];
@@ -106,7 +108,7 @@ export interface CompletionRows extends Pick<
 export interface Reply {
   readonly at: bigint;
   readonly operator: bigint;
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly reply: RubricReply;
 }
@@ -119,7 +121,7 @@ export interface Reply {
 export interface Decline {
   readonly at: bigint;
   readonly operator: bigint;
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
 }
 
@@ -244,7 +246,7 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) =>
  * @param item - The item.
  * @returns Its name.
  */
-const scopeOf = (item: ItemOf) => `${item.package} ${item.path}`;
+const scopeOf = (item: ItemOf) => `${nameHexOf(item.package)} ${item.path}`;
 
 /**
  * Whether a grade's digest is the one the ledger stored of it.
@@ -320,7 +322,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
     Option.fromNullishOr(rows.members.find((member) => sameItem(member, each)));
   const sessionOf = (member: SubmitRows["members"][number]) => {
     const identifier = member.item;
-    const seed = processingSeed(rows.seed, member.package, identifier);
+    const seed = processingSeed(rows.seed, nameHexOf(member.package), identifier);
     const item = items.get(identifier);
 
     return item === undefined
@@ -565,7 +567,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
           readAt: { microseconds: end.readAt },
           startedAt: { microseconds: rows.started },
           test,
-          testSeed: processingSeed(rows.seed, rows.package, test.identifier),
+          testSeed: processingSeed(rows.seed, nameHexOf(rows.package), test.identifier),
           unpresented,
         } satisfies SittingInput;
         const grade = gradeSitting(input);

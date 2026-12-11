@@ -15,6 +15,8 @@
  *
  * @module
  */
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { standInName } from "#ledger/test/package-name.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { gradeAnswer, processingSeed, rubricsOf } from "@qti-pie/processing";
@@ -29,6 +31,11 @@ import { pendingMemberOf, takeOf } from "#ledger/grading/sitting-input.ts";
 import type { PendingRows } from "#ledger/grading/sitting-input.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN = standInName("package");
 
 /**
  * A document the suite's programs read that it does not hold: the suite's defect.
@@ -107,7 +114,7 @@ const attemptRows = Effect.map(
     levels: [],
     multiple: cells.multiples,
     ordered: cells.ordereds,
-    package: "package",
+    package: STAND_IN,
     path: "essay.xml",
     pendingIn: [],
     prior: { tag: "first" },
@@ -137,7 +144,7 @@ const attemptRows = Effect.map(
  */
 const gradedOf = (item: CompiledItem, test: CompiledTest, rows: PendingRows) =>
   Effect.gen(function* graded() {
-    const seed = processingSeed("seed", "package", "essay");
+    const seed = processingSeed("seed", nameHexOf(STAND_IN), "essay");
     const take = yield* takeOf(test, item, "essay", new Map(), seed);
     const built = yield* pendingMemberOf(
       item,
@@ -191,9 +198,9 @@ describe("an essay whose grading declined", () => {
     "is unscored and final; a reply scores by its rubric version; an open grading waits",
     () =>
       Effect.gen(function* holds() {
-        const item = yield* programs.item({ package: "package", path: "essay.xml" });
+        const item = yield* programs.item({ package: STAND_IN, path: "essay.xml" });
         const test = yield* programs.test(
-          { package: "package", path: "test.xml" },
+          { package: STAND_IN, path: "test.xml" },
           new Map([["essay", item]]),
         );
         const base = yield* attemptRows;
@@ -225,7 +232,7 @@ describe("an essay whose grading declined", () => {
             duration: 0n,
             identifier: "essay",
             inputDigest: yield* gradeDigestOf({ sha256: "0".repeat(64) }),
-            package: "package",
+            package: STAND_IN,
             path: "essay.xml",
             prior: { kind: "none" },
             readAt: 10n,
@@ -236,8 +243,8 @@ describe("an essay whose grading declined", () => {
           { credits: stored.credits, processed: stored.processed, unscored: stored.unscored },
           {
             credits: [],
-            processed: [{ completionStatus: "completed", package: "package", path: "essay.xml" }],
-            unscored: [{ package: "package", path: "essay.xml" }],
+            processed: [{ completionStatus: "completed", package: STAND_IN, path: "essay.xml" }],
+            unscored: [{ package: STAND_IN, path: "essay.xml" }],
           },
           "stored processed and unscored, with no credit",
         );

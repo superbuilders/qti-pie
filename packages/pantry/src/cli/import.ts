@@ -1,4 +1,5 @@
 import { Schema, Struct } from "effect";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { Argument, Command } from "effect/cli";
 import { dryRunFlag } from "#pantry/cli/args.ts";
 import { emitSuccess } from "#pantry/cli/output.ts";
@@ -22,9 +23,9 @@ const outcomeText = {
 } as const satisfies Readonly<Record<ImportOutcome, string>>;
 
 /**
- * What `import` returns under `--output json` when the database holds the package: its name, which
- * names it to `export`, and whether this import stored it (`accepted`) or found it stored already
- * (`unchanged`).
+ * What `import` returns under `--output json` when the database holds the package: its name's hex
+ * (the SHA-256 of its content), which names it to `export`, and whether this import stored it
+ * (`accepted`) or found it stored already (`unchanged`).
  */
 const ImportStored = Schema.Struct({
   outcome: Schema.Literals(Struct.keys(outcomeText)),
@@ -60,21 +61,20 @@ export const ImportData = Schema.Union([ImportStored, ImportPreview]);
 export const reportImported = (mode: OutputMode, stored: Imported) =>
   emitSuccess(mode, {
     command: "import",
-    data: { outcome: stored.outcome, package: stored.package },
+    data: { outcome: stored.outcome, package: nameHexOf(stored.package) },
     dataSchema: ImportData,
     ok: true,
-    text: `${stored.package}: ${outcomeText[stored.outcome]}`,
+    text: `${nameHexOf(stored.package)}: ${outcomeText[stored.outcome]}`,
   });
 
 /**
  * The definition of `import`, as the command `commandName`: import the package in `dir`, a
- * directory or a `.zip` file, under `name`, then print its name and whether it was imported or
- * unchanged ({@link outcomeText}). The name is the package's key in the database, the one `export`
- * names it by: a package's manifest identifier is unique within its manifest alone (IMS Content
- * Packaging 1.2, §6.11.4), so two packages may share one and the person names each. A package the
- * database already holds, the same package under its name, is unchanged, which is success. Another
- * package under a stored name is refused: a name is one revision for as long as it stands, so a
- * changed package takes a new name. Each media file's bytes go to the local media store
+ * directory or a `.zip` file, then print its name and whether it was imported or unchanged
+ * ({@link outcomeText}). The name is the package's key in the database, the one `export` names it
+ * by: the SHA-256 of its content (`packageNameOf` of `#pantry/import/extract.ts`), in hex, which no
+ * person chooses (superseding the ruling that the person names each package). A package the
+ * database already holds is the same name, unchanged, which is success; a changed package is
+ * another name. Each media file's bytes go to the local media store
  * (`localMediaStore` of `#pantry/package/media.ts`) before the package's rows are written. Under
  * `--dry-run` it reads and checks the package, prints how much it holds and stores nothing.
  *
@@ -99,26 +99,25 @@ export const importDefinition = <Name extends string>(commandName: Name) =>
   Command.make(commandName, {
     dir: Argument.String("dir"),
     dryRun: dryRunFlag,
-    name: Argument.String("name"),
   }).pipe(
     Command.withDescription(
-      "Import the package in <dir>, a directory or a .zip file, under the name <name>, its key in the database and the name `qti-export` takes, and print the name: imported; or unchanged, when the database already holds the same package under it. Another package under a stored name is refused, since a name is one revision (writes the database and the local media store; with --dry-run it reads and checks the package, writes nothing, and the database's own checks do not run)",
+      "Import the package in <dir>, a directory or a .zip file, and print its name, the SHA-256 of its content in hex, which `qti-export` takes: imported; or unchanged, when the database already holds the same package (writes the database and the local media store; with --dry-run it reads and checks the package, writes nothing, and the database's own checks do not run)",
     ),
     Command.withExamples([
       {
-        command: "qti-import ./my-package my-package",
-        description: "Import an unzipped package under the name my-package",
+        command: "qti-import ./my-package",
+        description: "Import an unzipped package and print its name",
       },
       {
-        command: "qti-import ./my-package.zip my-package",
-        description: "Import a zipped package under the name my-package",
+        command: "qti-import ./my-package.zip",
+        description: "Import a zipped package",
       },
       {
-        command: "qti-import --dry-run ./my-package my-package",
+        command: "qti-import --dry-run ./my-package",
         description: "Read and check a package without storing it",
       },
       {
-        command: "qti-import --output json ./my-package my-package",
+        command: "qti-import --output json ./my-package",
         description: "Print the name and the outcome as one line of JSON",
       },
     ]),

@@ -15,11 +15,16 @@ import * as g from "@bjornpagen/grizzle";
 import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
 import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
 import type { Insert } from "@qti-pie/pantry/import/extract.ts";
-import { extractorVersion, packageDigestOf, textDigestOf } from "@qti-pie/pantry/import/extract.ts";
-import { admitPackage } from "@qti-pie/pantry/import/program.ts";
+import {
+  extractorVersion,
+  packageDigestOf,
+  packageNameOf,
+  textDigestOf,
+} from "@qti-pie/pantry/import/extract.ts";
+import { admitPackage, programNamed } from "@qti-pie/pantry/import/program.ts";
 import { digestOf } from "@qti-pie/pantry/package/media.ts";
 import type { PackageFile } from "@qti-pie/pantry/package/read.ts";
-import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackagePath } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option } from "effect";
 import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
@@ -190,22 +195,16 @@ const manifestOf = (type: string, href: string, media: readonly string[]) =>
   `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R" type="${type}" href="${href}"><file href="${href}"/>${media.map((path) => `<file href="${path}"/>`).join("")}</resource></resources></manifest>`;
 
 /**
- * Admit a one-document package as pantry's import admits it.
+ * Admit a one-document package as pantry's import admits it, under pantry's own name for it
+ * (`packageNameOf`), which a publish re-states under its bundle's digest (`programNamed`).
  *
- * @param pkg - The package's name.
  * @param path - The document's path.
  * @param type - The manifest's resource type.
  * @param text - The document's text.
  * @param media - The media files' paths.
  * @returns The package as admission kept it, and its program.
  */
-const admitted = (
-  pkg: string,
-  path: string,
-  type: string,
-  text: string,
-  media: readonly string[],
-) =>
+const admitted = (path: string, type: string, text: string, media: readonly string[]) =>
   Effect.gen(function* admittedPackage() {
     const encoder = new TextEncoder();
     const entries: PackageFile[] = [
@@ -222,9 +221,9 @@ const admitted = (
         root: Option.none(),
       })),
     ];
-    const kept: QtiPackage = yield* admitEntries(entries, StoredName.make(pkg));
+    const kept: QtiPackage = yield* admitEntries(entries);
 
-    return yield* admitPackage(kept);
+    return yield* admitPackage(kept, packageNameOf(kept));
   });
 
 /**
@@ -376,12 +375,11 @@ export interface Published {
     readonly JsonSlotMedia: readonly never[];
     readonly MediaFile: readonly { readonly extension: string; readonly mediaDigest: g.Sha256 }[];
     readonly MetadataString: readonly never[];
-    readonly PackageBundle: readonly { readonly bundle: g.Sha256; readonly package: string }[];
     readonly ReferenceTarget: readonly {
       readonly identifier: string;
       readonly kind: "item" | "stimulus";
       readonly name: "href";
-      readonly package: string;
+      readonly package: g.Sha256;
       readonly path: string;
       readonly refKind: "itemRef" | "stimulusRef";
       readonly scope: "external";
@@ -403,7 +401,7 @@ export interface Published {
       readonly kind: "item" | "test";
       readonly name: string;
       readonly number: bigint;
-      readonly package: string;
+      readonly package: g.Sha256;
       readonly path: string;
       readonly rootTitle: Uint8Array<ArrayBuffer>;
       readonly seq: bigint;
@@ -439,12 +437,15 @@ export interface Published {
  * {@link rekeyed} reproduces its admission exactly; an item is thereby its shape's size plus twice
  * its name, in its `identifier` and `title`.
  *
+ * The package is named by its bundle's digest (`bundleDigestOf` of `#timeback/bundle.ts`), as every
+ * publish names it: admitted under pantry's name, its bundle read off its rows, then re-stated
+ * under that digest.
+ *
  * @param identifier - The key's identifier, and the document's (its name).
- * @param pkg - The package's name.
  * @param shape - The document's shape.
  * @returns The document's facts.
  */
-export const publishedOf = (identifier: string, pkg: string, shape: DocumentShape) =>
+export const publishedOf = (identifier: string, shape: DocumentShape) =>
   Effect.gen(function* publishedDocument() {
     const media =
       shape.kind === "item"
@@ -462,7 +463,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             ),
           )
         : testText(identifier, shape.itemRefs, shape.refNames ?? [], shape.nested === true);
-    const program = yield* admitted(pkg, path, type, text, media);
+    const program = yield* admitted(path, type, text, media);
     const stored = program.documents[0]?.text ?? "";
     const qti = program.insert;
     const document = qti.Document[0];
@@ -496,11 +497,10 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
     );
     const json = contentJsonOf(identifier, sourceRows.text);
     const { BodyContent, bodyDigest } = bodyRowsOf(identifier);
-    const targets = references.map(({ identifier: target, kind, row }) => ({
+    const bundled = references.map(({ identifier: target, kind, row }) => ({
       identifier: target,
       kind,
       name: "href" as const,
-      package: pkg,
       path,
       refKind: row.kind === "itemRef" ? ("itemRef" as const) : ("stimulusRef" as const),
       scope: "external" as const,
@@ -571,22 +571,23 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             ],
           }
         : noStructure;
-    const bundle = bundleDigestOf({
+    const pkg = bundleDigestOf({
       digest,
       extractor: extractorVersion,
       media: qti.Media.map((row) => ({ mediaDigest: row.mediaDigest, path: row.path })),
       structure,
-      targets: targets.map(({ identifier: target, kind, name, start }) => ({
+      targets: bundled.map(({ identifier: target, kind, name, start }) => ({
         identifier: target,
         kind,
         name,
         start,
       })),
     });
+    const targets = bundled.map((target) => ({ ...target, package: pkg }));
     const key = { identifier, kind: shape.kind } as const;
     const published: Published = {
       ...key,
-      qti,
+      qti: programNamed(program, pkg).insert,
       structure,
       textBytes: new TextEncoder().encode(stored).length,
       timeback: {
@@ -610,7 +611,6 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
           ).values(),
         ],
         MetadataString: [],
-        PackageBundle: [{ bundle, package: pkg }],
         ReferenceTarget: targets,
         ResponseRename: [],
         ResponseShape: [],
@@ -710,10 +710,9 @@ export const loadedChangeOf = (published: Published, micros: bigint, ordinal: bi
  *
  * @param template - The template, admitted.
  * @param identifier - The new key's identifier.
- * @param pkg - The new package's name.
- * @returns The item under the new key, in the new package.
+ * @returns The item under the new key, in the package its bundle's digest names.
  */
-export const rekeyed = (template: Published, identifier: string, pkg: string): Published => {
+export const rekeyed = (template: Published, identifier: string): Published => {
   const [content] = template.qti.Content;
   const [document] = template.qti.Document;
   if (content === undefined || document === undefined) {
@@ -724,7 +723,14 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
   const sourceRows = sourceRowsOf(text, []);
   const json = contentJsonOf(identifier, sourceRows.text);
   const { BodyContent, bodyDigest } = bodyRowsOf(identifier);
-  const placed = <R extends { readonly package: string }>(rows: readonly R[]): R[] =>
+  const pkg = bundleDigestOf({
+    digest,
+    extractor: extractorVersion,
+    media: [],
+    structure: noStructure,
+    targets: [],
+  });
+  const placed = <R extends { readonly package: g.Sha256 }>(rows: readonly R[]): R[] =>
     rows.map((row) => ({ ...row, package: pkg }));
   const { qti } = template;
 
@@ -753,18 +759,6 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
       DocumentVersion: template.timeback.DocumentVersion.map((row) => ({ ...row, identifier })),
       GapRename: [],
       JsonSlot: json.JsonSlot,
-      PackageBundle: [
-        {
-          bundle: bundleDigestOf({
-            digest,
-            extractor: extractorVersion,
-            media: [],
-            structure: noStructure,
-            targets: [],
-          }),
-          package: pkg,
-        },
-      ],
       SourceBytes: sourceRows.SourceBytes,
       SourceSlot: sourceRows.SourceSlot,
       VersionDocument: template.timeback.VersionDocument.map((row) => ({
@@ -831,7 +825,6 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   JsonSlotMedia: documents.flatMap((one) => one.timeback.JsonSlotMedia),
   MediaFile: documents.flatMap((one) => one.timeback.MediaFile),
   MetadataString: documents.flatMap((one) => one.timeback.MetadataString),
-  PackageBundle: documents.flatMap((one) => one.timeback.PackageBundle),
   ReferenceTarget: documents.flatMap((one) => one.timeback.ReferenceTarget),
   ResponseRename: documents.flatMap((one) => one.timeback.ResponseRename),
   ResponseShape: documents.flatMap((one) => one.timeback.ResponseShape),
@@ -853,7 +846,11 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
  * @returns The facts, as a ChangeSet inserts them.
  */
 export const structureFactsOf = (test: Published) => {
-  const at = { package: test.qti.Package[0]?.package ?? "", path: "t.xml" } as const;
+  const [stored] = test.qti.Package;
+  if (stored === undefined) {
+    throw new Error(`${test.identifier}: a published test holds its package`);
+  }
+  const at = { package: stored.package, path: "t.xml" } as const;
 
   return {
     StructureAttribute: test.structure.attributes.map((attribute) => ({ ...at, ...attribute })),

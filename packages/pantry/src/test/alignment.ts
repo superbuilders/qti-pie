@@ -1225,7 +1225,7 @@ const readingEntries = {
   },
   "package-name": {
     owner:
-      "`Package` keyed by `package` (`PackageName`, `src/qti/limits.ts`), the key every relation's `package` holds and the Package unit's (`PackageUnit`) (`src/qti/package.ts`); the manifest identifier as the package's data, its attribute's `value` (`manifestIdentifiers`, `src/qti/overlay-queries/package.ts`), held by AL3, its value domain and \"DocumentId key\" over the manifest's IDs; `readPackage(location, name)` (`src/import/read.ts`) under a `StoredName` (`src/qti/limits.ts`), `importRowsOf` and `importPackage` under that name, `insertWrite`, which only inserts (`src/qti/logins.ts`), the command line's `import <dir> <name>` (`src/cli/import.ts`); held by `src/import/package.db.test.ts` and `src/cli/output.db.test.ts`",
+      "`Package` keyed by `package` (`PackageName`, `src/qti/limits.ts`), the key every relation's `package` holds and the Package unit's (`PackageUnit`) (`src/qti/package.ts`); the manifest identifier as the package's data, its attribute's `value` (`manifestIdentifiers`, `src/qti/overlay-queries/package.ts`), held by AL3, its value domain and \"DocumentId key\" over the manifest's IDs; the SHA-256 of the package's content as its name, which no caller chooses (`packageNameOf`, `src/import/extract.ts`), `readPackage(location)` and `admitEntries` reading no name (`src/import/admit.ts`), `admitPackage(pkg, name)` and `programNamed` (`src/import/program.ts`), `insertWrite`, which only inserts (`src/qti/logins.ts`), the command line's `import <dir>`, which prints the name's hex (`src/cli/import.ts`); held by `src/import/package.db.test.ts` and `src/cli/output.db.test.ts`",
     status: "G",
   },
   "packaged-xsds": { owner: "P1 to P3 (Q5.06)", status: "G" },

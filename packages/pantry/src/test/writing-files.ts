@@ -19,6 +19,7 @@ export type WritingFile =
   | "export_order"
   | "output"
   | "package"
+  | "package_bytes"
   | "packaging"
   | "oracle"
   | "refusals"

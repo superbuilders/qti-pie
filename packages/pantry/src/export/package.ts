@@ -10,6 +10,7 @@
  * documents, each text by its key, the media and the manifest. No tree is walked and no row is
  * rebuilt: the stored text is the document.
  */
+import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
@@ -20,8 +21,8 @@ import type { MediaMissing } from "#pantry/package/media.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
 import { writeZip } from "#pantry/package/zip.ts";
 import type { ZipEntry } from "#pantry/package/zip.ts";
-import { parsePackagePath } from "#pantry/qti/limits.ts";
-import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { nameHexOf, parsePackagePath } from "#pantry/qti/limits.ts";
+import type { PackagePath } from "#pantry/qti/limits.ts";
 import type { AuthorRole } from "#pantry/qti/roles.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 
@@ -108,11 +109,12 @@ const hrefOf = (path: string): string =>
 
 /**
  * Derive the manifest of a one-document package (design T, "PackageManifest": a one-document
- * package stores none, STORAGE-ARCH, PROVED): IMS Content Packaging 1.2's manifest declaring
- * QTI 3.0.1, named by the package, with one resource of the document's root's type whose href and
- * first file are the document, and one file for each media entry.
+ * package stores none, STORAGE-ARCH, PROVED): IMS Content Packaging 1.2's manifest declaring QTI
+ * 3.0.1, identified as `M-` and the package's name's hex (an NCName, as an `xs:ID` must be, which a
+ * hex digest beginning with a digit is not), with one resource of the document's root's type whose
+ * href and first file are the document, and one file for each media entry.
  *
- * @param pkg - The package's name, an NCName, the manifest's identifier.
+ * @param pkg - The package's name.
  * @param document - The document's path and root.
  * @param document.path - Its path.
  * @param document.root - Its root.
@@ -120,15 +122,15 @@ const hrefOf = (path: string): string =>
  * @returns The manifest's text.
  */
 export const derivedManifestOf = (
-  pkg: string,
+  pkg: g.Sha256,
   document: { readonly path: string; readonly root: keyof typeof resourceTypes },
   media: readonly string[],
 ): string =>
-  `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${attributeText(pkg)}">
+  `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${attributeText(`M-${nameHexOf(pkg)}`)}">
   <metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata>
   <organizations/>
   <resources>
-    <resource identifier="${attributeText(`R-${pkg}`)}" type="${resourceTypes[document.root]}" href="${attributeText(hrefOf(document.path))}">
+    <resource identifier="${attributeText(`R-${nameHexOf(pkg)}`)}" type="${resourceTypes[document.root]}" href="${attributeText(hrefOf(document.path))}">
 ${[document.path, ...media].map((path) => `      <file href="${attributeText(hrefOf(path))}"/>`).join("\n")}
     </resource>
   </resources>
@@ -149,14 +151,14 @@ ${[document.path, ...media].map((path) => `      <file href="${attributeText(hre
  *   store's error, or `PackageNotFound`, every one raised before anything is written.
  */
 export const exportEntries = Effect.fn("export.exportEntries")(function* exportEntries(
-  name: StoredName,
+  name: g.Sha256,
   bound: CallBound,
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError,
   AuthorLogin | AuthorPool | gRuntime.DbLayer<AuthorRole, "transaction"> | MediaStore
 > {
-  yield* Effect.annotateCurrentSpan({ package: name });
+  yield* Effect.annotateCurrentSpan({ package: nameHexOf(name) });
 
   const login = yield* AuthorLogin;
   const pool = yield* AuthorPool;
@@ -165,7 +167,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
   if (
     (yield* bound(db.workload.packageOf.once({ facts: {}, params: { package: name } }))).size === 0
   ) {
-    return yield* new PackageNotFound({ package: name });
+    return yield* new PackageNotFound({ package: nameHexOf(name) });
   }
 
   const encoder = new TextEncoder();
@@ -184,7 +186,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
           const [row] = rows;
           if (row === undefined) {
             throw new Error(
-              `The store holds the document ${path} of ${name} and no text of it, which "Stored document" forbids. Report it as a defect of the store.`,
+              `The store holds the document ${path} of ${nameHexOf(name)} and no text of it, which "Stored document" forbids. Report it as a defect of the store.`,
             );
           }
 
@@ -216,7 +218,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
             const [row] = rows;
             if (row === undefined) {
               throw new Error(
-                `The store holds ${name} with ${String(documents.length)} documents and no manifest, which admission writes for every package but a one-document one. Report it as a defect of the store.`,
+                `The store holds ${nameHexOf(name)} with ${String(documents.length)} documents and no manifest, which admission writes for every package but a one-document one. Report it as a defect of the store.`,
               );
             }
 

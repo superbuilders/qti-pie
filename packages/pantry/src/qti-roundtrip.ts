@@ -8,7 +8,9 @@
 import { Effect, Path } from "effect";
 import { Command } from "effect/cli";
 import { databaseNotChecked, exportTo, replaceWith, requireReplaceable } from "#pantry/cli/args.ts";
-import { requireName, withUploaderAndAuthorApps } from "#pantry/cli/engine.ts";
+import { withUploaderAndAuthorApps } from "#pantry/cli/engine.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { RoundtripDiffers } from "#pantry/cli/errors.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
@@ -30,6 +32,7 @@ import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { containerRefusalOf } from "#pantry/import/rules.ts";
 import { locatePackage, readEntries } from "#pantry/package/read.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 
 /**
  * Print how the export of a stored package compares with it, then fail with
@@ -69,8 +72,8 @@ const reportRoundtrip = Effect.fnUntraced(function* reportRoundtrip(
 });
 
 /**
- * Import the package in `dir` under `name`, export it to `work/export/<name>` and compare the two,
- * or under `--dry-run` read and check it and say where the export would go
+ * Import the package in `dir`, export it to `work/export/<name>`, its name's hex, and compare the
+ * two, or under `--dry-run` read and check it and say where the export would go
  * ({@link roundtripDefinition} says what each does). The package is read first, before any setting
  * of the database is read; the import then runs through the uploader login's pool and the export
  * through the author login's (`withUploaderAndAuthorApps`).
@@ -78,27 +81,38 @@ const reportRoundtrip = Effect.fnUntraced(function* reportRoundtrip(
 const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   dir,
   dryRun,
-  name,
   yes,
   zip,
 }: {
   readonly dir: string;
   readonly dryRun: boolean;
-  readonly name: string;
   readonly yes: boolean;
   readonly zip: boolean;
 }) {
   const mode = yield* OutputModeOfRun;
 
   const location = yield* locatePackage(dir);
-  const named = yield* requireName(name);
+  const source = yield* readEntries(location).pipe(
+    Effect.catchTags({
+      PackageReadError: (refused) => Effect.fail(containerRefusalOf(refused)),
+      PackageTooLarge: (refused) => Effect.fail(containerRefusalOf(refused)),
+      ZipRefusal: (refused) => Effect.fail(containerRefusalOf(refused)),
+    }),
+  );
+  /**
+   * The package's name, its content's digest, read before any setting of the database: admitted
+   * with its media put in a store of its own, in memory, whose digests are the real store's.
+   */
+  const named = packageNameOf(
+    yield* admitHeldEntries(source).pipe(Effect.provide(memoryMediaStore)),
+  );
   const path = yield* Path.Path;
-  const target = exportTo(path.join("work", "export", named), zip);
+  const target = exportTo(path.join("work", "export", nameHexOf(named)), zip);
 
   const action = yield* requireReplaceable(target.path, yes);
 
   if (dryRun) {
-    const { relations, rows } = yield* previewPackage(location, named);
+    const { relations, rows } = yield* previewPackage(location);
 
     yield* emitSuccess(mode, {
       command: "roundtrip",
@@ -119,16 +133,9 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     return;
   }
 
-  const source = yield* readEntries(location).pipe(
-    Effect.catchTags({
-      PackageReadError: (refused) => Effect.fail(containerRefusalOf(refused)),
-      PackageTooLarge: (refused) => Effect.fail(containerRefusalOf(refused)),
-      ZipRefusal: (refused) => Effect.fail(containerRefusalOf(refused)),
-    }),
-  );
   const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
-      const pkg = yield* admitHeldEntries(source, named);
+      const pkg = yield* admitHeldEntries(source);
       const db = yield* uploaderDb;
       const [imported] = yield* importPackagesThrough(
         boundImportCalls(importCallsOf(db.workload), boundBy(loginSlaOf(yield* UploaderLogin))),
@@ -136,7 +143,6 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
       ).pipe(
         Effect.catchTags({
           PackagesRefused: ({ refusal }) => Effect.fail(refusal),
-          RepeatedPackageNames: (repeated) => Effect.die(repeated),
         }),
       );
       const entries = yield* exportEntries(
@@ -157,7 +163,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
         ),
       );
 
-      return { report: compared, stored: imported.package };
+      return { report: compared, stored: nameHexOf(imported.package) };
     }),
   );
 

@@ -86,8 +86,8 @@ export class TargetProtected extends Schema.TaggedError<TargetProtected>()("Targ
 }
 
 /**
- * The name the person gave is no package's name: no package can be stored under it, so no import
- * can store one and no export name one by it.
+ * The name the person gave is no package's name: no package is named by it, so no export can name
+ * one by it.
  */
 export class BadName extends Schema.TaggedError<BadName>()("BadName", {
   name: Schema.String,
@@ -96,7 +96,7 @@ export class BadName extends Schema.TaggedError<BadName>()("BadName", {
    * The text and what a package's name is.
    */
   override get message(): string {
-    return `${JSON.stringify(this.name)} is not a package name. A package's name is the key \`qti-import\` stores it under: an XML name with no colon and no space (an NCName) of at most 255 bytes, like simple or MANIFEST-1.`;
+    return `${JSON.stringify(this.name)} is not a package name. A package's name is the 64 lowercase hex digits \`qti-import\` printed when it stored the package, the SHA-256 of its content. Pass the name it printed.`;
   }
 }
 

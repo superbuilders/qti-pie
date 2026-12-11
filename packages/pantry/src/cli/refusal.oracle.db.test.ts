@@ -52,11 +52,7 @@ describe("refusal.oracle.db.test.ts, on the run's database", () => {
           assert.notStrictEqual(older, text, "the manifest states schemaversion 3.0.1");
           yield* fs.writeFileString(manifest, older);
 
-          const { exit, stderr } = yield* captureCli(
-            qtiImport,
-            ["--json", copy, "copy-output-schemaversion"],
-            Option.none(),
-          );
+          const { exit, stderr } = yield* captureCli(qtiImport, ["--json", copy], Option.none());
           const error = Schema.decodeUnknownSync(Schema.fromJsonString(ErrorObject))(stderr);
           const judgment = yield* judge(
             yield* readEntries(PackageLocation.Directory({ path: copy })),

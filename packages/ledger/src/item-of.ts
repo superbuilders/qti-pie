@@ -6,12 +6,14 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * An item session's item within its sitting, its own package and its document.
  */
 export interface ItemOf {
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
 }
 
@@ -20,16 +22,17 @@ export interface ItemOf {
  *
  * @param a - A row of an item.
  * @param b - Another.
- * @returns Whether their packages and documents are equal.
+ * @returns Whether their packages and documents are equal, the packages by their names' hex
+ *   (`nameHexOf`): a name is a digest's bytes, which `===` compares by identity.
  */
 export const sameItem = (a: ItemOf, b: ItemOf): boolean =>
-  a.package === b.package && a.path === b.path;
+  nameHexOf(a.package) === nameHexOf(b.package) && a.path === b.path;
 
 /**
- * An item's key in a map or set of a sitting's items: its package and document, joined by a NUL,
- * which neither holds.
+ * An item's key in a map or set of a sitting's items: its package's name's hex and its document,
+ * joined by a NUL, which neither holds.
  *
  * @param item - A row of an item.
  * @returns Its key.
  */
-export const itemKeyOf = (item: ItemOf): string => `${item.package}\u0000${item.path}`;
+export const itemKeyOf = (item: ItemOf): string => `${nameHexOf(item.package)}\u0000${item.path}`;

@@ -13,7 +13,6 @@ import { Effect, FileSystem, Option, Path, Schema, Semaphore } from "effect";
 import { readPackage } from "#pantry/import/admit.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import type { ImportWorkload } from "#pantry/import/package.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 
@@ -30,7 +29,9 @@ export const openedRoots: ReadonlySet<string> = new Set([
 /**
  * The database's verdict on one admission package: admitted, refused with the rules and the detail
  * its refusal names, or not judged, the import having failed otherwise (a package it could not
- * read, a call that failed), with the failure's message.
+ * read, a call that failed), with the failure's message, each under the caller's label for the
+ * package (its folder's name): the package's own name is its content's digest, which a refused
+ * package never gets to.
  */
 export const AdmissionVerdict = Schema.Union([
   Schema.TaggedStruct("Admitted", { name: Schema.String }),
@@ -43,20 +44,20 @@ export const AdmissionVerdict = Schema.Union([
 ]);
 
 /**
- * Import one admission package into the database under a name, once, and give the verdict that
- * import met: `Unjudged` where it failed otherwise than by the database's refusal.
+ * Import one admission package into the database, once, and give the verdict that import met:
+ * `Unjudged` where it failed otherwise than by the database's refusal.
  *
  * @param workload The uploader role's workload (`uploaderDb`'s).
  * @param folder The package's folder.
- * @param name The name it is imported under.
+ * @param name The caller's label for the package, which its verdict names.
  * @returns The verdict; it never fails.
  */
 const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
   workload: ImportWorkload,
   folder: string,
-  name: StoredName,
+  name: string,
 ) {
-  return yield* readPackage(PackageLocation.Directory({ path: folder }), name).pipe(
+  return yield* readPackage(PackageLocation.Directory({ path: folder })).pipe(
     Effect.flatMap((pkg) => importPackages(workload, [pkg])),
     Effect.as<typeof AdmissionVerdict.Type>({ _tag: "Admitted", name }),
     Effect.catchTags({
@@ -210,13 +211,13 @@ const reserved = <A, E, R>(reservation: Reservation, effect: Effect.Effect<A, E,
  *
  * @param workload The uploader role's workload (`uploaderDb`'s).
  * @param folder The package's folder.
- * @param name The name it is imported under.
+ * @param name The caller's label for the package, which its verdict names.
  * @returns The verdict; it never fails.
  */
 export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
   workload: ImportWorkload,
   folder: string,
-  name: StoredName,
+  name: string,
 ) {
   const first = yield* reserved(yield* reservationOf(folder), importOnce(workload, folder, name));
 
@@ -233,12 +234,11 @@ export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
  * read succeeded at, are defects of the test.
  *
  * @param location - The package's directory or `.zip` file.
- * @param name - The package's name.
  * @returns The package, with `bytesOf` each file's bytes by its path, none for a path it lacks.
  */
-export const readPackageInMemory = (location: PackageLocation, name: StoredName) =>
+export const readPackageInMemory = (location: PackageLocation) =>
   Effect.zipWith(
-    readPackage(location, name).pipe(
+    readPackage(location).pipe(
       Effect.catchTag("MediaUnstored", (unstored) => Effect.die(unstored)),
       Effect.provide(memoryMediaStore),
     ),

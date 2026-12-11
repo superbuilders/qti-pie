@@ -6,6 +6,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 
 /**
  * A one-document package's digest as admission writes it: the SHA-256 of its sorted (path, entry
@@ -68,10 +69,11 @@ export const lettersOf = (length: number) => {
  * numbering law, only the keys and containments among the facts.
  *
  * @param pkg - The package's name.
+ * @param identifier - The item's identifier, as {@link itemText} wrote it.
  * @param text - The item's text.
  * @returns The rows of one call.
  */
-export const itemFacts = (pkg: string, text: string) => {
+export const itemFacts = (pkg: g.Sha256, identifier: string, text: string) => {
   const place = { package: pkg, path: "i.xml" };
 
   return {
@@ -105,7 +107,7 @@ export const itemFacts = (pkg: string, text: string) => {
         ...place,
         digest: g.Sha256.ofBytes(new TextEncoder().encode(text)),
         extractor: "t1",
-        identifier: pkg,
+        identifier,
         root: "item",
       },
     ],
@@ -175,13 +177,13 @@ export const itemFacts = (pkg: string, text: string) => {
  * @param variable - The name the outcome processing reads through the member, `i.<variable>`.
  * @returns The test's canonical text.
  */
-export const testText = (identifier: string, itemPackage: string, variable: string) =>
+export const testText = (identifier: string, itemPackage: g.Sha256, variable: string) =>
   [
     `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="${identifier}">`,
     `<qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>`,
     `<qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">`,
     `<qti-assessment-section identifier="S" title="S" visible="true">`,
-    `<qti-assessment-item-ref identifier="i" href="qti-package:${itemPackage}/i.xml"/>`,
+    `<qti-assessment-item-ref identifier="i" href="qti-package:${nameHexOf(itemPackage)}/i.xml"/>`,
     `</qti-assessment-section></qti-test-part>`,
     `<qti-outcome-processing><qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="i.${variable}"/></qti-set-outcome-value></qti-outcome-processing>`,
     `</qti-assessment-test>`,
@@ -195,12 +197,19 @@ export const testText = (identifier: string, itemPackage: string, variable: stri
  * {@link itemText} writes it, has no trait.
  *
  * @param pkg - The test's package.
+ * @param identifier - The test's identifier, as {@link testText} wrote it.
  * @param text - The test's text.
  * @param itemPackage - The package of the member's item.
  * @param variable - The name the outcome processing reads through the member.
  * @returns The rows of one call.
  */
-export const testFacts = (pkg: string, text: string, itemPackage: string, variable: string) => {
+export const testFacts = (
+  pkg: g.Sha256,
+  identifier: string,
+  text: string,
+  itemPackage: g.Sha256,
+  variable: string,
+) => {
   const place = { package: pkg, path: "t.xml" };
 
   return {
@@ -227,7 +236,7 @@ export const testFacts = (pkg: string, text: string, itemPackage: string, variab
         ...place,
         digest: g.Sha256.ofBytes(new TextEncoder().encode(text)),
         extractor: "t1",
-        identifier: pkg,
+        identifier,
         root: "test",
       },
     ],
@@ -298,7 +307,7 @@ export const testFacts = (pkg: string, text: string, itemPackage: string, variab
       },
     ],
     TestPartTitle: [],
-    TestRoot: [{ ...place, parts: 1n, root: "test", start: 1n, test: pkg }],
+    TestRoot: [{ ...place, parts: 1n, root: "test", start: 1n, test: identifier }],
     TypedDeclarationName: [
       {
         ...place,

@@ -15,6 +15,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, FileSystem, Layer, Path, PlatformError } from "effect";
 import { readPackage } from "#pantry/import/admit.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
 import { admitPackage } from "#pantry/import/program.ts";
 import { mediaStoreBreaches } from "#pantry/package/media-laws.ts";
 import {
@@ -24,7 +25,6 @@ import {
   memoryMediaStore,
 } from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
@@ -183,12 +183,10 @@ describe("a media store", () => {
                 Effect.scoped(
                   Effect.gen(function* importDigests() {
                     const dir = yield* scopedPackage(packageOf(files));
-                    const rows = yield* admitPackage(
-                      yield* readPackage(
-                        PackageLocation.Directory({ path: dir }),
-                        nameOf(dir),
-                      ).pipe(Effect.provide(memoryMediaStore)),
+                    const pkg = yield* readPackage(PackageLocation.Directory({ path: dir })).pipe(
+                      Effect.provide(memoryMediaStore),
                     );
+                    const rows = yield* admitPackage(pkg, packageNameOf(pkg));
                     const stated = yield* Effect.forEach(files, (file, at) =>
                       Effect.gen(function* stateOf() {
                         const row = [...rows.insert.Media].find(

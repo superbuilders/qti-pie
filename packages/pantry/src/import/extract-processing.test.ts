@@ -7,6 +7,7 @@ import type { Child } from "@qti-pie/crust/tree.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import type { AdmittedDocument } from "#pantry/import/admit.ts";
 import { processingFactsOf } from "#pantry/import/extract-processing.ts";
+import { textDigestOf } from "#pantry/import/extract.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
@@ -17,9 +18,10 @@ import { PackagePath } from "#pantry/qti/limits.ts";
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
- * The package every case is read under.
+ * The package every case is read under: any name serves, the extractor stamping it on every row
+ * as given, so a digest of a fixed text.
  */
-const pkg = "processing";
+const pkg = textDigestOf("processing");
 
 /**
  * The grammar shred reads a document by.

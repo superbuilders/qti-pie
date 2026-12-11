@@ -279,7 +279,7 @@ interface ItemFacts {
  */
 const declarationFactsOf = (
   visited: readonly Visited[],
-  pkg: string,
+  pkg: g.Sha256,
   path: string,
 ): DeclarationFacts => {
   const facts: DeclarationFacts = {
@@ -374,7 +374,7 @@ const playingKinds: ReadonlySet<string> = new Set(["audio", "video"]);
 const itemFactsOf = (
   document: AdmittedDocument,
   visited: readonly Visited[],
-  pkg: string,
+  pkg: g.Sha256,
 ): ItemFacts => {
   const { path } = document;
   const facts: ItemFacts = {
@@ -497,7 +497,7 @@ const referenceKinds: ReadonlyMap<string, RowOf<"DocumentReference">["kind"]> = 
  */
 const referenceFactsOf = (
   document: AdmittedDocument,
-  pkg: string,
+  pkg: g.Sha256,
   stored: ReadonlyMap<string, AdmittedDocument["root"]>,
   media: ReadonlyMap<string, MediaEntry>,
 ): DocumentReferenceFacts => {
@@ -566,7 +566,7 @@ const referenceFactsOf = (
 const digitalMaterialsOf = (
   document: AdmittedDocument,
   visited: readonly Visited[],
-  pkg: string,
+  pkg: g.Sha256,
 ): RowOf<"DigitalMaterial">[] => {
   const hrefs = new Map(
     fileReferencesOf(document).flatMap((reference) =>
@@ -692,6 +692,118 @@ export const appendAll = <K extends WrittenRelation>(
 };
 
 /**
+ * The relations whose rows name an item's package beside their own (`itemPackage`): a test's item
+ * refs, its adaptive pools' items, and its reads of a foreign item's variables.
+ */
+type ItemPackageRelation = "AdaptivePoolItem" | "ForeignPrefixedRead" | "TestMember";
+
+/**
+ * The fields of a row that hold a SHA-256.
+ */
+type DigestFieldsOf<R> = { [F in keyof R]-?: R[F] extends g.Sha256 ? F : never }[keyof R];
+
+/**
+ * Each digest field of a written relation that is a content digest, never a package's name.
+ */
+type ContentDigestField = "digest" | "mediaDigest" | "textDigest" | "idDigest" | "valueDigest";
+
+/**
+ * Every digest field of a written relation that {@link insertNamed} has not classified, as a
+ * package's name (`package`, an `itemPackage` of an {@link ItemPackageRelation}) or a content
+ * digest ({@link ContentDigestField}): none, so a field holding a package's name that a relation
+ * gains fails to compile until renaming states what to do with it ({@link appendRenamed}'s
+ * `relation` is `never` while any is unclassified).
+ */
+type UnclassifiedDigestField = {
+  [K in WrittenRelation]: Exclude<
+    DigestFieldsOf<RowOf<K>>,
+    "package" | ContentDigestField | (K extends ItemPackageRelation ? "itemPackage" : never)
+  >;
+}[WrittenRelation];
+
+/**
+ * Append one relation's rows of `from` to `into`'s, each re-stated under `name`: its `package`,
+ * where it states one. No other field of a relation outside {@link ItemPackageRelation} holds a
+ * package's name ({@link UnclassifiedDigestField}).
+ *
+ * @param into - The insert being built.
+ * @param from - The rows.
+ * @param relation - The relation.
+ * @param name - The new name.
+ */
+const appendRenamed = <K extends Exclude<WrittenRelation, ItemPackageRelation>>(
+  into: InsertBuilt,
+  from: Pick<Insert, K>,
+  relation: [UnclassifiedDigestField] extends [never] ? K : never,
+  name: g.Sha256,
+): void => {
+  const rows = into[relation];
+  for (const row of from[relation]) {
+    rows.push("package" in row ? { ...row, package: name } : row);
+  }
+};
+
+/**
+ * Whether a relation's rows name an item's package beside their own.
+ *
+ * @param relation - The relation.
+ * @returns Whether it is an {@link ItemPackageRelation}.
+ */
+const namesItemPackage = (relation: WrittenRelation): relation is ItemPackageRelation =>
+  relation === "AdaptivePoolItem" ||
+  relation === "ForeignPrefixedRead" ||
+  relation === "TestMember";
+
+/**
+ * A package's rows re-stated under another name, so a level above pantry that names a package by
+ * the digest of more than its entries (Timeback's bundle, which reads the package's external
+ * references from these very rows) names it after extraction. Every row's `package` becomes
+ * `name`. A test's item ref and an adaptive pool's item name their item's package as `itemPackage`:
+ * the package itself for an item ref into it, which becomes `name`, and another package for an
+ * item ref `foreign` lists (by its document's path and its element's position), which stays; a
+ * read of a foreign item's variable names that foreign package alone, so its `itemPackage` stays.
+ * Which ref is foreign is read from extraction's own partition, never from the names' values, so
+ * the rows under `name` are exactly those {@link factsOf} builds under it, whatever names the
+ * package's foreign refs hold.
+ *
+ * @param insert - The rows, as {@link factsOf} built them under some name.
+ * @param foreign - The package's foreign item refs, as {@link factsOf} built them.
+ * @param name - The new name.
+ * @returns The rows under `name`.
+ */
+export const insertNamed = (
+  insert: Insert,
+  foreign: readonly ForeignItemRef[],
+  name: g.Sha256,
+): Insert => {
+  const foreignAt = new Set(foreign.map(({ path, start }) => `${path}\u0000${String(start)}`));
+  const itemPackageOf = (row: {
+    readonly itemPackage: g.Sha256;
+    readonly path: string;
+    readonly start: bigint;
+  }): g.Sha256 => (foreignAt.has(`${row.path}\u0000${String(row.start)}`) ? row.itemPackage : name);
+  const into = emptyInsert();
+  for (const relation of writtenRelations) {
+    if (!namesItemPackage(relation)) {
+      appendRenamed(into, insert, relation, name);
+    }
+  }
+  into.TestMember = insert.TestMember.map((row) => ({
+    ...row,
+    itemPackage: itemPackageOf(row),
+    package: name,
+  }));
+  into.AdaptivePoolItem = insert.AdaptivePoolItem.map((row) => ({
+    ...row,
+    itemPackage: itemPackageOf(row),
+    package: name,
+  }));
+  into.ForeignPrefixedRead = insert.ForeignPrefixedRead.map((row) => ({ ...row, package: name }));
+
+  return into;
+};
+
+/**
  * Append rows to an array, one at a time: a spread would pass each as an argument.
  *
  * @param into - The array.
@@ -791,25 +903,56 @@ const unscoredOf = (facts: DeclarationFacts): boolean =>
  * `#pantry/import/program.ts`).
  */
 export interface ForeignItemRef {
-  readonly itemPackage: string;
+  readonly itemPackage: g.Sha256;
   readonly itemPath: string;
   readonly path: string;
   readonly start: bigint;
 }
 
 /**
- * Extract every row a package is stored as: its name; each stored text, sorted by digest so two
- * writes never deadlock on texts, the manifest's among them unless the package holds exactly one
- * document, whose manifest is derived on export; each document and its facts;
- * each media entry; and the foreign item refs whose traits the caller reads before it writes.
+ * Each entry a package stores, its path and its digest: its documents' canonical texts, its media
+ * files' bytes, and its manifest's text where it stores the manifest, unless it holds exactly one
+ * document, whose manifest is derived on export. What `Package.digest` reads ({@link
+ * packageDigestOf}).
  *
  * @param pkg - The package, as admission kept it.
+ * @returns Its stored entries.
+ */
+const storedEntriesOf = (
+  pkg: QtiPackage,
+): readonly { readonly digest: g.Sha256; readonly path: string }[] => [
+  ...pkg.documents.map(({ path, text }) => ({ digest: textDigestOf(text), path })),
+  ...pkg.media.map(({ digest, path }) => ({ digest, path })),
+  ...(pkg.documents.length === 1
+    ? []
+    : [{ digest: textDigestOf(pkg.manifest.text), path: manifestPath }]),
+];
+
+/**
+ * The name pantry gives a package it imports itself: its `Package.digest`, the SHA-256 of its
+ * stored entries ({@link packageDigestOf}), so two imports of one content are one package and its
+ * second import inserts nothing. A level above pantry that stores more of a package than its
+ * entries names it by the digest of all it stores instead (Timeback's bundle).
+ *
+ * @param pkg - The package, as admission kept it.
+ * @returns Its name.
+ */
+export const packageNameOf = (pkg: QtiPackage): g.Sha256 => packageDigestOf(storedEntriesOf(pkg));
+
+/**
+ * Extract every row a package is stored as under its name: each stored text, sorted by digest so
+ * two writes never deadlock on texts, the manifest's among them unless the package holds exactly
+ * one document, whose manifest is derived on export; each document and its facts; each media
+ * entry; and the foreign item refs whose traits the caller reads before it writes.
+ *
+ * @param pkg - The package, as admission kept it.
+ * @param name - Its name: {@link packageNameOf}, or the digest a level above pantry names it by.
  * @returns The rows, and the foreign item refs.
  */
 export const factsOf = (
   pkg: QtiPackage,
+  name: g.Sha256,
 ): { readonly foreign: readonly ForeignItemRef[]; readonly insert: Insert } => {
-  const name = pkg.name;
   const insert = emptyInsert();
   const foreign: ForeignItemRef[] = [];
 
@@ -892,14 +1035,7 @@ export const factsOf = (
     appendAll(insert, test, testRelations);
   }
 
-  insert.Package.push({
-    digest: packageDigestOf([
-      ...insert.Document.map(({ digest, path }) => ({ digest, path })),
-      ...insert.Media.map(({ mediaDigest, path }) => ({ digest: mediaDigest, path })),
-      ...insert.PackageManifest.map(({ digest }) => ({ digest, path: manifestPath })),
-    ]),
-    package: name,
-  });
+  insert.Package.push({ digest: packageDigestOf(storedEntriesOf(pkg)), package: name });
 
   for (const [, text] of [...texts].toSorted(([left], [right]) =>
     left < right ? -1 : left > right ? 1 : 0,

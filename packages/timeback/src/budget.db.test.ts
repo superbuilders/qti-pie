@@ -29,7 +29,6 @@ import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import {
   createParamsOf,
   loadInputOf,
@@ -77,16 +76,18 @@ const itemShape = { bytes: 4096, kind: "item", media: 2, stimulusRefs: 0 } as co
 const publishTestPerRef = 34;
 
 /**
- * Of {@link publishTestPerRef}, the descents a ref makes of the one parent row every ref of the
- * test shares: each containment's foreign-key check of its target, once an inserted row
- * (docs/grizzle-findings.md, row 71; lane SLA-MEASURE's F3). The bound is none a ref: lower each
- * to 0 when a pin checks a containment once a distinct key.
+ * Of {@link publishTestPerRef}, the descents a ref makes of the one parent row every ref of the test
+ * shares: each containment's foreign-key check of its target, once an inserted row
+ * (docs/grizzle-findings.md, row 71; lane SLA-MEASURE's F3). The bound is none a ref: lower each to
+ * 0 when a pin checks a containment once a distinct key. `package` is 1: a ref's `ReferenceTarget`
+ * row checks its package against `Package` itself, since the package's name is its bundle's digest
+ * (lane PKG-NAMING), where it checked `PackageBundle`, which a version's package also checked, at 2.
  */
 const publishTestParentsPerRef: Readonly<Record<string, number>> = {
   content: 1,
   content_json: 2,
   document: 2,
-  package_bundle: 2,
+  package: 1,
   structure_section: 1,
 };
 
@@ -186,17 +187,14 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     login: readerLogin,
     pool: { instances: 1, kind: "kept" },
   });
-  let nextPackage = 0;
-  const nextName = () => packageNameOf(nextPackage++);
-
   const items: readonly Published[] = yield* Effect.forEach(
     Array.from({ length: moreRefs + moreKeys + fewKeys }, (_, k) => k),
-    (k) => publishedOf(`${run}-item-${String(k)}`, nextName(), itemShape),
+    (k) => publishedOf(`${run}-item-${String(k)}`, itemShape),
   );
   const refItems = items.slice(0, moreRefs);
   const metadataItems = items.slice(moreRefs);
   const tests = yield* Effect.forEach([fewRefs, moreRefs], (refs, k) =>
-    publishedOf(`${run}-test-${String(k)}`, nextName(), {
+    publishedOf(`${run}-test-${String(k)}`, {
       itemRefs: refItems.slice(0, refs).map((item) => item.identifier),
       kind: "test",
     }),

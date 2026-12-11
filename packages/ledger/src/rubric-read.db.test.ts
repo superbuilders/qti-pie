@@ -13,7 +13,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { Effect, FileSystem } from "effect";
 import { rubricKey } from "@qti-pie/processing";
 import { rubricsFromRows } from "#ledger/rubrics.ts";
@@ -21,7 +21,8 @@ import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
- * The package's name, of this run.
+ * The package's label, of this run: its manifest's identifier, so its content, and so its name,
+ * are this run's own.
  */
 const name = `rubric-read-${randomBytes(6).toString("hex")}`;
 
@@ -130,10 +131,7 @@ const packageRead = Effect.scoped(
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="choice" title="Choice" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`,
     );
 
-    return yield* readPackageInMemory(
-      PackageLocation.Directory({ path: dir }),
-      StoredName.make(name),
-    );
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
   }),
 );
 
@@ -143,13 +141,17 @@ describe("an item's rubric read", () => {
       `reads each essay's own version alone and whole, of the ${String(essays + unapplied)} its package carries (the others 100 kB each), and none for an item that applies none`,
       () =>
         Effect.gen(function* readEach() {
-          const outcome = yield* publishedOf(yield* packageRead, carried);
+          const listed = yield* packageRead;
+          const outcome = yield* publishedOf(listed, carried);
           assert.strictEqual(outcome._tag, "accepted", `${name}: published`);
           const { suite } = yield* SuiteLogin;
           const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
           const readOf = (path: string) =>
             Effect.map(
-              db.workload.storedDocumentOf.once({ facts: {}, params: { package: name, path } }),
+              db.workload.storedDocumentOf.once({
+                facts: {},
+                params: { package: packageNameOf(listed), path },
+              }),
               (rows) => Array.from(rows, ({ rubrics }) => rubricsFromRows(Array.from(rubrics))),
             );
           for (const [at, family] of essayFamilies.entries()) {

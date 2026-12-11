@@ -23,7 +23,7 @@ import { elementOfText } from "#pantry/export/text.ts";
 import type { RowElement } from "#pantry/export/text.ts";
 import { visitedOf } from "#pantry/grammar/judge.ts";
 import { admitEntries, canonicalOf, heldEntriesOf } from "#pantry/import/admit.ts";
-import { factsOf } from "#pantry/import/extract.ts";
+import { factsOf, packageNameOf } from "#pantry/import/extract.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import {
@@ -41,15 +41,18 @@ import {
   packageOf,
   test,
 } from "#pantry/test/probe.ts";
-import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 import { digestOf, MediaStore, memoryMediaStore } from "#pantry/package/media.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 
 /**
- * The name every package here is admitted under.
+ * A package's rows under the name its content gives it (`packageNameOf`).
+ *
+ * @param pkg - The package, as admission kept it.
+ * @returns Its rows and foreign item refs.
  */
-const name = StoredName.make("p0000000");
+const namedFactsOf = (pkg: QtiPackage) => factsOf(pkg, packageNameOf(pkg));
 
 /**
  * Admit a package built from its files' texts.
@@ -58,7 +61,7 @@ const name = StoredName.make("p0000000");
  * @returns The admission's exit.
  */
 const admitted = (files: Readonly<Record<string, string>>) =>
-  Effect.exit(admitInMemory(packageOf(files), name));
+  Effect.exit(admitInMemory(packageOf(files)));
 
 /**
  * Each kind of content a rubric block's `qti-content-body` may hold, as the rubric content law
@@ -259,9 +262,8 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           const dir = yield* materializeSpec(specOf("test-adaptive"));
           const pkg = yield* admitInMemory(
             yield* readEntries(PackageLocation.Directory({ path: dir })),
-            name,
           );
-          const { insert } = factsOf(pkg);
+          const { insert } = namedFactsOf(pkg);
           assert.deepStrictEqual(
             insert.AdaptiveSection.map(({ engine: href }) => href),
             ["adaptive/engine.xml"],
@@ -433,7 +435,7 @@ describe("import/admit.ts, media by digest", () => {
           );
         }
 
-        const pkg = yield* admitEntries(entries, name);
+        const pkg = yield* admitEntries(entries);
         assertThat(
           pkg.media.map(({ digest, path }) => `${path} ${digest.toHex()}`),
           multisetOf(
@@ -451,19 +453,16 @@ describe("import/admit.ts, media by digest", () => {
       Effect.gen(function* given() {
         const held = packageOf(base);
         const digest = digestOf(new TextEncoder().encode("bytes no caller gave"));
-        const pkg = yield* admitEntries(
-          [
-            ...held,
-            { digest, kind: "media", path: PackagePath.make("a.png"), root: Option.none() },
-          ],
-          name,
-        );
+        const pkg = yield* admitEntries([
+          ...held,
+          { digest, kind: "media", path: PackagePath.make("a.png"), root: Option.none() },
+        ]);
         assert.deepStrictEqual(
           pkg.media.map((entry) => entry.digest.toHex()),
           [digest.toHex()],
         );
 
-        const exit = yield* Effect.exit(admitEntries(packageOf({ ...base, "a.png": "png" }), name));
+        const exit = yield* Effect.exit(admitEntries(packageOf({ ...base, "a.png": "png" })));
         assert.isTrue(
           Exit.hasDies(exit),
           "a media file held whole is its caller's defect: admission takes media by digest",
@@ -513,7 +512,7 @@ describe("import/admit.ts, a stimulus ref outside its package", () => {
         assert.deepStrictEqual(rulesOf(exit), []);
         if (Exit.isSuccess(exit)) {
           assert.deepStrictEqual(
-            factsOf(exit.value).insert.DocumentReference.map(
+            namedFactsOf(exit.value).insert.DocumentReference.map(
               ({ kind, scope }) => `${kind} ${scope}`,
             ),
             ["stimulusRef external"],
@@ -1242,7 +1241,6 @@ describe("import/admit.ts, the strict subset", () => {
       const exit = yield* Effect.exit(
         admitInMemory(
           packageOf({ ...base, "item.xml": itemWith('max-choices="1"', 'max-choices="many"') }),
-          name,
         ),
       );
       if (Exit.isSuccess(exit)) {

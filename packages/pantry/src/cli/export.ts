@@ -102,23 +102,27 @@ export const exportDefinition = <Name extends string>(commandName: Name) =>
     zip: zipFlag,
   }).pipe(
     Command.withDescription(
-      "Export the package named <name>, the name `qti-import` stored it under, to the directory <dir>, or under --zip to the zip file <dir>, adding .zip when it lacks it (writes files; --dry-run lists them, writes nothing and refuses what the real run would refuse). A <dir> that already has something in it needs --yes, which replaces it, and the old one goes only once the new export is written; a symlink is replaced, never followed",
+      "Export the package named <name>, the 64 hex digits `qti-import` printed for it, to the directory <dir>, or under --zip to the zip file <dir>, adding .zip when it lacks it (writes files; --dry-run lists them, writes nothing and refuses what the real run would refuse). A <dir> that already has something in it needs --yes, which replaces it, and the old one goes only once the new export is written; a symlink is replaced, never followed",
     ),
     Command.withExamples([
       {
-        command: "qti-export ./out simple",
+        command:
+          "qti-export ./out 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         description: "Write an imported package to the folder ./out",
       },
       {
-        command: "qti-export --zip ./out simple",
+        command:
+          "qti-export --zip ./out 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         description: "Write it to the zip file ./out.zip",
       },
       {
-        command: "qti-export --dry-run ./out simple",
+        command:
+          "qti-export --dry-run ./out 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         description: "List the files it would write, and write nothing",
       },
       {
-        command: "qti-export --output json ./out simple",
+        command:
+          "qti-export --output json ./out 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         description: "Print the files written as one line of JSON",
       },
     ]),

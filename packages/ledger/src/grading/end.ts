@@ -88,7 +88,7 @@ export interface EndClosed {
   readonly duration: bigint;
   readonly identifier: string;
   readonly item: CompiledItem;
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;

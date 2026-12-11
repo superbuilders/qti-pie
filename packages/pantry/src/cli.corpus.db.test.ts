@@ -14,7 +14,7 @@ import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { boundBy } from "#pantry/db/deadline.ts";
 import { bounded, caseSla } from "#pantry/test/deadline.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { captureCli, matchesCommitted } from "#pantry/test/cli.ts";
 import { examplesTarball, materializeCorpus } from "#pantry/test/fixtures.ts";
@@ -109,8 +109,8 @@ const texts = (facts: readonly { readonly text: string }[]): readonly string[] =
   facts.map(({ text }) => text);
 
 /**
- * Run one corpus package through the importer: import it under the name its zip's base name gives
- * (`nameOf`), and, where it is accepted, export the stored package and compare the export with its
+ * Run one corpus package through the importer: import it under the name its content gives it, and,
+ * where it is accepted, export the stored package and compare the export with its
  * source.
  *
  * @param tally - The suite's tally, whose slowest import the run may be.
@@ -136,10 +136,7 @@ const importerRun = Effect.fn("cli.corpus.importerRun")(function* importerRun(
   yield* fs.remove(cwd, { force: true, recursive: true });
   yield* fs.makeDirectory(cwd, { recursive: true });
 
-  const [importTime, direct] = yield* importDir(entry.dir, nameOf(entry.dir)).pipe(
-    Effect.result,
-    Effect.timed,
-  );
+  const [importTime, direct] = yield* importDir(entry.dir).pipe(Effect.result, Effect.timed);
 
   if (Duration.toMillis(importTime) > tally.slowestImport.millis) {
     tally.slowestImport = { millis: Duration.toMillis(importTime), name: entry.name };
@@ -181,13 +178,12 @@ type ImporterRun = Effect.Success<ReturnType<typeof importerRun>>;
  *
  * The two runs are separate imports of one package, so they agree on the rule and on the laws the
  * database named, and the CLI's error object carries both, read from the refusal's fields. A
- * package is keyed by the name it is imported under, here its zip's base name (`nameOf`), and an
- * import mints nothing, so the CLI's import, the second, finds the importer's package stored and
- * answers unchanged under the same name.
+ * package is keyed by its content's digest, and an import mints nothing, so the CLI's import, the
+ * second, finds the importer's package stored and answers unchanged under the same name.
  *
  * Three pairs of accepted corpus zips share a manifest identifier (CONTRACT section 5), which IMS
- * Content Packaging makes unique within one manifest alone, so each is stored under its own name
- * and no case meets the package of another.
+ * Content Packaging makes unique within one manifest alone; the identifier is no part of a name,
+ * so each is stored under its own content's.
  *
  * @param tally - The suite's tally, which the judgment adds the package's verdict to.
  * @param importerRuns - Each corpus package's importer run, by its tarball member, as its importer
@@ -217,7 +213,7 @@ const judge = Effect.fn("cli.corpus.judge")(function* judge(
 
   const [roundtripTime, cli] = yield* captureCli(
     qtiRoundtrip,
-    ["--quiet", "--json", "--yes", path.resolve(entry.dir), nameOf(entry.dir)],
+    ["--quiet", "--json", "--yes", path.resolve(entry.dir)],
     Option.none(),
   ).pipe(Effect.timed);
   const code = exitCodeOf(cli.exit);
@@ -246,8 +242,8 @@ const judge = Effect.fn("cli.corpus.judge")(function* judge(
 
     assert.strictEqual(
       identifier,
-      direct._tag === "Success" ? direct.success.package : "",
-      `${entry.name}: the CLI names the package by the importer's manifest identifier`,
+      direct._tag === "Success" ? nameHexOf(direct.success.package) : "",
+      `${entry.name}: the CLI names the package by the importer's name for it, its content's digest`,
     );
     assert.deepStrictEqual(
       entries.map(({ outcome, path: at }) => ({ kind: outcome.kind, path: at })),

@@ -61,7 +61,7 @@ import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { asiRootOf, writeAdmissionPackage } from "#pantry/package/admission.ts";
 import { admitPackage, openedRoots } from "#pantry/test/admission.ts";
-import { parsePackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { parsePackagePath } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 
 /**
@@ -305,13 +305,14 @@ const packageFolder = (path: Path.Path, directory: string, digest: string) =>
 
 /**
  * One package the run imports, one line of `packages.jsonl`: a candidate written as a one-document
- * package, its name, its folder, its one document's digest and path in the package, where a suite
+ * package, its label (a refusal's verdict names it by it; its name is its content's digest), its
+ * folder, its one document's digest and path in the package, where a suite
  * or a tree opened that document, and where its digest goes when the database admits it.
  */
 const Packaged = Schema.Struct({
   digest: Schema.String,
   folder: Schema.String,
-  name: StoredName,
+  name: Schema.String,
   opened: Schema.Array(Schema.String),
   path: Schema.String,
   scopes: Schema.Array(Scope),
@@ -404,7 +405,7 @@ const packagesCommand = Command.make(
       return Packaged.make({
         digest,
         folder: packageFolder(path, directory, digest),
-        name: StoredName.make(`a-${digest}`),
+        name: `a-${digest}`,
         opened: Arr.dedupe(all.flatMap(({ opened }) => opened).toSorted(compareText)),
         path: at,
         scopes: Arr.dedupe(all.map(({ scope }) => scope).toSorted(compareText)),

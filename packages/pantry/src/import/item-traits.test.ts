@@ -13,9 +13,9 @@ import { assert, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { canonicalOf } from "#pantry/import/admit.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
-import { factsOf } from "#pantry/import/extract.ts";
+import { factsOf, packageNameOf } from "#pantry/import/extract.ts";
 import { admitPackage, batchTraitsOf } from "#pantry/import/program.ts";
-import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { nameHexOf, PackagePath } from "#pantry/qti/limits.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
 import { base } from "#pantry/test/probe.ts";
 
@@ -41,7 +41,6 @@ const itemPackageOf = (text: string) =>
       documents: [{ ...document, identifier: "item", root: "item" }],
       manifest,
       media: [],
-      name: StoredName.make("t0000001"),
       usageDataRoots: new Map(),
     };
 
@@ -57,13 +56,14 @@ const itemPackageOf = (text: string) =>
 const traitsOf = (text: string) =>
   Effect.gen(function* traits() {
     const pkg = yield* itemPackageOf(text);
-    const [mode] = factsOf(pkg).insert.ItemMode;
-    const program = yield* admitPackage(pkg);
+    const name = packageNameOf(pkg);
+    const [mode] = factsOf(pkg, name).insert.ItemMode;
+    const program = yield* admitPackage(pkg, name);
 
     return {
       autoplay: mode?.hasAutoplay,
       partialCredit: mode?.hasPartialCredit,
-      traits: (batchTraitsOf([program]).get(pkg.name) ?? [])
+      traits: (batchTraitsOf([program]).get(nameHexOf(name)) ?? [])
         .map(({ trait }) => trait)
         .filter((trait) => trait === "autoplay" || trait === "partialCredit"),
     };

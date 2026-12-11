@@ -6,7 +6,6 @@ import type { Breach, Judgment, LawName } from "#pantry/test/oracle.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
 import { admitHeldEntries } from "#pantry/import/admit.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 
@@ -184,11 +183,10 @@ export const contextPci = (identifier: string, markup: string): string =>
  * it, whose store's refusal of a put is a defect of the test.
  *
  * @param held - The package's entries, with their bytes.
- * @param name - The package's name.
  * @returns The package.
  */
-export const admitInMemory = (held: readonly HeldFile[], name: StoredName) =>
-  admitHeldEntries(held, name).pipe(
+export const admitInMemory = (held: readonly HeldFile[]) =>
+  admitHeldEntries(held).pipe(
     Effect.catchTag("MediaUnstored", (unstored) => Effect.die(unstored)),
     Effect.provide(memoryMediaStore),
   );

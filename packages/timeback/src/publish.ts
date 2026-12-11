@@ -22,8 +22,8 @@ import * as g from "@bjornpagen/grizzle";
 import { regex } from "arkregex";
 import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
 import type { Insert } from "@qti-pie/pantry/import/extract.ts";
-import { extractorVersion } from "@qti-pie/pantry/import/extract.ts";
-import { admitPackage } from "@qti-pie/pantry/import/program.ts";
+import { extractorVersion, packageNameOf } from "@qti-pie/pantry/import/extract.ts";
+import { admitPackage, programNamed } from "@qti-pie/pantry/import/program.ts";
 import {
   itemRelations,
   packageRelations,
@@ -31,7 +31,7 @@ import {
   testRelations,
 } from "@qti-pie/pantry/qti/logins.ts";
 import type { PackageFile } from "@qti-pie/pantry/package/read.ts";
-import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackagePath } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option, Schema, Struct } from "effect";
 import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
@@ -112,7 +112,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
 
 /**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
- * refusal), kind and name, the new package's name, the version's column title, and the caller's
+ * refusal), kind and name, the version's column title, and the caller's
  * content JSON and body texts. Not the version's number nor its change's seq: a live write's
  * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
  * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does).
@@ -123,7 +123,6 @@ export interface PublishInput {
   readonly identifier: string;
   readonly kind: "item" | "stimulus" | "test";
   readonly name: string;
-  readonly package: string;
   readonly title: Uint8Array<ArrayBuffer>;
 }
 
@@ -581,11 +580,15 @@ const structureOf = (
  * Every fact a publish of a new one-document package states of its version, from the bytes a writer
  * sent and munge's value of them: pantry's admission of the converted text (`qti`), the version's
  * Timeback facts (`timeback`), and the media bytes the caller puts in the bucket before the write
- * (`puts`). Shared by the bulk loader and the live writer (QTI-service's P1).
+ * (`puts`). Shared by the bulk loader and the live writer (QTI-service's P1). The package is named
+ * by its bundle's digest ({@link bundleDigestOf}): the text is admitted under pantry's name for it,
+ * its bundle read off those rows (its document, its external references, its structure, none of
+ * which reads the name), and the rows re-stated under the digest (`programNamed`), so two writers
+ * of one bundle state one package's facts.
  *
  * @param sent - The bytes the writer sent (TimeBack's stored `raw_xml` for a loaded version).
  * @param munged - What munge made of them.
- * @param input - The version, its key, its package and its texts beside the source.
+ * @param input - The version, its key and its texts beside the source.
  * @returns The facts, or {@link PublishRefused}, or pantry's refusal of the converted text.
  */
 export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* publishFactsOf(
@@ -649,13 +652,14 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       root: Option.none(),
     })),
   ];
-  const program = yield* admitPackage(yield* admitEntries(entries, StoredName.make(input.package)));
-  const qti: Insert = program.insert;
-  const document = qti.Document[0];
+  const kept = yield* admitEntries(entries);
+  const program = yield* admitPackage(kept, packageNameOf(kept));
+  const unnamed: Insert = program.insert;
+  const document = unnamed.Document[0];
   if (document === undefined) {
     return yield* Effect.die(new Error(`${input.identifier}: admission stored no document`));
   }
-  const externals = qti.DocumentReference.filter((row) => row.scope === "external").toSorted(
+  const externals = unnamed.DocumentReference.filter((row) => row.scope === "external").toSorted(
     (left, right) => (left.start < right.start ? -1 : left.start > right.start ? 1 : 0),
   );
   const targets = externals.flatMap((row, k) => {
@@ -668,7 +672,6 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
             identifier: target.identifier,
             kind: target.kind,
             name: row.name,
-            package: input.package,
             path,
             refKind: row.kind,
             scope: "external" as const,
@@ -682,7 +685,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   const structure = yield* Option.match(
     structureOf(
       munged,
-      qti,
+      unnamed,
       targets.map((target, k) => ({ ...target, reference: munged.references[k] })),
     ),
     { onNone: () => refused("structure"), onSome: Effect.succeed },
@@ -693,7 +696,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   const bundle = bundleDigestOf({
     digest: document.digest,
     extractor,
-    media: qti.Media.map((row) => ({ mediaDigest: row.mediaDigest, path: row.path })),
+    media: unnamed.Media.map((row) => ({ mediaDigest: row.mediaDigest, path: row.path })),
     structure,
     targets: targets.map(({ identifier, kind, name, start }) => ({
       identifier,
@@ -702,7 +705,8 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       start,
     })),
   });
-  const at = { package: input.package, path } as const;
+  const qti: Insert = programNamed(program, bundle).insert;
+  const at = { package: bundle, path } as const;
   const files = [
     ...new Map(
       munged.media.flatMap((file) => {
@@ -799,8 +803,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         }),
       ),
       MediaFile: files,
-      PackageBundle: [{ bundle, package: input.package }],
-      ReferenceTarget: targets,
+      ReferenceTarget: targets.map((target) => ({ ...target, package: bundle })),
       SourceBytes: [
         {
           bytes: source.bytes,
@@ -843,7 +846,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         digest: document.digest,
         extractor,
         name: input.name,
-        package: input.package,
+        package: bundle,
         path,
         rootTitle: munged.rootTitle,
         source: sourceDigest,

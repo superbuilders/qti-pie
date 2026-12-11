@@ -24,15 +24,21 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Array as Arr, Duration, Effect, Option, Order, Schema } from "effect";
+import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
 import type { QtiPackage } from "#pantry/import/admit.ts";
-import { appendAll, emptyInsert, textDigestOf, writtenRelations } from "#pantry/import/extract.ts";
+import {
+  appendAll,
+  emptyInsert,
+  packageNameOf,
+  textDigestOf,
+  writtenRelations,
+} from "#pantry/import/extract.ts";
 import type { Insert, WrittenRelation } from "#pantry/import/extract.ts";
 import { admitPackage, batchTraitsOf, foreignTraitsOf } from "#pantry/import/program.ts";
 import type { PackageProgram } from "#pantry/import/program.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import type {
   insertItemWrite,
   insertPackageWrite,
@@ -69,28 +75,12 @@ export class PackagesRefused extends Schema.TaggedError<PackagesRefused>()("Pack
 }
 
 /**
- * A batch that names one package twice: the batch is refused before anything is read or written,
- * naming each repeated name. Name each package once.
- */
-export class RepeatedPackageNames extends Schema.TaggedError<RepeatedPackageNames>()(
-  "RepeatedPackageNames",
-  { packages: Schema.NonEmptyArray(Schema.String) },
-) {
-  /**
-   * The repeated names, in one sentence.
-   */
-  override get message(): string {
-    return `The batch names ${this.packages.join(", ")} more than once. Name each package once in a batch.`;
-  }
-}
-
-/**
  * What an import did with one package, under its name: stored it under a name the database did
  * not hold (`accepted`), or found the database holding it already (`unchanged`).
  */
 export interface Imported {
   readonly outcome: "accepted" | "unchanged";
-  readonly package: QtiPackage["name"];
+  readonly package: g.Sha256;
 }
 
 /**
@@ -113,12 +103,13 @@ export interface ImportWorkload {
  * item traits. The one seam every published write is driven through: a caller whose write unions
  * the batch's Qti rows with rows of its own level (Timeback's `load*Published`) builds them from
  * the packages it is handed, its own documents `P`, a split half handed only its own; and a test of
- * the batch's split drives it with calls of its own.
+ * the batch's split drives it with calls of its own. The write names the packages it founded, which
+ * the import keys by their names' hex ({@link nameHexOf}) itself.
  */
-export interface ImportCalls<P extends Named = QtiPackage, R = gRuntime.CallDeadline> {
-  readonly itemTraits: (itemPackages: readonly StoredName[]) => Effect.Effect<
+export interface ImportCalls<P = QtiPackage, R = gRuntime.CallDeadline> {
+  readonly itemTraits: (itemPackages: readonly g.Sha256[]) => Effect.Effect<
     readonly {
-      readonly package: string;
+      readonly package: g.Sha256;
       readonly path: string;
       readonly trait: Insert["ItemRefTrait"][number]["trait"];
     }[],
@@ -131,7 +122,7 @@ export interface ImportCalls<P extends Named = QtiPackage, R = gRuntime.CallDead
   readonly write: (
     insert: Insert,
     packages: Arr.NonEmptyReadonlyArray<P>,
-  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R>;
+  ) => Effect.Effect<Iterable<g.Sha256>, gRuntime.CallError, R>;
 }
 
 /**
@@ -145,11 +136,11 @@ export interface ImportCalls<P extends Named = QtiPackage, R = gRuntime.CallDead
 const writeRowsOf = (
   workload: ImportWorkload,
   insert: Insert,
-): Effect.Effect<ReadonlySet<string>, gRuntime.CallError, gRuntime.CallDeadline> => {
+): Effect.Effect<readonly g.Sha256[], gRuntime.CallError, gRuntime.CallDeadline> => {
   const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
   const founded = (outcome: {
-    readonly reads: { readonly founded: Iterable<{ readonly package: string }> };
-  }): ReadonlySet<string> => new Set(Array.from(outcome.reads.founded, (row) => row.package));
+    readonly reads: { readonly founded: Iterable<{ readonly package: g.Sha256 }> };
+  }): readonly g.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
   const holds = (relations: ReadonlySet<string>) =>
     filled.every((relation) => relations.has(relation));
 
@@ -219,16 +210,17 @@ export const importCallsOf = (workload: ImportWorkload): ImportCalls => ({
 type RefusalWitness = Extract<gRuntime.CallError, { readonly _tag: "refused" }>["witness"];
 
 /**
- * The package of the row a refusal's witness keys, where it keys one by its `package`.
+ * The package of the row a refusal's witness keys, where it keys one by its `package`, as its
+ * name's hex ({@link nameHexOf}).
  *
  * @param witness - The refusal's witness.
- * @returns The package's name, or none.
+ * @returns The package's name's hex, or none.
  */
 const keyedPackageOf = (witness: RefusalWitness): string | undefined => {
   const keyed =
     witness.kind === "key" || witness.kind === "drawn" ? witness.values["package"] : undefined;
 
-  return typeof keyed === "string" ? keyed : undefined;
+  return keyed instanceof Uint8Array ? keyed.toHex() : undefined;
 };
 
 /**
@@ -236,7 +228,7 @@ const keyedPackageOf = (witness: RefusalWitness): string | undefined => {
  * `names`' packages, the one its witness keys where it keys one of them; fail with any other call
  * error as it is.
  *
- * @param names - The packages the call writes, or whose read it is.
+ * @param names - The packages the call writes, or whose read it is, by their names' hex.
  * @returns A handler of the call's error.
  */
 const refusedAs =
@@ -381,10 +373,13 @@ const writeRelations = {
 } as const;
 
 /**
- * A program with its texts by digest, each text hashed once for the batch's every use.
+ * A program with its texts by digest, each text hashed once for the batch's every use, and every
+ * caller's document of the batch admitted to it: one content is one package, written once, while
+ * each document that holds it is handed to the write, whose own rows (a Timeback key's version)
+ * are each document's.
  */
-interface Written<P extends Named = QtiPackage> extends PackageProgram {
-  readonly source: P;
+interface Written<P = QtiPackage> extends PackageProgram {
+  readonly sources: Arr.NonEmptyReadonlyArray<P>;
   readonly texts: ReadonlyMap<string, Insert["Content"][number]>;
 }
 
@@ -406,7 +401,7 @@ const factRelations = writtenRelations.filter(
  * @param stored - The digests, as hex, of the batch's texts the database stores.
  * @returns The batch's rows.
  */
-const batchInsertOf = <P extends Named>(
+const batchInsertOf = <P>(
   programs: Arr.NonEmptyReadonlyArray<Written<P>>,
   stored: ReadonlySet<string>,
 ): Insert => {
@@ -437,7 +432,7 @@ const batchInsertOf = <P extends Named>(
  * @param programs - The batch's programs.
  * @returns The stored digests.
  */
-const storedDigestsOf = <P extends Named, R>(
+const storedDigestsOf = <P, R>(
   calls: ImportCalls<P, R>,
   programs: readonly Written<P>[],
 ): Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R> => {
@@ -475,7 +470,7 @@ interface WriteOutcome {
  * @param stored - The digests, as hex, of the texts the database holds before the batch.
  * @returns The packages the writes founded.
  */
-const writeSplit = <P extends Named, R>(
+const writeSplit = <P, R>(
   calls: ImportCalls<P, R>,
   programs: Arr.NonEmptyReadonlyArray<Written<P>>,
   stored: ReadonlySet<string>,
@@ -483,19 +478,21 @@ const writeSplit = <P extends Named, R>(
   calls
     .write(
       batchInsertOf(programs, stored),
-      Arr.map(programs, ({ source }) => source),
+      Arr.flatMap(programs, ({ sources }) => sources),
     )
     .pipe(
-      Effect.map((founded): WriteOutcome => ({ founded })),
+      Effect.map((founded): WriteOutcome => ({
+        founded: new Set(Array.from(founded, (name) => nameHexOf(name))),
+      })),
       Effect.catch(
         (error): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError, R> => {
           if (error._tag !== "input" || error.reason._tag !== "tooLarge" || programs.length === 1) {
-            return refusedAs(Arr.map(programs, ({ package: name }) => name))(error);
+            return refusedAs(Arr.map(programs, ({ package: name }) => nameHexOf(name)))(error);
           }
 
           const [left, right] = Arr.splitAtNonEmpty(programs, Math.ceil(programs.length / 2));
           if (!Arr.isReadonlyArrayNonEmpty(right)) {
-            return refusedAs(Arr.map(programs, ({ package: name }) => name))(error);
+            return refusedAs(Arr.map(programs, ({ package: name }) => nameHexOf(name)))(error);
           }
 
           return Effect.flatMap(writeSplit(calls, left, stored), (first) =>
@@ -515,12 +512,6 @@ const writeSplit = <P extends Named, R>(
     );
 
 /**
- * A package name a `qti-package:` item ref names, as the store keys it: one admission read as a
- * `StoredName` (`packageItemRefOf` of `#pantry/import/href.ts`), none for any other text.
- */
-const storedNameOf = Schema.decodeUnknownOption(StoredName);
-
-/**
  * Order a batch for its writes: every package before a test of the batch that names one of its
  * items (`qti-package:`), then by name, so two batches that share packages write them, and lock
  * their keys, in one order.
@@ -528,36 +519,36 @@ const storedNameOf = Schema.decodeUnknownOption(StoredName);
  * @param programs - The batch's programs.
  * @returns Them, ordered.
  */
-const orderedOf = <P extends Named>(
+const orderedOf = <P>(
   programs: Arr.NonEmptyReadonlyArray<Written<P>>,
 ): Arr.NonEmptyReadonlyArray<Written<P>> => {
   const named = new Set(
-    programs.flatMap(({ foreign }) => foreign.map(({ itemPackage }) => itemPackage)),
+    programs.flatMap(({ foreign }) => foreign.map(({ itemPackage }) => nameHexOf(itemPackage))),
   );
   const rank = (program: Written<P>): number =>
-    program.insert.TestRoot.length > 0 && !named.has(program.package) ? 1 : 0;
+    program.insert.TestRoot.length > 0 && !named.has(nameHexOf(program.package)) ? 1 : 0;
 
   return Arr.sort(
     programs,
     Order.combine(
       Order.mapInput(Order.Number, rank),
-      Order.mapInput(Order.String, (program: Written<P>): string => program.package),
+      Order.mapInput(Order.String, (program: Written<P>): string => nameHexOf(program.package)),
     ),
   );
 };
 
 /**
- * Import packages admission kept, each under its name, through a `Db`'s workload, `db.workload` of
- * any uploader login. A package
- * imported alone is a batch of one.
+ * Import packages admission kept, each named by its content, through a `Db`'s workload,
+ * `db.workload` of any uploader login. A package imported alone is a batch of one.
  *
  * Builds every package's rows, reads the traits of each item of a package outside the batch that an
  * item ref names, all of them in one read across the batch (`itemTraitsOf`), states the traits of
  * the batch's own items for the batch's tests (`batchTraitsOf`), reads once which of its texts the
  * database stores, then writes the batch in one call ({@link writeSplit}), every package before a
- * test that names it and then by name. Each package is judged by the same laws as alone: a package
- * under a name no package holds is `accepted`; the same package again under its name is
- * `unchanged`; another package under a stored name is refused on the keys the two share. The call
+ * test that names it and then by name. Each package is named by its content ({@link
+ * packageNameOf}) and judged by the same laws as alone: a package no stored package has the content
+ * of is `accepted`; the same content again is the same name, `unchanged`, and inserts nothing; a
+ * batch holding one content twice writes it once and reports it twice. The call
  * is one transaction, so a refusal refuses it whole, `PackagesRefused` naming the package where the
  * database names it, unless the transport refused it as too large and it was written in halves,
  * each its own transaction ({@link writeSplit}).
@@ -567,19 +558,16 @@ const orderedOf = <P extends Named>(
  * refreshing the planner's statistics: `bulkLoad` (`#pantry/import/bulk.ts`) drives it.
  *
  * @param calls - The import's calls, an uploader workload's ({@link importCallsOf}).
- * @param packages - The packages, at least one, no two of one name (`RepeatedPackageNames`).
+ * @param packages - The packages, at least one.
  * @returns What the import did with each package, in the batch's order. Fails with
- *   `PackagesRefused` naming the package and the rules the database refused it under; with
- *   `RepeatedPackageNames` before anything is read; and with grizzle's own error otherwise.
+ *   `PackagesRefused` naming the package and the rules the database refused it under; and with
+ *   grizzle's own error otherwise.
  */
 export const importPackagesThrough = <P extends QtiPackage, R>(
   calls: ImportCalls<P, R>,
   packages: Arr.NonEmptyReadonlyArray<P>,
-): Effect.Effect<
-  Arr.NonEmptyReadonlyArray<Imported>,
-  PackagesRefused | RepeatedPackageNames | UnrefusedCallError,
-  R
-> => Effect.withSpan(importBatch(calls, packages), "import.importPackages");
+): Effect.Effect<Arr.NonEmptyReadonlyArray<Imported>, PackagesRefused | UnrefusedCallError, R> =>
+  Effect.withSpan(importBatch(calls, packages), "import.importPackages");
 
 /**
  * The body of {@link importPackagesThrough}.
@@ -593,12 +581,14 @@ const importBatch = <P extends QtiPackage, R>(
   packages: Arr.NonEmptyReadonlyArray<P>,
 ) =>
   Effect.flatMap(
-    Effect.forEach(packages, (pkg) =>
-      admitPackage(pkg).pipe(
+    Effect.forEach(packages, (pkg) => {
+      const name = packageNameOf(pkg);
+
+      return admitPackage(pkg, name).pipe(
         Effect.map((program): Admitted<P> => ({ program, source: pkg })),
-        Effect.mapError((refusal) => new PackagesRefused({ packages: [pkg.name], refusal })),
-      ),
-    ),
+        Effect.mapError((refusal) => new PackagesRefused({ packages: [nameHexOf(name)], refusal })),
+      );
+    }),
     (admitted) => importAdmittedThrough(calls, admitted),
   );
 
@@ -607,16 +597,9 @@ const importBatch = <P extends QtiPackage, R>(
  * `#pantry/import/program.ts`, in this thread or an admission worker's) and the caller's document
  * it is of, which the write is handed.
  */
-export interface Admitted<P extends Named> {
+export interface Admitted<P> {
   readonly program: PackageProgram;
   readonly source: P;
-}
-
-/**
- * A document a write is handed: whatever the caller loads, under the name it gives it.
- */
-export interface Named {
-  readonly name: StoredName;
 }
 
 /**
@@ -624,44 +607,63 @@ export interface Named {
  * admission, for a caller that built the programs itself, as `bulkLoad`'s admission workers do.
  *
  * @param calls - The write's calls.
- * @param admitted - The batch's programs, each with the caller's document, no two of one name.
+ * @param admitted - The batch's programs, each with the caller's document. Two of one name are one
+ *   package, written once.
  * @returns What the import did with each package, in the batch's order.
  */
-export const importAdmittedThrough = <P extends Named, R>(
+export const importAdmittedThrough = <P, R>(
   calls: ImportCalls<P, R>,
   admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>,
 ) =>
   Effect.gen(function* importPackages() {
-    const packages = Arr.map(admitted, ({ source }) => source);
-    const repeated = Arr.dedupe(
-      packages.flatMap(({ name }, at) =>
-        packages.findIndex((other) => other.name === name) === at ? [] : [name],
-      ),
-    );
-    if (Arr.isReadonlyArrayNonEmpty(repeated)) {
-      return yield* new RepeatedPackageNames({ packages: repeated });
+    const byName = new Map<string, { readonly program: PackageProgram; readonly sources: P[] }>();
+    for (const { program, source } of admitted) {
+      const hex = nameHexOf(program.package);
+      const held = byName.get(hex);
+      if (held === undefined) {
+        byName.set(hex, { program, sources: [source] });
+      } else {
+        held.sources.push(source);
+      }
     }
+    const [oneName, ...moreNames] = [...byName.values()];
+    if (oneName === undefined) {
+      return yield* Effect.die(new Error("a batch of at least one package named none"));
+    }
+    const once: Arr.NonEmptyReadonlyArray<typeof oneName> = [oneName, ...moreNames];
+    const programs = Arr.map(once, ({ program }) => program);
+    const writtenAll = once.flatMap(({ program, sources }): Written<P>[] => {
+      const [first, ...rest] = sources;
 
-    const programs = Arr.map(admitted, ({ program }) => program);
-    const written = Arr.map(admitted, ({ program, source }): Written<P> => ({
-      ...program,
-      source,
-      texts: new Map(
-        program.insert.Content.map((row) => [textDigestOf(row.text).toHex(), row] as const),
-      ),
-    }));
+      return first === undefined
+        ? []
+        : [
+            {
+              ...program,
+              sources: [first, ...rest],
+              texts: new Map(
+                program.insert.Content.map((row) => [textDigestOf(row.text).toHex(), row] as const),
+              ),
+            },
+          ];
+    });
+    const [oneWritten, ...moreWritten] = writtenAll;
+    if (oneWritten === undefined) {
+      return yield* Effect.die(new Error("a batch of at least one package wrote none"));
+    }
+    const written: Arr.NonEmptyReadonlyArray<Written<P>> = [oneWritten, ...moreWritten];
     const batched = batchTraitsOf(programs);
     const outside = Map.groupBy(
       programs.flatMap((program) =>
         program.foreign
-          .filter(({ itemPackage }) => !batched.has(itemPackage))
-          .map(({ itemPackage }) => ({ itemPackage, referrer: program.package })),
+          .filter(({ itemPackage }) => !batched.has(nameHexOf(itemPackage)))
+          .map(({ itemPackage }) => ({ itemPackage, referrer: nameHexOf(program.package) })),
       ),
-      ({ itemPackage }) => itemPackage,
+      ({ itemPackage }) => nameHexOf(itemPackage),
     );
-    const names = Arr.map(programs, ({ package: name }) => name);
-    const outsideNames = [...outside].flatMap(([itemPackage]) =>
-      Option.toArray(storedNameOf(itemPackage)),
+    const names = Arr.map(programs, ({ package: name }) => nameHexOf(name));
+    const outsideNames = [...outside.values()].flatMap(([first]) =>
+      first === undefined ? [] : [first.itemPackage],
     );
     const naming = Arr.dedupe(
       [...outside].flatMap(([, referrers]) => referrers.map(({ referrer }) => referrer)),
@@ -672,17 +674,19 @@ export const importAdmittedThrough = <P extends Named, R>(
         : yield* calls
             .itemTraits(outsideNames)
             .pipe(Effect.catch(refusedAs(Arr.isReadonlyArrayNonEmpty(naming) ? naming : names))),
-      ({ package: itemPackage }) => itemPackage,
+      ({ package: itemPackage }) => nameHexOf(itemPackage),
     );
     const traits = yield* Effect.forEach(written, (program) =>
       foreignTraitsOf(program.package, program.foreign, (itemPackages) =>
         Effect.succeed(
           itemPackages.flatMap((itemPackage) =>
-            (batched.get(itemPackage) ?? read.get(itemPackage) ?? []).map(({ path, trait }) => ({
-              package: itemPackage,
-              path,
-              trait,
-            })),
+            (batched.get(nameHexOf(itemPackage)) ?? read.get(nameHexOf(itemPackage)) ?? []).map(
+              ({ path, trait }) => ({
+                package: itemPackage,
+                path,
+                trait,
+              }),
+            ),
           ),
         ),
       ),
@@ -703,16 +707,16 @@ export const importAdmittedThrough = <P extends Named, R>(
       applyMillis: Duration.toMillis(elapsed),
       founded: outcome.founded.size,
       media: programs.reduce((sum, program) => sum + program.media.length, 0),
-      packages: packages.length,
+      packages: admitted.length,
     });
     yield* Effect.logDebug("import applied", {
       applyMillis: Duration.toMillis(elapsed),
       founded: [...outcome.founded],
     });
 
-    return Arr.map(packages, (pkg): Imported => ({
-      outcome: outcome.founded.has(pkg.name) ? "accepted" : "unchanged",
-      package: pkg.name,
+    return Arr.map(admitted, ({ program }): Imported => ({
+      outcome: outcome.founded.has(nameHexOf(program.package)) ? "accepted" : "unchanged",
+      package: program.package,
     }));
   });
 
@@ -721,7 +725,7 @@ export const importAdmittedThrough = <P extends Named, R>(
  * ({@link importPackagesThrough} over {@link importCallsOf}).
  *
  * @param workload - The uploader workload.
- * @param packages - The packages, at least one, no two of one name.
+ * @param packages - The packages, at least one.
  * @returns What the import did with each package, as {@link importPackagesThrough}.
  */
 export const importPackages = (

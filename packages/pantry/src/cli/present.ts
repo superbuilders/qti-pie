@@ -127,7 +127,6 @@ const factsOf = (classified: Classified): Facts => {
 
   return Match.valueTags(classified, {
     Call: none,
-    ImportDefect: ({ tag }): Facts => ({ failure: tag }),
     Media: none,
     Own: none,
     Refused: ({ origin, rules }): Facts => ({ refusal: { origin, rules } }),
@@ -250,18 +249,14 @@ export const presenterFor = (shown: Presentation): CliOutput.Presenter => ({
  * @returns The line or lines to print, without a final line feed.
  */
 const renderDefect = (shown: Presentation, defect: unknown): string => {
-  const classified = classifyFailure(defect);
-  const rendered =
-    classified._tag === "ImportDefect"
-      ? render(shown, classified, messageOf(defect), [])
-      : render(
-          shown,
-          { _tag: "Unnamed" },
-          shown.mode === "text"
-            ? "an unexpected failure ended the run."
-            : `an unexpected failure ended the run: ${messageOf(defect)}`,
-          [],
-        );
+  const rendered = render(
+    shown,
+    { _tag: "Unnamed" },
+    shown.mode === "text"
+      ? "an unexpected failure ended the run."
+      : `an unexpected failure ended the run: ${messageOf(defect)}`,
+    [],
+  );
 
   return shown.mode === "text" ? [rendered, Cause.pretty(Cause.die(defect))].join("\n") : rendered;
 };

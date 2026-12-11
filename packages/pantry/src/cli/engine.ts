@@ -6,24 +6,25 @@
  * @module
  */
 import * as NodePath from "@effect/platform-node/NodePath";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { BadName } from "#pantry/cli/args.ts";
 import { ExportLive, ImportLive, RoundtripLive } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { nameOfHex } from "#pantry/qti/limits.ts";
 
 /**
- * Parse the package name the person gave, once, before anything opens the database, into the
- * `StoredName` every reader past this boundary takes (`#pantry/qti/limits.ts`): an NCName of at
- * most 255 UTF-8 bytes, so every text it accepts is one a package can be stored under.
+ * Parse the package name the person gave, once, before anything opens the database, into the name,
+ * a `g.Sha256`, every reader past this boundary takes (`#pantry/qti/limits.ts`): its 64 lowercase
+ * hex digits, as `qti-import` printed it (`nameOfHex`).
  *
  * @param name - The name the person gave.
- * @returns The name. Fails with `BadName` when no package can be stored under the text.
+ * @returns The name. Fails with `BadName` when the text is no package name's hex.
  */
 export const requireName = Effect.fn("cli.requireName")(function* requireName(name: string) {
-  return yield* Schema.decodeUnknownEffect(StoredName)(name).pipe(
-    Effect.mapError(() => new BadName({ name })),
-  );
+  return yield* Option.match(nameOfHex(name), {
+    onNone: () => Effect.fail(new BadName({ name })),
+    onSome: Effect.succeed,
+  });
 });
 
 /**

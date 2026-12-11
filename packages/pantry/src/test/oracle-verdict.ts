@@ -9,7 +9,6 @@ import { assert } from "@effect/vitest";
 import { Effect, Option, Result } from "effect";
 import { grammar } from "#pantry/grammar/production.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { HeldFile } from "#pantry/package/read.ts";
 import { judge, ruleOf } from "#pantry/test/oracle.ts";
@@ -93,11 +92,11 @@ export const importAgreesWithOracle = (dir: string, label: string) =>
   Effect.gen(function* agreesWithOracle() {
     const entries = yield* readEntries(PackageLocation.Directory({ path: dir }));
     const expected = yield* oracleVerdict(entries);
-    const outcome = yield* Effect.result(importDir(dir, nameOf(dir)));
+    const outcome = yield* Effect.result(importDir(dir));
 
     if (Result.isSuccess(outcome)) {
       const stored = new Set(
-        (yield* admitHeldEntries(entries, nameOf(dir))).documents.map(({ path }): string => path),
+        (yield* admitHeldEntries(entries)).documents.map(({ path }): string => path),
       );
       assert.isTrue(
         expected.kind === "accepted" ||

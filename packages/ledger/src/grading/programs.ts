@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import * as g from "@bjornpagen/grizzle";
 import { elementOfText } from "@qti-pie/pantry/export/text.ts";
 import { acceptedItem, openAdmitted } from "@qti-pie/plate";
@@ -24,7 +25,7 @@ import type { RubricRows } from "#ledger/rubrics.ts";
  * A published document by its key.
  */
 export interface DocumentKey {
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
 }
 
@@ -69,7 +70,7 @@ class ProgramRefused extends Schema.TaggedError<ProgramRefused>()("ProgramRefuse
  * @param key - The document.
  * @returns Its package and path, one string.
  */
-const cacheKeyOf = (key: DocumentKey) => `${key.package}\u001F${key.path}`;
+const cacheKeyOf = (key: DocumentKey) => `${nameHexOf(key.package)}\u001F${key.path}`;
 
 /**
  * The SHA-256 of a document's bytes as the export writes them, which its program's proof names.
@@ -112,7 +113,14 @@ export const storedInputOf = (
 ): Effect.Effect<ProgramInput> =>
   Effect.flatMap(
     Effect.fromOption(Arr.head(document)).pipe(
-      Effect.mapError(() => new ProgramRefused({ ...key, reason: "no stored text" })),
+      Effect.mapError(
+        () =>
+          new ProgramRefused({
+            package: nameHexOf(key.package),
+            path: key.path,
+            reason: "no stored text",
+          }),
+      ),
       Effect.orDie,
     ),
     ({ text }) =>
@@ -143,7 +151,13 @@ export const programCache = () => {
             const checked = compileItem(root, digest, rubrics);
 
             if (!checked.ok) {
-              return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));
+              return Effect.die(
+                new ProgramRefused({
+                  package: nameHexOf(key.package),
+                  path: key.path,
+                  reason: checked.refusal.code,
+                }),
+              );
             }
 
             items.set(cacheKeyOf(key), checked.value);
@@ -164,7 +178,13 @@ export const programCache = () => {
             const checked = compileTest(root, digest, members);
 
             if (!checked.ok) {
-              return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));
+              return Effect.die(
+                new ProgramRefused({
+                  package: nameHexOf(key.package),
+                  path: key.path,
+                  reason: checked.refusal.code,
+                }),
+              );
             }
 
             tests.set(cacheKeyOf(key), checked.value);

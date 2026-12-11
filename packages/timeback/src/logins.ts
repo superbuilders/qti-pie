@@ -25,12 +25,12 @@
  *   key (a PUT, a metadata or tools edit, an owner's claim, a withdrawal); a revival.
  * - The nine published writes, {@link createItemPublished} and its kin, one per root kind and step
  *   (an item publish names no test relation, design T): each with pantry's write of its root kind's
- *   one-document package, named by the successor of the greatest stored name ({@link lastPackage},
- *   `#timeback/package-name.ts`), with the package's {@link PackageBundle}, its text's JSON and
- *   slots, and the keys its external references name. A package already stored with the same bundle
- *   ({@link bundleOf}: a revert, or AlphaTest's copy) is a version of that package with no publish.
- *   A write whose source digest is the current version's (`documentOf`'s `source`) adds no
- *   version.
+ *   one-document package, named by its bundle's SHA-256 (`bundleDigestOf` of
+ *   `#timeback/bundle.ts`), with its text's JSON and slots and the keys its external references
+ *   name. A package already stored with the same bundle (a revert, or AlphaTest's copy) is the same
+ *   name, so the write's package facts are exact repeats that insert nothing, and its version names
+ *   that package. A write whose source digest is the current version's (`documentOf`'s `source`)
+ *   adds no version.
  * - {@link itemsMetadataWrite}: `POST /api/assessment-items/metadata`, one change of each of many
  *   live items, atomically.
  *
@@ -85,7 +85,6 @@ import {
   MetadataPath,
   MetadataString,
   MetadataText,
-  PackageBundle,
   ResponseRename,
   ResponseValueShift,
   RevisionFloor,
@@ -107,9 +106,9 @@ import {
 } from "#timeback/schema.ts";
 
 /**
- * Pantry's stored texts, which grading reads, and its documents.
+ * Pantry's stored texts, which grading reads.
  */
-const { Content, Document } = Qti.relations;
+const { Content } = Qti.relations;
 
 /**
  * The writer role: `Qti` whole and Timeback's level whole, the least grizzle admits for a program
@@ -1676,7 +1675,6 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
  * external references names.
  */
 const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
-  PackageBundle: [],
   ReferenceTarget: [],
 });
 
@@ -2117,43 +2115,6 @@ export const testItemsOf = g.answered(
 );
 
 /**
- * The stored package of a bundle (`#timeback/bundle.ts`), with its document's path and its text's
- * digest (pantry's `Document`, the package's one): one row, or none where no package resolves to
- * everything the write's would. A row means the write is a version of that package with no
- * publish. One probe of the bundle's key, then one of the package's documents.
- */
-export const bundleOf = g.answered(
-  g.query(Timeback).rule((r) => {
-    const { package: pkg } = g.v(PackageBundle, "bundled");
-    const { digest, path } = g.v(Document, "bundledDocument");
-
-    return r
-      .match(PackageBundle, { bundle: g.param("bundle", g.sha256), package: pkg })
-      .match(Document, { digest, package: pkg, path })
-      .find({ digest, package: pkg, path });
-  }),
-);
-
-/**
- * The greatest package name stored: a live publish names its package by this name's successor
- * in base 36. A race to one name meets `Package`'s key, or {@link PackageBundle}'s, and its write
- * is refused whole: it reads {@link bundleOf} again (the race may have stored its very bundle,
- * which it then names with no publish), then this, and writes again. One probe at the right edge
- * of that key's index.
- */
-export const lastPackage = g.answered(
-  g
-    .query(Timeback)
-    .rule((r) => {
-      const { package: pkg } = g.v(PackageBundle, "stored");
-
-      return r.match(PackageBundle, { package: pkg }).find({ package: pkg });
-    })
-    .orderBy(["package", "desc"])
-    .take(1),
-);
-
-/**
  * The database's clock as the times' domain, in microseconds.
  */
 const clock = { now: { keys: [documentTimeKey], unit: "micros" } } as const;
@@ -2259,7 +2220,6 @@ export const timebackWriterOf = (limit: LoginLimit) =>
     sla: timebackWriterSla,
     workload: [
       g.workload(Writer, {
-        bundleOf,
         choiceRenamesOf,
         continueItemPublished: g.clocked(continueItemPublished, clock),
         continueStimulusPublished: g.clocked(continueStimulusPublished, clock),
@@ -2284,7 +2244,6 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         feedbackWithdrawQuestion: g.clocked(feedbackWithdrawQuestion, clock),
         itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
         keyOfName,
-        lastPackage,
         liveFeedbackOf,
         mediaExtensionsOf,
         mediaUrlsOf,
@@ -2423,14 +2382,12 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
     sla: timebackLoaderSla,
     workload: [
       g.workload(Loader, {
-        bundleOf,
         documentOf,
         feedbackLoad,
         feedbackRowsOf,
         floorWrite,
         itemTraitsOf,
         keyOfName,
-        lastPackage,
         loadItemPublished,
         loadStimulusPublished,
         loadTestPublished,

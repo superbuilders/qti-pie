@@ -17,7 +17,7 @@
  * @module
  */
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { previewSeed } from "@qti-pie/plate";
@@ -25,7 +25,9 @@ import type { ItemRecord } from "@qti-pie/plate";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
 import { isText, single } from "@qti-pie/processing/value.ts";
 import type { Text } from "@qti-pie/processing/value.ts";
@@ -38,9 +40,9 @@ import type { ItemRows, SessionItem } from "#ledger/served-item.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
- * This run's package, so a replay of the file meets no package of an earlier run.
+ * The package's label: its folder's prefix and what an assertion names it by.
  */
-const name = StoredName.make(`speech-served-${randomBytes(6).toString("hex")}`);
+const label = "speech-served";
 
 /**
  * The item's path in the package.
@@ -147,11 +149,30 @@ const passageTakes = (["mat", "chair"] as const).map(takePath);
  * The manifest: the item's resource, listing the item, its picture and its recordings, on which
  * the passage's, listing its own, depends.
  *
- * @param pkg The package's name.
  * @returns Its XML.
  */
-const manifestXml = (pkg: string): string => `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/><file href="${PICTURE}"/>${itemTakes.map((at) => `<file href="${at}"/>`).join("")}<dependency identifierref="passage"/></resource><resource identifier="passage" type="imsqti_stimulus_xmlv3p0" href="${STIMULUS}"><file href="${STIMULUS}"/>${passageTakes.map((at) => `<file href="${at}"/>`).join("")}</resource></resources></manifest>`;
+const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${label}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/><file href="${PICTURE}"/>${itemTakes.map((at) => `<file href="${at}"/>`).join("")}<dependency identifierref="passage"/></resource><resource identifier="passage" type="imsqti_stimulus_xmlv3p0" href="${STIMULUS}"><file href="${STIMULUS}"/>${passageTakes.map((at) => `<file href="${at}"/>`).join("")}</resource></resources></manifest>`;
+
+/**
+ * The package's files, by path: its item carded or not.
+ *
+ * @param uncarded Whether its item's first line has no card.
+ * @returns Each file's text.
+ */
+const filesOf = (uncarded: boolean): Readonly<Record<string, string>> =>
+  Object.fromEntries([
+    ["imsmanifest.xml", manifestXml],
+    [ITEM, itemXml(uncarded)],
+    [PICTURE, pictureText],
+    [STIMULUS, stimulusXml],
+    ...Object.values(takes).map((take) => [takeFile(take), take] as const),
+  ]);
+
+/**
+ * The package's name, its content's digest, as its publish names it.
+ */
+const name = await nameOfFiles(filesOf(false));
 
 /**
  * The address the host serves a file at, by the SHA-256 of its bytes: one form for every file a
@@ -215,42 +236,33 @@ const begun: ItemRecord = {
 };
 
 /**
- * Write the package into a scoped folder and read it, under a name of its own.
+ * Write the package into a scoped folder and read it.
  *
- * @param pkg The package's name.
  * @param uncarded Whether its item's first line has no card.
  * @returns The package, read.
  */
-const packaged = Effect.fn("speech-served.package")(function* packaged(
-  pkg: StoredName,
-  uncarded: boolean,
-) {
+const packaged = Effect.fn("speech-served.package")(function* packaged(uncarded: boolean) {
   const fs = yield* FileSystem.FileSystem;
-  const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${pkg}-` });
+  const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${label}-` });
   yield* fs.makeDirectory(`${dir}/items/media`, { recursive: true });
-  yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml(pkg));
-  yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml(uncarded));
-  yield* fs.writeFileString(`${dir}/${STIMULUS}`, stimulusXml);
-  yield* fs.writeFileString(`${dir}/${PICTURE}`, pictureText);
-  for (const take of Object.values(takes)) {
-    yield* fs.writeFileString(`${dir}/${takeFile(take)}`, take);
+  for (const [path, text] of Object.entries(filesOf(uncarded))) {
+    yield* fs.writeFileString(`${dir}/${path}`, text);
   }
 
-  return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), pkg);
+  return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
 });
 
 /**
- * Publish the package through the publisher's login (`publishedOf`), the one door, under the run's
- * name.
+ * Publish the package through the publisher's login (`publishedOf`), the one door.
  *
  * @returns The read-aloud refusals beside the publish's input, `readAloudRefusedOf`'s, which
  *   `publishInputOf` hands its host (`#ledger/publication.ts`).
  */
 const published = Effect.fn("speech-served.publish")(function* published() {
-  const pkg = yield* packaged(name, false);
-  const readAloudRefused = yield* readAloudRefusedOf(pkg.name, pkg.documents);
+  const pkg = yield* packaged(false);
+  const readAloudRefused = yield* readAloudRefusedOf(nameHexOf(name), pkg.documents);
   const outcome = yield* publishedOf(pkg, []);
-  assert.strictEqual(outcome._tag, "accepted", `${name}: published`);
+  assert.strictEqual(outcome._tag, "accepted", `${label}: published`);
 
   return readAloudRefused;
 });
@@ -271,7 +283,7 @@ const opened = Effect.fn("speech-served.open")(function* opened(readAloud: boole
   });
   const rows: ItemRows = Option.getOrThrowWith(
     Option.fromUndefinedOr(Arr.fromIterable(found)[0]?.item[0]),
-    () => new Error(`${name}: no item read`),
+    () => new Error(`${label}: no item read`),
   );
   const { host, written } = counted();
   const served = yield* openServedItem(rows, previewSeed("seed"), { readAloud }, host);
@@ -348,8 +360,8 @@ describe("Speech served, on the run's result database", () => {
             assert.strictEqual(silent.files, reading.files, "its files' addresses are the read's");
 
             const uncarded = yield* Effect.scoped(
-              Effect.flatMap(packaged(StoredName.make(`${name}-uncarded`), true), (pkg) =>
-                readAloudRefusedOf(pkg.name, pkg.documents),
+              Effect.flatMap(packaged(true), (pkg) =>
+                readAloudRefusedOf(nameHexOf(packageNameOf(pkg)), pkg.documents),
               ),
             );
             assert.deepStrictEqual(

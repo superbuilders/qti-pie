@@ -20,6 +20,16 @@ import type { insertTestWrite } from "#pantry/qti/logins.ts";
 import { itemFacts, itemText, testFacts, testText } from "#pantry/qti/written-items.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { bounded } from "#pantry/test/deadline.ts";
+import { textDigestOf } from "#pantry/import/extract.ts";
+
+/**
+ * A hand-written package's name: any digest serves, the facts written by hand under it, so the
+ * digest of its label.
+ *
+ * @param label - The package's label.
+ * @returns Its name.
+ */
+const nameOf = (label: string) => textDigestOf(label);
 
 /**
  * The rows of one `insertTestWrite` call, as its member takes them.
@@ -41,7 +51,13 @@ describe("qti/test-parts.db.test.ts, on a copy of the run's database", () => {
         Effect.gen(function* testParts() {
           const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
           yield* db.workload.insertItemWrite.once({
-            facts: { insert: itemFacts("pparts", itemText("pparts", "Which letter is first?")) },
+            facts: {
+              insert: itemFacts(
+                nameOf("pparts"),
+                "pparts",
+                itemText("pparts", "Which letter is first?"),
+              ),
+            },
             params: {},
           });
           const write = (insert: TestInsert) =>
@@ -55,14 +71,21 @@ describe("qti/test-parts.db.test.ts, on a copy of the run's database", () => {
               : [];
 
           const counted = testFacts(
+            nameOf("pcounted"),
             "pcounted",
-            testText("pcounted", "pparts", "SCORE"),
-            "pparts",
+            testText("pcounted", nameOf("pparts"), "SCORE"),
+            nameOf("pparts"),
             "SCORE",
           );
           assert.isTrue(Result.isSuccess(yield* write(counted)), "one part, counted 1");
 
-          const none = testFacts("pnone", testText("pnone", "pparts", "SCORE"), "pparts", "SCORE");
+          const none = testFacts(
+            nameOf("pnone"),
+            "pnone",
+            testText("pnone", nameOf("pparts"), "SCORE"),
+            nameOf("pparts"),
+            "SCORE",
+          );
           assert.include(
             lawsOf(
               yield* write({
@@ -75,7 +98,13 @@ describe("qti/test-parts.db.test.ts, on a copy of the run's database", () => {
             "a test counted 0 parts",
           );
 
-          const over = testFacts("pover", testText("pover", "pparts", "SCORE"), "pparts", "SCORE");
+          const over = testFacts(
+            nameOf("pover"),
+            "pover",
+            testText("pover", nameOf("pparts"), "SCORE"),
+            nameOf("pparts"),
+            "SCORE",
+          );
           const second = { ...over.TestPart[0], ordinal: 1n, part: "P2", start: 9n };
           assert.include(
             lawsOf(
@@ -94,9 +123,10 @@ describe("qti/test-parts.db.test.ts, on a copy of the run's database", () => {
           );
 
           const shared = testFacts(
+            nameOf("pshared"),
             "pshared",
-            testText("pshared", "pparts", "SCORE"),
-            "pparts",
+            testText("pshared", nameOf("pparts"), "SCORE"),
+            nameOf("pparts"),
             "SCORE",
           );
           assert.include(

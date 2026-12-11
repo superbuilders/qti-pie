@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { standInName } from "#ledger/test/package-name.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { gradeAnswer, noRubrics } from "@qti-pie/processing";
@@ -25,6 +26,11 @@ import type { DocumentKey } from "#ledger/grading/programs.ts";
 import { saveParamsOf } from "#ledger/grading/save.ts";
 import { toSittingKey } from "#ledger/keys.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
+
+/**
+ * The package the case's rows stand for, by a name computed from its label.
+ */
+const STAND_IN = standInName("package");
 
 /**
  * A document the suite's programs read that it does not hold: the suite's defect.
@@ -97,14 +103,14 @@ const rows: AnswerRows = {
   count: { count: 0n },
   duration: [],
   item: "choice",
-  members: [{ item: "choice", package: "package", path: "choice.xml", start: 1n }],
-  package: "package",
+  members: [{ item: "choice", package: STAND_IN, path: "choice.xml", start: 1n }],
+  package: STAND_IN,
   path: "choice.xml",
   readAt: 1n,
   seed: "seed",
   stage: toSittingKey(1n),
   test: "test.xml",
-  testPackage: "package",
+  testPackage: STAND_IN,
 };
 
 /**

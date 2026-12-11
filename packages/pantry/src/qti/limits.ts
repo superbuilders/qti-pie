@@ -6,7 +6,7 @@
  * refuses, when the schema compiles, a key whose B-tree entry a text of no byte bound could outgrow
  * (`UnrepresentableKey`), and an index it plans for a lookup leaves such a text out, a filter
  * beside the index that its comment names. So each kind of text a key holds has one byte bound: a
- * package's name the store's own, {@link nameMaxBytes}, and every other what one B-tree entry
+ * package's name a 32-byte SHA-256 digest, {@link nameBytes}, and every other what one B-tree entry
  * leaves it in the widest key it stands in, beside the bounds before it (each a `derived` limit
  * below, naming that key); a longer text is refused at import under "Key text bound". A text no
  * bound fits (an attribute's value, a file's href) is no key's: a lookup compares its explicit
@@ -20,28 +20,18 @@ import { Chars } from "#pantry/qti/rosters.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
- * An NCName (Namespaces in XML 1.0, §3): XML 1.0's `NameStartChar` without the colon, then its
- * `NameChar`s without the colon, each the class of the ranges XML 1.0 lists.
- *
- * @see {@link https://www.w3.org/TR/xml-names/#NT-NCName | Namespaces in XML 1.0, NCName}
- */
-const ncName =
-  "[A-Z_a-z\\u{C0}-\\u{D6}\\u{D8}-\\u{F6}\\u{F8}-\\u{2FF}\\u{370}-\\u{37D}\\u{37F}-\\u{1FFF}\\u{200C}-\\u{200D}\\u{2070}-\\u{218F}\\u{2C00}-\\u{2FEF}\\u{3001}-\\u{D7FF}\\u{F900}-\\u{FDCF}\\u{FDF0}-\\u{FFFD}\\u{10000}-\\u{EFFFF}][\\-.0-9A-Z_a-z\\u{B7}\\u{C0}-\\u{D6}\\u{D8}-\\u{F6}\\u{F8}-\\u{37D}\\u{37F}-\\u{1FFF}\\u{200C}-\\u{200D}\\u{203F}-\\u{2040}\\u{2070}-\\u{218F}\\u{2C00}-\\u{2FEF}\\u{3001}-\\u{D7FF}\\u{F900}-\\u{FDCF}\\u{FDF0}-\\u{FFFD}\\u{10000}-\\u{EFFFF}]*";
-
-/**
- * The most UTF-8 bytes a name of a directory entry holds: Linux's `NAME_MAX`. The name of every
- * package the store holds is one ({@link PackageName}).
+ * The bytes a package's name holds in every key: a SHA-256 digest's 32 ({@link PackageName}).
  *
  * @limitKind published
- * @owner Linux v7.0's UAPI limits.h (the kernel the importers run on)
- * @unit UTF-8 bytes
- * @scope one name of a directory entry: a package's name, `Package.name` and every row's `package`
+ * @owner FIPS 180-4, SHA-256's output
+ * @unit bytes
+ * @scope a package's name, `Package.package` and every row's `package`
  * @constraint compile-time constant
- * @source https://github.com/torvalds/linux/blob/v7.0/include/uapi/linux/limits.h#L12
- * @quote #define NAME_MAX         255
- * @verified 2026-11-21
+ * @source https://csrc.nist.gov/pubs/fips/180-4/upd1/final
+ * @quote SHA-256 ... The final result is a 256-bit message digest
+ * @verified 2026-12-11
  */
-export const nameMaxBytes = 255;
+export const nameBytes = 32;
 
 /**
  * The byte bound each bounded text field of the schema declares, by its descriptor: what
@@ -77,33 +67,26 @@ export const textBoundOf = (field: object): Option.Option<number> =>
   Option.fromUndefinedOr(textBounds.get(field));
 
 /**
- * A package's name in the store: the name its importer's caller gives it, an NCName of at most
- * {@link nameMaxBytes} UTF-8 bytes, which every key, reference and family holds as itself.
- * `Package` is keyed by it, and every row of the package holds it as its `package`, the key of the
- * Package unit (`PackageUnit`, `#pantry/qti/package.ts`), so two packages are two names, and an
- * import of another package under a stored name is refused: a stored package is never replaced.
+ * A package's name in the store: the SHA-256 of everything its rows hold, which the writer of the
+ * package computes from its content and no caller chooses (Bjorn, relayed by the coordinator,
+ * 2026-12-11, superseding the ruling that the importer's caller names a package). `Package` is
+ * keyed by it, and every row of the package holds it as its `package`, the key of the Package unit
+ * (`PackageUnit`, `#pantry/qti/package.ts`). So two packages of one content are one name, whose
+ * second write states exactly the first's facts and inserts nothing, and two of different content
+ * are two names. A different package under a stored name would need a SHA-256 collision; were one
+ * met, the unit's key refuses the second package's differing rows, so a stored package is never
+ * replaced or merged.
  *
- * Its bound is a directory entry's name's. Every producer of the store's packages writes a package
- * as a directory named by its name before it is stored: edullm's AlphaScience import names a
- * lesson's package `${lesson}-${digest}` (`packages/data/alphascience-import/src/package.ts:752`)
- * and writes it under that name (`build.ts:65`); metis's AlphaTest import names a test's package
- * `${test}-${digest}` (`packages/alphatest-import/src/package.ts:186`) and writes it to
- * `packages/<name>/` (`package-store.ts:41`); and the reset's put plan reads each package from a
- * directory of its name. So no producer can write a package under a longer name. No other use of a
- * name is tighter: the QTI app puts it in a URL as one encoded segment, and media are stored by
- * digest, never by name. The name is the importer's caller's own, not QTI's, so this bound is its
- * own to keep.
+ * Which content: pantry's own import names a package by its `Package.digest` ({@link
+ * packageNameOf} of `#pantry/import/extract.ts`), and Timeback by its bundle's digest, everything a
+ * reply reads of the package (`bundleDigestOf` of `@qti-pie/timeback`'s `bundle.ts`). The name is
+ * no part of what it digests, so naming needs no fixed point.
  *
- * It is no part of the package. A manifest's `identifier` (IMS Content Packaging 1.2, §6.11.4) is
- * "unique within the Manifest" alone, and its `version` "is used to distinguish between manifests
- * with the same identifier", so two packages may share an identifier, as four groups of 1EdTech's
- * example packages do: the identifier is the package's data (its `Attribute`'s `value`), never
- * its key. An NCName is an `xs:ID`'s collapsed lexical form, so a manifest identifier is a name a
- * caller may choose.
+ * Its measured cost, against the sequential names it replaced, over every package-keyed relation
+ * at 3,474,328 packages (lane PKG-NAMING, 2026-12-11): +30% of the bytes, one more B-tree level on
+ * `Package`'s key, about +0.7 microseconds a warm point probe.
  */
-export const PackageName = boundedText(nameMaxBytes, (bytes) =>
-  g.law(entryOf("Package key"), g.str.and(g.str.bytes(bytes), g.str.regex(`^${ncName}$`))),
-);
+export const PackageName = g.sha256;
 
 /**
  * The most UTF-8 bytes an entry's path holds: what one B-tree entry leaves each path in the widest
@@ -121,9 +104,10 @@ export const PackageName = boundedText(nameMaxBytes, (bytes) =>
  *   real path is 88 bytes (363 exported packages and 2,813 converted AlphaTest packages,
  *   2026-11-22), 11% of the bound
  * @derivation grizzle's `keyTextBytes` over `Instance`'s lookup `(package, assemblyKind, assembly,
- *   document, parent, siteDocument, site)`, three paths beside a name of {@link nameMaxBytes},
- *   two naturals and a code: the most each of the three paths can hold
- * @from nameMaxBytes
+ *   document, parent, siteDocument, site)`, three paths beside a name of 255 bytes, two naturals
+ *   and a code: the most each of the three paths can hold. A name now holds {@link nameBytes}, so
+ *   the key holds this bound with bytes to spare
+ * @from nameBytes
  */
 export const entryPathBytes = 790;
 
@@ -285,12 +269,13 @@ export const parsePackagePath = (text: string): Result.Result<PackagePath, strin
  *   the bound
  * @derivation grizzle's `keyTextBytes` over the primary keys of the ledger's `SnapshotMultiplePair`
  *   and `SnapshotMultipleDirectedPair`, `(child, package, path, n, at, variable, least | source,
- *   greatest | target)`, three identifiers beside a learner of 69 bytes, a name of
- *   {@link nameMaxBytes}, a path of {@link entryPathBytes} and two naturals, judged in grizzle's
+ *   greatest | target)`, three identifiers beside a learner of 69 bytes, a name of 255 bytes (a
+ *   name now holds {@link nameBytes}, so the keys hold this bound with bytes to spare), a path of
+ *   {@link entryPathBytes} and two naturals, judged in grizzle's
  *   worst column order; the pair and record-identifier keys `(child, stage, package, path, kind,
  *   variable, least, greatest)` and `NumberedReading`'s lookup `(package, variable, assembly, scope,
  *   scopeInstance, scopePath)` fit it too
- * @from nameMaxBytes, entryPathBytes
+ * @from nameBytes, entryPathBytes
  */
 export const identifierBytes = 503;
 
@@ -320,35 +305,37 @@ const utf8 = new TextEncoder();
 export const utf8Length = (text: string): number => utf8.encode(text).length;
 
 /**
- * {@link PackageName}'s pattern as a JavaScript host reads it: with the `u` flag, so its `\u{…}`
- * escapes and supplementary characters read as code points, as PostgreSQL reads them.
+ * A package's name as text: its digest's 64 lowercase hex digits, the form a person and a URL read
+ * (the command line's `export`, an href's `qti-package:` segment), and the one form a host compares
+ * two names, or keys a set or a map of them, by: a name is a `Uint8Array`, which `===` compares by
+ * identity and a template string writes as its bytes joined by commas.
+ *
+ * @param name - The name.
+ * @returns Its hex.
  */
-const packageNameForm = regex.as(`^${ncName}$`, "u");
+export const nameHexOf = (name: g.Sha256): string => name.toHex();
 
 /**
- * A package's name as a host holds it once judged, the one parse of a caller's name, where it
- * enters (the command line's argument, an application's call to the import or the export):
- * {@link PackageName}'s language, an NCName of at most {@link nameMaxBytes} UTF-8 bytes, read by the
- * pattern the database holds `Package.package` to ({@link packageNameForm}), branded, so every
- * reader past that boundary takes the proof and never judges the name again, and no row is built
- * under a name the database would refuse.
+ * A package name's text form: 64 lowercase hex digits ({@link nameHexOf}).
  */
-export const StoredName = Schema.String.check(
-  Schema.isPattern(packageNameForm, {
-    message:
-      "A package's name is an XML name with no colon and no space (an NCName), such as g3-science or MANIFEST-1. Name the package with one.",
-  }),
-  Schema.makeFilter((name: string) =>
-    utf8Length(name) <= nameMaxBytes
-      ? undefined
-      : `A package's name is at most ${nameMaxBytes} UTF-8 bytes, a directory entry's name, and this one is ${utf8Length(name)}. Name the package with a shorter one.`,
-  ),
-).pipe(Schema.brand("StoredName"));
+const nameHexForm = regex.as("^[0-9a-f]{64}$");
 
 /**
- * A package's name past the boundary that parsed it, {@link StoredName}'s type.
+ * A package's name read from its text form ({@link nameHexOf}), the one parse of a caller's name,
+ * where it enters (the command line's argument, a `qti-package:` href): none where the text is no
+ * 64 lowercase hex digits.
+ *
+ * @param text - The text.
+ * @returns The name.
  */
-export type StoredName = typeof StoredName.Type;
+export const nameOfHex = (text: string): Option.Option<g.Sha256> => {
+  if (!nameHexForm.test(text)) {
+    return Option.none();
+  }
+  const read = g.Sha256.fromHex(text);
+
+  return read.ok ? Option.some(read.value) : Option.none();
+};
 
 /**
  * The lexical form of an integer `Type.cast` reads exactly: `xs:integer`'s, within PostgreSQL's

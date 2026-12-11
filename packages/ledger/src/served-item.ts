@@ -24,6 +24,7 @@
  *
  * @module
  */
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import * as g from "@bjornpagen/grizzle";
 import { MediaStore } from "@qti-pie/pantry/package/media.ts";
 import {
@@ -436,7 +437,7 @@ export interface DocumentRead {
     readonly path: string;
     readonly type: string;
   }[];
-  readonly package: string;
+  readonly package: g.Sha256;
   readonly path: string;
 }
 
@@ -466,7 +467,9 @@ export interface ItemRows extends DocumentRead {
 const xmlOf = (read: DocumentRead) =>
   Effect.map(
     Effect.fromOption(Arr.head(read.document)).pipe(
-      Effect.mapError(() => DocumentTextMissing.make({ package: read.package, path: read.path })),
+      Effect.mapError(() =>
+        DocumentTextMissing.make({ package: nameHexOf(read.package), path: read.path }),
+      ),
       Effect.orDie,
     ),
     ({ text }) => new TextEncoder().encode(text),
@@ -674,7 +677,7 @@ const openStimulus = Effect.fn("qti.item.stimulus.open")(function* openStimulus(
   return yield* Effect.fromOption(acceptedStimulus(verdict)).pipe(
     Effect.mapError(() =>
       StimulusNotRenderable.make({
-        package: stimulus.package,
+        package: nameHexOf(stimulus.package),
         path: stimulus.path,
         verdict: verdict.kind,
       }),
@@ -719,7 +722,11 @@ const openItem = Effect.fn("qti.item.open")(function* openItem(
   const verdict = yield* openAdmitted(rows.path, xml);
   const accepted = yield* Effect.fromOption(acceptedItem(verdict)).pipe(
     Effect.mapError(() =>
-      ItemNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.kind }),
+      ItemNotRenderable.make({
+        package: nameHexOf(rows.package),
+        path: rows.path,
+        verdict: verdict.kind,
+      }),
     ),
     Effect.orDie,
   );
@@ -851,7 +858,11 @@ export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* open
   const verdict = yield* openAdmitted(rows.path, xml);
   const test = yield* Effect.fromOption(acceptedTest(verdict)).pipe(
     Effect.mapError(() =>
-      TestNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.kind }),
+      TestNotRenderable.make({
+        package: nameHexOf(rows.package),
+        path: rows.path,
+        verdict: verdict.kind,
+      }),
     ),
     Effect.orDie,
   );
@@ -952,7 +963,7 @@ const compiledOf = (rows: ItemRows) =>
       ? Effect.succeed(checked.value)
       : Effect.die(
           ItemNotCompiled.make({
-            package: rows.package,
+            package: nameHexOf(rows.package),
             path: rows.path,
             reason: checked.refusal.code,
           }),
@@ -992,20 +1003,27 @@ export const openSessionItem = Effect.fn("qti.item.session.open")(function* open
   host: Host,
 ) {
   const xml = yield* xmlOf(rows);
-  const shuffle = shuffleSeed(session.seed, { identifier: rows.identifier, package: rows.package });
+  const shuffle = shuffleSeed(session.seed, {
+    identifier: rows.identifier,
+    package: nameHexOf(rows.package),
+  });
   const opened = yield* openedAs(rows, xml, shuffle, { readAloud: session.readAloud }, host);
   const facts = yield* sessionFactsOf(session.control);
   const item = yield* compiledOf(rows);
   const take = takeItem(
     item,
-    processingSeed(session.seed, rows.package, rows.identifier),
+    processingSeed(session.seed, nameHexOf(rows.package), rows.identifier),
     session.defaults,
     session.context,
   );
 
   if ("kind" in take) {
     return yield* Effect.die(
-      TakeFailed.make({ package: rows.package, path: rows.path, reason: take.failure.kind }),
+      TakeFailed.make({
+        package: nameHexOf(rows.package),
+        path: rows.path,
+        reason: take.failure.kind,
+      }),
     );
   }
 

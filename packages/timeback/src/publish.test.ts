@@ -349,7 +349,6 @@ const testInput: PublishInput = {
   identifier: "T",
   kind: "test",
   name: "T",
-  package: "p0000001",
   title: bytesOf("T"),
 };
 

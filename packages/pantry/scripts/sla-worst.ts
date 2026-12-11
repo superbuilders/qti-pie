@@ -18,6 +18,7 @@
  *
  * @module
  */
+import type * as g from "@bjornpagen/grizzle";
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -32,7 +33,8 @@ import { admitEntries } from "#pantry/import/admit.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import { digestOf, memoryMediaStore } from "#pantry/package/media.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
-import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
 
 /**
  * QTI 3.0.1's assessment namespace.
@@ -258,23 +260,18 @@ const drive = Effect.gen(function* driveWorst() {
       kind: "item",
     },
   ] as const;
-  const imported: Record<string, string> = {};
+  const imported = new Map<string, g.Sha256>();
   for (const shape of shapes) {
     const packageOf = (k: string) =>
-      Effect.flatMap(
-        admitEntries(
-          shape.entries(`${run}${shape.kind}${k}`),
-          StoredName.make(`${run}${shape.kind}${k}`),
+      Effect.flatMap(admitEntries(shape.entries(`${run}${shape.kind}${k}`)), (pkg) =>
+        Effect.flatMap(uploaderDb, (db) => importPackages(db.workload, [pkg])).pipe(
+          gRuntime.Deadline.provide(loginSlaOf(uploaderServed)),
         ),
-        (pkg) =>
-          Effect.flatMap(uploaderDb, (db) => importPackages(db.workload, [pkg])).pipe(
-            gRuntime.Deadline.provide(loginSlaOf(uploaderServed)),
-          ),
       );
     for (let k = 0; k < config.cold; k += 1) {
       const name = `c${String(k)}`;
       const entries = shape.entries(`${run}${shape.kind}${name}`);
-      const pkg = yield* admitEntries(entries, StoredName.make(`${run}${shape.kind}${name}`));
+      const pkg = yield* admitEntries(entries);
       yield* Effect.provide(
         clock(
           "uploader_app",
@@ -287,17 +284,14 @@ const drive = Effect.gen(function* driveWorst() {
         ),
         Layer.empty,
       );
-      imported[shape.kind] = `${run}${shape.kind}${name}`;
+      imported.set(shape.kind, packageNameOf(pkg));
     }
     yield* Effect.provide(
       Effect.gen(function* warmImports() {
         yield* Effect.orDie(packageOf("w"));
         for (let k = 0; k < config.runs; k += 1) {
           const name = `r${String(k)}`;
-          const pkg = yield* admitEntries(
-            shape.entries(`${run}${shape.kind}${name}`),
-            StoredName.make(`${run}${shape.kind}${name}`),
-          );
+          const pkg = yield* admitEntries(shape.entries(`${run}${shape.kind}${name}`));
           yield* clock(
             "uploader_app",
             "importPackages",
@@ -311,7 +305,10 @@ const drive = Effect.gen(function* driveWorst() {
     );
   }
   for (const shape of shapes) {
-    const name = imported[shape.kind] ?? "";
+    const name = imported.get(shape.kind);
+    if (name === undefined) {
+      return yield* Effect.die(new Error(`no ${shape.kind} was imported cold to read`));
+    }
     const path = shape.kind === "test" ? "t.xml" : "i.xml";
     const reads = (db: Effect.Success<typeof authorDb>) => {
       const quiet = <A, E, R>(effect: Effect.Effect<A, E, R>) =>

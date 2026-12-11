@@ -161,7 +161,8 @@ import { grader, ResultLevel } from "#ledger/test/result-level.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameOfFiles } from "#ledger/test/package-name.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { previewSeed } from "@qti-pie/plate";
 
@@ -179,7 +180,11 @@ const mostCases = 128;
 
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
-const PACKAGE = StoredName.make("ledger-result-proof");
+/**
+ * The one package's label: its folder's prefix, its manifest's identifier and what an assertion
+ * names it by. Its name is its content's digest ({@link PACKAGE}).
+ */
+const LABEL = "ledger-result-proof";
 
 const SHORT = "items/short.xml";
 
@@ -1050,7 +1055,7 @@ const itemResource = (path: string) =>
   `<resource identifier="${path.replace("items/", "").replace(".xml", "")}" type="imsqti_item_xmlv3p0" href="${path}"><file href="${path}"/></resource>`;
 
 const manifest = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, OPEN, ESSAY].map(itemResource).join("")}${[ESSAY_ANSWERED_TEST, ESSAY_ENDED_TEST].map((path) => testResource(path, [ESSAY_ITEM])).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", OPEN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}<resource identifier="rubric" type="imsqti_test_xmlv3p0" href="${RUBRIC_TEST}"><file href="${RUBRIC_TEST}"/>${[...rubricFiles.keys()].map((file) => `<file href="${file}"/>`).join("")}<dependency identifierref="short"/><dependency identifierref="other"/><dependency identifierref="member-min"/></resource>${[RUBRIC_SCORER_ROOT_TEST, RUBRIC_ROOT_ONLY_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${testResource(RUBRIC_OTHER_VIEWS_TEST, ["short"])}${[RUBRIC_SECTION_TEST, RUBRIC_SECTION_TWIN, RUBRIC_PRINTED_TEST, RUBRIC_PRINTED_TWIN].map((path) => testResource(path, ["short"])).join("")}${partMembers.map(({ path }) => itemResource(path)).join("")}${[
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${LABEL}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, OPEN, ESSAY].map(itemResource).join("")}${[ESSAY_ANSWERED_TEST, ESSAY_ENDED_TEST].map((path) => testResource(path, [ESSAY_ITEM])).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", OPEN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}<resource identifier="rubric" type="imsqti_test_xmlv3p0" href="${RUBRIC_TEST}"><file href="${RUBRIC_TEST}"/>${[...rubricFiles.keys()].map((file) => `<file href="${file}"/>`).join("")}<dependency identifierref="short"/><dependency identifierref="other"/><dependency identifierref="member-min"/></resource>${[RUBRIC_SCORER_ROOT_TEST, RUBRIC_ROOT_ONLY_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${testResource(RUBRIC_OTHER_VIEWS_TEST, ["short"])}${[RUBRIC_SECTION_TEST, RUBRIC_SECTION_TWIN, RUBRIC_PRINTED_TEST, RUBRIC_PRINTED_TWIN].map((path) => testResource(path, ["short"])).join("")}${partMembers.map(({ path }) => itemResource(path)).join("")}${[
   PARTS_TEST,
   PARTS_FREE_TEST,
   PARTS_TIMED_TEST,
@@ -1203,12 +1208,21 @@ const documents: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The one package's name, its content's digest, as its publish names it.
+ */
+const PACKAGE = await nameOfFiles({
+  "imsmanifest.xml": manifest,
+  ...Object.fromEntries(documents),
+  ...Object.fromEntries(rubricFiles),
+});
+
+/**
  * The one package's {@link documents} as the import reads them, the tree its publish stores.
  */
 const suiteRead = Effect.scoped(
   Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${PACKAGE}-` });
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${LABEL}-` });
     yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
     for (const [path, xml] of documents) {
@@ -1219,7 +1233,7 @@ const suiteRead = Effect.scoped(
       yield* fs.writeFileString(`${dir}/${path}`, bytes);
     }
 
-    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), PACKAGE);
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
   }),
 );
 
@@ -1228,7 +1242,7 @@ const suiteRead = Effect.scoped(
  */
 const published = Effect.gen(function* publish() {
   const outcome = yield* publishedOf(yield* suiteRead, [essayRubric]);
-  assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
+  assert.include(["accepted", "unchanged"], outcome._tag, `${LABEL}: published`);
 });
 
 /**
@@ -3041,7 +3055,7 @@ const holdControls = (
     };
     const submittedOf = (path: string) =>
       attempts
-        .filter((row) => row.package === PACKAGE && row.path === path)
+        .filter((row) => nameHexOf(row.package) === nameHexOf(PACKAGE) && row.path === path)
         .map((row): SubmittedText => {
           const held = strings.filter(
             (value) =>
@@ -3333,7 +3347,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     );
     const submittedOf = (path: string) =>
       attempts
-        .filter((row) => row.package === PACKAGE && row.path === path)
+        .filter((row) => nameHexOf(row.package) === nameHexOf(PACKAGE) && row.path === path)
         .map((row) => {
           const held = strings.filter(
             (value) =>
@@ -3353,7 +3367,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
         });
     const statusesAt = (path: string) =>
       statuses
-        .filter((row) => row.package === PACKAGE && row.path === path)
+        .filter((row) => nameHexOf(row.package) === nameHexOf(PACKAGE) && row.path === path)
         .map((row) => row.status);
     const awaiting = yield* awaitingNow;
     assert.deepStrictEqual<unknown>(
@@ -4032,7 +4046,7 @@ const holdSupersede = (
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
-    ).filter((row) => row.package === PACKAGE && row.path === SHORT);
+    ).filter((row) => nameHexOf(row.package) === nameHexOf(PACKAGE) && row.path === SHORT);
     const submittedSaves = Arr.fromIterable(
       yield* db.workload.submittedSavesOf.once({ facts: {}, params: { child } }),
     );
@@ -8386,8 +8400,8 @@ const shuffleRuns: Gen<ShuffleRun> = (source) => ({
  * A test's members in the order a sitting under `decision` presents them, plate's protocol stated
  * apart from the database: each member of no shuffling section at its place in the document, and
  * each run of one shuffling section's members (`block`) over the places it holds, ranked by
- * HMAC-SHA-256 keyed by the decision's text over "ordering", the package's name and its item ref's
- * identifier, joined by U+001F (plate's keyedDigest), lowest first (§5.98, §5.98.1).
+ * HMAC-SHA-256 keyed by the decision's text over "ordering", the package's name's hex and its item
+ * ref's identifier, joined by U+001F (plate's keyedDigest), lowest first (§5.98, §5.98.1).
  *
  * @param decision - The sitting's decision seed.
  * @param members - The test's members in document order, each shuffling section's one run.
@@ -8414,7 +8428,7 @@ const drawnOrderOf = <
       run.map((member) => ({
         member,
         rank: createHmac("sha256", decision)
-          .update(["ordering", PACKAGE, member.ref].join("\u001F"))
+          .update(["ordering", nameHexOf(PACKAGE), member.ref].join("\u001F"))
           .digest("hex"),
       })),
       Order.mapInput(Order.String, ({ rank }: { readonly rank: string }) => rank),
@@ -9978,7 +9992,7 @@ const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituatio
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
-    ).filter((row) => row.package === PACKAGE);
+    ).filter((row) => nameHexOf(row.package) === nameHexOf(PACKAGE));
     const submittedSaves = Arr.fromIterable(
       yield* db.workload.submittedSavesOf.once({ facts: {}, params: { child } }),
     );

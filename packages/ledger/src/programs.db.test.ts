@@ -35,7 +35,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
-import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { materialize } from "@qti-pie/pantry/test/fixtures.ts";
 import type { FixtureName } from "@qti-pie/pantry/test/fixtures.ts";
 import { Duration, Effect, FileSystem } from "effect";
@@ -54,8 +54,8 @@ const copy = "programs";
 type Compiled = "item" | "test";
 
 /**
- * The fixtures, each published under its own name: every one of pantry's named fixtures the result
- * composition publishes whole once its manifest's LOM terms are LOM's own tokens, 130 of its 301.
+ * The fixtures, each published under its content's name: every one of pantry's named fixtures the
+ * result composition publishes whole once its manifest's LOM terms are LOM's own tokens, 130 of its 301.
  * Admission refuses 13 of the 143 it published before design T, each under a strict-subset rule
  * (`reader-refusal` for an external entity, `media-policy-type`, `xi-include`,
  * `digital-material-mime-type`), so none is listed.
@@ -214,7 +214,7 @@ const lomWritten = (manifest: string) =>
   );
 
 /**
- * A fixture as the import reads it under its name, from a copy of its directory whose manifest is
+ * A fixture as the import reads it, from a copy of its directory whose manifest is
  * {@link lomWritten}, read and written byte for byte as latin1, so no byte of a document changes.
  *
  * @param name - The fixture.
@@ -230,10 +230,7 @@ const packageOf = (name: FixtureName) =>
       const written = Buffer.from(yield* fs.readFile(manifest)).toString("latin1");
       yield* fs.writeFile(manifest, Buffer.from(lomWritten(written), "latin1"));
 
-      return yield* readPackageInMemory(
-        PackageLocation.Directory({ path: dir }),
-        StoredName.make(name),
-      );
+      return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }));
     }),
   );
 
@@ -278,7 +275,7 @@ describe("one program of a document, published and graded", () => {
 
                       c.note(kind);
                       const { bytes, digest, root, rubrics } = yield* storedInputOf(db, {
-                        package: name,
+                        package: packageNameOf(listed),
                         path: document.path,
                       });
                       assert.strictEqual(rubrics.size, 0, `${name}: carries no rubric version`);

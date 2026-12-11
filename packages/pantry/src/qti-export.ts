@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { nameHexOf } from "#pantry/qti/limits.ts";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { exportTo, replaceWith, requireReplaceable } from "#pantry/cli/args.ts";
@@ -52,7 +53,7 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
       data: {
         dry_run: true,
         entries,
-        package: named,
+        package: nameHexOf(named),
         target: target.path,
         target_action: action,
       },
@@ -69,7 +70,7 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
   );
   const written = yield* replaceWith(target, (staged) => writePackage(entries, staged));
 
-  yield* reportExported(mode, { entries: written, package: named, target: target.path });
+  yield* reportExported(mode, { entries: written, package: nameHexOf(named), target: target.path });
 });
 
 /**

@@ -18,6 +18,16 @@ import { UploaderLogin } from "#pantry/db/served.ts";
 import { itemFacts, itemText, testFacts, testText } from "#pantry/qti/written-items.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { bounded } from "#pantry/test/deadline.ts";
+import { textDigestOf } from "#pantry/import/extract.ts";
+
+/**
+ * A hand-written package's name: any digest serves, the facts written by hand under it, so the
+ * digest of its label.
+ *
+ * @param label - The package's label.
+ * @returns Its name.
+ */
+const nameOf = (label: string) => textDigestOf(label);
 
 describe("qti/member-reads.db.test.ts, on a copy of the run's database", () => {
   layer(
@@ -33,23 +43,39 @@ describe("qti/member-reads.db.test.ts, on a copy of the run's database", () => {
           const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
           const item = itemText("pmember", "Which letter is first?");
           yield* db.workload.insertItemWrite.once({
-            facts: { insert: itemFacts("pmember", item) },
+            facts: { insert: itemFacts(nameOf("pmember"), "pmember", item) },
             params: {},
           });
 
-          const declared = testText("pdeclared", "pmember", "SCORE");
+          const declared = testText("pdeclared", nameOf("pmember"), "SCORE");
           const stored = yield* Effect.result(
             db.workload.insertTestWrite.once({
-              facts: { insert: testFacts("pdeclared", declared, "pmember", "SCORE") },
+              facts: {
+                insert: testFacts(
+                  nameOf("pdeclared"),
+                  "pdeclared",
+                  declared,
+                  nameOf("pmember"),
+                  "SCORE",
+                ),
+              },
               params: {},
             }),
           );
           assert.isTrue(Result.isSuccess(stored), `i.SCORE is the item's: ${String(stored)}`);
 
-          const undeclared = testText("pundeclared", "pmember", "SCORX");
+          const undeclared = testText("pundeclared", nameOf("pmember"), "SCORX");
           const refused = yield* Effect.result(
             db.workload.insertTestWrite.once({
-              facts: { insert: testFacts("pundeclared", undeclared, "pmember", "SCORX") },
+              facts: {
+                insert: testFacts(
+                  nameOf("pundeclared"),
+                  "pundeclared",
+                  undeclared,
+                  nameOf("pmember"),
+                  "SCORX",
+                ),
+              },
               params: {},
             }),
           );

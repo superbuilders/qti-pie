@@ -23,7 +23,6 @@ import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import { itemFactsOf, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { readSentXml } from "#timeback/sent.ts";
@@ -138,7 +137,6 @@ describe("a publish", () => {
             identifier,
             kind: "item" as const,
             name: identifier,
-            package: packageNameOf(0),
             title: new TextEncoder().encode("Café"),
           }));
         const first = yield* publishFactsOf(
@@ -314,7 +312,6 @@ describe("a publish", () => {
             identifier,
             kind: "item",
             name: identifier,
-            package: packageNameOf(0),
             title: new TextEncoder().encode("Café"),
           },
         );

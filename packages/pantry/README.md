@@ -22,10 +22,10 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` and `KindedMediaType` rows, and `ServedFile.type` is a served file's one media type |
 | `qti/media-policy.ts` | `extensionMediaTypes`, each extension that fixes its files' media type, as data alone, importing nothing |
 | `qti/kinded-media-policy.ts` | `kindedMediaTypes`, the media types of the extensions whose type the reference decides (`audio/webm`, `video/webm`), as data alone, importing nothing |
-| `qti/package.ts` | `PackageItemRef`, `(package, path, start) → itemPackage, itemPath`: each item ref of a test or a section document whose `href`, `qti-package:<name>/<path>`, names an item document of another package the database holds (spec reading `package-item-ref`), the pair a reader joins the item on in its own package |
+| `qti/package.ts` | `PackageItemRef`, `(package, path, start) → itemPackage, itemPath`: each item ref of a test or a section document whose `href`, `qti-package:<name>/<path>` with the name's 64 hex digits, names an item document of another package the database holds (spec reading `package-item-ref`), the pair a reader joins the item on in its own package |
 | `qti/roles.ts`, `qti/logins.ts` | `Uploader` and `UploaderApp`, whose one program is `insertWrite`, the import's insert-only publish (a package is never changed or removed), and `uploaderWrites`; `Author` and `AuthorApp`, which read and write nothing |
 | `package/read.ts` | `locatePackage(path)`: a path parsed once into a `PackageLocation`, a `Directory` or a `Zip`, which the reader and the export take |
-| `import/read.ts` | `readPackage(location, name)`: one read under the name the package is stored by, bytes to documents, and every file's bytes by its path |
+| `import/read.ts` | `readPackage(location)`: one read, bytes to documents, and every file's bytes by its path; the writer names the package after (`packageNameOf`, `admitPackage(pkg, name)`) |
 | `import/program.ts` | `importRowsOf`: the rows a read package is written as, for `insertWrite`, and its media files with their digests |
 | `import/package.ts` | `importPackage(db.workload, pkg)`: its media put in the `MediaStore`, then `importRowsOf` applied once through an uploader `Db`'s `insertWrite` |
 | `package/media.ts` | `MediaStore`, the content-addressed store media bytes live in, whose `put(bytes)` returns the digest it computes, and its folder and in-memory layers |
@@ -54,18 +54,17 @@ import through `insertWrite`, in its own transaction:
 
 ```ts
 const location = yield* locatePackage(dir)
-const pkg = yield* readPackage(location, yield* Schema.decodeUnknownEffect(StoredName)("g3-science"))
-const { insert, media } = yield* importRowsOf(pkg)
+const pkg = yield* readPackage(location)
+const { insert, media } = yield* admitPackage(pkg, packageNameOf(pkg))
 yield* Effect.forEach(media, ({ bytes, digest }) => upload(digest, bytes))
 const db = yield* Db.open(UploaderServed.roles.uploader, {})
-const outcome = yield* db.workload.insertWrite.once({ facts: { insert }, params: { package: pkg.name } })
+const outcome = yield* db.workload.insertWrite.once({ facts: { insert }, params: {} })
 ```
 
-A package is stored under the name `readPackage` is given, a `StoredName` (`qti/limits.ts`): an NCName of at most 255
-UTF-8 bytes, which the caller parses before anything is read, never under its manifest's identifier, which IMS Content Packaging makes
-unique within one manifest alone (spec reading `package-name`). A name is one revision for as long as it stands: a package under a
-new name is `accepted`, the same package again under its name is `unchanged`, and another package under a stored name
-is refused on the keys the two share. A refusal is grizzle's `refused` call error; `rulesOf(error.refused.laws)` names
+A package is named by the SHA-256 of its content (`PackageName`, `qti/limits.ts`; `packageNameOf`, `import/extract.ts`),
+which no caller chooses, never by its manifest's identifier, which IMS Content Packaging makes unique within one manifest
+alone (spec reading `package-name`). A content no stored package has is `accepted`; the same content again is the same
+name, `unchanged`, and inserts nothing; a changed package is another name. A refusal is grizzle's `refused` call error; `rulesOf(error.refused.laws)` names
 its QTI rules.
 
 Or it imports one with its media put in its `MediaStore` (`package/media.ts`) and its refusal named, through its
@@ -103,15 +102,14 @@ describes the settings, the owner role and the role prefix.
 $ cd packages/pantry
 $ scripts/db.sh create
 $ scripts/db.sh migrate
-$ node src/qti-import.ts ./my-package my-package
-$ node src/qti-export.ts ./out my-package
-$ node src/qti-roundtrip.ts ./my-package my-package
+$ node src/qti-import.ts ./my-package
+$ node src/qti-export.ts ./out <the 64 hex digits qti-import printed>
+$ node src/qti-roundtrip.ts ./my-package
 ```
 
-`import` stores the package under the name it is given, an NCName such as `my-package`, which `export` takes, and its
-media files' bytes in the local media store, the folder `QTI_PIE_MEDIA` names, by their SHA-256. A manifest's identifier is unique within its manifest alone (IMS Content Packaging 1.2, §6.11.4), so it names
-no package: another package under a stored name is refused, since a name is one revision, and two packages that share a
-manifest identifier are two names.
+`import` stores the package and prints its name, the SHA-256 of its content as 64 hex digits, which `export` takes, and
+its media files' bytes in the local media store, the folder `QTI_PIE_MEDIA` names, by their SHA-256. A manifest's identifier is unique within its manifest alone (IMS Content Packaging 1.2, §6.11.4), so it names
+no package: two packages that share a manifest identifier are two names, and the same package imported twice is one.
 
 ## Commands
 
@@ -160,8 +158,8 @@ A key holds each of its texts as itself: grizzle hashes no key behind its author
 whose key, containment target or family axis a text could make outgrow PostgreSQL's B-tree entry (`BTMaxItemSize`,
 2,704 bytes). So each kind of text a key holds has one byte bound, what the widest key it stands in leaves it beside a
 package's name and the bounds before it, each derived by grizzle's `keyTextBytes` and documented where it is declared
-(`src/qti/limits.ts`): a package's name 255 bytes (`nameMaxBytes`, Linux's `NAME_MAX`, since every producer writes a
-package as a directory of its name), an entry's path 790, a QTI identifier 503, an `xs:ID` 795, a namespace name 792,
+(`src/qti/limits.ts`): a package's name is no text but a 32-byte SHA-256 (`nameBytes`; the bounds were derived beside a
+255-byte name, so the keys hold them with bytes to spare), an entry's path 790, a QTI identifier 503, an `xs:ID` 795, a namespace name 792,
 an XML name 793, a LOM term's text and a reading's number 777, a base value's text 1,501, a `data-ssml` member's name
 1,592 and an attribute's lexical form an overlay copies into a key 1,601 (an interaction's attribute, an `m:cn`'s
 `type` or `base`, a rounding's `figures`, collapsed or not). A longer text is
