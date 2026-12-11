@@ -1,7 +1,8 @@
 /**
  * TimeBack's content as the suites grade it: the stored text repaired as a converter writes it
  * (`#processing/alpha/timeback-repairs.ts`: STORE-DECLARE's content rules and shims, every tree
- * repair, gaps that share an identifier written apart, the gap bins, then the choices renamed),
+ * repair, gaps that share an identifier written apart, the gap bins, the choices renamed, then
+ * the keys made enterable),
  * read by crust, and compiled by the core's own compile, as a grading service compiles it, after
  * its hand-off check. The old in-memory entry applied the same repairs in the same order, so each
  * suite's expectations, written against it and the old service, hold the repaired content to the
@@ -13,6 +14,7 @@ import { assert } from "@effect/vitest";
 import { handoffRefusal } from "#processing/alpha/service.ts";
 import type { GraderHosts } from "#processing/alpha/service.ts";
 import { choiceIdentity } from "#processing/alpha/timeback/choice-identity.ts";
+import { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
 import { gapBins } from "#processing/alpha/timeback/gap-bins.ts";
 import { repeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
@@ -85,12 +87,13 @@ export const repairedItemOver = (
     };
   }
 
-  const repeated = repeatedChoice(renamed.root);
+  const { root } = enterableKeys(renamed.root);
+  const repeated = repeatedChoice(root);
   if (repeated !== undefined) {
     return { ok: false, refusal: repeated };
   }
 
-  const compiled = compileItemOver(renamed.root, digest, operatorTable, operators, noRubrics);
+  const compiled = compileItemOver(root, digest, operatorTable, operators, noRubrics);
   const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
 
   return enterable.ok ? earningKey(operatorTable, enterable.value) : enterable;

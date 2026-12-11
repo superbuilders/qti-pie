@@ -90,13 +90,6 @@ const spellings = (name: string): readonly string[] => [
 const cases: readonly {
   readonly code: string;
   readonly name: string;
-  /**
-   * The core's refusal of the item as repaired, where it refuses it: STORE-DECLARE's
-   * `multi-correct-single` keeps a repeated key value (`A`, `B`, `A` read as a multiple key no
-   * candidate can enter), which no answer ever matched on the old service either; the core refuses
-   * such a key (`unenterable-key`) rather than grade every answer wrong.
-   */
-  readonly repaired?: string;
   readonly xml: string;
 }[] = [
   ...spellings("match_correct").map((uri) => ({
@@ -115,9 +108,6 @@ const cases: readonly {
     ].map((keys) => ({
       code: "value-cardinality",
       name: `several keys ${keys.join(",")} under max-choices ${cardinality === "single" ? "1" : "2"}`,
-      ...(cardinality === "multiple" && keys.length > new Set(keys).size
-        ? { repaired: "unenterable-key" }
-        : {}),
       xml: item(
         `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response>${keys
           .map((key) => `<qti-value>${key}</qti-value>`)
@@ -330,7 +320,7 @@ const summaryForPicked = (compiled: CompiledItem, choices: readonly string[]) =>
 };
 
 describe("TimeBack's content readings", () => {
-  it("are STORE-DECLARE's build, byte for byte, and import nothing", () => {
+  it("are the pinned build, byte for byte, and import nothing", () => {
     const bytes = readFileSync(new URL("timeback-codemod.js", import.meta.url));
     assert.strictEqual(createHash("sha256").update(bytes).digest("hex"), codemodSha256);
 
@@ -387,7 +377,7 @@ describe("TimeBack's content readings", () => {
           box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier, a qti-or listing a multiple response's key inside qti-match, an integer base value written 3/7, two conditions side by side",
           members: [first, ...rest],
           oracle:
-            "STORE-DECLARE's content rules and shims: the item as repaired compiles on the core's own compile, but a key no candidate can enter",
+            "STORE-DECLARE's content rules and shims, and the keys made enterable: the item as repaired compiles on the core's own compile",
           suite: "processing/alpha/timeback-xml-compiles",
         },
         (each) => {
@@ -396,7 +386,7 @@ describe("TimeBack's content readings", () => {
           const repaired = repairedItem(each.xml, { sha256: "7".repeat(64) }, noGraderHost);
           assert.strictEqual(
             repaired.ok ? "compiled" : repaired.refusal.code,
-            each.repaired ?? "compiled",
+            "compiled",
             each.name,
           );
         },

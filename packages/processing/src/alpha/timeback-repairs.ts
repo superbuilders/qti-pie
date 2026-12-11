@@ -20,9 +20,11 @@
  *   bins rewritten as a Graphic Gap Match or a Match, every identifier and pair kept, an image
  *   drawn where the item has none ({@link binsSvg}, stored at its `path`), an interaction no
  *   rewrite is exact for listed.
- * - Last, the choices interactions repeat one another's identifiers by ({@link choiceIdentity},
+ * - Then the choices interactions repeat one another's identifiers by ({@link choiceIdentity},
  *   fallback `choice-identity-per-interaction`): renamed by a recorded table, by which
  *   {@link renamedAnswers} maps an item's recorded answers.
+ * - Last, keys no child can enter ({@link enterableKeys}): a repeated key value dropped, else the
+ *   unenterable key dropped, each recorded as the key's fate.
  *
  * The typed readings among the tree's fallbacks (`text-entry-normalise`,
  * `string-number-comparison`, `typed-number-reading`) write the operators `normalize-text`,
@@ -55,6 +57,8 @@ export type {
 export { repeatedGapAnswers, repeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 export type { GapRenames, RepeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 export { binsSvg, gapBins } from "#processing/alpha/timeback/gap-bins.ts";
+export { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
+export type { EnterableKeys, KeyFate } from "#processing/alpha/timeback/enterable-keys.ts";
 export type {
   Bin,
   BinRewrite,
