@@ -43,6 +43,8 @@ import {
   insertItemWrite,
   insertStimulusWrite,
   insertTestWrite,
+  itemTraitsOf,
+  storedContentOf,
 } from "@qti-pie/pantry/qti/logins.ts";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
@@ -60,6 +62,7 @@ import {
   DocumentOwner,
   DocumentTime,
   DocumentVersion,
+  JsonRefSlot,
   JsonSlot,
   MetadataPath,
   MetadataString,
@@ -74,6 +77,7 @@ import {
   VersionBody,
   VersionDocument,
   VersionSource,
+  XmlRefSlot,
   XmlSlot,
   documentTimeKey,
 } from "#timeback/schema.ts";
@@ -151,6 +155,7 @@ interface ReplyTerms extends MetadataTerms {
   readonly bodyDigest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
   readonly digest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
   readonly extractor: g.TermOf<typeof VersionDocument.fields.extractor, unknown, g.InputOrigin>;
+  readonly path: g.TermOf<typeof VersionDocument.fields.path, unknown, g.InputOrigin>;
   readonly package: g.TermOf<typeof VersionDocument.fields.package, unknown, g.InputOrigin>;
 }
 
@@ -379,6 +384,61 @@ const jsonSlotsOf = (at: ReplyTerms) =>
   });
 
 /**
+ * Build the reference slots of a reply's XML text, a set keyed by `place`: each slot's UTF-16
+ * range, how the served href is written there, and the href itself, the reference's
+ * `ReferenceTarget.served` in the version's package, which the host writes in place of the stored
+ * urn.
+ *
+ * @param at - The reply's row.
+ * @returns Each slot's place, range, encoding and served href.
+ */
+const xmlRefSlotsOf = (at: ReplyTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { encoding, from, name, place, start, to } = g.v(XmlRefSlot, "xmlRefSlot");
+    const { served } = g.v(ReferenceTarget, "xmlRefTarget");
+
+    return r
+      .match(XmlRefSlot, {
+        encoding,
+        extractor: at.extractor,
+        from,
+        name,
+        place,
+        start,
+        to,
+        xml: at.digest,
+      })
+      .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
+      .find({ encoding, from, place, served, to });
+  });
+
+/**
+ * Build the reference slots of a reply's JSON content, as {@link xmlRefSlotsOf} builds its XML's.
+ *
+ * @param at - The reply's row.
+ * @returns Each slot's place, range, encoding and served href.
+ */
+const jsonRefSlotsOf = (at: ReplyTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { encoding, from, name, place, start, to } = g.v(JsonRefSlot, "jsonRefSlot");
+    const { served } = g.v(ReferenceTarget, "jsonRefTarget");
+
+    return r
+      .match(JsonRefSlot, {
+        encoding,
+        extractor: at.extractor,
+        from,
+        name,
+        place,
+        start,
+        to,
+        xml: at.digest,
+      })
+      .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
+      .find({ encoding, from, place, served, to });
+  });
+
+/**
  * Build the media slots of a reply's body, as {@link xmlSlotsOf} builds its XML's.
  *
  * @param at - The reply's row.
@@ -428,7 +488,7 @@ export const replyOf = g.answered(
         updatedAt,
         version,
       } = g.v(CurrentChange, "replyLatest");
-      const { digest, extractor, package: pkg } = g.v(VersionDocument, "replyDocument");
+      const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "replyDocument");
       const { text: xml } = g.v(Content, "replyText");
       const { text: content } = g.v(ContentJson, "replyJson");
       const { bodyDigest } = g.v(VersionBody, "replyBody");
@@ -459,6 +519,7 @@ export const replyOf = g.answered(
           kind,
           number: version,
           package: pkg,
+          path,
         })
         .match(Content, { digest, text: xml })
         .match(ContentJson, { extractor, text: content, xml: digest })
@@ -481,6 +542,7 @@ export const replyOf = g.answered(
           number: version,
           ownerSeq,
           package: pkg,
+          path,
           revision,
           seq,
           standing,
@@ -491,6 +553,8 @@ export const replyOf = g.answered(
     })
     .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+    .attach("xmlRefSlots", (row) => xmlRefSlotsOf(row), "array")
+    .attach("jsonRefSlots", (row) => jsonRefSlotsOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
@@ -523,7 +587,7 @@ export const replyAt = g.answered(
         version,
       } = g.v(CurrentChange, "replyLatest");
       const number = r.param("number", g.natural);
-      const { digest, extractor, package: pkg } = g.v(VersionDocument, "replyDocument");
+      const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "replyDocument");
       const { text: xml } = g.v(Content, "replyText");
       const { text: content } = g.v(ContentJson, "replyJson");
       const { bodyDigest } = g.v(VersionBody, "replyBody");
@@ -547,7 +611,7 @@ export const replyAt = g.answered(
           updatedAt,
           version,
         })
-        .match(VersionDocument, { digest, extractor, identifier, kind, number, package: pkg })
+        .match(VersionDocument, { digest, extractor, identifier, kind, number, package: pkg, path })
         .match(Content, { digest, text: xml })
         .match(ContentJson, { extractor, text: content, xml: digest })
         .match(VersionBody, { bodyDigest, identifier, kind, number })
@@ -569,6 +633,7 @@ export const replyAt = g.answered(
           number,
           ownerSeq,
           package: pkg,
+          path,
           revision,
           seq,
           standing,
@@ -579,6 +644,8 @@ export const replyAt = g.answered(
     })
     .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+    .attach("xmlRefSlots", (row) => xmlRefSlotsOf(row), "array")
+    .attach("jsonRefSlots", (row) => jsonRefSlotsOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
@@ -870,35 +937,19 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
   .insertAll(changeFacts);
 
 /**
- * A change of TimeBack's history as it was, for the bulk load: its seq, times, revision, standing
- * and facts stated, whatever step it is (the laws decide), with its key stated again.
+ * A batch of TimeBack's history as it was, for the bulk load: each row of `DocumentChange` a change
+ * of one key, its seq, times, revision, standing and facts stated, whatever step it is (the laws
+ * decide), its `source` `timeback` and its `floor` 0 (held by "Above the floor"), with each key's
+ * `DocumentKey` row stated again (a stored key is an exact repeat, which inserts nothing). A
+ * change's `at` is the call's instant at its key, so a call holds at most one change of a key: a
+ * key's history loads one call per change, each call a batch of many keys (QTI-service sizes the
+ * load by the snapshot's counts).
  */
-export const loadWrite = g.ChangeSet.empty(Timeback)
-  .insert(
-    DocumentChange,
-    g.query(Timeback).rule((r) =>
-      r.find({
-        createdAt: r.param("createdAt", DocumentTime),
-        floor: g.Type.literal(g.natural, 0n),
-        hasMetadata: r.param("hasMetadata", g.bool),
-        hasOwner: r.param("hasOwner", g.bool),
-        hasTools: r.param("hasTools", g.bool),
-        identifier: r.param("identifier", DocumentIdentifier),
-        kind: r.param("kind", g.closedId(DocumentRoot)),
-        metadataSeq: r.param("metadataSeq", g.natural),
-        ownerSeq: r.param("ownerSeq", g.natural),
-        revision: r.param("revision", g.natural),
-        seq: r.param("seq", g.natural),
-        source: ChangeSource.handle("timeback"),
-        standing: r.param("standing", g.closedId(Standing)),
-        toolsSeq: r.param("toolsSeq", g.natural),
-        updatedAt: r.param("updatedAt", DocumentTime),
-        version: r.param("version", g.natural),
-      }),
-    ),
-  )
-  .insertAll(changeFacts)
-  .insert(DocumentKey, keyRow);
+export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
+  ...changeFacts,
+  DocumentChange: [],
+  DocumentKey: [],
+});
 
 /**
  * The revision floor, written once at the freeze, after TimeBack takes its last write.
@@ -1006,14 +1057,17 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
 
 /**
  * The facts a publish states beside pantry's package: the package's bundle, its text's JSON, the
- * slots of the text and of its JSON, and the keys its external references name. A text already
+ * media and reference slots of the text and of its JSON, and the keys its external references name
+ * with the href each serves. A text already
  * stored, its JSON and its slots are exact repeats, which insert nothing.
  */
 const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
   ContentJson: [],
+  JsonRefSlot: [],
   JsonSlot: [],
   PackageBundle: [],
   ReferenceTarget: [],
+  XmlRefSlot: [],
   XmlSlot: [],
 });
 
@@ -1090,7 +1144,8 @@ export const reviveTestPublished = g.ChangeSet.union(
 );
 
 /**
- * A loaded change that publishes a new item package.
+ * A batch of loaded changes that publishes new item packages: {@link loadWrite} with pantry's item
+ * write, which reads back the packages it founded, and {@link publishFacts}.
  */
 export const loadItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, loadWrite),
@@ -1098,7 +1153,7 @@ export const loadItemPublished = g.ChangeSet.union(
 );
 
 /**
- * A loaded change that publishes a new stimulus package.
+ * {@link loadItemPublished} for stimuli.
  */
 export const loadStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, loadWrite),
@@ -1106,7 +1161,7 @@ export const loadStimulusPublished = g.ChangeSet.union(
 );
 
 /**
- * A loaded change that publishes a new test package.
+ * {@link loadItemPublished} for tests.
  */
 export const loadTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, loadWrite),
@@ -1241,7 +1296,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
         updatedAt,
         version,
       } = g.v(CurrentChange, "itemLatest");
-      const { digest, extractor, package: pkg } = g.v(VersionDocument, "itemDocument");
+      const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "itemDocument");
       const { text: xml } = g.v(Content, "itemText");
       const { text: content } = g.v(ContentJson, "itemJson");
       const { bodyDigest } = g.v(VersionBody, "itemBody");
@@ -1269,6 +1324,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
           kind,
           number: version,
           package: pkg,
+          path,
         })
         .match(Content, { digest, text: xml })
         .match(ContentJson, { extractor, text: content, xml: digest })
@@ -1288,6 +1344,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
           number: version,
           ownerSeq,
           package: pkg,
+          path,
           revision,
           toolsSeq,
           updatedAt,
@@ -1296,6 +1353,8 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
     })
     .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+    .attach("xmlRefSlots", (row) => xmlRefSlotsOf(row), "array")
+    .attach("jsonRefSlots", (row) => jsonRefSlotsOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array");
 
@@ -1466,12 +1525,14 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         bundleOf,
         documentOf,
         floorWrite,
+        itemTraitsOf,
         keyOfName,
         lastPackage,
         loadItemPublished,
         loadStimulusPublished,
         loadTestPublished,
         loadWrite,
+        storedContentOf,
       }),
     ],
   });

@@ -41,14 +41,14 @@ const InstalledTables = Schema.Struct({
 const levelSchemas = ["timeback", "timeback_stored"] as const;
 
 /**
- * The tables the level installs at grizzle 79943d0c: 21 base relations and 4 stored derived ones.
+ * The tables the level installs at grizzle 79943d0c: 23 base relations and 4 stored derived ones.
  */
-const tableBudget = 25;
+const tableBudget = 27;
 
 /**
  * The indexes the level installs at grizzle 79943d0c, primary keys included.
  */
-const indexBudget = 76;
+const indexBudget = 89;
 
 describe("timeback/schema-budget", () => {
   it("installs no more tables and indexes than this pin's budget", () => {

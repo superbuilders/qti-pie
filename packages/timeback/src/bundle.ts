@@ -1,12 +1,12 @@
 /**
- * A Timeback package's bundle (`PackageBundle` of `#timeback/schema.ts`): the SHA-256 of
- * everything a stored package resolves to, so a write reuses a stored package (`bundleOf` of
+ * A Timeback package's bundle (`PackageBundle` of `#timeback/schema.ts`): the SHA-256 of everything
+ * a stored package resolves to, so a write reuses a stored package (`bundleOf` of
  * `#timeback/logins.ts`) only where the package it would publish is that package in every part a
- * read can see: its document's canonical text (by `Content`'s digest), the extractor that wrote
- * its facts, each media file (its entry path and the digest of its bytes) and each external
- * reference's target key. The same text beside another image, under another extractor, or naming
- * another version's key is another bundle, so it is published as a package of its own (design T,
- * Neon round 2 A-3).
+ * read can see: its document's canonical text (by `Content`'s digest), the extractor that wrote its
+ * facts, each media file (its entry path and the digest of its bytes) and each external reference's
+ * target key and the href it serves. The same text beside another image, under another extractor,
+ * or naming another version's key is another bundle, so it is published as a package of its own
+ * (design T, Neon round 2 A-3).
  *
  * The digest is of one canonical text, a JSON array that names each part once and sorts each set
  * by its key, so the same bundle always has the same digest, whatever order its parts were read
@@ -32,6 +32,10 @@ export interface BundleTarget {
   readonly identifier: string;
   readonly kind: string;
   readonly name: string;
+  /**
+   * The href as the source document had it, which every reply serves in place of the stored one.
+   */
+  readonly served: string;
   readonly start: bigint;
 }
 
@@ -74,7 +78,7 @@ const byStart = (a: string, b: string): number => {
 };
 
 /**
- * The canonical text of a bundle: `["timeback-bundle-1", digest, extractor, media, targets]`,
+ * The canonical text of a bundle: `["timeback-bundle-2", digest, extractor, media, targets]`,
  * each digest as its hex, the media sorted by path and the targets by `(start, name)`, each a
  * fixed-arity array, so `JSON.stringify` writes one text for one bundle and no two bundles share
  * one.
@@ -84,7 +88,7 @@ const byStart = (a: string, b: string): number => {
  */
 export const bundleTextOf = (bundle: Bundle): string =>
   JSON.stringify([
-    "timeback-bundle-1",
+    "timeback-bundle-2",
     g.Sha256.toHex(bundle.digest),
     bundle.extractor,
     bundle.media
@@ -92,7 +96,14 @@ export const bundleTextOf = (bundle: Bundle): string =>
       .toSorted((a, b) => byUnits(a[0], b[0])),
     bundle.targets
       .map(
-        (target) => [target.start.toString(), target.name, target.kind, target.identifier] as const,
+        (target) =>
+          [
+            target.start.toString(),
+            target.name,
+            target.kind,
+            target.identifier,
+            target.served,
+          ] as const,
       )
       .toSorted((a, b) => byStart(a[0], b[0]) || byUnits(a[1], b[1])),
   ]);
