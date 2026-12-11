@@ -6094,14 +6094,16 @@ against it. A reading that is not an information-model-over-XSD case says which 
     (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`), which QTI 3.0.1 cannot write (the ASI XSD's
     `GapDType` declares no `match-max`, and admission refuses a second choice, `gapMatchGapFull`), is rewritten into
     the interaction QTI 3.0.1 gives bins, every identifier and pair kept, so its key, processing and recorded answers
-    stand (QTI-service's ruling, 2026-12-11): where the key repeats a pair, a Graphic Gap Match (§5.60, whose response
-    may repeat a pair), each gap a hotspot of its bin's capacity, on the item's own image where it draws its bins as
-    positioned boxes, else on a plain SVG of labelled boxes drawn deterministically (`binsSvg`) and stored at
-    `media/<sha256>.svg`; otherwise a Match (§5.88), the bins its second set. A gap is a bin where it writes a
-    `match-max` other than 1, or where the key fills it more than once from sources that may be placed more than
-    once; a key that repeats a pair into a gap writing no capacity from a bounded source is listed for a person, and
-    alternatives (`map_response` crediting either of two cards in one gap) are left as written. The read-time slots
-    (`tbcap.G.k`) and the answer's re-slotting it replaces are deleted.
+    stand (QTI-service's ruling, 2026-12-11): where the key repeats a pair or the item draws its bins as boxes
+    positioned over its own image, a Graphic Gap Match (§5.60, whose response may repeat a pair), each gap a hotspot
+    of its bin's capacity, on that image, else on a plain SVG of labelled boxes drawn deterministically (`binsSvg`)
+    and stored at `media/<sha256>.svg`; otherwise a Match (§5.88), the bins its second set. A gap is a bin where it
+    writes a `match-max` other than 1, or where the key fills it more than once with distinct pairs and either
+    compares the key whole (no mapping: STORE-DECLARE's `map-no-mapping` grades the item by `match_correct`, as the
+    old service did) or places sources that may be placed more than once, or repeats a pair from an unbounded
+    source; a key that repeats a pair into a gap writing no capacity from a bounded source is listed for a person,
+    and alternatives (a mapping crediting either of two single-use cards in one gap) are left as written. The
+    read-time slots (`tbcap.G.k`) and the answer's re-slotting it replaces are deleted.
   - At the text, before the item is parsed, the converter applies (`codemodContent`, then `codemodShims`;
     `codemodTimeBack` is both) STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
     dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its

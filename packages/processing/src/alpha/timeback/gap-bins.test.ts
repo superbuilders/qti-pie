@@ -362,13 +362,30 @@ describe("gapBins: TimeBack's gap bins written as QTI 3.0.1", () => {
     assert.deepStrictEqual(again.rewrites, []);
   });
 
-  it("leaves alternatives as written, and lists a duplicated key entry for a person", () => {
+  it("sorts distinct cards a whole key places in one unbounded gap, leaves alternatives a mapping credits, and lists a duplicated key entry", () => {
+    const twoCards = itemOf(
+      ["L1 G1", "L2 G1"],
+      `<qti-gap-match-interaction response-identifier="RESPONSE"><qti-gap-text identifier="L1" match-max="1">a</qti-gap-text><qti-gap-text identifier="L2" match-max="1">b</qti-gap-text><p>Blank: <qti-gap identifier="G1"/></p></qti-gap-match-interaction>`,
+      `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>`,
+    );
+    const whole = binsOf(twoCards);
+    assert.deepStrictEqual(whole.rewrites, [
+      {
+        bins: [{ capacity: 2, identifier: "G1", label: "Blank" }],
+        form: "match",
+        image: "item",
+        response: "RESPONSE",
+      },
+    ]);
+    core(whole.root);
+
     const alternatives = rootOf(
-      itemOf(
-        ["L1 G1", "L2 G1"],
-        `<qti-gap-match-interaction response-identifier="RESPONSE"><qti-gap-text identifier="L1" match-max="1">a</qti-gap-text><qti-gap-text identifier="L2" match-max="1">b</qti-gap-text><p>Blank: <qti-gap identifier="G1"/></p></qti-gap-match-interaction>`,
-        `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response"/>`,
-      ),
+      twoCards
+        .replace(
+          "</qti-correct-response>",
+          `</qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="L1 G1" mapped-value="1"/><qti-map-entry map-key="L2 G1" mapped-value="1"/></qti-mapping>`,
+        )
+        .replace("rptemplates/match_correct", "rptemplates/map_response"),
     );
     assert.deepStrictEqual(gapBins(alternatives), {
       images: [],

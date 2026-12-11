@@ -10,24 +10,27 @@
  * HC-CULL's proposal):
  *
  * - Where the key places one source in a bin more than once (a symbol dragged into a picture graph's
- *   row three times), a Graphic Gap Match (QTI 3.0.1 §5.60: the one interaction whose response may
- *   repeat a pair): each gap a `qti-associable-hotspot` of its bin's capacity, the sources kept.
- *   Its image is the item's own where the item draws its bins as boxes positioned over one
- *   (`position: relative` around an `img`, each gap in a `position: absolute` box: the box's
- *   rectangle the hotspot's), else one drawn here ({@link binsSvg}): a plain SVG of the bins'
- *   labels and boxes, stored by the converter at `media/<sha256>.svg`.
+ *   row three times), or the item draws its bins as boxes over its own image, a Graphic Gap Match
+ *   (QTI 3.0.1 §5.60: the one interaction whose response may repeat a pair): each gap a
+ *   `qti-associable-hotspot` of its bin's capacity, the sources kept. Its image is the item's own
+ *   where the item draws its bins as boxes positioned over one (`position: relative` around an
+ *   `img`, each gap in a `position: absolute` box: the box's rectangle the hotspot's), else one
+ *   drawn here ({@link binsSvg}): a plain SVG of the bins' labels and boxes, stored by the
+ *   converter at `media/<sha256>.svg`.
  * - Otherwise a Match (§5.88): the sources the first set, the bins the second, each bin its label and
  *   its capacity.
  *
  * A gap is a bin where it writes a `match-max` other than 1, or where it writes none and the key
- * fills it more than once with distinct pairs whose sources may be placed more than once, or with
- * one pair repeated whose source is unbounded (`match-max="0"`). A bin's capacity is its written
+ * fills it more than once with distinct pairs, the key compared whole (the response declares no
+ * mapping: STORE-DECLARE's `map-no-mapping` grades such an item by `match_correct`, as the old
+ * service did) or their sources placeable more than once, or with one pair repeated whose source is
+ * unbounded (`match-max="0"`). A bin's capacity is its written
  * `match-max` (0 unbounded), widened to the key's uses where the key fills it more; a source the
  * key places more often than its `match-max` allows is widened too. An interaction whose key
  * repeats a pair into a gap that writes no capacity, from a source that is not unbounded, is left
- * as written and listed for a person: that is a duplicated key entry, not a bin. A key alone
- * filling a gap twice with distinct sources each placeable once is alternatives (`map_response`
- * crediting either), not a bin, and is left as written.
+ * as written and listed for a person: that is a duplicated key entry, not a bin. A key filling a
+ * gap twice with distinct sources each placeable once, beside a mapping that credits each pair, is
+ * alternatives (`map_response` crediting either), not a bin, and is left as written.
  *
  * @module
  */
@@ -441,6 +444,12 @@ const rewriteOf = (
     .map((value) =>
       collapsed(value.children.map((child) => (child.kind === "text" ? child.value : "")).join("")),
     );
+  const mapped = qtiChildren(root).some(
+    (declaration) =>
+      declaration.local === "qti-response-declaration" &&
+      collapsed(attributeOf(declaration, "identifier") ?? "") === response &&
+      qtiChildren(declaration).some((part) => part.local === "qti-mapping"),
+  );
   const below = withAncestors(interaction);
   const sources = below
     .map(({ element }) => element)
@@ -484,7 +493,7 @@ const rewriteOf = (
       const capacity = countOf(written) ?? uses;
       capacities.set(gap.identifier, capacity === 0 ? 0 : Math.max(capacity, uses));
     } else if (uses > 1 && repeated.length === 0) {
-      if ([...gap.pairs.keys()].every((source) => sourceMax.get(source) !== 1)) {
+      if (!mapped || [...gap.pairs.keys()].every((source) => sourceMax.get(source) !== 1)) {
         capacities.set(gap.identifier, uses);
       }
     } else if (uses > 1) {
@@ -541,8 +550,22 @@ const rewriteOf = (
   const associations: readonly (readonly [string, string])[] =
     attributeOf(interaction, "max-associations") === undefined ? [["max-associations", "0"]] : [];
   const repeats = gaps.some((gap) => [...gap.pairs.values()].some((count) => count > 1));
+  const container = below.find(({ element }) =>
+    positioned(attributeOf(element, "style") ?? "", "relative"),
+  )?.element;
+  const picture =
+    container === undefined
+      ? undefined
+      : withAncestors(container)
+          .map(({ element }) => element)
+          .find((element) => isHtml(element, "img"));
+  const boxes = gaps.map((gap) => boxOf(gap.ancestors));
+  const own =
+    picture !== undefined && boxes.every((box) => box !== undefined)
+      ? { boxes, picture }
+      : undefined;
 
-  if (!repeats) {
+  if (!repeats && own === undefined) {
     const unlabelled = bins.find((bin) => bin.label === "");
     if (unlabelled !== undefined) {
       return {
@@ -602,20 +625,6 @@ const rewriteOf = (
     };
   }
 
-  const container = below.find(({ element }) =>
-    positioned(attributeOf(element, "style") ?? "", "relative"),
-  )?.element;
-  const picture =
-    container === undefined
-      ? undefined
-      : withAncestors(container)
-          .map(({ element }) => element)
-          .find((element) => isHtml(element, "img"));
-  const boxes = gaps.map((gap) => boxOf(gap.ancestors));
-  const own =
-    picture !== undefined && boxes.every((box) => box !== undefined)
-      ? { boxes, picture }
-      : undefined;
   const drawnImage = own === undefined ? binsSvg(bins) : undefined;
   const path =
     drawnImage === undefined ? "" : `media/${hexOf(sha256(utf8Bytes(drawnImage.svg)))}.svg`;
