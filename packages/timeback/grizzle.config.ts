@@ -4,9 +4,14 @@ import { leaseNameBytes, grizzleConnection } from "@qti-pie/pantry/db/connection
 
 /**
  * The grizzle configuration of Timeback's level (DRAFT, lane DOC-LEVEL): its one installation,
- * `Timeback` over pantry's `Qti`, with its two logins (`#timeback/installations.ts`, loaded only by
- * the commands that compile them); the committed migrations; and the migration identity's
- * connection to the server pantry's `QTI_PIE_PG_*` settings name (pantry's `grizzleConnection`).
+ * `Timeback` over pantry's `Qti`, with its four logins (`#timeback/installations.ts`, loaded only
+ * by the commands that compile them): `timeback_reader_app`, every GET; `timeback_writer_app`,
+ * every write of one key; `timeback_metadata_app`, the bulk metadata call alone, one atomic call of
+ * up to 850,000 keys, its own login so its `sla` and sessions are none of the writer's; and
+ * `timeback_loader_app`, the bulk load until the freeze. Each login's connections are its total
+ * across the QTI service's tasks (`timebackConnections`). With the committed migrations, and the
+ * migration identity's connection to the server pantry's `QTI_PIE_PG_*` settings name (pantry's
+ * `grizzleConnection`).
  */
 const config = g.defineConfig({
   connection: grizzleConnection,

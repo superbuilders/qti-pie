@@ -1,5 +1,5 @@
 /**
- * The SLA harness of Timeback's three logins: it drives each login's longest call the contract
+ * The SLA harness of Timeback's four logins: it drives each login's longest call the contract
  * allows against an installed and migrated Timeback (pantry's `QTI_PIE_PG_*` settings name it,
  * the machine's server or a managed one alike), several times, and writes what each run took,
  * so each login's `sla`, the longest one call of it may take, is set from a measurement:
@@ -7,9 +7,10 @@
  * - **reader** (`timeback_reader_app`): `testItemsOf` of a test of the most item refs a write may
  *   hold ({@link testItemRefsMax}), each item live; and `replyAt` of the largest item a write may
  *   publish ({@link documentBytesMax}) and of that test.
- * - **writer** (`timeback_writer_app`): `itemsMetadataWrite` of {@link itemsMetadataMax} live items
- *   in one call; and the largest publishes, `createItemPublished` of the largest item and
- *   `createTestPublished` of the test of the most item refs.
+ * - **writer** (`timeback_writer_app`): the largest publishes, `createItemPublished` of the largest
+ *   item and `createTestPublished` of the test of the most item refs.
+ * - **metadata** (`timeback_metadata_app`): `itemsMetadataWrite` of {@link itemsMetadataMax} live
+ *   items in one call, the bulk metadata call's own login.
  * - **loader** (`timeback_loader_app`): `loadItemPublished` of one batch of the largest items
  *   TimeBack stores, at the batch size the bulk load's caller sends: the loader writes TimeBack's
  *   history, so its worst batch is the census's, not the contract's.
@@ -71,6 +72,7 @@ import {
 } from "effect";
 import { Client } from "pg";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { timebackConnections } from "#timeback/installations.ts";
@@ -385,12 +387,14 @@ const measureSlas = Effect.gen(function* measureSlas() {
   );
   const roles = {
     loader: gRuntime.roleNameOf(loaderLogin, { kind: "prefixed", prefix: database }),
+    metadata: gRuntime.roleNameOf(metadataLogin, { kind: "prefixed", prefix: database }),
     reader: gRuntime.roleNameOf(readerLogin, { kind: "prefixed", prefix: database }),
     writer: gRuntime.roleNameOf(writerLogin, { kind: "prefixed", prefix: database }),
   };
   const width = Math.min(availableParallelism(), timebackConnections.loader);
   const loaderConnection = yield* primedConnection(loaderLogin);
   const writerConnection = yield* primedConnection(writerLogin);
+  const metadataConnection = yield* primedConnection(metadataLogin);
   const readerConnection = yield* primedConnection(readerLogin);
   const loaderLayer = gRuntime.DbLayer.make({
     ...loaderConnection,
@@ -411,6 +415,16 @@ const measureSlas = Effect.gen(function* measureSlas() {
     ...writerConnection,
     login: writerLogin,
     pool: { kind: "kept", max: 2 },
+  });
+  const metadataLayer = gRuntime.DbLayer.make({
+    ...metadataConnection,
+    login: metadataLogin,
+    pool: { kind: "kept", max: 1 },
+  });
+  const probeMetadataLayer = gRuntime.DbLayer.make({
+    ...metadataConnection,
+    login: metadataLogin,
+    pool: { kind: "kept", max: 1 },
   });
   const readerLayer = gRuntime.DbLayer.make({
     ...readerConnection,
@@ -866,24 +880,23 @@ const measureSlas = Effect.gen(function* measureSlas() {
     });
     const [counts, runs] = yield* Effect.provide(
       Effect.gen(function* metadata() {
-        const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-        yield* db.workload.revisionFloor.once();
+        const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
         const tally = countsOf(yield* db.workload.itemsMetadataWrite.measure(input(0n)));
         const samples = yield* timedRuns(
-          roles.writer,
+          roles.metadata,
           (k) => acceptedMetadata(db.workload.itemsMetadataWrite.once(input(BigInt(k)))),
           true,
         );
 
         return [tally, samples] as const;
       }),
-      writerLayer,
+      metadataLayer,
       { local: true },
     );
     yield* record({
       call: "itemsMetadataWrite",
       counts: { ...counts, fillItemsPerSecond: (keys.length * 1000) / fillMs, fillMs },
-      login: "timeback_writer_app",
+      login: "timeback_metadata_app",
       runs,
       shape: { keys: keys.length, metadataBytes: value.length, strings: config.metadataStrings },
       summary: summaryOf(runs),
@@ -900,8 +913,11 @@ const measureSlas = Effect.gen(function* measureSlas() {
       let nextFresh = 0;
       const contention = yield* Effect.provide(
         Effect.gen(function* contended() {
-          const bulk = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-          yield* bulk.workload.revisionFloor.once();
+          const bulk = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
+          const probeMetadata = yield* Effect.provide(
+            gRuntime.Db.open(metadataLogin.roles.metadata, {}),
+            yield* Layer.build(probeMetadataLayer),
+          );
           const probeWriter = yield* Effect.provide(
             gRuntime.Db.open(writerLogin.roles.writer, {}),
             yield* Layer.build(probeWriterLayer),
@@ -936,7 +952,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
                     acceptedMetadata(bulk.workload.itemsMetadataWrite.once(input(BigInt(seq)))),
                   ),
                 );
-                const bulkPid = yield* openTransactionOf(roles.writer, bulkStart);
+                const bulkPid = yield* openTransactionOf(roles.metadata, bulkStart);
                 const readerLoop = yield* Effect.forkChild(
                   loopUntil(done, reader.workload.replyOf.once(replyInput)),
                 );
@@ -945,7 +961,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
                 const sameKeyCall = yield* Effect.forkChild(
                   Effect.timed(
                     Effect.exit(
-                      probeWriter.workload.itemsMetadataWrite.once({
+                      probeMetadata.workload.itemsMetadataWrite.once({
                         facts: {
                           insert: {
                             DocumentMetadata: [
@@ -991,13 +1007,13 @@ const measureSlas = Effect.gen(function* measureSlas() {
             runs: before,
           };
         }),
-        writerLayer,
+        metadataLayer,
         { local: true },
       );
       yield* record({
         call: "itemsMetadataWrite contention",
         counts: contention,
-        login: "timeback_writer_app",
+        login: "timeback_metadata_app",
         runs: [],
         shape: { keys: keys.length, strings: config.metadataStrings },
         summary: {

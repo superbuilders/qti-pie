@@ -28,6 +28,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Console, Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
@@ -161,6 +162,11 @@ describe("Timeback's calls per ref and per key", () => {
         login: writerLogin,
         pool: { kind: "kept", max: 1 },
       });
+      const metadata = gRuntime.DbLayer.make({
+        ...connection,
+        login: metadataLogin,
+        pool: { kind: "kept", max: 1 },
+      });
       const reader = gRuntime.DbLayer.make({
         ...connection,
         login: readerLogin,
@@ -193,7 +199,7 @@ describe("Timeback's calls per ref and per key", () => {
         { local: true },
       );
 
-      const [publishFew, publishMore, metadataFew, metadataMore] = yield* Effect.provide(
+      const [publishFew, publishMore] = yield* Effect.provide(
         Effect.gen(function* writes() {
           const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
           const publishOf = (test: Published) => ({
@@ -213,6 +219,16 @@ describe("Timeback's calls per ref and per key", () => {
               ),
             ),
           );
+
+          return [publishedFew, publishedMore] as const;
+        }),
+        writer,
+        { local: true },
+      );
+
+      const [metadataFew, metadataMore] = yield* Effect.provide(
+        Effect.gen(function* bulkMetadata() {
+          const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
           const metadataOf = (batch: readonly Published[]) => ({
             facts: {
               insert: {
@@ -241,9 +257,9 @@ describe("Timeback's calls per ref and per key", () => {
             metadataOf(metadataItems.slice(fewKeys, fewKeys + moreKeys)),
           );
 
-          return [publishedFew, publishedMore, few, more] as const;
+          return [few, more] as const;
         }),
-        writer,
+        metadata,
         { local: true },
       );
 

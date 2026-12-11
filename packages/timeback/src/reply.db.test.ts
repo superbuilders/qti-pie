@@ -33,6 +33,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Config, Console, Effect, Fiber, Option } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { bundleDigestOf } from "#timeback/bundle.ts";
@@ -812,6 +813,11 @@ describe("a bulk metadata write", () => {
         login: loaderLogin,
         pool: { kind: "kept", max: 1 },
       });
+      const metadata = gRuntime.DbLayer.make({
+        ...connection,
+        login: metadataLogin,
+        pool: { kind: "kept", max: 1 },
+      });
 
       yield* Effect.provide(
         Effect.gen(function* freeze() {
@@ -822,8 +828,8 @@ describe("a bulk metadata write", () => {
         { local: true },
       );
 
-      const counts = yield* Effect.provide(
-        Effect.gen(function* bulk() {
+      yield* Effect.provide(
+        Effect.gen(function* publish() {
           const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
 
           yield* Effect.forEach(
@@ -832,6 +838,14 @@ describe("a bulk metadata write", () => {
               db.workload.createItemPublished.once(createdItem(identifier, packageNameOf(k))),
             { discard: true },
           );
+        }),
+        writer,
+        { local: true },
+      );
+
+      const counts = yield* Effect.provide(
+        Effect.gen(function* bulk() {
+          const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
 
           return yield* Effect.forEach(sizes, (size, index) =>
             Effect.gen(function* measured() {
@@ -903,7 +917,7 @@ describe("a bulk metadata write", () => {
             }),
           );
         }),
-        writer,
+        metadata,
         { local: true },
       );
 

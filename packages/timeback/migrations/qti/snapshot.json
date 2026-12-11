@@ -35544,6 +35544,10 @@
 				"role": "loader"
 			},
 			{
+				"login": "timeback_metadata_app",
+				"role": "metadata"
+			},
+			{
 				"login": "timeback_reader_app",
 				"role": "reader"
 			},
@@ -42289,7 +42293,7 @@
 			"f82f8ab0adaa92f160c02bafdf290d76fbf067af2715e0201263906757a5bcc8": "7c335243d4ecf7ef0ed52e91a4c8ee9cfc9805d065854b922f3adfb1e961306f"
 		}
 	},
-	"fingerprint": "937eb4de60b2dc3d654e1a5a6bf2fcc44349107970027fe3a12beeae623f4cf8",
+	"fingerprint": "12f7b13b8b9c6a3caa476b7261be2a072958ab18ce7195c66c15f2a76585acf1",
 	"format": "14:06285ee56272112fa223c5b1f66c6a22b41a244181b3c88d3709af0766cd6e39",
 	"levels": [
 		{

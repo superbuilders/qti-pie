@@ -1,10 +1,16 @@
 /**
  * Timeback's installation as grizzle's commands that compile it load it: its one schema, over
- * pantry's `Qti`, and its three logins (DRAFT, lane DOC-LEVEL).
+ * pantry's `Qti`, and its four logins (DRAFT, lane DOC-LEVEL): the reader's, the writer's, the bulk
+ * metadata call's and the loader's.
  *
  * @module
  */
-import { timebackLoaderOf, timebackReaderOf, timebackWriterOf } from "#timeback/logins.ts";
+import {
+  timebackLoaderOf,
+  timebackMetadataOf,
+  timebackReaderOf,
+  timebackWriterOf,
+} from "#timeback/logins.ts";
 import { Timeback } from "#timeback/schema.ts";
 
 /**
@@ -50,6 +56,23 @@ const readerConnections = 36;
 const writerConnections = 18;
 
 /**
+ * The sessions of Timeback's bulk metadata login the QTI service's installation admits at once, the
+ * login's total across the service's tasks, as {@link writerConnections} is: a pool of 2 a task
+ * times 9 tasks. A bulk call is one session for its whole transaction, so 2 a task lets a task run
+ * a bulk call beside another without either waiting for a session.
+ *
+ * @limitKind derived
+ * @owner the QTI service's installation of Timeback (`#timeback/logins.ts` timebackMetadataOf)
+ * @unit sessions
+ * @scope every session of the bulk metadata login on the QTI service's installation, across its
+ *   tasks
+ * @derivation a pool of 2 a task (QTI-service, 2026-12-11) times the most tasks a deploy runs at
+ *   once, 9 (6 tasks, ECS maximumPercent 150)
+ * @from QTI-service's installation sizing (2026-12-11)
+ */
+const metadataConnections = 2 * 9;
+
+/**
  * The sessions of Timeback's loader login the QTI service's installation admits at once: the bulk
  * load's writers, each one session, every publish of the load one ChangeSet of pantry's write and
  * Timeback's on this login.
@@ -70,11 +93,12 @@ const loaderConnections = 16;
 
 /**
  * The sessions of each login the QTI service's installation of Timeback admits at once: the
- * reader's ({@link readerConnections}), the writer's ({@link writerConnections}) and the loader's
- * ({@link loaderConnections}).
+ * reader's ({@link readerConnections}), the writer's ({@link writerConnections}), the bulk metadata
+ * call's ({@link metadataConnections}) and the loader's ({@link loaderConnections}).
  */
 export const timebackConnections = {
   loader: loaderConnections,
+  metadata: metadataConnections,
   reader: readerConnections,
   writer: writerConnections,
 } as const;
@@ -85,5 +109,6 @@ export const timebackConnections = {
 export const logins = [
   timebackReaderOf({ connections: timebackConnections.reader }),
   timebackWriterOf({ connections: timebackConnections.writer }),
+  timebackMetadataOf({ connections: timebackConnections.metadata }),
   timebackLoaderOf({ connections: timebackConnections.loader }),
 ] as const;

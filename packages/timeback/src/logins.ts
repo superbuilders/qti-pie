@@ -109,6 +109,22 @@ export const Loader = g.role(Timeback, "loader", g.wholeEntriesOf(Timeback), {
 });
 
 /**
+ * The bulk metadata role: {@link itemsMetadataWrite} alone, whose one atomic call changes up to
+ * {@link itemsMetadataMax} keys, so its own login carries its `sla` and its sessions and the
+ * writer's carry neither (QTI-service, 2026-12-11). It writes only what that program writes, each
+ * key's change, metadata and strings, by `"insert"` (INSERT and SELECT on those tables, no UPDATE
+ * or DELETE), and holds no other write. It reads every relation whole, SELECT on their views: a
+ * program over `Timeback`, a level above `Qti`, runs only on a role holding every relation of it
+ * whole (grizzle's `OutsideRole` at `workload`, as pantry's `Uploader` notes), so that is the least
+ * grizzle admits for this program.
+ */
+export const MetadataWriter = g.role(Timeback, "metadata", g.wholeEntriesOf(Timeback), {
+  contexts: [],
+  scope: {},
+  writes: g.writesUnder("insert", ["DocumentChange", "DocumentMetadata", "MetadataString"]),
+});
+
+/**
  * The reader role: every relation whole, writing nothing.
  */
 export const Reader = g.role(Timeback, "reader", g.wholeEntriesOf(Timeback), {
@@ -1783,7 +1799,6 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         createWrite: g.clocked(createWrite, clock),
         documentOf,
         documentsOf,
-        itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
         keyOfName,
         lastPackage,
         revisionFloor,
@@ -1794,6 +1809,25 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         sourceOf,
         standingsOf,
         ...keyReads,
+      }),
+    ],
+  });
+
+/**
+ * The bulk metadata login: `POST /api/assessment-items/metadata` alone ({@link
+ * itemsMetadataWrite}), one atomic call of up to {@link itemsMetadataMax} keys, on a login of its
+ * own, so the writer's `sla` is set by its own calls, each of one key, and a bulk call holds none
+ * of the writer's sessions.
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
+ */
+export const timebackMetadataOf = (limit: LoginLimit) =>
+  g.login(Timeback, "timeback_metadata_app", [MetadataWriter], {
+    connections: limit.connections,
+    workload: [
+      g.workload(MetadataWriter, {
+        itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
       }),
     ],
   });

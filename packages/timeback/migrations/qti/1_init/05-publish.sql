@@ -2,6 +2,10 @@ CREATE ROLE :"timeback__loader" NOLOGIN;
 
 GRANT :"timeback__loader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
+CREATE ROLE :"timeback__metadata" NOLOGIN;
+
+GRANT :"timeback__metadata" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
 CREATE ROLE :"timeback__reader" NOLOGIN;
 
 GRANT :"timeback__reader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
@@ -9,6 +13,10 @@ GRANT :"timeback__reader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 CREATE ROLE :"timeback__timeback_loader_app" LOGIN NOINHERIT CONNECTION LIMIT 16;
 
 GRANT :"timeback__timeback_loader_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
+CREATE ROLE :"timeback__timeback_metadata_app" LOGIN NOINHERIT CONNECTION LIMIT 18;
+
+GRANT :"timeback__timeback_metadata_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
 CREATE ROLE :"timeback__timeback_reader_app" LOGIN NOINHERIT CONNECTION LIMIT 36;
 
@@ -356,6 +364,8 @@ FROM "timeback_stored"."xml_slot_reference" AS "XML_SLOT_REFERENCE";
 
 GRANT :"timeback__loader" TO :"timeback__timeback_loader_app" WITH INHERIT FALSE, SET TRUE;
 
+GRANT :"timeback__metadata" TO :"timeback__timeback_metadata_app" WITH INHERIT FALSE, SET TRUE;
+
 GRANT :"timeback__reader" TO :"timeback__timeback_reader_app" WITH INHERIT FALSE, SET TRUE;
 
 GRANT :"timeback__writer" TO :"timeback__timeback_writer_app" WITH INHERIT FALSE, SET TRUE;
@@ -524,6 +534,27 @@ GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5l
 GRANT EXECUTE ON FUNCTION "qti"."__stamp_timeback_key_ukjpa3ov2v"("qti"."__text_lnwt7qfxxr"[], "qti"."document_root"[], bigint) TO :"timeback__loader";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
+GRANT USAGE ON SCHEMA "qti", "qti_traits", "timeback_stored", "timeback", "__qti_zik7jovgsm", "__timeback_stored_5mv5s6qngh", "__timeback_zw7r6qzfuf", "__qti_traits_o56tos3buk" TO :"timeback__metadata";
+
+GRANT SELECT ON TABLE "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__timeback_stored_5mv5s6qngh"."body_content", "__timeback_stored_5mv5s6qngh"."body_slot", "__timeback_zw7r6qzfuf"."change_step", "__qti_zik7jovgsm"."choice", "__timeback_stored_5mv5s6qngh"."choice_rename", "__qti_zik7jovgsm"."content", "__timeback_stored_5mv5s6qngh"."content_json", "__timeback_zw7r6qzfuf"."current_change", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_definition", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__timeback_stored_5mv5s6qngh"."document_change", "__timeback_stored_5mv5s6qngh"."document_key", "__timeback_stored_5mv5s6qngh"."document_metadata", "__timeback_stored_5mv5s6qngh"."document_owner", "__qti_zik7jovgsm"."document_reference", "__timeback_stored_5mv5s6qngh"."document_version", "__qti_zik7jovgsm"."foreign_prefixed_read", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_traits_o56tos3buk"."item_ref_trait_item", "__qti_traits_o56tos3buk"."item_trait", "__timeback_stored_5mv5s6qngh"."json_slot", "__timeback_stored_5mv5s6qngh"."json_slot_media", "__timeback_stored_5mv5s6qngh"."json_slot_reference", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__timeback_stored_5mv5s6qngh"."metadata_string", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__timeback_stored_5mv5s6qngh"."package_bundle", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__timeback_stored_5mv5s6qngh"."reference_target", "__timeback_stored_5mv5s6qngh"."revision_floor", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scope", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__timeback_stored_5mv5s6qngh"."source_bytes", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_identifier", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__timeback_stored_5mv5s6qngh"."test_tool", "__timeback_stored_5mv5s6qngh"."test_tools", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test", "__qti_zik7jovgsm"."unlimited_attempts", "__timeback_zw7r6qzfuf"."version_added", "__timeback_zw7r6qzfuf"."version_after", "__timeback_stored_5mv5s6qngh"."version_document", "__timeback_stored_5mv5s6qngh"."version_repair", "__timeback_stored_5mv5s6qngh"."xml_slot", "__timeback_stored_5mv5s6qngh"."xml_slot_media", "__timeback_stored_5mv5s6qngh"."xml_slot_reference", "__qti_zik7jovgsm"."__stored_o2jyc633ws" TO :"timeback__metadata";
+
+GRANT SELECT, INSERT ON TABLE "timeback_stored"."document_change" TO :"timeback__metadata";
+
+GRANT SELECT, INSERT ON TABLE "timeback_stored"."document_metadata" TO :"timeback__metadata";
+
+GRANT SELECT, INSERT ON TABLE "timeback_stored"."metadata_string" TO :"timeback__metadata";
+
+GRANT EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"timeback__metadata";
+
+GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"timeback__metadata";
+
+GRANT EXECUTE ON FUNCTION "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"timeback__metadata";
+
+GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5lxnnqky7"(), "qti"."__constant_r7o7uui5qg"(), "qti"."__text_digest_t4dd2q37je"("pg_catalog"."text"), "qti"."__adaptive_ref_role_names_pu7hhcukfx"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__change_source_names_6jvri2ycko"(), "qti"."__choice_set_names_vh62gyjx3v"(), "qti"."__declaration_kind_names_yiwglzlg2d"(), "qti"."__document_root_names_jdb4rqp27x"(), "qti"."__expression_language_names_zioejx5qtj"(), "qti"."__external_scored_names_xhglxmveve"(), "qti"."__extractor_version_names_pnqcma3e4l"(), "qti"."__interaction_kind_names_biernh5uq4"(), "qti"."__item_trait_kind_names_yhb2a6fqe3"(), "qti"."__media_type_names_xu2kyebfvv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__operand_kind_names_dn47h3wmpl"(), "qti"."__reference_attribute_names_hv7jsu36dr"(), "qti"."__reference_kind_names_yak4namoam"(), "qti"."__reference_scope_names_dzxv6v5p64"(), "qti"."__repair_id_names_xprrfmvj5a"(), "qti"."__rubric_view_names_dyj7dabngc"(), "qti"."__scope_kind_names_bcrdohbnnq"(), "qti"."__session_setting_names_xrazri4wsi"(), "qti"."__slot_encoding_names_5x6shvuoao"(), "qti"."__slot_fill_names_tzu2afa5sb"(), "qti"."__standing_names_dagtrpd4d3"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__undelivered_rule_names_bany6vjikt"(), "qti"."__value_base_names_5tawyqpwn3"(), "qti"."__value_cardinality_names_3fmd3gwck2"(), "qti"."__version_content_names_fa7d4ant3t"(), "qti"."__adaptive_ref_role_live_s553yz2spr"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__change_source_live_veygudovff"(), "qti"."__choice_set_live_2ile3rojqi"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_root_live_jlmhihohb4"(), "qti"."__expression_language_live_cgevljnuwm"(), "qti"."__external_scored_live_hkdona6cae"(), "qti"."__extractor_version_live_ibituntozj"(), "qti"."__interaction_kind_live_fjvhygyip3"(), "qti"."__item_trait_kind_live_37qqae5kgi"(), "qti"."__media_type_live_e23aircilw"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__operand_kind_live_ofyxr6g3yt"(), "qti"."__reference_attribute_live_fsy4vanfyf"(), "qti"."__reference_kind_live_riz4pvnlgm"(), "qti"."__reference_scope_live_no5dokh3vj"(), "qti"."__repair_id_live_xugqm7ew5g"(), "qti"."__rubric_view_live_nekyz6to46"(), "qti"."__scope_kind_live_mil5cxoaxt"(), "qti"."__session_setting_live_plcdv3jfbv"(), "qti"."__slot_encoding_live_qlmdv7lilx"(), "qti"."__slot_fill_live_mzkm63ywor"(), "qti"."__standing_live_6k5alp45wn"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__undelivered_rule_live_7mqzpctou7"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_ibheqfa3cu"(), "qti"."__version_content_live_6udry6z5l6"() TO :"timeback__metadata";
+
+GRANT EXECUTE ON FUNCTION "qti"."__stamp_timeback_key_ukjpa3ov2v"("qti"."__text_lnwt7qfxxr"[], "qti"."document_root"[], bigint) TO :"timeback__metadata";
+
+SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti", "qti_traits", "timeback_stored", "timeback", "__qti_zik7jovgsm", "__timeback_stored_5mv5s6qngh", "__timeback_zw7r6qzfuf", "__qti_traits_o56tos3buk" TO :"timeback__reader";
 
 GRANT SELECT ON TABLE "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__timeback_stored_5mv5s6qngh"."body_content", "__timeback_stored_5mv5s6qngh"."body_slot", "__timeback_zw7r6qzfuf"."change_step", "__qti_zik7jovgsm"."choice", "__timeback_stored_5mv5s6qngh"."choice_rename", "__qti_zik7jovgsm"."content", "__timeback_stored_5mv5s6qngh"."content_json", "__timeback_zw7r6qzfuf"."current_change", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_definition", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__timeback_stored_5mv5s6qngh"."document_change", "__timeback_stored_5mv5s6qngh"."document_key", "__timeback_stored_5mv5s6qngh"."document_metadata", "__timeback_stored_5mv5s6qngh"."document_owner", "__qti_zik7jovgsm"."document_reference", "__timeback_stored_5mv5s6qngh"."document_version", "__qti_zik7jovgsm"."foreign_prefixed_read", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_traits_o56tos3buk"."item_ref_trait_item", "__qti_traits_o56tos3buk"."item_trait", "__timeback_stored_5mv5s6qngh"."json_slot", "__timeback_stored_5mv5s6qngh"."json_slot_media", "__timeback_stored_5mv5s6qngh"."json_slot_reference", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__timeback_stored_5mv5s6qngh"."metadata_string", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__timeback_stored_5mv5s6qngh"."package_bundle", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__timeback_stored_5mv5s6qngh"."reference_target", "__timeback_stored_5mv5s6qngh"."revision_floor", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scope", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__timeback_stored_5mv5s6qngh"."source_bytes", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_identifier", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__timeback_stored_5mv5s6qngh"."test_tool", "__timeback_stored_5mv5s6qngh"."test_tools", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test", "__qti_zik7jovgsm"."unlimited_attempts", "__timeback_zw7r6qzfuf"."version_added", "__timeback_zw7r6qzfuf"."version_after", "__timeback_stored_5mv5s6qngh"."version_document", "__timeback_stored_5mv5s6qngh"."version_repair", "__timeback_stored_5mv5s6qngh"."xml_slot", "__timeback_stored_5mv5s6qngh"."xml_slot_media", "__timeback_stored_5mv5s6qngh"."xml_slot_reference", "__qti_zik7jovgsm"."__stored_o2jyc633ws" TO :"timeback__reader";
@@ -540,6 +571,11 @@ SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti" TO :"timeback__timeback_loader_app";
 
 GRANT EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text"), "qti"."__seal_session"(), "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"timeback__timeback_loader_app";
+
+SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
+GRANT USAGE ON SCHEMA "qti" TO :"timeback__timeback_metadata_app";
+
+GRANT EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text"), "qti"."__seal_session"(), "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"timeback__timeback_metadata_app";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti" TO :"timeback__timeback_reader_app";
@@ -714,7 +750,7 @@ GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5l
 
 GRANT EXECUTE ON FUNCTION "qti"."__stamp_timeback_key_ukjpa3ov2v"("qti"."__text_lnwt7qfxxr"[], "qti"."document_root"[], bigint) TO :"timeback__writer";
 
-GRANT SELECT ON TABLE "qti"."__ledger" TO :"timeback__timeback_loader_app", :"timeback__timeback_reader_app", :"timeback__timeback_writer_app";
+GRANT SELECT ON TABLE "qti"."__ledger" TO :"timeback__timeback_loader_app", :"timeback__timeback_metadata_app", :"timeback__timeback_reader_app", :"timeback__timeback_writer_app";
 
 ALTER ROLE :"timeback__timeback_loader_app" SET search_path = "pg_catalog", "pg_temp";
 
@@ -731,6 +767,22 @@ ALTER ROLE :"timeback__timeback_loader_app" SET lc_numeric = 'C.UTF-8';
 ALTER ROLE :"timeback__timeback_loader_app" SET lc_time = 'C.UTF-8';
 
 ALTER ROLE :"timeback__timeback_loader_app" SET plan_cache_mode = 'force_generic_plan';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET search_path = "pg_catalog", "pg_temp";
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET extra_float_digits = '1';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET DateStyle = 'ISO, YMD';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET bytea_output = 'hex';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET lc_monetary = 'C.UTF-8';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET lc_numeric = 'C.UTF-8';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET lc_time = 'C.UTF-8';
+
+ALTER ROLE :"timeback__timeback_metadata_app" SET plan_cache_mode = 'force_generic_plan';
 
 ALTER ROLE :"timeback__timeback_reader_app" SET search_path = "pg_catalog", "pg_temp";
 
