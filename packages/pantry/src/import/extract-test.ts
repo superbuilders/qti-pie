@@ -62,15 +62,19 @@ import type { UndeliveredRule } from "#pantry/qti/rosters.ts";
  * `qti/overlay-queries/tests.ts` at 5fa6c9af, `itemTraitRule`), each a fact of the item document:
  * its `identifier`; `adaptive`, its `adaptive` read true (`ItemMode.adaptive`);
  * `hasTemplateProcessing`, a `qti-template-processing` it holds (`ItemMode.hasTemplateProcessing`);
- * `upload`, a `qti-upload-interaction` it holds; `fileDeclaration`, a declaration of base type
- * `file`; `unscored`, no `SCORE` outcome declaration of cardinality `single` and base type `float`
- * (reading `cat-score-declared`).
+ * `partialCredit`, a mapping it declares or applies (`ItemMode.hasPartialCredit`); `autoplay`, an
+ * audio or video element that autoplays (`ItemMode.hasAutoplay`); `upload`, a
+ * `qti-upload-interaction` it holds; `fileDeclaration`, a declaration of base type `file`;
+ * `unscored`, no `SCORE` outcome declaration of cardinality `single` and base type `float` (reading
+ * `cat-score-declared`).
  */
 export interface ItemSummary {
   readonly adaptive: boolean;
+  readonly autoplay: boolean;
   readonly fileDeclaration: boolean;
   readonly hasTemplateProcessing: boolean;
   readonly identifier: string;
+  readonly partialCredit: boolean;
   readonly unscored: boolean;
   readonly upload: boolean;
 }
@@ -487,6 +491,8 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
       const traits = [
         ["adaptive", item.adaptive],
         ["templateProcessing", item.hasTemplateProcessing],
+        ["partialCredit", item.partialCredit],
+        ["autoplay", item.autoplay],
         ["upload", item.upload],
         ["fileDeclaration", item.fileDeclaration],
         ["unscored", item.unscored],

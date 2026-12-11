@@ -342,9 +342,28 @@ const declarationFactsOf = (
 };
 
 /**
+ * The elements whose presence makes an item score in partial credit (metis's pooled-item law): a
+ * response declaration's `qti-mapping` or `qti-area-mapping` (QTI 3.0.1 §5.79, §5.11), and the
+ * `qti-map-response` and `qti-map-response-point` expressions that apply one (§5.80, §5.81).
+ */
+const partialCreditKinds: ReadonlySet<string> = new Set([
+  "qti-area-mapping",
+  "qti-map-response",
+  "qti-map-response-point",
+  "qti-mapping",
+]);
+
+/**
+ * The elements that play a medium, whose `autoplay` starts it unasked (HTML, media elements).
+ */
+const playingKinds: ReadonlySet<string> = new Set(["audio", "video"]);
+
+/**
  * Extract an item's own facts ({@link ItemFacts}): each interaction by its kind and response, the
  * nearest interaction holding each choice (N8), and the item root's `adaptive` (default false,
- * §4.1.6), `time-dependent` and whether it holds template processing.
+ * §4.1.6), `time-dependent`, whether it holds template processing, whether it scores in partial
+ * credit ({@link partialCreditKinds}) and whether any medium it plays autoplays ({@link
+ * playingKinds}).
  *
  * @param document - The item.
  * @param visited - Its elements, in document order.
@@ -371,6 +390,11 @@ const itemFactsOf = (
   facts.Scope.push({ package: pkg, path, scopeKind: "item", start: rootStart });
   facts.ItemMode.push({
     adaptive: booleanAt(root, "adaptive", false),
+    hasAutoplay: visited.some(
+      ({ element, kind }) =>
+        playingKinds.has(kind) && Option.isSome(attributeValueOf(element, "autoplay")),
+    ),
+    hasPartialCredit: visited.some(({ kind }) => partialCreditKinds.has(kind)),
     hasTemplateProcessing: root.children.some(
       (child) => isElement(child) && kindOf(child) === "qti-template-processing",
     ),
@@ -840,9 +864,11 @@ export const factsOf = (
       const [mode] = item.ItemMode;
       summaries.set(document.path, {
         adaptive: mode?.adaptive ?? false,
+        autoplay: mode?.hasAutoplay ?? false,
         fileDeclaration: declarations.TypedDeclarationName.some((row) => row.baseType === "file"),
         hasTemplateProcessing: mode?.hasTemplateProcessing ?? false,
         identifier: document.identifier,
+        partialCredit: mode?.hasPartialCredit ?? false,
         unscored: unscoredOf(declarations),
         upload: item.Interaction.some((row) => row.kind === "qti-upload-interaction"),
       });

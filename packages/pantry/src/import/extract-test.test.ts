@@ -52,9 +52,11 @@ const documentOf = (path: string, bytes: Uint8Array) =>
  */
 const plain = (identifier: string): ItemSummary => ({
   adaptive: false,
+  autoplay: false,
   fileDeclaration: false,
   hasTemplateProcessing: false,
   identifier,
+  partialCredit: false,
   unscored: false,
   upload: false,
 });
