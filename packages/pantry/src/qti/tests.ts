@@ -181,28 +181,29 @@ export const TestMember = g.law(
 );
 
 /**
- * Each prefixed read of a test's processing, `<member>.<variable>`, that names a variable its
- * member's item must declare, by the reading element's position and the variable: the member's
- * position and its item, `(itemPackage, document)`, restated so "Variable declared" holds the name
- * to a declaration of that item in its own package, a `qti-package:` one's included (spec reading
- * `package-item-ref`; QTI 3.0.1 §6.9.40: a variable "has been declared in a corresponding
- * variableDeclaration or is one of the built-in variables"). A read of an item's built-in, or of a
- * name a variable mapping of the member gives (§7.47, §7.48), has no row.
+ * Each prefixed read of a test's processing, `<member>.<identifier>`, through a member whose item
+ * ref is of the scheme `qti-package:`, that names a declaration of the foreign item, by the reading
+ * element's position, the member's and the name: the member's item, `(itemPackage, document)`,
+ * restated from its `TestMember`, so "Variable declared" holds the name to a declaration of that
+ * item in its own package (spec reading `package-item-ref`, PANTRY-FIX 514b2521; QTI 3.0.1 §6.9.40:
+ * a variable "has been declared in a corresponding variableDeclaration or is one of the built-in
+ * variables"). Admission judges a read through a member of the test's own package, an item's
+ * built-in and a name a variable mapping of the member gives (§7.47, §7.48), and writes no row.
  */
-export const MemberVariableRead = g.law(
+export const ForeignPrefixedRead = g.law(
   entryOf("Variable declared"),
   g.relation(
-    "MemberVariableRead",
+    "ForeignPrefixedRead",
     {
       document: EntryPath,
+      identifier: QtiIdentifier,
       itemPackage: PackageName,
       member: natural,
       package: PackageName,
       path: EntryPath,
       start: natural,
-      variable: QtiIdentifier,
     },
-    ["package", "path", "start", "variable"],
+    ["package", "path", "start", "member", "identifier"],
   ),
 );
 
@@ -437,7 +438,7 @@ export const testRelations = [
   Subsection,
   SectionShuffle,
   TestMember,
-  MemberVariableRead,
+  ForeignPrefixedRead,
   ItemRefSection,
   ItemRefTrait,
   AdaptiveSection,
@@ -615,11 +616,11 @@ export const testLawsByName = {
   ]),
   "Variable declared": declared("Variable declared", [
     g.contained(
-      g.on(MemberVariableRead, "package", "path", "member", "itemPackage", "document"),
+      g.on(ForeignPrefixedRead, "package", "path", "member", "itemPackage", "document"),
       g.on(TestMember, "package", "path", "start", "itemPackage", "document"),
     ),
     g.contained(
-      g.on(MemberVariableRead, "itemPackage", "document", "variable"),
+      g.on(ForeignPrefixedRead, "itemPackage", "document", "identifier"),
       g.on(DeclarationName, "package", "path", "identifier"),
     ),
   ]),

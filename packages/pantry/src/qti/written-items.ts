@@ -8,6 +8,20 @@
 import * as g from "@bjornpagen/grizzle";
 
 /**
+ * A one-document package's digest as admission writes it: the SHA-256 of its sorted (path, entry
+ * digest) list, here the one document's, spelled `<path> <hex digest>`.
+ *
+ * @param text - The document's text, a test's stored at `t.xml` and an item's at `i.xml`.
+ * @returns The digest.
+ */
+const packageDigestOf = (text: string) => {
+  const path = text.startsWith("<qti-assessment-test") ? "t.xml" : "i.xml";
+  const entry = g.Sha256.toHex(g.Sha256.ofBytes(new TextEncoder().encode(text)));
+
+  return g.Sha256.ofBytes(new TextEncoder().encode(`${path} ${entry}`));
+};
+
+/**
  * The text of a choice item named `identifier`, whose prompt is `prompt`: a response declared
  * identifier single, a SCORE float single, a choice interaction of two choices and standard
  * response processing.
@@ -123,7 +137,7 @@ export const itemFacts = (pkg: string, text: string) => {
     OperandVariable: [],
     OutcomeExternalScored: [],
     OutcomeHiddenFromCandidate: [],
-    Package: [{ package: pkg }],
+    Package: [{ digest: packageDigestOf(text), package: pkg }],
     RubricBlockView: [],
     Scope: [{ ...place, scopeKind: "item", start: 1n }],
     ScorerRubric: [],
@@ -216,6 +230,9 @@ export const testFacts = (pkg: string, text: string, itemPackage: string, variab
       },
     ],
     DocumentReference: [{ ...place, kind: "itemRef", name: "href", scope: "external", start: 5n }],
+    ForeignPrefixedRead: [
+      { ...place, document: "i.xml", identifier: variable, itemPackage, member: 5n, start: 8n },
+    ],
     ItemRefSection: [{ ...place, identifier: "S", section: 4n, start: 5n }],
     ItemRefTrait: [],
     LateSubmission: [],
@@ -223,16 +240,13 @@ export const testFacts = (pkg: string, text: string, itemPackage: string, variab
     MaxTime: [],
     Media: [],
     MediaReference: [],
-    MemberVariableRead: [
-      { ...place, document: "i.xml", itemPackage, member: 5n, start: 8n, variable },
-    ],
     MinTime: [],
     NormalMaximum: [],
     OperandLiteral: [],
     OperandVariable: [],
     OutcomeExternalScored: [],
     OutcomeHiddenFromCandidate: [],
-    Package: [{ package: pkg }],
+    Package: [{ digest: packageDigestOf(text), package: pkg }],
     PackagedReference: [],
     RubricBlockView: [],
     Scope: [
