@@ -1050,6 +1050,32 @@ export const loadInputOf = (items: readonly Published[]) => {
 };
 
 /**
+ * The input of one `loadTestPublished` call: the test's package, its version, and its change 0 and
+ * key as TimeBack recorded it, at the call's instant.
+ *
+ * @param test - The test.
+ * @returns The call's input.
+ */
+export const loadTestInputOf = (test: Published) => {
+  const micros = BigInt(Date.now()) * 1000n;
+  const { change, key, revision } = loadedChangeOf(test, micros, micros);
+
+  return {
+    facts: {
+      insert: {
+        ...testQtiOf(test),
+        ...timebackFactsOf([test]),
+        ...structureFactsOf(test),
+        ChangeRevision: [revision],
+        DocumentChange: [change],
+        DocumentKey: [key],
+      },
+    },
+    params: {},
+  } as const;
+};
+
+/**
  * The parameters of a create that publishes a document: its key and version 0, of no owner,
  * metadata or tools.
  *

@@ -1,8 +1,9 @@
 /**
- * The writer's worst publish inside its `sla`, run only when `QTI_PIE_SLA=1`: `createTestPublished`
- * of a test of {@link testItemRefsMax} item refs, each item live, commits inside
- * `timeback_writer_app`'s `sla`, the deadline its served file states, which grizzle ends the call
- * at: a slower call fails with a deadline error and the case fails with it, so the verdict is
+ * The writer's worst publish, and the bulk loader's worst test, inside their `sla`s, run only when
+ * `QTI_PIE_SLA=1`: `createTestPublished` of a test of {@link testItemRefsMax} item refs, each item
+ * live, commits inside `timeback_writer_app`'s `sla`, and `loadTestPublished` of another such test
+ * inside `timeback_loader_app`'s, each the deadline its served file states, which grizzle ends the
+ * call at: a slower call fails with a deadline error and the case fails with it, so the verdict is
  * grizzle's deadline, no clock of the test's. The items are re-keyed from one admitted item
  * (`rekeyed` of `#timeback/sla/documents.ts`), checked against an admission of the same key first,
  * and loaded in batches of {@link fillBatch}. The call's server time is the SLA harness's to
@@ -24,10 +25,11 @@ import {
   createParamsOf,
   factsText,
   loadInputOf,
+  loadTestInputOf,
   publishedOf,
   rekeyed,
-  testQtiOf,
   structureFactsOf,
+  testQtiOf,
   timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { DocumentShape } from "#timeback/sla/documents.ts";
@@ -50,6 +52,19 @@ const requested = process.env["QTI_PIE_SLA"] === "1";
 const fillBatch = 100;
 
 /**
+ * The most item refs a real test holds: TimeBack's largest, about 829 KB of XML. The contract
+ * allows {@link testItemRefsMax}, about 13 times as many; both are held to the slas.
+ *
+ * @limitKind measured
+ * @owner QTI-service's census of TimeBack's dump of 2026-12-11
+ * @unit `qti-assessment-item-ref` elements
+ * @scope one test document
+ * @observed 5,208, then 5,084, 4,761 and 4,142
+ * @evidence QTI-service's row census of dump-1211
+ */
+const censusTestItemRefs = 5208;
+
+/**
  * A ref's item: one small item of 4,393 bytes, the SLA harness's `TIMEBACK_SLA_REF_ITEM_BYTES`, no
  * media and no stimulus.
  */
@@ -69,81 +84,113 @@ const bySla = (login: { readonly file: { readonly sla: { readonly millis: number
     Result.getOrThrow(gRuntime.Sla.parse(Duration.millis(login.file.sla.millis))),
   );
 
-describe.skipIf(!requested)("timeback_writer_app at its worst publish", () => {
-  it.live(`commits createTestPublished of ${String(testItemRefsMax)} refs inside its sla`, () =>
-    Effect.gen(function* writerSla() {
-      const { connection } = yield* fileConnections("publish_test_sla");
-      const width = Math.min(availableParallelism(), timebackConnections.loader);
-      const loader = gRuntime.DbLayer.make({
-        ...connection,
-        login: loaderLogin,
-        pool: { instances: width, kind: "kept" },
-      });
-      const writer = gRuntime.DbLayer.make({
-        ...connection,
-        login: writerLogin,
-        pool: { instances: 1, kind: "kept" },
-      });
-      const template = yield* publishedOf("sla-template", refItem);
-      const check = yield* publishedOf("sla-check", refItem);
-      assert.strictEqual(
-        factsText(rekeyed(template, "sla-check")),
-        factsText(check),
-        "a re-keyed item's facts are its admission's",
-      );
-      const items = Array.from({ length: testItemRefsMax }, (_, k) =>
-        rekeyed(template, `sla-ref-${String(k)}`),
-      );
-      const test = yield* publishedOf("sla-test", {
-        itemRefs: items.map((item) => item.identifier),
-        kind: "test",
-      });
+/**
+ * Load a test of `refs` item refs through `loadTestPublished` under the loader's `sla`, then
+ * publish another of the same refs through `createTestPublished` under the writer's, each item
+ * live: a call the deadline ends fails the case.
+ *
+ * @param refs - The test's item refs.
+ * @returns The case's Effect.
+ */
+const largestTest = (refs: number) =>
+  Effect.gen(function* largestTestCase() {
+    const { connection } = yield* fileConnections(`publish_test_sla_${String(refs)}`);
+    const width = Math.min(availableParallelism(), timebackConnections.loader);
+    const loader = gRuntime.DbLayer.make({
+      ...connection,
+      login: loaderLogin,
+      pool: { instances: width, kind: "kept" },
+    });
+    const writer = gRuntime.DbLayer.make({
+      ...connection,
+      login: writerLogin,
+      pool: { instances: 1, kind: "kept" },
+    });
+    const template = yield* publishedOf("sla-template", refItem);
+    const check = yield* publishedOf("sla-check", refItem);
+    assert.strictEqual(
+      factsText(rekeyed(template, "sla-check")),
+      factsText(check),
+      "a re-keyed item's facts are its admission's",
+    );
+    const items = Array.from({ length: refs }, (_, k) => rekeyed(template, `sla-ref-${String(k)}`));
+    const test = yield* publishedOf("sla-test", {
+      itemRefs: items.map((item) => item.identifier),
+      kind: "test",
+    });
 
-      yield* Effect.provide(
-        Effect.gen(function* fill() {
-          const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-          yield* bySla(loaderLogin)(
-            db.workload.floorWrite.once({
-              facts: {},
-              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
-            }),
-          );
-          yield* Effect.forEach(
-            Arr.chunksOf(items, fillBatch),
-            (batch) =>
-              Effect.flatMap(
-                bySla(loaderLogin)(db.workload.loadItemPublished.once(loadInputOf(batch))).pipe(
-                  Effect.mapError((error) => ({ call: "loadItemPublished (fill)", error })),
-                ),
-                (outcome) =>
-                  Effect.sync(() => assert.strictEqual(outcome._tag, "accepted", "a fill batch")),
+    yield* Effect.provide(
+      Effect.gen(function* fill() {
+        const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+        yield* bySla(loaderLogin)(
+          db.workload.floorWrite.once({
+            facts: {},
+            params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+          }),
+        );
+        yield* Effect.forEach(
+          Arr.chunksOf(items, fillBatch),
+          (batch) =>
+            Effect.flatMap(
+              bySla(loaderLogin)(db.workload.loadItemPublished.once(loadInputOf(batch))).pipe(
+                Effect.mapError((error) => ({ call: "loadItemPublished (fill)", error })),
               ),
-            { concurrency: width, discard: true },
-          );
-        }),
-        loader,
-        { local: true },
-      );
+              (outcome) =>
+                Effect.sync(() => assert.strictEqual(outcome._tag, "accepted", "a fill batch")),
+            ),
+          { concurrency: width, discard: true },
+        );
+      }),
+      loader,
+      { local: true },
+    );
 
-      const outcome = yield* Effect.provide(
-        Effect.flatMap(gRuntime.Db.open(writerLogin.roles.writer, {}), (db) =>
-          bySla(writerLogin)(
-            db.workload.createTestPublished.once({
-              facts: {
-                insert: {
-                  ...testQtiOf(test),
-                  ...timebackFactsOf([test]),
-                  ...structureFactsOf(test),
-                },
-              },
-              params: createParamsOf(test),
-            }),
-          ).pipe(Effect.mapError((error) => ({ call: "createTestPublished", error }))),
+    const loadedTest = yield* publishedOf("sla-loaded-test", {
+      itemRefs: items.map((item) => item.identifier),
+      kind: "test",
+    });
+    const loaded = yield* Effect.provide(
+      Effect.flatMap(gRuntime.Db.open(loaderLogin.roles.loader, {}), (db) =>
+        bySla(loaderLogin)(db.workload.loadTestPublished.once(loadTestInputOf(loadedTest))).pipe(
+          Effect.mapError((error) => ({ call: "loadTestPublished", error })),
         ),
-        writer,
-        { local: true },
-      );
-      assert.strictEqual(outcome._tag, "accepted", "the test is published inside the sla");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-});
+      ),
+      loader,
+      { local: true },
+    );
+    assert.strictEqual(loaded._tag, "accepted", "the test is loaded inside the loader's sla");
+
+    const outcome = yield* Effect.provide(
+      Effect.flatMap(gRuntime.Db.open(writerLogin.roles.writer, {}), (db) =>
+        bySla(writerLogin)(
+          db.workload.createTestPublished.once({
+            facts: {
+              insert: {
+                ...testQtiOf(test),
+                ...timebackFactsOf([test]),
+                ...structureFactsOf(test),
+              },
+            },
+            params: createParamsOf(test),
+          }),
+        ).pipe(Effect.mapError((error) => ({ call: "createTestPublished", error }))),
+      ),
+      writer,
+      { local: true },
+    );
+    assert.strictEqual(outcome._tag, "accepted", "the test is published inside the sla");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+describe.skipIf(!requested)(
+  "Timeback's largest test inside the loader's and the writer's sla",
+  () => {
+    it.live(
+      `loads and publishes the census's largest test, ${String(censusTestItemRefs)} refs`,
+      () => largestTest(censusTestItemRefs),
+    );
+    it.live(
+      `loads and publishes the contract's largest test, ${String(testItemRefsMax)} refs`,
+      () => largestTest(testItemRefsMax),
+    );
+  },
+);
