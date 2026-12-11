@@ -2,8 +2,9 @@
  * The one splice a GET's host runs over every slot of a reply's texts: a media slot (its value the
  * signed or public address the host makes of the slot's media digest) and a reference slot (its
  * value the href the source item had, `ReferenceTarget.served`) are one {@link ReplySlot}, its
- * UTF-16 range and how its value is written there. The schema holds each text's slots ordered and
- * disjoint, within the text, so the splice writes every value in one pass and parses nothing.
+ * UTF-16 range and how its value is written there. The schema holds each kind's slots of a text
+ * ordered and disjoint, within the text, and the splice checks the kinds apart as it writes every
+ * value in one pass, parsing nothing.
  *
  * @module
  */
@@ -69,19 +70,44 @@ export const encodedValue = (value: string, encoding: SlotWriting): string => {
 };
 
 /**
- * A text with each slot's range replaced by its value as the slot's encoding writes it. The slots
- * are a reply's for this text, of any kinds, which the schema holds disjoint and within it; the
- * splice runs from the last to the first, so each range is the stored text's own.
+ * A text with each slot's range replaced by its value as the slot's encoding writes it, in one
+ * forward pass: the text's pieces between slots and each slot's written value, joined once, so the
+ * cost is the text's length plus the values', never a copy of the text per slot. The slots are a
+ * reply's for this text, of any kinds (media and reference), each within the text.
  *
  * @param text - The stored text.
  * @param filled - Its slots, each with its value.
  * @returns The served text.
+ * @throws RangeError where two slots overlap or a slot leaves the text: the schema keeps each kind's
+ *   slots ordered, disjoint and within their text, but no law yet holds a media slot apart from a
+ *   reference slot of the same text, so the splice refuses rather than serve a torn text.
  */
-export const spliced = (text: string, filled: readonly FilledSlot[]): string =>
-  filled
-    .toSorted((a, b) => (a.slot.from < b.slot.from ? 1 : a.slot.from > b.slot.from ? -1 : 0))
-    .reduce(
-      (out, { slot, value }) =>
-        `${out.slice(0, Number(slot.from))}${encodedValue(value, slot.encoding)}${out.slice(Number(slot.to))}`,
-      text,
-    );
+export const spliced = (text: string, filled: readonly FilledSlot[]): string => {
+  if (filled.length === 0) {
+    return text;
+  }
+
+  const ordered = filled.toSorted((a, b) =>
+    a.slot.from < b.slot.from ? -1 : a.slot.from > b.slot.from ? 1 : 0,
+  );
+  const pieces: string[] = [];
+  let cursor = 0;
+
+  for (const { slot, value } of ordered) {
+    const from = Number(slot.from);
+    const to = Number(slot.to);
+
+    if (from < cursor || to < from || to > text.length) {
+      throw new RangeError(
+        `slot [${from}, ${to}) overlaps the slot before it or leaves the text of ${text.length} units`,
+      );
+    }
+
+    pieces.push(text.slice(cursor, from), encodedValue(value, slot.encoding));
+    cursor = to;
+  }
+
+  pieces.push(text.slice(cursor));
+
+  return pieces.join("");
+};
