@@ -1063,184 +1063,190 @@ describe("import/admit.ts, the strict subset", () => {
       }),
   );
 
-  it.effect("holds a PCI to the entry module it names, its module's location and its configuration", () =>
-    Effect.gen(function* pci() {
-      const pciItem = (modules: string, moduleName: string) =>
-        itemWith(
-          '<p id="intro">Pick one.</p>',
-          `<p id="intro">Pick one.</p><qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:x:pci"${moduleName === "" ? "" : ` module="${moduleName}"`}>${modules}<qti-interaction-markup/></qti-portable-custom-interaction>`,
+  it.effect(
+    "holds a PCI to the entry module it names, its module's location and its configuration",
+    () =>
+      Effect.gen(function* pci() {
+        const pciItem = (modules: string, moduleName: string) =>
+          itemWith(
+            '<p id="intro">Pick one.</p>',
+            `<p id="intro">Pick one.</p><qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:x:pci"${moduleName === "" ? "" : ` module="${moduleName}"`}>${modules}<qti-interaction-markup/></qti-portable-custom-interaction>`,
+          );
+        const files = (
+          modules: string,
+          moduleName: string,
+          held: Readonly<Record<string, string>>,
+        ) => ({
+          "imsmanifest.xml": manifestOf(
+            `<resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/>${Object.keys(
+              held,
+            )
+              .map((path) => `<file href="${path}"/>`)
+              .join("")}</resource>`,
+          ),
+          ...held,
+          "item.xml": pciItem(modules, moduleName),
+        });
+        const listed =
+          '<qti-interaction-modules><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>';
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(files(listed, "m", { "modules/m.js": "define([], () => ({}));" })),
+          ),
+          [],
         );
-      const files = (
-        modules: string,
-        moduleName: string,
-        held: Readonly<Record<string, string>>,
-      ) => ({
-        "imsmanifest.xml": manifestOf(
-          `<resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/>${Object.keys(
-            held,
-          )
-            .map((path) => `<file href="${path}"/>`)
-            .join("")}</resource>`,
-        ),
-        ...held,
-        "item.xml": pciItem(modules, moduleName),
-      });
-      const listed =
-        '<qti-interaction-modules><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>';
-      assert.deepStrictEqual(
-        rulesOf(yield* admitted(files(listed, "m", { "modules/m.js": "define([], () => ({}));" }))),
-        [],
-      );
-      assert.deepStrictEqual(
-        rulesOf(
-          yield* admitted(files(listed, "other", { "modules/m.js": "define([], () => ({}));" })),
-        ),
-        ["pci-entry-module"],
-      );
-      assert.deepStrictEqual(
-        rulesOf(yield* admitted(files(listed, "", { "modules/m.js": "define([], () => ({}));" }))),
-        [],
-        "the XSD's module is optional: a PCI that names no entry loads every module it lists",
-      );
-      assert.deepStrictEqual(
-        rulesOf(yield* admitted(files(listed, "m", {}))),
-        ["file-exists", "pci-module-location"],
-        "a module the package does not hold is also a reference to no entry (File exists)",
-      );
-      assert.deepStrictEqual(
-        rulesOf(
-          yield* admitted(
-            files(
-              '<qti-interaction-modules><qti-interaction-module id="m" primary-path="https://pci.example.org/modules/m"/></qti-interaction-modules>',
-              "m",
-              {},
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(files(listed, "other", { "modules/m.js": "define([], () => ({}));" })),
+          ),
+          ["pci-entry-module"],
+        );
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(files(listed, "", { "modules/m.js": "define([], () => ({}));" })),
+          ),
+          [],
+          "the XSD's module is optional: a PCI that names no entry loads every module it lists",
+        );
+        assert.deepStrictEqual(
+          rulesOf(yield* admitted(files(listed, "m", {}))),
+          ["file-exists", "pci-module-location"],
+          "a module the package does not hold is also a reference to no entry (File exists)",
+        );
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(
+              files(
+                '<qti-interaction-modules><qti-interaction-module id="m" primary-path="https://pci.example.org/modules/m"/></qti-interaction-modules>',
+                "m",
+                {},
+              ),
             ),
           ),
-        ),
-        [],
-        "an absolute https module location is a URI the module is fetched from (QTI 3.0.1 IG §3.7.12.2), admitted as written",
-      );
-      assert.deepStrictEqual(
-        rulesOf(
-          yield* admitted(
-            files(
-              '<qti-interaction-modules><qti-interaction-module id="m" primary-path="http://pci.example.org/modules/m"/></qti-interaction-modules>',
-              "m",
-              {},
+          [],
+          "an absolute https module location is a URI the module is fetched from (QTI 3.0.1 IG §3.7.12.2), admitted as written",
+        );
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(
+              files(
+                '<qti-interaction-modules><qti-interaction-module id="m" primary-path="http://pci.example.org/modules/m"/></qti-interaction-modules>',
+                "m",
+                {},
+              ),
             ),
           ),
-        ),
-        ["pci-module-location", "media-external"],
-        "an http module location is held as before",
-      );
-      assert.deepStrictEqual(
-        rulesOf(
-          yield* admitted(
-            files(
-              '<qti-interaction-modules primary-configuration="modules/config.json"><qti-interaction-module id="m"/></qti-interaction-modules>',
-              "m",
-              { "modules/config.json": '{"paths":{"m":"https://pci.example.org/modules/m"}}' },
+          ["pci-module-location", "media-external"],
+          "an http module location is held as before",
+        );
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(
+              files(
+                '<qti-interaction-modules primary-configuration="modules/config.json"><qti-interaction-module id="m"/></qti-interaction-modules>',
+                "m",
+                { "modules/config.json": '{"paths":{"m":"https://pci.example.org/modules/m"}}' },
+              ),
             ),
           ),
-        ),
-        [],
-        "a module that writes no location is resolved by its id through its configuration's paths (QTI 3.0.1 IG §3.7.12.2), admitted as written",
-      );
-      assert.deepStrictEqual(
-        rulesOf(
-          yield* admitted(
-            files(
-              '<qti-interaction-modules primary-configuration="modules/config.json"><qti-interaction-module id="m"/></qti-interaction-modules>',
-              "m",
-              {},
+          [],
+          "a module that writes no location is resolved by its id through its configuration's paths (QTI 3.0.1 IG §3.7.12.2), admitted as written",
+        );
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted(
+              files(
+                '<qti-interaction-modules primary-configuration="modules/config.json"><qti-interaction-module id="m"/></qti-interaction-modules>',
+                "m",
+                {},
+              ),
             ),
           ),
-        ),
-        ["file-exists", "pci-configuration-location"],
-        "a configuration it writes still names a file of the package",
-      );
-      const configured = (configuration: string, held: Readonly<Record<string, string>>) =>
-        admitted(
+          ["file-exists", "pci-configuration-location"],
+          "a configuration it writes still names a file of the package",
+        );
+        const configured = (configuration: string, held: Readonly<Record<string, string>>) =>
+          admitted(
+            files(
+              `<qti-interaction-modules primary-configuration="${configuration}"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>`,
+              "m",
+              { ...held, "modules/m.js": "define([], () => ({}));" },
+            ),
+          );
+        const json = yield* configured("modules/module_resolution.json", {
+          "modules/module_resolution.json": "{}",
+        });
+        assert.deepStrictEqual(
+          rulesOf(json),
+          [],
+          "a PCI's module resolution file is part of its package",
+        );
+        if (Exit.isSuccess(json)) {
+          assertThat(
+            json.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+            multisetOf([
+              "modules/m.js text/javascript",
+              "modules/module_resolution.json application/json",
+            ]),
+          );
+        }
+
+        const secondary = yield* admitted(
           files(
-            `<qti-interaction-modules primary-configuration="${configuration}"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>`,
+            '<qti-interaction-modules secondary-configuration="modules/module_resolution.json"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
             "m",
-            { ...held, "modules/m.js": "define([], () => ({}));" },
+            {
+              "modules/m.js": "define([], () => ({}));",
+              "modules/module_resolution.json": "{}",
+            },
           ),
         );
-      const json = yield* configured("modules/module_resolution.json", {
-        "modules/module_resolution.json": "{}",
-      });
-      assert.deepStrictEqual(
-        rulesOf(json),
-        [],
-        "a PCI's module resolution file is part of its package",
-      );
-      if (Exit.isSuccess(json)) {
-        assertThat(
-          json.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
-          multisetOf([
-            "modules/m.js text/javascript",
-            "modules/module_resolution.json application/json",
-          ]),
+        assert.deepStrictEqual(
+          rulesOf(secondary),
+          [],
+          "a secondary-configuration's module resolution file",
         );
-      }
+        if (Exit.isSuccess(secondary)) {
+          assertThat(
+            secondary.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+            multisetOf([
+              "modules/m.js text/javascript",
+              "modules/module_resolution.json application/json",
+            ]),
+          );
+        }
 
-      const secondary = yield* admitted(
-        files(
-          '<qti-interaction-modules secondary-configuration="modules/module_resolution.json"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
-          "m",
-          {
-            "modules/m.js": "define([], () => ({}));",
-            "modules/module_resolution.json": "{}",
-          },
-        ),
-      );
-      assert.deepStrictEqual(
-        rulesOf(secondary),
-        [],
-        "a secondary-configuration's module resolution file",
-      );
-      if (Exit.isSuccess(secondary)) {
-        assertThat(
-          secondary.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
-          multisetOf([
-            "modules/m.js text/javascript",
-            "modules/module_resolution.json application/json",
-          ]),
+        const implicit = yield* admitted(
+          files(
+            '<qti-interaction-modules><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
+            "m",
+            {
+              "modules/m.js": "define([], () => ({}));",
+              "modules/module_resolution.json": "{}",
+            },
+          ),
         );
-      }
-
-      const implicit = yield* admitted(
-        files(
-          '<qti-interaction-modules><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
-          "m",
-          {
-            "modules/m.js": "define([], () => ({}));",
-            "modules/module_resolution.json": "{}",
-          },
-        ),
-      );
-      assert.deepStrictEqual(
-        rulesOf(implicit),
-        [],
-        "a PCI that names no primary-configuration reads modules/module_resolution.json as its configuration",
-      );
-      if (Exit.isSuccess(implicit)) {
-        assertThat(
-          implicit.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
-          multisetOf([
-            "modules/m.js text/javascript",
-            "modules/module_resolution.json application/json",
-          ]),
+        assert.deepStrictEqual(
+          rulesOf(implicit),
+          [],
+          "a PCI that names no primary-configuration reads modules/module_resolution.json as its configuration",
         );
-      }
+        if (Exit.isSuccess(implicit)) {
+          assertThat(
+            implicit.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+            multisetOf([
+              "modules/m.js text/javascript",
+              "modules/module_resolution.json application/json",
+            ]),
+          );
+        }
 
-      assert.deepStrictEqual(
-        rulesOf(yield* configured("modules/cfg.yaml", { "modules/cfg.yaml": "a: 1" })),
-        ["media-policy-type", "pci-configuration-location"],
-        "a configuration of a type the policy serves no file as",
-      );
-    }),
+        assert.deepStrictEqual(
+          rulesOf(yield* configured("modules/cfg.yaml", { "modules/cfg.yaml": "a: 1" })),
+          ["media-policy-type", "pci-configuration-location"],
+          "a configuration of a type the policy serves no file as",
+        );
+      }),
   );
 
   it.effect(

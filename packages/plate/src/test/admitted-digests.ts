@@ -73,32 +73,33 @@
  * KEYBOUND3's keys: 486 judged, 486 admitted, all 486 new to this set. The ten of them that declare
  * a variable of base-type file or hold an upload interaction were taken out when plate's reader
  * refused a file (QP-SITTING-WRITE); the box has declared no file outcome since, so no suite opens
- * one. The seven distinct upload documents of the example corpus (`upload.xml`, `upload_composite.xml`,
- * `upload-file.xml` and BPIG's `upload-interaction.xml`, each where the corpus holds it), which
- * the same car took out, are back now that plate delivers the upload interaction: collected alone,
- * imported by one run at qti-pie d33476ab80c5's laws (lane UPLOAD-PLATE): 7 judged, 7 admitted,
- * each with no open mark, as before. The 329 synthetic documents of
- * plate's test rubric suite (`#plate/model/test-rubrics.test.ts`) and of specimen's content-root
- * and rubric suites (`#specimen/ui/content-root.test.ts`, `#specimen/ui/rubric.test.ts`), tests
- * whose test or parts hold rubric blocks and the items beside them, collected alone, were admitted
- * by one run at qti-pie 20bb29d5e9a7469b880a4fd86258894565ae6480's laws: 329 judged, 329 admitted.
- * The three documents of specimen's content-root and rubric suites whose figure names
- * `media/lighthouse.png` (`#specimen/ui/content-root.test.ts`, `#specimen/ui/rubric.test.ts`),
- * their picture's package path restated off the banned item builder's, collected alone with the
- * suites' other documents, were admitted by one run at qti-pie
- * 6e17b3aae59040987ee088fa81a810014308d46f's laws: 48 judged, 48 admitted, the three replacing
- * their earlier digests. The specimen floor's three Graphic Orders of every area with a default
- * area (`#specimen/floor.ts`), their correct order ending in the default area, collected alone,
- * were admitted by one run at qti-pie 3e60f8cd01433bbcdec885e6ed1743fa65ed1b01's laws: 3 judged, 3
- * admitted, replacing their earlier digests. Plate's catalog item (`#plate/test/catalog-shown.ts`),
- * its modal feedback naming a catalog of its own, and the rubric block and catalog card item of
- * plate's admission suite (`#plate/validate/admitted.test.ts`, `items/placed.xml`), collected
- * alone, were admitted by one run at qti-pie cd97a34561d2cc5b336bf86e6bd285a7d06e581e's laws (lane
- * FX-PLATE-CORE): 3 judged, 2 admitted, the catalog item replacing its earlier digest; the third,
- * an `audio` inside a `video`, refused as unmodeled vocabulary, its case deleted. The specimen
- * floor's 29 cases the fixes of Neon round 3's specimen-core review drew anew (feedback only where
- * an item scores, right shares that differ, limit messages only for written limits, tiny areas in
- * pixels on a picture past 1200 px), collected alone, were admitted by one run at qti-pie
+ * one. The seven distinct upload documents of the example corpus (`upload.xml`,
+ * `upload_composite.xml`, `upload-file.xml` and BPIG's `upload-interaction.xml`, each where the
+ * corpus holds it), which the same car took out, are back now that plate delivers the upload
+ * interaction: collected alone, imported by one run at qti-pie d33476ab80c5's laws (lane
+ * UPLOAD-PLATE): 7 judged, 7 admitted, each with no open mark, as before. The 329 synthetic
+ * documents of plate's test rubric suite (`#plate/model/test-rubrics.test.ts`) and of specimen's
+ * content-root and rubric suites (`#specimen/ui/content-root.test.ts`,
+ * `#specimen/ui/rubric.test.ts`), tests whose test or parts hold rubric blocks and the items beside
+ * them, collected alone, were admitted by one run at qti-pie
+ * 20bb29d5e9a7469b880a4fd86258894565ae6480's laws: 329 judged, 329 admitted. The three documents of
+ * specimen's content-root and rubric suites whose figure names `media/lighthouse.png`
+ * (`#specimen/ui/content-root.test.ts`, `#specimen/ui/rubric.test.ts`), their picture's package
+ * path restated off the banned item builder's, collected alone with the suites' other documents,
+ * were admitted by one run at qti-pie 6e17b3aae59040987ee088fa81a810014308d46f's laws: 48 judged,
+ * 48 admitted, the three replacing their earlier digests. The specimen floor's three Graphic Orders
+ * of every area with a default area (`#specimen/floor.ts`), their correct order ending in the
+ * default area, collected alone, were admitted by one run at qti-pie
+ * 3e60f8cd01433bbcdec885e6ed1743fa65ed1b01's laws: 3 judged, 3 admitted, replacing their earlier
+ * digests. Plate's catalog item (`#plate/test/catalog-shown.ts`), its modal feedback naming a
+ * catalog of its own, and the rubric block and catalog card item of plate's admission suite
+ * (`#plate/validate/admitted.test.ts`, `items/placed.xml`), collected alone, were admitted by one
+ * run at qti-pie cd97a34561d2cc5b336bf86e6bd285a7d06e581e's laws (lane FX-PLATE-CORE): 3 judged, 2
+ * admitted, the catalog item replacing its earlier digest; the third, an `audio` inside a `video`,
+ * refused as unmodeled vocabulary, its case deleted. The specimen floor's 29 cases the fixes of
+ * Neon round 3's specimen-core review drew anew (feedback only where an item scores, right shares
+ * that differ, limit messages only for written limits, tiny areas in pixels on a picture past 1200
+ * px), collected alone, were admitted by one run at qti-pie
  * d41746974138bbbe5904a0e2a48ed9d7b8c5b599's laws: 29 judged, 29 admitted, replacing their earlier
  * digests. The read-aloud placement suite's item once its Hotspot's picture says what it shows
  * (`#specimen/ui/read-aloud-placement.dictionary.ts`), collected alone, was admitted by one run at

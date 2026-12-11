@@ -470,12 +470,13 @@ export const DocumentKey = named(
 );
 
 /**
- * The one revision floor: the greatest revision committed upstream across items, tests and
- * stimuli, tombstoned rows included (upstream never hard-deletes), read after the write pause and
- * given by the load's driver (QTI-service's ruling, 2026-12-11). Every change this store makes is
- * above it: a live write's revision is computed from it. The loader writes its one row at the freeze; until then no change of this store
- * commits ("Above the floor"). `ordinal` is the greatest row identity of TimeBack's documents, so
- * every key a create makes is placed after every loaded one ("Created after the load").
+ * The one revision floor: the greatest revision committed upstream across items, tests and stimuli,
+ * tombstoned rows included (upstream never hard-deletes), read after the write pause and given by
+ * the load's driver (QTI-service's ruling, 2026-12-11). Every change this store makes is above it:
+ * a live write's revision is computed from it. The loader writes its one row at the freeze; until
+ * then no change of this store commits ("Above the floor"). `ordinal` is the greatest row identity
+ * of TimeBack's documents, so every key a create makes is placed after every loaded one ("Created
+ * after the load").
  */
 export const RevisionFloor = named(
   "Above the floor",

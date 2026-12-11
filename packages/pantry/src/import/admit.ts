@@ -1095,10 +1095,10 @@ const outsideForm = regex("^(?:[A-Za-z][A-Za-z0-9+.-]*:|/)", "u");
 
 /**
  * A PCI module location as written that names its module by an absolute `https` URI: QTI 3.0.1
- * types `primary-path` and `fallback-path` `AnyURI` (§7.17.2, §7.17.3), and the implementation guide
- * says "If the location starts with a protocol (e.g. https://) then the module should be fetched
- * from that location" (§3.7.12.2), so such a module is admitted with its address as written, never
- * resolved in the package (QTI-service, 2026-12-11: learnwith.ai's modules at
+ * types `primary-path` and `fallback-path` `AnyURI` (§7.17.2, §7.17.3), and the implementation
+ * guide says "If the location starts with a protocol (e.g. https://) then the module should be
+ * fetched from that location" (§3.7.12.2), so such a module is admitted with its address as
+ * written, never resolved in the package (QTI-service, 2026-12-11: learnwith.ai's modules at
  * https://pci.platform.learnwith.ai/). Any other location, `http`, `data:` and protocol-relative
  * among them, is held as before.
  */
@@ -1321,8 +1321,8 @@ const rubricNodeOf = (
  *   appended unless it ends so, whose file the media policy serves (`pci-module-location`), and one
  *   that writes none, as the XSD's optional paths allow, is resolved by its id through its
  *   configuration's paths or its base's `module_resolution.json` (the implementation guide,
- *   §3.7.12.2); and each configuration
- *   its modules child writes names such a file (`pci-configuration-location`).
+ *   §3.7.12.2); and each configuration its modules child writes names such a file
+ *   (`pci-configuration-location`).
  * - `rubric-text-block`: a `qti-rubric-block` whose `use` is a rubric text's (`ext:criteria`,
  *   `ext:grading-prompt`) that shows more than its text or stands elsewhere than directly in an
  *   item's `qti-item-body` (`@qti-pie/processing`'s `rubricBlockMisfit`, the one law, which the
