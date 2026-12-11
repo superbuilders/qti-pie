@@ -203,19 +203,23 @@ export const storedContentOf = g.answered(
 );
 
 /**
- * The traits of a package's item documents (`ItemTrait`, `#pantry/qti/traits.ts`), by the
- * package's name: each item's path and trait. A publisher reads them, before its write, for each
- * other package its test members name, and states them as those members' `ItemRefTrait` rows,
- * which "Trait of its item" and "Every trait stated" hold equal to these at its COMMIT. The package
- * read is sealed, so they stand as read.
+ * The traits of the item documents of a set of packages (`ItemTrait`, `#pantry/qti/traits.ts`), by
+ * the packages' names, the relation parameter `packages`: each item's package, path and trait. A
+ * publisher reads them in one call, before its write, for every other package its tests' members
+ * name, a batch's every one at once, and states them as those members' `ItemRefTrait` rows, which
+ * "Trait of its item" and "Every trait stated" hold equal to these at its COMMIT. Each package read
+ * is sealed, so they stand as read.
  */
 export const itemTraitsOf = g.answered(
   g.query(Qti).rule((r) => {
+    const asked = r.relation("packages", { package: PackageName });
+    const { package: pkg } = g.v(asked, "asked");
     const { path, trait } = g.v(Qti.relations.ItemTrait, "trait");
 
     return r
-      .match(Qti.relations.ItemTrait, { package: r.param("package", PackageName), path, trait })
-      .find({ path, trait });
+      .match(asked, { package: pkg })
+      .match(Qti.relations.ItemTrait, { package: pkg, path, trait })
+      .find({ package: pkg, path, trait });
   }),
 );
 

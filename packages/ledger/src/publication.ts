@@ -372,8 +372,11 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   const { items, tests, verdicts } = yield* verdictsOf(rows.documents, ownRefs, rubricsOf(rubrics));
   yield* printedTextOf(rows.documents, items, tests);
   const readAloudRefused = yield* readAloudRefusedOf(rows.package, rows.documents);
-  const traits = yield* foreignTraitsOf(rows.package, rows.foreign, (itemPackage) =>
-    reads.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+  const traits = yield* foreignTraitsOf(rows.package, rows.foreign, (itemPackages) =>
+    reads.itemTraitsOf.once({
+      facts: {},
+      params: { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
+    }),
   );
   const recorded = yield* foreignRecordedOf(rows.foreign, (itemPackage) =>
     reads.recordedItemsOf.once({ facts: {}, params: { package: itemPackage } }),
