@@ -33,6 +33,20 @@ export interface QName {
 }
 
 /**
+ * Tell whether a text begins with a NameStartChar ([4]): an ASCII letter or `_` answers at once,
+ * as nearly every name a document holds begins, and any other first character is asked of the
+ * production's own class.
+ *
+ * @param text - The text, not empty.
+ * @returns True when its first character is a NameStartChar.
+ */
+const startsName = (text: string): boolean => {
+  const unit = text.charCodeAt(0) | 0x20;
+
+  return (unit >= 0x61 && unit <= 0x7a) || text.charCodeAt(0) === 0x5f || nameStart.test(text);
+};
+
+/**
  * Split a name the parser has read as an XML Name into its QName parts.
  *
  * A Name is a QName when it holds at most one colon, which neither begins nor ends it, and the
@@ -42,17 +56,27 @@ export interface QName {
  * @param name - The name, an XML Name.
  * @returns The parts; `None` when the name is no QName.
  */
-export const qnameOf = (name: string): Option.Option<QName> => {
+export const qnameOf = (name: string): Option.Option<QName> =>
+  Option.fromUndefinedOr(qnamePartsOf(name));
+
+/**
+ * {@link qnameOf}'s parts, `undefined` for a name that is no QName: the reader's form, which asks
+ * it of every element and attribute name it reads.
+ *
+ * @param name - The name, an XML Name.
+ * @returns The parts; `undefined` when the name is no QName.
+ */
+export const qnamePartsOf = (name: string): QName | undefined => {
   const colon = name.indexOf(":");
   const prefix = colon === -1 ? "" : name.slice(0, colon);
   const local = colon === -1 ? name : name.slice(colon + 1);
 
   return !local.includes(":") &&
     local !== "" &&
-    nameStart.test(local) &&
+    startsName(local) &&
     (colon === -1 || prefix !== "")
-    ? Option.some({ local, prefix })
-    : Option.none();
+    ? { local, prefix }
+    : undefined;
 };
 
 /**

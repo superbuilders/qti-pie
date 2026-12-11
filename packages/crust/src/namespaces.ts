@@ -1,6 +1,5 @@
 import { Option, Result } from "effect";
-import { qnameOf } from "#crust/names.ts";
-import type { QName } from "#crust/names.ts";
+import { qnamePartsOf } from "#crust/names.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "#crust/tree.ts";
 import type { Attribute, Element } from "#crust/tree.ts";
 import { isNamespaceName } from "#crust/uri.ts";
@@ -27,6 +26,16 @@ export const namespacesVersionOf = (xmlVersion: string): NamespacesVersion =>
   xmlVersion === "1.1" ? "1.1" : "1.0";
 
 /**
+ * The key of a {@link Scope}: a symbol this module holds and never exports, so no code outside it
+ * can make a scope, not by a literal (the key cannot be named) and not by a cast (casts are
+ * banned). A scope is {@link rootScope} or one {@link resolved} returned, each binding in it
+ * checked against Namespaces in XML section 3: no prefix is bound to no namespace, and none but
+ * `xmlns` to `http://www.w3.org/2000/xmlns/`, which {@link resolved}'s check of Attributes Unique
+ * rests on.
+ */
+const scoped: unique symbol = Symbol("Scope");
+
+/**
  * The namespace bindings in scope at an element: the default namespace, which every scope has, the
  * empty name for none, and each prefix bound, from prefix to namespace name. A prefix with no
  * binding is absent.
@@ -38,6 +47,7 @@ export const namespacesVersionOf = (xmlVersion: string): NamespacesVersion =>
  * @see {@link https://www.w3.org/TR/2009/REC-xml-names-20091208/#nsc-NSDeclared | Namespaces in XML 1.0 (Third Edition), section 5, Namespace constraint: Prefix Declared}
  */
 export interface Scope {
+  readonly [scoped]: true;
   readonly defaultNamespace: string;
   readonly prefixes: ReadonlyMap<string, string>;
 }
@@ -58,6 +68,7 @@ export const rootScope: Scope = {
     ["xml", XML_NAMESPACE],
     ["xmlns", XMLNS_NAMESPACE],
   ]),
+  [scoped]: true,
 };
 
 /**
@@ -118,14 +129,14 @@ const bindingViolation = (
  * for a prefixed declaration.
  *
  * @param qname - The attribute's name as written.
- * @returns The prefix; `None` for an attribute that declares no namespace.
+ * @returns The prefix; `undefined` for an attribute that declares no namespace.
  */
-const declaredPrefix = (qname: string): Option.Option<string> => {
+const declaredPrefix = (qname: string): string | undefined => {
   if (qname === "xmlns") {
-    return Option.some("");
+    return "";
   }
 
-  return qname.startsWith("xmlns:") ? Option.some(qname.slice("xmlns:".length)) : Option.none();
+  return qname.startsWith("xmlns:") ? qname.slice("xmlns:".length) : undefined;
 };
 
 /**
@@ -174,37 +185,21 @@ const declared = (
   let next = scope;
   for (const attribute of attributes) {
     const prefix = declaredPrefix(attribute.qname);
-    if (Option.isNone(prefix)) {
+    if (prefix === undefined) {
       continue;
     }
 
     const { value } = attribute;
-    const violation = bindingViolation(prefix.value, attribute, namespaces);
+    const violation = bindingViolation(prefix, attribute, namespaces);
     if (Option.isSome(violation)) {
       return Result.fail(violation.value);
     }
 
-    next = bound(next, prefix.value, value);
+    next = bound(next, prefix, value);
   }
 
   return Result.succeed(next);
 };
-
-/**
- * Resolve a QName's prefix in a scope, as Namespaces in XML 1.0's constraint Prefix Declared asks:
- * `xml` and `xmlns` are bound by definition, and any other prefix must be declared on the element
- * or an ancestor.
- *
- * @param name - The name's parts.
- * @param scope - The element's scope, its own declarations applied.
- * @param unprefixed - The namespace an unprefixed name is in: the default namespace for an element
- *   name, none for an attribute's.
- * @returns The namespace name; `None` when the prefix is unbound.
- */
-const namespaceOf = (name: QName, scope: Scope, unprefixed: string): Option.Option<string> =>
-  name.prefix === ""
-    ? Option.some(unprefixed)
-    : Option.fromUndefinedOr(scope.prefixes.get(name.prefix));
 
 /**
  * Resolve an element's names and its attributes' names against the scope its parent gives it,
@@ -217,7 +212,13 @@ const namespaceOf = (name: QName, scope: Scope, unprefixed: string): Option.Opti
  * content; every element and attribute name is a QName (section 7) whose prefix is declared
  * (Prefix Declared, section 5); no element is named with the prefix `xmlns` (section 3); and no two
  * attributes share an expanded name (Attributes Unique, section 6.3). A declaration is in the
- * namespace `http://www.w3.org/2000/xmlns/`, and an unprefixed attribute in none.
+ * namespace `http://www.w3.org/2000/xmlns/`, and an unprefixed attribute in none. So only prefixed
+ * attributes are compared for Attributes Unique: an unprefixed one has its qname for its local
+ * name, which no two attributes share; no prefix is bound to no namespace, so none shares the
+ * namespace of an unprefixed attribute that is no declaration; and the declaration `xmlns`, in the
+ * xmlns namespace with the local name `xmlns`, shares its expanded name with no prefixed one,
+ * since no prefix but `xmlns` is bound to that namespace and `xmlns:xmlns` is refused. Each of
+ * those holds of every {@link Scope}.
  *
  * Crust's reader refuses a namespace-well-formedness violation (Namespaces in XML, section 7) as a
  * well-formedness error, so a document either reader of the specifications would call not
@@ -226,7 +227,8 @@ const namespaceOf = (name: QName, scope: Scope, unprefixed: string): Option.Opti
  *
  * @param qname - The element's name as written.
  * @param unresolved - Every attribute the element holds, written and defaulted, their names as
- *   written.
+ *   written and no two alike, as the parser refuses a repeated name and a default is applied
+ *   only to an attribute not written.
  * @param scope - The scope its parent gives it.
  * @param namespaces - The edition of Namespaces in XML the document is held to.
  * @returns The element's own fields, its names resolved, and the scope its children see, or the
@@ -238,49 +240,61 @@ export const resolved = (
   unresolved: readonly UnresolvedAttribute[],
   scope: Scope,
   namespaces: NamespacesVersion,
-): Result.Result<{ readonly element: Omit<Element, "children">; readonly scope: Scope }, string> =>
-  Result.flatMap(declared(unresolved, scope, namespaces), (inner) => {
-    const name = qnameOf(qname);
-    if (Option.isNone(name)) {
+): Result.Result<
+  { readonly element: Omit<Element, "children">; readonly scope: Scope },
+  string
+> => {
+  const declarations = declared(unresolved, scope, namespaces);
+  if (Result.isFailure(declarations)) {
+    return Result.fail(declarations.failure);
+  }
+
+  const inner = declarations.success;
+  const name = qnamePartsOf(qname);
+  if (name === undefined) {
+    return Result.fail(
+      `the element name ${qname} is not a qualified name (Namespaces in XML section 7)`,
+    );
+  }
+
+  if (name.prefix === "xmlns") {
+    return Result.fail(
+      `the element ${qname} has the prefix xmlns, which no element may have (Namespaces in XML section 3)`,
+    );
+  }
+
+  const namespace = name.prefix === "" ? inner.defaultNamespace : inner.prefixes.get(name.prefix);
+  if (namespace === undefined) {
+    return Result.fail(
+      `the prefix of element ${qname} is not declared (Namespaces in XML section 5)`,
+    );
+  }
+
+  const attributes: Attribute[] = [];
+  let expanded: Set<string> | undefined;
+  for (const attribute of unresolved) {
+    const parts = qnamePartsOf(attribute.qname);
+    if (parts === undefined) {
       return Result.fail(
-        `the element name ${qname} is not a qualified name (Namespaces in XML section 7)`,
+        `the attribute name ${attribute.qname} of element ${qname} is not a qualified name (Namespaces in XML section 7)`,
       );
     }
 
-    if (name.value.prefix === "xmlns") {
+    const uri =
+      attribute.qname === "xmlns"
+        ? XMLNS_NAMESPACE
+        : parts.prefix === ""
+          ? ""
+          : inner.prefixes.get(parts.prefix);
+    if (uri === undefined) {
       return Result.fail(
-        `the element ${qname} has the prefix xmlns, which no element may have (Namespaces in XML section 3)`,
+        `the prefix of attribute ${attribute.qname} of element ${qname} is not declared (Namespaces in XML section 5)`,
       );
     }
 
-    const namespace = namespaceOf(name.value, inner, inner.defaultNamespace);
-    if (Option.isNone(namespace)) {
-      return Result.fail(
-        `the prefix of element ${qname} is not declared (Namespaces in XML section 5)`,
-      );
-    }
-
-    const attributes: Attribute[] = [];
-    const expanded = new Set<string>();
-    for (const attribute of unresolved) {
-      const parts = qnameOf(attribute.qname);
-      if (Option.isNone(parts)) {
-        return Result.fail(
-          `the attribute name ${attribute.qname} of element ${qname} is not a qualified name (Namespaces in XML section 7)`,
-        );
-      }
-
-      const uri =
-        attribute.qname === "xmlns"
-          ? Option.some(XMLNS_NAMESPACE)
-          : namespaceOf(parts.value, inner, "");
-      if (Option.isNone(uri)) {
-        return Result.fail(
-          `the prefix of attribute ${attribute.qname} of element ${qname} is not declared (Namespaces in XML section 5)`,
-        );
-      }
-
-      const key = `{${uri.value}}${parts.value.local}`;
+    if (parts.prefix !== "") {
+      const key = `{${uri}}${parts.local}`;
+      expanded ??= new Set<string>();
       if (expanded.has(key)) {
         return Result.fail(
           `element ${qname} holds two attributes named ${key} (Namespaces in XML section 6.3)`,
@@ -288,25 +302,27 @@ export const resolved = (
       }
 
       expanded.add(key);
-      attributes.push({
-        local: parts.value.local,
-        namespace: uri.value,
-        prefix: parts.value.prefix,
-        qname: attribute.qname,
-        references: attribute.references,
-        value: attribute.value,
-      });
     }
 
-    return Result.succeed({
-      element: {
-        attributes,
-        kind: "element",
-        local: name.value.local,
-        namespace: namespace.value,
-        prefix: name.value.prefix,
-        qname,
-      },
-      scope: inner,
+    attributes.push({
+      local: parts.local,
+      namespace: uri,
+      prefix: parts.prefix,
+      qname: attribute.qname,
+      references: attribute.references,
+      value: attribute.value,
     });
+  }
+
+  return Result.succeed({
+    element: {
+      attributes,
+      kind: "element",
+      local: name.local,
+      namespace,
+      prefix: name.prefix,
+      qname,
+    },
+    scope: inner,
   });
+};

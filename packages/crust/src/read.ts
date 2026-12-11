@@ -43,15 +43,15 @@ import type {
 const elementDepthMax = 256;
 
 /**
- * An element whose start tag has been read and whose end tag has not: its own fields, its names
- * resolved, the children collected for it so far, and the namespace scope they are read in.
+ * An element whose start tag has been read and whose end tag has not: the children collected for it
+ * so far, and the namespace scope they are read in.
  *
- * An element whose names break a namespace constraint has no fields: the document is refused once
- * `saxes` has read it, so the element and its children stay out of every tree.
+ * The children are the array its tree node holds, placed in its parent when its start tag was
+ * read. An element whose names break a namespace constraint has no node: the document is refused
+ * once `saxes` has read it, so its children are collected into no tree.
  */
 interface OpenElement {
   readonly children: Child[];
-  readonly element: Option.Option<Omit<Element, "children">>;
   readonly scope: Scope;
 }
 
@@ -82,6 +82,10 @@ interface Scanned {
    */
   readonly colon: Option.Option<{ readonly offset: number; readonly violation: string }>;
   readonly names: ReadonlyMap<string, number>;
+  /**
+   * The sentinel-range code points the body holds, read only when {@link Scanned.names} is not
+   * empty.
+   */
   readonly used: ReadonlySet<number>;
 }
 
@@ -89,14 +93,21 @@ interface Scanned {
  * Scan a document's body for references to entities that are neither predefined nor declared, for
  * the first reference whose name is no NCName, and for the sentinel-range code points it holds.
  *
+ * A body with no `&` holds no reference, and the sentinel-range code points matter only to a body
+ * that references an undeclared entity, so each scan runs only where its answer is used.
+ *
  * @param body - The text with its declared entities substituted, from where the prolog ends.
  * @param declared - The general entities the prolog declares, by name.
  * @returns What the scan found, each offset in `body`.
  */
 const scanReferences = (body: string, declared: ReadonlyMap<string, string>): Scanned => {
   const names = new Map<string, number>();
-  const used = sentinelsWritten(body);
+  const used = new Set<number>();
   let colon: Scanned["colon"] = Option.none();
+  if (!body.includes("&")) {
+    return { colon, names, used };
+  }
+
   for (const match of body.matchAll(SCAN)) {
     const [, hex, decimal, name] = match;
     const violation = name === undefined ? Option.none() : productionViolation(name, "NCName");
@@ -110,6 +121,12 @@ const scanReferences = (body: string, declared: ReadonlyMap<string, string>): Sc
       }
     } else if (hex !== undefined || decimal !== undefined) {
       used.add(hex === undefined ? Number(decimal) : Number.parseInt(hex, 16));
+    }
+  }
+
+  if (names.size > 0) {
+    for (const point of sentinelsWritten(body)) {
+      used.add(point);
     }
   }
 
@@ -201,13 +218,29 @@ const assignSentinels = (
 };
 
 /**
- * An attribute as `saxes` read it: its name as written and the parser's value, with no references.
+ * The attributes of a start tag as `saxes` read them, in the order they were written, their values
+ * the parser's, with no references. `saxes` keeps the order in its attribute record, and every
+ * walk of a record's keys follows it, since no XML name is an array index.
+ *
+ * The record is read rather than `saxes`'s `attribute` event: a parser with a handler for that
+ * event has a shape the other parsers in the process lack, and `saxes`'s state functions, shared
+ * by every parser, then run at a fraction of their speed for every document the process reads
+ * (measured: its tokenizing alone about 6 times slower).
+ *
+ * @param record - The tag's attribute record.
+ * @returns The attributes.
  */
-const toAttribute = ([qname, value]: readonly [string, string]): UnresolvedAttribute => ({
-  qname,
-  references: [],
-  value,
-});
+const attributesWritten = (record: Readonly<Record<string, string>>): UnresolvedAttribute[] => {
+  const written: UnresolvedAttribute[] = [];
+  for (const qname of Object.keys(record)) {
+    const value = record[qname];
+    if (value !== undefined) {
+      written.push({ qname, references: [], value });
+    }
+  }
+
+  return written;
+};
 
 /**
  * A value's pieces after the second normalization step a non-`CDATA` attribute type adds (XML 1.0
@@ -318,7 +351,9 @@ const normalizedAs = (
  *
  * A default never holds a stand-in: its references are pieces the prolog's lexer kept, and its text
  * is the prolog's, which the body's stand-ins are chosen apart from. So a default is appended after
- * the stand-ins are restored, and no character of its text is read as a reference.
+ * the stand-ins are restored, and no character of its text is read as a reference. Where the
+ * document has no stand-in and the element no table, the attributes are the written ones as they
+ * stand.
  *
  * @param written - The attributes as `saxes` read them, in the order they were written.
  * @param table - The ATTLIST table of the element's name, none where the prolog declares none.
@@ -331,6 +366,10 @@ const attributesOf = (
   table: Option.Option<ReadonlyMap<string, AttlistEntry>>,
   names: ReadonlyMap<string, string>,
 ): readonly UnresolvedAttribute[] => {
+  if (names.size === 0 && Option.isNone(table)) {
+    return written;
+  }
+
   const restored = written.map((attribute): UnresolvedAttribute => ({
     qname: attribute.qname,
     ...attributeValueOf(
@@ -361,7 +400,8 @@ const attributesOf = (
 
 /**
  * A text run's nodes once its stand-in characters are restored: the text between them as `Text`
- * runs and each stand-in as an `EntityRef`.
+ * runs and each stand-in as an `EntityRef`. A document with no stand-in has each run as one `Text`,
+ * since `saxes` reports no empty run, and the parser's handler places it so.
  *
  * @param value - The run's text.
  * @param names - The entity name each stand-in character stands for.
@@ -396,6 +436,9 @@ const restoredText = (value: string, names: ReadonlyMap<string, string>): readon
  * elements is refused with a `ReaderRefusal` under rule `element-depth`. The tree is built on a
  * stack of open elements, so a document of any depth within that bound is read without recursion.
  *
+ * Each element is placed among its parent's children at its start tag: until its end tag every
+ * event belongs to it or below, so that is the place its end tag would give it.
+ *
  * The tree takes what `saxes` 6.0.0 guarantees as it comes: an element's attribute record keeps
  * the order its attributes were written in, namespace declarations included; a text event comes
  * only for text that is not empty, and only at markup or the text's end, so two text events in one
@@ -418,7 +461,7 @@ const parse = (
   prolog: Prolog,
   sentinels: ReadonlyMap<string, string>,
 ): Effect.Effect<Built, WellFormednessError | ReaderRefusal> => {
-  const parser = new SaxesParser({ position: true });
+  const parser = new SaxesParser({ position: true, xmlns: false });
   for (const [name, sentinel] of sentinels) {
     parser.ENTITIES[name] = sentinel;
   }
@@ -469,8 +512,10 @@ const parse = (
         const opened = resolved(
           tag.name,
           attributesOf(
-            Object.entries(tag.attributes).map(toAttribute),
-            Option.fromUndefinedOr(prolog.attlists.get(tag.name)),
+            attributesWritten(tag.attributes),
+            prolog.attlists.size === 0
+              ? Option.none()
+              : Option.fromUndefinedOr(prolog.attlists.get(tag.name)),
             names,
           ),
           scope,
@@ -480,41 +525,34 @@ const parse = (
           violation = Option.orElseSome(violation, () =>
             violationAt({ column: parser.column, line: parser.line }, opened.failure),
           );
-          open.push({ children: [], element: Option.none(), scope });
-        } else {
-          open.push({
-            children: [],
-            element: Option.some(opened.success.element),
-            scope: opened.success.scope,
-          });
-        }
-      });
-      parser.on("closetag", () => {
-        const closed = open.pop();
-        if (closed === undefined || Option.isNone(closed.element)) {
+          open.push({ children: [], scope });
+
           return;
         }
 
-        const { attributes, kind, local, namespace, prefix, qname } = closed.element.value;
-        const element: Element = {
-          attributes,
-          children: closed.children,
-          kind,
-          local,
-          namespace,
-          prefix,
-          qname,
-        };
-        const parent = open.at(-1);
+        const { attributes, kind, local, namespace, prefix, qname } = opened.success.element;
+        const children: Child[] = [];
+        const element: Element = { attributes, children, kind, local, namespace, prefix, qname };
         if (parent === undefined) {
           root = Option.some(element);
         } else {
           parent.children.push(element);
         }
+
+        open.push({ children, scope: opened.success.scope });
+      });
+      parser.on("closetag", () => {
+        open.pop();
       });
       parser.on("text", (value) => {
         const parent = open.at(-1);
         if (parent === undefined) {
+          return;
+        }
+
+        if (names.size === 0) {
+          parent.children.push({ cdata: false, kind: "text", value });
+
           return;
         }
 

@@ -1,5 +1,5 @@
 import { regex } from "arkregex";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { classify } from "#crust/charset.ts";
 import type { LabelClass } from "#crust/charset.ts";
 import { ReaderRefusal } from "#crust/errors.ts";
@@ -25,7 +25,7 @@ type Utf16Order = "utf-16be" | "utf-16le";
 /**
  * Decodes the bytes after any byte order mark under the label the document is read as.
  */
-type BodyDecoder = (body: Uint8Array, label: string) => Effect.Effect<string, ReaderRefusal>;
+type BodyDecoder = (body: Uint8Array, label: string) => Result.Result<string, ReaderRefusal>;
 
 /**
  * A document's body as the code units its row writes ASCII characters in: one byte each, or two in
@@ -183,6 +183,44 @@ const refuse = (
 ): ReaderRefusal => new ReaderRefusal({ detail, position, rule });
 
 /**
+ * Open the fatal decoder of the named `TextDecoder` encoding: refused when no decoder serves the
+ * name, or when the one that does decodes another encoding under it.
+ *
+ * @param name - The `TextDecoder` encoding name, lower-case.
+ * @param label - The label as the document spelled it, for the refusal's detail.
+ * @returns The decoder; an `unsupported-encoding` refusal otherwise.
+ */
+const faithfulDecoder = (
+  name: string,
+  label: string,
+): Result.Result<TextDecoder, ReaderRefusal> => {
+  return Result.flatMap(
+    Result.try({
+      catch: () =>
+        refuse(
+          "unsupported-encoding",
+          `No decoder here recognizes the encoding "${label}". Re-save the document as UTF-8, or declare an encoding this reader can decode.`,
+          Option.none(),
+        ),
+      try: () => new TextDecoder(name, { fatal: true, ignoreBOM: true }),
+    }),
+    (decoder) => {
+      if (decoder.encoding !== name) {
+        return Result.fail(
+          refuse(
+            "unsupported-encoding",
+            `The encoding "${label}" is decoded as "${decoder.encoding}" by the decoder that serves that label, so some bytes would read as characters the author did not write. Re-save the document as UTF-8.`,
+            Option.none(),
+          ),
+        );
+      }
+
+      return Result.succeed(decoder);
+    },
+  );
+};
+
+/**
  * Decode `body` with the named `TextDecoder` encoding, failing on any malformed sequence.
  *
  * A `TextDecoder` resolves a name through the WHATWG Encoding Standard's label table, which maps
@@ -202,27 +240,9 @@ const decodeStrictly = (
   name: string,
   label: string,
   body: Uint8Array,
-): Effect.Effect<string, ReaderRefusal> =>
-  Effect.gen(function* openAndDecode() {
-    const decoder = yield* Effect.try({
-      catch: () =>
-        refuse(
-          "unsupported-encoding",
-          `No decoder here recognizes the encoding "${label}". Re-save the document as UTF-8, or declare an encoding this reader can decode.`,
-          Option.none(),
-        ),
-      try: () => new TextDecoder(name, { fatal: true, ignoreBOM: true }),
-    });
-
-    if (decoder.encoding !== name) {
-      return yield* refuse(
-        "unsupported-encoding",
-        `The encoding "${label}" is decoded as "${decoder.encoding}" by the decoder that serves that label, so some bytes would read as characters the author did not write. Re-save the document as UTF-8.`,
-        Option.none(),
-      );
-    }
-
-    return yield* Effect.try({
+): Result.Result<string, ReaderRefusal> =>
+  Result.flatMap(faithfulDecoder(name, label), (decoder) =>
+    Result.try({
       catch: () =>
         refuse(
           "decode",
@@ -230,8 +250,8 @@ const decodeStrictly = (
           Option.none(),
         ),
       try: () => decoder.decode(body),
-    });
-  });
+    }),
+  );
 
 /**
  * The decoder of each label class whose encodings write each ASCII character as the one byte of
@@ -250,13 +270,13 @@ const asciiDecoders: Readonly<Record<"ascii" | "decode-only" | "latin1" | "utf8"
     const byte = body.find((value) => value >= 0x80);
 
     if (byte === undefined) {
-      return Effect.succeed(latin1Text(body));
+      return Result.succeed(latin1Text(body));
     }
 
     const offset = body.indexOf(byte);
     const before = latin1Text(body.subarray(0, offset));
 
-    return Effect.fail(
+    return Result.fail(
       refuse(
         "decode",
         `The document is read as ${label}, which holds only bytes below 0x80, but the byte at offset ${offset} is 0x${byte.toString(16).toUpperCase()}. Re-save the document as UTF-8, or declare the encoding it was written in.`,
@@ -265,7 +285,7 @@ const asciiDecoders: Readonly<Record<"ascii" | "decode-only" | "latin1" | "utf8"
     );
   },
   "decode-only": (body, label) => decodeStrictly(label.toLowerCase(), label, body),
-  latin1: (body) => Effect.succeed(latin1Text(body)),
+  latin1: (body) => Result.succeed(latin1Text(body)),
   utf8: (body, label) => decodeStrictly("utf-8", label, body),
 };
 
@@ -418,14 +438,14 @@ const mismatch = (row: Decodable, label: string, declared: boolean): ReaderRefus
  *   decoder for, an `unsupported-encoding` refusal for a label no decoder serves faithfully, or a
  *   `decode` refusal for bytes not valid in the label.
  */
-const decodeRow = (row: Decodable, body: Uint8Array): Effect.Effect<Decoded, ReaderRefusal> => {
+const decodeRow = (row: Decodable, body: Uint8Array): Result.Result<Decoded, ReaderRefusal> => {
   const declared = declaredEncoding(row.units(body));
   const label = Option.getOrElse(declared, () => row.undeclared);
   const decoder = row.decoders[classify(label)];
 
   return decoder === undefined
-    ? Effect.fail(mismatch(row, label, Option.isSome(declared)))
-    : Effect.map(decoder(body, label), (text) => ({ label, text }));
+    ? Result.fail(mismatch(row, label, Option.isSome(declared)))
+    : Result.map(decoder(body, label), (text) => ({ label, text }));
 };
 
 /**
@@ -446,12 +466,12 @@ const decodeRow = (row: Decodable, body: Uint8Array): Effect.Effect<Decoded, Rea
  *   line and column in the decoded text.
  * @see {@link https://encoding.spec.whatwg.org/#concept-encoding-process | Encoding Standard, process an item}
  */
-const requireXmlCharacters = (decoded: Decoded): Effect.Effect<Decoded, ReaderRefusal> => {
+const requireXmlCharacters = (decoded: Decoded): Result.Result<Decoded, ReaderRefusal> => {
   const offset = decoded.text.indexOf("\0");
 
   return offset === -1
-    ? Effect.succeed(decoded)
-    : Effect.fail(
+    ? Result.succeed(decoded)
+    : Result.fail(
         refuse(
           "nul",
           `The decoded text holds U+0000 at offset ${offset}, a character XML 1.0 forbids anywhere in a document. Remove it from the source.`,
@@ -482,7 +502,7 @@ const requireXmlCharacters = (decoded: Decoded): Effect.Effect<Decoded, ReaderRe
  *   U+0000, which XML 1.0 forbids.
  * @see {@link https://www.w3.org/TR/2008/REC-xml-20081126/#charencoding | XML 1.0 (Fifth Edition), section 4.3.3}
  */
-export const decode = Effect.fn("xml.decode")(function* decode(
+export const decode = Effect.fnUntraced(function* decode(
   bytes: Uint8Array,
 ): Effect.fn.Return<Decoded, ReaderRefusal> {
   const row = appendixRows.find(({ signature }) => startsWith(bytes, signature)) ?? asciiRow;
@@ -494,5 +514,7 @@ export const decode = Effect.fn("xml.decode")(function* decode(
     );
   }
 
-  return yield* decodeRow(row, bytes.subarray(row.mark)).pipe(Effect.flatMap(requireXmlCharacters));
+  return yield* Effect.fromResult(
+    Result.flatMap(decodeRow(row, bytes.subarray(row.mark)), requireXmlCharacters),
+  );
 });
