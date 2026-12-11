@@ -9,6 +9,8 @@
  * - `full-marks` never wrote the old service's verdict rule into an item that declares
  *   `normal-maximum`, so such an item kept no SCORE rule.
  * - A character reference past U+10FFFF made the rules throw a `RangeError`.
+ * - `score-decl` declared SCORE but not an outcome set from it, which a second pass then declared, so
+ *   a converter's re-run wrote again (FALLBACK-EXPORT's store run: 16 items).
  *
  * The oracle is the old service's reading (beyond-qti-2 0f3d7b96: the verdict, the program run on
  * the declared mapping) and XML 1.0's well-formedness.
@@ -129,6 +131,15 @@ describe("STORE-DECLARE's codemod, as qti-pie owns it", () => {
       );
     },
   );
+
+  it("declares an outcome set from SCORE in the pass that declares SCORE, so a second pass fires nothing", () => {
+    const xml = item(
+      `<qti-response-declaration identifier="R" cardinality="single" base-type="string"><qti-correct-response><qti-value>6.0s</qti-value></qti-correct-response></qti-response-declaration><qti-item-body><p><qti-text-entry-interaction response-identifier="R"/></p></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="R"/><qti-correct identifier="R"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1.0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0.0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition><qti-set-outcome-value identifier="FEEDBACK-INLINE"><qti-variable identifier="SCORE"/></qti-set-outcome-value></qti-response-processing>`,
+    );
+    const once = rule("score-decl")(xml) ?? assert.fail("score-decl declares SCORE");
+    assert.include(once, `identifier="FEEDBACK-INLINE" cardinality="single" base-type="float"`);
+    assert.isNull(rule("score-decl")(once));
+  });
 
   it("reads a text holding a character reference past U+10FFFF without throwing", () => {
     assert.doesNotThrow(() =>

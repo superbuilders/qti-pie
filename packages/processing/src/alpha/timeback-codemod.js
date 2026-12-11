@@ -4226,6 +4226,7 @@ function apply17(xml) {
   for (let k = rp + 1;k < rpClose && verdictFree; k++)
     if (tags[k].kind !== "end" && (tags[k].local === "qti-and" || tags[k].local === "qti-or"))
       verdictFree = false;
+  const fresh = new Map;
   for (const id of CREDIT_OUTCOMES) {
     const r = fix2(xml, tags, children, rp, rpClose, id, id === "SCORE" && templateSetsScore, id === "SCORE" && verdictFree);
     if (r === null)
@@ -4233,8 +4234,10 @@ function apply17(xml) {
     edits.push(...r.edits);
     if (r.insert)
       declare(id);
+    if (r.insert || r.edits.length > 0)
+      fresh.set(id, ["single", "float"]);
   }
-  for (const [id, card, bt] of otherOutcomes(xml, tags, children, rp, rpClose))
+  for (const [id, card, bt] of otherOutcomes(xml, tags, children, rp, rpClose, fresh))
     declare(id, card, bt);
   place();
   if (edits.length === 0)
@@ -4384,7 +4387,7 @@ function integerExpression(xml, tags, k, typeOf) {
   return false;
 }
 var BUILT_IN2 = new Set(["completionStatus", "numAttempts", "duration", "QTI_CONTEXT"]);
-function otherOutcomes(xml, tags, children, rp, rpClose) {
+function otherOutcomes(xml, tags, children, rp, rpClose, fresh) {
   const declared = new Map;
   for (const k of children) {
     if (!/^qti-(outcome|response|template|context)-declaration$/.test(tags[k].local))
@@ -4395,6 +4398,8 @@ function otherOutcomes(xml, tags, children, rp, rpClose) {
     const card = attr6(xml, tags[k], "cardinality")?.value, bt = attr6(xml, tags[k], "base-type")?.value;
     declared.set(id, declared.has(id) || card === undefined || bt === undefined ? null : [card, bt]);
   }
+  for (const [id, type] of fresh)
+    declared.set(id, type);
   const types = new Map;
   const looked = new Set;
   for (let k = rp + 1;k < rpClose; k++) {
