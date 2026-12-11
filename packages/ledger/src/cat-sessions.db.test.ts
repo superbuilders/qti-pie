@@ -59,6 +59,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -1233,7 +1234,7 @@ describe("CAT 1.0's candidate sessions", () => {
             const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
             assert.strictEqual(ended._tag, "accepted", "the part ends");
             assert.strictEqual(scripted.calls.length, 3, "no call after the session's end");
-          }),
+          }).pipe(bounded),
       );
 
       it.effect(
@@ -1297,7 +1298,7 @@ describe("CAT 1.0's candidate sessions", () => {
               [answered, skippedB],
               "submission 3 reports a and b again as submission 2 did, b still a skip",
             );
-          }),
+          }).pipe(bounded),
       );
 
       it.effect(
@@ -1335,7 +1336,7 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.strictEqual(answered._tag, "accepted", "s is answered");
             const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
             assert.strictEqual(ended._tag, "accepted", "the part ends");
-          }),
+          }).pipe(bounded),
       );
 
       it.effect(
@@ -1379,7 +1380,7 @@ describe("CAT 1.0's candidate sessions", () => {
             );
             assert.strictEqual(answered._tag, "accepted", "s is answered");
             assert.strictEqual(scripted.calls.length, 1, "no call after the session's end");
-          }),
+          }).pipe(bounded),
       );
 
       it.effect(
@@ -1447,7 +1448,7 @@ describe("CAT 1.0's candidate sessions", () => {
               [DECISION],
               "the sitting taken under the seed its read was",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "sends the child's PNP as the Base64 of afa-pnp's text and keeps its SHA-256, and a child with none no PNP and no digest, neither demographics",
@@ -1527,7 +1528,7 @@ describe("CAT 1.0's candidate sessions", () => {
               [],
               "no CatSessionPnp row for a child with no PNP",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "refuses as stale a submission whose registration is retired after its step's read, and its retry ends the session section, calling nothing",
@@ -1582,7 +1583,7 @@ describe("CAT 1.0's candidate sessions", () => {
               },
               "no submission, the session ended section after stage 0, and s placed after the section",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "ends the test in the write whose engine ends the session of the section nothing follows, by event, the engine's end standing and nothing withdrawn or aborted",
@@ -1633,7 +1634,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [], endedBy: ["event"], final: true, run: true },
               "the part, the test's last, ended by event in a's write, nothing aborted, the test's outcome processing run and the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "takes, starts and ends a sitting in one write where its only section has no usable registration, so nothing is left to present, as metis's open",
@@ -1681,7 +1682,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [], endedBy: ["event"], final: true, run: true },
               "the part ended by event in the open's write, the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "ends the test in the start's write where the createSession of the section nothing follows fails, the session abandoned",
@@ -1722,7 +1723,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [], endedBy: ["event"], final: true, run: true },
               "the part ended by event in the start's write, the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "withdraws at an administration's end the live session of the section nothing follows, its abort sent, apart from the end a finished section's write makes",
@@ -1755,7 +1756,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [key.section], endedBy: ["event"], final: true, run: true },
               "the part ended by event, the withdrawn session's abort recorded, the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "ends a section whose createSession answers unknownobject section, with its incident, and presents the member after it, and the application's retirement ends its registration unknown",
@@ -1806,7 +1807,7 @@ describe("CAT 1.0's candidate sessions", () => {
               [],
               "no registration left to retire once it ended",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "submits at the candidate's end of its part every item a live session presented, the item the end closes as the end left it, and ends the session platform after the engine's answer, its abort sent",
@@ -1891,7 +1892,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [key.section], endedBy: ["candidate"], final: true, run: true },
               "the part ended by the candidate, the platform end's abort recorded, the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "feeds the test's GATE from the test outcome an engine reports, reports it in force at the next submission, and the test's outcome processing reads it",
@@ -1996,7 +1997,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [], endedBy: ["event"], final: true, run: true },
               "the part ended by event in b's write, the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "refuses as stale an answer whose submission another answer of the same item made first, and its retry finds the item's session closed, calling nothing",
@@ -2060,7 +2061,7 @@ describe("CAT 1.0's candidate sessions", () => {
               },
               "the first answer's submission alone, its stage 1 and b placed after a",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "refuses by Test ends with its last section a write that ends the session of the section nothing follows and leaves its part unended",
@@ -2098,14 +2099,14 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [], endedBy: [], final: false, run: false },
               "nothing of the refused write stands",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "withdraws nothing at an administration's end of a sitting whose session is not live, ended by its engine, lost, abandoned or unavailable before it, or its registration retired, which the end ends section, and calls nothing",
         (ctx) =>
           Effect.gen(function* endedBefore() {
-            yield* publish;
-            yield* registered("event.xml", "sec-13");
+            yield* publish.pipe(bounded);
+            yield* registered("event.xml", "sec-13").pipe(bounded);
             const runs = yield* Ref.make(0);
             yield* searched(
               ctx,
@@ -2185,7 +2186,7 @@ describe("CAT 1.0's candidate sessions", () => {
                       { aborts: [], endedBy: ["event"], final: true, run: true },
                       `${way}: the part ended by event, nothing aborted, the sitting final`,
                     );
-                  }).pipe(Effect.orDie),
+                  }).pipe(Effect.orDie, bounded),
               ),
             );
           }),
@@ -2281,7 +2282,7 @@ describe("CAT 1.0's candidate sessions", () => {
               { aborts: [key.section], endedBy: ["event"], final: true, run: true },
               "the test's outcome processing run at the completion, the sitting final",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "delivers no test whose pool holds an item whose processing can await an evaluation, and refuses its take by Delivered shape",
@@ -2326,7 +2327,7 @@ describe("CAT 1.0's candidate sessions", () => {
               ["Delivered shape"],
               "the take of evaluated.xml refused: its sitting's test is no delivered test",
             );
-          }),
+          }).pipe(bounded),
       );
       it.effect(
         "holds each engine call's read of its registration's end under the end row's own lock, which the registration's write borrows too, and no unit's",

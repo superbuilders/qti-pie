@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
@@ -215,7 +216,7 @@ describe("the upload's printed text bound", () => {
           yield* gateOf(xml, Option.none()),
           Option.some({ limit: "text", size: 1_000_101 }),
         );
-      }),
+      }).pipe(bounded),
   );
 
   it.effect(
@@ -227,7 +228,7 @@ describe("the upload's printed text bound", () => {
         assert.deepStrictEqual(delivered, { limit: Option.none(), printed: 1_000_000 });
 
         assert.deepStrictEqual(yield* gateOf(xml, Option.none()), Option.none());
-      }),
+      }).pipe(bounded),
   );
 
   it.effect("refuses printed text past the output budget in all, and admits it within", () =>
@@ -245,7 +246,7 @@ describe("the upload's printed text bound", () => {
         printed: 16_000_000,
       });
       assert.deepStrictEqual(yield* gateOf(within, Option.none()), Option.none());
-    }),
+    }).pipe(bounded),
   );
 });
 
@@ -326,6 +327,6 @@ describe("the upload's printed text bound on a test's rubrics", () => {
           yield* gateOf(itemXmlOf(1, 1), Option.some(testXmlOf(9901))),
           Option.none(),
         );
-      }),
+      }).pipe(bounded),
   );
 });

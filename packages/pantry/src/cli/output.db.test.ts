@@ -13,6 +13,8 @@ import { localMediaStore } from "#pantry/package/media.ts";
 import { byPath, comparedEntriesOf, compareSource } from "#pantry/export/compare.ts";
 import { admitHeldEntries } from "#pantry/import/admit.ts";
 import { exportEntries } from "#pantry/export/package.ts";
+import { boundBy } from "#pantry/db/deadline.ts";
+import { caseSla } from "#pantry/test/deadline.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
@@ -38,7 +40,7 @@ const sourceReport = (source: string, name: StoredName) =>
 
     return yield* compareSource(
       byPath(comparedEntriesOf(documents.length, entries)),
-      byPath(comparedEntriesOf(documents.length, yield* exportEntries(name))),
+      byPath(comparedEntriesOf(documents.length, yield* exportEntries(name, boundBy(caseSla)))),
     );
   });
 

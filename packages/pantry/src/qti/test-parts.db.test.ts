@@ -19,6 +19,7 @@ import { UploaderLogin } from "#pantry/db/served.ts";
 import type { insertTestWrite } from "#pantry/qti/logins.ts";
 import { itemFacts, itemText, testFacts, testText } from "#pantry/qti/written-items.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { bounded } from "#pantry/test/deadline.ts";
 
 /**
  * The rows of one `insertTestWrite` call, as its member takes them.
@@ -111,7 +112,7 @@ describe("qti/test-parts.db.test.ts, on a copy of the run's database", () => {
             "Test facts",
             "a member named as the test's part",
           );
-        }),
+        }).pipe(bounded),
     );
   });
 });

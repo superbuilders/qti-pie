@@ -35,6 +35,7 @@ import { qtiExport } from "#pantry/qti-export.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { captureCli } from "#pantry/test/cli.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { bounded } from "#pantry/test/deadline.ts";
 
 const fixtures = inject("fixtures");
 
@@ -183,7 +184,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
           yield* filesUnder(real),
           "the dry run lists the files a real export writes, in the order its Entry read's key gives them, by path in code point order",
         );
-      }),
+      }).pipe(bounded),
     );
 
     it.effect(
@@ -215,7 +216,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
               target_action: "create",
             },
           );
-        }),
+        }).pipe(bounded),
     );
 
     it.effect("--dry-run onto a non-empty folder without --yes refuses and writes nothing", () =>
@@ -235,7 +236,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
         assert.strictEqual(exitCodeOf(exit), 1);
         assert.deepStrictEqual(yield* fs.readDirectory(folder), ["a.txt"]);
         assert.strictEqual(yield* fs.readFileString(file), "kept");
-      }),
+      }).pipe(bounded),
     );
 
     it.effect("--yes --dry-run onto a non-empty folder reports replace and writes nothing", () =>
@@ -260,7 +261,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
         assert.strictEqual("target_action" in data ? data.target_action : undefined, "replace");
         assert.deepStrictEqual(yield* fs.readDirectory(folder), ["a.txt"]);
         assert.strictEqual(yield* fs.readFileString(file), "kept");
-      }),
+      }).pipe(bounded),
     );
 
     it.effect("--yes onto a symlink replaces the link and leaves what it pointed to", () =>
@@ -282,7 +283,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
         assert.include(yield* filesUnder(link), "imsmanifest.xml");
         assert.deepStrictEqual(yield* filesUnder(linked), ["kept.txt"]);
         assert.strictEqual(yield* fs.readFileString(path.join(linked, "kept.txt")), "kept");
-      }),
+      }).pipe(bounded),
     );
 
     it.effect(
@@ -366,7 +367,7 @@ describe("cli/export.db.test.ts, on the run's database", () => {
                     assert.strictEqual((yield* fs.stat(expected)).type, "Directory");
                     assert.include(yield* filesUnder(expected), "imsmanifest.xml");
                   }
-                }),
+                }).pipe(bounded),
             ),
           ),
         ),

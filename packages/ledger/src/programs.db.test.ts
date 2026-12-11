@@ -26,6 +26,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -287,7 +288,7 @@ describe("one program of a document, published and graded", () => {
                         `${name} ${document.path}: the grade's compile reads the root and digest the publication's compiled`,
                       );
                     }
-                  }).pipe(Effect.orDie),
+                  }).pipe(Effect.orDie, bounded),
               ),
             );
           }),

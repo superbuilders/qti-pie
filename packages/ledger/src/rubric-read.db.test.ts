@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
@@ -165,7 +166,7 @@ describe("an item's rubric read", () => {
             [0],
             `${CHOICE}: an item that applies no rubric reads none`,
           );
-        }),
+        }).pipe(bounded),
     );
   });
 });

@@ -40,6 +40,7 @@ import { bundleDigestOf } from "#timeback/bundle.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
 import { servedTextsOf, storedJsonOf } from "#timeback/splice.ts";
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 
 /**
  * How many keys the store holds beside the measured one, from `TIMEBACK_REPLY_KEYS`: the gate's run
@@ -835,7 +836,7 @@ describe("a TimeBack GET", () => {
           reader,
           { local: true },
         );
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -989,6 +990,6 @@ describe("a bulk metadata write", () => {
         );
       }
       yield* Console.log(JSON.stringify(counts));
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

@@ -11,6 +11,7 @@
   },
   "exports": {
     "./db/connection.ts": "./src/db/connection.ts",
+    "./db/deadline.ts": "./src/db/deadline.ts",
     "./db/layer.ts": "./src/db/layer.ts",
     "./db/lifecycle.ts": "./src/db/lifecycle.ts",
     "./db/served.ts": "./src/db/served.ts",
@@ -40,6 +41,7 @@
     "./test/admission.ts": "./src/test/admission.ts",
     "./test/alignment.ts": "./src/test/alignment.ts",
     "./test/database-setup.ts": "./src/test/database-setup.ts",
+    "./test/deadline.ts": "./src/test/deadline.ts",
     "./test/file-database.ts": "./src/test/file-database.ts",
     "./test/fixtures.ts": "./src/test/fixtures.ts",
     "./test/live-readings.ts": "./src/test/live-readings.ts",

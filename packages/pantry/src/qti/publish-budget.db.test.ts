@@ -34,6 +34,7 @@ import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { migrationClientOf } from "#pantry/test/file-database.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { bounded } from "#pantry/test/deadline.ts";
 import { itemFacts, itemText, lettersOf } from "#pantry/qti/written-items.ts";
 
 /**
@@ -286,7 +287,7 @@ describe("qti/publish-budget.db.test.ts, on a copy of the run's database", () =>
           yield* sessionsEnded;
           yield* textReadWithin("pbudget1", inline, textSearchBound - 1);
           yield* textReadWithin("pbudget2", outOfLine, textSearchBound);
-        }),
+        }).pipe(bounded),
     );
   });
 });

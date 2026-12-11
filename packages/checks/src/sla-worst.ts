@@ -20,6 +20,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Duration, Effect, Layer, Result, Schema } from "effect";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import checkLoaderServed from "#migrations/checks/served/check_loader.ts";
+import checkReaderServed from "#migrations/checks/served/check_reader.ts";
 import { readingOf } from "#checks/host.ts";
 import {
   closePull,
@@ -67,6 +70,12 @@ interface Timed {
 }
 
 /**
+ * Each login the drive times, by its name, whose served SLA bounds each timed call (a harness's
+ * request is one call, so its deadline is its login's SLA).
+ */
+const servedLogins = { check_loader: checkLoaderServed, check_reader: checkReaderServed } as const;
+
+/**
  * Drive the worst calls and write their windows.
  */
 const drive = Effect.gen(function* driveChecks() {
@@ -75,7 +84,7 @@ const drive = Effect.gen(function* driveChecks() {
   const timed: Timed[] = [];
   const save = () => writeFileSync(config.out, `${JSON.stringify({ store, timed }, null, 1)}\n`);
   const clock = <A, E, R>(
-    login: string,
+    login: keyof typeof servedLogins,
     call: string,
     kind: "cold" | "warm",
     input: string,
@@ -83,7 +92,15 @@ const drive = Effect.gen(function* driveChecks() {
   ) =>
     Effect.gen(function* timedCall() {
       const startUs = Date.now() * 1000;
-      const [elapsed, value] = yield* Effect.timed(Effect.orDie(effect));
+      const [elapsed, value] = yield* Effect.timed(
+        Effect.orDie(effect).pipe(
+          gRuntime.Deadline.provide(
+            Result.getOrThrow(
+              gRuntime.Sla.parse(Duration.millis(servedLogins[login].file.sla.millis)),
+            ),
+          ),
+        ),
+      );
       timed.push({
         call,
         endUs: Date.now() * 1000,

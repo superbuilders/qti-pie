@@ -17,6 +17,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -188,7 +189,7 @@ describe("a learner's text, in NFC", () => {
         "scores café posted composed or decomposed as the correct café and stores it as its four-code-point NFC, and an unaccented cafe as no match",
         (ctx) =>
           Effect.gen(function* holdNfc() {
-            yield* published;
+            yield* published.pipe(bounded);
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const calls = yield* gradedCalls;
@@ -247,7 +248,7 @@ describe("a learner's text, in NFC", () => {
                       { responses: [expected.response], scores: [expected.score] },
                       `${JSON.stringify(spelling)}: scored by match_correct on its NFC, and stored as that NFC`,
                     );
-                  }).pipe(Effect.orDie),
+                  }).pipe(Effect.orDie, bounded),
               ),
             );
           }).pipe(Effect.orDie),

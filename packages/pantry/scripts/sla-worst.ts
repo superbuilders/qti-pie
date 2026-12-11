@@ -23,7 +23,11 @@ import { writeFileSync } from "node:fs";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Duration, Effect, Layer, Option } from "effect";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { loginSlaOf } from "#pantry/db/deadline.ts";
 import { AuthorAppLayer, UploaderAppLayer, authorDb, uploaderDb } from "#pantry/db/layer.ts";
+import authorServed from "#migrations/qti/served/author_app.ts";
+import uploaderServed from "#migrations/qti/served/uploader_app.ts";
 import { admitEntries } from "#pantry/import/admit.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import { digestOf, memoryMediaStore } from "#pantry/package/media.ts";
@@ -192,6 +196,12 @@ interface Timed {
 }
 
 /**
+ * Each login the drive times, by its name, whose served SLA bounds each timed call (a harness's
+ * request is one call, so its deadline is its login's SLA).
+ */
+const servedLogins = { author_app: authorServed, uploader_app: uploaderServed } as const;
+
+/**
  * Drive the worst calls and write their windows.
  */
 const drive = Effect.gen(function* driveWorst() {
@@ -200,7 +210,7 @@ const drive = Effect.gen(function* driveWorst() {
   const timed: Timed[] = [];
   const save = () => writeFileSync(config.out, `${JSON.stringify({ run, timed }, null, 1)}\n`);
   const clock = <R>(
-    login: string,
+    login: keyof typeof servedLogins,
     call: string,
     kind: "cold" | "warm",
     input: string,
@@ -208,7 +218,9 @@ const drive = Effect.gen(function* driveWorst() {
   ) =>
     Effect.gen(function* timedCall() {
       const startUs = Date.now() * 1000;
-      const [elapsed] = yield* Effect.timed(Effect.orDie(effect));
+      const [elapsed] = yield* Effect.timed(
+        Effect.orDie(effect).pipe(gRuntime.Deadline.provide(loginSlaOf(servedLogins[login]))),
+      );
       timed.push({
         call,
         endUs: Date.now() * 1000,
@@ -254,7 +266,10 @@ const drive = Effect.gen(function* driveWorst() {
           shape.entries(`${run}${shape.kind}${k}`),
           StoredName.make(`${run}${shape.kind}${k}`),
         ),
-        (pkg) => Effect.flatMap(uploaderDb, (db) => importPackages(db.workload, [pkg])),
+        (pkg) =>
+          Effect.flatMap(uploaderDb, (db) => importPackages(db.workload, [pkg])).pipe(
+            gRuntime.Deadline.provide(loginSlaOf(uploaderServed)),
+          ),
       );
     for (let k = 0; k < config.cold; k += 1) {
       const name = `c${String(k)}`;
@@ -334,7 +349,7 @@ const drive = Effect.gen(function* driveWorst() {
       Effect.gen(function* warmReads() {
         const db = yield* authorDb;
         for (const [, effect] of reads(db)) {
-          yield* Effect.orDie(effect);
+          yield* Effect.orDie(effect).pipe(gRuntime.Deadline.provide(loginSlaOf(authorServed)));
         }
         for (let k = 0; k < config.runs; k += 1) {
           for (const [call, effect] of reads(db)) {

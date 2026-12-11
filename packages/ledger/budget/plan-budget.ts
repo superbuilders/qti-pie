@@ -92,7 +92,17 @@ import {
 import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Config, Effect, FileSystem, Layer, Option, Schema } from "effect";
+import {
+  Array as Arr,
+  Config,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Result,
+  Schema,
+} from "effect";
 import { Client } from "pg";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
@@ -275,6 +285,22 @@ const placedMemberOf = (coordinate: string, item: string | undefined) =>
         onSome: (place) => Effect.succeed({ item: member, place } satisfies FixtureItem),
       },
     ),
+  );
+
+/**
+ * A student action, or the publish, bound by its login's SLA: each is one request of the browser
+ * or the publisher, whose deadline is the SLA its login's served file states, which grizzle ends
+ * each call at anyway.
+ *
+ * @param login - The compiled login.
+ * @param login.file - Its served file.
+ * @param login.file.sla - The SLA it states.
+ * @param login.file.sla.millis - Its milliseconds.
+ * @returns The binding of one request.
+ */
+const slaOf = (login: { readonly file: { readonly sla: { readonly millis: number } } }) =>
+  gRuntime.Deadline.provide(
+    Result.getOrThrow(gRuntime.Sla.parse(Duration.millis(login.file.sla.millis))),
   );
 
 /**
@@ -752,13 +778,14 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
     });
 
   const withDb = <A, R>(f: (db: SuiteDb) => Effect.Effect<A, StudentCallFailed, R>) =>
-    opened(openDb(), f);
+    opened(openDb(), f).pipe(slaOf(suite));
 
   /**
    * The child's sitting's beacon, which the browser repeats on one connection: measured warm, its
    * connection warmed by a beacon before it.
    */
-  const beaconed = (child: string) => opened(openPresenceDb(), (db) => beacon(db, child));
+  const beaconed = (child: string) =>
+    opened(openPresenceDb(), (db) => beacon(db, child)).pipe(slaOf(suite));
 
   const taken = (test: string) => (child: string) => withDb((db) => take(db, child, test));
 
@@ -796,7 +823,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
               db.workload.publish.once(input),
             ),
           ),
-      );
+      ).pipe(slaOf(publisher));
     }),
   );
 

@@ -19,6 +19,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { createHash } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as g from "@bjornpagen/grizzle";
@@ -551,102 +552,106 @@ describe("CAT 1.0's registrations", () => {
         "registers, reads, warns, retires and registers again, the section usable exactly while its registration lives and agrees with its pool, and refuses a call naming a Section other than the one sent",
         (ctx) =>
           Effect.gen(function* registered() {
-            yield* publish;
-            const key = yield* keyOf("register.xml");
             const engines = (engine: ReturnType<typeof scriptedEngine>["engine"]) =>
               new Map([["scripted", engine]]);
 
-            const first = scriptedEngine({
-              createSection: [
-                { kind: "success", out: { sectionIdentifier: "sec-1" }, status: success },
-              ],
-              getSection: [gotten(["b", "a"], "status")],
-            });
-            const one = yield* registrationCall(
-              engines(first.engine),
-              (state) =>
-                registerSection({
-                  engine: "scripted",
-                  key,
-                  luidTaken: luidTakenOf,
-                  section,
-                  state,
-                }),
-              key,
-            );
-            assert.strictEqual(one.written._tag, "accepted", "the first registration is written");
-            assert.deepStrictEqual(one.planned.outcome, {
-              _tag: "registered",
-              identifier: "sec-1",
-              incidents: 0,
-              n: 1n,
-              read: 1n,
-            });
-            assert.deepStrictEqual(
-              first.calls.map(({ operation }) => operation),
-              ["createSection", "getSection"],
-              "one createSection and one getSection",
-            );
-            assert.deepStrictEqual(first.calls[0]?.input, { section }, "the Section as written");
-            assert.deepStrictEqual(
-              first.calls[1]?.input,
-              { section, sectionIdentifier: "sec-1" },
-              "the section read by its identifier",
-            );
-            assert.deepStrictEqual(
-              one.planned.facts.CatSectionMoment,
-              [{ ...key, ends: false, n: 1n, w: 1n }],
-              "the registration's first write, which does not end it",
-            );
-            assert.deepStrictEqual(
-              one.planned.facts.CatSectionRequest.map(({ created }) => created),
-              [true],
-              "a request createSection answered with a section",
-            );
+            const { key, live } = yield* Effect.gen(function* registeredBefore() {
+              yield* publish;
+              const registeredKey = yield* keyOf("register.xml");
 
-            const registeredState = yield* catStateOf(key);
-            assert.deepStrictEqual(
-              registeredState.requests.map(({ configuration, engine, n }) => ({
-                configuration: hexOf(configuration),
-                engine,
-                n,
-              })),
-              [{ configuration: sentDigestOf(settings), engine: "scripted", n: 1n }],
-              "the request: its engine and the SHA-256 of the configuration's Base64 text",
-            );
-            assert.deepStrictEqual(registeredState.identifiers, [{ identifier: "sec-1", n: 1n }]);
-            assert.deepStrictEqual(registeredState.reads, [{ n: 1n, r: 1n }]);
-            assert.deepStrictEqual(registeredState.ends, []);
-            assert.deepStrictEqual(registeredState.incidents, []);
-            assert.deepStrictEqual(registeredState.writes, [{ n: 1n, w: 1n }]);
-            assert.deepStrictEqual(yield* usableOf("register.xml"), [
-              { n: 1n, section: key.section },
-            ]);
-
-            const refused = scriptedEngine({});
-            const again = yield* Effect.result(
-              registrationCall(
-                engines(refused.engine),
+              const first = scriptedEngine({
+                createSection: [
+                  { kind: "success", out: { sectionIdentifier: "sec-1" }, status: success },
+                ],
+                getSection: [gotten(["b", "a"], "status")],
+              });
+              const one = yield* registrationCall(
+                engines(first.engine),
                 (state) =>
                   registerSection({
                     engine: "scripted",
-                    key,
+                    key: registeredKey,
                     luidTaken: luidTakenOf,
                     section,
                     state,
                   }),
-                key,
-              ),
-            );
-            assert.isTrue(
-              Result.isFailure(again) &&
-                again.failure._tag === "CatRegistrationRefused" &&
-                again.failure.reason === "live",
-              "a live registration refuses another",
-            );
-            assert.deepStrictEqual(refused.calls, [], "the engine is not called");
+                registeredKey,
+              );
+              assert.strictEqual(one.written._tag, "accepted", "the first registration is written");
+              assert.deepStrictEqual(one.planned.outcome, {
+                _tag: "registered",
+                identifier: "sec-1",
+                incidents: 0,
+                n: 1n,
+                read: 1n,
+              });
+              assert.deepStrictEqual(
+                first.calls.map(({ operation }) => operation),
+                ["createSection", "getSection"],
+                "one createSection and one getSection",
+              );
+              assert.deepStrictEqual(first.calls[0]?.input, { section }, "the Section as written");
+              assert.deepStrictEqual(
+                first.calls[1]?.input,
+                { section, sectionIdentifier: "sec-1" },
+                "the section read by its identifier",
+              );
+              assert.deepStrictEqual(
+                one.planned.facts.CatSectionMoment,
+                [{ ...registeredKey, ends: false, n: 1n, w: 1n }],
+                "the registration's first write, which does not end it",
+              );
+              assert.deepStrictEqual(
+                one.planned.facts.CatSectionRequest.map(({ created }) => created),
+                [true],
+                "a request createSection answered with a section",
+              );
 
-            const live = yield* catStateOf(key);
+              const registeredState = yield* catStateOf(registeredKey);
+              assert.deepStrictEqual(
+                registeredState.requests.map(({ configuration, engine, n }) => ({
+                  configuration: hexOf(configuration),
+                  engine,
+                  n,
+                })),
+                [{ configuration: sentDigestOf(settings), engine: "scripted", n: 1n }],
+                "the request: its engine and the SHA-256 of the configuration's Base64 text",
+              );
+              assert.deepStrictEqual(registeredState.identifiers, [{ identifier: "sec-1", n: 1n }]);
+              assert.deepStrictEqual(registeredState.reads, [{ n: 1n, r: 1n }]);
+              assert.deepStrictEqual(registeredState.ends, []);
+              assert.deepStrictEqual(registeredState.incidents, []);
+              assert.deepStrictEqual(registeredState.writes, [{ n: 1n, w: 1n }]);
+              assert.deepStrictEqual(yield* usableOf("register.xml"), [
+                { n: 1n, section: registeredKey.section },
+              ]);
+
+              const refused = scriptedEngine({});
+              const again = yield* Effect.result(
+                registrationCall(
+                  engines(refused.engine),
+                  (state) =>
+                    registerSection({
+                      engine: "scripted",
+                      key: registeredKey,
+                      luidTaken: luidTakenOf,
+                      section,
+                      state,
+                    }),
+                  registeredKey,
+                ),
+              );
+              assert.isTrue(
+                Result.isFailure(again) &&
+                  again.failure._tag === "CatRegistrationRefused" &&
+                  again.failure.reason === "live",
+                "a live registration refuses another",
+              );
+              assert.deepStrictEqual(refused.calls, [], "the engine is not called");
+
+              const registeredLive = yield* catStateOf(registeredKey);
+              return { key: registeredKey, live: registeredLive };
+            }).pipe(bounded);
             yield* searched(
               ctx,
               exhaust(
@@ -712,166 +717,168 @@ describe("CAT 1.0's registrations", () => {
                       [value.call === "verifySection" ? "getSection" : "endSection"],
                       `${named}: the engine called once`,
                     );
-                  }),
+                  }).pipe(bounded),
               ),
             );
 
-            const verify = (answer: EngineAnswer<GetSectionOut>) =>
-              registrationCall(
-                engines(scriptedEngine({ getSection: [answer] }).engine),
-                (state) => verifySection({ key, section, state }),
+            yield* Effect.gen(function* registeredAfter() {
+              const verify = (answer: EngineAnswer<GetSectionOut>) =>
+                registrationCall(
+                  engines(scriptedEngine({ getSection: [answer] }).engine),
+                  (state) => verifySection({ key, section, state }),
+                  key,
+                );
+              const partial = yield* verify(gotten(["a"], "status"));
+              assert.deepStrictEqual(partial.planned.outcome, {
+                _tag: "read",
+                incidents: 0,
+                n: 1n,
+                r: 2n,
+              });
+              assert.deepStrictEqual(yield* usableOf("register.xml"), [], "a disagreeing read");
+
+              const whole = yield* verify(gotten(["a", "b"], "status"));
+              assert.deepStrictEqual(whole.planned.outcome, {
+                _tag: "read",
+                incidents: 0,
+                n: 1n,
+                r: 3n,
+              });
+              assert.deepStrictEqual(
+                yield* usableOf("register.xml"),
+                [{ n: 1n, section: key.section }],
+                "an agreeing read makes it usable again",
+              );
+
+              const warned = yield* verify(gotten(["a", "b"], "warning"));
+              assert.deepStrictEqual(warned.planned.outcome, {
+                _tag: "read",
+                incidents: 1,
+                n: 1n,
+                r: 4n,
+              });
+              assert.deepStrictEqual(
+                warned.planned.facts.CatSectionIncident.map(({ status }) => status),
+                [true],
+                "a warning's incident carries its status",
+              );
+              assert.deepStrictEqual((yield* catStateOf(key)).incidents, [{ i: 1n, n: 1n }]);
+
+              const retired = yield* registrationCall(
+                engines(
+                  scriptedEngine({ endSection: [{ kind: "success", status: success }] }).engine,
+                ),
+                (state) => retireSection({ key, section, state }),
                 key,
               );
-            const partial = yield* verify(gotten(["a"], "status"));
-            assert.deepStrictEqual(partial.planned.outcome, {
-              _tag: "read",
-              incidents: 0,
-              n: 1n,
-              r: 2n,
-            });
-            assert.deepStrictEqual(yield* usableOf("register.xml"), [], "a disagreeing read");
+              assert.deepStrictEqual(retired.planned.outcome, {
+                _tag: "retired",
+                incidents: 0,
+                n: 1n,
+              });
+              assert.deepStrictEqual(
+                retired.planned.facts.CatSectionMoment,
+                [{ ...key, ends: true, n: 1n, w: 5n }],
+                "the registration's fifth write, after its registration and three reads, ends it",
+              );
+              const retiredState = yield* catStateOf(key);
+              assert.deepStrictEqual(retiredState.ends, [{ by: "retired", n: 1n }]);
+              assert.deepStrictEqual(retiredState.writes, [{ n: 1n, w: 5n }]);
+              assert.deepStrictEqual(yield* usableOf("register.xml"), [], "a retired registration");
 
-            const whole = yield* verify(gotten(["a", "b"], "status"));
-            assert.deepStrictEqual(whole.planned.outcome, {
-              _tag: "read",
-              incidents: 0,
-              n: 1n,
-              r: 3n,
-            });
-            assert.deepStrictEqual(
-              yield* usableOf("register.xml"),
-              [{ n: 1n, section: key.section }],
-              "an agreeing read makes it usable again",
-            );
+              const late = yield* recordOf({
+                CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 6n }],
+                CatSectionRead: [{ ...key, n: 1n, r: 5n }],
+                CatSectionReadItem: [{ ...key, item: "a", n: 1n, r: 5n }],
+                CatSectionReadSection: [
+                  {
+                    ...key,
+                    configuration: retiredState.requests[0]?.configuration ?? assert.fail(),
+                    n: 1n,
+                    r: 5n,
+                  },
+                ],
+              });
+              assertRefusedBy(late, "Nothing after a registration's end", "a read after the end");
 
-            const warned = yield* verify(gotten(["a", "b"], "warning"));
-            assert.deepStrictEqual(warned.planned.outcome, {
-              _tag: "read",
-              incidents: 1,
-              n: 1n,
-              r: 4n,
-            });
-            assert.deepStrictEqual(
-              warned.planned.facts.CatSectionIncident.map(({ status }) => status),
-              [true],
-              "a warning's incident carries its status",
-            );
-            assert.deepStrictEqual((yield* catStateOf(key)).incidents, [{ i: 1n, n: 1n }]);
-
-            const retired = yield* registrationCall(
-              engines(
-                scriptedEngine({ endSection: [{ kind: "success", status: success }] }).engine,
-              ),
-              (state) => retireSection({ key, section, state }),
-              key,
-            );
-            assert.deepStrictEqual(retired.planned.outcome, {
-              _tag: "retired",
-              incidents: 0,
-              n: 1n,
-            });
-            assert.deepStrictEqual(
-              retired.planned.facts.CatSectionMoment,
-              [{ ...key, ends: true, n: 1n, w: 5n }],
-              "the registration's fifth write, after its registration and three reads, ends it",
-            );
-            const retiredState = yield* catStateOf(key);
-            assert.deepStrictEqual(retiredState.ends, [{ by: "retired", n: 1n }]);
-            assert.deepStrictEqual(retiredState.writes, [{ n: 1n, w: 5n }]);
-            assert.deepStrictEqual(yield* usableOf("register.xml"), [], "a retired registration");
-
-            const late = yield* recordOf({
-              CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 6n }],
-              CatSectionRead: [{ ...key, n: 1n, r: 5n }],
-              CatSectionReadItem: [{ ...key, item: "a", n: 1n, r: 5n }],
-              CatSectionReadSection: [
+              const reused = scriptedEngine({
+                createSection: [
+                  { kind: "success", out: { sectionIdentifier: "sec-1" }, status: success },
+                ],
+              });
+              const two = yield* registrationCall(
+                engines(reused.engine),
+                (state) =>
+                  registerSection({
+                    engine: "scripted",
+                    key,
+                    luidTaken: luidTakenOf,
+                    section,
+                    state,
+                  }),
+                key,
+              );
+              assert.deepStrictEqual(two.planned.outcome, { _tag: "failed", incidents: 1, n: 2n });
+              assert.deepStrictEqual(
+                reused.calls.map(({ operation }) => operation),
+                ["createSection"],
+              );
+              assert.deepStrictEqual(
                 {
-                  ...key,
-                  configuration: retiredState.requests[0]?.configuration ?? assert.fail(),
-                  n: 1n,
-                  r: 5n,
+                  created: two.planned.facts.CatSectionRequest.map(({ created }) => created),
+                  moments: two.planned.facts.CatSectionMoment,
                 },
-              ],
-            });
-            assertRefusedBy(late, "Nothing after a registration's end", "a read after the end");
+                { created: [false], moments: [{ ...key, ends: true, n: 2n, w: 1n }] },
+                "a failed registration's one write, its request answered with no section, ends it",
+              );
 
-            const reused = scriptedEngine({
-              createSection: [
-                { kind: "success", out: { sectionIdentifier: "sec-1" }, status: success },
-              ],
-            });
-            const two = yield* registrationCall(
-              engines(reused.engine),
-              (state) =>
-                registerSection({
-                  engine: "scripted",
-                  key,
-                  luidTaken: luidTakenOf,
-                  section,
-                  state,
-                }),
-              key,
-            );
-            assert.deepStrictEqual(two.planned.outcome, { _tag: "failed", incidents: 1, n: 2n });
-            assert.deepStrictEqual(
-              reused.calls.map(({ operation }) => operation),
-              ["createSection"],
-            );
-            assert.deepStrictEqual(
-              {
-                created: two.planned.facts.CatSectionRequest.map(({ created }) => created),
-                moments: two.planned.facts.CatSectionMoment,
-              },
-              { created: [false], moments: [{ ...key, ends: true, n: 2n, w: 1n }] },
-              "a failed registration's one write, its request answered with no section, ends it",
-            );
-
-            const three = yield* registrationCall(
-              engines(
-                scriptedEngine({
-                  createSection: [
-                    { kind: "success", out: { sectionIdentifier: "sec-2" }, status: success },
-                  ],
-                  getSection: [gotten(["a", "b"], "status")],
-                }).engine,
-              ),
-              (state) =>
-                registerSection({
-                  engine: "scripted",
-                  key,
-                  luidTaken: luidTakenOf,
-                  section,
-                  state,
-                }),
-              key,
-            );
-            assert.deepStrictEqual(three.planned.outcome, {
-              _tag: "registered",
-              identifier: "sec-2",
-              incidents: 0,
-              n: 3n,
-              read: 1n,
-            });
-            const final = yield* catStateOf(key);
-            assertThat<Iterable<CatRegistrationState["ends"][number]>>(
-              final.ends.map(({ by, n }) => ({ by, n })),
-              setOf([
-                { by: "retired", n: 1n },
-                { by: "failed", n: 2n },
-              ]),
-              "registration 1 retired and registration 2 failed",
-            );
-            assertThat<Iterable<CatRegistrationState["incidents"][number]>>(
-              final.incidents.map(({ i, n }) => ({ i, n })),
-              setOf([
-                { i: 1n, n: 1n },
-                { i: 1n, n: 2n },
-              ]),
-              "the warning of registration 1 and the luidReused of registration 2",
-            );
-            assert.deepStrictEqual(yield* usableOf("register.xml"), [
-              { n: 3n, section: key.section },
-            ]);
+              const three = yield* registrationCall(
+                engines(
+                  scriptedEngine({
+                    createSection: [
+                      { kind: "success", out: { sectionIdentifier: "sec-2" }, status: success },
+                    ],
+                    getSection: [gotten(["a", "b"], "status")],
+                  }).engine,
+                ),
+                (state) =>
+                  registerSection({
+                    engine: "scripted",
+                    key,
+                    luidTaken: luidTakenOf,
+                    section,
+                    state,
+                  }),
+                key,
+              );
+              assert.deepStrictEqual(three.planned.outcome, {
+                _tag: "registered",
+                identifier: "sec-2",
+                incidents: 0,
+                n: 3n,
+                read: 1n,
+              });
+              const final = yield* catStateOf(key);
+              assertThat<Iterable<CatRegistrationState["ends"][number]>>(
+                final.ends.map(({ by, n }) => ({ by, n })),
+                setOf([
+                  { by: "retired", n: 1n },
+                  { by: "failed", n: 2n },
+                ]),
+                "registration 1 retired and registration 2 failed",
+              );
+              assertThat<Iterable<CatRegistrationState["incidents"][number]>>(
+                final.incidents.map(({ i, n }) => ({ i, n })),
+                setOf([
+                  { i: 1n, n: 1n },
+                  { i: 1n, n: 2n },
+                ]),
+                "the warning of registration 1 and the luidReused of registration 2",
+              );
+              assert.deepStrictEqual(yield* usableOf("register.xml"), [
+                { n: 3n, section: key.section },
+              ]);
+            }).pipe(bounded);
           }),
       );
 
@@ -1006,7 +1013,7 @@ describe("CAT 1.0's registrations", () => {
               { ...failedKey, i: 1n, n: 1n, text: "settings unreadable" },
             ]);
             assert.deepStrictEqual((yield* catStateOf(failedKey)).ends, [{ by: "failed", n: 1n }]);
-          }),
+          }).pipe(bounded),
       );
 
       it.effect("refuses to call an engine the deployment binds no code for", () =>
@@ -1037,7 +1044,7 @@ describe("CAT 1.0's registrations", () => {
             "no code answers for `second`",
           );
           assert.deepStrictEqual(scripted.calls, []);
-        }),
+        }).pipe(bounded),
       );
 
       it.effect(
@@ -1106,7 +1113,7 @@ describe("CAT 1.0's registrations", () => {
               },
               "each refused by the law it breaks",
             );
-          }),
+          }).pipe(bounded),
       );
 
       it.effect("refuses each write that breaks a registration's law, by its name", () =>
@@ -1326,7 +1333,7 @@ describe("CAT 1.0's registrations", () => {
             "Section LUID unique",
             "a second section of one identifier",
           );
-        }),
+        }).pipe(bounded),
       );
     },
   );

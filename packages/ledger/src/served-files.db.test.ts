@@ -14,6 +14,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { createHash, randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -230,7 +231,7 @@ describe("the files an item's read serves", () => {
                       STYLESHEET,
                       `${pkg}: the stylesheet no document names, served as no type, is never the item's`,
                     );
-                  }).pipe(Effect.orDie),
+                  }).pipe(Effect.orDie, bounded),
               ),
             );
           }),

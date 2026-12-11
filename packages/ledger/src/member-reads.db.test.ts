@@ -31,6 +31,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
@@ -178,7 +179,7 @@ describe("a sitting's reads, by key", () => {
             rate.rows / rate.sessions,
             `rows a session: ${String(drill.rows)} over ${String(drill.sessions)} at the drill, ${String(rate.rows)} over ${String(rate.sessions)} at the rate test`,
           );
-        }),
+        }).pipe(bounded),
       );
 
       it.effect(
@@ -233,7 +234,7 @@ describe("a sitting's reads, by key", () => {
                 `${read}: rows read ${String(among[i])} beside ${String(choiceItems.length)} other ended sittings, ${String(alone[i])} alone`,
               );
             }
-          }),
+          }).pipe(bounded),
       );
     },
   );

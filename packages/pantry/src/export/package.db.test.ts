@@ -14,6 +14,8 @@ import { Effect, Layer, Order } from "effect";
 import { describe } from "vitest";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { exportEntries } from "#pantry/export/package.ts";
+import { boundBy } from "#pantry/db/deadline.ts";
+import { bounded, caseSla } from "#pantry/test/deadline.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
@@ -70,9 +72,10 @@ describe("export/package.db.test.ts, on the run's database", () => {
           Effect.gen(function* ordered() {
             const dir = yield* scopedPackage(orderedPackage);
             const imported = yield* importDir(dir, nameOf(dir));
-            const paths: readonly string[] = (yield* exportEntries(imported.package)).map(
-              ({ path }) => path,
-            );
+            const paths: readonly string[] = (yield* exportEntries(
+              imported.package,
+              boundBy(caseSla),
+            )).map(({ path }) => path);
 
             assertThat<Iterable<string>>(
               paths,
@@ -84,7 +87,7 @@ describe("export/package.db.test.ts, on the run's database", () => {
               paths.indexOf("�.bin"),
               "the astral name's high surrogate orders it first",
             );
-          }),
+          }).pipe(bounded),
         ),
     );
   });

@@ -11,6 +11,8 @@ import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { comparePackage } from "#pantry/export/compare.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
+import { boundBy } from "#pantry/db/deadline.ts";
+import { bounded, caseSla } from "#pantry/test/deadline.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
@@ -152,7 +154,7 @@ const importerRun = Effect.fn("cli.corpus.importerRun")(function* importerRun(
 
   const report =
     direct._tag === "Success"
-      ? yield* Effect.flatMap(exportEntries(direct.success.package), (entries) =>
+      ? yield* Effect.flatMap(exportEntries(direct.success.package, boundBy(caseSla)), (entries) =>
           writePackage(entries, PackageLocation.Directory({ path: directTarget })),
         ).pipe(
           Effect.andThen(
@@ -327,7 +329,7 @@ describe("cli.corpus.db.test.ts, on the run's database", () => {
       it.effect(`${entry.name} through the importer`, () =>
         Effect.gen(function* importerCase() {
           importerRuns.set(entry.member, yield* importerRun(tally, entry));
-        }),
+        }).pipe(bounded),
       );
       it.effect(`${entry.name} lands through the CLI as it does through the importer`, () =>
         judge(tally, importerRuns, entry),

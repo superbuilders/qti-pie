@@ -40,6 +40,7 @@ import {
   timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { Published } from "#timeback/sla/documents.ts";
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 
 /**
  * The refs of the smaller test, and of the larger.
@@ -154,22 +155,22 @@ describe("Timeback's calls per ref and per key", () => {
       const loader = gRuntime.DbLayer.make({
         ...connection,
         login: loaderLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
       const writer = gRuntime.DbLayer.make({
         ...connection,
         login: writerLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
       const metadata = gRuntime.DbLayer.make({
         ...connection,
         login: metadataLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
       const reader = gRuntime.DbLayer.make({
         ...connection,
         login: readerLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
       let nextPackage = 0;
       const nextName = () => packageNameOf(nextPackage++);
@@ -332,6 +333,6 @@ describe("Timeback's calls per ref and per key", () => {
           `itemsMetadataWrite, ${relation}: the floor's probes a key`,
         );
       }
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

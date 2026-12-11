@@ -23,6 +23,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -661,7 +662,7 @@ describe("an adaptive section of another package's items", () => {
               setOf(named(["a.xml", "b.xml", "s.xml"]).map((item) => `${item} full 1`)),
               "AttemptCredit: each attempt graded 1 by match_correct, in the item package, and none of the test package's own a.xml, another item",
             );
-          }),
+          }).pipe(bounded),
       );
 
       it.effect(
@@ -732,7 +733,7 @@ describe("an adaptive section of another package's items", () => {
               ["Scored by its engine"],
               "an item stage of m, a take of it alone no engine scores, refused",
             );
-          }),
+          }).pipe(bounded),
       );
     },
   );

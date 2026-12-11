@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -194,7 +195,7 @@ describe("the publisher's login, the one door", () => {
               assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [ITEM], `${pkg}: still one`);
             }),
           ),
-        ),
+        ).pipe(bounded),
     );
 
     it.effect(
@@ -262,7 +263,7 @@ describe("the publisher's login, the one door", () => {
               );
             }),
           ),
-        ),
+        ).pipe(bounded),
     );
 
     it.effect(
@@ -375,7 +376,7 @@ describe("the publisher's login, the one door", () => {
               );
             }),
           ),
-        ),
+        ).pipe(bounded),
     );
 
     it.effect(
@@ -417,7 +418,7 @@ describe("the publisher's login, the one door", () => {
             );
             assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: nothing stored`);
           }),
-        ),
+        ).pipe(bounded),
     );
 
     it.effect(

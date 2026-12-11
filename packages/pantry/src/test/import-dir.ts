@@ -29,8 +29,8 @@ export const importDir = (dir: string, name: StoredName) =>
  * its place or after it, which the import then meets as it would meet the database's.
  */
 export type ApplyThrough = <A>(
-  apply: Effect.Effect<A, gRuntime.CallError>,
-) => Effect.Effect<A, gRuntime.CallError>;
+  apply: Effect.Effect<A, gRuntime.ShapeFailure<"write">, gRuntime.CallDeadline>,
+) => Effect.Effect<A, gRuntime.ShapeFailure<"write">, gRuntime.CallDeadline>;
 
 /**
  * Import the package at `dir` under `name` as {@link importDir} does, through a workload whose

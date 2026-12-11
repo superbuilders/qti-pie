@@ -68,9 +68,9 @@ export interface LoadStatistics<E, R> {
  * @param early - Refresh the statistics once the phase has committed enough packages.
  * @returns What each batch did.
  */
-const laneOf = <P extends Loaded, E, R>(
+const laneOf = <P extends Loaded, E, R, C>(
   pool: AdmissionPool,
-  calls: ImportCalls<P>,
+  calls: ImportCalls<P, C>,
   lane: readonly Arr.NonEmptyReadonlyArray<P>[],
   early: (done: readonly Imported[]) => Effect.Effect<void, E, R>,
 ) =>
@@ -109,8 +109,8 @@ const laneOf = <P extends Loaded, E, R>(
  *   error, admission's or the write's, once its phase's statistics are refreshed, every phase
  *   before it committed and refreshed, or with the refresh's own error.
  */
-export const bulkLoad = <P extends Loaded, E, R>(
-  calls: ImportCalls<P>,
+export const bulkLoad = <P extends Loaded, E, R, C>(
+  calls: ImportCalls<P, C>,
   phases: LoadPhases<P>,
   statistics: LoadStatistics<E, R>,
 ) =>

@@ -11,6 +11,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
 
+import type { QtiPackage } from "#pantry/import/admit.ts";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { importPackagesThrough } from "#pantry/import/package.ts";
 import type { ImportCalls } from "#pantry/import/package.ts";
@@ -41,7 +42,7 @@ const tooLarge: gRuntime.CallError = {
  * @param taken - Where each taken call's number of texts goes.
  * @returns The calls.
  */
-const callsOf = (taken: number[]): ImportCalls => ({
+const callsOf = (taken: number[]): ImportCalls<QtiPackage, never> => ({
   itemTraits: () => Effect.succeed([]),
   storedContent: () => Effect.succeed(new Set()),
   write: (insert) => {

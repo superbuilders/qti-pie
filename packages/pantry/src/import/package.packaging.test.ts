@@ -22,6 +22,7 @@ import { packagingFixtures } from "#pantry/test/packaging.dictionary.ts";
 import { danglingIncludeName, materializeProcessing } from "#pantry/test/processing-fixtures.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { bounded } from "#pantry/test/deadline.ts";
 
 describe("import/package.packaging.test.ts, on the run's database", () => {
   layer(
@@ -54,7 +55,7 @@ describe("import/package.packaging.test.ts, on the run's database", () => {
           (name) =>
             Effect.gen(function* oracleAgrees() {
               yield* importAgreesWithOracle(yield* materialize(name), name);
-            }),
+            }).pipe(bounded),
         ),
       ),
     );
@@ -71,7 +72,7 @@ describe("import/package.packaging.test.ts, on the run's database", () => {
           "xi-include",
           `${danglingIncludeName}: refused under ${named.join(", ")}, where design T stores a document alone and performs no include, so an xi:include element is refused under xi-include (0 of 3,474,331 TimeBack items hold one)`,
         );
-      }),
+      }).pipe(bounded),
     );
   });
 });

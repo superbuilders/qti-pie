@@ -15,7 +15,9 @@ import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { uploaderDb } from "#pantry/db/layer.ts";
 import { admitHeldEntries } from "#pantry/import/admit.ts";
 import { containerRefusalOf } from "#pantry/import/rules.ts";
-import { importPackages } from "#pantry/import/package.ts";
+import { importCallsOf, importPackagesThrough } from "#pantry/import/package.ts";
+import { boundBy, boundImportCalls, loginSlaOf } from "#pantry/db/deadline.ts";
+import { UploaderLogin } from "#pantry/db/served.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { locatePackage, readEntries } from "#pantry/package/read.ts";
 
@@ -65,7 +67,10 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
       const pkg = yield* admitHeldEntries(held, named);
       const db = yield* uploaderDb;
 
-      return yield* importPackages(db.workload, [pkg]).pipe(
+      return yield* importPackagesThrough(
+        boundImportCalls(importCallsOf(db.workload), boundBy(loginSlaOf(yield* UploaderLogin))),
+        [pkg],
+      ).pipe(
         Effect.catchTags({
           PackagesRefused: ({ refusal }) => Effect.fail(refusal),
           RepeatedPackageNames: (repeated) => Effect.die(repeated),

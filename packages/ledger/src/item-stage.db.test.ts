@@ -20,6 +20,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import type * as g from "@bjornpagen/grizzle";
@@ -219,7 +220,7 @@ describe("an item stage's answer, graded", () => {
         "scores a choice by match_correct, answers an answer graded on a moved predecessor as stale, never grading it again, and refuses an attempt stored with no grade",
         (ctx) =>
           Effect.gen(function* holdStage() {
-            yield* published;
+            yield* published.pipe(bounded);
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const calls = yield* gradedCalls;
@@ -275,133 +276,139 @@ describe("an item stage's answer, graded", () => {
                       "closed",
                       `${given}: a stage of one attempt takes no second`,
                     );
-                  }).pipe(Effect.orDie),
+                  }).pipe(Effect.orDie, bounded),
               ),
             );
 
-            const programs = storedProgramsOf(db);
-            /**
-             * An answer of `A` to a stage of two attempts whose first read is followed by a
-             * concurrent answer of `B`, as another call commits it, through `drive`, and how many
-             * reads it took.
-             *
-             * @param child - The stage's child.
-             * @param drive - The driver: qti-pie's, or the mutant that grades a stale call again.
-             * @returns The outcome, its reads and the stage's credits.
-             */
-            const movedUnder = (child: string, drive: typeof answerStageItem) =>
-              Effect.gen(function* moved() {
-                const unlimited = yield* stagedOf(child, 2n);
-                const reads = yield* Ref.make(0);
-                const stageRead = Effect.map(
-                  db.workload.itemAnswerInputs.once({ facts: {}, params: unlimited }),
-                  foundFirst,
-                );
-                const outcome = yield* drive(
-                  {
-                    read: Effect.tap(stageRead, () =>
-                      Effect.flatMap(
-                        Ref.getAndUpdate(reads, (n) => n + 1),
-                        (n) =>
-                          n === 0
-                            ? Effect.map(calls.answerStage(unlimited, postedOf("B")), (first) => {
-                                assert.strictEqual(first._tag, "accepted", "the concurrent answer");
-                              })
-                            : Effect.void,
+            yield* Effect.gen(function* holdStageMoved() {
+              const programs = storedProgramsOf(db);
+              /**
+               * An answer of `A` to a stage of two attempts whose first read is followed by a
+               * concurrent answer of `B`, as another call commits it, through `drive`, and how many
+               * reads it took.
+               *
+               * @param child - The stage's child.
+               * @param drive - The driver: qti-pie's, or the mutant that grades a stale call again.
+               * @returns The outcome, its reads and the stage's credits.
+               */
+              const movedUnder = (child: string, drive: typeof answerStageItem) =>
+                Effect.gen(function* moved() {
+                  const unlimited = yield* stagedOf(child, 2n);
+                  const reads = yield* Ref.make(0);
+                  const stageRead = Effect.map(
+                    db.workload.itemAnswerInputs.once({ facts: {}, params: unlimited }),
+                    foundFirst,
+                  );
+                  const outcome = yield* drive(
+                    {
+                      read: Effect.tap(stageRead, () =>
+                        Effect.flatMap(
+                          Ref.getAndUpdate(reads, (n) => n + 1),
+                          (n) =>
+                            n === 0
+                              ? Effect.map(calls.answerStage(unlimited, postedOf("B")), (first) => {
+                                  assert.strictEqual(
+                                    first._tag,
+                                    "accepted",
+                                    "the concurrent answer",
+                                  );
+                                })
+                              : Effect.void,
+                        ),
                       ),
+                      write: (params) =>
+                        db.workload.itemAnswerGraded.once({
+                          facts: {},
+                          params: { ...unlimited, ...params },
+                        }),
+                    },
+                    postedOf("A"),
+                    programs,
+                  );
+                  const credits = Arr.fromIterable(
+                    yield* db.workload.creditsOf.once({
+                      facts: {},
+                      params: { child, package: name, path: ITEM, stage: unlimited.stage },
+                    }),
+                  ).map((row) => row.kind);
+
+                  return {
+                    credits,
+                    laws: outcome._tag === "stale" ? outcome.laws : [],
+                    outcome: outcome._tag,
+                    reads: yield* Ref.get(reads),
+                  };
+                });
+              const stale = {
+                credits: ["none"],
+                laws: ["Graded on its predecessor"],
+                outcome: "stale",
+                reads: 1,
+              };
+              assert.deepStrictEqual<unknown>(
+                yield* movedUnder("user_itemstagestale", answerStageItem),
+                stale,
+                "an answer whose predecessor moved under its grade is answered as stale after its one read, never graded again, the concurrent answer alone graded",
+              );
+
+              /**
+               * The mutant driver: a stale answer graded once more on a fresh read, the
+               * re-admission qti-pie no longer makes.
+               */
+              const regrading: typeof answerStageItem = (call, posted, compiled) =>
+                Effect.flatMap(answerStageItem(call, posted, compiled), (first) =>
+                  Predicate.isTagged(first, "stale")
+                    ? answerStageItem(call, posted, compiled)
+                    : Effect.succeed(first),
+                );
+              assert.notDeepEqual<unknown>(
+                yield* movedUnder("user_itemstageregrade", regrading),
+                stale,
+                "the mutant that grades a stale answer again reads twice, and is killed",
+              );
+
+              const ungraded = yield* stagedOf("user_itemstagemutant", 1n);
+              const mutant = yield* Effect.result(
+                answerStageItem(
+                  {
+                    read: Effect.map(
+                      db.workload.itemAnswerInputs.once({ facts: {}, params: ungraded }),
+                      foundFirst,
                     ),
                     write: (params) =>
                       db.workload.itemAnswerGraded.once({
                         facts: {},
-                        params: { ...unlimited, ...params },
+                        params: {
+                          ...ungraded,
+                          ...params,
+                          credits: [],
+                          demands: [],
+                          gradedFirst: [],
+                          gradedOn: [],
+                          marks: [],
+                          outcomeFields: [],
+                          outcomeMultiples: [],
+                          outcomeOrdereds: [],
+                          outcomeSingles: [],
+                          processed: [],
+                          reads: [],
+                          rubrics: [],
+                          unscored: [],
+                        },
                       }),
                   },
                   postedOf("A"),
                   programs,
-                );
-                const credits = Arr.fromIterable(
-                  yield* db.workload.creditsOf.once({
-                    facts: {},
-                    params: { child, package: name, path: ITEM, stage: unlimited.stage },
-                  }),
-                ).map((row) => row.kind);
-
-                return {
-                  credits,
-                  laws: outcome._tag === "stale" ? outcome.laws : [],
-                  outcome: outcome._tag,
-                  reads: yield* Ref.get(reads),
-                };
-              });
-            const stale = {
-              credits: ["none"],
-              laws: ["Graded on its predecessor"],
-              outcome: "stale",
-              reads: 1,
-            };
-            assert.deepStrictEqual<unknown>(
-              yield* movedUnder("user_itemstagestale", answerStageItem),
-              stale,
-              "an answer whose predecessor moved under its grade is answered as stale after its one read, never graded again, the concurrent answer alone graded",
-            );
-
-            /**
-             * The mutant driver: a stale answer graded once more on a fresh read, the re-admission
-             * qti-pie no longer makes.
-             */
-            const regrading: typeof answerStageItem = (call, posted, compiled) =>
-              Effect.flatMap(answerStageItem(call, posted, compiled), (first) =>
-                Predicate.isTagged(first, "stale")
-                  ? answerStageItem(call, posted, compiled)
-                  : Effect.succeed(first),
+                ),
               );
-            assert.notDeepEqual<unknown>(
-              yield* movedUnder("user_itemstageregrade", regrading),
-              stale,
-              "the mutant that grades a stale answer again reads twice, and is killed",
-            );
-
-            const ungraded = yield* stagedOf("user_itemstagemutant", 1n);
-            const mutant = yield* Effect.result(
-              answerStageItem(
-                {
-                  read: Effect.map(
-                    db.workload.itemAnswerInputs.once({ facts: {}, params: ungraded }),
-                    foundFirst,
-                  ),
-                  write: (params) =>
-                    db.workload.itemAnswerGraded.once({
-                      facts: {},
-                      params: {
-                        ...ungraded,
-                        ...params,
-                        credits: [],
-                        demands: [],
-                        gradedFirst: [],
-                        gradedOn: [],
-                        marks: [],
-                        outcomeFields: [],
-                        outcomeMultiples: [],
-                        outcomeOrdereds: [],
-                        outcomeSingles: [],
-                        processed: [],
-                        reads: [],
-                        rubrics: [],
-                        unscored: [],
-                      },
-                    }),
-                },
-                postedOf("A"),
-                programs,
-              ),
-            );
-            assert.isTrue(
-              Result.isFailure(mutant) &&
-                mutant.failure._tag === "refused" &&
-                "refused" in mutant.failure &&
-                refusedBy(mutant.failure.refused, ["Graded with its attempt"]),
-              "the mutant that writes the attempt with no grade is refused by its law, and killed",
-            );
+              assert.isTrue(
+                Result.isFailure(mutant) &&
+                  mutant.failure._tag === "refused" &&
+                  "refused" in mutant.failure &&
+                  refusedBy(mutant.failure.refused, ["Graded with its attempt"]),
+                "the mutant that writes the attempt with no grade is refused by its law, and killed",
+              );
+            }).pipe(bounded);
           }).pipe(Effect.orDie),
       );
     },

@@ -86,6 +86,7 @@
  * turn", moving on submitting only there); a name of no member enters nothing; and a save of the
  * member entered at is accepted.
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -7597,7 +7598,9 @@ type SignPlans = Readonly<{
  */
 type PresenceSign = Readonly<{
   at: bigint;
-  call: (clocked: ClockedDb) => Effect.Effect<Readonly<{ _tag: string }>, gRuntime.CallError>;
+  call: (
+    clocked: ClockedDb,
+  ) => Effect.Effect<Readonly<{ _tag: string }>, gRuntime.CallError, gRuntime.CallDeadline>;
   sign: string;
   what: string;
 }>;
@@ -10068,7 +10071,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "grades an AI-graded essay against its rubric version: a blank one 0 with no request, else pending on its one grading, completed by a levels reply or a grader's zero-check, unscored and final where it declined",
         (ctx) =>
           Effect.gen(function* holdEveryEssay() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const explored = yield* searched(
@@ -10100,6 +10103,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -10111,7 +10115,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "holds a test's responses to its candidate sessions and its time, and reads back each move's standing",
         (ctx) =>
           Effect.gen(function* holdEveryResponse() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const explored = yield* onMovedClock(
@@ -10144,6 +10148,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                         }),
                       ),
                       Effect.orDie,
+                      bounded,
                     ),
                 ),
               ),
@@ -10156,7 +10161,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "submits the latest save admitted by the database's clock, a later one within the in-flight grace and none past it",
         (ctx) =>
           Effect.gen(function* holdEverySupersedeCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const exhausted = yield* onMovedClock(
@@ -10183,6 +10188,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                         }),
                       ),
                       Effect.orDie,
+                      bounded,
                     ),
                 ),
               ),
@@ -10195,7 +10201,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "keeps each part's clock, one probe a part, equal to its time on screen up to its limit over every schedule of signs of three parts, beacons, saves, moves, pauses and out-of-order beacons, and ends a timed part by time at its run-out",
         (ctx) =>
           Effect.gen(function* holdEveryClockCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const explored = yield* onMovedClock(
@@ -10228,6 +10234,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                         }),
                       ),
                       Effect.orDie,
+                      bounded,
                     ),
                 ),
               ),
@@ -10246,7 +10253,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                 holdTimeLimit(offset, `user_ledgerlimit${String(k)}`),
               ),
             );
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
@@ -10255,7 +10262,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
           Effect.gen(function* holdEveryClockEdge() {
             yield* Effect.scoped(published);
             yield* onMovedClock(holdClockEdges);
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
@@ -10264,7 +10271,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
           Effect.gen(function* holdEveryMinimum() {
             yield* Effect.scoped(published);
             yield* onMovedClock(holdMinimum);
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
@@ -10273,14 +10280,14 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
           Effect.gen(function* holdEveryClockLaw() {
             yield* Effect.scoped(published);
             yield* onMovedClock(holdClockLaws);
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
         "keeps one presence window a stretch of beacons, refuses an overlap, and credits each visit from the first beacon to the last",
         (ctx) =>
           Effect.gen(function* holdEveryWindowCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const explored = yield* onMovedClock(
@@ -10313,6 +10320,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                         }),
                       ),
                       Effect.orDie,
+                      bounded,
                     ),
                 ),
               ),
@@ -10325,7 +10333,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "puts the windows the serial reference gives for any run of beacons in the order they commit, a stale reading adding nothing, and credits them by UTC day",
         (ctx) =>
           Effect.gen(function* holdEveryBeaconRun() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             yield* onMovedClock(
@@ -10358,6 +10366,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                         }),
                       ),
                       Effect.orDie,
+                      bounded,
                     ),
                 ),
               ),
@@ -10369,16 +10378,18 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "delivers item-session controls on an individual part's item refs alone, and holds every answer, presentation and end to them",
         (ctx) =>
           Effect.gen(function* holdEveryControlsCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const delivered = new Set(
               Arr.fromIterable(
-                yield* db.workload.deliveredTestsOf.once({
-                  facts: {},
-                  params: { package: PACKAGE },
-                }),
+                yield* db.workload.deliveredTestsOf
+                  .once({
+                    facts: {},
+                    params: { package: PACKAGE },
+                  })
+                  .pipe(bounded),
               ).map((row) => row.path),
             );
             assert.deepStrictEqual<unknown>(
@@ -10427,6 +10438,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -10438,16 +10450,18 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "derives each item session's control from its stage or the nearest scope of its test, and what it takes and shows from its state",
         (ctx) =>
           Effect.gen(function* holdEveryShowingCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const delivered = new Set(
               Arr.fromIterable(
-                yield* db.workload.deliveredTestsOf.once({
-                  facts: {},
-                  params: { package: PACKAGE },
-                }),
+                yield* db.workload.deliveredTestsOf
+                  .once({
+                    facts: {},
+                    params: { package: PACKAGE },
+                  })
+                  .pipe(bounded),
               ).map((row) => row.path),
             );
             assert.isTrue(
@@ -10479,6 +10493,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -10669,14 +10684,14 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               after.get(first)?.session.attempts === 1n,
               "part-a's save submitted at its part's end, its one attempt",
             );
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
         "refuses a save of a member never shown, and submits and grades every shown member at a simultaneous part's end",
         (ctx) =>
           Effect.gen(function* holdEveryShownCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const exhausted = yield* searched(
@@ -10702,6 +10717,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -10805,14 +10821,14 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               rerun._tag === "refused" && refusedAlone(rerun.refused, "Final at its run"),
               `a test outcome run after the sitting turned final: ${Formatter.format(rerun)}`,
             );
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
         "presents the member an entry names, any in a nonlinear part and the one the candidate is on in a linear part",
         (ctx) =>
           Effect.gen(function* holdEveryEntryCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const exhausted = yield* searched(
@@ -10838,6 +10854,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -11016,23 +11033,25 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               { read: 0, rubrics: [] },
               "a delivered test that shows the candidate no rubric block reads no row of its document and serves nothing",
             );
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
         "delivers a shuffling section of item refs in its sitting's own drawn order, the same at every resumption, and no other shuffle",
         (ctx) =>
           Effect.gen(function* holdEveryShuffleRun() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const delivered = new Set(
               Arr.fromIterable(
-                yield* db.workload.deliveredTestsOf.once({
-                  facts: {},
-                  params: { package: PACKAGE },
-                }),
+                yield* db.workload.deliveredTestsOf
+                  .once({
+                    facts: {},
+                    params: { package: PACKAGE },
+                  })
+                  .pipe(bounded),
               ).map((row) => row.path),
             );
             assert.deepStrictEqual<unknown>(
@@ -11091,6 +11110,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -11101,7 +11121,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
         "takes a test's sitting whose taken sittings the application guards, every write of it under the guard read once",
         (ctx) =>
           Effect.gen(function* holdEveryGuardedTake() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const runs = yield* Ref.make(0);
             const exhausted = yield* searched(
@@ -11127,6 +11147,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -11271,7 +11292,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               expected,
               "the save that skips the stale check stores what its stale read admitted, and is killed",
             );
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
@@ -11308,23 +11329,25 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               yield* db.workload.awaitingEvaluationsOf.once({ facts: {}, params: { child } }),
             );
             assert.deepStrictEqual(awaiting, [], "nothing awaits evaluation");
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
 
       it.effect(
         "delivers a test of two parts in document order: each part ended in turn by the move out of it, its members closed with it, a linear part never stepped back in, and the calculator served on the second part's items alone",
         (ctx) =>
           Effect.gen(function* holdEveryPartsCase() {
-            yield* Effect.scoped(published);
+            yield* Effect.scoped(published).pipe(bounded);
 
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const delivered = new Set(
               Arr.fromIterable(
-                yield* db.workload.deliveredTestsOf.once({
-                  facts: {},
-                  params: { package: PACKAGE },
-                }),
+                yield* db.workload.deliveredTestsOf
+                  .once({
+                    facts: {},
+                    params: { package: PACKAGE },
+                  })
+                  .pipe(bounded),
               ).map((row) => row.path),
             );
             assert.deepStrictEqual<unknown>(
@@ -11364,7 +11387,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               ],
               "a multi-part test's limits stand on its parts (Table 7.40, 'Parents: ... TestPart'), so one timed on each part is delivered and one timed at its root is not (spec reading root-limit-multi-part); a one-part test's root limit times its part (§7.40); and a max-time of 0, a limit of no time, on its root or a part, is not delivered (spec reading max-time-zero), and a min-time is, but past its scope's max-time or longestMaxTime (spec reading min-time-floor)",
             );
-            yield* servedPair;
+            yield* servedPair.pipe(bounded);
 
             const runs = yield* Ref.make(0);
             yield* searched(
@@ -11396,6 +11419,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                       }),
                     ),
                     Effect.orDie,
+                    bounded,
                   ),
               ),
             );
@@ -11415,7 +11439,7 @@ describe("the part clock's budget, on a copy of the result database of its own",
         Effect.gen(function* holdTheClockBudget() {
           yield* Effect.scoped(published);
           yield* holdClockBudget;
-        }).pipe(Effect.orDie),
+        }).pipe(Effect.orDie, bounded),
     );
 
     it.effect(
@@ -11424,7 +11448,7 @@ describe("the part clock's budget, on a copy of the result database of its own",
         Effect.gen(function* holdTheMinimumBudget() {
           yield* Effect.scoped(published);
           yield* holdMinimumBudget;
-        }).pipe(Effect.orDie),
+        }).pipe(Effect.orDie, bounded),
     );
 
     it.effect(

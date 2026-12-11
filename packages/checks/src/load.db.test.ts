@@ -37,6 +37,7 @@ import {
   registryVersion,
 } from "#checks/pull.ts";
 import { checksSettingsOf } from "#checks/test/install.ts";
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 
 /**
  * The run's database, which the suite's global setup names (`#checks/test/install.ts`).
@@ -271,7 +272,7 @@ describe("the Checks level, pull after pull", () => {
 
       yield* pulled(whole(60n), [], "close");
       assert.deepStrictEqual(yield* testsOf("s"), []);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(bounded, Effect.provide(layer)),
   );
 
   it.live(
@@ -358,7 +359,7 @@ describe("the Checks level, pull after pull", () => {
             ["x".repeat(257), "identifier-too-long"],
           ],
         );
-      }).pipe(Effect.provide(layer)),
+      }).pipe(bounded, Effect.provide(layer)),
   );
 
   it.live(
@@ -421,7 +422,7 @@ describe("the Checks level, pull after pull", () => {
           new Set(["Subject(digest, ran) in SubjectRanTally(digest, n)"]),
         );
         assert.deepStrictEqual(yield* currentOf("sealed"), before);
-      }).pipe(Effect.provide(layer)),
+      }).pipe(bounded, Effect.provide(layer)),
   );
 
   it.live("the 5k page loads: one ChangeSet page of 5,000 records with a refusal each", () =>
@@ -432,7 +433,7 @@ describe("the Checks level, pull after pull", () => {
 
       yield* pulled({ kind: "whole-reading", name: nameOf("bulk", 1n) }, [records], "close");
       assert.deepStrictEqual(yield* testsOf("bulk"), [5000n]);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(bounded, Effect.provide(layer)),
   );
 
   it.live(
@@ -495,6 +496,6 @@ describe("the Checks level, pull after pull", () => {
         }
 
         assert.deepStrictEqual(yield* testsOf("counted"), [2n]);
-      }).pipe(Effect.provide(layer)),
+      }).pipe(bounded, Effect.provide(layer)),
   );
 });

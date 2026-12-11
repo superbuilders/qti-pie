@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -338,7 +339,7 @@ describe("a candidate's uploaded files", () => {
         "stores both responses as the files posted, answered or saved and submitted, and gathers them into a multiple of one file twice where they are one file and two files where any part differs",
         (ctx) =>
           Effect.gen(function* holdFiles() {
-            yield* published;
+            yield* published.pipe(bounded);
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const runs = yield* Ref.make(0);
@@ -350,7 +351,7 @@ describe("a candidate's uploaded files", () => {
                   box: "each way of giving (answered on a stage, saved in a simultaneous part and submitted by its end) × the second response the first's file again or the first's with its name, its content type or its digest changed",
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<Situation>(situations),
-                  generator: word(situations),
+                  generator: word<Situation>(situations),
                   literal: (situation) => situation,
                   oracle: {
                     kind: "specification",
@@ -410,7 +411,7 @@ describe("a candidate's uploaded files", () => {
                         sameBag(files.values, [first, secondOf(second)]),
                       `${situation}: FILES reads back as the multiple of both files posted`,
                     );
-                  }).pipe(Effect.orDie),
+                  }).pipe(Effect.orDie, bounded),
               ),
             );
           }).pipe(Effect.orDie),

@@ -115,22 +115,23 @@ export interface ImportWorkload {
  * the packages it is handed, its own documents `P`, a split half handed only its own; and a test of
  * the batch's split drives it with calls of its own.
  */
-export interface ImportCalls<P extends Named = QtiPackage> {
+export interface ImportCalls<P extends Named = QtiPackage, R = gRuntime.CallDeadline> {
   readonly itemTraits: (itemPackages: readonly StoredName[]) => Effect.Effect<
     readonly {
       readonly package: string;
       readonly path: string;
       readonly trait: Insert["ItemRefTrait"][number]["trait"];
     }[],
-    gRuntime.CallError
+    gRuntime.CallError,
+    R
   >;
   readonly storedContent: (
     digests: readonly g.Sha256[],
-  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError>;
+  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R>;
   readonly write: (
     insert: Insert,
     packages: Arr.NonEmptyReadonlyArray<P>,
-  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError>;
+  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R>;
 }
 
 /**
@@ -144,7 +145,7 @@ export interface ImportCalls<P extends Named = QtiPackage> {
 const writeRowsOf = (
   workload: ImportWorkload,
   insert: Insert,
-): Effect.Effect<ReadonlySet<string>, gRuntime.CallError> => {
+): Effect.Effect<ReadonlySet<string>, gRuntime.CallError, gRuntime.CallDeadline> => {
   const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
   const founded = (outcome: {
     readonly reads: { readonly founded: Iterable<{ readonly package: string }> };
@@ -436,10 +437,10 @@ const batchInsertOf = <P extends Named>(
  * @param programs - The batch's programs.
  * @returns The stored digests.
  */
-const storedDigestsOf = <P extends Named>(
-  calls: ImportCalls<P>,
+const storedDigestsOf = <P extends Named, R>(
+  calls: ImportCalls<P, R>,
   programs: readonly Written<P>[],
-): Effect.Effect<ReadonlySet<string>, gRuntime.CallError> => {
+): Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R> => {
   const digests = new Map(
     programs.flatMap((program) =>
       [...program.texts.keys()].map(
@@ -474,11 +475,11 @@ interface WriteOutcome {
  * @param stored - The digests, as hex, of the texts the database holds before the batch.
  * @returns The packages the writes founded.
  */
-const writeSplit = <P extends Named>(
-  calls: ImportCalls<P>,
+const writeSplit = <P extends Named, R>(
+  calls: ImportCalls<P, R>,
   programs: Arr.NonEmptyReadonlyArray<Written<P>>,
   stored: ReadonlySet<string>,
-): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError> =>
+): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError, R> =>
   calls
     .write(
       batchInsertOf(programs, stored),
@@ -486,27 +487,31 @@ const writeSplit = <P extends Named>(
     )
     .pipe(
       Effect.map((founded): WriteOutcome => ({ founded })),
-      Effect.catch((error): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError> => {
-        if (error._tag !== "input" || error.reason._tag !== "tooLarge" || programs.length === 1) {
-          return refusedAs(Arr.map(programs, ({ package: name }) => name))(error);
-        }
+      Effect.catch(
+        (error): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError, R> => {
+          if (error._tag !== "input" || error.reason._tag !== "tooLarge" || programs.length === 1) {
+            return refusedAs(Arr.map(programs, ({ package: name }) => name))(error);
+          }
 
-        const [left, right] = Arr.splitAtNonEmpty(programs, Math.ceil(programs.length / 2));
-        if (!Arr.isReadonlyArrayNonEmpty(right)) {
-          return refusedAs(Arr.map(programs, ({ package: name }) => name))(error);
-        }
+          const [left, right] = Arr.splitAtNonEmpty(programs, Math.ceil(programs.length / 2));
+          if (!Arr.isReadonlyArrayNonEmpty(right)) {
+            return refusedAs(Arr.map(programs, ({ package: name }) => name))(error);
+          }
 
-        return Effect.flatMap(writeSplit(calls, left, stored), (first) =>
-          Effect.map(
-            writeSplit(
-              calls,
-              right,
-              new Set([...stored, ...left.flatMap((program) => [...program.texts.keys()])]),
+          return Effect.flatMap(writeSplit(calls, left, stored), (first) =>
+            Effect.map(
+              writeSplit(
+                calls,
+                right,
+                new Set([...stored, ...left.flatMap((program) => [...program.texts.keys()])]),
+              ),
+              (second): WriteOutcome => ({
+                founded: new Set([...first.founded, ...second.founded]),
+              }),
             ),
-            (second): WriteOutcome => ({ founded: new Set([...first.founded, ...second.founded]) }),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
 
 /**
@@ -567,12 +572,13 @@ const orderedOf = <P extends Named>(
  *   `PackagesRefused` naming the package and the rules the database refused it under; with
  *   `RepeatedPackageNames` before anything is read; and with grizzle's own error otherwise.
  */
-export const importPackagesThrough = <P extends QtiPackage>(
-  calls: ImportCalls<P>,
+export const importPackagesThrough = <P extends QtiPackage, R>(
+  calls: ImportCalls<P, R>,
   packages: Arr.NonEmptyReadonlyArray<P>,
 ): Effect.Effect<
   Arr.NonEmptyReadonlyArray<Imported>,
-  PackagesRefused | RepeatedPackageNames | UnrefusedCallError
+  PackagesRefused | RepeatedPackageNames | UnrefusedCallError,
+  R
 > => Effect.withSpan(importBatch(calls, packages), "import.importPackages");
 
 /**
@@ -582,8 +588,8 @@ export const importPackagesThrough = <P extends QtiPackage>(
  * @param packages - The packages.
  * @returns What the import did with each package.
  */
-const importBatch = <P extends QtiPackage>(
-  calls: ImportCalls<P>,
+const importBatch = <P extends QtiPackage, R>(
+  calls: ImportCalls<P, R>,
   packages: Arr.NonEmptyReadonlyArray<P>,
 ) =>
   Effect.flatMap(
@@ -621,8 +627,8 @@ export interface Named {
  * @param admitted - The batch's programs, each with the caller's document, no two of one name.
  * @returns What the import did with each package, in the batch's order.
  */
-export const importAdmittedThrough = <P extends Named>(
-  calls: ImportCalls<P>,
+export const importAdmittedThrough = <P extends Named, R>(
+  calls: ImportCalls<P, R>,
   admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>,
 ) =>
   Effect.gen(function* importPackages() {

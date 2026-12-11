@@ -36,7 +36,7 @@ const packageNamed = (pkg: string): Loaded => ({
  * @param events - Where each write's names go, as `write a,b`.
  * @returns The calls.
  */
-const callsOf = (events: string[]): ImportCalls<Loaded> => {
+const callsOf = (events: string[]): ImportCalls<Loaded, never> => {
   const stored = new Set<string>();
 
   return {

@@ -53,7 +53,10 @@ import {
 } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import { Argument, Command, Flag } from "effect/cli";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { loginSlaOf } from "#pantry/db/deadline.ts";
 import { ImportLive, loaderWriters, uploaderDb } from "#pantry/db/layer.ts";
+import { UploaderLogin } from "#pantry/db/served.ts";
 import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { asiRootOf, writeAdmissionPackage } from "#pantry/package/admission.ts";
@@ -480,15 +483,20 @@ const importCommand = Command.make(
     const path = yield* Path.Path;
     const db = yield* uploaderDb;
     const writers = yield* loaderWriters;
+    const sla = loginSlaOf(yield* UploaderLogin);
     const verdicts = path.join(directory, "verdicts.jsonl");
 
     yield* fs.writeFileString(verdicts, "");
 
     const counts = yield* linesIn(path.join(directory, "packages.jsonl"), Packaged).pipe(
-      Stream.mapEffect(({ folder, name }) => admitPackage(db.workload, folder, name), {
-        concurrency: writers,
-        unordered: true,
-      }),
+      Stream.mapEffect(
+        ({ folder, name }) =>
+          admitPackage(db.workload, folder, name).pipe(gRuntime.Deadline.provide(sla)),
+        {
+          concurrency: writers,
+          unordered: true,
+        },
+      ),
       Stream.mapEffect((verdict) => Effect.as(appendLine(verdicts, verdict), verdict._tag)),
       Stream.runFold(
         () => ({ Admitted: 0, Refused: 0, Unjudged: 0 }),

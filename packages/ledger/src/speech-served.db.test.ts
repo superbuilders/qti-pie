@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { createHash, randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
@@ -359,7 +360,7 @@ describe("Speech served, on the run's result database", () => {
               [[ITEM, ["carded qti-assessment-item/qti-item-body/p[1]"]]],
               "an item that says a part no card reads is refused read-aloud's verdict at that part",
             );
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.orDie, bounded),
       );
     },
   );

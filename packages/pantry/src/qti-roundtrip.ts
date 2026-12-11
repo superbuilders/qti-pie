@@ -24,7 +24,9 @@ import { byPath, comparedEntriesOf, compareSource, renderReport } from "#pantry/
 import type { Report } from "#pantry/export/compare.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { admitHeldEntries } from "#pantry/import/admit.ts";
-import { importPackages } from "#pantry/import/package.ts";
+import { importCallsOf, importPackagesThrough } from "#pantry/import/package.ts";
+import { boundBy, boundImportCalls, loginSlaOf } from "#pantry/db/deadline.ts";
+import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { containerRefusalOf } from "#pantry/import/rules.ts";
 import { locatePackage, readEntries } from "#pantry/package/read.ts";
@@ -128,13 +130,19 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     Effect.gen(function* roundtripOnPool() {
       const pkg = yield* admitHeldEntries(source, named);
       const db = yield* uploaderDb;
-      const [imported] = yield* importPackages(db.workload, [pkg]).pipe(
+      const [imported] = yield* importPackagesThrough(
+        boundImportCalls(importCallsOf(db.workload), boundBy(loginSlaOf(yield* UploaderLogin))),
+        [pkg],
+      ).pipe(
         Effect.catchTags({
           PackagesRefused: ({ refusal }) => Effect.fail(refusal),
           RepeatedPackageNames: (repeated) => Effect.die(repeated),
         }),
       );
-      const entries = yield* exportEntries(imported.package);
+      const entries = yield* exportEntries(
+        imported.package,
+        boundBy(loginSlaOf(yield* AuthorLogin)),
+      );
       /**
        * A one-document package stores no manifest, its export's is derived from what is stored
        * (design T), so the two manifests are compared by nothing but the package they list: every

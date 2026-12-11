@@ -12,6 +12,8 @@ import { requireName, withAuthorApp } from "#pantry/cli/engine.ts";
 import { ExportData, exportDefinition, reportExported } from "#pantry/cli/export.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
+import { boundBy, loginSlaOf } from "#pantry/db/deadline.ts";
+import { AuthorLogin } from "#pantry/db/served.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
 
 /**
@@ -39,7 +41,9 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
   const action = yield* requireReplaceable(target.path, yes);
 
   if (dryRun) {
-    const planned = yield* withAuthorApp(exportEntries(named));
+    const planned = yield* withAuthorApp(
+      Effect.flatMap(AuthorLogin, (login) => exportEntries(named, boundBy(loginSlaOf(login)))),
+    );
     const entries = planned.map(({ bytes, path }) => ({ bytes: bytes.byteLength, path }));
     const lines = entries.map(({ bytes, path }) => `  ${path} (${bytes} bytes)`);
 
@@ -60,7 +64,9 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
     return;
   }
 
-  const entries = yield* withAuthorApp(exportEntries(named));
+  const entries = yield* withAuthorApp(
+    Effect.flatMap(AuthorLogin, (login) => exportEntries(named, boundBy(loginSlaOf(login)))),
+  );
   const written = yield* replaceWith(target, (staged) => writePackage(entries, staged));
 
   yield* reportExported(mode, { entries: written, package: named, target: target.path });

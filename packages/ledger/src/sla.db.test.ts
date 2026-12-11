@@ -35,7 +35,8 @@ import { toBrowserReading } from "#ledger/sittings.ts";
 import { gradedCalls, saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { SeatedLogin } from "#ledger/test/result-level.ts";
-import { onePool, publishedOf, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
+import { workerPool, publishedOf, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
 import { rowsOf as cellRowsOf } from "#ledger/value-cells.ts";
 
 /**
@@ -179,7 +180,7 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
         const freshRunner = gRuntime.DbLayer.make({
           ...connection,
           login: suite,
-          pool: onePool,
+          pool: workerPool,
         }).pipe(Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })));
         const response = yield* cellRowsOf(new Map([["RESPONSE", textValue("string", "yes")]]));
 
@@ -308,7 +309,7 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
               suspend: statsOf(suspends),
             };
           }),
-          gRuntime.DbLayer.make({ ...connection, login: seatedLogin, pool: onePool }).pipe(
+          gRuntime.DbLayer.make({ ...connection, login: seatedLogin, pool: workerPool }).pipe(
             Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: seatedLogin })),
           ),
           { local: true },
@@ -316,7 +317,7 @@ describe.skipIf(!requested)("ledger's result logins at their worst calls", () =>
         report["seated"] = { sitting: seated, ...seatedTimes };
         save();
         yield* Effect.log(Arr.of(out));
-      }),
+      }).pipe(bounded),
     );
   });
 });

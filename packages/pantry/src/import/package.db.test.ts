@@ -24,6 +24,8 @@ import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { UploaderLogin } from "#pantry/db/served.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exportEntries } from "#pantry/export/package.ts";
+import { boundBy } from "#pantry/db/deadline.ts";
+import { bounded, caseSla } from "#pantry/test/deadline.ts";
 import { admitHeldEntries } from "#pantry/import/admit.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { importPackages, PackagesRefused } from "#pantry/import/package.ts";
@@ -239,7 +241,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
           );
 
           for (const pkg of packages) {
-            const entries = yield* exportEntries(pkg.name);
+            const entries = yield* exportEntries(pkg.name, boundBy(caseSla));
             const files: HeldFile[] = entries.map(({ bytes, path }) => ({
               bytes,
               kind: path === "imsmanifest.xml" ? "manifest" : "file",
@@ -248,7 +250,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             const back = yield* admitHeldEntries(files, pkg.name);
             assert.deepStrictEqual(storedOf(back), storedOf(pkg), pkg.name);
           }
-        }),
+        }).pipe(bounded),
     );
 
     suite.effect(
@@ -322,7 +324,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             ["accepted"],
             "the refused batch stored none of its packages",
           );
-        }),
+        }).pipe(bounded),
     );
 
     suite.effect("refuses another package under a stored name, naming it", () =>
@@ -336,7 +338,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
         );
         const exit = yield* Effect.exit(importPackages(workload, [other]));
         assert.deepStrictEqual(refusedPackagesOf(exit), ["r0000001"]);
-      }),
+      }).pipe(bounded),
     );
 
     suite.effect(
@@ -365,7 +367,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             ["1", "2"],
             "QTI 3.0.1 §5.37: the operator's two expressions, ranked from 1 as the registry numbers its slots",
           );
-        }),
+        }).pipe(bounded),
     );
     suite.effect(
       "stores an item in at most the bytes the ratchet allows, heap, indexes and TOAST",
@@ -407,7 +409,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             marginalFactBytesBudget,
             `${String(count)} items' facts cost ${marginal.toFixed(0)} B each at the margin`,
           );
-        }),
+        }).pipe(bounded),
     );
   });
 });

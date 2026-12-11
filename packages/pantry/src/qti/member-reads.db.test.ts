@@ -17,6 +17,7 @@ import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { UploaderLogin } from "#pantry/db/served.ts";
 import { itemFacts, itemText, testFacts, testText } from "#pantry/qti/written-items.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { bounded } from "#pantry/test/deadline.ts";
 
 describe("qti/member-reads.db.test.ts, on a copy of the run's database", () => {
   layer(
@@ -62,7 +63,7 @@ describe("qti/member-reads.db.test.ts, on a copy of the run's database", () => {
             ["Variable declared"],
             "i.SCORX names no variable of the item, which declares RESPONSE and SCORE",
           );
-        }),
+        }).pipe(bounded),
     );
   });
 });

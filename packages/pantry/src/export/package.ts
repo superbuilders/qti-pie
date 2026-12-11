@@ -14,6 +14,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
 import { AuthorLogin, AuthorPool } from "#pantry/db/served.ts";
+import type { CallBound } from "#pantry/db/deadline.ts";
 import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaMissing } from "#pantry/package/media.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
@@ -142,11 +143,14 @@ ${[document.path, ...media].map((path) => `      <file href="${attributeText(hre
  * `PackageNotFound` when no imported package has the name, before any other read.
  *
  * @param name - The imported package's name, its key.
+ * @param bound - The caller's binding of each read, its deadline (`#pantry/db/deadline.ts`): the
+ *   export provides none of its own.
  * @returns The path and bytes of every entry, sorted by path. Fails with the database's or the
  *   store's error, or `PackageNotFound`, every one raised before anything is written.
  */
 export const exportEntries = Effect.fn("export.exportEntries")(function* exportEntries(
   name: StoredName,
+  bound: CallBound,
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError,
@@ -158,22 +162,24 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
   const pool = yield* AuthorPool;
   const store = yield* MediaStore;
   const db = yield* gRuntime.Db.open(login.roles.author, {});
-  if ((yield* db.workload.packageOf.once({ facts: {}, params: { package: name } })).size === 0) {
+  if (
+    (yield* bound(db.workload.packageOf.once({ facts: {}, params: { package: name } }))).size === 0
+  ) {
     return yield* new PackageNotFound({ package: name });
   }
 
   const encoder = new TextEncoder();
   const documents = [
-    ...(yield* db.workload.documentsOf.once({ facts: {}, params: { package: name } })),
+    ...(yield* bound(db.workload.documentsOf.once({ facts: {}, params: { package: name } }))),
   ];
   const media = [
-    ...(yield* db.workload.mediaOf.once({ facts: {}, params: { package: name } })),
+    ...(yield* bound(db.workload.mediaOf.once({ facts: {}, params: { package: name } }))),
   ].toSorted((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const texts = yield* Effect.forEach(
     documents,
     ({ path }) =>
       Effect.map(
-        db.workload.documentTextOf.once({ facts: {}, params: { package: name, path } }),
+        bound(db.workload.documentTextOf.once({ facts: {}, params: { package: name, path } })),
         (rows): ZipEntry => {
           const [row] = rows;
           if (row === undefined) {
@@ -205,7 +211,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
           media.map(({ path }) => path),
         )
       : yield* Effect.map(
-          db.workload.manifestOf.once({ facts: {}, params: { package: name } }),
+          bound(db.workload.manifestOf.once({ facts: {}, params: { package: name } })),
           (rows) => {
             const [row] = rows;
             if (row === undefined) {
