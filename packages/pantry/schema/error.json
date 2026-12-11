@@ -52,6 +52,29 @@
             {
               "type": "object",
               "properties": {
+                "_tag": { "type": "string", "enum": ["Bound"] },
+                "bound": {
+                  "anyOf": [
+                    { "type": "number" },
+                    { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                  ]
+                },
+                "bytes": {
+                  "anyOf": [
+                    { "type": "number" },
+                    { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
+                  ]
+                },
+                "entry": { "type": "string" },
+                "field": { "type": "string" },
+                "relation": { "type": "string" }
+              },
+              "required": ["_tag", "bound", "bytes", "entry", "field", "relation"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
                 "_tag": { "type": "string", "enum": ["Database"] },
                 "kind": {
                   "type": "string",
