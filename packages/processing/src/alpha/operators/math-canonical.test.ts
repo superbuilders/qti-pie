@@ -3,7 +3,8 @@
  * that recurses (a group, a brace, `\left(`, an absolute value, a root) reads to its canonical
  * print, its depth held on the heap, never the call stack, which a recursive reader exhausted at
  * 887 nested parentheses under Node's default stack. Oracle: the reader's own grammar, a group of
- * one member printing as the member and an absolute value or root printing its head once a level.
+ * one member printing as the member and an absolute value or root printing its head once a level;
+ * and arithmetic for the mixed numbers: `(2) 1/3` is 2·⅓.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { mathCanonical } from "#processing/alpha/operators/math-canonical.ts";
@@ -29,5 +30,11 @@ describe("math-canonical", () => {
       mathCanonical(nested("|", "|", depth), false),
       `${"(| ".repeat(depth)}x${")".repeat(depth)}`,
     );
+  });
+  it("reads a mixed number only from a numeral written alone: (2) 1/3 is 2 times 1/3, which is 2/3, not 7/3", () => {
+    assert.strictEqual(mathCanonical("2 1/3", false), "(mixed 2 1 3)");
+    assert.strictEqual(mathCanonical("(2) 1/3", false), "(÷ (* 1 2) 3)");
+    assert.strictEqual(mathCanonical("(2)1/3", false), "(÷ (* 1 2) 3)");
+    assert.strictEqual(mathCanonical("(2) 0/3", false), "(÷ (* 0 2) 3)");
   });
 });

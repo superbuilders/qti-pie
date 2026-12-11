@@ -1108,15 +1108,22 @@ class Reader {
   }
 
   /**
-   * A term's first factor, a mixed number where it is one (C6): a non-negative integer numeral,
-   * then an integer numeral, `/` or `÷`, and an integer numeral not 0, with no `^ ! % _` after it.
+   * A term's first factor, a mixed number where it is one (C6): a non-negative integer numeral
+   * written alone, no bracket around it, then an integer numeral not 0, `/` or `÷`, and an integer
+   * numeral not 0, with no `^ ! % _` after it; so `(2) 1/3` is no mixed number.
    *
+   * @param at - The place the factor starts.
    * @param read - The first factor.
    * @returns The factor, a mixed number where it is one.
    */
-  mixedFrom(read: Reading): Reading {
+  mixedFrom(at: number, read: Reading): Reading {
     const { next, node } = read;
-    if (node.kind !== "num" || node.whole === undefined || node.whole < 0n) {
+    if (
+      !this.isBareNumeral(at, read) ||
+      node.kind !== "num" ||
+      node.whole === undefined ||
+      node.whole < 0n
+    ) {
       return read;
     }
 
@@ -1124,6 +1131,7 @@ class Reader {
     const denominator = this.at(next + 2);
     if (
       !isIntegerToken(numerator) ||
+      integerOf(numerator.raw) === 0n ||
       !isOp(this.at(next + 1), "/÷") ||
       !isIntegerToken(denominator) ||
       integerOf(denominator.raw) === 0n ||
@@ -1137,6 +1145,17 @@ class Reader {
     const ser = mixedPrint(node.whole, p, q, false, this.#reduce);
 
     return { next: next + 3, node: { kind: "mixed", neg: false, p, q, ser, whole: node.whole } };
+  }
+
+  /**
+   * Whether a factor read at a place is one numeral token alone.
+   *
+   * @param at - The place the factor starts.
+   * @param read - The factor.
+   * @returns Whether it is.
+   */
+  isBareNumeral(at: number, read: Reading): boolean {
+    return read.next === at + 1 && this.at(at)?.kind === "num";
   }
 
   /**
@@ -1180,7 +1199,7 @@ class Reader {
       return undefined;
     }
 
-    let { next, node: term } = this.mixedFrom(first);
+    let { next, node: term } = this.mixedFrom(at, first);
     let operands: readonly string[] | undefined;
     for (;;) {
       const tk = this.at(next);
