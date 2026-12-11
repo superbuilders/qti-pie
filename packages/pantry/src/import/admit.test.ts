@@ -256,6 +256,38 @@ describe("import/admit.ts, File exists", () => {
   );
 });
 
+describe("import/admit.ts, a stimulus ref outside its package", () => {
+  it.effect(
+    "admits a stimulus ref by an absolute URI as an external reference, whatever the store holds, and refuses one by a path no entry holds",
+    () =>
+      Effect.gen(function* external() {
+        const referring = (href: string) =>
+          itemWith(
+            "<qti-item-body>",
+            `<qti-assessment-stimulus-ref identifier="S" href="${href}"/><qti-item-body>`,
+          );
+        const href = "urn:timeback:stimulus:c6fd919e-d43a-4cee-acb6-76f223f50c51";
+        const exit = yield* admitted({ ...base, "item.xml": referring(href) });
+        assert.deepStrictEqual(rulesOf(exit), []);
+        if (Exit.isSuccess(exit)) {
+          assert.deepStrictEqual(
+            factsOf(exit.value).insert.DocumentReference.map(
+              ({ kind, scope }) => `${kind} ${scope}`,
+            ),
+            ["stimulusRef external"],
+            "design T: a one-document package's stimulus ref is external, resolved by Timeback's ReferenceTarget",
+          );
+        }
+
+        assert.deepStrictEqual(
+          rulesOf(yield* admitted({ ...base, "item.xml": referring(`stimuli/${href.slice(22)}`) })),
+          ["file-exists"],
+          "a relative href names an entry of the package (RFC 3986 §5.2), and this package holds none there",
+        );
+      }),
+  );
+});
+
 describe("import/admit.ts, the strict subset", () => {
   it.effect(
     "refuses an xi:include element and admits XInclude's namespace declared with none",
