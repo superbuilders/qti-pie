@@ -12,10 +12,12 @@
  *   `r2`, as pantry refuses a repeated one) answers `/questions` (`testItemsOf`) with A, B, A in
  *   document order, each its item's current reply, and its GET (`replyOf`) with its part, its
  *   section, its refs, its rule and its outcome declaration as the publish stated them.
+ * - A ref in a section nested in another names the nested one as its innermost section and is no
+ *   direct ref of the outer one, and `?version=N` serves the source root's title.
  * - Each of these is refused whole: a ref whose key differs from its `ReferenceTarget`'s, a ref left
  *   out, a part left out, a section placed under another part's position, a rule on an element that
- *   holds none (the root), a gap in the outcome declarations, and a kept test version with no
- *   structure.
+ *   holds none (the root), a gap in the outcome declarations, a kept test version with no
+ *   structure, a direct ref naming another section, and a nested section stored as a direct one.
  *
  * @module
  */
@@ -128,6 +130,14 @@ describe("a test's structure", () => {
             })),
           },
         };
+        const nestedTest = yield* publishedOf(`${run}-nested`, packageNameOf(3), {
+          itemRefs: [a.identifier, b.identifier],
+          kind: "test",
+          nested: true,
+        });
+        const nestedSection = nestedTest.qti.Scope.filter((row) => row.scopeKind === "section")
+          .map((row) => row.start)
+          .reduce((most, start) => (start > most ? start : most), 0n);
         const [part] = test.structure.parts;
         const [, secondRef] = test.structure.refs;
         if (part === undefined || secondRef === undefined) {
@@ -237,6 +247,13 @@ describe("a test's structure", () => {
                 },
               ],
               ["a test version of no structure", (f) => ({ ...f, TestStructure: [] })],
+              [
+                "a direct ref naming another section",
+                (f) => ({
+                  ...f,
+                  StructureItemRef: f.StructureItemRef.map((ref) => ({ ...ref, section: "X" })),
+                }),
+              ],
             ];
             const outcomes = yield* Effect.forEach(attempts, ([name, alter]) =>
               db.workload.createTestPublished.once(publishOf(test, alter)).pipe(
@@ -250,8 +267,34 @@ describe("a test's structure", () => {
               publishOf(test, withRuleAndOutcome),
             );
             assert.strictEqual(published._tag, "accepted", "the test is published");
+            const nestedAsDirect = yield* db.workload.createTestPublished
+              .once(
+                publishOf(nestedTest, (f) => ({
+                  ...f,
+                  StructureSection: [
+                    ...f.StructureSection,
+                    ...f.StructureSection.map((section) => ({
+                      ...section,
+                      identifier: "N",
+                      ordinal: 1n,
+                      start: nestedSection,
+                    })),
+                  ],
+                })),
+              )
+              .pipe(
+                Effect.match({
+                  onFailure: (error): string => `a nested section as a direct one: ${error._tag}`,
+                  onSuccess: (outcome): string =>
+                    `a nested section as a direct one: ${outcome._tag}`,
+                }),
+              );
+            const nestedPublished = yield* db.workload.createTestPublished.once(
+              publishOf(nestedTest, (f) => f),
+            );
+            assert.strictEqual(nestedPublished._tag, "accepted", "the nested test is published");
 
-            return outcomes;
+            return [...outcomes, nestedAsDirect];
           }),
           writer,
           { local: true },
@@ -277,8 +320,20 @@ describe("a test's structure", () => {
                 params: { identifier: test.identifier, kind: "test" },
               })),
             ];
+            const [version] = [
+              ...(yield* db.workload.replyAt.once({
+                facts: {},
+                params: { identifier: test.identifier, kind: "test", number: 0n },
+              })),
+            ];
+            const [nested] = [
+              ...(yield* db.workload.testItemsOf.once({
+                facts: {},
+                params: { identifier: nestedTest.identifier },
+              })),
+            ];
 
-            return { questions, reply };
+            return { nested, questions, reply, version };
           }),
           reader,
           { local: true },
@@ -297,6 +352,19 @@ describe("a test's structure", () => {
           ],
         );
         assert.deepStrictEqual(read.reply?.title, columnTitle, "the column title, byte for byte");
+        assert.strictEqual(
+          textOf(read.version?.rootTitle ?? new Uint8Array()),
+          test.identifier,
+          "?version=N serves the source root's title",
+        );
+        assert.deepStrictEqual(
+          read.nested?.refs.map((ref) => [ref.identifier, ref.direct, ref.section]),
+          [
+            [a.identifier, true, "S"],
+            [b.identifier, false, "N"],
+          ],
+          "a ref in a nested section names it as its innermost, and is no direct ref of S",
+        );
         assert.notInclude(read.reply?.body ?? "", "Quiz", "the body keeps its own title");
         assert.deepStrictEqual(read.questions?.title, columnTitle);
         assert.deepStrictEqual(

@@ -542,25 +542,28 @@ interface StructureTerms {
  * @returns Each part.
  */
 const structurePartsOf = (at: StructureTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { identifier, navigationMode, part, start, submissionMode } = g.v(
-      StructurePart,
-      "structurePart",
-    );
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { identifier, navigationMode, part, start, submissionMode } = g.v(
+        StructurePart,
+        "structurePart",
+      );
 
-    return r
-      .match(StructurePart, {
-        identifier,
-        navigationMode,
-        package: at.package,
-        part,
-        path: at.path,
-        start,
-        submissionMode,
-      })
-      .where(g.Logic.eq(at.kind, "test"))
-      .find({ identifier, navigationMode, part, start, submissionMode });
-  });
+      return r
+        .match(StructurePart, {
+          identifier,
+          navigationMode,
+          package: at.package,
+          part,
+          path: at.path,
+          start,
+          submissionMode,
+        })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ identifier, navigationMode, part, start, submissionMode });
+    })
+    .orderBy(["part", "asc"]);
 
 /**
  * Build a test version's direct sections, each by its part and ordinal.
@@ -569,28 +572,31 @@ const structurePartsOf = (at: StructureTerms) =>
  * @returns Each section.
  */
 const structureSectionsOf = (at: StructureTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { fixed, identifier, ordinal, part, required, start, title, visible } = g.v(
-      StructureSection,
-      "structureSection",
-    );
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { fixed, identifier, ordinal, part, required, start, title, visible } = g.v(
+        StructureSection,
+        "structureSection",
+      );
 
-    return r
-      .match(StructureSection, {
-        fixed,
-        identifier,
-        ordinal,
-        package: at.package,
-        part,
-        path: at.path,
-        required,
-        start,
-        title,
-        visible,
-      })
-      .where(g.Logic.eq(at.kind, "test"))
-      .find({ fixed, identifier, ordinal, part, required, start, title, visible });
-  });
+      return r
+        .match(StructureSection, {
+          fixed,
+          identifier,
+          ordinal,
+          package: at.package,
+          part,
+          path: at.path,
+          required,
+          start,
+          title,
+          visible,
+        })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ fixed, identifier, ordinal, part, required, start, title, visible });
+    })
+    .orderBy(["part", "asc"], ["ordinal", "asc"]);
 
 /**
  * Build a test version's item refs, each by its position, with the item key it names and where it
@@ -600,26 +606,29 @@ const structureSectionsOf = (at: StructureTerms) =>
  * @returns Each item ref.
  */
 const structureRefsOf = (at: StructureTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { direct, identifier, ordinal, part, section, start } = g.v(
-      StructureItemRef,
-      "structureRef",
-    );
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { direct, identifier, ordinal, part, section, start } = g.v(
+        StructureItemRef,
+        "structureRef",
+      );
 
-    return r
-      .match(StructureItemRef, {
-        direct,
-        identifier,
-        ordinal,
-        package: at.package,
-        part,
-        path: at.path,
-        section,
-        start,
-      })
-      .where(g.Logic.eq(at.kind, "test"))
-      .find({ direct, identifier, ordinal, part, section, start });
-  });
+      return r
+        .match(StructureItemRef, {
+          direct,
+          identifier,
+          ordinal,
+          package: at.package,
+          part,
+          path: at.path,
+          section,
+          start,
+        })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ direct, identifier, ordinal, part, section, start });
+    })
+    .orderBy(["start", "asc"]);
 
 /**
  * Build a test version's rules, each by its holder's position, its kind and its place.
@@ -628,14 +637,17 @@ const structureRefsOf = (at: StructureTerms) =>
  * @returns Each rule's content value, as JSON text.
  */
 const structureRulesOf = (at: StructureTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { json, owner, place, rule } = g.v(StructureRule, "structureRule");
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { json, owner, place, rule } = g.v(StructureRule, "structureRule");
 
-    return r
-      .match(StructureRule, { json, owner, package: at.package, path: at.path, place, rule })
-      .where(g.Logic.eq(at.kind, "test"))
-      .find({ json, owner, place, rule });
-  });
+      return r
+        .match(StructureRule, { json, owner, package: at.package, path: at.path, place, rule })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ json, owner, place, rule });
+    })
+    .orderBy(["owner", "asc"], ["place", "asc"]);
 
 /**
  * Build a test version's outcome declarations, each by its place, as JSON text.
@@ -644,14 +656,17 @@ const structureRulesOf = (at: StructureTerms) =>
  * @returns Each declaration.
  */
 const structureOutcomesOf = (at: StructureTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { json, place } = g.v(StructureOutcome, "structureOutcome");
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { json, place } = g.v(StructureOutcome, "structureOutcome");
 
-    return r
-      .match(StructureOutcome, { json, package: at.package, path: at.path, place })
-      .where(g.Logic.eq(at.kind, "test"))
-      .find({ json, place });
-  });
+      return r
+        .match(StructureOutcome, { json, package: at.package, path: at.path, place })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ json, place });
+    })
+    .orderBy(["place", "asc"]);
 
 /**
  * A GET of a key's current document, one statement: the key's state (its name, latest change with
@@ -843,6 +858,7 @@ export const replyAt = g.answered(
         name,
         package: pkg,
         path,
+        rootTitle,
       } = g.v(VersionDocument, "replyDocument");
       const { text: xml } = g.v(Content, "replyText");
       const {
@@ -863,6 +879,7 @@ export const replyAt = g.answered(
           number,
           package: pkg,
           path,
+          rootTitle,
         })
         .match(CurrentChange, {
           createdAt,
@@ -910,6 +927,7 @@ export const replyAt = g.answered(
           package: pkg,
           path,
           revision,
+          rootTitle,
           seq,
           standing,
           toolsSeq,

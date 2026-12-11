@@ -112,7 +112,10 @@ const isList = (
 /**
  * A value's RFC 8785 canonical text (JCS): no insignificant whitespace, each string and number as
  * ECMAScript's `JSON.stringify` writes it (§3.2.2), and each object's members sorted by their
- * names' UTF-16 code units (§3.2.3), which JavaScript's string order is.
+ * names' UTF-16 code units (§3.2.3), which JavaScript's string order is. A number past a double's
+ * range (`1e309`, which `JSON.parse` reads as `Infinity`) is written `null`, as the old service's
+ * reply wrote it: its driver read `jsonb` with `JSON.parse`, and `JSON.stringify` writes a
+ * non-finite number as `null`, so a caller never saw another value (Neon, TIMEBACK-STRUCT r3 d3c).
  *
  * @param value - The value.
  * @returns Its canonical text.

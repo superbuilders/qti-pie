@@ -406,6 +406,7 @@ const createdItem = (name: string, pkg: string) => {
             path: itemPath,
             seq: 0n,
             source: xmlDigest,
+            rootTitle: new TextEncoder().encode(name),
             sourceIdentifier: version.identifier,
             title: new TextEncoder().encode(name),
           },

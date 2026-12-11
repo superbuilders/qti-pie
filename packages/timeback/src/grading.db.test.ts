@@ -141,9 +141,11 @@ describe("a grading read", () => {
             yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
             const attempts: readonly ((r: Renames) => Renames)[] = [
               (r) => ({
-                ...r,
                 ChoiceRename: r.ChoiceRename.map((row) =>
-                  row.set === "first" ? { ...row, shape: "identifier" as const } : row,
+                  row.response === "MATCH" ? { ...row, shape: "identifier" as const } : row,
+                ),
+                ResponseShape: r.ResponseShape.map((row) =>
+                  row.response === "MATCH" ? { ...row, shape: "identifier" as const } : row,
                 ),
               }),
               (r) => ({

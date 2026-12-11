@@ -52,6 +52,10 @@ export type DocumentShape =
        * refs of one item): the item's key where none is given.
        */
       readonly refNames?: readonly string[];
+      /**
+       * Whether every ref after the first stands in a section `N` nested in the one section `S`.
+       */
+      readonly nested?: boolean;
     };
 
 /**
@@ -152,19 +156,36 @@ const itemText = (
  * @param name - The test's identifier.
  * @param itemRefs - The items' identifiers, in order.
  * @param refNames - Each ref's identifier as written, where it is not its item's key.
+ * @param nested - Whether every ref after the first stands in a section nested in the first.
  * @returns Its text.
  */
-const testText = (name: string, itemRefs: readonly string[], refNames: readonly string[]) =>
-  [
+const testText = (
+  name: string,
+  itemRefs: readonly string[],
+  refNames: readonly string[],
+  nested: boolean,
+) => {
+  const refs = itemRefs.map(
+    (item, k) =>
+      `<qti-assessment-item-ref identifier="${refNames[k] ?? item}" href="${urnOf("item", item)}"/>`,
+  );
+  const [first = "", ...rest] = refs;
+
+  return [
     `<qti-assessment-test xmlns="${asi}" identifier="${name}" title="${name}">`,
     `<qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">`,
     `<qti-assessment-section identifier="S" title="S" visible="true">`,
-    ...itemRefs.map(
-      (item, k) =>
-        `<qti-assessment-item-ref identifier="${refNames[k] ?? item}" href="${urnOf("item", item)}"/>`,
-    ),
+    ...(nested
+      ? [
+          first,
+          `<qti-assessment-section identifier="N" title="N" visible="true">`,
+          ...rest,
+          `</qti-assessment-section>`,
+        ]
+      : refs),
     `</qti-assessment-section></qti-test-part></qti-assessment-test>`,
   ].join("");
+};
 
 /**
  * The manifest of a one-document package, QTI 3.0.1's, listing the document and its media files.
@@ -439,6 +460,7 @@ export interface Published {
       readonly path: string;
       readonly seq: bigint;
       readonly source: g.Sha256;
+      readonly rootTitle: Uint8Array<ArrayBuffer>;
       readonly sourceIdentifier: string;
       readonly title: Uint8Array<ArrayBuffer>;
     }[];
@@ -489,7 +511,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
               Math.max(0, shape.bytes - new TextEncoder().encode(itemText("", shape, "")).length),
             ),
           )
-        : testText(identifier, shape.itemRefs, shape.refNames ?? []);
+        : testText(identifier, shape.itemRefs, shape.refNames ?? [], shape.nested === true);
     const program = yield* admitted(pkg, path, type, text, media);
     const stored = program.documents[0]?.text ?? "";
     const qti = program.insert;
@@ -540,7 +562,10 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       start: row.start,
     }));
     const scopeStart = (scopeKind: "part" | "section") =>
-      qti.Scope.find((row) => row.scopeKind === scopeKind)?.start ?? 0n;
+      qti.Scope.filter((row) => row.scopeKind === scopeKind)
+        .map((row) => row.start)
+        .reduce((least, start) => (start < least ? start : least), 2n ** 62n);
+    const nested = shape.kind === "test" && shape.nested === true;
     const structure: BundleStructure =
       shape.kind === "test"
         ? {
@@ -554,12 +579,12 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
                 submissionMode: new TextEncoder().encode("individual"),
               },
             ],
-            refs: references.map(({ identifier: target, row }) => ({
-              direct: true,
+            refs: references.map(({ identifier: target, row }, k) => ({
+              direct: !nested || k === 0,
               identifier: target,
               ordinal: 0n,
               part: 0n,
-              section: "S",
+              section: nested && k > 0 ? "N" : "S",
               start: row.start,
             })),
             rules: [],
@@ -635,6 +660,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             path,
             seq: 0n,
             source: digest,
+            rootTitle: new TextEncoder().encode(identifier),
             sourceIdentifier: identifier,
             title: new TextEncoder().encode(identifier),
           },
@@ -777,6 +803,7 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
         name: identifier,
         package: pkg,
         source: digest,
+        rootTitle: new TextEncoder().encode(identifier),
         sourceIdentifier: identifier,
         title: new TextEncoder().encode(identifier),
       })),

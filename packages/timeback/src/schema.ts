@@ -62,9 +62,11 @@
  *   `fields=title` serves and a list sorts by (its fold, `VersionListing`), apart from any `title`
  *   member the body holds, which a GET serves in its place as the old service did (QTI-service's
  *   ask 4a: a body title of 0.25 beside a text column); bytes, since 236 of TimeBack's item titles
- *   are not NFC. The body, the source, its root's identifier and the title are fields of the
- *   version, not relations beside it: each kept version has exactly one of each (Neon,
- *   timeback-indexes #4).
+ *   are not NFC. `rootTitle` is the `title` attribute its source's root carried as normalized, its
+ *   bytes, empty where the root has none, which the old service served for `?version=N` of a test
+ *   and of a stimulus (the TESTS lane's field list). The body, the source, its root's identifier
+ *   and the titles are fields of the version, not relations beside it: each kept version has
+ *   exactly one of each (Neon, timeback-indexes #4).
  * - **{@link DocumentOwner}**, **{@link DocumentMetadata}** (its value as RFC 8785 text) and
  *   **{@link TestTools}** (a test's `toolsEnabled`, its tools {@link TestTool}), each `(kind,
  *   identifier, seq)`: closed, a row exactly where that change says it set the fact present ("Fact
@@ -510,6 +512,7 @@ export const VersionDocument = named(
       repairs: g.drawn(g.natural),
       seq: g.natural,
       source: g.sha256,
+      rootTitle: g.bytea,
       sourceIdentifier: DocumentIdentifier,
       title: g.bytea,
     },
@@ -1865,6 +1868,17 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Test structure",
+      g.contained(g.on(StructurePart, "package", "path"), g.on(TestStructure, "package", "path")),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureOutcome, "package", "path"),
+        g.on(TestStructure, "package", "path"),
+      ),
+    ),
+    named(
+      "Test structure",
       g.contained(
         g.on(StructurePart, "package", "path", g.pred("part")),
         g.on(StructurePart, "package", "path", "part"),
@@ -1919,6 +1933,20 @@ export const TimebackStored = g.schema.extend(
       g.contained(
         g.on(StructureItemRef, "package", "path", "part", "ordinal"),
         g.on(StructureSection, "package", "path", "part", "ordinal"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(
+          g.select(StructureItemRef, (ref) => ref.direct),
+          "package",
+          "path",
+          "part",
+          "ordinal",
+          "section",
+        ),
+        g.on(StructureSection, "package", "path", "part", "ordinal", "identifier"),
       ),
     ),
     named(
@@ -2127,8 +2155,10 @@ export const StructuredTestPart = g.derived(
 
 /**
  * Each direct section of a structured test's part as pantry read the stored text, a section no
- * other section holds: every one is a {@link StructureSection} at its position, so no direct section
- * is left out ("Test structure"). A law's side, read at COMMIT.
+ * other section holds: exactly the {@link StructureSection}s, both ways, so no direct section is
+ * left out and no nested one is stored as a direct one (pantry numbers a section's ordinal among
+ * its own parent's sections; Neon, TIMEBACK-STRUCT r3 d1c-f) ("Test structure"). A law's side, read
+ * at COMMIT.
  */
 export const StructuredTestSection = g.derived(
   "StructuredTestSection",
@@ -2543,6 +2573,14 @@ export const Timeback = g.schema.extend(
       g.contained(
         g.on(StructuredTestSection, "package", "path", "start"),
         g.on(StructureSection, "package", "path", "start"),
+      ),
+    ),
+    named("Test structure", g.key(g.on(StructuredTestSection, "package", "path", "start"))),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureSection, "package", "path", "start"),
+        g.on(StructuredTestSection, "package", "path", "start"),
       ),
     ),
     named("Test structure", g.key(g.on(StructureOwner, "package", "path", "start"))),
