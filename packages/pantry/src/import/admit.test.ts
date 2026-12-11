@@ -6,6 +6,7 @@
  * and one made to keep it.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect, Exit } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -14,6 +15,7 @@ import { elementOfText } from "#pantry/export/text.ts";
 import type { RowElement } from "#pantry/export/text.ts";
 import { visitedOf } from "#pantry/grammar/judge.ts";
 import { admitEntries, canonicalOf } from "#pantry/import/admit.ts";
+import { factsOf } from "#pantry/import/extract.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import {
@@ -185,6 +187,44 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           }
 
           assert.isAbove(documents, 300, "the corpus holds documents to number");
+        }),
+    );
+  },
+);
+
+layer(NodeServices.layer, { excludeTestServices: true })(
+  "import/admit.ts, an adaptive section's engine",
+  (suite) => {
+    suite.effect(
+      "reads the engine ref's href as the engine's identity, no file reference, and keeps the engine's file withheld with no media reference",
+      () =>
+        Effect.gen(function* engine() {
+          const dir = yield* materializeSpec(specOf("test-adaptive"));
+          const pkg = yield* admitEntries(
+            yield* readEntries(PackageLocation.Directory({ path: dir })),
+            name,
+          );
+          const { insert } = factsOf(pkg);
+          assert.deepStrictEqual(
+            insert.AdaptiveSection.map(({ engine: href }) => href),
+            ["adaptive/engine.xml"],
+            "CAT 1.0: the engine ref's href is the engine's identity, compared as text",
+          );
+          assertThat(
+            pkg.media
+              .filter(({ path }) => path.startsWith("adaptive/"))
+              .map(({ mediaType, path }) => `${path} ${mediaType}`),
+            multisetOf([
+              "adaptive/engine.xml withheld",
+              "adaptive/metadata.xml withheld",
+              "adaptive/settings.xml withheld",
+              "adaptive/usagedata.xml withheld",
+            ]),
+          );
+          assert.deepStrictEqual(
+            insert.MediaReference.filter(({ target }) => target.startsWith("adaptive/")),
+            [],
+          );
         }),
     );
   },

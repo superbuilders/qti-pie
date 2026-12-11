@@ -61,6 +61,15 @@ const engineRefKinds: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The adaptive engine's reference (QTI 3.0.1 §5.1, CAT 1.0): its `href` is the engine's identity,
+ * which the registry compares as text with its roster of engines (reading `cat-engine-ref`) and
+ * sends to no browser, and it may name no entry of the package, so it is no file reference at all:
+ * neither the media policy nor File exists reads it, and no `MediaReference` row is written of it.
+ * The test's facts carry its text (`AdaptiveSection.engine`, `#pantry/import/extract-test.ts`).
+ */
+const identityRefKinds: ReadonlySet<string> = new Set(["qti-adaptive-engine-ref"]);
+
+/**
  * An assessment test's item reference (QTI 3.0.1 §5.13), whose `href` may name an item of another
  * package by the scheme `qti-package:` (spec reading `package-item-ref`).
  */
@@ -187,6 +196,10 @@ export const fileReferencesOf = (document: {
   const root = documentBase(document.path);
 
   walk(document.tree, ({ element, kind, parentKind, path, start }) => {
+    if (identityRefKinds.has(kind)) {
+      return;
+    }
+
     const parent = bases.get(path.slice(0, path.lastIndexOf("/"))) ?? root;
     const base = Option.match(attributeValueOf(element, "xml:base"), {
       onNone: () => parent,
