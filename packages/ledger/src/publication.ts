@@ -39,7 +39,7 @@ import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/pantry/import/program.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
-import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/pantry/qti/logins.ts";
 import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
@@ -406,15 +406,16 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
  * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole, the compile's
  * verdicts, the item refs whose item holds an application of a recorded class (`RecordedItemRef`),
  * and only inserts, pantry's `qtiWrites` and those two; and its login, `PublisherApp`
- * (`publisher_app`), whose workload is `publish` and the two reads its input needs of the other
+ * (`publisher_app`), whose workload is `publish`, the two reads its input needs of the other
  * packages a package's item refs name, pantry's `itemTraitsOf` and `recordedItemsOf`
- * ({@link ForeignReads}). `publish` is pantry's `insertPackageWrite` and, stratum by stratum
- * (`ChangeSet.union`), the insert of the verdicts in its first, and of the `RecordedItemRef` rows
- * in its second: an own item's by a query over the rows the first wrote, another package's as its
- * caller read them. So a package is founded with its verdicts or not at all ("Compiled at
- * publication"). Whoever holds the login's password publishes packages and runs no read, update or
- * delete through it: every relation it writes is closed, so its role holds no UPDATE or DELETE and
- * a package's name is one revision forever.
+ * ({@link ForeignReads}), and `rubricFamilyOf`, a rubric family's versions and their digests, by
+ * which its caller finds the version of a content or numbers a family's next. `publish` is pantry's
+ * `insertPackageWrite` and, stratum by stratum (`ChangeSet.union`), the insert of the verdicts in
+ * its first, and of the `RecordedItemRef` rows in its second: an own item's by a query over the
+ * rows the first wrote, another package's as its caller read them. So a package is founded with
+ * its verdicts or not at all ("Compiled at publication"). Whoever holds the login's password
+ * publishes packages and runs no read, update or delete through it: every relation it writes is
+ * closed, so its role holds no UPDATE or DELETE and a package's name is one revision forever.
  *
  * The insert of the verdicts is written over the role, which holds `CompileVerdict` and
  * `RecordedItemRef` and no other relation of the levels above `Qti`, so the role needs none of them
@@ -450,7 +451,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     },
     { contexts: [], scope: {}, writes: { ...qtiWrites, ...publicationWrites } },
   );
-  const { RecordedApplication, TestMember } = delivery.relations;
+  const { RecordedApplication, RubricVersion, TestMember } = delivery.relations;
   const written = g.param("package", PackageName);
 
   /**
@@ -465,6 +466,22 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
       return r
         .match(RecordedApplication, { package: r.param("package", PackageName), path })
         .find({ path });
+    }),
+  );
+  /**
+   * A rubric family's versions, by the family: each version's number and its content's digest
+   * (`#ledger/rubrics.ts` rubricDigestOf), none for a family with no version. A publisher reads it
+   * before it publishes a rubric: a version whose digest is its content's is the version to name;
+   * else the next is one above the highest, 1 for a family with none (the laws `Rubric versions
+   * from 1 without a gap` and `One version a rubric's content`, `#ledger/rubrics.ts`).
+   */
+  const rubricFamilyOf = g.answered(
+    g.query(Publisher).rule((r) => {
+      const { digest, version } = g.v(RubricVersion, "versions");
+
+      return r
+        .match(RubricVersion, { digest, family: r.param("family", QtiIdentifier), version })
+        .find({ digest, version });
     }),
   );
   const publish = g.ChangeSet.union(
@@ -503,7 +520,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
   );
   const PublisherApp = g.login(delivery, "publisher_app", [Publisher], {
     connections: limit.connections,
-    workload: [g.workload(Publisher, { itemTraitsOf, publish, recordedItemsOf })],
+    workload: [g.workload(Publisher, { itemTraitsOf, publish, recordedItemsOf, rubricFamilyOf })],
   });
 
   return { Publisher, PublisherApp, recordedItemsOf };

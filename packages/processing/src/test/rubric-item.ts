@@ -32,6 +32,7 @@ export const essayRubric: Rubric = {
     { criterion: "conventions", top: 1 },
   ],
   family: "essay",
+  text: { body: "Judge the ideas and the conventions.", form: "criteria" },
   version: 1n,
 };
 
@@ -66,10 +67,15 @@ export const gradedRules = (given: string | undefined): string =>
  *
  * @param rules - Its response processing's rules.
  * @param normalMaximum - SCORE's `normal-maximum`, none where `undefined`.
+ * @param blocks - The rubric blocks its body holds before its interactions, as written.
  * @returns The item's text.
  */
-export const rubricItemXml = (rules: string, normalMaximum: string | undefined): string =>
+export const rubricItemXml = (
+  rules: string,
+  normalMaximum: string | undefined,
+  blocks: string,
+): string =>
   `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="${asi}" identifier="essay" title="essay" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-response-declaration identifier="OTHER" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"${normalMaximum === undefined ? "" : ` normal-maximum="${normalMaximum}"`}/><qti-outcome-declaration identifier="GRADE" cardinality="record"/><qti-outcome-declaration identifier="SECOND" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/><qti-extended-text-interaction response-identifier="OTHER"/></qti-item-body><qti-response-processing>${rules}</qti-response-processing>
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-response-declaration identifier="OTHER" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"${normalMaximum === undefined ? "" : ` normal-maximum="${normalMaximum}"`}/><qti-outcome-declaration identifier="GRADE" cardinality="record"/><qti-outcome-declaration identifier="SECOND" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-item-body>${blocks}<qti-extended-text-interaction response-identifier="RESPONSE"/><qti-extended-text-interaction response-identifier="OTHER"/></qti-item-body><qti-response-processing>${rules}</qti-response-processing>
 </qti-assessment-item>`;

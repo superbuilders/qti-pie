@@ -1562,7 +1562,113 @@ describe("the rubric law", () => {
         (name) => {
           const [, rules, normalMaximum, rubrics, expected] =
             rubricLawCases.find(([each]) => each === name) ?? assert.fail(name);
-          const compiled = compiledAgainst(rubricItemXml(rules, normalMaximum), rubrics);
+          const compiled = compiledAgainst(rubricItemXml(rules, normalMaximum, ""), rubrics);
+          assert.strictEqual(
+            compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code,
+            expected,
+            name,
+          );
+        },
+      );
+    },
+  );
+});
+
+/**
+ * The rubric text law's cases: the rubric blocks the essay item holds, the versions its rules name,
+ * and the compile's maximum or refusal code.
+ */
+const rubricTextCases: readonly (readonly [string, string, "one" | "two", number | string])[] =
+  (() => {
+    const { body } = essayRubric.text;
+    const block = (use: string, view: string, content: string) =>
+      `<qti-rubric-block use="${use}" view="${view}"><qti-content-body>${content}</qti-content-body></qti-rubric-block>`;
+
+    return [
+      ["no rubric block", "", "one", 4],
+      ["its version's text", block("ext:criteria", "scorer", body), "one", 4],
+      [
+        "its version's text in a pre, indented",
+        block("ext:criteria", "scorer", `\n  <pre>${body}</pre>\n`),
+        "one",
+        4,
+      ],
+      [
+        "its version's one-line text cut into two blocks",
+        `${block("ext:criteria", "scorer", body.slice(0, 10))}${block("ext:criteria", "scorer", body.slice(10))}`,
+        "one",
+        "undeclared-scoring",
+      ],
+      [
+        "another text",
+        block("ext:criteria", "scorer", `${body} Kindly.`),
+        "one",
+        "undeclared-scoring",
+      ],
+      [
+        "the other form's use",
+        block("ext:grading-prompt", "scorer", body),
+        "one",
+        "undeclared-scoring",
+      ],
+      [
+        "shown to the candidate",
+        block("ext:criteria", "candidate", body),
+        "one",
+        "undeclared-scoring",
+      ],
+      [
+        "its version's text beside another text's block",
+        `${block("ext:criteria", "scorer", body)}${block("ext:criteria", "scorer", "Another.")}`,
+        "one",
+        "undeclared-scoring",
+      ],
+      ["a block of another use, any text", block("ext:notes", "scorer", "Notes."), "one", 4],
+      ["two versions named, no block", "", "two", 8],
+      [
+        "two versions named, a block",
+        block("ext:criteria", "scorer", body),
+        "two",
+        "undeclared-scoring",
+      ],
+    ];
+  })();
+
+describe("the rubric text law", () => {
+  it.effect(
+    "compiles an essay whose rubric blocks of a rubric text's use show its one version's text exactly, and refuses any other",
+    (ctx) => {
+      const [first, ...rest] = rubricTextCases.map(([name]) => name);
+      const second: Rubric = {
+        ...essayRubric,
+        text: { body: "Judge the ideas again.", form: "criteria" },
+        version: 2n,
+      };
+      const grade = (outcome: string, graded: string, version: string) =>
+        `<qti-set-outcome-value identifier="${outcome}">${rubricCall(graded, undefined, version)}</qti-set-outcome-value>`;
+      const scoreOf = (outcome: string) =>
+        `<qti-field-value field-identifier="score"><qti-variable identifier="${outcome}"/></qti-field-value>`;
+      const rulesOf = (named: "one" | "two") =>
+        named === "one"
+          ? `${grade("GRADE", "RESPONSE", "1")}<qti-set-outcome-value identifier="SCORE">${scoreOf("GRADE")}</qti-set-outcome-value>`
+          : `${grade("GRADE", "RESPONSE", "1")}${grade("SECOND", "OTHER", "2")}<qti-set-outcome-value identifier="SCORE"><qti-sum>${scoreOf("GRADE")}${scoreOf("SECOND")}</qti-sum></qti-set-outcome-value>`;
+
+      return everyMember(
+        ctx,
+        {
+          box: "no block, the version's text plain and in a pre, split in two, another text, another form, the candidate's view, a second block, a block of another use, two versions with and without a block",
+          members: [first ?? assert.fail("a case"), ...rest],
+          oracle:
+            "the rubric design of 2026-12-10: a version's text is the grader's one source, its blocks display it exactly, to the scorer alone",
+          suite: "processing/compile/rubric-text-law",
+        },
+        (name) => {
+          const [, blocks, named, expected] =
+            rubricTextCases.find(([each]) => each === name) ?? assert.fail(name);
+          const compiled = compiledAgainst(
+            rubricItemXml(rulesOf(named), named === "one" ? "4" : "8", blocks),
+            rubricsOf([essayRubric, second]),
+          );
           assert.strictEqual(
             compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code,
             expected,

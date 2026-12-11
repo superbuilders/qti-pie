@@ -48,11 +48,26 @@ export {
   recordedOperator,
 } from "#processing/operator.ts";
 
-export type { Cap, Combine, Criterion, Role, Rubric, Rubrics } from "#processing/rubric.ts";
+export type {
+  Cap,
+  Combine,
+  Criterion,
+  Role,
+  Rubric,
+  RubricBlock,
+  RubricForm,
+  Rubrics,
+  RubricText,
+} from "#processing/rubric.ts";
 
 export {
   maximumOf,
   noRubrics,
+  blockSeparator,
+  responsePlaceholder,
+  rubricBlockMismatch,
+  rubricBodySource,
+  rubricForms,
   rubricKey,
   rubricMisfit,
   rubricsOf,

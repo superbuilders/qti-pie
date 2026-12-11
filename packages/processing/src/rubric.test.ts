@@ -66,6 +66,7 @@ const rubricOf = (spec: Spec): Rubric => {
     combine: built,
     criteria: [first ?? assert.fail("a criterion"), ...rest],
     family: "f",
+    text: { body: "Judge the ideas and the conventions.", form: "criteria" },
     version: 1n,
   };
 };
@@ -290,7 +291,18 @@ describe("a rubric version's arithmetic", () => {
 
   it.effect("refuses every version whose parts do not fit one another", (ctx) => {
     const one = { caps: [], combine: { kind: "weighted", weights: [1] }, tops: [2] } as const;
+    const texted = (body: string): Rubric => ({
+      ...rubricOf(one),
+      text: { body, form: "criteria" },
+    });
     const planted: readonly (readonly [string, Rubric])[] = [
+      ["an empty body", texted("")],
+      ["a body with a CR LF line end", texted("Judge it.\r\nWell.")],
+      ["a body with a CR line end", texted("Judge it.\rWell.")],
+      ["a body starting with a space", texted(" Judge it.")],
+      ["a body ending with a line feed", texted("Judge it.\n")],
+      ["a body starting with a tab", texted("\tJudge it.")],
+      ["a body of white space alone", texted("\n")],
       [
         "a criterion named twice",
         {
@@ -458,6 +470,7 @@ describe("chained caps", () => {
               { criterion: "d", top: 2 },
             ],
             family: "chain",
+            text: { body: "Judge the ideas and the conventions.", form: "criteria" },
             version: 1n,
           };
           assert.isUndefined(rubricMisfit(rubric), "the chain fits");
@@ -496,6 +509,7 @@ describe("conventions gated on content", () => {
           { criterion: "conventions", top: 2 },
         ],
         family: "gated",
+        text: { body: "Judge the ideas and the conventions.", form: "criteria" },
         version: 1n,
       };
       const [first, ...rest] = [0, 1, 2].flatMap((content) =>

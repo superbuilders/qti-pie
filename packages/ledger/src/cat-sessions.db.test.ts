@@ -167,6 +167,7 @@ const essayRubric: PublishedRubric = {
   criteria: [{ criterion: "ideas", top: 1 }],
   family: "cat-force",
   model: "openai/gpt-4-0314",
+  text: { body: "Judge the ideas and the conventions.", form: "criteria" },
   version: 1n,
 };
 

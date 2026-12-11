@@ -74,6 +74,10 @@ export const ledgerLaws = {
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit and its suspension one a place (src/sittings.ts TestVisit, TestSuspension)`,
   },
+  "Canonical rubric text": {
+    source:
+      "src/rubrics.ts RubricVersion: a version's text as its grader reads it, XML characters but the carriage return, not empty, no white space at either end, so it is valid UTF-8 with no NUL and an item's rubric blocks compare to it exactly (@qti-pie/processing rubricBlockMismatch; Bjorn's rule of 2026-12-10, an edit of a rubric is the next version)",
+  },
   "Cap between criteria": {
     source: "src/rubrics.ts RubricCap: a cap's capped and by criteria are criteria of its version",
   },
@@ -495,6 +499,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts AttemptUnscored: an attempt processing's grade found unscored (every recorded place it reached declined), one an attempt",
   },
+  "One version a rubric's content": {
+    source:
+      "src/rubrics.ts RubricVersion: no two versions of a rubric family share a content (its model, parts and text, by the digest of its content alone), so an edit of a rubric is a new version and a content the family holds is the version that holds it (Bjorn's rule of 2026-12-10; alphatest's cutover of 2026-12-11)",
+  },
   "One weight a criterion": {
     source:
       "src/rubrics.ts RubricWeight: a weighted version's weight of a criterion, one a criterion",
@@ -652,6 +660,10 @@ export const ledgerLaws = {
   "Rubric version from 1": {
     source:
       "src/rubrics.ts RubricVersion: a family's versions are numbered from 1 (C6's answers, Q1)",
+  },
+  "Rubric versions from 1 without a gap": {
+    source:
+      "src/rubrics.ts RubricVersion: each version of a rubric family above 1 has its predecessor, so a family's versions run 1, 2, … with no number skipped (alphatest's cutover of 2026-12-11)",
   },
   "Run after the end": {
     source: `${info}#DataCharacteristic_OutcomeProcessing (§5.102: 'The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions'): a test's outcome processing runs once its sitting has ended (src/part-ends.ts SittingEnd), the value its run after every submission would leave while a delivered test holds no test feedback, qti-pre-condition or qti-branch-rule that reads one mid-test (docs/spec-readings.md outcome-once-at-sitting-end)`,

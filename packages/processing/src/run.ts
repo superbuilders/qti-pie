@@ -74,9 +74,13 @@ export interface OperatorSite {
  */
 export interface Demand {
   /**
-   * The rubric version the answer judges against (`rubric-score`'s), which its reply rule holds a
-   * reply to, or `undefined` for an operator that grades against none (the item's SCORE
-   * declaration bounds its answer).
+   * The rubric version the answer judges against (`rubric-score`'s), whole: its text, the words
+   * the shell asks the grader to judge by, and its criteria, each identifier and range the reply
+   * must name, which its reply rule holds a reply to; so what the grader judges by is the
+   * version's, never the item's rubric blocks, which only display it. The rest of the request is
+   * the shell's: the response (`operands`), the item's question and passage, and the version's
+   * model, which the ledger holds beside it by the same key. `undefined` for an operator that
+   * grades against none (the item's SCORE declaration bounds its answer).
    */
   readonly rubric: Rubric | undefined;
   /**

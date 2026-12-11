@@ -52,7 +52,7 @@ type Outcome =
  * @returns The outcome.
  */
 const answered = (response: string | undefined, reply: RecordedReply | undefined): Outcome => {
-  const compiled = compiledAgainst(rubricItemXml(gradedRules(given), "4"), essayRubrics);
+  const compiled = compiledAgainst(rubricItemXml(gradedRules(given), "4", ""), essayRubrics);
   const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
   const value: Value =
     response === undefined

@@ -24,6 +24,7 @@ import { resultUploader } from "#ledger/test/result-installations.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
 import { publishInputOf } from "#ledger/publication.ts";
+import { rubricDigestOf } from "#ledger/rubrics.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import {
   resultDatabaseOf,
@@ -208,6 +209,7 @@ describe("the publisher's login, the one door", () => {
                 criteria: [{ criterion: "ideas", top: 2 }],
                 family,
                 model: "openai/gpt-4-0314",
+                text: { body: "Judge the ideas and the conventions.", form: "criteria" },
                 version: 1n,
               };
               const publishedWith = (pkg: string, rubrics: readonly PublishedRubric[]) =>
@@ -240,6 +242,10 @@ describe("the publisher's login, the one door", () => {
               const other = yield* publishedWith(`${name}-rubric-c`, [
                 { ...rubric, criteria: [{ criterion: "ideas", top: 3 }] },
               ]);
+              const otherText = yield* publishedWith(`${name}-rubric-d`, [
+                { ...rubric, text: { body: "Judge the ideas alone.", form: "criteria" } },
+              ]);
+              assert.isTrue(Result.isFailure(otherText), "the version carried with other text");
               assert.isTrue(Result.isFailure(other), "the version carried with other content");
               const why = JSON.stringify(
                 Result.isFailure(other) ? other.failure : {},
@@ -250,6 +256,119 @@ describe("the publisher's login, the one door", () => {
                   why.includes(`"name":"${law}"`),
                 ),
                 `refused under a key of the version's rows or its use's digest: ${why}`,
+              );
+            }),
+          ),
+        ),
+    );
+
+    it.effect(
+      "numbers a rubric family's versions from 1 without a gap, each a content of its own, reads them with their digests, and stores every text exactly",
+      () =>
+        Effect.scoped(
+          onPublisherSession(
+            Effect.gen(function* publishFamily() {
+              const { publisher } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
+              const family = `t${randomBytes(4).toString("hex")}`;
+              const first = [
+                "ORGANIZATION (1\u20134 pts)",
+                "",
+                "4 (Mastery): Clear, arguable thesis \u00d7 \u201cquoted\u201d \u2014 \u8981\u7d20 \ud83d\ude00.",
+                "  \u2022 Element 1 \u2014 indented.",
+                "\tA tab-led line.",
+              ].join("\n");
+              const second = `${first}\n\n${"FIRST \u2014 RELEVANCE GATE: a line repeated past PostgreSQL's 2 kB inline threshold.\n".repeat(40).trimEnd()}`;
+              const version = (number: bigint, body: string): PublishedRubric => ({
+                caps: [],
+                combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
+                criteria: [{ criterion: "ideas", top: 2 }],
+                family,
+                model: "openai/gpt-4-0314",
+                text: { body, form: "criteria" },
+                version: number,
+              });
+              const publishedWith = (pkg: string, rubrics: readonly PublishedRubric[]) =>
+                Effect.flatMap(
+                  Effect.flatMap(readOf(pkg), (read) => publishInputOf(read, db.workload, rubrics)),
+                  ({ input }) => Effect.result(db.workload.publish.once(input)),
+                );
+              const refusedUnder = (
+                outcome: Result.Result<unknown, unknown>,
+                law: string,
+                what: string,
+              ) => {
+                const why = JSON.stringify(
+                  Result.isFailure(outcome) ? outcome.failure : {},
+                  (_, value: unknown) => (typeof value === "bigint" ? String(value) : value),
+                );
+                assert.isTrue(
+                  Result.isFailure(outcome) && why.includes(`"name":"${law}"`),
+                  `${what}: refused under ${law}: ${why}`,
+                );
+              };
+              const versions = () =>
+                Effect.map(
+                  db.workload.rubricFamilyOf.once({ facts: {}, params: { family } }),
+                  (rows) =>
+                    Array.from(rows, ({ digest, version: number }) => ({
+                      digest: digest.toHex(),
+                      number,
+                    })).toSorted((left, right) => Number(left.number - right.number)),
+                );
+
+              assert.deepStrictEqual(yield* versions(), [], "a family with no version has none");
+              const founded = yield* publishedWith(`${name}-family-a`, [version(1n, first)]);
+              assert.isTrue(
+                Result.isSuccess(founded) && founded.success._tag === "accepted",
+                "version 1 is published",
+              );
+              refusedUnder(
+                yield* publishedWith(`${name}-family-b`, [version(3n, second)]),
+                "Rubric versions from 1 without a gap",
+                "version 3 with no version 2",
+              );
+              refusedUnder(
+                yield* publishedWith(`${name}-family-c`, [version(2n, first)]),
+                "One version a rubric's content",
+                "version 2 with version 1's content",
+              );
+              const next = yield* publishedWith(`${name}-family-d`, [version(2n, second)]);
+              assert.isTrue(
+                Result.isSuccess(next) && next.success._tag === "accepted",
+                "version 2, another text, is published",
+              );
+              assert.deepStrictEqual(
+                yield* versions(),
+                [
+                  { digest: rubricDigestOf(version(1n, first)).toHex(), number: 1n },
+                  { digest: rubricDigestOf(version(2n, second)).toHex(), number: 2n },
+                ],
+                "the family's versions, each with its content's digest, by which a publisher finds a content's version",
+              );
+              const modelOnly = yield* publishedWith(`${name}-family-e`, [
+                { ...version(3n, second), model: "openai/gpt-6-astra" },
+              ]);
+              assert.isTrue(
+                Result.isSuccess(modelOnly) && modelOnly.success._tag === "accepted",
+                "version 3, version 2's text graded by another model, is another content, published",
+              );
+              const [table] = yield* asOwner<{ table: string }>(
+                "SELECT format('%I.%I', n.nspname, c.relname) AS table FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND c.relname = $1",
+                ["rubric_version"],
+              );
+              const stored = yield* asOwner<{ body: string; version: string }>(
+                `SELECT body, version::text AS version FROM ${Option.getOrThrow(Option.fromUndefinedOr(table)).table} WHERE family = $1 ORDER BY version`,
+                [family],
+              );
+              assert.deepStrictEqual(
+                stored,
+                [
+                  { body: first, version: "1" },
+                  { body: second, version: "2" },
+                  { body: second, version: "3" },
+                ],
+                "each version's text stored exactly as published",
               );
             }),
           ),

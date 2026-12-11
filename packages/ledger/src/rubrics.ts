@@ -7,11 +7,22 @@
  * and the registry and the ledger read them from below. A version is never changed: a new pairing
  * (another model, another criterion) is a new version.
  *
- * - **RubricVersion** `(family, version) → model, combine, digest`: a version, its grader model as
- *   the content's publisher names it (any id: a model since retired names itself in published
- *   history; which models may be published is the content door's allowlist), how its levels combine
- *   (`CombineKind`, one arm a version), and `digest`, the SHA-256 of its canonical form
- *   ({@link rubricDigestOf}), which qti-pie computes, never a caller.
+ * - **RubricVersion** `(family, version) → body, combine, digest, form, model`: a version, its text,
+ *   the words its grader judges against (`body`, in its `form`, `RubricForm`:
+ *   `@qti-pie/processing`'s `RubricText`, so the version is the one source of them and an edit of
+ *   them is a new version), its grader model as the content's publisher names it (any id: a model
+ *   since retired names itself in published history; which models may be published is the content
+ *   door's allowlist), how its levels combine (`CombineKind`, one arm a version), and `digest`, the
+ *   SHA-256 of its content's canonical form ({@link rubricDigestOf}), its text among it and its key
+ *   not, which qti-pie computes, never a caller. Every version has a text, so its text is its own
+ *   columns.
+ * - A family's versions run from 1 without a gap, each version above 1 its predecessor's successor,
+ *   and no two of a family share a content (by `digest`, which is of the content alone, never of
+ *   the key): an edit of a rubric's text, or of its model or parts, is the family's next version,
+ *   and a content a family already holds is the version that holds it, so an item that wants it
+ *   names that version. The publisher reads a family's versions with their digests
+ *   (`#ledger/publication.ts` rubricFamilyOf) to find the version of a content, or number the
+ *   next.
  * - **RubricCriterion** `(family, version, criterion) → rank, top`: its criteria, in rank order from
  *   1, each with its top level.
  * - One arm a version, each with exactly its own parts, each contained in a version of its arm:
@@ -40,13 +51,14 @@
 import * as g from "@bjornpagen/grizzle";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
-import { rubricMisfit, rubricsOf } from "@qti-pie/processing";
+import { rubricBodySource, rubricForms, rubricMisfit, rubricsOf } from "@qti-pie/processing";
 import type {
   Cap,
   Combine,
   Criterion,
   Role,
   Rubric,
+  RubricForm as RubricFormName,
   Rubrics as RubricLookup,
 } from "@qti-pie/processing";
 import { Array as Arr, Effect, Schema } from "effect";
@@ -61,6 +73,12 @@ const { Package } = Qti.relations;
 export const CombineKind = g.closed.ordered("CombineKind", ["weighted", "all-of-any-of", "k-of-n"]);
 
 /**
+ * The form a version's text takes (`@qti-pie/processing`'s `RubricForm`). Appended, since codes
+ * are history.
+ */
+export const RubricForm = g.closed.ordered("RubricForm", rubricForms);
+
+/**
  * An all-of-any-of criterion's role. Appended, since codes are history.
  */
 export const CriterionRole = g.closed.ordered("CriterionRole", ["required", "optional"]);
@@ -69,6 +87,13 @@ export const CriterionRole = g.closed.ordered("CriterionRole", ["required", "opt
  * A grader model's id, as the rubric version names it: some text of at most 255 bytes.
  */
 const ModelId = g.str.and(g.str.bytes(255), g.str.regex("^.+$", "su"));
+
+/**
+ * A version's text's body, in the canonical form `@qti-pie/processing`'s `rubricMisfit` holds it
+ * to, by its one pattern (`rubricBodySource`): XML characters but the carriage return, not empty,
+ * starting and ending with no white space.
+ */
+const RubricBody = named("Canonical rubric text", g.str.regex(rubricBodySource, "su"));
 
 /**
  * The fields a version's part is keyed under.
@@ -81,8 +106,10 @@ export const RubricVersion = named(
     "RubricVersion",
     {
       ...versionFields,
+      body: RubricBody,
       combine: g.closedId(CombineKind),
       digest: g.sha256,
+      form: g.closedId(RubricForm),
       model: ModelId,
     },
     ["family", "version"],
@@ -171,6 +198,7 @@ export const Rubrics = g.schema.extend(
   "Rubrics",
   [
     CombineKind,
+    RubricForm,
     CriterionRole,
     RubricVersion,
     RubricCriterion,
@@ -186,6 +214,18 @@ export const Rubrics = g.schema.extend(
       "Rubric version from 1",
       g.check("Rubric_version_from_1", RubricVersion, (v) => v.ge(v.version, 1n)),
     ),
+    named(
+      "Rubric versions from 1 without a gap",
+      g.contained(
+        g.on(
+          g.select(RubricVersion, (v) => v.ge(v.version, 2n)),
+          "family",
+          g.pred("version"),
+        ),
+        g.on(RubricVersion, "family", "version"),
+      ),
+    ),
+    named("One version a rubric's content", g.key(g.on(RubricVersion, "family", "digest"))),
     named(
       "Criterion in its version",
       g.contained(
@@ -304,8 +344,9 @@ export class RubricMisfit extends Schema.TaggedError<RubricMisfit>()("RubricMisf
 }
 
 /**
- * A version's canonical form, the text its digest is of: its key, its model, its criteria in rank
- * order, its arm with its parts in rank order, and its caps by their key.
+ * A version's content's canonical form, the text its digest is of: its model, its criteria in rank
+ * order, its arm with its parts in rank order, its caps by their key, and its text's form and body;
+ * not its key, so two versions of one content digest alike, which a family holds at most one of.
  *
  * @param rubric - The version.
  * @returns The text.
@@ -325,11 +366,13 @@ const canonicalOf = (rubric: PublishedRubric): string => {
     .map(({ atMost, by, capped, whenByAtMost }) => [capped, by, atMost, whenByAtMost])
     .toSorted((left, right) => (left.join(" ") < right.join(" ") ? -1 : 1));
 
-  return JSON.stringify([rubric.family, String(rubric.version), rubric.model, criteria, arm, caps]);
+  return JSON.stringify([rubric.model, criteria, arm, caps, rubric.text.form, rubric.text.body]);
 };
 
 /**
- * The digest of a version: the SHA-256 of its canonical form's UTF-8 bytes.
+ * The digest of a version's content: the SHA-256 of its canonical form's UTF-8 bytes. A publisher
+ * compares it with its family's versions' (`#ledger/publication.ts` rubricFamilyOf) to find the
+ * version of a content it means to publish.
  *
  * @param rubric - The version.
  * @returns The digest.
@@ -411,8 +454,10 @@ export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
       })),
       RubricVersion: rubrics.map((rubric) => ({
         ...keyOf(rubric),
+        body: rubric.text.body,
         combine: rubric.combine.kind,
         digest: rubricDigestOf(rubric),
+        form: rubric.text.form,
         model: rubric.model,
       })),
       RubricWeight: rubrics.flatMap((rubric) =>
@@ -442,12 +487,12 @@ export const rubricRowsOf = (document: {
     .query(Rubrics)
     .rule((r) => {
       const { family, version } = g.v(RubricUse, "used");
-      const { combine, model } = g.v(RubricVersion, "version");
+      const { body, combine, form, model } = g.v(RubricVersion, "version");
 
       return r
         .match(RubricUse, { family, package: document.package, version })
-        .match(RubricVersion, { combine, family, model, version })
-        .find({ combine, family, model, version });
+        .match(RubricVersion, { body, combine, family, form, model, version })
+        .find({ body, combine, family, form, model, version });
     })
     .attach(
       "criteria",
@@ -545,6 +590,7 @@ export const rubricRowsOf = (document: {
  */
 export type RubricRows = readonly {
   readonly allAny: readonly { readonly points: bigint }[];
+  readonly body: string;
   readonly caps: readonly {
     readonly atMost: bigint;
     readonly by: string;
@@ -558,6 +604,7 @@ export type RubricRows = readonly {
     readonly top: bigint;
   }[];
   readonly family: string;
+  readonly form: RubricFormName;
   readonly kOfN: readonly { readonly k: bigint }[];
   readonly model: string;
   readonly roles: readonly { readonly criterion: string; readonly role: Role }[];
@@ -624,6 +671,7 @@ export const rubricsFromRows = (rows: RubricRows): RubricLookup =>
               combine,
               criteria: [first, ...rest],
               family: row.family,
+              text: { body: row.body, form: row.form },
               version: row.version,
             } satisfies Rubric,
           ];

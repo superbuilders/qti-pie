@@ -44,6 +44,7 @@ const rubrics = rubricsOf([
     combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
     criteria: [{ criterion: "ideas", top: 2 }],
     family: "essay",
+    text: { body: "Judge the ideas and the conventions.", form: "criteria" },
     version: 1n,
   },
 ]);

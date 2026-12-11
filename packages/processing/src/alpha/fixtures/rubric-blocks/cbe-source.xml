@@ -1,0 +1,32 @@
+<qti-rubric-block use="ext:criteria" view="scorer"><qti-content-body>Grade this persuasive essay on a 16-point scale (4 criteria × 4 points each). The prompt asks students to argue whether adaptability or inner strength is more important for surviving hardship, drawing on texts including A Chance in the World, Is Survival Selfish, Harrison Bergeron, and poems by Baca and Dunbar.
+
+ORGANIZATION (1–4 pts)
+
+4 (Mastery): Clear, arguable thesis explicitly takes a position on adaptability vs. inner strength. Essay follows a logical persuasive structure (introduction, body, conclusion). Each paragraph has a clear focus. Transitions guide the reader smoothly between ideas.
+3 (Advanced): Thesis is present and takes a position but may lack precision. Organization is mostly coherent with minor lapses. Transitions are used but occasionally awkward or missing.
+2 (Adequate): Thesis is vague or implied rather than explicitly stated. Structure is present but difficult to follow in places. Few transitions used.
+1 (Minimal): No clear thesis or position. Essay lacks discernible structure. No transitions.
+
+DEVELOPMENT &amp; EVIDENCE (1–4 pts)
+
+4 (Mastery): Specific, compelling evidence from at least two of the listed texts or credible real-world examples. Each piece of evidence is clearly connected to the thesis through analysis. Reasoning is sophisticated and persuasive.
+3 (Advanced): Evidence from at least two sources is present and relevant. Analysis connects evidence to the argument but may be incomplete in places.
+2 (Adequate): Evidence is present but may come from only one source, be vague, or rely on plot summary rather than analysis. Connection to thesis is weak.
+1 (Minimal): Little to no textual evidence. Argument is unsupported or based entirely on unsupported assertion.
+
+COUNTERARGUMENT (1–4 pts)
+
+4 (Mastery): The opposing position (adaptability if student argues inner strength, or inner strength if student argues adaptability) is clearly identified, fairly represented, and effectively refuted with reasoning or evidence.
+3 (Advanced): Counterargument is acknowledged and partially addressed, but the refutation is underdeveloped or not fully convincing.
+2 (Adequate): Opposing view is mentioned but not addressed or refuted. May be dismissed without explanation.
+1 (Minimal): No acknowledgment of an opposing view.
+
+USE OF LANGUAGE &amp; CONVENTIONS (1–4 pts)
+
+4 (Mastery): Strong, purposeful word choice appropriate to persuasive writing. Varied sentence structure. Minimal errors in grammar, spelling, and punctuation that do not interfere with meaning.
+3 (Advanced): Clear word choice with some variety. A few errors present but meaning is not obscured.
+2 (Adequate): Basic or repetitive word choice. Errors are noticeable and occasionally disrupt clarity.
+1 (Minimal): Vague or incorrect word choice. Frequent errors that significantly interfere with meaning.
+
+
+Output format: Return a score (1–4) for each criterion, a total score out of 16, and 3–4 sentences of specific, actionable feedback referencing the student's actual argument and evidence.</qti-content-body></qti-rubric-block>

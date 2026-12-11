@@ -1,10 +1,16 @@
 /**
  * A rubric version (the rubric design of 2026-12-09, C6's): the criteria a grader judges an essay
- * by, each with its top level, how their levels combine into a score, and the caps between them,
- * published as relations beside the package that applies it and resolved when an item is compiled
- * (`rubric-score`'s `family` and `version` operands name it). Its model is the grader's, which
- * the host reads beside it; nothing here reads it.
+ * by, each with its top level, how their levels combine into a score, the caps between them, and
+ * its text, the words the grader judges against, published as relations beside the package that
+ * applies it and resolved when an item is compiled (`rubric-score`'s `family` and `version`
+ * operands name it). Its model is the grader's, which the host reads beside it; nothing here reads
+ * it.
  *
+ * - Its text is one authored body in one of two forms ({@link RubricText}), the version the single
+ *   source of what the grader judges against, so a grade is reproducible from `(family, version)`
+ *   and an edit of the words is the next version (Bjorn's rule, 2026-12-10). The body is held to a
+ *   canonical form ({@link rubricBodySource}), and an item's `qti-rubric-block`s, display only,
+ *   show exactly it ({@link rubricBlockMismatch}).
  * - A criterion's level runs from 0 to its top.
  * - A cap `(capped, by, atMost, whenByAtMost)`: the capped criterion's level is at most `atMost`
  *   whenever the `by` criterion's level is at most `whenByAtMost`. Caps apply in an order where a
@@ -24,6 +30,7 @@
  * @module
  */
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { regex } from "arkregex";
 
 /**
  * One criterion of a rubric version: its identifier and its top level.
@@ -62,13 +69,38 @@ export type Combine =
   | { readonly kind: "weighted"; readonly weights: ReadonlyMap<string, number> };
 
 /**
- * A rubric version, by its key: its criteria in rank order, how they combine, and its caps.
+ * The forms a version's text takes, each the `use` its item's rubric block carries after `ext:`:
+ * `criteria`, the rubric's criteria and instructions, which the grader's own prompt holds where it
+ * names the rubric; `grading-prompt`, the whole prompt, which names the passage, the question and
+ * the response it is filled with. Appended, since a form is published history.
+ */
+export const rubricForms = ["criteria", "grading-prompt"] as const;
+
+/**
+ * A form a version's text takes.
+ */
+export type RubricForm = (typeof rubricForms)[number];
+
+/**
+ * A version's text: its form and its body, exactly the words the grader reads. The reply's
+ * contract is not in it: the shell tells the grader each criterion's identifier and range from the
+ * version's criteria, which the body need not name.
+ */
+export interface RubricText {
+  readonly body: string;
+  readonly form: RubricForm;
+}
+
+/**
+ * A rubric version, by its key: its criteria in rank order, how they combine, its caps and its
+ * text.
  */
 export interface Rubric {
   readonly caps: readonly Cap[];
   readonly combine: Combine;
   readonly criteria: readonly [Criterion, ...Criterion[]];
   readonly family: string;
+  readonly text: RubricText;
   readonly version: bigint;
 }
 
@@ -105,6 +137,38 @@ export const rubricsOf = (versions: readonly Rubric[]): Rubrics =>
  * The field names a rubric-score record holds beside its criteria, which no criterion may take.
  */
 export const reservedFields: ReadonlySet<string> = new Set(["feedback", "score", "zero-check"]);
+
+/**
+ * A canonical body's language, which the ledger's column holds too (`@qti-pie/ledger` rubrics.ts
+ * `RubricBody`), one source: XML 1.0 `Char`s but the carriage return, so it is valid UTF-8 with no
+ * NUL and has a well-formed block that shows it, starting and ending with no XML white space
+ * (#x20, #x9, #xA), so its block's layout is no part of it.
+ *
+ * @see {@link https://www.w3.org/TR/xml/#NT-Char | XML 1.0, Char}
+ */
+export const rubricBodySource =
+  "^[\\u{21}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}](?:[\\t\\n\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*[\\u{21}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}])?$";
+
+/**
+ * A canonical body ({@link rubricBodySource}).
+ */
+const canonicalBody = regex(rubricBodySource, "su");
+
+/**
+ * The placeholder a grading prompt names the response by, which the shell fills: a prompt that
+ * names none would grade an essay its grader never reads.
+ */
+export const responsePlaceholder = "{{response}}";
+
+/**
+ * The XML white space a block's text starts or ends with, its writer's layout.
+ */
+const outerXmlSpace = regex("^[\\t\\n ]+|[\\t\\n ]+$", "gu");
+
+/**
+ * What separates two blocks' texts in the body they show together: one blank line.
+ */
+export const blockSeparator = "\n\n";
 
 /**
  * Whether a number is a whole number of at least a bound.
@@ -160,7 +224,9 @@ const capOrder = (caps: readonly Cap[]): readonly string[] | undefined => {
 };
 
 /**
- * Why a rubric version's parts do not fit one another, or `undefined` where they do: its criteria
+ * Why a rubric version's parts do not fit one another, or `undefined` where they do: its text's
+ * body canonical ({@link rubricBodySource}), a grading prompt's naming the response
+ * ({@link responsePlaceholder}); its criteria
  * distinct NCNames none of `score`, `feedback` and `zero-check`, each top 1 or more; its arm's
  * parts one per criterion and none other (a weight of 0 or more each; a role each, at least one
  * optional, every top 1, points 1 or more; every top 1 and `k` from 1 to the number of criteria);
@@ -171,6 +237,14 @@ const capOrder = (caps: readonly Cap[]): readonly string[] | undefined => {
  * @returns Why it does not fit, or `undefined`.
  */
 export const rubricMisfit = (rubric: Rubric): string | undefined => {
+  if (!canonicalBody.test(rubric.text.body)) {
+    return "give the rubric's text a body of XML characters, not empty, its lines ended by a line feed alone, starting and ending with no white space";
+  }
+
+  if (rubric.text.form === "grading-prompt" && !rubric.text.body.includes(responsePlaceholder)) {
+    return `name the response in the rubric's grading prompt by ${responsePlaceholder}`;
+  }
+
   const tops = new Map(rubric.criteria.map(({ criterion, top }) => [criterion, top] as const));
   if (tops.size !== rubric.criteria.length) {
     return "name each criterion once";
@@ -326,3 +400,72 @@ export const scoreOf = (rubric: Rubric, levels: ReadonlyMap<string, number>): nu
  */
 export const maximumOf = (rubric: Rubric): number =>
   scoreOf(rubric, new Map(rubric.criteria.map(({ criterion, top }) => [criterion, top] as const)));
+
+/**
+ * The length of the excerpts a mismatch shows of each side.
+ */
+const excerptLength = 40;
+
+/**
+ * An item's rubric block as an XML reader gives it.
+ */
+export interface RubricBlock {
+  /**
+   * The character data of its `qti-content-body`, in document order: its tags read out, its
+   * entity and character references decoded, so a carriage return in it is a `&#13;` its source
+   * wrote (XML 1.0 §2.11 reads every line end in the source as a line feed).
+   */
+  readonly text: string;
+  /**
+   * Its `use` attribute.
+   */
+  readonly use: string;
+  /**
+   * Its `view` attribute's tokens.
+   */
+  readonly view: readonly string[];
+}
+
+/**
+ * Why an item's rubric blocks are not its version's text, or `undefined` where they are: each
+ * block's `use` is `ext:` and the version's form, its `view` names the scorer and not the
+ * candidate (the text is the grader's, never the child's), and their texts, in document order,
+ * each without the white space at its ends (its writer's layout), joined by
+ * {@link blockSeparator}, are the version's body exactly, every other character significant. The
+ * blocks are display only and the version the grader's one source, so a converter refuses to write
+ * blocks this finds unequal, and the compile refuses an item that holds them.
+ *
+ * @param blocks - The item's blocks of a rubric form's use, in document order.
+ * @param rubric - The version its item's `rubric-score` names, which fits ({@link rubricMisfit}).
+ * @returns Why the blocks are not the version's text, or `undefined`.
+ */
+export const rubricBlockMismatch = (
+  blocks: readonly [RubricBlock, ...RubricBlock[]],
+  rubric: Rubric,
+): string | undefined => {
+  const named = `${rubric.family} ${String(rubric.version)}`;
+  const use = `ext:${rubric.text.form}`;
+  const misused = blocks.find((block) => block.use !== use);
+  if (misused !== undefined) {
+    return `give each rubric block of the version ${named} the use ${use}, its text's form, not ${misused.use}`;
+  }
+
+  if (blocks.some(({ view }) => !view.includes("scorer") || view.includes("candidate"))) {
+    return `show the version ${named}'s text to the scorer alone: give each of its rubric blocks a view that names scorer and not candidate`;
+  }
+
+  const shown = blocks.map(({ text }) => text.replace(outerXmlSpace, "")).join(blockSeparator);
+  const { body } = rubric.text;
+  if (shown === body) {
+    return undefined;
+  }
+
+  let at = 0;
+  while (at < shown.length && at < body.length && shown[at] === body[at]) {
+    at += 1;
+  }
+
+  const excerpt = (text: string): string => JSON.stringify(text.slice(at, at + excerptLength));
+
+  return `write the rubric blocks' text as the version ${named}'s body, or publish their text as a new version: after ${String(at)} characters alike, the blocks have ${excerpt(shown)} where the version has ${excerpt(body)}`;
+};

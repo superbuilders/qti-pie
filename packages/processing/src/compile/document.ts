@@ -42,8 +42,15 @@ import type {
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import type { Demand, OperatorSite } from "#processing/run.ts";
 import { customOperatorOf } from "#processing/registry.ts";
-import { maximumOf, noRubrics, rubricKey, rubricMisfit } from "#processing/rubric.ts";
-import type { Rubric, Rubrics } from "#processing/rubric.ts";
+import {
+  maximumOf,
+  noRubrics,
+  rubricBlockMismatch,
+  rubricForms,
+  rubricKey,
+  rubricMisfit,
+} from "#processing/rubric.ts";
+import type { Rubric, RubricBlock, Rubrics } from "#processing/rubric.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
 import { optionalName } from "#processing/operators/attributes.ts";
 import { documentMatchers } from "#processing/operators/strings.ts";
@@ -551,12 +558,18 @@ interface GradedCall {
  * - SCORE's `normal-maximum` the sum of the maximums its rubric versions derive
  *   (`#processing/rubric.ts` maximumOf), which the item declares (§5.108): the rubric's top is full
  *   credit, and no judgment lies outside the credit's range.
+ * - Its `qti-rubric-block`s of a rubric text's use (`ext:criteria`, `ext:grading-prompt`), display
+ *   only, show its rubric version's text exactly ({@link rubricBlocksOf}), so what a scorer reads
+ *   is what the grader judges by: an item that holds any names one version, and the blocks, in
+ *   document order, are its text (`#processing/rubric.ts` rubricBlockMismatch). An item that holds
+ *   none shows no text to drift.
  *
  * A published template writes no rules, so it holds no grader to be judged here. An Extended Text
  * interaction no grader is asked of (an outside grader's, answered from the item whole; a keyed
  * one, scored as a text entry is) is outside the law. A call whose version the compile does not
  * hold, or whose version does not fit, is refused where the call compiles, so the law leaves it.
  *
+ * @param root - The item.
  * @param processing - The item's `qti-response-processing`.
  * @param written - Its rules, as written or as its template writes them.
  * @param declarations - The item's declarations.
@@ -564,6 +577,7 @@ interface GradedCall {
  * @returns The refusal, or `undefined` where the item keeps the law.
  */
 const rubricScoringOf = (
+  root: XmlElement,
   processing: XmlElement | undefined,
   written: readonly XmlElement[],
   declarations: ReadonlyMap<string, Declaration>,
@@ -684,12 +698,86 @@ const rubricScoringOf = (
     0,
   );
 
-  return normalMaximum === derived
-    ? undefined
-    : refusal(
-        processing.start,
-        `declare SCORE's normal-maximum as the ${String(derived)} its rubric versions derive; it is ${normalMaximum === undefined ? "undeclared" : String(normalMaximum)} (QTI 3.0.1 §5.108)`,
-      );
+  if (normalMaximum !== derived) {
+    return refusal(
+      processing.start,
+      `declare SCORE's normal-maximum as the ${String(derived)} its rubric versions derive; it is ${normalMaximum === undefined ? "undeclared" : String(normalMaximum)} (QTI 3.0.1 §5.108)`,
+    );
+  }
+
+  const [first, ...rest] = rubricBlocksOf(root);
+  if (first === undefined) {
+    return undefined;
+  }
+
+  const versions = new Map(
+    calls.flatMap(({ rubric }) =>
+      rubric === undefined ? [] : [[rubricKey(rubric.family, rubric.version), rubric] as const],
+    ),
+  );
+  const [version, ...others] = versions.values();
+  if (version === undefined || others.length > 0) {
+    return refusal(
+      first.start,
+      `show one rubric version's text in the item's rubric blocks: its rubric-score calls name ${[...versions.keys()].join(" and ")}`,
+    );
+  }
+
+  const mismatch = rubricBlockMismatch([first.block, ...rest.map(({ block }) => block)], version);
+
+  return mismatch === undefined ? undefined : refusal(first.start, mismatch);
+};
+
+/**
+ * The `use`s a rubric block that shows a rubric version's text carries, one a form.
+ */
+const rubricTextUses: ReadonlySet<string> = new Set(rubricForms.map((form) => `ext:${form}`));
+
+/**
+ * An element's character data, its descendants' in document order.
+ *
+ * @param element - The element.
+ * @returns Its text.
+ */
+const textWithin = (element: XmlElement): string =>
+  element.children
+    .map((child) =>
+      child.kind === "text" ? child.value : child.kind === "element" ? textWithin(child) : "",
+    )
+    .join("");
+
+/**
+ * An item's rubric blocks of a rubric text's use, in document order, each as
+ * `#processing/rubric.ts` rubricBlockMismatch reads it, with its place.
+ *
+ * @param root - The item.
+ * @returns The blocks.
+ */
+const rubricBlocksOf = (
+  root: XmlElement,
+): readonly { readonly block: RubricBlock; readonly start: number }[] => {
+  const found: { readonly block: RubricBlock; readonly start: number }[] = [];
+  const pending = [root];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const use = collapsed(attributeOf(next, "use") ?? "");
+    if (next.local === "qti-rubric-block" && rubricTextUses.has(use)) {
+      const body = qtiChildren(next).find((child) => child.local === "qti-content-body");
+      found.push({
+        block: {
+          text: body === undefined ? "" : textWithin(body),
+          use,
+          view: collapsed(attributeOf(next, "view") ?? "").split(" "),
+        },
+        start: next.start,
+      });
+    }
+
+    for (const child of qtiChildren(next).toReversed()) {
+      pending.push(child);
+    }
+  }
+
+  return found;
 };
 
 /**
@@ -755,7 +843,7 @@ const scoringOf = (
   const declared = declaredMaximumOf(declarations, written);
   if (interactions.some((interaction) => interaction.kind === "extended-text")) {
     return (
-      rubricScoringOf(processing, written, declarations, graded) ??
+      rubricScoringOf(root, processing, written, declarations, graded) ??
       checked(declaredOrNone(declared))
     );
   }
