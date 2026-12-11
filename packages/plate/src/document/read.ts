@@ -13,6 +13,7 @@ import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.t
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Attribute, Child, Element } from "@qti-pie/crust/tree.ts";
 import { Data, Effect } from "effect";
+import { foldedDetails } from "#plate/document/details.ts";
 import { isPackagePath } from "#plate/model/url.ts";
 import type {
   SourceAttribute,
@@ -99,7 +100,10 @@ export class LocationNotInPackage extends Data.TaggedError("LocationNotInPackage
  * The shared reader decodes and parses the bytes; its tree then becomes a {@link SourceDocument}
  * whose elements keep their namespace, local name and attributes in order, namespace declarations
  * included. An undeclared entity the reader keeps stays a `SourceEntity`, which leaves the document
- * unchecked.
+ * unchecked. Each lawful pair of plate's disclosure vocabulary, a `div` of class `plate-details`
+ * led by a `div` of class `plate-summary`, is read as the `details` and `summary` it stands for
+ * (`foldedDetails` in `#plate/document/details.ts`), so every reader of the source meets HTML's
+ * own.
  *
  * @param location The document's location as the host named it, which the source carries once it
  *   is read as a `PackagePath`.
@@ -120,5 +124,5 @@ export const readSource = Effect.fn("plate.readSource")(function* readSource(
   const location = written;
   const document = yield* readXml(bytes);
 
-  return { location, root: toElement(document.root) };
+  return { location, root: foldedDetails(toElement(document.root)) };
 });

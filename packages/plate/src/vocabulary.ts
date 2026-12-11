@@ -346,6 +346,15 @@ export const rendererClasses = {
    */
   "plate-coordinate-plane": "a coordinate plane whose points the child places",
   /**
+   * On a `div` whose first child, XML whitespace aside, is a `div` of class `plate-summary`: a
+   * disclosure, HTML's `details`, for content where QTI 3.0.1's XSD admits no `details` (a feedback
+   * block's). The reader reads the pair as the `details` and `summary` it stands for, both classes
+   * dropped, so the page shows it closed, its summary the control that opens it, and said text and
+   * read-aloud treat it as a native one; a pair that breaks a rule, or either class anywhere else,
+   * leaves its document unchecked (`#plate/document/details.ts`).
+   */
+  "plate-details": "a disclosure, closed until its summary is pressed",
+  /**
    * On a `qti-graphic-gap-match-interaction` whose hotspots are a line plot's columns, one over
    * each tick: the choices a column holds stand stacked up from its bottom, each in a step of its
    * height over its `match-max`, as AlphaTest's line plot stacked its Xs up from the axis, and a
@@ -458,6 +467,11 @@ export const rendererClasses = {
    * The same, for the third quartile.
    */
   "plate-stat-q3": "a box plot's third quartile",
+  /**
+   * On a `div`, the first child of a `div` of class `plate-details`: that disclosure's summary,
+   * HTML's `summary`, its own words the control that opens it (`#plate/document/details.ts`).
+   */
+  "plate-summary": "a disclosure's summary, the control that opens it",
   ...colourClassMeanings,
 } as const;
 

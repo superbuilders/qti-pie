@@ -641,7 +641,11 @@ const declaredChild = (
 
 /**
  * Take an element under a parent the walk governs: as a child its content model names, else as
- * its element wildcard admits it.
+ * its element wildcard admits it, else, for a QTI `details`, by the global `details` declaration.
+ * In a document the database admitted, a `details` stands where neither admits one only as the
+ * reader's rewrite of plate's disclosure pair (`foldedDetails` in `#plate/document/details.ts`),
+ * from a `div` the parent admits, so it is governed as HTML's own `details`, and its summary and
+ * content beneath it by that declaration's model.
  *
  * @param element The element.
  * @param parent Its parent.
@@ -671,7 +675,13 @@ const underGoverned = (
       wildcardAdmits(wildcard, element.namespace),
     ),
     {
-      onNone: () => none,
+      onNone: () =>
+        element.namespace === qtiNamespace && element.local === "details"
+          ? Option.match(
+              Option.filter(elementTableOf(tables, element), (declared) => declared.global),
+              { onNone: () => none, onSome: globally },
+            )
+          : none,
       onSome: (wildcard): Admission => {
         switch (wildcard.process) {
           case "lax": {

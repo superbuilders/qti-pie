@@ -63,17 +63,20 @@ import {
 } from "#plate/validate/governing.ts";
 import type { ContentTable, Tables } from "#plate/validate/governing.ts";
 import { isAuthorData } from "#plate/vocabulary.ts";
+import { isStrayDetails } from "#plate/document/details.ts";
 import type { RootMark } from "#plate/vocabulary.ts";
 
 /**
  * Why a valid document is left unchecked: it holds SSML (reading `ssml-document-is-fragment`),
  * whose validity plate cannot judge, an XInclude `include`, whose inclusion plate neither performs
- * nor judges, an entity reference the reader kept unexpanded, or a root that is not an item, a
- * section, a stimulus or a test. `path` is the element or attribute at issue.
+ * nor judges, an entity reference the reader kept unexpanded, a class of plate's disclosure pair
+ * where no lawful pair stands (`plate-details`: `isStrayDetails` in `#plate/document/details.ts`),
+ * or a root that is not an item, a section, a stimulus or a test. `path` is the element or
+ * attribute at issue.
  */
 export interface UncheckedReason {
   readonly path: string;
-  readonly reason: "entity" | "root" | "ssml" | "xinclude";
+  readonly reason: "entity" | "plate-details" | "root" | "ssml" | "xinclude";
 }
 
 /**
@@ -822,7 +825,10 @@ const complete = (built: Item, secured: Secured, visits: readonly Visit[]): Item
  * island of a namespace outside QTI's, an element whose parent is outside its namespace, as
  * `checkIsland` in `#plate/content/modules.ts` judges it (an SSML island leaves the document
  * unchecked), each XInclude element whose parent is outside its namespace, each attribute whose
- * value holds an unexpanded entity reference, and each element with one among its children.
+ * value holds an unexpanded entity reference, each element with one among its children, and each
+ * element that carries a class of plate's disclosure pair where the reader found no lawful pair
+ * (`isStrayDetails` in `#plate/document/details.ts`), which plate refuses to render rather than
+ * show the fold open or guess its summary.
  *
  * An XInclude `include` is a reason in every root, a section's as an item's: an included fragment
  * is judged in place, as its merged document holds it (reading `fragment-placement`), and plate
@@ -866,6 +872,10 @@ const uncheckedReasons = (visits: readonly Visit[]): readonly UncheckedReason[] 
 
     if (element.children.some((child) => child.kind === "entity")) {
       reasons.push({ path, reason: "entity" });
+    }
+
+    if (isStrayDetails(element)) {
+      reasons.push({ path, reason: "plate-details" });
     }
   }
 
@@ -1095,8 +1105,8 @@ const judge = (source: SourceDocument, kind: JudgedKind, tables: Tables): Verdic
  *
  * 1. Its root: a QTI root other than an item, a section, a stimulus or a test is {@link Unchecked},
  *    its one reason `root` at the root's path. plate never renders such a document.
- * 2. What plate cannot render (SSML, an XInclude `include`, an unexpanded entity reference) leaves the
- *    document {@link Unchecked}.
+ * 2. What plate cannot render (SSML, an XInclude `include`, an unexpanded entity reference, a
+ *    malformed pair of plate's disclosure vocabulary) leaves the document {@link Unchecked}.
  * 3. An item, a stimulus and a test are secured through the tables and built, a test's candidate
  *    rubric blocks alone; a section is marked alone.
  *
