@@ -33,7 +33,7 @@ import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Effect, FileSystem, Result, Schema } from "effect";
+import { Array as Arr, Effect, FileSystem, Result, Schema, Struct } from "effect";
 import { catSectionOf, registerSection } from "#ledger/cat/registrations.ts";
 import type { CatSectionKey } from "#ledger/cat/registrations.ts";
 import { unstated } from "#ledger/cat/seam.ts";
@@ -583,6 +583,17 @@ const reportedItem = (identifier: string, place: number) => ({
  */
 const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
 
+/**
+ * Decoded host rows as a write that states its one learner as its parameter takes them, each
+ * without its `child` (grizzle F-BORROW).
+ *
+ * @param decoded - The decoder's result.
+ * @returns Its rows without `child`.
+ */
+const withoutChild = <Row extends { readonly child: unknown }, E>(
+  decoded: Result.Result<readonly Row[], E>,
+) => Arr.map(Result.getOrThrow(decoded), (row) => Struct.omit(row, ["child"]));
+
 describe("an adaptive section of another package's items", () => {
   layer(suiteLayerOf("cat_items"), { excludeTestServices: true })(
     "each fact of a member's item session names its item's package",
@@ -706,12 +717,12 @@ describe("an adaptive section of another package's items", () => {
               db.workload.stageFacts.once({
                 facts: {
                   insert: {
-                    ItemStage: Result.getOrThrow(
+                    ItemStage: withoutChild(
                       decoder.decode("ItemStage", [
                         { ...stage, package: itemPackage, path: "m.xml", seed: DECISION },
                       ]),
                     ),
-                    StageControl: Result.getOrThrow(
+                    StageControl: withoutChild(
                       decoder.decode("StageControl", [
                         {
                           ...stage,
@@ -725,7 +736,7 @@ describe("an adaptive section of another package's items", () => {
                     ),
                   },
                 },
-                params: {},
+                params: { child: stage.child },
               }),
             );
             assert.deepStrictEqual(

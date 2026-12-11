@@ -34,7 +34,17 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Duration, Effect, FileSystem, Option, Predicate, Ref, Result } from "effect";
+import {
+  Array as Arr,
+  Duration,
+  Effect,
+  FileSystem,
+  Option,
+  Predicate,
+  Ref,
+  Result,
+  Struct,
+} from "effect";
 import { answerStageItem } from "#ledger/grading/answer.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { foundFirst } from "#ledger/grading/shell.ts";
@@ -89,6 +99,17 @@ const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
  * The suite's host-row decoder, which a decision's rows pass through as the write takes them.
  */
 const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
+
+/**
+ * Decoded host rows as a write that states its one learner as its parameter takes them, each
+ * without its `child` (grizzle F-BORROW).
+ *
+ * @param decoded - The decoder's result.
+ * @returns Its rows without `child`.
+ */
+const withoutChild = <Row extends { readonly child: unknown }, E>(
+  decoded: Result.Result<readonly Row[], E>,
+) => Arr.map(Result.getOrThrow(decoded), (row) => Struct.omit(row, ["child"]));
 
 /**
  * What a case answers: the correct choice, the other, or a skip.
@@ -187,12 +208,12 @@ const stagedOf = (child: string, maxAttempts: bigint) =>
     const decided = yield* db.workload.stageFacts.once({
       facts: {
         insert: {
-          ItemStage: Result.getOrThrow(
+          ItemStage: withoutChild(
             decoder.decode("ItemStage", [
               { ...stageKey, package: name, path: ITEM, seed: DECISION },
             ]),
           ),
-          StageControl: Result.getOrThrow(
+          StageControl: withoutChild(
             decoder.decode("StageControl", [
               {
                 ...stageKey,
@@ -206,7 +227,7 @@ const stagedOf = (child: string, maxAttempts: bigint) =>
           ),
         },
       },
-      params: {},
+      params: { child: stageKey.child },
     });
     assert.strictEqual(decided._tag, "accepted", `${child}: the stage decided`);
 

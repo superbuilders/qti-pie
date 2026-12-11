@@ -30,7 +30,7 @@ import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PostedResponses } from "@qti-pie/plate/codec";
-import { Array as Arr, Duration, Effect, FileSystem, Ref, Result, Schema } from "effect";
+import { Array as Arr, Duration, Effect, FileSystem, Ref, Result, Schema, Struct } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { gradedCalls } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
@@ -101,6 +101,17 @@ const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
 const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
 
 /**
+ * Decoded host rows as a write that states its one learner as its parameter takes them, each
+ * without its `child` (grizzle F-BORROW).
+ *
+ * @param decoded - The decoder's result.
+ * @returns Its rows without `child`.
+ */
+const withoutChild = <Row extends { readonly child: unknown }, E>(
+  decoded: Result.Result<readonly Row[], E>,
+) => Arr.map(Result.getOrThrow(decoded), (row) => Struct.omit(row, ["child"]));
+
+/**
  * The situation a case reaches.
  *
  * @param spelling - The case.
@@ -155,12 +166,12 @@ const stagedOf = (child: string) =>
     const decided = yield* db.workload.stageFacts.once({
       facts: {
         insert: {
-          ItemStage: Result.getOrThrow(
+          ItemStage: withoutChild(
             decoder.decode("ItemStage", [
               { ...stageKey, package: name, path: ITEM, seed: DECISION },
             ]),
           ),
-          StageControl: Result.getOrThrow(
+          StageControl: withoutChild(
             decoder.decode("StageControl", [
               {
                 ...stageKey,
@@ -174,7 +185,7 @@ const stagedOf = (child: string) =>
           ),
         },
       },
-      params: {},
+      params: { child: stageKey.child },
     });
     assert.strictEqual(decided._tag, "accepted", `${child}: the stage decided`);
 

@@ -33,7 +33,7 @@ import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { sameScalar, sameSingle, single, textOf } from "@qti-pie/processing/value.ts";
 import type { QtiFile, SingleOf, Text, Value, ValueType } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result } from "effect";
+import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result, Struct } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { gradedCalls, saveAnchorOf } from "#ledger/test/graded-calls.ts";
@@ -246,6 +246,17 @@ const published = Effect.scoped(
 );
 
 /**
+ * A learner's rows as a write that states its learner once takes them: decoded by grizzle's
+ * decoder, each row's `child` left out, the call's `child` parameter computing it.
+ *
+ * @param decoded - The decoded rows.
+ * @returns The rows without their learner.
+ */
+const withoutChild = <Row extends { readonly child: unknown }, E>(
+  decoded: Result.Result<readonly Row[], E>,
+) => Arr.map(Result.getOrThrow(decoded), (row) => Struct.omit(row, ["child"]));
+
+/**
  * Give a case's responses: answered on a fresh stage of the item, or saved on a fresh sitting of
  * the test and submitted by its part's end.
  *
@@ -264,12 +275,12 @@ const given = (way: Way, child: string, responses: ReadonlyMap<string, Value>) =
       const decided = yield* db.workload.stageFacts.once({
         facts: {
           insert: {
-            ItemStage: Result.getOrThrow(
+            ItemStage: withoutChild(
               decoder.decode("ItemStage", [
                 { ...sitting, package: name, path: ITEM, seed: DECISION },
               ]),
             ),
-            StageControl: Result.getOrThrow(
+            StageControl: withoutChild(
               decoder.decode("StageControl", [
                 {
                   ...sitting,
@@ -283,7 +294,7 @@ const given = (way: Way, child: string, responses: ReadonlyMap<string, Value>) =
             ),
           },
         },
-        params: {},
+        params: { child: sitting.child },
       });
       assert.strictEqual(decided._tag, "accepted", `${child}: the stage decided`);
 

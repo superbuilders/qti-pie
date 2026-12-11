@@ -37,6 +37,16 @@ the option the code took, for the operator to confirm, and **Decided** an owner'
   exclusive (`groupPlaces`), so no claim is made after an end commits, and a race surfaces as `Stale` or a named refusal
   ("Nothing after a registration's end"). A section's writes still take turns at its clock's head, and the answers of
   its sessions still run in parallel.
+- **A bulk unit (F-BORROW).** grizzle's F-BORROW refuses a borrow it cannot count of a unit that is not declared bulk,
+  and the four engine-calling writes read the end of each registration their step calls at keys their rows name, a
+  number the test sets: a session that ends enters the next adaptive section, and one whose entry fails moves past it
+  to the one after, all in one write (`packages/ledger/src/cat-step.ts` `enter`, `movePast`). So the registration,
+  `(testPackage, path, section, n)`, is a declared bulk unit, `CatRegistration` (`g.unit`'s `"bulk"`, the coordinator's
+  ruling of 2026-12-11, after a Neon decision round, archived in ~/.cache/qti-pie/research/T-LEDGER/fborrow-cat). It
+  keeps a borrow at each key, shared for a session's write and exclusive for `catRecord`, and escalates to the whole
+  unit only past grizzle's budget. A section-keyed unit was weighed and not taken: `CatSectionMoment`'s clock head
+  already serializes a section's writes, so it would buy nothing. `verifySection`'s reads now borrow their live
+  registration exclusively, a brief wait for that registration's sessions alone.
 
 ## When the CAT readings join the register
 

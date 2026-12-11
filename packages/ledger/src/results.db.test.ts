@@ -124,6 +124,7 @@ import {
   Ref,
   Result,
   Schema,
+  Struct,
 } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import {
@@ -1267,12 +1268,15 @@ const stringResponse = (text: string): ReadonlyMap<string, Value> =>
 const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
 
 /**
- * A relation's host rows as the write takes them, as grizzle's decoder admits them.
+ * Decoded host rows as a write that states its one learner as its parameter takes them, each
+ * without its `child`, which the call states once (grizzle F-BORROW).
+ *
+ * @param decoded - The decoder's result.
+ * @returns Its rows without `child`.
  */
-const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
-  relation: K,
-  rows: readonly unknown[],
-) => Result.getOrThrow(decoder.decode(relation, rows));
+const withoutChild = <Row extends { readonly child: unknown }, E>(
+  decoded: Result.Result<readonly Row[], E>,
+) => Arr.map(Result.getOrThrow(decoded), (row) => Struct.omit(row, ["child"]));
 
 /**
  * The decision seed of every sitting the suite takes through the test runtime's take, from which
@@ -1926,16 +1930,20 @@ const takeTimedOf = (
     return yield* db.workload.takeTimed.once({
       facts: {
         insert: {
-          PartBudget: rowsOf(
-            "PartBudget",
-            placed.flatMap(({ allowance, part }) =>
-              allowance.kind === "budget" ? [{ ...sitting, micros: allowance.micros, part }] : [],
+          PartBudget: withoutChild(
+            decoder.decode(
+              "PartBudget",
+              placed.flatMap(({ allowance, part }) =>
+                allowance.kind === "budget" ? [{ ...sitting, micros: allowance.micros, part }] : [],
+              ),
             ),
           ),
-          PartUnlimited: rowsOf(
-            "PartUnlimited",
-            placed.flatMap(({ allowance, part }) =>
-              allowance.kind === "unlimited" ? [{ ...sitting, part }] : [],
+          PartUnlimited: withoutChild(
+            decoder.decode(
+              "PartUnlimited",
+              placed.flatMap(({ allowance, part }) =>
+                allowance.kind === "unlimited" ? [{ ...sitting, part }] : [],
+              ),
             ),
           ),
         },
@@ -6328,17 +6336,21 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
         db.workload.takeTimed.once({
           facts: {
             insert: {
-              PartBudget: rowsOf(
-                "PartBudget",
-                budgets.map(([identifier, micros]) => ({
-                  ...sitting,
-                  micros,
-                  part: startOf(identifier),
-                })),
+              PartBudget: withoutChild(
+                decoder.decode(
+                  "PartBudget",
+                  budgets.map(([identifier, micros]) => ({
+                    ...sitting,
+                    micros,
+                    part: startOf(identifier),
+                  })),
+                ),
               ),
-              PartUnlimited: rowsOf(
-                "PartUnlimited",
-                unlimited.map((identifier) => ({ ...sitting, part: startOf(identifier) })),
+              PartUnlimited: withoutChild(
+                decoder.decode(
+                  "PartUnlimited",
+                  unlimited.map((identifier) => ({ ...sitting, part: startOf(identifier) })),
+                ),
               ),
             },
           },
@@ -6500,60 +6512,70 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
           clocked.presence.workload.clockFacts.once({
             facts: {
               insert: {
-                PartStretch: rowsOf(
-                  "PartStretch",
-                  (rows.stretches ?? []).map(({ before, end, n, start, window }) => ({
-                    ...sitting,
-                    before,
-                    during: { end, start },
-                    n,
-                    part,
-                    window,
-                  })),
+                PartStretch: withoutChild(
+                  decoder.decode(
+                    "PartStretch",
+                    (rows.stretches ?? []).map(({ before, end, n, start, window }) => ({
+                      ...sitting,
+                      before,
+                      during: { end, start },
+                      n,
+                      part,
+                      window,
+                    })),
+                  ),
                 ),
               },
               put: {
-                PartClock: rowsOf(
-                  "PartClock",
-                  (rows.clock ?? []).map(({ banked, end, n, part: other, start, window }) => ({
-                    ...sitting,
-                    banked,
-                    during: { end, start },
-                    n,
-                    part: other ?? part,
-                    window,
-                  })),
-                ),
-                Presence: rowsOf(
-                  "Presence",
-                  (rows.windows ?? []).map(({ end, k, n, priorEnd, start }) => {
-                    const session = k ?? 0n;
-                    const before = n === 0n ? undefined : windowOf(n - 1n);
-
-                    return {
+                PartClock: Result.getOrThrow(
+                  decoder.decode(
+                    "PartClock",
+                    (rows.clock ?? []).map(({ banked, end, n, part: other, start, window }) => ({
                       ...sitting,
-                      began: beganOf(session),
+                      banked,
                       during: { end, start },
-                      k: session,
                       n,
-                      priorEnd: priorEnd ?? before?.end ?? start,
-                      priorK: before?.k ?? session,
-                    };
-                  }),
+                      part: other ?? part,
+                      window,
+                    })),
+                  ),
                 ),
-                PresenceLatest: rowsOf(
-                  "PresenceLatest",
-                  (rows.latest ?? []).map((n) => ({ ...sitting, k: kOf(n), n })),
+                Presence: Result.getOrThrow(
+                  decoder.decode(
+                    "Presence",
+                    (rows.windows ?? []).map(({ end, k, n, priorEnd, start }) => {
+                      const session = k ?? 0n;
+                      const before = n === 0n ? undefined : windowOf(n - 1n);
+
+                      return {
+                        ...sitting,
+                        began: beganOf(session),
+                        during: { end, start },
+                        k: session,
+                        n,
+                        priorEnd: priorEnd ?? before?.end ?? start,
+                        priorK: before?.k ?? session,
+                      };
+                    }),
+                  ),
                 ),
-                PresenceSessionLast: rowsOf(
-                  "PresenceSessionLast",
-                  (rows.sessions ?? (rows.latest ?? []).map((n) => ({ k: kOf(n), n }))).map(
-                    ({ k, n }) => ({ ...sitting, k, n }),
+                PresenceLatest: Result.getOrThrow(
+                  decoder.decode(
+                    "PresenceLatest",
+                    (rows.latest ?? []).map((n) => ({ ...sitting, k: kOf(n), n })),
+                  ),
+                ),
+                PresenceSessionLast: Result.getOrThrow(
+                  decoder.decode(
+                    "PresenceSessionLast",
+                    (rows.sessions ?? (rows.latest ?? []).map((n) => ({ k: kOf(n), n }))).map(
+                      ({ k, n }) => ({ ...sitting, k, n }),
+                    ),
                   ),
                 ),
               },
             },
-            params: {},
+            params: { child: sitting.child },
           }),
         ),
       );
@@ -6915,25 +6937,29 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
         clocked.db.workload.endFacts.once({
           facts: {
             insert: {
-              EndRead: rowsOf("EndRead", [
-                {
-                  ...sitting,
-                  inputDigest: g.Sha256.ofBytes(new TextEncoder().encode("the end's read")),
-                  part: secondPart,
-                  readAt: now,
-                },
-              ]),
-              PartEnd: rowsOf("PartEnd", [
-                {
-                  ...sitting,
-                  by: "candidate",
-                  k: 0n,
-                  part: secondPart,
-                  reach: ended,
-                  window,
-                },
-              ]),
-              TestMoment: rowsOf("TestMoment", [sitting]),
+              EndRead: withoutChild(
+                decoder.decode("EndRead", [
+                  {
+                    ...sitting,
+                    inputDigest: g.Sha256.ofBytes(new TextEncoder().encode("the end's read")),
+                    part: secondPart,
+                    readAt: now,
+                  },
+                ]),
+              ),
+              PartEnd: withoutChild(
+                decoder.decode("PartEnd", [
+                  {
+                    ...sitting,
+                    by: "candidate",
+                    k: 0n,
+                    part: secondPart,
+                    reach: ended,
+                    window,
+                  },
+                ]),
+              ),
+              TestMoment: withoutChild(decoder.decode("TestMoment", [sitting])),
             },
           },
           params: { child: sitting.child, stage: sitting.stage },
@@ -8261,20 +8287,22 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
         presence.workload.windowFacts.once({
           facts: {
             insert: {
-              Presence: rowsOf("Presence", [
-                {
-                  ...sitting,
-                  began: of.began,
-                  during: { end: began + end, start: began + start },
-                  k: of.k,
-                  n,
-                  priorEnd,
-                  priorK: of.k,
-                },
-              ]),
+              Presence: withoutChild(
+                decoder.decode("Presence", [
+                  {
+                    ...sitting,
+                    began: of.began,
+                    during: { end: began + end, start: began + start },
+                    k: of.k,
+                    n,
+                    priorEnd,
+                    priorK: of.k,
+                  },
+                ]),
+              ),
             },
           },
-          params: {},
+          params: { child: sitting.child },
         }),
       );
     const [start, end] = Option.getOrThrow(Arr.head(want.windows));
@@ -10631,22 +10659,26 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               yield* db.workload.stageFacts.once({
                 facts: {
                   insert: {
-                    ItemStage: rowsOf("ItemStage", [
-                      { ...item, package: PACKAGE, path: first, seed: DECISION },
-                    ]),
-                    StageControl: rowsOf("StageControl", [
-                      {
-                        ...item,
-                        allowReview: true,
-                        maxAttempts: 1n,
-                        showFeedback: false,
-                        showSolution: false,
-                        validateResponses: false,
-                      },
-                    ]),
+                    ItemStage: withoutChild(
+                      decoder.decode("ItemStage", [
+                        { ...item, package: PACKAGE, path: first, seed: DECISION },
+                      ]),
+                    ),
+                    StageControl: withoutChild(
+                      decoder.decode("StageControl", [
+                        {
+                          ...item,
+                          allowReview: true,
+                          maxAttempts: 1n,
+                          showFeedback: false,
+                          showSolution: false,
+                          validateResponses: false,
+                        },
+                      ]),
+                    ),
                   },
                 },
-                params: {},
+                params: { child: item.child },
               }),
               "an item stage of part-a's document, begun while the sitting is taken",
             );

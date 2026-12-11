@@ -23,7 +23,7 @@ import type { decisionSeedKey, SittingKeyValue } from "#ledger/keys.ts";
 import type * as g from "@bjornpagen/grizzle";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Array as Arr, Effect, Option, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema, Struct } from "effect";
 import { catSectionOf, retireSection } from "#ledger/cat/registrations.ts";
 import type { CatUsagedataFile } from "#ledger/cat/registrations.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
@@ -87,7 +87,8 @@ interface Application {
 /**
  * An evaluator's call as a case states it: its replies, each to an application, with the grader
  * version whose prompt it sent, the SHA-256 of its request and the grader's reply, and its
- * declines.
+ * declines. Every application is of the call's one learner, which the write states once as its
+ * `child` parameter, so each row is sent without its own.
  */
 export interface EvaluationRows {
   readonly declines: readonly (Application & {
@@ -632,8 +633,13 @@ const gradedCallsOver = (
               facts: {},
               params: {
                 ...call,
-                ...evaluationRowsOf(rows.replies),
-                declines: rows.declines,
+                ...evaluationRowsOf(
+                  rows.replies.map((replied) => ({
+                    ...replied,
+                    application: Struct.omit(replied.application, ["child"]),
+                  })),
+                ),
+                declines: rows.declines.map((declined) => Struct.omit(declined, ["child"])),
                 ...params,
               },
             }),

@@ -217,6 +217,13 @@ const PresenceRunner = g.role(ResultLevel, "presence_runner", g.wholeEntriesOf(R
 const sittingPrograms = sittingProgramsOf(ResultLevel);
 
 /**
+ * The one learner a host-row write of the suite's is of, its parameter `child`: every row it
+ * writes is that learner's, stated once, so the write borrows one key of the Learner unit, which
+ * is no bulk unit (grizzle F-BORROW).
+ */
+const learnerParam = g.param("child", LearnerId);
+
+/**
  * The sitting a call names by its key, `child` and `stage`: what every sitting program's
  * `sittings` is bound to.
  */
@@ -230,7 +237,10 @@ const namedSitting = g
  * function (`@qti-pie/afa-pnp/time.ts` maxTimeWithAdditionalTime), here the call's, which the
  * suite computes with the same function.
  */
-const budgetFacts = g.ChangeSet.empty(ResultLevel).insertAll({ PartBudget: [], PartUnlimited: [] });
+const budgetFacts = g.ChangeSet.empty(ResultLevel).insertAllComputed(
+  { PartBudget: [], PartUnlimited: [] },
+  { child: learnerParam },
+);
 
 /**
  * The sitting a call names as an application's decision makes one, by its key, its test and its
@@ -584,22 +594,30 @@ const lastPresencesOf = g.query(ResultLevel).rule((r) => {
 });
 
 /**
- * A presence window as host rows, written as no beacon writes one: the overlap its key refuses.
+ * A presence window as host rows of the call's one learner, written as no beacon writes one: the
+ * overlap its key refuses.
  */
-const windowFacts = g.ChangeSet.empty(ResultLevel).insert(Presence, []);
+const windowFacts = g.ChangeSet.empty(ResultLevel).insertAllComputed(
+  { Presence: [] },
+  { child: learnerParam },
+);
 
 /**
  * A part clock as host rows, written as no sign of presence writes one: its current stretch
- * (`PartClock`, a put), an earlier stretch (`PartStretch`), a window (`Presence`) and the latest
- * windows, each a fact the clock's laws judge ("Clock on screen", "Banked time", "Stretches in
- * turn", "Windows in turn", "Latest window", "Rolled below its budget").
+ * (`PartClock`, a put), a window (`Presence`, a put) and the latest windows (puts), each row
+ * stating its child, and an earlier stretch (`PartStretch`, an insert) of the call's one learner
+ * (`child`, stated once), each a fact the clock's laws judge ("Clock on screen", "Banked time",
+ * "Stretches in turn", "Windows in turn", "Latest window", "Rolled below its budget"). The puts
+ * state their child in each row: grizzle 47f03b72's putAllComputed refuses host rows given at the
+ * call at the type (`types/changeset/changeset.ts` MemberShapeFit checks them against the whole
+ * relation's facts, the computed child among them).
  */
 const clockFacts = g.ChangeSet.empty(ResultLevel)
   .put(ResultLevel.relations.PartClock, [])
-  .insert(ResultLevel.relations.PartStretch, [])
   .put(Presence, [])
   .put(ResultLevel.relations.PresenceLatest, [])
-  .put(ResultLevel.relations.PresenceSessionLast, []);
+  .put(ResultLevel.relations.PresenceSessionLast, [])
+  .insertAllComputed({ PartStretch: [] }, { child: learnerParam });
 
 /**
  * The latest window of the sitting a call names by its key, `child` and `stage`, deleted, as no
@@ -623,10 +641,10 @@ const latestCleared = g.ChangeSet.empty(ResultLevel).deleteWhere({
  * written to break.
  */
 const endFacts = g.ChangeSet.sequence(
-  g.ChangeSet.empty(ResultLevel)
-    .insert(ResultLevel.relations.TestMoment, [])
-    .insert(ResultLevel.relations.PartEnd, [])
-    .insert(ResultLevel.relations.EndRead, []),
+  g.ChangeSet.empty(ResultLevel).insertAllComputed(
+    { EndRead: [], PartEnd: [], TestMoment: [] },
+    { child: learnerParam },
+  ),
   g.ChangeSet.empty(ResultLevel)
     .insert(
       ResultLevel.relations.TestOutcomeRun,
@@ -659,9 +677,10 @@ const endFacts = g.ChangeSet.sequence(
  * (`sessionWrites`): the stage of one item (`ItemStage`) and the control it states beside it
  * (`StageControl`).
  */
-const stageFacts = g.ChangeSet.empty(ResultLevel)
-  .insert(ResultLevel.relations.ItemStage, [])
-  .insert(ResultLevel.relations.StageControl, []);
+const stageFacts = g.ChangeSet.empty(ResultLevel).insertAllComputed(
+  { ItemStage: [], StageControl: [] },
+  { child: learnerParam },
+);
 
 /**
  * The item-stage answer read, clocked on the database's instant: what an answer of an item stage's

@@ -1,34 +1,35 @@
 /**
  * The writes that record what a recorded application of an attempt took (`rubric-score`'s), as a
  * builder over the delivery level (`#ledger/delivery.ts`), which an application binds over its own
- * role (edullm's evaluator login, metis's den step): `record` { replies, levels, feedbacks,
+ * role (edullm's evaluator login, metis's den step): `record` { child, replies, levels, feedbacks,
  * declines }, the registered `rubric-score` evaluator's facts (a worker's step that sends a request
- * and decodes the reply, spec/custom-operators.md §9 #7), four relation parameters of any number of
- * rows, each row one application of an attempt:
+ * and decodes the reply, spec/custom-operators.md §9 #7): the one learner the call records for,
+ * `child`, stated once as a scalar parameter, so the write borrows one key of the Learner unit,
+ * which is no bulk unit (grizzle F-BORROW), and four relation parameters of any number of rows,
+ * each row one application of an attempt of that learner:
  *
- * - `replies` { child, package, path, stage, at, operator, grader, request, reply }: a replied
- *   evaluation and its reply (`OperatorEvaluation`, its `reply` a `GraderReply`: a levels reply, or
- *   the zero-check the grader found failed; a reply that names a criterion its version lacks,
- *   misses one, or judges one past its top is the worker's decoding's decline, never clamped, and
- *   the Delivery level's laws refuse it at the write);
- * - `levels` { child, package, path, stage, at, operator, criterion, level }: each criterion's level
- *   of a levels reply the call records (`OperatorLevel`), one a criterion of the application's
- *   rubric version;
- * - `feedbacks` { child, package, path, stage, at, operator, feedback }: the model's feedback of a
- *   reply the call records, one row per reply that has one; an empty feedback is QTI's NULL and has
- *   no row;
- * - `declines` { child, package, path, stage, at, operator, grader, request, reason }: a declined
+ * - `replies` { package, path, stage, at, operator, grader, request, reply }: a replied evaluation
+ *   and its reply (`OperatorEvaluation`, its `reply` a `GraderReply`: a levels reply, or the
+ *   zero-check the grader found failed; a reply that names a criterion its version lacks, misses
+ *   one, or judges one past its top is the worker's decoding's decline, never clamped, and the
+ *   Delivery level's laws refuse it at the write);
+ * - `levels` { package, path, stage, at, operator, criterion, level }: each criterion's level of a
+ *   levels reply the call records (`OperatorLevel`), one a criterion of the application's rubric
+ *   version;
+ * - `feedbacks` { package, path, stage, at, operator, feedback }: the model's feedback of a reply the
+ *   call records, one row per reply that has one; an empty feedback is QTI's NULL and has no row;
+ * - `declines` { package, path, stage, at, operator, grader, request, reason }: a declined
  *   evaluation, with why (`OperatorDecline`): never a grade's input, so its application stays
  *   pending and the evaluator asks again (2026-11-26: an all-declined essay stays Pending).
  *
- * Each row names its attempt by its key, its instant `at` as the bigint a read gave it, and its
- * application by its operator's place in the item's document. The database stamps `evaluated` and
- * reads the operator's `class` from the content (`RecordedApplication`), so neither is a field.
- * `grader` is the worker's own: the grader version whose prompt it rendered and sent. A row records
- * only a pending application (`PendingApplication`: demanded, no reply, its attempt not processed):
- * a redelivered reply finds nothing and records nothing. The grade the replies complete is the
- * graded evaluation write's (`#ledger/grading/writes.ts` evaluationGradedOf), which sequences its
- * TypeScript completion after `record`, in the same statement.
+ * Each row names its attempt by its key but the learner, its instant `at` as the bigint a read gave
+ * it, and its application by its operator's place in the item's document. The database stamps
+ * `evaluated` and reads the operator's `class` from the content (`RecordedApplication`), so neither
+ * is a field. `grader` is the worker's own: the grader version whose prompt it rendered and sent. A
+ * row records only a pending application (`PendingApplication`: demanded, no reply, its attempt not
+ * processed): a redelivered reply finds nothing and records nothing. The grade the replies complete
+ * is the graded evaluation write's (`#ledger/grading/writes.ts` evaluationGradedOf), which
+ * sequences its TypeScript completion after `record`, in the same statement.
  *
  * @module
  */
@@ -134,7 +135,6 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    */
   const application = {
     at: g.int8,
-    child: LearnerId,
     operator: f.OperatorEvaluation.fields.operator,
     package: f.ResponseSnapshot.fields.package,
     path: f.ResponseSnapshot.fields.path,
@@ -168,9 +168,9 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    */
   const pendingReplies = g.query(delivery).rule((r) => {
     const replies = r.relation("replies", replyHeading);
+    const child = g.param("child", LearnerId);
     const {
       at: named,
-      child,
       grader,
       operator,
       package: pkg,
@@ -185,7 +185,6 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(replies, {
         at: named,
-        child,
         grader,
         operator,
         package: pkg,
@@ -217,9 +216,9 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    */
   const pendingDeclines = g.query(delivery).rule((r) => {
     const declines = r.relation("declines", declineHeading);
+    const child = g.param("child", LearnerId);
     const {
       at: named,
-      child,
       grader,
       operator,
       package: pkg,
@@ -234,7 +233,6 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(declines, {
         at: named,
-        child,
         grader,
         operator,
         package: pkg,
@@ -264,7 +262,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
     .insert(
       f.OperatorEvaluation,
       g.query(delivery).rule((r) => {
-        const replied = pendingReplies.bind({ replies: r.relation("replies", replyHeading) });
+        const replied = pendingReplies.bind({
+          child: g.param("child", LearnerId),
+          replies: r.relation("replies", replyHeading),
+        });
         const {
           at,
           child,
@@ -309,9 +310,9 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       f.OperatorLevel,
       g.query(delivery).rule((r) => {
         const levels = r.relation("levels", levelHeading);
+        const child = g.param("child", LearnerId);
         const {
           at: named,
-          child,
           criterion,
           level,
           operator,
@@ -324,7 +325,6 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .match(levels, {
             at: named,
-            child,
             criterion,
             level,
             operator,
@@ -341,9 +341,9 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       f.OperatorFeedback,
       g.query(delivery).rule((r) => {
         const feedbacks = r.relation("feedbacks", feedbackHeading);
+        const child = g.param("child", LearnerId);
         const {
           at: named,
-          child,
           feedback,
           operator,
           package: pkg,
@@ -353,7 +353,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         const { at } = g.v(f.PendingApplication, "pendingFeedback");
 
         return r
-          .match(feedbacks, { at: named, child, feedback, operator, package: pkg, path, stage })
+          .match(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
           .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
           .where(g.Logic.eq(g.Type.base(at), named))
           .find({ at, child, feedback, operator, package: pkg, path, stage });
@@ -362,7 +362,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
     .insert(
       f.OperatorDecline,
       g.query(delivery).rule((r) => {
-        const declined = pendingDeclines.bind({ declines: r.relation("declines", declineHeading) });
+        const declined = pendingDeclines.bind({
+          child: g.param("child", LearnerId),
+          declines: r.relation("declines", declineHeading),
+        });
         const {
           at,
           child,
