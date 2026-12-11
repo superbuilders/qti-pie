@@ -323,11 +323,12 @@ list holds.
 
   The importer's checks of some of the rules above stop short of the law oracle's in these cases, each a known limit
   (reading `no-advisory-reading`), with its cause. Where the two differ the database may judge a document otherwise than the oracle does:
-  - a `cn` whose parts the database counts but does not read (`#pantry/qti/overlay-queries/mathml-cn.ts`): one whose
-    content holds an element other than `m:sep` or an entity reference, so that its content is no number's, or whose
-    `base` is outside 2 to 36, has its part count judged (`CnCount`), as the oracle's "MathML cn form" counts it
-    (`src/test/oracle.ts`), and no part's digits; under a `base` outside 2 to 36 its `double` and `hexdouble` parts are
-    not read, which the oracle reads in any base. A `cn` of any other `type` is text in both;
+  - formerly, a `cn` whose parts the database counted but did not read: one whose content held an element other than
+    `m:sep` or an entity reference, or whose `base` was outside 2 to 36, had only its part count judged, and its
+    `double` and `hexdouble` parts went unread under such a `base`, which the oracle's "MathML cn form" reads in any
+    base. (Amended 2026-12-11: admission's judge reads a `cn` as the oracle does, part by part, `cnPartsOf` and
+    `cnPattern` in `#pantry/grammar/judge-rules.ts` beside `cnPartsOf` in `src/test/oracle.ts`, so the two no longer
+    differ here.)
   - a cell's alignment where the database and the oracle read the tree differently
     (the database's walk, `src/qti/overlay-queries/mathml-align.ts`,
     `contentOfCell` and `placeOfGroup` in `src/test/oracle.ts`): an empty `m:mtd` nested in a cell is a cell of its
@@ -1193,8 +1194,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
   only in the absence of any applicable constraint" (section 7.19, ItemSessionControl). It resolves each setting
   apart: a section that writes `show-feedback` alone leaves `max-attempts` to the scope above it. So pantry stores
   each setting a control writes by its scope, a boolean by its value in `xs:boolean`'s lexical space (reading
-  `boolean-lexical`), and `max-attempts` as the `xs:int` it writes (`SessionControl` and `MaxAttempts`,
-  `#pantry/qti/overlay-queries/tests.ts`), and the ledger takes, for each member of a delivered test, the setting of
+  `boolean-lexical`), and `max-attempts` as the limit it writes, 1 or more, or as no limit where it writes 0 (`SessionControl`,
+  `MaxAttempts` and `UnlimitedAttempts`, `#pantry/qti/tests.ts`), and the ledger takes, for each member of a delivered test, the setting of
   the nearest scope that writes it, else QTI's default: `max-attempts` 1 for a non-adaptive item and `show-feedback`
   and `show-solution` false (Tables 7.19.1, 7.19.2 and 7.19.4; `#ledger/member-controls.ts`), which a served item and
   the delivery's laws read. This binds pantry, which stores the settings, and the ledger, which resolves them. This is
@@ -4972,9 +4973,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
   is encountered, the xi:include element is replaced with the contents of the xi:fallback element", section 3.2;
   XInclude 1.0 Second Edition, W3C Recommendation, 15 November 2006). Neither plate nor the delivery merges a
   fragment into the document that includes it: plate's verdict leaves a document holding an XInclude `include`
-  unchecked, reason `xinclude`, so no host redacts, scores or renders it (`#plate/validate/verdict.ts`), and the
-  delivery opens an item document alone, performing no include, so no module of a fragment's portable custom
-  interaction is ever loaded (`#ledger/module-held.ts`). It moves no verdict of pantry's. What would lift it is a
+  unchecked, reason `xinclude`, so no host redacts, scores or renders it (`#plate/validate/verdict.ts`), and
+  admission keeps no document that holds one (`xi-include`, `strictSubset` in `#pantry/import/admit.ts`), so the
+  delivery performs no include and no module of a fragment's portable custom interaction is ever loaded. It moves no verdict of pantry's. What would lift it is a
   delivery that serves the merged document pantry's placement states. This binds plate and the delivery; pantry
   places as reading `include-target` reads. This is not a case of documents in conflict. (Proposed by lane
   E2-SESSION from upstream #215, under ruling R7, "decided by the spec", 2026-11-15; restated 2026-12-08, plate's
@@ -4990,9 +4991,11 @@ against it. A reading that is not an information-model-over-XSD case says which 
   types it `xs:int`, so a negative value is valid. Read as a count, a negative limit admits no attempt and leaves an
   item no candidate can answer, which no sentence asks for; the information model's own counts read a value that
   bounds nothing as no restriction (reading `max-strings-zero`). So a negative `max-attempts` limits nothing. pantry
-  stores it as written (`MaxAttempts`, `#pantry/qti/overlay-queries/tests.ts`), and the ledger delivers a test only
-  where every control's `max-attempts` is 1, or 0 on an individual ref's own control (`#ledger/delivery.ts`), so a
-  negative one never reaches a candidate. This binds pantry and the ledger. This is not a case of documents in conflict. (Re-enacted 2026-12-08:
+  stores no limit of it (`MaxAttempts`, `#pantry/qti/tests.ts`, holds a limit of 1 or more) and keeps no test that
+  writes one deliverable: a test is undeliverable unless every control's `max-attempts` is 1, or 0 on an individual
+  ref's own control (the `UndeliverableTest` rows `test-max-attempts-value` and
+  `test-unlimited-attempts-outside-individual`, `#pantry/import/extract-test.ts`), so a negative one never reaches a
+  candidate. This binds pantry and the ledger. This is not a case of documents in conflict. (Re-enacted 2026-12-08:
   withdrawn 2026-11-17 when plate's test-delivery engine was deleted and pantry stored no test, a premise reading
   `tests-stored-as-defined` reversed on 2026-11-20.)
 
@@ -5549,10 +5552,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   absent, 7) as the wait before a fallback, the primary configuration's timing a module's primary where a fallback
   follows it (reading `pci-wait-before-fallback`), so a stated wait is never dropped where it can time anything; and
   it reads no `paths`, a security rule on the URLs it loads script from, so a module loads only from its own
-  `primary-path` and `fallback-path`, the locations the ledger's law "Module held" holds to files the delivery serves
-  (plate's R2, `#plate/pci/resolve.ts`; `#ledger/module-held.ts`). Without it, a configuration's `paths` could stand
-  in for a module's missing primary path and load another file than the one the law held, first. "Module held" holds
-  the wait too: every `primary-configuration` and `secondary-configuration` a PCI of an item document writes names a
+  `primary-path` and `fallback-path`, the locations admission holds to files the delivery serves (`pci-module-location`,
+  plate's R2, `#plate/pci/resolve.ts`; `strictSubset` in `#pantry/import/admit.ts`). Without it, a configuration's
+  `paths` could stand in for a module's missing primary path and load another file than the one admission held,
+  first. Admission holds the wait too (`pci-configuration-location`): every `primary-configuration` and `secondary-configuration` a PCI of an item document writes names a
   file among the item's served files (pantry's `ServedFile`), so the delivery can always read it, and a publish whose
   PCI names one it does not serve (outside the package, or of an extension the media policy withholds) is refused. A
   configuration the PCI does not write, the schema's default, is read where the item names that file and waits 7
@@ -7096,8 +7099,9 @@ decision, and were added under their own slugs on 2026-12-08; the code that cite
   information model's section 5.106.2 (`module`) says "If this characteristic is provided the qti-interaction-modules
   child attribute is not required, if omitted then the modules child element is mandatory." The XSD makes both
   optional; this follows the information model. Pantry admits all three forms; the delivery serves an item's PCI only
-  in the third, its `module` named and listed by `id` with a location the item's media is served from, and refuses
-  the publish of any other under the ledger's law "Module held" (edullm-bd's ruling, 2026-11-25, lane MODULE-HELD).
+  in the third, its `module` named and listed by `id` with a location the item's media is served from, and admission
+  refuses any other (`pci-entry-module`, `#pantry/import/admit.ts`; edullm-bd's ruling, 2026-11-25, lane
+  MODULE-HELD, moved from the ledger's law "Module held" to admission by design T).
 
 - [`data-ssml-value`] **A `data-ssml` value, on an element that declares the attribute, is one JSON object that
   Data-SSML 1.0's normative JSON Schema admits, judged as written.** QTI's information model types `data-ssml` as a
