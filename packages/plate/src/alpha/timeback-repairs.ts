@@ -1,12 +1,14 @@
 /**
- * `@qti-pie/plate/alpha/timeback-repairs`: the TimeBack fallbacks of the tree written into an
- * item's text, for a converter that writes TimeBack's read-time repairs into the content and
- * records each one per item (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`).
- * The route is crust's reader, then the fallbacks a converter chose (`repairedTree`,
- * `@qti-pie/processing/alpha/timeback-repairs.ts`), then crust's writer. processing is effect-free
- * and reads no text, so the route that reads and writes it lives here, beside crust.
+ * `@qti-pie/plate/alpha/timeback-repairs`: an item of TimeBack's store converted with every
+ * TimeBack repair, written as text, with its record, for the converter that writes TimeBack's
+ * read-time repairs into the content (Bjorn, 2026-12-11: hard-converted, every change recorded;
+ * docs/spec-readings.md, reading `census-retired-timeback-fallbacks`). The order is fixed here, so
+ * a converter cannot apply the repairs in another: STORE-DECLARE's text rules and shims, then
+ * crust's reader, then the repairs of the tree (`@qti-pie/processing/alpha/timeback-repairs.ts`),
+ * then crust's writer. processing is effect-free and reads no text, so the route that reads and
+ * writes it lives here, beside crust.
  *
- * The fallbacks read processing's view of a tree, which crust's tree already is but for each
+ * The repairs read processing's view of a tree, which crust's tree already is but for each
  * element's place (`start`, numbered here as pantry numbers a document) and an unexpanded entity
  * reference, which processing reads as the character data `&name;`. The writer's adapter derives
  * every name from what the view states (namespace and local name), never from a field a fallback
@@ -18,9 +20,6 @@
  * node, or the attribute's value as read; anything made or rewritten is plain text. So the text
  * written, read again by crust and processing, is the tree the fallbacks gave, but for places.
  *
- * Apply it to the text after STORE-DECLARE's content rules and shims (`codemodTimeBack`, the same
- * export): the tree's fallbacks were written against their output.
- *
  * @module
  */
 import { Data, Effect, Result } from "effect";
@@ -29,8 +28,21 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import { XMLNS_NAMESPACE, XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import type { Attribute, Child, Element, Text } from "@qti-pie/crust/tree.ts";
 import { writeXmlText } from "@qti-pie/crust/write.ts";
-import { repairedTree } from "@qti-pie/processing/alpha/timeback-repairs.ts";
+import {
+  choiceIdentity,
+  codemodTimeBack,
+  gapBins,
+  repairedTree,
+  repeatedGaps,
+  treeFallbacks,
+} from "@qti-pie/processing/alpha/timeback-repairs.ts";
 import type {
+  BinRewrite,
+  DrawnImage,
+  GapRenames,
+  ListedBins,
+  RepeatedGaps,
+  ResponseRenames,
   TreeFallbackId,
   XmlAttribute,
   XmlElement,
@@ -38,34 +50,94 @@ import type {
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
 
 /**
- * An item's text after the fallbacks, and the ones that changed it.
+ * An item converted with every TimeBack repair, and its record: what each step changed, in the
+ * order applied, and what it listed and left.
  */
-export interface RepairedText {
+export interface ConvertedItem {
   /**
-   * The ids of the fallbacks that changed the item, in the order applied: the item's record of
-   * the repairs written.
+   * The gap matches `gapBins` rewrote, each with its bins.
    */
-  readonly fired: readonly TreeFallbackId[];
+  readonly binRewrites: readonly BinRewrite[];
   /**
-   * The item's text: the text given, unchanged, where no fallback changed it; else the repaired
-   * tree as crust writes it.
+   * The gap matches `gapBins` left as written, each with why.
+   */
+  readonly binsListed: readonly ListedBins[];
+  /**
+   * The choice identifiers `choiceIdentity` renamed, by response: what a stored answer's
+   * identifiers become (`renamedAnswers`).
+   */
+  readonly choiceRenames: readonly ResponseRenames[];
+  /**
+   * The gaps `repeatedGaps` wrote apart, by response (`repeatedGapAnswers`).
+   */
+  readonly gapRenames: readonly GapRenames[];
+  /**
+   * The repeated gaps `repeatedGaps` left as written, each with why.
+   */
+  readonly gapsListed: RepeatedGaps["listed"];
+  /**
+   * The images `gapBins` drew, each at its `media/<sha256>.svg` path, for the converter to store.
+   */
+  readonly images: readonly DrawnImage[];
+  /**
+   * The item's text: the text the text rules left where no step of the tree changed the item;
+   * else the converted tree as crust writes it.
    */
   readonly text: string;
+  /**
+   * The ids of STORE-DECLARE's rules and shims that changed the text, in the order applied.
+   */
+  readonly textRules: readonly string[];
+  /**
+   * The ids of the tree's fallbacks that changed the item, in the order applied.
+   */
+  readonly treeFallbacks: readonly TreeFallbackId[];
 }
 
 /**
- * A comment or processing instruction a fallback made, which the view cannot state (it carries no
- * text). No fallback makes one; it names the fallbacks applied so the one at fault is found.
+ * A text STORE-DECLARE's rules cannot read (`codemodTimeBack`'s refusal): the item is refused at
+ * the offset in its text, with why.
+ */
+export class TextRulesRefused extends Data.TaggedError("TextRulesRefused")<{
+  readonly detail: string;
+  readonly offset: number;
+}> {
+  /**
+   * Why, where, and what to do.
+   */
+  override get message(): string {
+    return `STORE-DECLARE's rules cannot read the item at offset ${this.offset} of its text: ${this.detail}. Correct the item's text, then convert it again.`;
+  }
+}
+
+/**
+ * An item whose choice identifiers `choiceIdentity` cannot write apart: the item is refused at its
+ * place, with why.
+ */
+export class ChoiceIdentityRefused extends Data.TaggedError("ChoiceIdentityRefused")<{
+  readonly detail: string;
+  readonly place: number;
+}> {
+  /**
+   * Why, where, and what to do.
+   */
+  override get message(): string {
+    return `The item's choices cannot be written apart at place ${this.place}: ${this.detail}. Correct the item's choice identifiers by hand, then convert it again.`;
+  }
+}
+
+/**
+ * A comment or processing instruction a repair made, which the view cannot state (it carries no
+ * text). No repair makes one.
  */
 export class UnwritableRepair extends Data.TaggedError("UnwritableRepair")<{
   readonly detail: string;
-  readonly fired: readonly TreeFallbackId[];
 }> {
   /**
-   * What cannot be written, after which fallbacks, and what to do.
+   * What cannot be written, and what to do.
    */
   override get message(): string {
-    return `The TimeBack fallbacks ${this.fired.join(", ")} gave a tree crust cannot write: ${this.detail}. This is a defect in the fallback that made it; report it with the item.`;
+    return `The TimeBack repairs gave a tree crust cannot write: ${this.detail}. This is a defect in the repair that made it; report it with the item.`;
   }
 }
 
@@ -396,45 +468,82 @@ const crustOf = (kept: Kept) => {
 };
 
 /**
- * An item's text after the TimeBack fallbacks of the tree a converter chose, and the ones that
- * changed it: read by crust, repaired in {@link repairedTree}'s order, written by crust. The text
- * comes back as given where no fallback changes the item, so a converter writes, and records,
- * exactly the repairs made. The document's prolog, comments, processing instructions, CDATA
- * sections, prefixes and entity references stand as read where the fallbacks kept them; in an
- * attribute value a fallback rewrote, a reference is written as its text, `&amp;name;`, which
- * processing reads alike.
- *
- * @param text - The item's text, after STORE-DECLARE's content rules.
- * @param chosen - The ids of the fallbacks to apply.
- * @returns The repaired text and the fallbacks that changed it; {@link DeclaredEncoding} for a
- *   declaration naming an encoding other than UTF-8; crust's refusal of a text it cannot read, or
- *   of a tree it cannot write; or {@link UnwritableRepair}, a fallback's defect.
+ * Every fallback of the tree: a converter writes them all.
  */
-export const repairTimeBackText = Effect.fn("timeback.repairText")(function* repairTimeBackText(
-  text: string,
-  chosen: ReadonlySet<TreeFallbackId>,
+const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ id }) => id));
+
+/**
+ * An item converted from TimeBack's store as the converter writes it, with every TimeBack repair:
+ * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree every fallback
+ * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins` and `choiceIdentity`, in
+ * that order, each written against the output of those before it; then written by crust. The text
+ * comes back as the text rules left it where no step of the tree changes the item, so a converter
+ * writes, and records, exactly the repairs made. The document's prolog, comments, processing
+ * instructions, CDATA sections, prefixes and entity references stand as read where the repairs kept
+ * them; in an attribute value a repair rewrote, a reference is written as its text, `&amp;name;`,
+ * which processing reads alike.
+ *
+ * @param xml - The item's text as TimeBack's store holds it.
+ * @returns The converted item and its record; {@link TextRulesRefused} for a text no rule can read;
+ *   {@link DeclaredEncoding} for a declaration naming an
+ *   encoding other than UTF-8; {@link ChoiceIdentityRefused} for an item whose choices cannot be
+ *   written apart; crust's refusal of a text it cannot read, or of a tree it cannot write; or
+ *   {@link UnwritableRepair}, a repair's defect.
+ */
+export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* convertTimeBackItem(
+  xml: string,
 ): Effect.fn.Return<
-  RepairedText,
-  DeclaredEncoding | ReaderRefusal | UnwritableRepair | WellFormednessError | WriteRefusal
+  ConvertedItem,
+  | ChoiceIdentityRefused
+  | TextRulesRefused
+  | DeclaredEncoding
+  | ReaderRefusal
+  | UnwritableRepair
+  | WellFormednessError
+  | WriteRefusal
 > {
+  const read = codemodTimeBack(xml);
+  if (read.kind === "refused") {
+    return yield* new TextRulesRefused({ detail: read.detail, offset: read.offset });
+  }
+
+  const ruled = read.codemodded;
+  const text = ruled?.xml ?? xml;
   const document = yield* readXml(new TextEncoder().encode(text));
   if (!utf8Labels.has(document.charset.toLowerCase())) {
     return yield* new DeclaredEncoding({ label: document.charset });
   }
 
   const { kept, root } = viewed(document.root);
-  const { fired, root: repaired } = repairedTree(root, chosen);
-  if (fired.length === 0) {
-    return { fired, text };
+  const repaired = repairedTree(root, everyFallback);
+  const gaps = repeatedGaps(repaired.root);
+  const bins = gapBins(gaps.root);
+  const choices = choiceIdentity(bins.root);
+  if (choices.kind === "refused") {
+    return yield* new ChoiceIdentityRefused({ detail: choices.detail, place: choices.place });
   }
 
-  const written = crustOf(kept)(repaired);
+  const record: Omit<ConvertedItem, "text"> = {
+    binRewrites: bins.rewrites,
+    binsListed: bins.listed,
+    choiceRenames: choices.renames,
+    gapRenames: gaps.renames,
+    gapsListed: gaps.listed,
+    images: bins.images,
+    textRules: ruled?.fired ?? [],
+    treeFallbacks: repaired.fired,
+  };
+  if (choices.root === root) {
+    return { ...record, text };
+  }
+
+  const written = crustOf(kept)(choices.root);
   if (Result.isFailure(written)) {
-    return yield* new UnwritableRepair({ detail: written.failure, fired });
+    return yield* new UnwritableRepair({ detail: written.failure });
   }
 
   return {
-    fired,
+    ...record,
     text: yield* Effect.fromResult(writeXmlText({ ...document, root: written.success })),
   };
 });
