@@ -53,13 +53,13 @@
 import * as g from "@bjornpagen/grizzle";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { createdOrdinalOf } from "#timeback/ordinal.ts";
+import { stampedNow } from "#timeback/stamp.ts";
 import {
   ChangeRevision,
   ChangeSource,
   CurrentChange,
   DocumentChange,
   DocumentKey,
-  DocumentTime,
   documentTimeKey,
   Feedback,
   FeedbackOrdinal,
@@ -99,7 +99,7 @@ const questionId = g.param("questionId", FeedbackRef);
 /**
  * The database's clock, in microseconds, which `clocked` binds.
  */
-const now = g.param("now", DocumentTime);
+const now = stampedNow;
 
 /**
  * The item change a call read: its seq.
@@ -153,7 +153,7 @@ const otherLiveHere = () => otherLive.bind({ identifier: feedbackId, ordinal, qu
  *
  * @returns The bound query.
  */
-const createdHere = () => createdOrdinalOf("feedbackOrdinal").bind({ now });
+const createdHere = () => createdOrdinalOf("feedbackOrdinal").bind({ now: g.param("now", g.int8) });
 
 /**
  * A create: the feedback's text (`FeedbackText`, its UTF-8 bytes, a row of its own, stored once by

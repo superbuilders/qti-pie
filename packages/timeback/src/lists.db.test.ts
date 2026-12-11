@@ -188,19 +188,19 @@ describe("a list of live items", () => {
         .toString("hex")
         .slice(0, identifierBytes - run.length - 3);
       const listed: Listed[] = Array.from({ length: itemCount }, (_, k): Listed => ({
-        createdAt: epoch + BigInt((((k * 17) % itemCount) >> 1) * 1000),
+        createdAt: epoch + BigInt((((k * 17) % itemCount) >> 1) * 1000) * 1000n,
         identifier: `${run}-i-${String(k).padStart(2, "0")}`,
         live: k % 7 !== 3 || k >= withdrawnCount * 7,
         ordinal: 1000n + BigInt((k * 13) % itemCount),
         title: `Title ${String(((k * 23) % itemCount) >> 2).padStart(2, "0")} ${k % 3 === 0 ? "Fraction" : "Number"}${k % 5 === 1 ? " Cafe\u0301" : ""}${k % 4 === 0 ? ` ${run}` : ""}`,
-        updatedAt: epoch + BigInt((((k * 29) % itemCount) >> 1) * 1000) + 500n,
+        updatedAt: epoch + BigInt((((k * 29) % itemCount) >> 1) * 1000) * 1000n + 500_000n,
       })).concat({
-        createdAt: epoch + 1_000_000_000n,
+        createdAt: epoch + 1_000_000_000_000n,
         identifier: `${run}-w-${widest}`,
         live: true,
         ordinal: 5000n,
         title: widestTitle(),
-        updatedAt: epoch + 1_000_000_500n,
+        updatedAt: epoch + 1_000_000_500_000n,
       });
       const items: readonly Published[] = listed.map((row) => {
         const item = rekeyed(template, row.identifier);

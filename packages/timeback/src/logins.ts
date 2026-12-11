@@ -51,6 +51,7 @@ import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { facetMembers } from "#timeback/facet-lists.ts";
 import { filterMembers } from "#timeback/filters.ts";
 import { createdOrdinalOf } from "#timeback/ordinal.ts";
+import { stampedNow } from "#timeback/stamp.ts";
 import {
   feedbackCreate,
   feedbackLoad,
@@ -75,7 +76,6 @@ import {
   DocumentMetadata,
   DocumentOwner,
   DocumentTime,
-  documentTimeKey,
   DocumentVersion,
   GapRename,
   IdentifierFold,
@@ -1421,7 +1421,7 @@ const first = g.Type.literal(g.natural, 0n);
  * A created key's row, placed after every loaded key ({@link createdOrdinalOf}).
  */
 const keyRow = g.query(Timeback).rule((r) => {
-  const created = createdOrdinalOf("ordinal").bind({ now: g.param("now", DocumentTime) });
+  const created = createdOrdinalOf("ordinal").bind({ now: g.param("now", g.int8) });
   const { ordinal, ordinalFloor } = g.v(created, "keyOrdinal");
 
   return r.match(created, { ordinal, ordinalFloor }).find({
@@ -1446,7 +1446,7 @@ export const createWrite = g.ChangeSet.empty(Timeback)
     DocumentChange,
     g.query(Timeback).rule((r) => {
       const { floor } = g.v(RevisionFloor, "createFloor");
-      const now = g.param("now", DocumentTime);
+      const now = stampedNow;
 
       return r.match(RevisionFloor, { floor, source: "store" }).find({
         createdAt: now,
@@ -1505,7 +1505,7 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const before = g.v(DocumentChange, "continued");
       const { floor } = g.v(RevisionFloor, "continueFloor");
-      const now = g.param("now", DocumentTime);
+      const now = stampedNow;
       const setsMetadata = g.param("setsMetadata", g.bool);
       const setsOwner = g.param("setsOwner", g.bool);
       const setsTools = g.param("setsTools", g.bool);
@@ -1596,7 +1596,7 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const before = g.v(DocumentChange, "revived");
       const { floor } = g.v(RevisionFloor, "reviveFloor");
-      const now = g.param("now", DocumentTime);
+      const now = stampedNow;
       const stamp = g.Logic.greatest(now, before.updatedAt, before.createdAt);
 
       return r
@@ -1759,7 +1759,7 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
       const { identifier, read: edited } = g.v(edits, "edit");
       const before = g.v(DocumentChange, "edited");
       const { floor } = g.v(RevisionFloor, "editFloor");
-      const now = g.param("now", DocumentTime);
+      const now = stampedNow;
       const seq = g.Logic.when(
         g.Num.within(g.Num.add(g.Type.base(edited), 1n), 0n, naturalTop),
         (y) => g.Type.cast(y, g.natural),
@@ -2268,7 +2268,7 @@ const putAdvanced = g.query(Timeback).rule((r) => {
   const { number: top } = g.v(greatest, "advancedTop");
   const { floor } = g.v(RevisionFloor, "putFloor");
   const { source: current } = g.v(VersionDocument, "currentVersion");
-  const now = g.param("now", DocumentTime);
+  const now = stampedNow;
   const nextSeq = g.Logic.when(
     g.Num.within(g.Num.add(g.Type.base(c.seq), 1n), 0n, naturalTop),
     (y) => g.Type.cast(y, g.natural),
@@ -2924,7 +2924,7 @@ const putAdvancedAtExpected = g.query(Timeback).rule((r) => {
     admin: putAdmin,
     identifier: putIdentifier,
     kind: putKind,
-    now: g.param("now", DocumentTime),
+    now: g.param("now", g.int8),
     ownOnly: putOwnOnly,
     setMetadata: r.relation("setMetadata", { strings: g.natural, value: MetadataJson }),
     setTools: r.relation("setTools", { tools: g.natural }),
@@ -3434,7 +3434,7 @@ export const testItemsOf = g.answered(
 /**
  * The database's clock as the times' domain, in microseconds.
  */
-const clock = { now: { keys: [documentTimeKey], unit: "micros" } } as const;
+const clock = { now: "micros" } as const;
 
 /**
  * The most one call of `timeback_reader_app` may take, its SLA: PostgreSQL ends a transaction of

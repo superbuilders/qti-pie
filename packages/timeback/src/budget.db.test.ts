@@ -311,7 +311,21 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
           params: { identifier: larger?.identifier ?? "", kind: "test" },
         })),
       ];
-      const shared = (row: typeof answer | typeof reply) =>
+      const shared = (
+        row:
+          | Pick<
+              NonNullable<typeof answer>,
+              | "body"
+              | "bodySlotCount"
+              | "createdAt"
+              | "number"
+              | "revision"
+              | "seq"
+              | "title"
+              | "updatedAt"
+            >
+          | undefined,
+      ) =>
         row === undefined
           ? undefined
           : {

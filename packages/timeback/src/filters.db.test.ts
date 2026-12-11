@@ -293,7 +293,7 @@ const metaClause = (path: string, op: Op | "ne", bound: string): Clause => ({
  * @returns The clause.
  */
 const timeClause = (field: "createdAt" | "updatedAt", op: Op | "ne", bound: bigint): Clause => ({
-  label: `${field} ${op} ${String(bound - epoch)}`,
+  label: `${field} ${op} ${String((bound - epoch) / 1000n)}`,
   ne: op === "ne",
   oracle: (row) =>
     op === "ne"
@@ -372,7 +372,7 @@ describe("a filtered list", () => {
           pool: { instances: 1, kind: "kept" },
         });
         const items: Row[] = Array.from({ length: 8 }, (_, k) => ({
-          createdAt: epoch + BigInt(((k * 3) % 8) * 1000),
+          createdAt: epoch + BigInt(((k * 3) % 8) * 1000) * 1000n,
           identifier: `${run}-i${String(k)}`,
           kind: "item",
           live: k !== 7,
@@ -380,7 +380,7 @@ describe("a filtered list", () => {
           refs: [],
           title: `${run}-i${String(k)}`,
           type: ["choice", "text-entry", "unknown", "choice"][k % 4] ?? "unknown",
-          updatedAt: epoch + BigInt(((k * 5) % 8) * 1000) + 500n,
+          updatedAt: epoch + BigInt(((k * 5) % 8) * 1000) * 1000n + 500_000n,
           ...(k % 3 === 0 ? { owner: "alice" } : k % 3 === 1 ? { owner: "bob" } : {}),
           ...(k % 2 === 0 || k === 7
             ? { metadata: { level: `x${String(k % 3)}`, tags: k % 4 === 0 ? ["a", "b"] : ["c"] } }
@@ -389,7 +389,7 @@ describe("a filtered list", () => {
         }));
         const tests: Row[] = [
           {
-            createdAt: epoch + 10_000n,
+            createdAt: epoch + 10_000_000n,
             grade: "5",
             identifier: `${run}-t0`,
             itemCount: 3,
@@ -401,10 +401,10 @@ describe("a filtered list", () => {
             refs: [`${run}-i0`, `${run}-i1`, `${run}-i1`],
             subject: "Math",
             title: `${run}-t0`,
-            updatedAt: epoch + 12_000n,
+            updatedAt: epoch + 12_000_000n,
           },
           {
-            createdAt: epoch + 11_000n,
+            createdAt: epoch + 11_000_000n,
             grade: "0",
             identifier: `${run}-t1`,
             itemCount: 1,
@@ -415,10 +415,10 @@ describe("a filtered list", () => {
             refs: [`${run}-i2`],
             subject: "ELA",
             title: `${run}-t1`,
-            updatedAt: epoch + 11_500n,
+            updatedAt: epoch + 11_500_000n,
           },
           {
-            createdAt: epoch + 9_000n,
+            createdAt: epoch + 9_000_000n,
             identifier: `${run}-t2`,
             itemCount: 0,
             kind: "test",
@@ -426,7 +426,7 @@ describe("a filtered list", () => {
             modes: { navigation: ["nonlinear"], submission: [] },
             refs: [],
             title: `${run}-t2`,
-            updatedAt: epoch + 13_000n,
+            updatedAt: epoch + 13_000_000n,
           },
         ];
         const loadedRows = [...items, ...tests];
@@ -602,7 +602,7 @@ describe("a filtered list", () => {
                       ...gone,
                       seq: 1n,
                       standing: "withdrawn" as const,
-                      updatedAt: documentTime(gone.updatedAt + 1n),
+                      updatedAt: documentTime(gone.updatedAt + 1000n),
                     },
                   ],
                   DocumentKey: [],
@@ -695,9 +695,9 @@ describe("a filtered list", () => {
           textClause("owner", (row) => row.owner, "gt", "b", "b"),
           textClause("type", (row) => row.type, "eq", "choice", "choice"),
           textClause("type", (row) => row.type, "ne", "choice", "choice"),
-          timeClause("createdAt", "ge", epoch + 3000n),
-          timeClause("updatedAt", "lt", epoch + 5500n),
-          timeClause("updatedAt", "ne", epoch + 2500n),
+          timeClause("createdAt", "ge", epoch + 3_000_000n),
+          timeClause("updatedAt", "lt", epoch + 5_500_000n),
+          timeClause("updatedAt", "ne", epoch + 2_500_000n),
           metaClause("level", "eq", "x1"),
           metaClause("tags", "eq", "a"),
           metaClause("tags", "ne", "a"),
@@ -710,7 +710,7 @@ describe("a filtered list", () => {
           countClause("eq", 0),
           countClause("gt", 1),
           countClause("ne", 3),
-          timeClause("createdAt", "lt", epoch + 10_500n),
+          timeClause("createdAt", "lt", epoch + 10_500_000n),
           metaClause("subject", "lt", "Math"),
         ];
         const itemFacets: readonly Facet[] = [

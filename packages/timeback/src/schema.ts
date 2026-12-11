@@ -255,7 +255,6 @@ export const documentLaws = {
     source:
       "QTICONVERT's C-ID-NCNAME and sharedResponses, QTI-service's question of 2026-12-11: a stored answer's key is the source's response identifier, fed to every response renamed from it (QTISVC-GRADE's probe); each new identifier one source identifier's, never the identity",
   },
-
   "Response shift": {
     source:
       "QTI-service's ruling of 2026-12-11 (95 TimeBack sliders below 0, 56 graded upstream on raw values): the converted item's values are the source's plus an exact offset, which a grading adds to a posted raw value",
@@ -283,6 +282,10 @@ export const documentLaws = {
   Times: {
     source:
       "timeback-layer-review G4 and timeback-review-fold 1: createdAt and updatedAt are the API's stated times; this store's create or revival sets both to one instant, createdAt is never after updatedAt, and updatedAt never falls; TimeBack's loaded times stand as TimeBack recorded them",
+  },
+  "Times in milliseconds": {
+    source:
+      "RULINGS-VERIFY storage 7 and QTI-service (2026-12-11): TimeBack's created_at and updated_at are timestamptz(3), so every time this store holds and serves is whole milliseconds, a write's the clock rounded as PostgreSQL rounds into timestamptz(3) (half away from zero)",
   },
   "Title kept": {
     source:
@@ -396,12 +399,13 @@ export const timeTop = 253_402_300_800_000_000n;
 export const documentTimeKey = Symbol("DocumentTime");
 
 /**
- * An API time of a document (`createdAt`, `updatedAt`), in microseconds since the Unix epoch, the
- * resolution of TimeBack's `timestamptz` columns and of the database's clock: a value the writer
- * states, never a stamped `instant`, since a loaded change carries TimeBack's time and grizzle
- * stamps a clock only with the call's own (QTI-service's timeback-layer-review G4). A live write
- * binds it to the database's clock (`clocked(…, { now: { unit: "micros", keys: [documentTimeKey]
- * } })`).
+ * An API time of a document (`createdAt`, `updatedAt`), in microseconds since the Unix epoch and
+ * whole milliseconds, the precision of TimeBack's `timestamptz(3)` columns ("Times in milliseconds"
+ * refuses a stored time of another precision; a live write's is the clock rounded as PostgreSQL
+ * rounds into `timestamptz(3)`, `stampedNow` of `#timeback/stamp.ts`): a value the writer states,
+ * never a stamped `instant`, since a loaded change carries TimeBack's time and grizzle stamps a
+ * clock only with the call's own (QTI-service's timeback-layer-review G4). A live write binds it to
+ * the database's clock (`clocked(…, { now: { unit: "micros", keys: [documentTimeKey] } })`).
  */
 export const DocumentTime = g.domain(documentTimeKey, "DocumentTime", g.int8, (t) =>
   g.Num.within(t, 0n, timeTop - 1n),
@@ -2039,6 +2043,15 @@ export const TimebackStored = g.schema.extend(
       ),
     ),
     named(
+      "Times in milliseconds",
+      g.check("Change_times_in_milliseconds", DocumentChange, (c) =>
+        g.Logic.and([
+          g.Logic.eq(g.Num.mod(g.Type.base(c.createdAt), 1000n), 0n),
+          g.Logic.eq(g.Num.mod(g.Type.base(c.updatedAt), 1000n), 0n),
+        ]),
+      ),
+    ),
+    named(
       "Times",
       g.check("Created_before_updated", DocumentChange, (c) =>
         g.Logic.or([g.Logic.eq(c.source, "timeback"), g.Logic.le(c.createdAt, c.updatedAt)]),
@@ -3490,6 +3503,15 @@ export const Timeback = g.schema.extend(
       ),
     ),
     named("Feedback live once", g.key(g.on(LiveFeedback, "identifier"))),
+    named(
+      "Times in milliseconds",
+      g.check("Feedback_times_in_milliseconds", Feedback, (f) =>
+        g.Logic.and([
+          g.Logic.eq(g.Num.mod(g.Type.base(f.createdAt), 1000n), 0n),
+          g.Logic.eq(g.Num.mod(g.Type.base(f.updatedAt), 1000n), 0n),
+        ]),
+      ),
+    ),
   ],
 );
 

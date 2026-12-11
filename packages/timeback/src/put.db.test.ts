@@ -17,7 +17,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
+import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
@@ -78,6 +78,13 @@ const documentTime = g.mintOf(documentTimeKey);
  * load's driver passes at the freeze: this store's first revision is the one after it.
  */
 const floorAtFreeze = 3_868_212n;
+
+/**
+ * PostgreSQL's own rounding of each instant, given in microseconds since the epoch, into
+ * `timestamptz(3)`, TimeBack's column type, read back in microseconds: the oracle of a write's
+ * stamp. The instant is written as an interval's text, so nothing rounds it on the way in.
+ */
+const castToMillisSql = `SELECT (EXTRACT(EPOCH FROM ((timestamptz 'epoch' + (x::text || ' microseconds')::interval)::timestamptz(3))) * 1000000)::int8::text AS micros FROM unnest($1::int8[]) WITH ORDINALITY AS t(x, k) ORDER BY k`;
 
 /**
  * A load call's facts of no relation but its changes and their revisions: every other relation the
@@ -185,7 +192,7 @@ describe("a TimeBack PUT", () => {
                     {
                       ...keyChange,
                       seq: 1n,
-                      updatedAt: documentTime(keyChange.updatedAt + 1n),
+                      updatedAt: documentTime(keyChange.updatedAt + 1000n),
                     },
                   ],
                 },
@@ -193,6 +200,31 @@ describe("a TimeBack PUT", () => {
               params: {},
             });
             assert.strictEqual(current._tag, "accepted", "its current row is at revision 0");
+            const offMillisecond = yield* Effect.flip(
+              db.workload.loadWrite.once({
+                facts: {
+                  insert: {
+                    ...noLoadedFacts,
+                    ChangeRevision: [],
+                    DocumentChange: [
+                      {
+                        ...keyChange,
+                        seq: 2n,
+                        updatedAt: documentTime(keyChange.updatedAt + 2001n),
+                      },
+                    ],
+                  },
+                },
+                params: {},
+              }),
+            );
+            assert.include(
+              JSON.stringify(offMillisecond, (_, value: unknown) =>
+                typeof value === "bigint" ? String(value) : value,
+              ),
+              "Change_times_in_milliseconds",
+              "a time off the millisecond is none TimeBack's timestamptz(3) holds: refused",
+            );
             const withdrawal = yield* db.workload.loadWrite.once({
               facts: {
                 insert: {
@@ -216,7 +248,7 @@ describe("a TimeBack PUT", () => {
                       ...goneChange,
                       seq: 1n,
                       standing: "withdrawn" as const,
-                      updatedAt: documentTime(goneChange.updatedAt + 1n),
+                      updatedAt: documentTime(goneChange.updatedAt + 1000n),
                     },
                   ],
                   DocumentKey: [],
@@ -290,6 +322,11 @@ describe("a TimeBack PUT", () => {
               changed?.revision,
               floorAtFreeze + 1n,
               "this store's revision is the one after the floor",
+            );
+            assert.strictEqual(
+              (changed?.updatedAt ?? 1n) % 1000n,
+              0n,
+              "a write's time is the clock in whole milliseconds",
             );
 
             const [same] = replyOf(
@@ -400,6 +437,36 @@ describe("a TimeBack PUT", () => {
           }),
           writer,
           { local: true },
+        );
+
+        const postgresEpoch = 946_684_800_000_000n;
+        const instants = [
+          postgresEpoch,
+          postgresEpoch + 499n,
+          postgresEpoch + 500n,
+          postgresEpoch + 999n,
+          ...Array.from({ length: 1000 }, (_, k) => 1_765_000_000_000_000n + BigInt(k)),
+        ];
+        const cast = yield* Effect.acquireUseRelease(
+          Effect.flatMap(migrationClientOf(connection.database), (client) =>
+            Effect.as(
+              Effect.tryPromise(() => client.connect()),
+              client,
+            ),
+          ),
+          (client) =>
+            Effect.map(
+              Effect.tryPromise(() =>
+                client.query<{ micros: string }>(castToMillisSql, [instants.map(String)]),
+              ),
+              (result) => result.rows.map((row) => BigInt(row.micros)),
+            ),
+          (client) => Effect.promise(() => client.end()),
+        );
+        assert.deepStrictEqual(
+          instants.map((micros) => ((micros + 500n) / 1000n) * 1000n),
+          cast,
+          "the stamp's rounding (#timeback/stamp.ts: half up to the millisecond) is PostgreSQL's cast into timestamptz(3) for every clock reading, after 2000: every residue of a millisecond",
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );

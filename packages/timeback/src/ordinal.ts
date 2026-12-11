@@ -7,7 +7,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { DocumentTime, RevisionFloor, Timeback } from "#timeback/schema.ts";
+import { RevisionFloor, Timeback } from "#timeback/schema.ts";
 
 /**
  * The greatest `natural`, PostgreSQL's greatest bigint.
@@ -46,10 +46,7 @@ export const createdOrdinalOf = (field: "feedbackOrdinal" | "ordinal") =>
       .find({
         ordinal: g.Logic.when(
           g.Num.within(
-            g.Num.add(
-              g.Num.add(g.Type.base(loaded), 1n),
-              g.Type.base(g.param("now", DocumentTime)),
-            ),
+            g.Num.add(g.Num.add(g.Type.base(loaded), 1n), g.param("now", g.int8)),
             0n,
             naturalTop,
           ),
