@@ -234,6 +234,7 @@ const sourceFactsOf = (
           octets: BigInt(jsonBytes.length),
           slots: BigInt(jsonSlots.length),
           text: jsonBytes,
+          xmlSlots: 1n,
         },
       ],
       ContentRawXml: [

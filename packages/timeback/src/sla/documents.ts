@@ -308,7 +308,7 @@ const contentJsonOf = (identifier: string, text: string) => {
   const contentDigest = g.Sha256.ofBytes(stored.bytes);
 
   return {
-    ContentJson: [{ octets, slots: 1n, text: stored.bytes }],
+    ContentJson: [{ octets, slots: 1n, text: stored.bytes, xmlSlots: 1n }],
     ContentRawXml: [{ contentDigest, place: 0n }],
     JsonSlot: [
       {

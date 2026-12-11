@@ -773,6 +773,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
           octets: BigInt(content.bytes.length),
           slots: BigInt(content.slots.length),
           text: content.bytes,
+          xmlSlots: BigInt(content.slots.filter((slot) => Option.isNone(slot.digest)).length),
         },
       ],
       ContentRawXml: content.slots.flatMap((slot, place) =>

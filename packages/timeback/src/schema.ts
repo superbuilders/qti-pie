@@ -1020,17 +1020,19 @@ const sourceXmlSlotOctets = BigInt(new TextEncoder().encode(sourceXmlPlaceholder
  * own SHA-256, which PostgreSQL computes, and named by each version that carries it
  * (`VersionDocument.contentDigest`): not by its source, since two writes of one source may send
  * different JSON (Neon, TIMEBACK-STRUCT r5 e3), which a unit sealed by the source would refuse. Its
- * bytes, as the source's are, of no NFC; their length and count of slots as the writer states
- * them. Where it carries the version's source whole as its `rawXml` member, that member is stored
- * as `sourceXmlPlaceholder`, the slot {@link ContentRawXml} names, filled with the version's served
+ * bytes, as the source's are, of no NFC; their length and count of slots as the writer states them.
+ * Where it carries the version's source whole as its `rawXml` member, that member is stored as
+ * `sourceXmlPlaceholder`, the slot {@link ContentRawXml} names, filled with the version's served
  * source (`storedJsonOf` of `#timeback/publish.ts`), so each source is sent and stored once, and
- * the stored JSON depends on no source. Every kept version has one ("Content JSON").
+ * the stored JSON depends on no source; `xmlSlots` counts that slot, 0 or 1, so a read knows,
+ * without reading {@link ContentRawXml}, whether a slot beyond that one is a media slot (NEON-T #3).
+ * Every kept version has one ("Content JSON").
  */
 export const ContentJson = named(
   "Content JSON",
   g.relation.generated(
     "ContentJson",
-    { octets: g.natural, slots: g.natural, text: g.bytea },
+    { octets: g.natural, slots: g.natural, text: g.bytea, xmlSlots: g.natural },
     ["contentDigest"],
     (c) => ({ contentDigest: g.generated(g.sha256, g.Crypto.sha256(c.text)) }),
   ),
@@ -1893,6 +1895,30 @@ export const TimebackStored = g.schema.extend(
     named(
       "Content JSON",
       g.contained(g.on(VersionDocument, "contentDigest"), g.on(ContentJson, "contentDigest")),
+    ),
+    named(
+      "Content JSON",
+      g.check("Content_json_one_source_slot", ContentJson, (c) => g.Logic.le(c.xmlSlots, 1n)),
+    ),
+    named(
+      "Content JSON",
+      g.contained(
+        g.on(
+          g.select(ContentJson, (c) => g.Logic.eq(c.xmlSlots, 1n)),
+          "contentDigest",
+        ),
+        g.on(ContentRawXml, "contentDigest"),
+      ),
+    ),
+    named(
+      "Content JSON",
+      g.contained(
+        g.on(ContentRawXml, "contentDigest"),
+        g.on(
+          g.select(ContentJson, (c) => g.Logic.eq(c.xmlSlots, 1n)),
+          "contentDigest",
+        ),
+      ),
     ),
     named("Text slot", g.key(g.on(JsonSlot, "contentDigest", "place", "to"))),
     named(

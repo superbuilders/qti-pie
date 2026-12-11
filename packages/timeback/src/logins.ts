@@ -386,6 +386,7 @@ interface ReplyTerms {
   readonly jsonSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly source: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
   readonly sourceSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly xmlSlots: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
 }
 
 /**
@@ -436,7 +437,7 @@ const jsonMediaOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotMedia, { contentDigest: at.contentDigest, mediaDigest, place })
-      .where(g.Logic.gt(at.jsonSlotCount, 0n))
+      .where(g.Logic.gt(at.jsonSlotCount, at.xmlSlots))
       .find({ mediaDigest, place });
   });
 
@@ -670,7 +671,12 @@ const replyOfKey = <PI, PK, O>(key: {
         title,
       } = g.v(VersionDocument, "replyDocument");
       const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "replySource");
-      const { contentDigest, slots: jsonSlotCount, text: content } = g.v(ContentJson, "replyJson");
+      const {
+        contentDigest,
+        slots: jsonSlotCount,
+        text: content,
+        xmlSlots,
+      } = g.v(ContentJson, "replyJson");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
 
       return r
@@ -704,7 +710,7 @@ const replyOfKey = <PI, PK, O>(key: {
         })
         .where(g.Logic.eq(standing, "live"))
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
-        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content })
+        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
@@ -734,6 +740,7 @@ const replyOfKey = <PI, PK, O>(key: {
           title,
           toolsSeq,
           updatedAt,
+          xmlSlots,
         });
     })
     .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
@@ -801,7 +808,12 @@ export const replyAt = g.answered(
         title,
       } = g.v(VersionDocument, "atDocument");
       const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "atSource");
-      const { contentDigest, slots: jsonSlotCount, text: content } = g.v(ContentJson, "atJson");
+      const {
+        contentDigest,
+        slots: jsonSlotCount,
+        text: content,
+        xmlSlots,
+      } = g.v(ContentJson, "atJson");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "atBodyText");
 
       return r
@@ -834,7 +846,7 @@ export const replyAt = g.answered(
           title,
         })
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
-        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content })
+        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
@@ -865,6 +877,7 @@ export const replyAt = g.answered(
           title,
           toolsSeq,
           updatedAt,
+          xmlSlots,
         });
     })
     .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
@@ -2012,6 +2025,7 @@ export const testItemsOf = g.answered(
               contentDigest,
               slots: jsonSlotCount,
               text: content,
+              xmlSlots,
             } = g.v(ContentJson, "itemJson");
             const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
 
@@ -2049,7 +2063,7 @@ export const testItemsOf = g.answered(
                 title,
               })
               .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
-              .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content })
+              .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
               .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
               .find({
                 body,
@@ -2077,6 +2091,7 @@ export const testItemsOf = g.answered(
                 title,
                 toolsSeq,
                 updatedAt,
+                xmlSlots,
               });
           })
           .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
