@@ -95,6 +95,18 @@ export class LocationNotInPackage extends Data.TaggedError("LocationNotInPackage
 }
 
 /**
+ * Read crust's tree of a document as plate's source view: each element mapped, then its disclosure
+ * pairs read as HTML's own (`foldedDetails` in `#plate/document/details.ts`). It is the one step
+ * from crust's tree to the tree every reader meets: {@link readSource} reads a document's bytes
+ * through it, and `strayDetailsOf` (`#plate/document/stray-details.ts`), which admission judges
+ * the pair by, reads the same tree through it.
+ *
+ * @param root The root, as crust's reader gives it.
+ * @returns The source view's root.
+ */
+export const sourceRootOf = (root: Element): SourceElement => foldedDetails(toElement(root));
+
+/**
  * Read a document's bytes into the renderer's source view.
  *
  * The shared reader decodes and parses the bytes; its tree then becomes a {@link SourceDocument}
@@ -124,5 +136,5 @@ export const readSource = Effect.fn("plate.readSource")(function* readSource(
   const location = written;
   const document = yield* readXml(bytes);
 
-  return { location, root: foldedDetails(toElement(document.root)) };
+  return { location, root: sourceRootOf(document.root) };
 });

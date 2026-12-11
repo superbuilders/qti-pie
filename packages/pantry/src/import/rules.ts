@@ -35,6 +35,7 @@ const codecRules = [
   "pci-configuration-location",
   "xi-include",
   "media-external",
+  "plate-details",
 ] as const satisfies readonly DisjointFromLaws<CodecRule>[];
 
 /**
@@ -47,7 +48,10 @@ const codecRules = [
  * (`pci-entry-module`, `pci-module-location`, `pci-configuration-location`), and an `xi:include`
  * element (`xi-include`: 0 of 3,474,331 TimeBack items hold one); and a media file named outside
  * the package (`media-external`: every medium lives in the one bucket addressed by its SHA-256,
- * which a package's own entries fill).
+ * which a package's own entries fill); and a use of plate's disclosure pair's classes
+ * (`plate-details`, `plate-summary`) that plate reads as no lawful pair (`plate-details`: plate's
+ * own law, `strayDetailsOf` of `@qti-pie/plate/stray-details`, by which plate leaves such a
+ * document unrendered; 79 of 96,642 converted TimeBack items held a pair in a prompt).
  */
 type CodecRule =
   | "digital-material-mime-type"
@@ -59,6 +63,7 @@ type CodecRule =
   | "pci-configuration-location"
   | "pci-entry-module"
   | "pci-module-location"
+  | "plate-details"
   | "reader-refusal"
   | "xi-include"
   | "zip-format";
@@ -109,6 +114,7 @@ export const subsetRules: ReadonlySet<string> = new Set<(typeof codecRules)[numb
   "pci-configuration-location",
   "pci-entry-module",
   "pci-module-location",
+  "plate-details",
   "xi-include",
 ]);
 

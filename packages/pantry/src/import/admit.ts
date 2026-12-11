@@ -24,6 +24,8 @@ import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Attribute, Child, Element, Misc, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
+import { strayDetailsOf } from "@qti-pie/plate/stray-details";
+import type { DetailsBreach } from "@qti-pie/plate/stray-details";
 import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.ts";
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
@@ -369,6 +371,25 @@ export const problemsRefusalOf = (problems: Arr.NonEmptyReadonlyArray<Problem>):
 };
 
 /**
+ * What each rule of plate's disclosure pair says of a pair that breaks it, and its repair
+ * (`DetailsBreach` of `@qti-pie/plate/stray-details`).
+ */
+const detailsBreachText: Readonly<Record<DetailsBreach, string>> = {
+  attribute:
+    "a div of the pair carries an attribute other than class, id, dir, lang, xml:lang, data-qti-suppress-tts and author data-*. Remove it",
+  "body-content":
+    "a child after the summary is one details does not admit. Write the body as details' children",
+  conditional:
+    "the pair holds a feedback's or a template's conditional content. Move the conditional content out of the pair",
+  interaction:
+    "the pair stands inside an interaction, its prompt among it, or holds one: a closed disclosure would hide a control of the question, and in a prompt it puts a control inside the text that names the interaction and hides its body from that name. Move the pair before the interaction",
+  "summary-content":
+    "the summary holds an element a summary takes no part of here. Write the summary as phrasing content with no link, label, object, audio or video",
+  "summary-first":
+    "plate-details stands on no div, or its first child is no div carrying plate-summary alone. Lead the div with its summary div",
+};
+
+/**
  * Read one entry as the store keeps it: its bytes read once, each HTML5 named character reference
  * the document does not declare written as its characters (`htmlEntitiesRewritten`, the
  * coordinator's ruling for the 938 TimeBack items that use `&nbsp;` and its kin; an unknown name
@@ -380,7 +401,10 @@ export const problemsRefusalOf = (problems: Arr.NonEmptyReadonlyArray<Problem>):
  * (`#pantry/import/admit.test.ts` holds the two trees equal over the corpus). A document holding an
  * entity reference its stored text could not read back is refused ({@link holdsReference}). A text
  * the canonical form cannot write, or whose canonical form is no NFC text, is refused under
- * `reader-refusal`.
+ * `reader-refusal`. A canonical text that uses plate's disclosure pair's classes where plate reads
+ * no lawful pair is refused under `plate-details`, judged by plate's own law over the tree plate
+ * reads from the same text (`strayDetailsOf` of `@qti-pie/plate/stray-details`), so no document
+ * admission keeps is one plate leaves unrendered for its pairs.
  *
  * @param file - The entry.
  * @returns The canonical document; the reader's, the codec's or the canonical form's refusal.
@@ -411,6 +435,16 @@ export const canonicalOf = Effect.fnUntraced(function* canonicalOf(
       file.path,
       "reader-refusal",
       "its canonical text is no NFC text: a combining character follows markup it would join. Write the character before the markup, or as a character reference inside the text",
+    );
+  }
+
+  const strays = strayDetailsOf(stored.root);
+  const stray = strays.find(({ breach }) => Option.isSome(breach)) ?? strays[0];
+  if (stray !== undefined) {
+    return yield* refusedAt(
+      file.path,
+      "plate-details",
+      `${stray.path} carries plate-details or plate-summary where plate reads no lawful pair: ${Option.match(stray.breach, { onNone: () => "a summary outside a pair, or another use of the classes beside the pair, leaves every pair of the document unread", onSome: (breach) => detailsBreachText[breach] })}${strays.length > 1 ? `, and ${String(strays.length - 1)} more stray(s)` : ""}`,
     );
   }
 

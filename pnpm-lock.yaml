@@ -553,6 +553,9 @@ importers:
       '@qti-pie/crust':
         specifier: workspace:*
         version: link:../crust
+      '@qti-pie/plate':
+        specifier: workspace:*
+        version: link:../plate
       '@qti-pie/processing':
         specifier: workspace:*
         version: link:../processing
@@ -581,9 +584,6 @@ importers:
       '@qti-pie/plan-budget':
         specifier: workspace:*
         version: link:../plan-budget
-      '@qti-pie/plate':
-        specifier: workspace:*
-        version: link:../plate
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1

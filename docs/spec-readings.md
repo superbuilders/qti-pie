@@ -450,6 +450,19 @@ list holds.
   declaration that writes no base type, or one outside the list, types none of its values: the grammar judges its
   `base-type`. (Lane PLATE-ADMIT-AGREE, 2026-12-11.)
 
+- [`plate-details-admission`] **Admission keeps plate's disclosure pair only where plate reads it, by plate's own
+  law; a pair in an interaction's prompt is refused.** The pair (`div.plate-details` led by `div.plate-summary`,
+  read by plate as HTML's `details` and `summary`) is valid QTI wherever a `div` is, but plate renders a document
+  only where every use of its classes is a lawful pair, and leaves any other unchecked (reason `plate-details`).
+  pantry's admission refuses such a document under the strict subset's rule `plate-details`, judged by
+  `strayDetailsOf` of `@qti-pie/plate/stray-details` over the tree plate reads from the same canonical text, so
+  the two never disagree. QTI 3.0.1's XSD admits `div` and `details` in a prompt (`PromptDType`), yet a pair
+  there is refused: plate names an interaction's control group by its prompt (`aria-labelledby`), and a
+  disclosure in the prompt puts a control, its summary, inside the text that names the interaction, and hides
+  its body from that name while closed (accessible name computation, steps 2A and 2F), so the converter writes
+  the pair before the interaction. (Lane PLATE-ADMIT-AGREE, 2026-12-11, on a Neon review; 79 of 96,642
+  converted TimeBack items held a pair in a prompt.)
+
 ## Where QTI's own documents conflict
 
 Where QTI's own documents conflict, the information model wins over the XSD, with the implementation guide's examples

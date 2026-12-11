@@ -62,6 +62,7 @@
     "@bjornpagen/testing": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@qti-pie/crust": "workspace:*",
+    "@qti-pie/plate": "workspace:*",
     "@qti-pie/processing": "workspace:*",
     "arkregex": "catalog:",
     "effect": "catalog:",
@@ -73,7 +74,6 @@
     "@effect/vitest": "catalog:",
     "@qti-pie/inputs": "workspace:*",
     "@qti-pie/plan-budget": "workspace:*",
-    "@qti-pie/plate": "workspace:*",
     "@types/pg": "catalog:",
     "oxfmt": "catalog:",
     "vitest": "catalog:"

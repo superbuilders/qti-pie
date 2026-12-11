@@ -45,6 +45,7 @@
     "./speech/spoken": "./src/speech/spoken.ts",
     "./speech/voiced": "./src/speech/voiced.ts",
     "./speech/xml": "./src/speech/xml.ts",
+    "./stray-details": "./src/document/stray-details.ts",
     "./ui": "./src/ui/index.ts",
     "./ui/client": "./src/ui/client.ts",
     "./ui/hotspot": "./src/ui/hotspot/hotspot.tsx",

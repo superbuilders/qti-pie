@@ -362,3 +362,48 @@ export const foldedDetails = (root: SourceElement): SourceElement => {
 
   return isStrayDetails(rewritten) || anyBelow(rewritten, isStrayDetails) ? root : rewritten;
 };
+
+/**
+ * A stray of the pair: where it stands, as each element's local name and its slot among its
+ * parent's element children from 0, and, for an element that carries `plate-details`, the first
+ * rule its pair breaks ({@link detailsBreachOf}); none for an element that carries `plate-summary`
+ * alone, and none for a lawful pair another use of the classes in the document leaves unread.
+ */
+export interface StrayDetails {
+  readonly breach: Option.Option<DetailsBreach>;
+  readonly path: string;
+}
+
+/**
+ * List the strays of a document read with its pairs folded ({@link foldedDetails}): each element
+ * {@link isStrayDetails} finds, in document order, the very elements `checkAdmitted` leaves the
+ * document unchecked at (reason `plate-details`).
+ *
+ * @param root The document's root, as {@link foldedDetails} gives it.
+ * @returns The strays, none for a document plate reads every pair of.
+ */
+export const straysIn = (root: SourceElement): readonly StrayDetails[] => {
+  const strays: StrayDetails[] = [];
+  const visit = (element: SourceElement, path: string, withinInteraction: boolean): void => {
+    if (isStrayDetails(element)) {
+      strays.push({
+        breach: carriesRendererClass(classOf(element), "plate-details")
+          ? detailsBreachOf(element, withinInteraction)
+          : Option.none(),
+        path,
+      });
+    }
+
+    const within = withinInteraction || isInteraction(element);
+    let slot = 0;
+    for (const child of element.children) {
+      if (child.kind === "element") {
+        visit(child, `${path}/${child.local}[${String(slot)}]`, within);
+        slot += 1;
+      }
+    }
+  };
+  visit(root, root.local, false);
+
+  return strays;
+};

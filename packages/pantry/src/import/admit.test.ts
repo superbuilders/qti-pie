@@ -673,6 +673,117 @@ describe("import/admit.ts, Typed value", () => {
   );
 });
 
+/**
+ * Where a disclosure pair stands in the box: a paragraph of the body, a feedback block's content,
+ * the choice interaction's prompt, or one of its choices.
+ */
+const pairPlaces = ["body", "feedback", "prompt", "choice"] as const;
+
+/**
+ * The pairs the box writes: lawful, a summary standing alone, a pair with no summary, a pair whose
+ * div carries a role, and a summary holding a link.
+ */
+const pairForms = dictionary([
+  '<div class="plate-details"><div class="plate-summary">Hint</div><p>Count the tens.</p></div>',
+  '<div class="plate-summary">Hint</div>',
+  '<div class="plate-details"><p>Count the tens.</p></div>',
+  '<div class="plate-details" role="group"><div class="plate-summary">Hint</div><p>Count the tens.</p></div>',
+  '<div class="plate-details"><div class="plate-summary">See <a href="https://example.org/">why</a></div><p>Count the tens.</p></div>',
+]);
+
+/**
+ * Draw a pair of the box: its place and its form.
+ */
+const pairCase: Gen<{ readonly form: string; readonly place: (typeof pairPlaces)[number] }> = (
+  source,
+) => ({ form: source.draw(word(pairForms)), place: source.draw(oneOf(pairPlaces)) });
+
+/**
+ * The item a pair of the box stands in: the base item with a feedback block after its choice
+ * interaction, the pair at its place.
+ *
+ * @param drawn - The pair.
+ * @param drawn.form - The pair as written.
+ * @param drawn.place - Where it stands.
+ * @returns The item's text.
+ */
+const pairItem = ({ form, place }: { readonly form: string; readonly place: string }): string =>
+  itemWith(
+    '<p id="intro">Pick one.</p>',
+    `<p id="intro">Pick one.</p>${place === "body" ? form : ""}`,
+  )
+    .replace(
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">',
+      `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>${place === "prompt" ? form : "Which?"}</qti-prompt>`,
+    )
+    .replace(
+      '<qti-simple-choice identifier="B">B</qti-simple-choice>',
+      `<qti-simple-choice identifier="B">${place === "choice" ? form : "B"}</qti-simple-choice>`,
+    )
+    .replace(
+      "</qti-choice-interaction>",
+      `</qti-choice-interaction><qti-feedback-block identifier="F" outcome-identifier="SCORE" show-hide="show"><qti-content-body>${place === "feedback" ? form : "<p>Done.</p>"}</qti-content-body></qti-feedback-block>`,
+    );
+
+describe("import/admit.ts, plate-details", () => {
+  it.effect("refuses a pair in an interaction's prompt and admits it in a feedback block", () =>
+    Effect.gen(function* prompt() {
+      const [lawful] = pairForms;
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted({ ...base, "item.xml": pairItem({ form: lawful, place: "prompt" }) }),
+        ),
+        ["plate-details"],
+      );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted({ ...base, "item.xml": pairItem({ form: lawful, place: "feedback" }) }),
+        ),
+        [],
+      );
+    }),
+  );
+
+  it.effect("refuses exactly the documents plate leaves unchecked for their pairs", (ctx) =>
+    Effect.gen(function* agreesWithPlate() {
+      yield* boxHolds(pairCase, pairPlaces.length * pairForms.length);
+      yield* searched(
+        ctx,
+        exhaust(
+          {
+            box: "a lawful pair, a lone summary, a pair with no summary, a pair whose div carries a role, and a summary holding a link, each in the body, a feedback block, the prompt and a choice",
+            caseHang: Duration.seconds(10),
+            concurrency: searchWidth,
+            coverage: requiredInSpace<"admitted" | "refused">(["admitted", "refused"]),
+            generator: pairCase,
+            literal: (drawn) => JSON.stringify(drawn),
+            oracle: {
+              kind: "second-implementation",
+              name: "plate's openAdmitted, whose verdict leaves a document unchecked (reason plate-details) where it reads no lawful pair",
+            },
+            suite: "import/admit/plate-details",
+          },
+          (drawn, c) =>
+            Effect.gen(function* pairAgreement() {
+              const text = pairItem(drawn);
+              const refused = rulesOf(yield* admitted({ ...base, "item.xml": text })).includes(
+                "plate-details",
+              );
+              const verdict = yield* openAdmitted("item.xml", new TextEncoder().encode(text));
+              c.note(refused ? "refused" : "admitted");
+              assert.strictEqual(
+                verdict.kind === "unchecked" &&
+                  verdict.reasons.some(({ reason }) => reason === "plate-details"),
+                refused,
+                JSON.stringify(drawn),
+              );
+            }),
+        ),
+      );
+    }),
+  );
+});
+
 describe("import/admit.ts, the strict subset", () => {
   it.effect(
     "refuses an xi:include element and admits XInclude's namespace declared with none",

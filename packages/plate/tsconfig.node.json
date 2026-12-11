@@ -31,6 +31,7 @@
     "src/speech/spoken.ts",
     "src/speech/voiced.ts",
     "src/speech/xml.ts",
+    "src/document/stray-details.ts",
     "src/ui/props.ts",
     "src/test/admitted.ts",
     "src/test/browser-floor.ts",
