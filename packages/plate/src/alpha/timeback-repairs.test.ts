@@ -192,12 +192,13 @@ describe("repairTimeBackText", () => {
   );
 
   it.effect(
-    "keeps the prolog, comments, instructions and entity references a repair does not touch",
+    "keeps the prolog, comments, instructions, CDATA, prefixed attributes and entity references a repair does not touch",
     () =>
       Effect.gen(function* () {
         const prolog = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE qti-assessment-item SYSTEM "qti.dtd">\n<!-- authored -->\n`;
+        const note = `<qti-outcome-declaration identifier="NOTE" cardinality="single" base-type="string" interpretation="a&nbsp;b" xml:lang="en"><qti-default-value><qti-value><![CDATA[a < b]]></qti-value></qti-default-value></qti-outcome-declaration>`;
         const before = `${prolog}${plainItem(
-          `<?author keep?>${stringDeclarations}`,
+          `<?author keep?>${stringDeclarations}${note}`,
           scoredIf(
             `<qti-match><qti-variable identifier="RESPONSE"/><qti-value base-type="string">7&nbsp;<!-- kept --></qti-value></qti-match>`,
           ),
@@ -207,7 +208,7 @@ describe("repairTimeBackText", () => {
         assert.strictEqual(
           written.text,
           `${prolog}${plainItem(
-            `<?author keep?>${stringDeclarations}`,
+            `<?author keep?>${stringDeclarations}${note}`,
             scoredIf(
               `<qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">7&nbsp;<!-- kept --></qti-base-value></qti-match>`,
             ),
@@ -246,6 +247,36 @@ describe("repairTimeBackText", () => {
         ),
       );
       assert.deepStrictEqual(yield* repaired(literal, new Set()), { fired: [], text: literal });
+    }),
+  );
+
+  it.effect("renames a prefixed element with its prefix, and repairs nothing twice", () =>
+    Effect.gen(function* () {
+      const q = (text: string): string =>
+        text.replaceAll("<qti-", "<qti:qti-").replaceAll("</qti-", "</qti:qti-");
+      const literal = (name: string): string =>
+        q(
+          `<qti-match><qti-variable identifier="RESPONSE"/><${name} base-type="string">7</${name}></qti-match>`,
+        );
+      const before = textItem(q(stringDeclarations), q(scoredIf(literal("qti-value"))), "qti");
+      const written = yield* repaired(before, content);
+      assert.deepStrictEqual(written.fired, ["value-literal"]);
+      assert.strictEqual(
+        written.text,
+        textItem(q(stringDeclarations), q(scoredIf(literal("qti-base-value"))), "qti"),
+      );
+      assert.deepStrictEqual(yield* repaired(written.text, content), {
+        fired: [],
+        text: written.text,
+      });
+    }),
+  );
+
+  it.effect("refuses a text whose declaration names an encoding other than UTF-8", () =>
+    Effect.gen(function* () {
+      const before = `<?xml version="1.0" encoding="ISO-8859-1"?>${plainItem(stringDeclarations, scoredIf(`<qti-match><qti-variable identifier="RESPONSE"/><qti-value base-type="string">7 × 2</qti-value></qti-match>`))}`;
+      const refused = yield* Effect.flip(repairTimeBackText(before, content));
+      assert.strictEqual(refused._tag, "DeclaredEncoding");
     }),
   );
 });
