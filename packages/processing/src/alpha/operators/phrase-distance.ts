@@ -48,6 +48,12 @@ import { nullOf, single } from "#processing/value.ts";
 const singularOf: ReadonlyMap<string, string> = firstRows(irregularPlurals);
 
 /**
+ * The irregular plurals' singulars, each its own singular: `radius` is the singular of `radii`, so
+ * no rule below reads its final `s` as a plural's.
+ */
+const irregularSingulars: ReadonlySet<string> = new Set(singularOf.values());
+
+/**
  * The `-ie` nouns.
  */
 const ie: ReadonlySet<string> = new Set(ieNouns);
@@ -93,9 +99,9 @@ const sEnd = regex("s$", "u");
 const ssEnd = regex("ss$", "u");
 
 /**
- * The English singular of a folded word: its irregular singular, then `ies` to `y` unless it is an
- * `-ie` noun, then `(ch|sh|x|ss)es` to the stem, then a final `s` dropped unless it is no plural or
- * ends in `ss`.
+ * The English singular of a folded word: its irregular singular, itself where it is an irregular
+ * plural's singular, then `ies` to `y` unless it is an `-ie` noun, then `(ch|sh|x|ss)es` to the
+ * stem, then a final `s` dropped unless it is no plural or ends in `ss`.
  *
  * @param word - The word.
  * @returns Its singular.
@@ -104,6 +110,10 @@ const singular = (word: string): string => {
   const irregular = singularOf.get(word);
   if (irregular !== undefined) {
     return irregular;
+  }
+
+  if (irregularSingulars.has(word)) {
+    return word;
   }
 
   if (iesEnd.test(word) && !ie.has(word)) {

@@ -6,6 +6,8 @@
  * typo only where it is one of the question's words.
  */
 import { assert, describe, it } from "@effect/vitest";
+import { phraseDistance } from "#processing/alpha/operators/phrase-distance.ts";
+import { irregularPlurals } from "#processing/alpha/vocabulary/words.ts";
 import { alphaDefinitionPrefix } from "#processing/operator.ts";
 import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import { nullOf, single, textValue } from "#processing/value.ts";
@@ -87,5 +89,19 @@ describe("phrase-distance's phrases and words, written as qti-multiples", () => 
       distanceOf(phrases, ["how", "many", "marbles"], "ornage marbles"),
       nullOf({ base: "integer", cardinality: "single" }),
     );
+  });
+});
+
+describe("phrase-distance's singulars", () => {
+  it("reads an irregular plural and its singular as one word, every pair of the table, in either direction", () => {
+    for (const [plural, singular] of irregularPlurals) {
+      assert.strictEqual(phraseDistance(singular, [plural], []), 0, `${singular} for ${plural}`);
+      assert.strictEqual(phraseDistance(plural, [singular], []), 0, `${plural} for ${singular}`);
+    }
+  });
+  it("keeps radius, fungus and parenthesis whole: radius is not radii's typo", () => {
+    assert.strictEqual(phraseDistance("radius", ["radii"], []), 0);
+    assert.strictEqual(phraseDistance("fungus", ["fungi"], []), 0);
+    assert.strictEqual(phraseDistance("parenthesis", ["parentheses"], []), 0);
   });
 });
