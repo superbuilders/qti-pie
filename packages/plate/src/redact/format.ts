@@ -988,6 +988,18 @@ const memberBound = (base: BaseType, size: ValueSize, options: BoundOptions): nu
 };
 
 /**
+ * Count the characters of a number of parts that each print the same most: none where each prints
+ * none, however many there are. Plain multiplication gives `NaN` for unboundedly many parts that
+ * each print nothing (`Infinity * 0`), and a `NaN` bound is past no budget, so a value of
+ * unboundedly many empty members joined by a delimiter would pass as bounded.
+ *
+ * @param count How many parts, `Infinity` where nothing bounds them.
+ * @param each The most characters each prints.
+ * @returns The most they print together.
+ */
+const timesEach = (count: number, each: number): number => (each === 0 ? 0 : count * each);
+
+/**
  * Give the most characters {@link formatPrinted} writes for any value of a type within a size,
  * through a printed variable's attributes: each member's most ({@link memberBound}) times the
  * most members, and the delimiter between each two. A bound past {@link textBound} says some
@@ -1010,5 +1022,5 @@ export const printedTextBound = (
 
   const member = memberBound(type.base, size, options);
 
-  return size.members * member + (size.members - 1) * options.delimiter.length;
+  return timesEach(size.members, member) + timesEach(size.members - 1, options.delimiter.length);
 };

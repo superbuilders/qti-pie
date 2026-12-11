@@ -144,3 +144,14 @@ describe("printedTextBound", () => {
     );
   });
 });
+
+describe("printedTextBound over members that each print nothing", () => {
+  it("is past every budget where unboundedly many are joined by a delimiter, and nothing where none joins them", () => {
+    const options = { ...plainPrinting, base: Option.none(), format: Option.some(layoutOf("")) };
+    const type = { base: "integer", cardinality: "multiple" } as const;
+    const unbounded = { bits: 8, chars: 0, members: Number.POSITIVE_INFINITY };
+
+    assert.strictEqual(printedTextBound(type, unbounded, options), Number.POSITIVE_INFINITY);
+    assert.strictEqual(printedTextBound(type, unbounded, { ...options, delimiter: "" }), 0);
+  });
+});
