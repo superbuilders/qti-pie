@@ -574,7 +574,11 @@ export const importPackagesThrough = Effect.fn("import.importPackages")(function
   }
 
   const store = yield* MediaStore;
-  const programs = yield* Effect.forEach(packages, admitPackage);
+  const programs = yield* Effect.forEach(packages, (pkg) =>
+    admitPackage(pkg).pipe(
+      Effect.mapError((refusal) => new PackagesRefused({ packages: [pkg.name], refusal })),
+    ),
+  );
   const written = Arr.map(programs, (program): Written => ({
     ...program,
     texts: new Map(

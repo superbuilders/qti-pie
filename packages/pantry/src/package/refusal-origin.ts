@@ -97,7 +97,10 @@ export const RefusedLaw = Schema.Union([
 /**
  * Where a refusal comes from: `Reader`, the reader, the ZIP container, the package reader or the
  * codec, before any row exists, with the `entry` it refused, the document it could not read, the
- * entry the container or the reader named, or the package itself for a refusal of the whole; or
+ * entry the container or the reader named, or the package itself for a refusal of the whole;
+ * `Judge`, admission's host judge, with the entry and the laws it found broken; `Bound`, a text
+ * of a package's rows past its field's declared byte bound (`#pantry/import/bounds.ts`), with the
+ * entry it is of, its relation and field, the bound and its bytes, found before any SQL; or
  * `Database`, an `invariant-rejected` outcome, with how grizzle
  * decided its laws, every law it named, the source of every law the table holds (none where it
  * holds none of them) and its witness's kind.
@@ -105,6 +108,13 @@ export const RefusedLaw = Schema.Union([
 export const RefusalOrigin = Schema.Union([
   Schema.TaggedStruct("Reader", { entry: Schema.String }),
   Schema.TaggedStruct("Judge", { entry: Schema.String, laws: Schema.Array(Schema.String) }),
+  Schema.TaggedStruct("Bound", {
+    bound: Schema.Number,
+    bytes: Schema.Number,
+    entry: Schema.String,
+    field: Schema.String,
+    relation: Schema.String,
+  }),
   Schema.TaggedStruct("Database", {
     kind: RefusedKind,
     laws: Schema.NonEmptyArray(RefusedLaw),
