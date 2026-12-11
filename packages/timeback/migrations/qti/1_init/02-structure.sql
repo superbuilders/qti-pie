@@ -576,6 +576,7 @@ CREATE TABLE "timeback_stored"."document_change" (
   "kind" "qti"."document_root" NOT NULL,
   "at" "qti"."__domain_4rhue24ldm" NOT NULL,
   "created_at" "qti"."__domain_n5ybp26a7w" NOT NULL,
+  "floor" "qti"."__domain_4rhue24ldm" NOT NULL,
   "has_metadata" boolean NOT NULL,
   "has_owner" boolean NOT NULL,
   "has_tools" boolean NOT NULL,
@@ -589,10 +590,11 @@ CREATE TABLE "timeback_stored"."document_change" (
   "updated_at" "qti"."__domain_n5ybp26a7w" NOT NULL,
   "version" "qti"."__domain_4rhue24ldm" NOT NULL,
   "prior" bigint GENERATED ALWAYS AS (("seq"::numeric - (1::bigint)::numeric)::bigint) STORED NOT NULL,
-  "__source_bofs2gckm7" smallint GENERATED ALWAYS AS (CASE WHEN "source" = 0::smallint THEN "source" END) STORED,
+  "__floor_7r5lu6i4m5" bigint GENERATED ALWAYS AS (CASE WHEN "source" = 0::smallint THEN "floor" END) STORED,
   "__pred_seq_jrs27cqvku" bigint GENERATED ALWAYS AS (CASE WHEN "seq" > 0::bigint THEN "seq"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__document_change_pk_iu7gnnkdmo" PRIMARY KEY ("identifier", "kind", "at"),
   CONSTRAINT "__document_change_key_kind_identifier_seq_l64gqlbrv6" UNIQUE NULLS DISTINCT ("kind", "identifier", "seq"),
+  CONSTRAINT "revision_above_its_floor" CHECK ((("floor" = 0::bigint OR "source" = 0::smallint) AND "floor" < "revision") IS TRUE),
   CONSTRAINT "first_change_creates" CHECK ((("created_at" = "updated_at" AND "standing" = 0::smallint OR "source" = 1::smallint) AND "metadata_seq" = 0::bigint AND "owner_seq" = 0::bigint AND "tools_seq" = 0::bigint OR "seq" > 0::bigint) IS TRUE),
   CONSTRAINT "created_before_updated" CHECK (("created_at" <= "updated_at" OR "source" = 1::smallint) IS TRUE),
   CONSTRAINT "tools_of_a_test" CHECK (("has_tools" = false AND "tools_seq" = 0::bigint OR "kind" = 2::smallint) IS TRUE)
@@ -668,6 +670,7 @@ CREATE TABLE "timeback_stored"."metadata_string" (
   "__predecessor_strings_dvd7mt5n24" bigint GENERATED ALWAYS AS (CASE WHEN "__index_strings_axgcr22lz4" > 0::bigint THEN "__index_strings_axgcr22lz4"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__metadata_string_pk_asauju4aeo" PRIMARY KEY ("identifier", "kind", "seq", "depth", "path", "value_digest"),
   CONSTRAINT "__metadata_string_check_metadata_string_pk_atdwb2binn" CHECK (("value_digest" = "qti"."__text_digest_t4dd2q37je"("value")) IS TRUE),
+  CONSTRAINT "root_string_has_no_path" CHECK (("depth" > 0::bigint OR "path" = ''::"pg_catalog"."text") IS TRUE),
   CONSTRAINT "__metadata_string_key_identifier_kind_seq_index_fj3b23dhsq" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "__index_strings_axgcr22lz4"),
   CONSTRAINT "__metadata_string_key_identifier_kind_seq_index_sxigbh7yha" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "__index_strings_axgcr22lz4", "__next_strings_c7mjxfxouh"),
   CONSTRAINT "__metadata_string_key_identifier_kind_seq_mnknt2yw7m" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "__predecessor_strings_dvd7mt5n24"),
@@ -699,6 +702,7 @@ CREATE TABLE "timeback_stored"."revision_floor" (
   "floor" "qti"."__domain_4rhue24ldm" NOT NULL,
   "source" "timeback_stored"."change_source" NOT NULL,
   CONSTRAINT "__revision_floor_pk_zgacb7glwb" PRIMARY KEY ("source"),
+  CONSTRAINT "__revision_floor_key_source_floor_qczudiz54b" UNIQUE NULLS DISTINCT ("source", "floor"),
   CONSTRAINT "floor_of_the_store" CHECK (("floor" < 9223372036854775807::bigint AND "source" = 0::smallint) IS TRUE)
 );
 
@@ -726,6 +730,7 @@ CREATE TABLE "timeback_stored"."test_tools" (
   "__identifier_viqbpd6b4b" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "tools" > 0::bigint THEN "identifier" END) STORED,
   "__pred_tools_c2n5zr3pzc" bigint GENERATED ALWAYS AS (CASE WHEN "tools" > 0::bigint THEN "tools"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__test_tools_pk_wc6y7766u7" PRIMARY KEY ("identifier", "kind", "seq"),
+  CONSTRAINT "tools_are_a_test_s" CHECK (("kind" = 2::smallint) IS TRUE),
   CONSTRAINT "__test_tools_key_identifier_kind_seq_p2mudce6fo" UNIQUE NULLS DISTINCT ("__identifier_viqbpd6b4b", "kind", "seq")
 );
 
@@ -837,14 +842,65 @@ ALTER TABLE "qti_traits"."__stored_tptoirumbk" ADD CONSTRAINT "__item_trait_key_
 
 REVOKE ALL ON TABLE "qti_traits"."__stored_tptoirumbk" FROM PUBLIC;
 
-CREATE TABLE "timeback"."__stored_fibgjzcsaj" ("created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version", "revision", "seq", "source", "standing", "tools_seq", "updated_at", "version") AS
+CREATE TABLE "timeback"."__stored_b4t5hllert" ("identifier", "kind", "number", "prior_version", "seq") AS
+SELECT "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."number" AS "number", "r5"."version" AS "priorVersion", "r1"."seq" AS "seq"
+FROM "timeback_stored"."document_version" AS "r1", "timeback_stored"."document_change" AS "r3", "timeback_stored"."document_change" AS "r5"
+WHERE "r1"."identifier" = "r3"."identifier" AND "r1"."kind" = "r3"."kind" AND "r1"."seq" = "r3"."seq" AND "r1"."identifier" = "r5"."identifier" AND "r1"."kind" = "r5"."kind" AND "r3"."prior" = "r5"."seq"
+WITH NO DATA;
+
+ALTER TABLE "timeback"."__stored_b4t5hllert"
+  ADD CONSTRAINT "__version_after_key_identifier_kind_number_prior_2ekpb6btxs" PRIMARY KEY ("identifier", "kind", "number", "prior_version"),
+  ALTER COLUMN "seq" SET NOT NULL;
+
+REVOKE ALL ON TABLE "timeback"."__stored_b4t5hllert" FROM PUBLIC;
+
+ALTER TABLE "timeback"."__stored_b4t5hllert" ADD CONSTRAINT "version_after_its_predecessor" CHECK (("prior_version" < "number") IS TRUE);
+
+CREATE TABLE "timeback"."__stored_qntnajf34x" ("identifier", "kind", "number", "seq", "version") AS
+SELECT "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."number" AS "number", "r1"."seq" AS "seq", "r4"."c9" AS "version"
+FROM "timeback_stored"."document_version" AS "r1", LATERAL (SELECT "r3"."version" FROM "timeback_stored"."document_change" AS "r3" WHERE "r1"."identifier" = "r3"."identifier" AND "r1"."kind" = "r3"."kind" AND "r1"."seq" = "r3"."seq" OFFSET 0) AS "r4"("c9")
+WITH NO DATA;
+
+ALTER TABLE "timeback"."__stored_qntnajf34x"
+  ADD CONSTRAINT "__version_added_key_identifier_kind_number_rwj4wozsae" PRIMARY KEY ("identifier", "kind", "number"),
+  ALTER COLUMN "seq" SET NOT NULL,
+  ALTER COLUMN "version" SET NOT NULL;
+
+REVOKE ALL ON TABLE "timeback"."__stored_qntnajf34x" FROM PUBLIC;
+
+ALTER TABLE "timeback"."__stored_qntnajf34x" ADD CONSTRAINT "version_within_its_change" CHECK (("number" <= "version") IS TRUE);
+
+CREATE TABLE "timeback"."__stored_2t5q6mixyv" ("at", "created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "revision", "seq", "standing", "tools_seq", "updated_at", "version") AS
+SELECT "r1"."at" AS "at", "r1"."created_at" AS "createdAt", "r1"."has_metadata" AS "hasMetadata", "r1"."has_owner" AS "hasOwner", "r1"."has_tools" AS "hasTools", "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."metadata_seq" AS "metadataSeq", "r1"."owner_seq" AS "ownerSeq", "r1"."revision" AS "revision", "r1"."seq" AS "seq", "r1"."standing" AS "standing", "r1"."tools_seq" AS "toolsSeq", "r1"."updated_at" AS "updatedAt", "r1"."version" AS "version"
+FROM "timeback_stored"."document_change" AS "r1"
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."identifier" FROM "timeback_stored"."document_change" AS "r4" WHERE "r4"."prior" = "r1"."seq" AND "r4"."identifier" = "r1"."identifier" AND "r4"."kind" = "r1"."kind" OFFSET 0) AS "r8"("c40"))
+WITH NO DATA;
+
+ALTER TABLE "timeback"."__stored_2t5q6mixyv"
+  ADD CONSTRAINT "__current_change_key_at_identifier_kind_esrtzlczn5" PRIMARY KEY ("identifier", "kind", "at"),
+  ALTER COLUMN "created_at" SET NOT NULL,
+  ALTER COLUMN "has_metadata" SET NOT NULL,
+  ALTER COLUMN "has_owner" SET NOT NULL,
+  ALTER COLUMN "has_tools" SET NOT NULL,
+  ALTER COLUMN "metadata_seq" SET NOT NULL,
+  ALTER COLUMN "owner_seq" SET NOT NULL,
+  ALTER COLUMN "revision" SET NOT NULL,
+  ALTER COLUMN "seq" SET NOT NULL,
+  ALTER COLUMN "standing" SET NOT NULL,
+  ALTER COLUMN "tools_seq" SET NOT NULL,
+  ALTER COLUMN "updated_at" SET NOT NULL,
+  ALTER COLUMN "version" SET NOT NULL;
+
+REVOKE ALL ON TABLE "timeback"."__stored_2t5q6mixyv" FROM PUBLIC;
+
+CREATE TABLE "timeback"."__stored_2vqq5vrebc" ("created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version", "revision", "seq", "source", "standing", "tools_seq", "updated_at", "version") AS
 SELECT "r1"."created_at" AS "createdAt", "r1"."has_metadata" AS "hasMetadata", "r1"."has_owner" AS "hasOwner", "r1"."has_tools" AS "hasTools", "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."metadata_seq" AS "metadataSeq", "r1"."owner_seq" AS "ownerSeq", "r3"."created_at" AS "priorCreatedAt", "r3"."has_metadata" AS "priorHasMetadata", "r3"."has_owner" AS "priorHasOwner", "r3"."has_tools" AS "priorHasTools", "r3"."metadata_seq" AS "priorMetadataSeq", "r3"."owner_seq" AS "priorOwnerSeq", "r3"."revision" AS "priorRevision", "r3"."source" AS "priorSource", "r3"."standing" AS "priorStanding", "r3"."tools_seq" AS "priorToolsSeq", "r3"."updated_at" AS "priorUpdatedAt", "r3"."version" AS "priorVersion", "r1"."revision" AS "revision", "r1"."seq" AS "seq", "r1"."source" AS "source", "r1"."standing" AS "standing", "r1"."tools_seq" AS "toolsSeq", "r1"."updated_at" AS "updatedAt", "r1"."version" AS "version"
 FROM "timeback_stored"."document_change" AS "r1", "timeback_stored"."document_change" AS "r3"
 WHERE "r1"."identifier" = "r3"."identifier" AND "r1"."kind" = "r3"."kind" AND "r1"."prior" = "r3"."seq"
 WITH NO DATA;
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj"
-  ADD CONSTRAINT "__change_step_key_identifier_kind_seq_prior_created_kxkgnferne" PRIMARY KEY ("identifier", "kind", "seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version"),
+ALTER TABLE "timeback"."__stored_2vqq5vrebc"
+  ADD CONSTRAINT "__change_step_key_identifier_kind_seq_prior_created_jwmietlvmp" PRIMARY KEY ("identifier", "kind", "seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version"),
   ALTER COLUMN "created_at" SET NOT NULL,
   ALTER COLUMN "has_metadata" SET NOT NULL,
   ALTER COLUMN "has_owner" SET NOT NULL,
@@ -858,72 +914,23 @@ ALTER TABLE "timeback"."__stored_fibgjzcsaj"
   ALTER COLUMN "updated_at" SET NOT NULL,
   ALTER COLUMN "version" SET NOT NULL;
 
-REVOKE ALL ON TABLE "timeback"."__stored_fibgjzcsaj" FROM PUBLIC;
+REVOKE ALL ON TABLE "timeback"."__stored_2vqq5vrebc" FROM PUBLIC;
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj" ADD CONSTRAINT "loaded_before_stored" CHECK (("prior_source" = 1::smallint OR "source" = 0::smallint) IS TRUE);
+ALTER TABLE "timeback"."__stored_2vqq5vrebc" ADD CONSTRAINT "loaded_before_stored" CHECK (("prior_source" = 1::smallint OR "source" = 0::smallint) IS TRUE);
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj" ADD CONSTRAINT "revision_rises" CHECK (("prior_revision" < "revision") IS TRUE);
+ALTER TABLE "timeback"."__stored_2vqq5vrebc" ADD CONSTRAINT "revision_rises" CHECK (("prior_revision" < "revision") IS TRUE);
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj" ADD CONSTRAINT "step_after_live_continues" CHECK ((("has_metadata" = "prior_has_metadata" AND "metadata_seq" = "prior_metadata_seq" OR "metadata_seq" = "seq") AND ("has_owner" = "prior_has_owner" AND "owner_seq" = "prior_owner_seq" OR "owner_seq" = "seq") AND ("has_tools" = "prior_has_tools" AND "prior_tools_seq" = "tools_seq" OR "seq" = "tools_seq") AND ("created_at" = "prior_created_at" OR "source" = 1::smallint) OR "prior_standing" = 1::smallint) IS TRUE);
+ALTER TABLE "timeback"."__stored_2vqq5vrebc" ADD CONSTRAINT "step_after_live_continues" CHECK ((("has_metadata" = "prior_has_metadata" AND "metadata_seq" = "prior_metadata_seq" OR "metadata_seq" = "seq") AND ("has_owner" = "prior_has_owner" AND "owner_seq" = "prior_owner_seq" OR "owner_seq" = "seq") AND ("has_tools" = "prior_has_tools" AND "prior_tools_seq" = "tools_seq" OR "seq" = "tools_seq") AND ("created_at" = "prior_created_at" OR "source" = 1::smallint) OR "prior_standing" = 1::smallint) IS TRUE);
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj" ADD CONSTRAINT "step_after_withdrawn_revives" CHECK ((("created_at" = "updated_at" OR "source" = 1::smallint) AND ("kind" <> 2::smallint OR "seq" = "tools_seq") AND "metadata_seq" = "seq" AND "owner_seq" = "seq" AND "standing" = 0::smallint OR "prior_standing" = 0::smallint) IS TRUE);
+ALTER TABLE "timeback"."__stored_2vqq5vrebc" ADD CONSTRAINT "step_after_withdrawn_revives" CHECK ((("created_at" = "updated_at" OR "source" = 1::smallint) AND ("kind" <> 2::smallint OR "seq" = "tools_seq") AND "metadata_seq" = "seq" AND "owner_seq" = "seq" AND "standing" = 0::smallint OR "prior_standing" = 0::smallint) IS TRUE);
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj" ADD CONSTRAINT "updated_never_falls" CHECK (("prior_updated_at" <= "updated_at" OR "source" = 1::smallint) IS TRUE);
+ALTER TABLE "timeback"."__stored_2vqq5vrebc" ADD CONSTRAINT "updated_never_falls" CHECK (("prior_updated_at" <= "updated_at" OR "source" = 1::smallint) IS TRUE);
 
-ALTER TABLE "timeback"."__stored_fibgjzcsaj" ADD CONSTRAINT "version_never_falls" CHECK (("prior_version" <= "version") IS TRUE);
+ALTER TABLE "timeback"."__stored_2vqq5vrebc" ADD CONSTRAINT "version_never_falls" CHECK (("prior_version" <= "version") IS TRUE);
 
-CREATE TABLE "timeback"."__stored_nhngdankcj" ("identifier", "kind", "number", "prior_version", "seq") AS
-SELECT "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."number" AS "number", "r5"."version" AS "priorVersion", "r1"."seq" AS "seq"
-FROM "timeback_stored"."document_version" AS "r1", "timeback_stored"."document_change" AS "r3", "timeback_stored"."document_change" AS "r5"
-WHERE "r1"."identifier" = "r3"."identifier" AND "r1"."kind" = "r3"."kind" AND "r1"."seq" = "r3"."seq" AND "r1"."identifier" = "r5"."identifier" AND "r1"."kind" = "r5"."kind" AND "r3"."prior" = "r5"."seq"
-WITH NO DATA;
+CREATE UNIQUE INDEX "__current_change_key_identifier_kind_seq_edbcghiuow" ON "timeback"."__stored_2t5q6mixyv" USING btree ("identifier", "kind", "seq");
 
-ALTER TABLE "timeback"."__stored_nhngdankcj"
-  ADD CONSTRAINT "__version_after_key_identifier_kind_number_prior_aoyugidxmv" PRIMARY KEY ("identifier", "kind", "number", "prior_version"),
-  ALTER COLUMN "seq" SET NOT NULL;
-
-REVOKE ALL ON TABLE "timeback"."__stored_nhngdankcj" FROM PUBLIC;
-
-ALTER TABLE "timeback"."__stored_nhngdankcj" ADD CONSTRAINT "version_after_its_predecessor" CHECK (("prior_version" < "number") IS TRUE);
-
-CREATE TABLE "timeback"."__stored_r2l64impsj" ("identifier", "kind", "number", "seq", "version") AS
-SELECT "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."number" AS "number", "r1"."seq" AS "seq", "r4"."c9" AS "version"
-FROM "timeback_stored"."document_version" AS "r1", LATERAL (SELECT "r3"."version" FROM "timeback_stored"."document_change" AS "r3" WHERE "r1"."identifier" = "r3"."identifier" AND "r1"."kind" = "r3"."kind" AND "r1"."seq" = "r3"."seq" OFFSET 0) AS "r4"("c9")
-WITH NO DATA;
-
-ALTER TABLE "timeback"."__stored_r2l64impsj"
-  ADD CONSTRAINT "__version_added_key_identifier_kind_number_sbovohbqex" PRIMARY KEY ("identifier", "kind", "number"),
-  ALTER COLUMN "seq" SET NOT NULL,
-  ALTER COLUMN "version" SET NOT NULL;
-
-REVOKE ALL ON TABLE "timeback"."__stored_r2l64impsj" FROM PUBLIC;
-
-ALTER TABLE "timeback"."__stored_r2l64impsj" ADD CONSTRAINT "version_within_its_change" CHECK (("number" <= "version") IS TRUE);
-
-CREATE TABLE "timeback"."__stored_npv2t3dbbn" ("at", "created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "revision", "seq", "standing", "tools_seq", "updated_at", "version") AS
-SELECT "r1"."at" AS "at", "r1"."created_at" AS "createdAt", "r1"."has_metadata" AS "hasMetadata", "r1"."has_owner" AS "hasOwner", "r1"."has_tools" AS "hasTools", "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."metadata_seq" AS "metadataSeq", "r1"."owner_seq" AS "ownerSeq", "r1"."revision" AS "revision", "r1"."seq" AS "seq", "r1"."standing" AS "standing", "r1"."tools_seq" AS "toolsSeq", "r1"."updated_at" AS "updatedAt", "r1"."version" AS "version"
-FROM "timeback_stored"."document_change" AS "r1"
-WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."identifier" FROM "timeback_stored"."document_change" AS "r4" WHERE "r4"."prior" = "r1"."seq" AND "r4"."identifier" = "r1"."identifier" AND "r4"."kind" = "r1"."kind" OFFSET 0) AS "r8"("c40"))
-WITH NO DATA;
-
-ALTER TABLE "timeback"."__stored_npv2t3dbbn"
-  ADD CONSTRAINT "__current_change_key_at_identifier_kind_mci747zxiv" PRIMARY KEY ("identifier", "kind", "at"),
-  ALTER COLUMN "created_at" SET NOT NULL,
-  ALTER COLUMN "has_metadata" SET NOT NULL,
-  ALTER COLUMN "has_owner" SET NOT NULL,
-  ALTER COLUMN "has_tools" SET NOT NULL,
-  ALTER COLUMN "metadata_seq" SET NOT NULL,
-  ALTER COLUMN "owner_seq" SET NOT NULL,
-  ALTER COLUMN "revision" SET NOT NULL,
-  ALTER COLUMN "seq" SET NOT NULL,
-  ALTER COLUMN "standing" SET NOT NULL,
-  ALTER COLUMN "tools_seq" SET NOT NULL,
-  ALTER COLUMN "updated_at" SET NOT NULL,
-  ALTER COLUMN "version" SET NOT NULL;
-
-REVOKE ALL ON TABLE "timeback"."__stored_npv2t3dbbn" FROM PUBLIC;
-
-CREATE UNIQUE INDEX "__current_change_key_identifier_kind_seq_u6tpghanjl" ON "timeback"."__stored_npv2t3dbbn" USING btree ("identifier", "kind", "seq");
+CREATE UNIQUE INDEX "__current_change_key_identifier_kind_ngkn5h4ldl" ON "timeback"."__stored_2t5q6mixyv" USING btree ("identifier", "kind");
 
 INSERT INTO "qti"."__stored_wyciv4xk6w" ("package", "path")
 SELECT "r1"."c23" AS "package", "r1"."c24" AS "path"
@@ -937,26 +944,26 @@ INSERT INTO "qti_traits"."__stored_tptoirumbk" ("package", "path", "trait")
 SELECT "r8"."c52" AS "package", "r8"."c53" AS "path", "r8"."c54"::"qti"."item_trait_kind" AS "trait"
 FROM ((SELECT "r9"."c52", "r9"."c53", "r9"."c54" FROM (SELECT "r10"."package", "r10"."path", 0::smallint FROM "qti"."item_mode" AS "r10" WHERE "r10"."adaptive" = true OFFSET 0) AS "r9"("c52", "c53", "c54") UNION SELECT "r11"."c52", "r11"."c53", "r11"."c54" FROM (SELECT "r12"."package", "r12"."path", 2::smallint FROM "qti"."item_mode" AS "r12" WHERE "r12"."has_template_processing" = true OFFSET 0) AS "r11"("c52", "c53", "c54") UNION SELECT "r13"."c52", "r13"."c53", "r13"."c54" FROM (SELECT "r14"."package", "r14"."path", 4::smallint FROM "qti"."interaction" AS "r14" WHERE "r14"."kind" = 21::smallint OFFSET 0) AS "r13"("c52", "c53", "c54") UNION SELECT "r15"."c52", "r15"."c53", "r15"."c54" FROM (SELECT "r16"."package", "r16"."path", 1::smallint FROM "qti"."typed_declaration_name" AS "r16" WHERE "r16"."base_type" = 10::smallint OFFSET 0) AS "r15"("c52", "c53", "c54") UNION SELECT "r17"."c52", "r17"."c53", "r17"."c54" FROM (SELECT "r18"."package", "r18"."path", 3::smallint FROM "qti"."document" AS "r18" WHERE "r18"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r20"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r20" WHERE "r20"."package" = "r18"."package" AND "r20"."path" = "r18"."path" OFFSET 0) AS "r19"("c47")) OFFSET 0) AS "r17"("c52", "c53", "c54"))) AS "r8"("c52", "c53", "c54");
 
-INSERT INTO "timeback"."__stored_fibgjzcsaj" ("created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version", "revision", "seq", "source", "standing", "tools_seq", "updated_at", "version")
-SELECT "r21"."created_at" AS "createdAt", "r21"."has_metadata" AS "hasMetadata", "r21"."has_owner" AS "hasOwner", "r21"."has_tools" AS "hasTools", "r21"."identifier" AS "identifier", "r21"."kind" AS "kind", "r21"."metadata_seq" AS "metadataSeq", "r21"."owner_seq" AS "ownerSeq", "r22"."created_at" AS "priorCreatedAt", "r22"."has_metadata" AS "priorHasMetadata", "r22"."has_owner" AS "priorHasOwner", "r22"."has_tools" AS "priorHasTools", "r22"."metadata_seq" AS "priorMetadataSeq", "r22"."owner_seq" AS "priorOwnerSeq", "r22"."revision" AS "priorRevision", "r22"."source" AS "priorSource", "r22"."standing" AS "priorStanding", "r22"."tools_seq" AS "priorToolsSeq", "r22"."updated_at" AS "priorUpdatedAt", "r22"."version" AS "priorVersion", "r21"."revision" AS "revision", "r21"."seq" AS "seq", "r21"."source" AS "source", "r21"."standing" AS "standing", "r21"."tools_seq" AS "toolsSeq", "r21"."updated_at" AS "updatedAt", "r21"."version" AS "version"
-FROM "timeback_stored"."document_change" AS "r21" CROSS JOIN "timeback_stored"."document_change" AS "r22"
-WHERE "r21"."identifier" = "r22"."identifier" AND "r21"."kind" = "r22"."kind" AND "r21"."prior" = "r22"."seq";
+INSERT INTO "timeback"."__stored_b4t5hllert" ("identifier", "kind", "number", "prior_version", "seq")
+SELECT "r21"."identifier" AS "identifier", "r21"."kind" AS "kind", "r21"."number" AS "number", "r23"."version" AS "priorVersion", "r21"."seq" AS "seq"
+FROM "timeback_stored"."document_version" AS "r21" CROSS JOIN "timeback_stored"."document_change" AS "r22" CROSS JOIN "timeback_stored"."document_change" AS "r23"
+WHERE "r21"."identifier" = "r22"."identifier" AND "r21"."kind" = "r22"."kind" AND "r21"."seq" = "r22"."seq" AND "r21"."identifier" = "r23"."identifier" AND "r21"."kind" = "r23"."kind" AND "r22"."prior" = "r23"."seq";
 
-INSERT INTO "timeback"."__stored_nhngdankcj" ("identifier", "kind", "number", "prior_version", "seq")
-SELECT "r23"."identifier" AS "identifier", "r23"."kind" AS "kind", "r23"."number" AS "number", "r25"."version" AS "priorVersion", "r23"."seq" AS "seq"
-FROM "timeback_stored"."document_version" AS "r23" CROSS JOIN "timeback_stored"."document_change" AS "r24" CROSS JOIN "timeback_stored"."document_change" AS "r25"
-WHERE "r23"."identifier" = "r24"."identifier" AND "r23"."kind" = "r24"."kind" AND "r23"."seq" = "r24"."seq" AND "r23"."identifier" = "r25"."identifier" AND "r23"."kind" = "r25"."kind" AND "r24"."prior" = "r25"."seq";
-
-INSERT INTO "timeback"."__stored_r2l64impsj" ("identifier", "kind", "number", "seq", "version")
-SELECT "r26"."identifier" AS "identifier", "r26"."kind" AS "kind", "r26"."number" AS "number", "r26"."seq" AS "seq", "r27"."c9" AS "version"
-FROM "timeback_stored"."document_version" AS "r26" CROSS JOIN LATERAL (SELECT "r28"."version" FROM "timeback_stored"."document_change" AS "r28" WHERE "r26"."identifier" = "r28"."identifier" AND "r26"."kind" = "r28"."kind" AND "r26"."seq" = "r28"."seq" OFFSET 0) AS "r27"("c9");
+INSERT INTO "timeback"."__stored_qntnajf34x" ("identifier", "kind", "number", "seq", "version")
+SELECT "r24"."identifier" AS "identifier", "r24"."kind" AS "kind", "r24"."number" AS "number", "r24"."seq" AS "seq", "r25"."c9" AS "version"
+FROM "timeback_stored"."document_version" AS "r24" CROSS JOIN LATERAL (SELECT "r26"."version" FROM "timeback_stored"."document_change" AS "r26" WHERE "r24"."identifier" = "r26"."identifier" AND "r24"."kind" = "r26"."kind" AND "r24"."seq" = "r26"."seq" OFFSET 0) AS "r25"("c9");
 
 CREATE INDEX "__document_change_ix_identifier_kind_prior_5e23kd4khf" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "prior");
 
-INSERT INTO "timeback"."__stored_npv2t3dbbn" ("at", "created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "revision", "seq", "standing", "tools_seq", "updated_at", "version")
-SELECT "r29"."at" AS "at", "r29"."created_at" AS "createdAt", "r29"."has_metadata" AS "hasMetadata", "r29"."has_owner" AS "hasOwner", "r29"."has_tools" AS "hasTools", "r29"."identifier" AS "identifier", "r29"."kind" AS "kind", "r29"."metadata_seq" AS "metadataSeq", "r29"."owner_seq" AS "ownerSeq", "r29"."revision" AS "revision", "r29"."seq" AS "seq", "r29"."standing" AS "standing", "r29"."tools_seq" AS "toolsSeq", "r29"."updated_at" AS "updatedAt", "r29"."version" AS "version"
-FROM "timeback_stored"."document_change" AS "r29"
-WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r31"."identifier" FROM "timeback_stored"."document_change" AS "r31" WHERE "r31"."prior" = "r29"."seq" AND "r31"."identifier" = "r29"."identifier" AND "r31"."kind" = "r29"."kind" OFFSET 0) AS "r30"("c40"));
+INSERT INTO "timeback"."__stored_2t5q6mixyv" ("at", "created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "revision", "seq", "standing", "tools_seq", "updated_at", "version")
+SELECT "r27"."at" AS "at", "r27"."created_at" AS "createdAt", "r27"."has_metadata" AS "hasMetadata", "r27"."has_owner" AS "hasOwner", "r27"."has_tools" AS "hasTools", "r27"."identifier" AS "identifier", "r27"."kind" AS "kind", "r27"."metadata_seq" AS "metadataSeq", "r27"."owner_seq" AS "ownerSeq", "r27"."revision" AS "revision", "r27"."seq" AS "seq", "r27"."standing" AS "standing", "r27"."tools_seq" AS "toolsSeq", "r27"."updated_at" AS "updatedAt", "r27"."version" AS "version"
+FROM "timeback_stored"."document_change" AS "r27"
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r29"."identifier" FROM "timeback_stored"."document_change" AS "r29" WHERE "r29"."prior" = "r27"."seq" AND "r29"."identifier" = "r27"."identifier" AND "r29"."kind" = "r27"."kind" OFFSET 0) AS "r28"("c40"));
+
+INSERT INTO "timeback"."__stored_2vqq5vrebc" ("created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version", "revision", "seq", "source", "standing", "tools_seq", "updated_at", "version")
+SELECT "r30"."created_at" AS "createdAt", "r30"."has_metadata" AS "hasMetadata", "r30"."has_owner" AS "hasOwner", "r30"."has_tools" AS "hasTools", "r30"."identifier" AS "identifier", "r30"."kind" AS "kind", "r30"."metadata_seq" AS "metadataSeq", "r30"."owner_seq" AS "ownerSeq", "r31"."created_at" AS "priorCreatedAt", "r31"."has_metadata" AS "priorHasMetadata", "r31"."has_owner" AS "priorHasOwner", "r31"."has_tools" AS "priorHasTools", "r31"."metadata_seq" AS "priorMetadataSeq", "r31"."owner_seq" AS "priorOwnerSeq", "r31"."revision" AS "priorRevision", "r31"."source" AS "priorSource", "r31"."standing" AS "priorStanding", "r31"."tools_seq" AS "priorToolsSeq", "r31"."updated_at" AS "priorUpdatedAt", "r31"."version" AS "priorVersion", "r30"."revision" AS "revision", "r30"."seq" AS "seq", "r30"."source" AS "source", "r30"."standing" AS "standing", "r30"."tools_seq" AS "toolsSeq", "r30"."updated_at" AS "updatedAt", "r30"."version" AS "version"
+FROM "timeback_stored"."document_change" AS "r30" CROSS JOIN "timeback_stored"."document_change" AS "r31"
+WHERE "r30"."identifier" = "r31"."identifier" AND "r30"."kind" = "r31"."kind" AND "r30"."prior" = "r31"."seq";
 
 CREATE TABLE "qti"."__timeback_key_head_2rcllqvhhn" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
@@ -1147,7 +1154,7 @@ ALTER TABLE "timeback_stored"."document_change"
   ADD CONSTRAINT "__document_change_fk_kind_identifier_b3d5gap3mx" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__document_change_fk_kind_identifier_version_42oauvyfj4" FOREIGN KEY ("kind", "identifier", "version") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__document_change_fk_kind_identifier_pred_seq_psp6wpipj2" FOREIGN KEY ("kind", "identifier", "__pred_seq_jrs27cqvku") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__document_change_fk_source_l53zm5ziqn" FOREIGN KEY ("__source_bofs2gckm7") REFERENCES "timeback_stored"."revision_floor" ("source") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+  ADD CONSTRAINT "__document_change_fk_source_floor_55odnkko23" FOREIGN KEY ("source", "__floor_7r5lu6i4m5") REFERENCES "timeback_stored"."revision_floor" ("source", "floor") MATCH SIMPLE;
 
 ALTER TABLE "timeback_stored"."document_metadata" ADD CONSTRAINT "__document_metadata_fk_identifier_kind_seq_pred_ib2wofinnu" FOREIGN KEY ("identifier", "kind", "seq", "__pred_strings_joaa4tqfod", "__pred_strings_joaa4tqfod") REFERENCES "timeback_stored"."metadata_string" ("identifier", "kind", "seq", "__index_strings_axgcr22lz4", "__next_strings_c7mjxfxouh") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
@@ -1445,6 +1452,8 @@ COMMENT ON CONSTRAINT "__reference_target_subset_scope_c3rokzko67" ON "timeback_
 
 COMMENT ON CONSTRAINT "__revision_floor_pk_zgacb7glwb" ON "timeback_stored"."revision_floor" IS 'primary key of RevisionFloor';
 
+COMMENT ON CONSTRAINT "__revision_floor_key_source_floor_qczudiz54b" ON "timeback_stored"."revision_floor" IS 'key RevisionFloor(source, floor)';
+
 COMMENT ON CONSTRAINT "__test_tool_pk_i676jd6jya" ON "timeback_stored"."test_tool" IS 'primary key of TestTool';
 
 COMMENT ON CONSTRAINT "__test_tools_pk_wc6y7766u7" ON "timeback_stored"."test_tools" IS 'primary key of TestTools';
@@ -1491,7 +1500,7 @@ COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_slots_hbejr7dmuf" IS 
 
 COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_xml_slots_gfxzgcev5s" IS 'pred(xmlSlots)';
 
-COMMENT ON COLUMN "timeback_stored"."document_change"."__source_bofs2gckm7" IS 'source where Logic.eq(source, "store")';
+COMMENT ON COLUMN "timeback_stored"."document_change"."__floor_7r5lu6i4m5" IS 'floor where Logic.eq(source, "store")';
 
 COMMENT ON COLUMN "timeback_stored"."document_change"."__pred_seq_jrs27cqvku" IS 'pred(seq)';
 
@@ -1727,7 +1736,7 @@ COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_version_42oauvyfj4" 
 
 COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_pred_seq_psp6wpipj2" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(kind, identifier, pred(seq)) to DocumentChange(kind, identifier, seq)';
 
-COMMENT ON CONSTRAINT "__document_change_fk_source_l53zm5ziqn" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(source where Logic.eq(source, "store")) to RevisionFloor(source)';
+COMMENT ON CONSTRAINT "__document_change_fk_source_floor_55odnkko23" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(source, floor where Logic.eq(source, "store")) to RevisionFloor(source, floor)';
 
 COMMENT ON CONSTRAINT "__document_metadata_fk_identifier_kind_seq_pred_ib2wofinnu" ON "timeback_stored"."document_metadata" IS 'foreign key DocumentMetadata(identifier, kind, seq, pred(strings), pred(strings)) to MetadataString(identifier, kind, seq, the index of the family DocumentMetadata.strings, the successor of the family DocumentMetadata.strings)';
 
@@ -1807,23 +1816,25 @@ COMMENT ON TABLE "qti_traits"."__stored_tptoirumbk" IS 'stored canonical relatio
 
 COMMENT ON CONSTRAINT "__item_trait_key_package_path_trait_yw2zdrcbbq" ON "qti_traits"."__stored_tptoirumbk" IS 'key ItemTrait(package, path, trait)';
 
-COMMENT ON TABLE "timeback"."__stored_fibgjzcsaj" IS 'stored canonical relation 688d09705328ed84cc1c45d3042a888fd5714ef8860b156de012d5f10efaa895';
+COMMENT ON TABLE "timeback"."__stored_b4t5hllert" IS 'stored canonical relation 4bbecc7093ec4a593287e60fe421ac80b8c5c2b4c8d58046e0f6785ff7167058';
 
-COMMENT ON CONSTRAINT "__change_step_key_identifier_kind_seq_prior_created_kxkgnferne" ON "timeback"."__stored_fibgjzcsaj" IS 'key ChangeStep(identifier, kind, seq, priorCreatedAt, priorHasMetadata, priorHasOwner, priorHasTools, priorMetadataSeq, priorOwnerSeq, priorRevision, priorSource, priorStanding, priorToolsSeq, priorUpdatedAt, priorVersion)';
+COMMENT ON CONSTRAINT "__version_after_key_identifier_kind_number_prior_2ekpb6btxs" ON "timeback"."__stored_b4t5hllert" IS 'key VersionAfter(identifier, kind, number, priorVersion)';
 
-COMMENT ON TABLE "timeback"."__stored_nhngdankcj" IS 'stored canonical relation 9ea856f8dbbc114ce17bf082ee724779c84b046374fd2d2017e174e374a84d1b';
+COMMENT ON TABLE "timeback"."__stored_qntnajf34x" IS 'stored canonical relation 4da09bd0cd3d2c2f3d02bccf590eac63008c94e57dade417024721ce3575a81d';
 
-COMMENT ON CONSTRAINT "__version_after_key_identifier_kind_number_prior_aoyugidxmv" ON "timeback"."__stored_nhngdankcj" IS 'key VersionAfter(identifier, kind, number, priorVersion)';
+COMMENT ON CONSTRAINT "__version_added_key_identifier_kind_number_rwj4wozsae" ON "timeback"."__stored_qntnajf34x" IS 'key VersionAdded(identifier, kind, number)';
 
-COMMENT ON TABLE "timeback"."__stored_r2l64impsj" IS 'stored canonical relation ba79cc30b5578f64153c73552fe0781b88df7b4869eaea26c99954f54e36f1c6';
+COMMENT ON TABLE "timeback"."__stored_2t5q6mixyv" IS 'stored canonical relation d7d83f82eb2ee106eec308c921e7ec6fbe73d5a8dddeb7a6eb1367017e9bdb73';
 
-COMMENT ON CONSTRAINT "__version_added_key_identifier_kind_number_sbovohbqex" ON "timeback"."__stored_r2l64impsj" IS 'key VersionAdded(identifier, kind, number)';
+COMMENT ON CONSTRAINT "__current_change_key_at_identifier_kind_esrtzlczn5" ON "timeback"."__stored_2t5q6mixyv" IS 'key CurrentChange(at, identifier, kind)';
 
-COMMENT ON TABLE "timeback"."__stored_npv2t3dbbn" IS 'stored canonical relation d62dc322ff5cde46668f7164914c2d4d817178a994402311f517c9a2c97df263';
+COMMENT ON TABLE "timeback"."__stored_2vqq5vrebc" IS 'stored canonical relation f8a6167b836ffa482ba8c89ee420d19ed3488b50d6b0af5326ca388a45d645f7';
 
-COMMENT ON CONSTRAINT "__current_change_key_at_identifier_kind_mci747zxiv" ON "timeback"."__stored_npv2t3dbbn" IS 'key CurrentChange(at, identifier, kind)';
+COMMENT ON CONSTRAINT "__change_step_key_identifier_kind_seq_prior_created_jwmietlvmp" ON "timeback"."__stored_2vqq5vrebc" IS 'key ChangeStep(identifier, kind, seq, priorCreatedAt, priorHasMetadata, priorHasOwner, priorHasTools, priorMetadataSeq, priorOwnerSeq, priorRevision, priorSource, priorStanding, priorToolsSeq, priorUpdatedAt, priorVersion)';
 
-COMMENT ON INDEX "timeback"."__current_change_key_identifier_kind_seq_u6tpghanjl" IS 'key CurrentChange(identifier, kind, seq)';
+COMMENT ON INDEX "timeback"."__current_change_key_identifier_kind_seq_edbcghiuow" IS 'key CurrentChange(identifier, kind, seq)';
+
+COMMENT ON INDEX "timeback"."__current_change_key_identifier_kind_ngkn5h4ldl" IS 'key CurrentChange(identifier, kind)';
 
 COMMENT ON TABLE "qti"."__package_founding_uhrajutine" IS 'founding of unit Package';
 

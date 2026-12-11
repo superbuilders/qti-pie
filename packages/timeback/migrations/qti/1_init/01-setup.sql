@@ -595,9 +595,9 @@ CREATE TYPE "qti"."__delta_news_document_42lob7emwg" AS ("digest" "pg_catalog"."
 
 REVOKE ALL ON TYPE "qti"."__delta_news_document_42lob7emwg" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_change_ihn7hjqao5" AS ("at" bigint, "created_at" bigint, "has_metadata" boolean, "has_owner" boolean, "has_tools" boolean, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "metadata_seq" bigint, "owner_seq" bigint, "prior" bigint, "revision" bigint, "seq" bigint, "source" smallint, "standing" smallint, "tools_seq" bigint, "updated_at" bigint, "version" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_change_guvgj65sng" AS ("at" bigint, "created_at" bigint, "floor" bigint, "has_metadata" boolean, "has_owner" boolean, "has_tools" boolean, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "metadata_seq" bigint, "owner_seq" bigint, "prior" bigint, "revision" bigint, "seq" bigint, "source" smallint, "standing" smallint, "tools_seq" bigint, "updated_at" bigint, "version" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_change_ihn7hjqao5" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_change_guvgj65sng" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_news_document_key_a5kisvjlci" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
@@ -1022,7 +1022,7 @@ COMMENT ON TYPE "qti"."__delta_news_declaration_name_invtnjqemm" IS 'delta of ne
 
 COMMENT ON TYPE "qti"."__delta_news_document_42lob7emwg" IS 'delta of news of Document';
 
-COMMENT ON TYPE "qti"."__delta_news_document_change_ihn7hjqao5" IS 'delta of news of DocumentChange';
+COMMENT ON TYPE "qti"."__delta_news_document_change_guvgj65sng" IS 'delta of news of DocumentChange';
 
 COMMENT ON TYPE "qti"."__delta_news_document_key_a5kisvjlci" IS 'delta of news of DocumentKey';
 

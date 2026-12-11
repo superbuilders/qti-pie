@@ -21,12 +21,14 @@
  *   Its `seq` is gapless from 0 and a key ("Changes gapless"): a write inserts the seq after the
  *   one it read, so a write that read a change another write has since followed meets that write's
  *   row at `(kind, identifier, seq)` and is refused whole, its package with it, which is If-Match's
- *   412 and a lost race alike. Its `revision` (the ETag) rises with `seq` ("Revisions rise"), and a
- *   live writer computes it above the floor. `createdAt` and `updatedAt` are the API's times,
- *   stated microseconds ({@link DocumentTime}): TimeBack's own for a loaded change (`source`
- *   `timeback`), the database's clock never below the change it follows for this store's ("Times").
- *   `version` is the kept version the key serves after the change (design T, Neon round 2 A-12).
- *   Each change after the first follows its predecessor by one closed step ("Change step", on
+ *   412 and a lost race alike. Its `revision` (the ETag) rises with `seq` ("Revisions rise") and is
+ *   above its `floor` ("Above the floor"): {@link RevisionFloor}'s for a change of this store,
+ *   which a containment holds equal to the one stored floor, and 0 for TimeBack's loaded changes,
+ *   whose revisions are TimeBack's own. `createdAt` and `updatedAt` are the API's times, stated
+ *   microseconds ({@link DocumentTime}): TimeBack's own for a loaded change (`source` `timeback`),
+ *   the database's clock never below the change it follows for this store's ("Times"). `version` is
+ *   the kept version the key serves after the change (design T, Neon round 2 A-12). Each change
+ *   after the first follows its predecessor by one closed step ("Change step", on
  *   {@link ChangeStep}): after a live change it continues the key (createdAt carried; owner,
  *   metadata and tools each kept with its presence or set by this change), and after a withdrawn
  *   change it revives it (live, createdAt = updatedAt; owner, metadata and a test's tools set by
@@ -363,6 +365,7 @@ export const DocumentChange = named(
       ...keyed,
       at: g.instant,
       createdAt: DocumentTime,
+      floor: g.natural,
       hasMetadata: g.bool,
       hasOwner: g.bool,
       hasTools: g.bool,
@@ -453,15 +456,22 @@ export const DocumentMetadata = named(
  * TimeBack's list filter reads, every path included, so a path a write adds is filterable the
  * moment it commits, with no schema change (QTI-service's ruling, 2026-12-11). TimeBack's filter
  * (`list-predicates.ts`, `jsonPredicate`) is a lax-mode jsonpath, `$."k1"…."kn" ? (@ op "v")`,
- * whose bound is always a string: it finds a string reached through the keys `k1…kn`, lax mode
- * unwrapping arrays on the way and at the end, and never a number, a boolean or `null`. So the rows
- * of a value are exactly the (path, string) pairs that jsonpath finds, which its writer computes
- * from the canonical JSON at write time, PostgreSQL's own `jsonb_path_exists` its oracle; a key
- * holding a `.` is on no path a filter can name, so no row stands under it. `=`, `<`, `<=`, `>`,
- * `>=` and `~` hold where some row of the path does, `!=` where none equals the bound, so a path no
- * row has matches nothing but `!=`, which matches every document, as TimeBack's does. A family its
- * metadata row counts, fixed when that row is inserted. Keyed by the string's digest, since a
- * string may be longer than a key holds.
+ * whose bound is always a string, so it finds only strings, never a number, a boolean or `null`.
+ * Its writer extracts the rows from the parsed canonical value, PostgreSQL's own
+ * `jsonb_path_exists` its oracle (Neon timeback-review-fold r4, finding 1): walking from the root
+ * with an array depth that each key resets to 0, a string is a row at the keys walked (`depth` of
+ * them, joined by `.`) where its array depth is at most 2; an array is entered while the depth is
+ * below 2; an object's members are entered while the depth is at most 1 (each key's accessor
+ * unwraps one array level, the final filter and its comparison one each); a key holding a `.` is on
+ * no path a filter can name, so its subtree is skipped. The rows are a set (an array's repeated
+ * string is one row). A value holding `\u0000` or an unpaired surrogate is refused at the write, as
+ * `jsonb` refuses it, and so is one with a path or string past its bound, never one with a row
+ * dropped. `=`, `<`, `<=`, `>`, `>=` and `~` hold where some row of the path does, `!=` where none
+ * equals the bound, so a path no row has matches nothing but `!=`, which matches every document, as
+ * TimeBack's does. A list compares strings as `jsonb_path_exists` does, under TimeBack's database's
+ * default collation, and `~` as `like_regex … flag "i"` does (newlines stop `.`): the list members,
+ * which QTI-service writes, state both. A family its metadata row counts, fixed when that row is
+ * inserted. Keyed by the string's digest, since a string may be longer than a key holds.
  */
 export const MetadataString = named(
   "Fact of a change",
@@ -884,8 +894,15 @@ export const TimebackStored = g.schema.extend(
         g.on(
           g.select(DocumentChange, (c) => c.eq(c.source, "store")),
           "source",
+          "floor",
         ),
-        g.on(RevisionFloor, "source"),
+        g.on(RevisionFloor, "source", "floor"),
+      ),
+    ),
+    named(
+      "Above the floor",
+      g.check("Revision_above_its_floor", DocumentChange, (c) =>
+        c.and([c.gt(c.revision, c.floor), c.or([c.eq(c.source, "store"), c.eq(c.floor, 0n)])]),
       ),
     ),
     named(
@@ -1030,6 +1047,16 @@ export const TimebackStored = g.schema.extend(
     named(
       "Fact of a change",
       g.counted(g.on(TestTool, "identifier", "kind", "seq"), g.fin(TestTools, "tools")),
+    ),
+    named(
+      "Fact of a change",
+      g.check("Tools_are_a_test_s", TestTools, (t) => t.eq(t.kind, "test")),
+    ),
+    named(
+      "Fact of a change",
+      g.check("Root_string_has_no_path", MetadataString, (m) =>
+        m.or([m.gt(m.depth, 0n), m.eq(m.path, "")]),
+      ),
     ),
     named(
       "Fact of a change",
@@ -1541,6 +1568,8 @@ export const Timeback = g.schema.extend(
         g.on(CurrentChange, "kind", "identifier"),
       ),
     ),
+    named("Current change", g.key(g.on(CurrentChange, "identifier", "kind"))),
+
     named(
       "Reference target",
       g.contained(

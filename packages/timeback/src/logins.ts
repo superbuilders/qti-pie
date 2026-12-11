@@ -126,6 +126,7 @@ type KindTerm = g.TermOf<
  * A key and the change whose metadata holds, as parent variables of an attachment.
  */
 interface MetadataTerms {
+  readonly hasMetadata: g.TermOf<typeof g.bool, unknown, g.InputOrigin>;
   readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
   readonly kind: KindTerm;
   readonly metadataSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
@@ -136,6 +137,8 @@ interface MetadataTerms {
  * metadata and tools hold.
  */
 interface KeyTerms extends MetadataTerms {
+  readonly hasOwner: g.TermOf<typeof g.bool, unknown, g.InputOrigin>;
+  readonly hasTools: g.TermOf<typeof g.bool, unknown, g.InputOrigin>;
   readonly ownerSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly toolsSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
 }
@@ -144,7 +147,7 @@ interface KeyTerms extends MetadataTerms {
  * A reply's row, as parent variables of its attachments: a key's, with the version's package, its
  * text's digest and its body's digest.
  */
-interface ReplyTerms extends KeyTerms {
+interface ReplyTerms extends MetadataTerms {
   readonly bodyDigest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
   readonly digest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
   readonly extractor: g.TermOf<typeof VersionDocument.fields.extractor, unknown, g.InputOrigin>;
@@ -152,7 +155,8 @@ interface ReplyTerms extends KeyTerms {
 }
 
 /**
- * Build the owner the key's latest change names: one row, or none where it is unowned.
+ * Build the owner the key's latest change names: one row, or none where it is unowned, read only
+ * where the change says one is present.
  *
  * @param at - The key's row.
  * @returns The owner.
@@ -168,6 +172,7 @@ const ownerOf = (at: KeyTerms) =>
         owner,
         seq: at.ownerSeq,
       })
+      .where(at.hasOwner)
       .find({ owner });
   });
 
@@ -183,7 +188,7 @@ const metadataOf = (at: MetadataTerms) =>
 
     return r
       .match(DocumentMetadata, { identifier: at.identifier, kind: at.kind, seq, value })
-      .where(r.eq(seq, at.metadataSeq))
+      .where(r.and([at.hasMetadata, r.eq(seq, at.metadataSeq)]))
       .find({ seq, value });
   });
 
@@ -203,7 +208,12 @@ const toolsOf = (at: KeyTerms) =>
       return r
         .match(TestTools, { identifier, kind, seq })
         .where(
-          r.and([r.eq(identifier, at.identifier), r.eq(kind, at.kind), r.eq(seq, at.toolsSeq)]),
+          r.and([
+            at.hasTools,
+            r.eq(identifier, at.identifier),
+            r.eq(kind, at.kind),
+            r.eq(seq, at.toolsSeq),
+          ]),
         )
         .find({ identifier, kind, seq });
     })
@@ -703,6 +713,7 @@ export const createWrite = g.ChangeSet.empty(Timeback)
 
       return r.match(RevisionFloor, { floor, source: "store" }).find({
         createdAt: now,
+        floor,
         hasMetadata: r.param("hasMetadata", g.bool),
         hasOwner: r.param("hasOwner", g.bool),
         hasTools: r.param("hasTools", g.bool),
@@ -768,6 +779,7 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
         .where(r.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
         .find({
           createdAt: before.createdAt,
+          floor,
           hasMetadata: g.Logic.cond(
             setsMetadata,
             r.param("hasMetadata", g.bool),
@@ -829,6 +841,7 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
         .where(r.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
         .find({
           createdAt: stamp,
+          floor,
           hasMetadata: r.param("hasMetadata", g.bool),
           hasOwner: r.param("hasOwner", g.bool),
           hasTools: r.param("hasTools", g.bool),
@@ -866,6 +879,7 @@ export const loadWrite = g.ChangeSet.empty(Timeback)
     g.query(Timeback).rule((r) =>
       r.find({
         createdAt: r.param("createdAt", DocumentTime),
+        floor: g.Type.literal(g.natural, 0n),
         hasMetadata: r.param("hasMetadata", g.bool),
         hasOwner: r.param("hasOwner", g.bool),
         hasTools: r.param("hasTools", g.bool),
@@ -962,6 +976,7 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
         .match(RevisionFloor, { floor, source: "store" })
         .find({
           createdAt: before.createdAt,
+          floor,
           hasMetadata: g.Type.literal(g.bool, true),
           hasOwner: before.hasOwner,
           hasTools: before.hasTools,
@@ -1122,14 +1137,14 @@ export const documentsOf = g.answered(
       const kind = r.param("kind", g.closedId(DocumentRoot));
       const keys = r.relation("keys", { identifier: DocumentIdentifier });
       const { identifier } = g.v(keys, "batchKey");
-      const { metadataSeq, ownerSeq, revision, seq, standing, toolsSeq } = g.v(
-        CurrentChange,
-        "batchLatest",
-      );
+      const { hasMetadata, hasOwner, metadataSeq, ownerSeq, revision, seq, standing, toolsSeq } =
+        g.v(CurrentChange, "batchLatest");
 
       return r
         .match(keys, { identifier })
         .match(CurrentChange, {
+          hasMetadata,
+          hasOwner,
           identifier,
           kind,
           metadataSeq,
@@ -1139,7 +1154,19 @@ export const documentsOf = g.answered(
           standing,
           toolsSeq,
         })
-        .find({ identifier, kind, metadataSeq, ownerSeq, revision, seq, standing, toolsSeq });
+        .find({
+          hasMetadata,
+          hasOwner,
+          hasTools: g.Type.literal(g.bool, false),
+          identifier,
+          kind,
+          metadataSeq,
+          ownerSeq,
+          revision,
+          seq,
+          standing,
+          toolsSeq,
+        });
     })
     .attach("owner", (key) => ownerOf(key), "array")
     .attach("metadata", (key) => metadataOf(key), "array"),
@@ -1204,6 +1231,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
     .rule((r) => {
       const {
         createdAt,
+        hasMetadata,
         identifier,
         kind,
         metadataSeq,
@@ -1222,6 +1250,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
       return r
         .match(CurrentChange, {
           createdAt,
+          hasMetadata,
           identifier,
           kind,
           metadataSeq,
@@ -1252,6 +1281,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
           createdAt,
           digest,
           extractor,
+          hasMetadata,
           identifier,
           kind,
           metadataSeq,
@@ -1270,24 +1300,25 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
     .attach("metadata", (row) => metadataOf(row), "array");
 
 /**
- * `/questions`' read in one statement: the test's current change (its standing, revision and
- * document), and nested, each item ref of that document in document order with the key it names
- * and, where that item is live, its current reply as {@link replyOf} gives it (its texts, body and
- * slots, its metadata). No row: no such test. A ref whose item is missing or withdrawn has no
- * item, and TimeBack's `/questions` drops it.
+ * `/questions`' read in one statement, as TimeBack's `questions.ts` answers: the test's latest
+ * change where the test is live (a withdrawn or missing test is no row, a 404), its revision and
+ * document, and nested, each item ref of that document in document order whose item is live, with
+ * that item as its GET gives it; a ref whose item is missing or withdrawn is left out. Each probe
+ * is of `CurrentChange`'s key. The refs read by `(package, path)` and the root `kind`, which drafts
+ * one index on `ReferenceTarget` (counted in `schema-budget.test.ts`).
  */
 export const testItemsOf = g.answered(
   g
     .query(Timeback)
     .rule((r) => {
       const identifier = r.param("identifier", DocumentIdentifier);
-      const { revision, standing, version } = g.v(CurrentChange, "testLatest");
+      const { revision, version } = g.v(CurrentChange, "testLatest");
       const { package: pkg, path } = g.v(VersionDocument, "testDocument");
 
       return r
-        .match(CurrentChange, { identifier, kind: "test", revision, standing, version })
+        .match(CurrentChange, { identifier, kind: "test", revision, standing: "live", version })
         .match(VersionDocument, { identifier, kind: "test", number: version, package: pkg, path })
-        .find({ package: pkg, path, revision, standing, version });
+        .find({ package: pkg, path, revision, version });
     })
     .attach(
       "refs",
@@ -1295,17 +1326,17 @@ export const testItemsOf = g.answered(
         g
           .query(Timeback)
           .rule((r) => {
-            const { identifier, name, start } = g.v(ReferenceTarget, "itemRef");
+            const { identifier, start } = g.v(ReferenceTarget, "itemRef");
 
             return r
               .match(ReferenceTarget, {
                 identifier,
                 kind: "item",
-                name,
                 package: test.package,
                 path: test.path,
                 start,
               })
+              .match(CurrentChange, { identifier, kind: "item", standing: "live" })
               .find({ item: identifier, start });
           })
           .attach("current", (ref) => liveItemOf(ref.item), "array")
