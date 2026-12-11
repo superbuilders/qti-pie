@@ -109,7 +109,10 @@ const asOwner = <Row extends object>(statement: string, values: readonly unknown
  * The probe: a table of what each firing saw, a function that records the relation locks its
  * backend holds in the file's database (every one, its own table's aside) and how many of them
  * are outside the fast path, and a deferred constraint trigger running it after each row inserted
- * into any table of `Qti`.
+ * into any table of `Qti`. Every table of `Qti` in the file's copy is also kept from autovacuum,
+ * so no background analyze invalidates the publish's cached plans between its first call and its
+ * warm one: the warm call is measured warm by construction, whatever else the server runs, and a
+ * count of its locks is a fact of the program, never of the moment.
  */
 const probeInstalled = asOwner(
   `
@@ -133,6 +136,7 @@ const probeInstalled = asOwner(
       WHERE c.relkind = 'r' AND c.relnamespace IN ('qti'::regnamespace, 'qti_traits'::regnamespace)
     LOOP
       EXECUTE format('CREATE CONSTRAINT TRIGGER budget_probe AFTER INSERT ON %s DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION budget_probe.seen()', t);
+      EXECUTE format('ALTER TABLE %s SET (autovacuum_enabled = false, toast.autovacuum_enabled = false)', t);
     END LOOP;
   END $probe$`,
   [],
