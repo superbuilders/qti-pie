@@ -416,6 +416,7 @@ const rootSlots = {
   "select-point": "plate-select-point",
   slider: "plate-slider",
   "text-entry": "plate-text-entry",
+  upload: "plate-upload",
 } as const satisfies { readonly [K in InteractionKind]: `plate-${K}` };
 
 /**

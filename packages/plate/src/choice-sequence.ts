@@ -79,7 +79,8 @@ const sequenceOf = (interaction: Interaction, seed: ShuffleSeed): readonly strin
     case "position-object":
     case "select-point":
     case "slider":
-    case "text-entry": {
+    case "text-entry":
+    case "upload": {
       return undefined;
     }
   }

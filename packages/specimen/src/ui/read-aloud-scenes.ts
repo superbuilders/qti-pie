@@ -15,7 +15,7 @@
  * @module
  */
 import { Data, Effect, Option, Schema } from "effect";
-import { singlesIn } from "@qti-pie/plate";
+import { singlesIn, writable } from "@qti-pie/plate";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Scope } from "effect";
@@ -658,7 +658,7 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
               Object.fromEntries(
                 Object.entries(responses).map(([identifier, value]) => [
                   identifier,
-                  singlesIn(value).map(writeValue).join(", "),
+                  singlesIn(value).flatMap(writable).map(writeValue).join(", "),
                 ]),
               ),
             ),

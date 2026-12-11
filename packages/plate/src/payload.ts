@@ -100,7 +100,8 @@ export type PairedInteraction = { readonly [K in ModuleKind]: Paired<K> }[Module
  * @param view The view.
  * @param response The response identifier.
  * @returns Its values, a record's `stringValue` alone; none when it is NULL, a record without a
- *   `stringValue`, or the view gives none.
+ *   `stringValue`, a file, which has no text to show (an Upload's review reads its file from the
+ *   values it is handed), or the view gives none.
  */
 const shown = (view: View, response: string): readonly Writable[] => {
   const value = view.values.get(response);
@@ -112,7 +113,7 @@ const shown = (view: View, response: string): readonly Writable[] => {
     ? value.fields.flatMap(({ name, value: field }) =>
         name === "stringValue" ? writable(field) : [],
       )
-    : singlesIn(value);
+    : singlesIn(value).flatMap(writable);
 };
 
 /**

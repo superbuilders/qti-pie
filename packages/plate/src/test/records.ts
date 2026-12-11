@@ -99,9 +99,8 @@ const begunRecordOf = (item: CompiledItem, take: Take): ItemRecord =>
 /**
  * Give the record an item document begins with, as the database's take gives it: the document read
  * by crust, numbered as a stored document's nodes are, compiled by `@qti-pie/processing` and taken
- * under {@link takeSeed}. A document that is no item processing compiles, an item that declares a
- * `file` variable (outside the delivered scope, so no record plate shows holds one), and a take
- * whose template processing fails give none.
+ * under {@link takeSeed}. A document that is no item processing compiles, and a take whose template
+ * processing fails, give none.
  *
  * @param bytes The document's bytes.
  * @returns The record, or none for a document that gives none.
@@ -122,9 +121,6 @@ export const takenRecord = (bytes: Uint8Array): Option.Option<ItemRecord> => {
   }
 
   const item = compiled.value;
-  if ([...item.declarations.values()].some(({ type }) => "base" in type && type.base === "file")) {
-    return Option.none();
-  }
 
   const take = takeItem(
     item,

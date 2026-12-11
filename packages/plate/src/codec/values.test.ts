@@ -15,8 +15,16 @@ import {
   Result,
   Schema,
 } from "effect";
-import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
+import {
+  baseTypes,
+  container,
+  isText,
+  nullOf,
+  recordOf,
+  single,
+} from "@qti-pie/processing/value.ts";
 import type {
+  BaseType,
   ContainerOf,
   NonEmpty,
   Null,
@@ -28,8 +36,8 @@ import type {
   Value,
 } from "@qti-pie/processing/value.ts";
 import { PostedResponses, ValueSchema } from "#plate/codec/values.ts";
-import { deliveredBaseTypes, singlesIn } from "#plate/model/values.ts";
-import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
+import { singlesIn } from "#plate/model/values.ts";
+import type { Responses } from "#plate/model/values.ts";
 import { boxHolds } from "#plate/test/box.ts";
 
 /**
@@ -64,7 +72,7 @@ type Scalar = Schema.Json | bigint | { readonly x: bigint; readonly y: bigint };
 /**
  * Construct untyped input for {@link ValueSchema}: a single of a base type.
  *
- * @param base The input's base type, possibly not one a delivered item declares.
+ * @param base The input's base type, possibly no base type.
  * @param written Its encoded scalar, possibly not one the base type holds.
  * @returns The input object.
  */
@@ -115,22 +123,29 @@ type Decoding = (typeof DECODINGS)[number];
 const decoding = (decodes: boolean): Decoding => (decodes ? "decoded" : "refused");
 
 /**
- * The base types a delivered item declares, as the non-empty list a box's coverage names.
+ * The base types, as the non-empty list a box's coverage names.
  */
-const BASES: Arr.NonEmptyReadonlyArray<DeliveredBaseType> = Arr.isReadonlyArrayNonEmpty(
-  deliveredBaseTypes,
-)
-  ? deliveredBaseTypes
-  : assert.fail("a delivered item declares a base type");
+const BASES: Arr.NonEmptyReadonlyArray<BaseType> = Arr.isReadonlyArrayNonEmpty(baseTypes)
+  ? baseTypes
+  : assert.fail("QTI has a base type");
 
 /**
- * The scalars the round-trip box is written with, for each base type a delivered item declares: an
- * identifier of each kind of name character; both booleans; zero, a negative and integers past the
+ * A SHA-256 digest a test writes: 64 lowercase hexadecimal digits of one digit repeated.
+ *
+ * @param digit The digit.
+ * @returns The digest.
+ */
+const digestOf = (digit: string) => ({ sha256: digit.repeat(64) });
+
+/**
+ * The scalars the round-trip box is written with, for each base type: an identifier of each kind
+ * of name character; both booleans; zero, a negative and integers past the
  * safe integers either way, which only digits keep; an ordinary float, a vast one and every float a
  * JSON number cannot carry, the infinities, NaN and negative zero; text with outer spaces, line
  * ends and an astral character; points at the origin and past the safe integers; pairs in either
- * order and a directed pair of one identifier twice; durations of each kind a float has; and URIs
- * of a query, a space and a fragment.
+ * order and a directed pair of one identifier twice; durations of each kind a float has; URIs of a
+ * query, a space and a fragment; and files of one digest under two names and two types, one name
+ * with a space and an astral character.
  */
 const ROUND_TRIP_SCALARS = {
   boolean: [true, false],
@@ -139,6 +154,14 @@ const ROUND_TRIP_SCALARS = {
     { source: textOf("A"), target: textOf("A") },
   ],
   duration: [90.5, -1.5, Number.POSITIVE_INFINITY, Number.NaN, -0],
+  file: [
+    { contentType: textOf("application/pdf"), digest: digestOf("e"), name: textOf("essay.pdf") },
+    {
+      contentType: textOf("image/svg+xml"),
+      digest: digestOf("e"),
+      name: textOf("my \u{1F600}.svg"),
+    },
+  ],
   float: [2.5, -1e300, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN, -0],
   identifier: [textOf("A"), textOf("_b"), textOf("c-1.d")],
   integer: [0n, -7n, 2n ** 53n + 1n, -(10n ** 30n)],
@@ -152,13 +175,13 @@ const ROUND_TRIP_SCALARS = {
   ],
   string: [textOf(" a "), textOf("a\tb\nc\rd"), textOf("\u{1F600}")],
   uri: [textOf("http://a/b?c=d"), textOf("a b.png"), textOf("#q1")],
-} as const satisfies { readonly [B in DeliveredBaseType]: NonEmpty<Scalars[B]> };
+} as const satisfies { readonly [B in BaseType]: NonEmpty<Scalars[B]> };
 
 /**
  * A case of the round-trip box: the base type it is drawn for, and the value.
  */
 interface RoundTripCase {
-  readonly base: DeliveredBaseType;
+  readonly base: BaseType;
   readonly value: Value;
 }
 
@@ -171,7 +194,7 @@ interface RoundTripCase {
  * @returns The generator.
  */
 const valuesOf =
-  <B extends DeliveredBaseType>(
+  <B extends BaseType>(
     base: B,
     scalars: NonEmpty<Scalars[B]>,
   ): Gen<{
@@ -197,14 +220,14 @@ const valuesOf =
   };
 
 /**
- * Draw a case of the round-trip box: a base type a delivered item declares, a cardinality, and up
- * to one of that base type's {@link ROUND_TRIP_SCALARS} in a single, up to two in a multiple or an
- * ordered, none being NULL.
+ * Draw a case of the round-trip box: a base type, a cardinality, and up to one of that base type's
+ * {@link ROUND_TRIP_SCALARS} in a single, up to two in a multiple or an ordered, none being NULL.
  */
 const roundTripValue: Gen<RoundTripCase> = oneOf<RoundTripCase>([
   valuesOf("boolean", ROUND_TRIP_SCALARS.boolean),
   valuesOf("directedPair", ROUND_TRIP_SCALARS.directedPair),
   valuesOf("duration", ROUND_TRIP_SCALARS.duration),
+  valuesOf("file", ROUND_TRIP_SCALARS.file),
   valuesOf("float", ROUND_TRIP_SCALARS.float),
   valuesOf("identifier", ROUND_TRIP_SCALARS.identifier),
   valuesOf("integer", ROUND_TRIP_SCALARS.integer),
@@ -532,9 +555,9 @@ describe("ValueSchema", () => {
           ctx,
           exhaust(
             {
-              box: "every base type a delivered item declares by single, multiple and ordered, holding NULL, one value, or two in a container, of 2 to 6 values of the base type: integers past the safe integers, the infinities, NaN and negative zero as a float and a duration, outer spaces, line ends and an astral character",
+              box: "every base type by single, multiple and ordered, holding NULL, one value, or two in a container, of 2 to 6 values of the base type: integers past the safe integers, the infinities, NaN and negative zero as a float and a duration, outer spaces, line ends and an astral character, and one file's digest under two names and types",
               caseHang,
-              coverage: requiredInSpace<DeliveredBaseType>(BASES),
+              coverage: requiredInSpace<BaseType>(BASES),
               generator: roundTripValue,
               literal: Formatter.format,
               oracle: {
@@ -843,7 +866,7 @@ describe("ValueSchema", () => {
       ),
   );
 
-  it("refuses a scalar of another base type, an invalid scalar, an empty container and a file", () => {
+  it("refuses a scalar of another base type, an invalid scalar, an empty container and a file of octets", () => {
     const valid = Schema.is(ValueSchema);
     assert.isTrue(valid(singleInput("integer", 1n)));
     assert.isTrue(valid(singleInput("integer", 2n ** 53n + 1n)));
@@ -859,8 +882,18 @@ describe("ValueSchema", () => {
     assert.isFalse(valid(singleInput("duration", "PT1M")));
     assert.isFalse(valid({ base: "identifier", kind: "multiple", values: [] }));
     assert.isFalse(valid({ base: "identifier", kind: "multiple", values: ["A", 1] }));
-    assert.isFalse(valid(singleInput("file", { bytes: "", contentType: "a/b" })));
-    assert.isFalse(valid({ kind: "null", type: { base: "file", cardinality: "single" } }));
+    assert.isFalse(valid(singleInput("file", { bytes: "", contentType: "a/b", name: "a" })));
+    assert.isTrue(
+      valid(
+        single("file", { contentType: textOf("a/b"), digest: digestOf("e"), name: textOf("a") }),
+      ),
+    );
+    assert.isFalse(
+      valid(
+        single("file", { contentType: textOf("a/b"), digest: { sha256: "E" }, name: textOf("a") }),
+      ),
+    );
+    assert.isTrue(valid({ kind: "null", type: { base: "file", cardinality: "single" } }));
     assert.deepStrictEqual<Value>(
       Schema.decodeUnknownSync(ValueSchema)({
         kind: "null",
@@ -936,7 +969,7 @@ const malformedRecords = {
     fields: [{ name: "stringValue", value: { base: "string", kind: "single", value: "" } }],
     kind: "record",
   },
-  "a field of base type file": {
+  "a file field of a name alone": {
     fields: [{ name: "upload", value: { base: "file", kind: "single", value: "a.txt" } }],
     kind: "record",
   },
@@ -960,6 +993,136 @@ const malformedRecords = {
   },
   "no field": { fields: [], kind: "record" },
 } as const satisfies Readonly<Record<string, Schema.Json>>;
+
+/**
+ * The digests the file box writes, each with whether it is a digest's one spelling: 64 lowercase
+ * hexadecimal digits.
+ */
+const FILE_DIGESTS = [
+  ["0123456789abcdef".repeat(4), true],
+  ["0123456789ABCDEF".repeat(4), false],
+  ["e".repeat(63), false],
+  ["e".repeat(65), false],
+  [`${"e".repeat(63)}g`, false],
+] as const;
+
+/**
+ * The content types the file box writes, each with whether it is RFC 2045's type and subtype in
+ * lower case with no parameter: a registered type, a structured suffix, a vendor tree, capitals,
+ * a parameter, no subtype, two slashes, a space and nothing.
+ */
+const FILE_TYPES = [
+  ["application/pdf", true],
+  ["image/svg+xml", true],
+  ["application/vnd.ms-excel", true],
+  ["Application/PDF", false],
+  ["text/plain;charset=utf-8", false],
+  ["image", false],
+  ["a/b/c", false],
+  ["image/ png", false],
+  ["", false],
+] as const;
+
+/**
+ * The names the file box writes, each with whether it is a non-empty text XML can carry, in NFC:
+ * a plain name, an astral character, a space alone, nothing, a NUL, a lone surrogate and an accent
+ * written e then U+0301, which decodes as its NFC.
+ */
+const FILE_NAMES = [
+  ["essay.pdf", true],
+  ["\u{1F600}.png", true],
+  [" ", true],
+  ["", false],
+  ["a\u0000b", false],
+  ["a\uD800b", false],
+  ["re\u0301sume\u0301.txt", true],
+] as const;
+
+/**
+ * The keys a file box's member carries past its three, none among them: its octets, a URL to them
+ * and their size. The decode keeps none of them, as every struct of the codec drops a key it does
+ * not declare, so the value holds the three alone.
+ */
+const FILE_EXTRAS = ["none", "bytes", "url", "size"] as const;
+
+/**
+ * One case of the file box: a posted file member's digest, content type, name and extra key.
+ */
+interface FileCase {
+  readonly digest: (typeof FILE_DIGESTS)[number];
+  readonly extra: (typeof FILE_EXTRAS)[number];
+  readonly name: (typeof FILE_NAMES)[number];
+  readonly type: (typeof FILE_TYPES)[number];
+}
+
+/**
+ * Draw one case of the file box.
+ */
+const fileCase: Gen<FileCase> = (source) => ({
+  digest: source.draw(element(FILE_DIGESTS)),
+  extra: source.draw(element(FILE_EXTRAS)),
+  name: source.draw(element(FILE_NAMES)),
+  type: source.draw(element(FILE_TYPES)),
+});
+
+/**
+ * How many cases {@link fileCase} draws: 5 digests by 9 types by 7 names by 4 extras.
+ */
+const FILE_CASES = 5 * 9 * 7 * 4;
+
+describe("ValueSchema's files", () => {
+  it.effect(
+    `decodes a posted file exactly when it is a digest's 64 lowercase hexadecimal digits, a lower-case media type and a non-empty XML text name, to a file of those three alone: ${String(FILE_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(fileCase, FILE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every single file of 5 digests (one spelling, capitals, 63 and 65 digits, a letter past f), 9 content types (registered, suffixed, vendor, capitals, a parameter, no subtype, two slashes, a space, empty), 7 names (plain, astral, a space, empty, a NUL, a lone surrogate, a decomposed accent) and no extra key or its octets, a URL or a size",
+              caseHang,
+              coverage: requiredInSpace<Decoding>(DECODINGS),
+              generator: fileCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "the posted file's contract (design u-upload): the digest of the octets as 64 lowercase hex digits, RFC 2045's type and subtype (section 5.1) in lower case with no parameter, a name of XML 1.0 Chars that is not empty, decoded as its NFC (UAX #15), and the value holding no octets, URL or size",
+              },
+              suite: "plate/value-codec/file",
+            },
+            ({ digest, extra, name, type }, c) =>
+              Effect.sync(() => {
+                const decodes = digest[1] && type[1] && name[1];
+                const written = {
+                  contentType: type[0],
+                  digest: digest[0],
+                  name: name[0],
+                  ...(extra === "none" ? {} : { [extra]: "x" }),
+                };
+                const decoded = Schema.decodeUnknownResult(ValueSchema)(
+                  singleInput("file", written),
+                );
+
+                c.note(decoding(decodes));
+                assert.deepStrictEqual(
+                  Result.getSuccess(decoded),
+                  decodes
+                    ? Option.some<Value>(
+                        single("file", {
+                          contentType: textOf(type[0]),
+                          digest: { sha256: digest[0] },
+                          name: textOf(name[0].normalize("NFC")),
+                        }),
+                      )
+                    : Option.none(),
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+});
 
 describe("ValueSchema's records", () => {
   it.effect(
@@ -999,7 +1162,7 @@ describe("ValueSchema's records", () => {
     }),
   );
 
-  it("refuses a non-NCName name, a repeated name, unsorted fields, a file field, an empty string and no field", () => {
+  it("refuses a non-NCName name, a repeated name, unsorted fields, a file field of a name alone, an empty string and no field", () => {
     for (const [problem, malformed] of Object.entries(malformedRecords)) {
       assert.isTrue(Result.isFailure(Schema.decodeUnknownResult(ValueSchema)(malformed)), problem);
       assert.isFalse(Schema.is(ValueSchema)(malformed), problem);

@@ -19,7 +19,8 @@ import {
   writeValue,
 } from "@qti-pie/processing/lexical.ts";
 import type { LexicalRead, Writable } from "@qti-pie/processing/lexical.ts";
-import { deliveredBaseTypes, writable } from "#plate/model/values.ts";
+import { writable } from "#plate/model/values.ts";
+import { baseTypes } from "@qti-pie/processing/value.ts";
 import { redact } from "#plate/redact.ts";
 import type { RedactedFields } from "#plate/redact/walk.ts";
 import { showingOf, shownToCandidate } from "#plate/test/page.ts";
@@ -274,7 +275,7 @@ const ownLiteralsOf = (element: SourceElement): readonly Secret[] => {
     return Option.match(attribute("base-type"), {
       onNone: () => [],
       onSome: (baseType) => {
-        const base = deliveredBaseTypes.find((name) => name === baseType);
+        const base = baseTypes.find((name) => name === baseType);
         const read = base === undefined ? undefined : readValue(base, written);
 
         return read?.kind === "read" && read.value.kind === "single"
@@ -368,7 +369,7 @@ const keyLiteralsOf = (member: Member): readonly KeyLiteral[] =>
     onFailure: () => [],
     onSuccess: (source) =>
       [...walkSource(source)].flatMap(({ element }): readonly KeyLiteral[] => {
-        const base = deliveredBaseTypes.find(
+        const base = baseTypes.find(
           (name) =>
             name === element.attributes.find((written) => written.local === "base-type")?.value,
         );

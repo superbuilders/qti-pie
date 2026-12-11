@@ -41,11 +41,12 @@ import { regex } from "arkregex";
 import { Array as Arr, Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
-  anyBinding,
+  bindingOf,
   boundRead,
   contentRegion,
   noReferencingChoices,
   promptRegion,
+  withRecords,
 } from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
@@ -60,6 +61,8 @@ import { collapsed } from "@qti-pie/crust/text.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import type { PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
+import { pciBaseTypes } from "#plate/pci/json.ts";
+import type { PciBaseType } from "#plate/pci/json.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
@@ -71,6 +74,16 @@ const feature = "Q-16";
  * The QTI element Portable Custom Interaction is read from.
  */
 const element = "qti-portable-custom-interaction";
+
+/**
+ * The binding a Portable Custom Interaction renders with: a response of any cardinality and any
+ * base type Appendix C's binding carries, a record among them. A response of base type `file` is
+ * the notice `base-type="file"`: the binding's file JSON carries octets, which no file value holds
+ * (J3 in `#plate/pci/json.ts`), so a PCI could neither be handed its file nor answer one.
+ */
+const binding = withRecords(
+  bindingOf({ baseTypes: pciBaseTypes, cardinalities: ["single", "multiple", "ordered"] }),
+);
 
 /**
  * One `qti-interaction-module` of a Portable Custom Interaction (Q-16): its `id`, an `xs:NCName`
@@ -130,13 +143,13 @@ export interface PortableCustomInteraction<L extends Level = ModelLevel> extends
   "data"
 > {
   /**
-   * The response the PCI writes, as its bound declaration types it: a value of any base type a
-   * delivered item declares, of a `single`, `multiple` or `ordered` declaration, or a record, its
-   * fields as the PCI gives them (QTI 3.0.1 PCI, Appendix C). The body walk hands it to `parse`
-   * (`BoundDeclaration`), read once from a document the database admitted: a PCI binds a response
-   * of any type (`binding` `any`).
+   * The response the PCI writes, as its bound declaration types it: a value of any base type
+   * Appendix C's binding carries (`PciBaseType` in `#plate/pci/json.ts`), of a `single`, `multiple`
+   * or `ordered` declaration, or a record, its fields as the PCI gives them (QTI 3.0.1 PCI,
+   * Appendix C). The body walk hands it to `parse` (`BoundDeclaration`), read once from a document
+   * the database admitted: a PCI binds a response of any type but `file` ({@link binding}).
    */
-  readonly declared: Declared | RecordDeclared;
+  readonly declared: Declared<PciBaseType> | RecordDeclared;
   /**
    * The author's `class`, as written, none when absent.
    */
@@ -473,8 +486,8 @@ export const portableCustomModule: InteractionModule<
   PortableCustomPayload
 > = {
   /**
-   * Any declared response: the Portable Custom Interaction's class states no binding (reading
-   * `response-identifier-declared`), and the PCI decides what it posts.
+   * Any declared response but a file's ({@link binding}): the Portable Custom Interaction's class
+   * states no binding (reading `response-identifier-declared`), and the PCI decides what it posts.
    */
   element,
   feature,
@@ -494,7 +507,7 @@ export const portableCustomModule: InteractionModule<
    * markup and templates, its variable identifiers, and a mark for each `qti-stylesheet` and
    * `qti-catalog-info` (issue pci-05 renders them).
    */
-  read: boundRead(anyBinding, (pci, { bound, path, read }) => {
+  read: boundRead(binding, (pci, { bound, path, read }) => {
     read.markElement(pci);
 
     const response = bound.identifier;

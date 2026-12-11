@@ -1433,7 +1433,7 @@ const readingEntries = {
   },
   "results-file-value": {
     owner:
-      "no file value reaches plate: a delivered item declares no file (`DeliveredBaseType`, `#plate/model/values.ts`), and processing's `writeValue` writes every other single; pantry writes no results report",
+      "no package writes a results report: plate's Upload writes a file value's name with its digest and type (`#plate/ui/upload/upload.tsx`), and processing's `writeValue` writes every other single; pantry writes no results report",
     status: "G",
   },
   "review-feedback-panels": {
@@ -1758,6 +1758,11 @@ const readingEntries = {
   "unweighted-test-variables-type": {
     owner: "withdrawn: plate's test-delivery engine is deleted",
     status: "meta",
+  },
+  "upload-type-ranges": {
+    owner:
+      "plate's Upload (`#plate/ui/upload/upload.tsx`), whose file chooser takes the list as UI SDK's `accept`, which reads `type/*` and `*/*` as ranges and compares without case; the host's server holds the same rule (`FileUploads`, `#plate/ui/responses.tsx`); pantry admits each item as reading `mime-type` reads it",
+    status: "G",
   },
   "usage-statistic-value": {
     owner:

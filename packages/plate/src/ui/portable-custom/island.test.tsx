@@ -78,6 +78,11 @@ const rendered = (): Island => {
       >
         <Responses
           onChange={() => {}}
+          uploads={{
+            maxBytes: 0,
+            onPending: () => {},
+            upload: async () => ({ failure: "failed", ok: false }),
+          }}
           value={heldOf({ RESPONSE: nullOf({ base: "integer", cardinality: "single" }) })}
         >
           <PortableCustom

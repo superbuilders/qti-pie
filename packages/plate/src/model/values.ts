@@ -1,43 +1,24 @@
 /**
  * What plate adds to `@qti-pie/processing`'s value model, which is the one representation of a QTI
- * value and NULL plate reads: the base types a delivered item declares, a response's declaration
- * typing ({@link Declared}, {@link RecordDeclared}), the values a candidate gave an item ({@link
- * Responses}), XML's character rule a value is read and written under, and the one safe read of a
- * map of values ({@link own}).
+ * value and NULL plate reads: a response's declaration typing ({@link Declared},
+ * {@link RecordDeclared}), the values a candidate gave an item ({@link Responses}), XML's character
+ * rule a value is read and written under, and the one safe read of a map of values ({@link own}).
  *
  * @module
  */
 import { regex } from "arkregex";
-import { baseTypes, container, nullOf, single, singlesOf } from "@qti-pie/processing/value.ts";
+import { container, nullOf, single, singlesOf } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
   Container,
   ContainerCardinality,
-  ContainerOf,
-  NonEmpty,
-  Null,
   Scalars,
   Single,
   SingleOf,
   Value,
 } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
-import { Array as Arr, Option } from "effect";
-
-/**
- * A base type a delivered item declares: every QTI base type but `file`. No file value reaches
- * plate: the ledger's delivered scope holds no file variable and no upload interaction, so the
- * reader of a declaration's `base-type` refuses `file` as it refuses a name outside the list.
- */
-export type DeliveredBaseType = Exclude<BaseType, "file">;
-
-/**
- * The base types a delivered item declares, in processing's order ({@link baseTypes}): the list
- * every `base-type` attribute plate reads is read against.
- */
-export const deliveredBaseTypes: readonly DeliveredBaseType[] = baseTypes.filter(
-  (base): base is DeliveredBaseType => base !== "file",
-);
+import { Option } from "effect";
 
 /**
  * Text made only of characters XML 1.0's `Char` production admits: tab, line feed, carriage
@@ -81,7 +62,7 @@ export type Responses = Readonly<Record<string, Value>>;
  * @template C The cardinalities it may have.
  */
 export interface Declared<
-  B extends DeliveredBaseType = DeliveredBaseType,
+  B extends BaseType = BaseType,
   C extends "single" | ContainerCardinality = "single" | ContainerCardinality,
 > {
   readonly baseType: B;
@@ -116,7 +97,7 @@ export const own = <A extends Value>(
   Object.hasOwn(values, identifier) ? Option.fromUndefinedOr(values[identifier]) : Option.none();
 
 /**
- * {@link fromSingles}'s reading, over every delivered base type at once.
+ * {@link fromSingles}'s reading, over every base type at once.
  *
  * @param base The declared base type.
  * @param cardinality The declared cardinality.
@@ -124,7 +105,7 @@ export const own = <A extends Value>(
  * @returns The value.
  */
 const valueOfSingles = (
-  base: DeliveredBaseType,
+  base: BaseType,
   cardinality: "single" | ContainerCardinality,
   singles: readonly Single[],
 ): Value => {
@@ -148,6 +129,13 @@ const valueOfSingles = (
       );
     }
     case "duration": {
+      return container(
+        cardinality,
+        base,
+        singles.flatMap((m) => (m.base === base ? [m.value] : [])),
+      );
+    }
+    case "file": {
       return container(
         cardinality,
         base,
@@ -219,14 +207,16 @@ const valueOfSingles = (
  * @param singles The singles, in order.
  * @returns The value.
  */
-export const fromSingles = <B extends DeliveredBaseType>(
+export const fromSingles = <B extends BaseType>(
   base: B,
   cardinality: "single" | ContainerCardinality,
   singles: readonly Extract<Single, { readonly base: B }>[],
 ): Value => valueOfSingles(base, cardinality, singles);
 
 /**
- * A single as one plate writes: itself, or none for a file, which no delivered item holds.
+ * A single as text can write it: itself, or none for a file, which has no lexical form. A file's
+ * value is its digest, its content type and its name, never text a document holds (processing's
+ * `Writable`), so a reader that writes a value's members as text writes a file's none.
  *
  * @param member The single.
  * @returns It, or none.
@@ -236,25 +226,24 @@ export const writable = (member: Single): readonly Writable[] =>
 
 /**
  * The members of a value as singles, in order: none for NULL and for a record, whose fields are
- * no members, the value itself for a single, and each member of a container. A file has no lexical
- * form and no delivered item holds one ({@link DeliveredBaseType}), so no file is a member here:
- * each member is one plate writes.
+ * no members, the value itself for a single, and each member of a container, a file among them. A
+ * reader that writes them as text takes each through {@link writable}.
  *
  * @param value The value.
  * @returns Its members.
  */
-export const singlesIn = (value: Value): readonly Writable[] => {
+export const singlesIn = (value: Value): readonly Single[] => {
   switch (value.kind) {
     case "null":
     case "record": {
       return [];
     }
     case "single": {
-      return writable(value);
+      return [value];
     }
     case "multiple":
     case "ordered": {
-      return singlesOf(value).flatMap(writable);
+      return singlesOf(value);
     }
   }
 };
@@ -266,21 +255,20 @@ export const singlesIn = (value: Value): readonly Writable[] => {
  * @param member The member at the place, if any.
  * @returns The single, or `undefined`.
  */
-const memberOf = <B extends DeliveredBaseType>(
+const memberOf = <B extends BaseType>(
   base: B,
   member: Scalars[B] | undefined,
 ): SingleOf<B> | undefined => (member === undefined ? undefined : single(base, member));
 
 /**
- * The member of a container at a place, as a single plate writes, reading that member alone, so a
- * reader that stops at a bound reads no member past it: none past the last, and none for a file,
- * which no delivered item holds.
+ * The member of a container at a place, as a single, reading that member alone, so a reader that
+ * stops at a bound reads no member past it: none past the last.
  *
  * @param value The container.
  * @param at The place, from 0.
  * @returns The member, or `undefined`.
  */
-export const singleAt = (value: Container, at: number): Writable | undefined => {
+export const singleAt = (value: Container, at: number): Single | undefined => {
   switch (value.base) {
     case "boolean": {
       return memberOf(value.base, value.values[at]);
@@ -289,6 +277,9 @@ export const singleAt = (value: Container, at: number): Writable | undefined => 
       return memberOf(value.base, value.values[at]);
     }
     case "duration": {
+      return memberOf(value.base, value.values[at]);
+    }
+    case "file": {
       return memberOf(value.base, value.values[at]);
     }
     case "float": {
@@ -311,60 +302,6 @@ export const singleAt = (value: Container, at: number): Writable | undefined => 
     }
     case "uri": {
       return memberOf(value.base, value.values[at]);
-    }
-    case "file": {
-      return undefined;
-    }
-  }
-};
-
-/**
- * A container whose members are of a base type a delivered item declares: no file.
- */
-export type DeliveredContainer = Exclude<
-  Container,
-  ContainerOf<"file", "multiple"> | ContainerOf<"file", "ordered">
->;
-
-/**
- * A record whose fields are each of a base type a delivered item declares: no file field.
- */
-export interface DeliveredRecord {
-  readonly fields: NonEmpty<{ readonly name: string; readonly value: Writable }>;
-  readonly kind: "record";
-}
-
-/**
- * A value of a delivered item: NULL, or a single, a container or a record of the base types it
- * declares ({@link DeliveredBaseType}), so no file anywhere in it.
- */
-export type DeliveredValue = Null | Writable | DeliveredContainer | DeliveredRecord;
-
-/**
- * Read a value as a delivered item's: itself where it holds no file, none where it does, which no
- * delivered item declares.
- *
- * @param value The value.
- * @returns The value as a {@link DeliveredValue}, none where a file stands in it.
- */
-export const deliveredOf = (value: Value): Option.Option<DeliveredValue> => {
-  switch (value.kind) {
-    case "null": {
-      return Option.some(value);
-    }
-    case "single":
-    case "multiple":
-    case "ordered": {
-      return value.base === "file" ? Option.none() : Option.some(value);
-    }
-    case "record": {
-      const fields = value.fields.flatMap(({ name, value: field }) =>
-        writable(field).map((member) => ({ name, value: member })),
-      );
-
-      return Arr.isReadonlyArrayNonEmpty(fields) && fields.length === value.fields.length
-        ? Option.some({ fields, kind: "record" })
-        : Option.none();
     }
   }
 };

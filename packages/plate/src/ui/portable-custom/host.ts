@@ -50,6 +50,8 @@ import type {
 } from "#plate/pci/frame-protocol.ts";
 import { placedRoute } from "#plate/pci/route.ts";
 import { fromPciJson } from "#plate/pci/json.ts";
+import type { PciBaseType } from "#plate/pci/json.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { PciJson, PciJsonRefused } from "#plate/pci/json.ts";
 import { factoryFor } from "#plate/pci/type-identifier.ts";
@@ -64,7 +66,6 @@ import type {
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
 import type { PciFailureCause, UnparsedRoute } from "#plate/ui/portable-custom/failures.tsx";
-import type { BoundDeclaration } from "#plate/interactions/contract.ts";
 
 /**
  * Where the PCI runs, as the host told the server: the URL of its frame page and that page's
@@ -94,7 +95,7 @@ export interface HostedPci {
    * The language and direction it stands in, each empty when nothing names one.
    */
   readonly placed: { readonly dir: string; readonly lang: string };
-  readonly posted: BoundDeclaration;
+  readonly posted: Declared<PciBaseType> | RecordDeclared;
   /**
    * The HTML of the markup, and of each `template`'s content, as the page rendered them.
    */

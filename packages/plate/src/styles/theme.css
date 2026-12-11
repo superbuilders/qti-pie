@@ -1097,6 +1097,116 @@
     margin: 0;
   }
 
+  /* == upload == */
+
+  /*
+   * An Upload: its prompt, the drop zone with its chooser, the file held and, while a file goes up
+   * or after one is refused, the progress or the reason, 12 px apart.
+   */
+  [data-slot="plate-upload"] {
+    display: grid;
+    gap: var(--plate-gap);
+    margin-block: 0 1rem;
+  }
+
+  [data-slot="plate-upload"] > [data-slot="plate-prompt"] {
+    margin-block: 0;
+  }
+
+  /*
+   * The drop zone: a dashed box round the chooser and its line, solid and tinted while a file is
+   * dragged over it, and dashed in the muted ink while the file dragged is one it will refuse.
+   */
+  :where([data-slot="plate-upload"]) [data-slot="file-input-dropzone"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--plate-gap);
+    padding: 1rem;
+    border: 2px dashed var(--ui-input);
+    border-radius: 0.75rem;
+  }
+
+  :where([data-slot="plate-upload"]) [data-slot="file-input-dropzone"][data-dragging] {
+    border-style: solid;
+    border-color: var(--ui-primary);
+    background: color-mix(in oklab, var(--ui-primary) 6%, transparent);
+  }
+
+  :where([data-slot="plate-upload"]) [data-slot="plate-upload-drop"] {
+    margin: 0;
+    color: var(--ui-muted-foreground);
+  }
+
+  :where([data-slot="plate-upload"]) :is([data-slot="file-input-trigger"], [data-slot="button"]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0.5rem 1.5rem;
+    border-radius: 0.5rem;
+    background: var(--ui-background);
+    font-weight: 600;
+  }
+
+  /* The file held: its name in bold, its type after it, and Remove at the line's end. */
+  [data-slot="plate-upload-file"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--plate-gap);
+  }
+
+  [data-slot="plate-upload-name"] {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  :is([data-slot="plate-upload-type"], [data-slot="plate-upload-none"]) {
+    color: var(--ui-muted-foreground);
+  }
+
+  /* While a file goes up: the bar and its label above it, Stop beside it. */
+  [data-slot="plate-upload-sending"],
+  [data-slot="plate-upload-refused"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--plate-gap);
+  }
+
+  :where([data-slot="plate-upload-sending"]) [data-slot="progress"] {
+    display: grid;
+    flex: 1 1 12rem;
+    gap: 0.25rem;
+  }
+
+  :where([data-slot="plate-upload"]) [data-slot="progress-track"] {
+    border-radius: 999px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where([data-slot="plate-upload"]) [data-slot="progress-indicator"][data-indeterminate] {
+      animation: plate-upload-pulse 1.2s ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes plate-upload-pulse {
+    from {
+      opacity: 0.35;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Why a file was refused: the words, in the ink of text, and Try again beside them. */
+  [data-slot="plate-upload-error"] {
+    margin: 0;
+    font-weight: 600;
+  }
+
   /* == read aloud == */
 
   /*

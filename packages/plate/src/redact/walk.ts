@@ -56,9 +56,14 @@ import type {
   TestStructure,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
+import type {
+  BaseType,
+  ContainerCardinality,
+  Null,
+  RecordValue,
+  Value,
+} from "@qti-pie/processing/value.ts";
 import { own } from "#plate/model/values.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {
   expandedParameter,
   feedbackShownBy,
@@ -86,7 +91,7 @@ import type { Accepted, AcceptedStimulus, AcceptedTest } from "#plate/validate/v
  */
 export type ResponseBinding =
   | {
-      readonly baseType: DeliveredBaseType;
+      readonly baseType: BaseType;
       readonly cardinality: "single" | ContainerCardinality;
       /**
        * The value the response holds as its attempt starts, which the interaction that binds it

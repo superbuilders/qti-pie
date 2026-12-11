@@ -63,6 +63,7 @@ import * as client28 from "#plate/ui/select-point/select-point.tsx";
 import * as client29 from "#plate/ui/slider/slider.tsx";
 import * as client30 from "#plate/ui/text-entry/keys.tsx";
 import * as client31 from "#plate/ui/text-entry/text-entry.tsx";
+import * as client32 from "#plate/ui/upload/upload.tsx";
 
 /**
  * The table's script entries, each subpath with its module's exports, in the map's order.
@@ -131,6 +132,7 @@ export const clients = Object.freeze([
   ["ui/slider/slider.tsx", Object.entries(client29)],
   ["ui/text-entry/keys.tsx", Object.entries(client30)],
   ["ui/text-entry/text-entry.tsx", Object.entries(client31)],
+  ["ui/upload/upload.tsx", Object.entries(client32)],
 ]);
 
 /**

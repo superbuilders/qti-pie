@@ -3091,6 +3091,24 @@ against it. A reading that is not an information-model-over-XSD case says which 
   is stricter. (Decided 2026-11-06 by RV seat X, on the review of PR #46, under Bjorn's standing ruling of
   2026-11-05 that the spec wins.)
 
+- [`upload-type-ranges`] **An upload interaction's `type` item whose subtype is `*` is the range of every subtype of its
+  type, and `*/*` the range of every type; any other item names one type, compared without regard to case.** The
+  information model types `type` a `MimeTypeList` and says only "The expected set of mime-types for the uploaded
+  file" (section 5.165.1), each item "The mime type (type and subtype), as defined by [RFC 2045]" (section 7.25).
+  RFC 2045 compares a type's and subtype's names case-insensitively (section 5.1), and its token admits `*`, so
+  reading `mime-type` admits `image/*` and `*/*`, but RFC 2045 gives `*` no meaning. HTML's `accept`, the attribute
+  a browser's file chooser reads, takes `audio/*`, `video/*` and `image/*` as "any audio file", "any video file" and
+  "any image file", and HTTP's media ranges read `type/*` as "all subtypes of that type" and `*/*` as "all media
+  types" (RFC 9110, section 12.5.1). An author who writes `image/*` in a list of types a file must have means the
+  range, never a type named `*` no file has. So an Upload accepts a file of a type its list names or one of its
+  ranges holds, and one of any type where `type` is absent, as the information model's multiplicity [0..1] leaves it.
+  An item `*/png` is no range in either source, and names no type a file has. The check binds plate's Upload, whose
+  file chooser offers the list as its `accept` and whose island refuses a file of another type before it sends it,
+  and the host's server, which reads the stored octets' type itself and refuses one the list does not accept
+  (`FileUploads` in `#plate/ui/responses.tsx`); a file whose browser reports no type is sent for the server to
+  decide. This is not a case of documents in conflict. (Decided 2026-12-11 by lane UPLOAD-PLATE, under the upload
+  design round's u-upload review.)
+
 - [`default-shape-coords`] **A `default` shape carries `coords`, as every shape does, and they are a `CoordsDType`.** The information model
   says of the Coords type "(e) default: no coordinates should be given" (section 7.9, and the Inside class's
   `coords`, section 5.75.2), and of the shape "The default shape refers to the entire area of the associated image"
@@ -5126,11 +5144,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
   BaseTypeEnum), and its XSD types a value as `xs:normalizedString` (`ValueDType`), so a report's `value` holds text
   and no octets. A file value's bytes are the host's, so its text is its name, the one of its name, size and media
   type a reader can find the file by, with no size or media type. A URI the host serves the file at would need a
-  value no package holds. No file value reaches a delivered item's results today: a delivered item declares no file
-  (`DeliveredBaseType`, `#plate/model/values.ts`). This binds the value's text wherever one is written in Results
+  value no package holds. A delivered item's file value is an Upload's (reading `file-value-reference`), and its
+  name is required, so every file value has this text. This binds the value's text wherever one is written in Results
   Reporting's form, as CAT reading `cat-value-forms` writes a value (`docs/cat/readings.md`); pantry neither writes
   nor reads a report. This is not a case of documents in conflict. (Decided 2026-11-16 by lane R3-RESULTS; rebound
-  2026-12-08, plate's results reports being deleted.)
+  2026-12-08, plate's results reports being deleted; rebound 2026-12-11 by lane UPLOAD-PLATE, plate delivering the
+  upload interaction.)
 
 - [`entry-path-names`] **A package's file is named by its entry path as written: a path rooted at `/` or holding a `..` segment names no
   entry inside the package and is refused, and a `.` segment is a character of the name, never removed.** The ZIP

@@ -73,7 +73,7 @@ type Feature =
 /**
  * The kinds of interaction every rule's exhaustion must meet in the corpus: a record over every
  * kind plate parses, so a kind plate gains is one the corpus is asked to hold. The corpus holds all
- * nineteen.
+ * twenty.
  */
 const corpusKinds = {
   associate: true,
@@ -95,6 +95,7 @@ const corpusKinds = {
   "select-point": true,
   slider: true,
   "text-entry": true,
+  upload: true,
 } as const satisfies { readonly [K in InteractionKind]: true };
 
 /**

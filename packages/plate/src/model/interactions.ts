@@ -47,6 +47,7 @@ import {
 import { selectPointModule } from "#plate/interactions/select-point.ts";
 import { sliderModule } from "#plate/interactions/slider.ts";
 import { textEntryModule } from "#plate/interactions/text-entry.ts";
+import { uploadModule } from "#plate/interactions/upload.ts";
 import type {
   ChoiceVisibility,
   ContainerKind,
@@ -125,6 +126,7 @@ export const modules = {
   "select-point": selectPointModule,
   slider: sliderModule,
   "text-entry": textEntryModule,
+  upload: uploadModule,
 } as const satisfies { readonly [K in ModuleKind]: { readonly kind: K } };
 
 /**
@@ -699,6 +701,9 @@ export const modulePayload = (
     }
     case "text-entry": {
       return payloadAt("text-entry", interaction, kit);
+    }
+    case "upload": {
+      return payloadAt("upload", interaction, kit);
     }
   }
 };

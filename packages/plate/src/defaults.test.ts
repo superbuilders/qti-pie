@@ -30,7 +30,7 @@ import { recordOf } from "#plate/test/records.ts";
 import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { own, singlesIn } from "#plate/model/values.ts";
+import { own, singlesIn, writable } from "#plate/model/values.ts";
 import { writtenCorrectOf } from "#plate/solution.ts";
 import type { Responses } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
@@ -144,12 +144,16 @@ const secretsOf = (accepted: Accepted): readonly string[] => {
   const declarations = [...accepted.item.responses.values()];
   const defaults = new Set(
     declarations.flatMap((declaration) =>
-      Option.toArray(declaration.defaultValue).flatMap((value) => singlesIn(value).map(writeValue)),
+      Option.toArray(declaration.defaultValue).flatMap((value) =>
+        singlesIn(value).flatMap(writable).map(writeValue),
+      ),
     ),
   );
 
   return declarations
-    .flatMap((declaration) => singlesIn(writtenCorrectOf(accepted.item.identifier, declaration)))
+    .flatMap((declaration) =>
+      singlesIn(writtenCorrectOf(accepted.item.identifier, declaration)).flatMap(writable),
+    )
     .filter((member) => member.base !== "identifier" && member.base !== "directedPair")
     .map(writeValue)
     .filter((secret) => !defaults.has(secret));
@@ -206,12 +210,12 @@ const holdsStart = (
     assert.notStrictEqual(value.kind, "record", `${where}: ${response} starts as a record`);
     assert.isTrue(
       sameResponse(value, expected),
-      `${where}: ${response} starts at ${JSON.stringify(singlesIn(value).map(writeValue))}, not ${JSON.stringify(singlesIn(expected).map(writeValue))}`,
+      `${where}: ${response} starts at ${JSON.stringify(singlesIn(value).flatMap(writable).map(writeValue))}, not ${JSON.stringify(singlesIn(expected).flatMap(writable).map(writeValue))}`,
     );
   }
 
   const startedTexts = new Set(
-    Object.values(started).flatMap((value) => singlesIn(value).map(writeValue)),
+    Object.values(started).flatMap((value) => singlesIn(value).flatMap(writable).map(writeValue)),
   );
   const json = jsonOf(redacted);
 

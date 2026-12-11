@@ -8,12 +8,19 @@
 import { Data, Option, Record as Rec } from "effect";
 import { readTypedText } from "@qti-pie/processing/lexical.ts";
 import { nullOf, recordOf } from "@qti-pie/processing/value.ts";
-import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
+import type {
+  BaseType,
+  Null,
+  RecordField,
+  RecordValue,
+  Single,
+  Value,
+} from "@qti-pie/processing/value.ts";
 import { interactionsIn, moduleSteps } from "#plate/model/interactions.ts";
 import type { Item, RecordDeclaration, ResponseDeclaration } from "#plate/model/item.ts";
 import type { SolutionRecord } from "#plate/model/record.ts";
-import { fromSingles, writable } from "#plate/model/values.ts";
-import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
+import { fromSingles } from "#plate/model/values.ts";
+import type { Responses } from "#plate/model/values.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
 
 /**
@@ -47,12 +54,7 @@ export class UnreadableKey extends Data.TaggedError("UnreadableKey")<{
  * @returns The value, NULL for an empty string.
  * @throws {UnreadableKey} When the base type cannot read the text.
  */
-const keyOf = (
-  item: string,
-  response: string,
-  baseType: DeliveredBaseType,
-  text: string,
-): Null | Single => {
+const keyOf = (item: string, response: string, baseType: BaseType, text: string): Null | Single => {
   const read = readTypedText(baseType, text);
   if (read.kind === "refused") {
     throw new UnreadableKey({ baseType, item, response, text });
@@ -82,7 +84,7 @@ export const writtenCorrectOf = (item: string, declaration: ResponseDeclaration)
         texts.flatMap((text) => {
           const read = keyOf(item, declaration.identifier, declaration.baseType, text);
 
-          return read.kind === "single" ? writable(read) : [];
+          return read.kind === "single" ? [read] : [];
         }),
       ),
   });

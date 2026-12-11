@@ -29,10 +29,13 @@
  *   duration.
  * - **J2** `intOrIdentifier` is not a QTI 3 base type, so a declaration of it cannot occur, and JSON
  *   that carries it is refused as `base-type-mismatch`.
- * - **J3** Appendix C writes a `file` as `{ "data", "mime", "name" }`. No delivered item declares a
- *   file (`DeliveredBaseType` in `#plate/model/values.ts`), so JSON keyed `file` names no base type
- *   a declaration can hold, and is refused as `base-type-mismatch`, as an unknown name is; and
- *   {@link toPciJson} takes a `DeliveredValue`, which holds no file to write.
+ * - **J3** Appendix C writes a `file` as `{ "data", "mime", "name" }`, its octets in `data`. A file
+ *   value holds no octets: its digest names them in the host's store, which no PCI reaches. So the
+ *   binding carries no file ({@link PciBaseType}): a PCI binds no response of base type `file`
+ *   (portable-custom's binding refuses one, `#plate/interactions/portable-custom.ts`), JSON keyed
+ *   `file` names no base type a PCI's declaration holds and is refused as `base-type-mismatch`, as
+ *   an unknown name is, and {@link toPciJson} takes a {@link PciValue}, which holds no file to
+ *   write.
  * - **J4** `undefined` and every NULL form read as NULL: a `base` of `null`, a `list` of `null` or of
  *   an empty array, and a `record` of `null` or of an empty array. A NULL value is written as its
  *   cardinality's NULL form: `base`, `list` or `record`, each `null`.
@@ -56,12 +59,23 @@
  */
 import { regex } from "arkregex";
 import { isNcName } from "@qti-pie/crust/text.ts";
-import { Option, Result } from "effect";
-import { nullOf, recordOf, single, textOf, textValue } from "@qti-pie/processing/value.ts";
+import { Array as Arr, Option, Result } from "effect";
+import {
+  baseTypes,
+  nullOf,
+  recordOf,
+  single,
+  textOf,
+  textValue,
+} from "@qti-pie/processing/value.ts";
 import { readValue, writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type {
+  BaseType,
+  Container,
   ContainerCardinality,
+  ContainerOf,
+  NonEmpty,
   Null,
   RecordField,
   RecordValue,
@@ -70,8 +84,73 @@ import type {
   Text,
   Value,
 } from "@qti-pie/processing/value.ts";
-import { deliveredBaseTypes, fromSingles, isXmlText } from "#plate/model/values.ts";
-import type { DeliveredBaseType, DeliveredValue } from "#plate/model/values.ts";
+import { fromSingles, isXmlText, writable } from "#plate/model/values.ts";
+
+/**
+ * A base type Appendix C's binding carries: every QTI base type but `file`, whose JSON holds the
+ * octets no file value holds (J3).
+ */
+export type PciBaseType = Exclude<BaseType, "file">;
+
+/**
+ * The base types the binding carries ({@link PciBaseType}), in processing's order: the list a
+ * PCI's response declaration is bound against and JSON's base type key is read against.
+ */
+export const pciBaseTypes: readonly PciBaseType[] = baseTypes.filter(
+  (base): base is PciBaseType => base !== "file",
+);
+
+/**
+ * A container of a base type the binding carries: no file.
+ */
+type PciContainer = Exclude<
+  Container,
+  ContainerOf<"file", "multiple"> | ContainerOf<"file", "ordered">
+>;
+
+/**
+ * A record whose fields are each of a base type the binding carries: no file field.
+ */
+interface PciRecord {
+  readonly fields: NonEmpty<{ readonly name: string; readonly value: Writable }>;
+  readonly kind: "record";
+}
+
+/**
+ * A value the binding writes: NULL, or a single, a container or a record of the base types it
+ * carries ({@link PciBaseType}), so no file anywhere in it (J3).
+ */
+export type PciValue = Null | Writable | PciContainer | PciRecord;
+
+/**
+ * Read a value as one the binding writes: itself where it holds no file, none where it does. A
+ * PCI binds no file response, and no default, template value or JSON it reads holds a file, so a
+ * PCI's response holds none; a value that does is a broken contract its island dies on.
+ *
+ * @param value The value.
+ * @returns The value as a {@link PciValue}, none where a file stands in it.
+ */
+export const pciValueOf = (value: Value): Option.Option<PciValue> => {
+  switch (value.kind) {
+    case "null": {
+      return Option.some(value);
+    }
+    case "single":
+    case "multiple":
+    case "ordered": {
+      return value.base === "file" ? Option.none() : Option.some(value);
+    }
+    case "record": {
+      const fields = value.fields.flatMap(({ name, value: field }) =>
+        writable(field).map((member) => ({ name, value: member })),
+      );
+
+      return Arr.isReadonlyArrayNonEmpty(fields) && fields.length === value.fields.length
+        ? Option.some({ fields, kind: "record" })
+        : Option.none();
+    }
+  }
+};
 
 /**
  * What Appendix C's `base` and `list` carry under each base type's name: a boolean, a number, a
@@ -92,22 +171,22 @@ export interface PciJsonPayloads {
 }
 
 /**
- * One value keyed by its base type, `{ "integer": 3 }`: exactly one key, a base type a delivered
- * item declares, over the payload Appendix C gives it.
+ * One value keyed by its base type, `{ "integer": 3 }`: exactly one key, a base type the binding
+ * carries, over the payload Appendix C gives it.
  *
  * @template B The base types it may be of.
  */
-export type PciJsonBase<B extends DeliveredBaseType = DeliveredBaseType> = {
+export type PciJsonBase<B extends PciBaseType = PciBaseType> = {
   readonly [P in B]: { readonly [K in P]: PciJsonPayloads[P] };
 }[B];
 
 /**
  * A list keyed by its elements' base type, `{ "identifier": ["A"] }`: exactly one key, a base type
- * a delivered item declares, over an array of the payload Appendix C gives it.
+ * the binding carries, over an array of the payload Appendix C gives it.
  *
  * @template B The base types it may be of.
  */
-export type PciJsonList<B extends DeliveredBaseType = DeliveredBaseType> = {
+export type PciJsonList<B extends PciBaseType = PciBaseType> = {
   readonly [P in B]: { readonly [K in P]: readonly PciJsonPayloads[P][] };
 }[B];
 
@@ -175,7 +254,7 @@ interface PciJsonRecordDeclared {
  * The declaration of a response that holds values of a modelled base type.
  */
 interface PciJsonValueDeclared {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: PciBaseType;
   readonly cardinality: "single" | ContainerCardinality;
 }
 
@@ -208,7 +287,7 @@ const durationText = (seconds: number): string => {
  * no other spelling; {@link fromPciJson} refuses it as `number-unsafe`.
  */
 const bases: {
-  readonly [B in DeliveredBaseType]: (value: Scalars[B]) => PciJsonBase<B>;
+  readonly [B in PciBaseType]: (value: Scalars[B]) => PciJsonBase<B>;
 } = {
   boolean: (value) => ({ boolean: value }),
   directedPair: (value) => ({ directedPair: [value.source, value.target] }),
@@ -227,7 +306,7 @@ const bases: {
  * it.
  */
 const lists: {
-  readonly [B in DeliveredBaseType]: (values: readonly Scalars[B][]) => PciJsonList<B>;
+  readonly [B in PciBaseType]: (values: readonly Scalars[B][]) => PciJsonList<B>;
 } = {
   boolean: (values) => ({ boolean: values }),
   directedPair: (values) => ({
@@ -251,7 +330,7 @@ const lists: {
  * @param member The value.
  * @returns `{ "<baseType>": payload }`.
  */
-const baseOf = <B extends DeliveredBaseType>(member: SingleOf<B>): PciJsonBase<B> =>
+const baseOf = <B extends PciBaseType>(member: SingleOf<B>): PciJsonBase<B> =>
   bases[member.base](member.value);
 
 /**
@@ -260,7 +339,7 @@ const baseOf = <B extends DeliveredBaseType>(member: SingleOf<B>): PciJsonBase<B
  * @param values The container.
  * @returns `{ "<baseType>": [payload, ...] }`.
  */
-const listOf = <B extends DeliveredBaseType>(values: {
+const listOf = <B extends PciBaseType>(values: {
   readonly base: B;
   readonly values: readonly Scalars[B][];
 }): PciJsonList<B> => lists[values.base](values.values);
@@ -298,12 +377,12 @@ const nullJson = (value: Null): PciJson => {
  * an integer past the safe range, which is written as its nearest double.
  *
  * @param value The value of a response, a template variable or a context variable, of the base
- *   types a delivered item declares, so no file (J3). Its values are of its base type, as
+ *   types the binding carries, so no file (J3). Its values are of its base type, as
  *   `ValueSchema` requires.
  * @returns The JSON that {@link fromPciJson} reads back to `value` under the same declaration,
  *   with the exceptions above.
  */
-export const toPciJson = (value: DeliveredValue): PciJson => {
+export const toPciJson = (value: PciValue): PciJson => {
   switch (value.kind) {
     case "null": {
       return nullJson(value);
@@ -335,7 +414,7 @@ interface JsonObject {
  * path.
  */
 interface Typed {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: PciBaseType;
   readonly path: string;
   readonly payload: unknown;
 }
@@ -432,7 +511,7 @@ const own = (object: JsonObject, key: string) =>
  * @param path The container's path.
  * @returns The base type, its payload and the payload's path. `malformed` when the container is not
  *   an object with exactly one key, and `base-type-mismatch` for any key that is no base type a
- *   delivered item declares, `intOrIdentifier` and `file` included (J2, J3).
+ *   PCI's declaration holds, `intOrIdentifier` and `file` included (J2, J3).
  */
 const readTyped = (container: unknown, path: string): Read<Typed> => {
   if (!isObject(container)) {
@@ -448,7 +527,7 @@ const readTyped = (container: unknown, path: string): Read<Typed> => {
 
   const at = member(path, key);
 
-  return Option.match(Option.fromUndefinedOr(deliveredBaseTypes.find((base) => base === key)), {
+  return Option.match(Option.fromUndefinedOr(pciBaseTypes.find((base) => base === key)), {
     onNone: () => refuse("base-type-mismatch", at),
     onSome: (baseType) => Result.succeed({ baseType, path: at, payload: container[key] }),
   });
@@ -461,7 +540,7 @@ const readTyped = (container: unknown, path: string): Read<Typed> => {
  * @param declared The declared base type.
  * @returns `typed`, or `base-type-mismatch` at its key.
  */
-const declaredOnly = (typed: Typed, declared: DeliveredBaseType): Read<Typed> =>
+const declaredOnly = (typed: Typed, declared: PciBaseType): Read<Typed> =>
   typed.baseType === declared ? Result.succeed(typed) : refuse("base-type-mismatch", typed.path);
 
 /**
@@ -671,7 +750,7 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Writab
 };
 
 /**
- * Read a node as a value of each base type a delivered item declares: the value, or none for NULL,
+ * Read a node as a value of each base type the binding carries: the value, or none for NULL,
  * which only an empty `string` or `uri` is. Each is JSON's own type for it, Appendix C's table: a
  * boolean, an integer, a number, a string, `[x, y]`, `["a", "b"]` and an ISO 8601 duration string.
  */
@@ -698,7 +777,7 @@ const readers = {
   uri: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     readText("uri", payload, path),
 } as const satisfies Record<
-  DeliveredBaseType,
+  PciBaseType,
   (payload: unknown, path: string) => Read<Option.Option<Writable>>
 >;
 
@@ -731,7 +810,7 @@ const readBase = (container: unknown, declared: PciJsonValueDeclared, path: stri
  * @returns The values in order, or the first refusal.
  */
 const readElements = (
-  baseType: DeliveredBaseType,
+  baseType: PciBaseType,
   items: readonly unknown[],
   path: string,
 ): Read<readonly Writable[]> =>
@@ -774,8 +853,8 @@ const readList = (container: unknown, declared: PciJsonValueDeclared, path: stri
  * @param seen The names the earlier entries gave, which this entry's joins.
  * @returns The field, or none when its `base` is NULL (J5). `malformed` for an entry that is no
  *   object with a `name` and a `base` and nothing else, a name that is no NCName or that an
- *   earlier entry gave, or a `base` that is no object; a field's base type is any a delivered item
- *   declares.
+ *   earlier entry gave, or a `base` that is no object; a field's base type is any the binding
+ *   carries.
  */
 const readEntry = (
   entry: unknown,

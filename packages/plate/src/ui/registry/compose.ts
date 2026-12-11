@@ -95,6 +95,7 @@ export const renderersOf = (
     "select-point": rendererOf("select-point"),
     slider: rendererOf("slider"),
     "text-entry": rendererOf("text-entry"),
+    upload: rendererOf("upload"),
   };
   const unknown = extensions
     .flatMap((extension) => Object.keys(extension))

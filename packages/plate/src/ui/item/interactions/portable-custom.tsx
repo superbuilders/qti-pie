@@ -153,7 +153,7 @@ const valueText = (shown: Value): ReactNode => {
     );
   }
 
-  const members = singlesIn(shown);
+  const members = singlesIn(shown).flatMap(writable);
   const [only] = members;
 
   if (shown.kind === "single" && only !== undefined) {

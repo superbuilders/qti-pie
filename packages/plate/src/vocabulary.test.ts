@@ -24,7 +24,7 @@ import {
   textColours,
 } from "#plate/colour-vocabulary.ts";
 import { tables } from "#plate/validate/tables.ts";
-import { deliveredBaseTypes } from "#plate/model/values.ts";
+import { baseTypes } from "@qti-pie/processing/value.ts";
 import {
   carriedClass,
   interactionNames,
@@ -86,8 +86,8 @@ describe("the closed value sets", () => {
     }
   });
 
-  it("marks no base type a delivered item declares, since the value model holds every one", () => {
-    for (const baseType of deliveredBaseTypes) {
+  it("marks no base type, since the value model holds every one", () => {
+    for (const baseType of baseTypes) {
       assert.notInclude(
         modelled.marks.map((mark) => mark.feature),
         `base-type="${baseType}"`,

@@ -16,9 +16,10 @@
 import { regex } from "arkregex";
 import { Array as Arr, Option, Schema, SchemaTransformation } from "effect";
 import { isNcName } from "@qti-pie/crust/text.ts";
-import { isText } from "@qti-pie/processing/value.ts";
-import { deliveredBaseTypes, isXmlText } from "#plate/model/values.ts";
-import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
+import { baseTypes, isText } from "@qti-pie/processing/value.ts";
+import { isXmlText } from "#plate/model/values.ts";
+import type { BaseType } from "@qti-pie/processing/value.ts";
+import type { Responses } from "#plate/model/values.ts";
 
 /**
  * A posted string in Unicode Normalization Form C (UAX #15): the decode normalizes the string as it
@@ -148,6 +149,76 @@ const IntegerFromDigits = Schema.String.check(
 ).pipe(Schema.decodeTo(Schema.BigInt, SchemaTransformation.bigintFromString));
 
 /**
+ * A SHA-256 digest's text: 64 lowercase hexadecimal digits, the one spelling processing's `Digest`
+ * holds.
+ */
+const sha256Hex = regex("^[0-9a-f]{64}$", "u");
+
+/**
+ * A SHA-256 digest's text as a Schema: its 64 lowercase hexadecimal digits ({@link sha256Hex}),
+ * checked on both sides of {@link DigestFromHex}, so a value's digest is held to the one spelling
+ * whether it is decoded, encoded or checked as it stands.
+ */
+const Sha256Text = Schema.String.check(
+  Schema.makeFilter((hex: string) =>
+    sha256Hex.test(hex)
+      ? undefined
+      : "a file's digest is its SHA-256 as 64 lowercase hexadecimal digits; post the digest the upload returned",
+  ),
+);
+
+/**
+ * A digest as a Schema whose encoded form is its 64 lowercase hexadecimal digits ({@link
+ * sha256Hex}), decoded into processing's `Digest`. A digest in capitals, shorter or longer, or
+ * with any other character is refused, so a posted digest has one spelling.
+ */
+const DigestFromHex = Sha256Text.pipe(
+  Schema.decodeTo(
+    Schema.Struct({ sha256: Sha256Text }),
+    SchemaTransformation.transform({
+      decode: (sha256: string) => ({ sha256 }),
+      encode: (digest: { readonly sha256: string }) => digest.sha256,
+    }),
+  ),
+);
+
+/**
+ * A media type's text as a file value holds it: RFC 2045's type and subtype, each a token of
+ * US-ASCII characters but space, the controls and the tspecials (`()<>@,;:\"/[]?=`), joined by one
+ * slash, in lower case and with no parameter (spec reading `mime-type` reads the upload's `type`
+ * so). RFC 2045 compares the names case-insensitively (§5.1), so the one spelling a value holds is
+ * the lower-case one, as the host writes it.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc2045#section-5.1
+ */
+const mediaTypeText = regex("^[!#$%&'*+.0-9^_`a-z{|}~-]+/[!#$%&'*+.0-9^_`a-z{|}~-]+$", "u");
+
+/**
+ * A file's content type as a Schema: a media type in lower case with no parameter ({@link
+ * mediaTypeText}), a processing `Text`.
+ */
+const ContentType = Schema.String.check(
+  Schema.makeFilter((text: string) =>
+    mediaTypeText.test(text)
+      ? undefined
+      : "a file's content type is a media type's type and subtype in lower case, as image/png, with no parameter; post the content type the upload returned",
+  ),
+).pipe(Schema.refine(isText));
+
+/**
+ * The Schema of a file's member: the digest of its octets, its content type and its name, and
+ * nothing else: a posted file names its octets, which the host holds under their digest, and never
+ * carries them, a URL to them or their size, and a key past the three is dropped, as every struct
+ * here drops one. Its name is a non-empty text XML can carry ({@link XmlText}), the name the
+ * candidate's file had, its folders gone.
+ */
+const FileSchema = Schema.Struct({
+  contentType: ContentType,
+  digest: DigestFromHex,
+  name: XmlText,
+});
+
+/**
  * The Schemas of one base type's values: its single, and its containers, `multiple` and `ordered`,
  * each holding at least one member, since an empty container is NULL.
  *
@@ -155,10 +226,7 @@ const IntegerFromDigits = Schema.String.check(
  * @param scalar The Schema of one member of the base type.
  * @returns The two Schemas.
  */
-const valuesOf = <const B extends DeliveredBaseType, S extends Schema.Constraint>(
-  base: B,
-  scalar: S,
-) =>
+const valuesOf = <const B extends BaseType, S extends Schema.Constraint>(base: B, scalar: S) =>
   [
     Schema.Struct({ base: Schema.Literal(base), kind: Schema.Literal("single"), value: scalar }),
     Schema.Struct({
@@ -199,6 +267,11 @@ const [directedPairSingle, directedPairContainer] = valuesOf("directedPair", Dir
 const [durationSingle, durationContainer] = valuesOf("duration", FloatFromJson);
 
 /**
+ * The Schemas of a file's single and containers.
+ */
+const [fileSingle, fileContainer] = valuesOf("file", FileSchema);
+
+/**
  * The Schemas of a float's single and containers.
  */
 const [floatSingle, floatContainer] = valuesOf("float", FloatFromJson);
@@ -234,19 +307,21 @@ const [stringSingle, stringContainer] = valuesOf("string", XmlText);
 const [uriSingle, uriContainer] = valuesOf("uri", XmlText);
 
 /**
- * The Schema of a single of any base type a delivered item declares: a record's field holds one.
+ * The Schema of a single of any base type: a record's field holds one.
  *
  * An integer is exact at any size. Its encoded form is its canonical decimal digits ({@link
  * IntegerFromDigits}), which the lexical reader reads to the same value. A point is two such
  * integers, x then y. A string or a URI is a non-empty text XML can carry ({@link XmlText}). A
  * float and a duration's seconds are xs:doubles. Their encoded form is a JSON number when finite
  * and not negative zero, and otherwise `"INF"`, `"-INF"`, `"NaN"` or `"-0"`, so `JSON.stringify`
- * keeps every one.
+ * keeps every one. A file is its digest's hexadecimal digits, its content type and its name
+ * ({@link FileSchema}), never its octets.
  */
 const SingleSchema = Schema.Union([
   booleanSingle,
   directedPairSingle,
   durationSingle,
+  fileSingle,
   floatSingle,
   identifierSingle,
   integerSingle,
@@ -264,7 +339,7 @@ const NullSchema = Schema.Struct({
   kind: Schema.Literal("null"),
   type: Schema.Union([
     Schema.Struct({
-      base: Schema.Literals(deliveredBaseTypes),
+      base: Schema.Literals(baseTypes),
       cardinality: Schema.Literals(["single", "multiple", "ordered"]),
     }),
     Schema.Struct({ cardinality: Schema.Literal("record") }),
@@ -326,10 +401,10 @@ const RecordSchema = Schema.Struct({
 });
 
 /**
- * The Schema of a response's value, processing's `Value` of a base type a delivered item
- * declares: NULL of its type, a single, a non-empty container, or a non-empty record, told apart by
- * `kind`. The encoded form is the value's own, but that an integer is its decimal digits and a
- * float JSON has no number for is written by name, so a value has one spelling.
+ * The Schema of a response's value, processing's `Value`: NULL of its type, a single, a non-empty
+ * container, or a non-empty record, told apart by `kind`. The encoded form is the value's own, but
+ * that an integer is its decimal digits and a float JSON has no number for is written by name, so a
+ * value has one spelling.
  *
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Variables
  */
@@ -339,6 +414,7 @@ export const ValueSchema = Schema.Union([
   booleanContainer,
   directedPairContainer,
   durationContainer,
+  fileContainer,
   floatContainer,
   identifierContainer,
   integerContainer,

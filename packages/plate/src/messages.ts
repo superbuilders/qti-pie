@@ -21,6 +21,7 @@ import { readAloudMessages } from "#plate/messages/read-aloud.ts";
 import { selectPointMessages } from "#plate/messages/select-point.ts";
 import { sliderMessages } from "#plate/messages/slider.ts";
 import { textEntryMessages } from "#plate/messages/text-entry.ts";
+import { uploadMessages } from "#plate/messages/upload.ts";
 
 /**
  * The locales the renderer writes its own text in.
@@ -82,6 +83,7 @@ type Areas = [
   typeof selectPointMessages,
   typeof sliderMessages,
   typeof textEntryMessages,
+  typeof uploadMessages,
 ];
 
 /**
@@ -115,6 +117,7 @@ const en = {
   ...selectPointMessages,
   ...sliderMessages,
   ...textEntryMessages,
+  ...uploadMessages,
 } as const satisfies Disjoint<Areas>;
 
 /**

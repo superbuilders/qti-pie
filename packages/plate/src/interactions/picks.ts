@@ -7,7 +7,8 @@
  *
  * @module
  */
-import type { Declared, DeliveredBaseType } from "#plate/model/values.ts";
+import type { BaseType } from "@qti-pie/processing/value.ts";
+import type { Declared } from "#plate/model/values.ts";
 
 /**
  * How many options a child picks: `one`, as a radio group, where a pick replaces the last; `any`
@@ -47,7 +48,7 @@ const picksOf = (maxChoices: bigint): Picks => {
  *
  * @template B The response's base type.
  */
-export type Picked<B extends DeliveredBaseType> =
+export type Picked<B extends BaseType> =
   | { readonly picks: { readonly kind: "one" }; readonly response: Declared<B, "single"> }
   | { readonly picks: Picks; readonly response: Declared<B, "multiple"> };
 
@@ -58,7 +59,7 @@ export type Picked<B extends DeliveredBaseType> =
  * @param maxChoices `max-choices`, its default written, held exactly.
  * @returns The binding.
  */
-export const pickedOf = <B extends DeliveredBaseType>(
+export const pickedOf = <B extends BaseType>(
   response: Declared<B, "multiple" | "single">,
   maxChoices: bigint,
 ): Picked<B> => {

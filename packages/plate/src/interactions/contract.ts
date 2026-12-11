@@ -18,9 +18,9 @@
  * give the content it holds, which every walk of the body enters it through. Its optional members
  * (`absentValue`, `shown`) are set by the kinds whose rule differs from the general one.
  *
- * An element no module declares, `qti-drawing-interaction` and `qti-upload-interaction` among them,
- * is the notice the body walk gives any `qti-*` element it does not read. The modules form no
- * registry a host can reach: the body walk finds each element's module in the one table of modules
+ * An element no module declares, `qti-drawing-interaction` among them, is the notice the body walk
+ * gives any `qti-*` element it does not read. The modules form no registry a host can reach: the
+ * body walk finds each element's module in the one table of modules
  * (`modules` in `#plate/model/interactions.ts`), and every hub delegates an interaction through
  * that file, its `moduleSteps` for a model node, its `modulePayload` for a redacted one, and its
  * `regionsOf`, `mapRegions` and `redactRegions` for the content a node holds. A module whose
@@ -82,10 +82,10 @@ import type {
 } from "#plate/model/item.ts";
 import type { AttributeReaders } from "#plate/model/reader.ts";
 import type { PackagePath } from "#plate/model/url.ts";
-import type { ContainerCardinality, Value } from "@qti-pie/processing/value.ts";
+import type { BaseType, ContainerCardinality, Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
-import type { Declared, DeliveredBaseType, RecordDeclared } from "#plate/model/values.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 
 /**
  * The module kinds, each once: the one place that names them. The table of modules in
@@ -112,6 +112,7 @@ const moduleKinds = {
   "select-point": true,
   slider: true,
   "text-entry": true,
+  upload: true,
 } as const;
 
 /**
@@ -277,12 +278,6 @@ export type Binding<D extends BoundDeclaration> = (
 export type BoundOf<B> = B extends Binding<infer D> ? D : never;
 
 /**
- * The binding of a module that takes a declared response of any type, as a Portable Custom
- * Interaction does (reading `response-identifier-declared`).
- */
-export const anyBinding: Binding<BoundDeclaration> = Result.succeed;
-
-/**
  * Give the binding of a module that renders a response of the base types and cardinalities a
  * table names, and no `record`.
  *
@@ -292,7 +287,7 @@ export const anyBinding: Binding<BoundDeclaration> = Result.succeed;
  * @returns The binding.
  */
 export const bindingOf =
-  <const B extends DeliveredBaseType, const C extends "single" | ContainerCardinality>(table: {
+  <const B extends BaseType, const C extends "single" | ContainerCardinality>(table: {
     readonly baseTypes: readonly B[];
     readonly cardinalities: readonly C[];
   }): Binding<Declared<B, C>> =>

@@ -26,6 +26,7 @@ import {
 } from "#plate/model/item.dictionary.ts";
 import type { FileDeclarer } from "#plate/model/item.dictionary.ts";
 import { writtenCorrectOf } from "#plate/solution.ts";
+import { interactionsIn } from "#plate/model/interactions.ts";
 import { admittedItem } from "#plate/test/admitted.ts";
 import type {
   BodyNode,
@@ -600,7 +601,7 @@ describe("buildItem", () => {
   );
 
   it.effect(
-    'refuses base-type="file" wherever a declaration or a record field writes it, as it refuses a name outside the list, since no delivered item declares a file',
+    'holds base-type="file" wherever a declaration or a record field writes it, an Upload bound to its response',
     (ctx) => {
       /**
        * The document that writes base-type file at a place.
@@ -688,7 +689,7 @@ describe("buildItem", () => {
         ctx,
         exhaust(
           {
-            box: "every place a document writes base-type file: a response declaration under an upload interaction, a record field of a correct response, an outcome declaration beside a duration",
+            box: "every place a document writes base-type file: a response declaration under an upload interaction and under a drawing interaction, a record field of a correct response, an outcome declaration beside a duration",
             caseHang,
             coverage: requiredInSpace<FileDeclarer>([
               "upload",
@@ -700,16 +701,46 @@ describe("buildItem", () => {
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "no delivered item declares a file (`DeliveredBaseType`): the reader of `base-type` refuses `file` as it refuses a name outside BaseTypeEnum",
+              name: "QTI 3.0.1's BaseType holds file (§8.14), and an upload interaction binds a single file response (§5.165); a correct response's field is kept as written, typed only on the scoring path",
             },
-            suite: "plate/item/file-refused",
+            suite: "plate/item/file-held",
           },
           (place, c) =>
             Effect.sync(() => {
               c.note(place);
-              assert.throws(() => {
-                admittedItem(documentOf(place));
-              }, "(attribute=base-type value=file)");
+
+              switch (place) {
+                case "upload": {
+                  const built = admittedItem(documentOf(place));
+
+                  assert.strictEqual(built.responses.get("RESPONSE")?.baseType, "file");
+                  assert.deepStrictEqual(
+                    interactionsIn(built.body).flatMap((node) =>
+                      node.kind === "upload" ? [[node.response, node.accepted]] : [],
+                    ),
+                    [["RESPONSE", ["image/png"]]],
+                  );
+                  break;
+                }
+                case "drawing": {
+                  assert.strictEqual(
+                    admittedItem(documentOf(place)).responses.get("RESPONSE")?.baseType,
+                    "file",
+                  );
+                  break;
+                }
+                case "outcome": {
+                  assert.strictEqual(
+                    admittedItem(documentOf(place)).outcomes.get("UPLOAD")?.baseType,
+                    "file",
+                  );
+                  break;
+                }
+                case "record field": {
+                  assert.isTrue(admittedItem(documentOf(place)).records.has("UPLOAD"));
+                  break;
+                }
+              }
             }),
         ),
       );

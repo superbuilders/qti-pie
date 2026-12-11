@@ -1,7 +1,8 @@
 /**
  * Plate's client entry: what a host's client components use to hold an item's responses, with the
- * contract that decides what a host posts of them, to type into a Text Entry from a keypad of the
- * host's own, to hold the options a test's cross-out has eliminated, to hear of
+ * contract that decides what a host posts of them and the capability to store the file an Upload's
+ * child chooses (`FileUploads`, which `<Responses>` requires), to type into a Text Entry from a
+ * keypad of the host's own, to hold the options a test's cross-out has eliminated, to hear of
  * a Portable Custom Interaction that fails and to post a sitting's presence beacon, with the
  * provider that hands its `touch` to the islands whose input the page cannot hear,
  * and the interactions' islands with their props and labels types, which the server entry renders,
@@ -74,6 +75,13 @@ export type { PresenceInputEvent, PresencePage, RunningBeacon } from "#plate/ui/
 
 export { Responses, useTyping } from "#plate/ui/responses.tsx";
 
+export type {
+  FileUploads,
+  UploadFailure,
+  UploadRequest,
+  UploadResult,
+} from "#plate/ui/responses.tsx";
+
 export { InvalidInstance, parseInstance } from "#plate/instance.ts";
 
 export type { Instance, InstanceBreach, InstanceRequirement } from "#plate/instance.ts";
@@ -100,6 +108,10 @@ export type { TextEntryKeypadProps } from "#plate/ui/text-entry/keys.tsx";
 export { TextEntry } from "#plate/ui/text-entry/text-entry.tsx";
 
 export type { TextEntryProps } from "#plate/ui/text-entry/text-entry.tsx";
+
+export { Upload } from "#plate/ui/upload/upload.tsx";
+
+export type { UploadProps } from "#plate/ui/upload/upload.tsx";
 
 export type { BoxCounts } from "#plate/ui/typed.ts";
 

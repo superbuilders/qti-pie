@@ -176,7 +176,8 @@
       [data-slot="radio-input"],
       [data-slot="checkbox-input"],
       [data-slot="checkbox-group-input"],
-      [data-slot="select-form-input"]
+      [data-slot="select-form-input"],
+      [data-slot="file-input-input"]
     ) {
     position: absolute;
     width: 1px;
@@ -1210,6 +1211,50 @@
 
   :where([data-slot="plate-media-controls"]) [data-slot="button"][data-pending] {
     cursor: progress;
+  }
+
+  /* == upload == */
+
+  /*
+   * An Upload's buttons, UI SDK's file chooser and plate's Remove, Stop and Try again: each a 64 px
+   * target, as every target a child presses on its own. The drop zone takes a dropped file anywhere
+   * over it, and a finger on it neither zooms nor selects.
+   */
+  :where([data-slot="plate-upload"]) :is([data-slot="file-input-trigger"], [data-slot="button"]) {
+    min-block-size: var(--plate-target-size);
+    min-inline-size: var(--plate-target-size);
+    border: 2px solid var(--ui-input);
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-slot="plate-upload"]) [data-slot="file-input-dropzone"] {
+    touch-action: manipulation;
+  }
+
+  /* While a file goes up, the drop zone and its chooser say to wait under a pointer. */
+  :where([data-slot="plate-upload"][data-state="sending"]) [data-slot="file-input-dropzone"] {
+    cursor: progress;
+  }
+
+  /*
+   * The progress of a file going up: UI SDK's bar, its indicator filling the track to the share
+   * sent, which UI SDK sets as `--progress-value` once the page runs; while the share is unknown,
+   * the whole track, which the theme pulses.
+   */
+  :where([data-slot="plate-upload"]) [data-slot="progress-track"] {
+    position: relative;
+    overflow: hidden;
+    block-size: 0.75rem;
+    box-shadow: inset 0 0 0 2px var(--ui-input);
+  }
+
+  :where([data-slot="plate-upload"]) [data-slot="progress-indicator"] {
+    block-size: 100%;
+    inline-size: var(--progress-value, 100%);
+    background: var(--ui-primary);
   }
 
   /* == a picture that fails to load == */

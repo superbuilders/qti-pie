@@ -82,8 +82,7 @@ import type {
 } from "@qti-pie/plate";
 import { nullOf, valueTypeOf } from "@qti-pie/processing/value.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
-import type { Writable } from "@qti-pie/processing/lexical.ts";
+import type { Single, Value } from "@qti-pie/processing/value.ts";
 import { recordOf } from "@qti-pie/plate/test/records";
 import type { Graded, ItemProps, ModeProps, Reveals } from "@qti-pie/plate/ui";
 import { parseInstance } from "@qti-pie/plate/ui/props";
@@ -518,12 +517,18 @@ const marksAllowed = (
 };
 
 /**
- * Write singles in their lexical forms, processing's `writeValue`.
+ * Write singles as texts two values compare by: each in its lexical form, processing's
+ * `writeValue`, and a file, which has none, as its digest, its content type and its name.
  *
- * @param members The singles, each one plate writes (`singlesIn`, `writable`).
+ * @param members The singles (`singlesIn`, `writable`).
  * @returns Their texts, in order.
  */
-const lexicalOf = (members: readonly Writable[]): readonly string[] => members.map(writeValue);
+const lexicalOf = (members: readonly Single[]): readonly string[] =>
+  members.map((member) =>
+    member.base === "file"
+      ? `${member.value.digest.sha256} ${member.value.contentType} ${member.value.name}`
+      : writeValue(member),
+  );
 
 /**
  * Write a value's type: its cardinality, then its base type but for a record.

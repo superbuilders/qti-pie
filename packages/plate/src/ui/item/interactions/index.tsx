@@ -97,7 +97,8 @@ export const renderAnswer = (
     case "portable-custom":
     case "position-object":
     case "select-point":
-    case "slider": {
+    case "slider":
+    case "upload": {
       return null;
     }
   }

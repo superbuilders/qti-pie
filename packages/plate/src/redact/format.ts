@@ -31,12 +31,11 @@ import { regex } from "arkregex";
 import { Function, Option, Result } from "effect";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { ValueSize } from "@qti-pie/processing";
-import type { BaseType, Single, Value, ValueType } from "@qti-pie/processing/value.ts";
+import type { BaseType, Container, Single, Value, ValueType } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fieldBound } from "#plate/model/print-format.ts";
 import type { Conversion, Layout } from "#plate/model/print-format.ts";
 import { singleAt, writable } from "#plate/model/values.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
 
 /**
  * The attributes of a `qti-printed-variable` that shape its text, each already resolved: a
@@ -84,11 +83,7 @@ export const plainPrinting: PrintOptions = {
  * The base types `format` applies to: QTI's numerical values, integers and floats, and a
  * duration, whose seconds print as a float's do (section 7.30).
  */
-const formattedBaseTypes: ReadonlySet<DeliveredBaseType> = new Set([
-  "integer",
-  "float",
-  "duration",
-]);
+const formattedBaseTypes: ReadonlySet<BaseType> = new Set(["integer", "float", "duration"]);
 
 /**
  * A value `format` applies to: an integer, a float or a duration.
@@ -652,7 +647,7 @@ const defaultForm = (single: Writable, powerForm: boolean): string => {
  *   printed.
  */
 const printerOf = (
-  baseType: DeliveredBaseType,
+  baseType: BaseType,
   options: PrintOptions,
 ): Option.Option<(single: Writable) => string> => {
   const { base, powerForm } = options;
@@ -686,9 +681,24 @@ const printerOf = (
 /**
  * The members of a value a printer reads, one at a time by place from 0: the member there, or none
  * past the last. A printer reads a member only to print it, so it reads no member past the bound
- * it stops at.
+ * it stops at. A file has no lexical form, so a file's members are none: a printed file prints
+ * nothing.
  */
 type Members = (at: number) => Writable | undefined;
+
+/**
+ * The member of a container at a place as text can write it: none past the last, and none for a
+ * file, which has no lexical form.
+ *
+ * @param value The container.
+ * @param at The place, from 0.
+ * @returns The member, or `undefined`.
+ */
+const writableAt = (value: Container, at: number): Writable | undefined => {
+  const member = singleAt(value, at);
+
+  return member === undefined ? undefined : writable(member)[0];
+};
 
 /**
  * Pick the members of a value to print: an `ordered` value's `index`-th member, counting from 1,
@@ -714,10 +724,10 @@ const shownOf = (value: Value, index: Option.Option<bigint>): Members => {
       return Option.match(
         index.pipe(
           Option.filter((at) => value.kind === "ordered" && at >= 1n),
-          Option.flatMap((at) => Option.fromUndefinedOr(singleAt(value, Number(at - 1n)))),
+          Option.flatMap((at) => Option.fromUndefinedOr(writableAt(value, Number(at - 1n)))),
         ),
         {
-          onNone: (): Members => (at) => singleAt(value, at),
+          onNone: (): Members => (at) => writableAt(value, at),
           onSome:
             (member): Members =>
             (at) =>
@@ -948,9 +958,11 @@ const memberBound = (base: BaseType, size: ValueSize, options: BoundOptions): nu
     }
     case "identifier":
     case "string":
-    case "uri":
-    case "file": {
+    case "uri": {
       return size.chars;
+    }
+    case "file": {
+      return 0;
     }
     case "pair":
     case "directedPair": {
@@ -1006,7 +1018,8 @@ const timesEach = (count: number, each: number): number => (each === 0 ? 0 : cou
  * value of the size may print no text at all, which `<Item>` refuses with `OutputTooLarge`; one
  * at or within it says none can. It is a bound, never the text's length: no value need reach it.
  *
- * @param type The variable's declared type; a record prints nothing.
+ * @param type The variable's declared type; a record and a file, which has no lexical form, print
+ *   nothing.
  * @param size What its value may hold (`@qti-pie/processing`'s `valueSizesOf`).
  * @param options The printed variable's attributes, `base` none where a variable names it.
  * @returns The bound, in UTF-16 code units, `Infinity` where nothing bounds it.
@@ -1016,7 +1029,7 @@ export const printedTextBound = (
   size: ValueSize,
   options: BoundOptions,
 ): number => {
-  if (type.cardinality === "record" || size.members === 0) {
+  if (type.cardinality === "record" || type.base === "file" || size.members === 0) {
     return 0;
   }
 

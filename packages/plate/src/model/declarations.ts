@@ -6,9 +6,10 @@
  *
  * @module
  */
-import { recordOf } from "@qti-pie/processing/value.ts";
+import { baseTypes, recordOf } from "@qti-pie/processing/value.ts";
 import { readTypedText } from "@qti-pie/processing/lexical.ts";
 import type {
+  BaseType,
   ContainerCardinality,
   Null,
   RecordField,
@@ -48,8 +49,7 @@ import type {
   TemplateDeclaration,
   UnheldDeclaration,
 } from "#plate/model/item.ts";
-import { deliveredBaseTypes, fromSingles, writable } from "#plate/model/values.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
+import { fromSingles } from "#plate/model/values.ts";
 import { cardinalities, externalScorings, outcomeViews } from "#plate/vocabulary.ts";
 import type { Cardinality, OutcomeView } from "#plate/vocabulary.ts";
 
@@ -65,7 +65,7 @@ import type { Cardinality, OutcomeView } from "#plate/vocabulary.ts";
 const valueIn = (
   build: ModelWalk,
   container: SourceElement,
-  baseType: DeliveredBaseType,
+  baseType: BaseType,
   cardinality: "single" | ContainerCardinality,
 ): Value => {
   const parsed: (Null | Single)[] = [];
@@ -76,7 +76,7 @@ const valueIn = (
   return fromSingles(
     baseType,
     cardinality,
-    parsed.flatMap((read) => (read.kind === "single" ? writable(read) : [])),
+    parsed.flatMap((read) => (read.kind === "single" ? [read] : [])),
   );
 };
 
@@ -103,7 +103,7 @@ const optionalValue = (
  * The identifier, base type and cardinality of a declaration the model holds.
  */
 interface Declared {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly cardinality: "single" | ContainerCardinality;
   readonly identifier: string;
 }
@@ -112,15 +112,14 @@ interface Declared {
  * A declaration's identifier, and its base type and cardinality as written, each none when absent.
  */
 interface WrittenType {
-  readonly baseType: Option.Option<DeliveredBaseType>;
+  readonly baseType: Option.Option<BaseType>;
   readonly cardinality: Option.Option<Cardinality>;
   readonly identifier: string;
 }
 
 /**
- * Read a declaration's identifier, base type and cardinality as written. Its `base-type` is one a
- * delivered item declares ({@link deliveredBaseTypes}): `file`, which the ledger's delivered scope
- * holds no variable of, is refused here as a name outside the list is.
+ * Read a declaration's identifier, base type and cardinality as written. Its `base-type` is one of
+ * QTI's base types ({@link baseTypes}), `file` among them, the base type of an upload's response.
  *
  * @param build The build.
  * @param declaration A response, outcome or template declaration.
@@ -131,7 +130,7 @@ const writtenType = (build: ModelWalk, declaration: SourceElement): WrittenType 
   requiredAttribute(build, declaration, "cardinality");
 
   const cardinality = enumerated(build, declaration, "cardinality", cardinalities);
-  const baseType = enumerated(build, declaration, "base-type", deliveredBaseTypes);
+  const baseType = enumerated(build, declaration, "base-type", baseTypes);
 
   return { baseType, cardinality, identifier };
 };
@@ -186,9 +185,10 @@ interface WrittenField {
 
 /**
  * Read the field a `qti-value` of a record declaration's value writes: the one its
- * `field-identifier` names, as `identifierOf` reads it, of the `base-type` it writes, one a
- * delivered item declares ({@link deliveredBaseTypes}), its value its text as an element's text of
- * that base type is read (reading `typed-value-whitespace`).
+ * `field-identifier` names, as `identifierOf` reads it, of the `base-type` it writes, one of
+ * QTI's base types ({@link baseTypes}), its value its text as an element's text of that base type
+ * is read (reading `typed-value-whitespace`): a `file`, which has no lexical form, is refused as
+ * text outside its base type's lexical space is.
  *
  * @param build The build.
  * @param value The `qti-value`.
@@ -197,7 +197,7 @@ interface WrittenField {
 const writtenField = (build: ModelWalk, value: SourceElement): WrittenField => {
   const name = identifierAttribute(build, value, "field-identifier");
   const baseType = pipe(requiredAttribute(build, value, "base-type"), (attribute) =>
-    listed(build, value, "base-type", attribute, deliveredBaseTypes),
+    listed(build, value, "base-type", attribute, baseTypes),
   );
   const single = typed(build, pathOf(build, value), readTypedText(baseType, textOf(value)));
 
@@ -215,7 +215,7 @@ const writtenField = (build: ModelWalk, value: SourceElement): WrittenField => {
  */
 const writtenKey = (build: ModelWalk, value: SourceElement): ItemWrittenField => ({
   baseType: pipe(requiredAttribute(build, value, "base-type"), (attribute) =>
-    listed(build, value, "base-type", attribute, deliveredBaseTypes),
+    listed(build, value, "base-type", attribute, baseTypes),
   ),
   name: identifierAttribute(build, value, "field-identifier"),
   text: textOf(value),

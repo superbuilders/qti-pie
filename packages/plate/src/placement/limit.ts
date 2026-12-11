@@ -16,7 +16,8 @@
  *
  * @module
  */
-import type { Declared, DeliveredBaseType } from "#plate/model/values.ts";
+import type { BaseType } from "@qti-pie/processing/value.ts";
+import type { Declared } from "#plate/model/values.ts";
 
 /**
  * A count's limit: none, or at most `n`, a whole number from 1.
@@ -68,7 +69,7 @@ export type One = { readonly kind: "at-most"; readonly n: 1 };
  *
  * @template B The response's base type.
  */
-export type Associations<B extends DeliveredBaseType> =
+export type Associations<B extends BaseType> =
   | { readonly maxAssociations: One; readonly response: Declared<B, "single"> }
   | { readonly maxAssociations: Limit; readonly response: Declared<B, "multiple"> };
 
@@ -79,7 +80,7 @@ export type Associations<B extends DeliveredBaseType> =
  * @param maxAssociations `max-associations`, written or defaulted, held exactly.
  * @returns The binding.
  */
-export const associationsOf = <B extends DeliveredBaseType>(
+export const associationsOf = <B extends BaseType>(
   response: Declared<B, "multiple" | "single">,
   maxAssociations: bigint,
 ): Associations<B> => {

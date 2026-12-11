@@ -11,17 +11,12 @@
  * @module
  */
 import { Option } from "effect";
-import { createContext, use, useEffect, useMemo, useState } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { sameValueType, single, textOf, valueTypeOf } from "@qti-pie/processing/value.ts";
-import type { Single, Value } from "@qti-pie/processing/value.ts";
-import { deliveredOf, fromSingles, singlesIn } from "#plate/model/values.ts";
-import type {
-  Declared,
-  DeliveredBaseType,
-  DeliveredValue,
-  RecordDeclared,
-} from "#plate/model/values.ts";
+import type { BaseType, Digest, QtiFile, Single, Text, Value } from "@qti-pie/processing/value.ts";
+import { fromSingles, singlesIn } from "#plate/model/values.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import { ResponseMistyped, ResponsesMissing, ResponseUnheld } from "#plate/ui/defects.ts";
 import type { Change, Held, Typed } from "#plate/held.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
@@ -39,9 +34,121 @@ type OnChange = (change: Change) => void;
 type Typer = (key: Key) => void;
 
 /**
+ * Why the host's upload of a file did not give its digest:
+ *
+ * - `tooLarge`: the file is larger than the host takes, `maxBytes`;
+ * - `unsupportedType`: the host's server read a media type the Upload does not accept;
+ * - `aborted`: the island aborted it, the child having cancelled, removed or replaced the file;
+ * - `failed`: anything else, the network or the host's server.
+ */
+export type UploadFailure = "aborted" | "failed" | "tooLarge" | "unsupportedType";
+
+/**
+ * What the host's upload of a file gives: the SHA-256 digest of the octets its server stored, as 64
+ * lowercase hexadecimal digits, and the media type its server read of them, lower-case type and
+ * subtype with no parameter, or why it gave neither ({@link UploadFailure}).
+ */
+export type UploadResult =
+  | { readonly contentType: Text; readonly digest: Digest; readonly ok: true }
+  | { readonly failure: UploadFailure; readonly ok: false };
+
+/**
+ * One upload an Upload's island asks of the host: the file the child chose, the response it is
+ * for, the signal that aborts it, and where to report how much of it has gone.
+ */
+export interface UploadRequest {
+  /**
+   * The file as the browser holds it, its octets never read by plate.
+   */
+  readonly file: File;
+  /**
+   * Call with the share of the file sent, from 0 to 1, as it goes; never called is an upload whose
+   * progress the island shows as under way and of no known share.
+   */
+  readonly onProgress: (fraction: number) => void;
+  /**
+   * The identifier of the response the file answers, `response-identifier` of its
+   * `qti-upload-interaction`, by which the host's server finds the interaction's `type`.
+   */
+  readonly responseIdentifier: string;
+  /**
+   * Aborted when the child cancels, removes or replaces the file: the host stops sending and gives
+   * `aborted`.
+   */
+  readonly signal: AbortSignal;
+}
+
+/**
+ * The host's capability to store a file a child chooses in an Upload (`qti-upload-interaction`),
+ * which every host that answers items hands its `<Responses>`. Plate never reads, hashes or posts
+ * a file's octets: the island hands the file to `upload`, and the response's value is a file
+ * value (`QtiFile`) of the digest and content type `upload` gives and the file's name, posted as
+ * any other value (`PostedResponses`, `@qti-pie/plate/codec`).
+ *
+ * The contract a host keeps:
+ *
+ * - **Its server decides, for the one response.** `upload` sends the octets to the host's server,
+ *   which authenticates the child, holds the sitting to be theirs and open, the item to be one it
+ *   serves them, and `responseIdentifier` to name a `qti-upload-interaction` of that item, and
+ *   refuses anything else. It enforces its own `maxBytes` on the file's octets as they stream
+ *   (`tooLarge`), whatever the browser says of the size, and bounds how many octets a sitting may
+ *   store in all. It reads the octets' media type itself, never trusting the browser's: lower-case
+ *   type and subtype with no parameter, `application/octet-stream` where the octets name none it
+ *   knows; and refuses one the interaction's `type` does not accept (`unsupportedType`), comparing
+ *   without case and reading `type/*` and `*` over `*` as ranges, any type where `type` is absent
+ *   (spec reading `upload-type-ranges`).
+ * - **Only whole files are stored.** A body cut short, by the child's abort, a lost connection or an
+ *   early end, writes nothing and records no upload.
+ * - **The digest and type it gives.** The server hashes the whole octets with SHA-256, stores them
+ *   under that digest, as metis's `MediaWriter.put` stores media, and gives back the digest as 64
+ *   lowercase hexadecimal digits and the media type it read, the forms `PostedResponses` alone
+ *   decodes.
+ * - **One object for one octet string.** Two children may upload the same octets under two types or
+ *   names: a write of octets already stored succeeds and stores nothing new, the type and name are
+ *   the value's and never a property of the stored object a second upload must agree with, and no
+ *   remove, replace or abort deletes an object another response may name.
+ * - **What is posted was uploaded, for that response.** The server records each upload for its
+ *   sitting, item and response, with its digest and type as one pair. When it saves or answers it
+ *   holds every file value posted to the pair of an upload recorded for that same response, or to
+ *   the file that response held before, and refuses a file value under any response no
+ *   `qti-upload-interaction` binds; so no child posts a digest of another's file, moves a file past
+ *   another interaction's `type`, or stores a file where no Upload reads one.
+ * - **Serving the file.** A review's host serves a stored file as an attachment under its value's
+ *   name, encoded for the header, and `X-Content-Type-Options: nosniff`, from an origin apart from
+ *   the item's page, so no uploaded page or picture runs in the item's.
+ * - **No answer while a file is going up.** `onPending` tells the host how many files are going up:
+ *   one more as an island hands a file to `upload`, and one fewer only once the island has handed
+ *   its value to `<Responses>`' `onChange`, or dropped it, failed, aborted or replaced. The host
+ *   neither saves nor answers while it is above 0, and never answers on a press made before it
+ *   returned to 0: an answer the child asked for while a file went up may have been for a file that
+ *   then failed.
+ * - **Abort is honoured.** On `signal`'s abort the host stops sending and gives `aborted`; the island
+ *   ignores any result after abort.
+ * - **A promise that settles.** `upload` gives an `UploadResult`; a throw or a rejection is read as
+ *   `failed`.
+ */
+export interface FileUploads {
+  /**
+   * The largest file the host takes, in bytes: the island refuses a larger one before it sends it.
+   */
+  readonly maxBytes: number;
+  /**
+   * Called with how many files are going up, each time the count changes: the host's gate on
+   * saving and answering, which holds while it is above 0.
+   */
+  readonly onPending: (pending: number) => void;
+  /**
+   * Send a file to the host's server, which stores its octets and gives their digest and media
+   * type.
+   */
+  readonly upload: (request: UploadRequest) => Promise<UploadResult>;
+}
+
+/**
  * What the context carries: the host's state and what a change is handed to, the state the host
- * last restored, and the typers of the boxes mounted, by response, which a keypad types through,
- * plate's own or the host's ({@link useTyping}).
+ * last restored, the typers of the boxes mounted, by response, which a keypad types through,
+ * plate's own or the host's ({@link useTyping}), and the host's capability to store a file
+ * ({@link FileUploads}).
  */
 interface ResponsesValue {
   readonly held: Held;
@@ -53,6 +160,12 @@ interface ResponsesValue {
    */
   readonly restored: Held;
   readonly typers: Map<string, Typer>;
+  readonly uploads: FileUploads;
+  /**
+   * Count one more file going up and tell the host (`onPending`): gives the call that counts it
+   * done, which counts once however often it is called.
+   */
+  readonly begin: () => () => void;
 }
 
 /**
@@ -74,16 +187,20 @@ const ResponsesContext = createContext<ResponsesValue | undefined>(undefined);
  *
  * @param props.value The state the item holds now.
  * @param props.onChange Called with what each change wrote ({@link OnChange}).
+ * @param props.uploads The host's capability to store a file an Upload's child chooses
+ *   ({@link FileUploads}), which every answering host gives.
  * @param props.children The item, with its islands, and any host part that types into its boxes.
  * @returns The item.
  */
 export const Responses = ({
   value,
   onChange,
+  uploads,
   children,
 }: Readonly<{
   value: Held;
   onChange: OnChange;
+  uploads: FileUploads;
   children: ReactNode;
 }>) => {
   const [typers] = useState(() => new Map<string, Typer>());
@@ -95,9 +212,38 @@ export const Responses = ({
     setRestored(value);
   }
 
+  const pending = useRef(0);
+  const reported = useRef(uploads.onPending);
+
+  useLayoutEffect(() => {
+    reported.current = uploads.onPending;
+  });
+
   const responses = useMemo(
-    () => ({ held: value, onChange, restored, typers }),
-    [value, onChange, restored, typers],
+    () => ({
+      begin: () => {
+        let counted = true;
+
+        pending.current += 1;
+        reported.current(pending.current);
+
+        return () => {
+          if (!counted) {
+            return;
+          }
+
+          counted = false;
+          pending.current -= 1;
+          reported.current(pending.current);
+        };
+      },
+      held: value,
+      onChange,
+      restored,
+      typers,
+      uploads,
+    }),
+    [value, onChange, restored, typers, uploads],
   );
 
   return <ResponsesContext value={responses}>{children}</ResponsesContext>;
@@ -139,9 +285,9 @@ const heldValue = (held: Held, identifier: string): Value => {
 };
 
 /**
- * A single of each delivered base type, by its base type.
+ * A single of each base type, by its base type.
  */
-type SinglesByBase = { readonly [K in DeliveredBaseType]: Extract<Single, { readonly base: K }> };
+type SinglesByBase = { readonly [K in BaseType]: Extract<Single, { readonly base: K }> };
 
 /**
  * How an island reads its response's singles and writes them back: the value one single holds of
@@ -153,7 +299,7 @@ type SinglesByBase = { readonly [K in DeliveredBaseType]: Extract<Single, { read
  * @template B The base type it writes.
  * @template V The value an island holds of one single.
  */
-export interface SingleCodec<out B extends DeliveredBaseType, V> {
+export interface SingleCodec<out B extends BaseType, V> {
   readonly read: (single: Single) => Option.Option<V>;
   readonly write: (value: V) => readonly SinglesByBase[B][];
 }
@@ -222,6 +368,38 @@ export const integerSingles: SingleCodec<"integer", bigint> = {
 };
 
 /**
+ * A file value: an Upload's. A file has no text, so it is written as it is read.
+ */
+export const fileSingles: SingleCodec<"file", QtiFile> = {
+  read: (held) => (held.base === "file" ? Option.some(held.value) : Option.none()),
+  write: (value) => [single("file", value)],
+};
+
+/**
+ * Give the host's capability to store a file ({@link FileUploads}), and the count of files going up
+ * an Upload's island begins and ends each upload in: an Upload's island's.
+ *
+ * @returns The `uploads` the enclosing `<Responses>` was given, and `begin`, which counts a file
+ *   going up and gives the call that counts it done.
+ * @throws {ResponsesMissing} Outside a `<Responses>`.
+ */
+export const useFileUploads = (): Pick<ResponsesValue, "begin" | "uploads"> => {
+  const { begin, uploads } = useResponses();
+
+  return { begin, uploads };
+};
+
+/**
+ * Give the state the host last restored ({@link Responses}): another object exactly when the host
+ * has restored since, so an island holding work of its own beside its response, an Upload's file
+ * going up, drops that work at a restore.
+ *
+ * @returns The state the host last restored.
+ * @throws {ResponsesMissing} Outside a `<Responses>`.
+ */
+export const useRestored = (): Held => useResponses().restored;
+
+/**
  * Give the values a response holds, read through an island's codec.
  *
  * @param value The value the state holds.
@@ -230,7 +408,7 @@ export const integerSingles: SingleCodec<"integer", bigint> = {
  * @returns Its singles' values, in order.
  * @throws {ResponseMistyped} When the state holds a value of another type than the declaration's.
  */
-const valuesIn = <B extends DeliveredBaseType, V>(
+const valuesIn = <B extends BaseType, V>(
   value: Value,
   declared: Declared<B>,
   codec: SingleCodec<B, V>,
@@ -255,7 +433,7 @@ const valuesIn = <B extends DeliveredBaseType, V>(
  * @param values The singles' values, in order.
  * @returns The value.
  */
-const valueOf = <B extends DeliveredBaseType, V>(
+const valueOf = <B extends BaseType, V>(
   declared: Declared<B>,
   codec: SingleCodec<B, V>,
   values: readonly V[],
@@ -277,7 +455,7 @@ const valueOf = <B extends DeliveredBaseType, V>(
  * @throws {ResponseUnheld} When the state holds no value of the response.
  * @throws {ResponseMistyped} When it holds a value of another type.
  */
-export const useResponse = <B extends DeliveredBaseType, V>(
+export const useResponse = <B extends BaseType, V>(
   declared: Declared<B>,
   codec: SingleCodec<NoInfer<B>, V>,
 ): readonly [values: readonly V[], set: (next: readonly V[]) => void] => {
@@ -296,7 +474,7 @@ export const useResponse = <B extends DeliveredBaseType, V>(
  * The values several responses hold, by identifier, and what they were read from: the held values,
  * the declarations and the codec, each of which changes the values read.
  */
-interface Kept<B extends DeliveredBaseType, V> {
+interface Kept<B extends BaseType, V> {
   readonly codec: SingleCodec<B, V>;
   readonly declared: readonly Declared<B>[];
   readonly sources: readonly Value[];
@@ -322,7 +500,7 @@ interface Kept<B extends DeliveredBaseType, V> {
  * @throws {ResponseMistyped} When it holds a value of another type.
  * @see https://react.dev/reference/react/useState#storing-information-from-previous-renders
  */
-export const useResponsesOf = <B extends DeliveredBaseType, V>(
+export const useResponsesOf = <B extends BaseType, V>(
   declared: readonly Declared<B>[],
   codec: SingleCodec<NoInfer<B>, V>,
 ): readonly [
@@ -377,19 +555,15 @@ export const useResponsesOf = <B extends DeliveredBaseType, V>(
  * Interaction's, whose module speaks QTI values of whatever type its response declares.
  *
  * @param declared The response's declaration.
- * @returns The response's value, of the base types a delivered item declares, and a setter for it.
+ * @returns The response's value and a setter for it.
  * @throws {ResponsesMissing} Outside a `<Responses>`.
  * @throws {ResponseUnheld} When the state holds no value of the response.
- * @throws {ResponseMistyped} When the value holds a file, which no delivered item declares.
  */
 export const useResponseValue = (
   declared: Declared | RecordDeclared,
-): readonly [value: DeliveredValue, set: (next: Value) => void] => {
+): readonly [value: Value, set: (next: Value) => void] => {
   const { held, onChange } = useResponses();
-  const value = Option.getOrThrowWith(
-    deliveredOf(heldValue(held, declared.identifier)),
-    () => new ResponseMistyped({ response: declared.identifier }),
-  );
+  const value = heldValue(held, declared.identifier);
 
   const set = (next: Value) => {
     onChange({ responses: { [declared.identifier]: next }, typed: {} });

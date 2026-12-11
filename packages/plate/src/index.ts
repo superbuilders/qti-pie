@@ -116,14 +116,9 @@ export { assetPaths, isPackagePath } from "#plate/model/url.ts";
 
 export { mathmlNamespace, qtiNamespace } from "#plate/document/source.ts";
 
-export type {
-  Declared,
-  DeliveredBaseType,
-  RecordDeclared,
-  Responses,
-} from "#plate/model/values.ts";
+export type { Declared, RecordDeclared, Responses } from "#plate/model/values.ts";
 
-export { deliveredBaseTypes, fromSingles, singlesIn, writable } from "#plate/model/values.ts";
+export { fromSingles, singlesIn, writable } from "#plate/model/values.ts";
 
 export type { HostFacts, PciHostFacts, PciModuleRoute, ServedUrl } from "#plate/pci/host.ts";
 

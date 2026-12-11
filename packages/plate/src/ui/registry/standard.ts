@@ -25,6 +25,7 @@ import * as positionObject from "#plate/ui/item/interactions/position-object.tsx
 import * as selectPoint from "#plate/ui/item/interactions/select-point.tsx";
 import * as slider from "#plate/ui/item/interactions/slider.tsx";
 import * as textEntry from "#plate/ui/item/interactions/text-entry.tsx";
+import * as upload from "#plate/ui/item/interactions/upload.tsx";
 import type { Renderers } from "#plate/ui/registry/contract.ts";
 
 /**
@@ -52,4 +53,5 @@ export const standardRenderers: Renderers = {
   "select-point": selectPoint,
   slider,
   "text-entry": textEntry,
+  upload,
 };

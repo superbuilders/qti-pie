@@ -24,7 +24,13 @@
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
+import type {
+  BaseType,
+  ContainerCardinality,
+  Null,
+  RecordValue,
+  Value,
+} from "@qti-pie/processing/value.ts";
 import type { ContentNode, ItemNodesHeld } from "#plate/content/modules.ts";
 import { candidateSees } from "#plate/content/rubric.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
@@ -67,7 +73,6 @@ import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import type { PackagePath } from "#plate/model/url.ts";
 import type { ModuleModel } from "#plate/model/interactions.ts";
 import type { Layout } from "#plate/model/print-format.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { AdmittedDocument } from "#plate/validate/verdict.ts";
 import type { ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
 
@@ -103,7 +108,7 @@ export type WrittenCorrect = readonly string[];
  * `base-type` it writes and its `qti-value`'s text, not read.
  */
 export interface WrittenField {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly name: string;
   readonly text: string;
 }
@@ -112,7 +117,7 @@ export interface WrittenField {
  * A `qti-response-declaration` of a modelled base type and cardinality (I-1).
  */
 export interface ResponseDeclaration {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-correct-response` as written ({@link WrittenCorrect}), when the declaration has one.
@@ -137,7 +142,7 @@ export interface ResponseDeclaration {
  * `@qti-pie/processing`, which reads the table from the stored document).
  */
 export interface OutcomeDeclaration {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-default-value`, when the declaration has one.
@@ -197,7 +202,7 @@ export type OutcomeReporting = Pick<
  * information model's TemplateDeclaration, section 5.151).
  */
 export interface TemplateDeclaration {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-default-value`, when the declaration has one.
@@ -223,7 +228,7 @@ export interface TemplateDeclaration {
  * session, as no host supplies the value of a declared context variable.
  */
 export interface ContextDeclaration {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-default-value`, when the declaration has one.
@@ -610,7 +615,7 @@ export interface RecordDeclaration {
  * its cardinality is `record`, the one the value model holds no outcome or template value of.
  */
 interface UnheldType {
-  readonly baseType: Option.Option<DeliveredBaseType>;
+  readonly baseType: Option.Option<BaseType>;
   readonly cardinality: "record";
   readonly identifier: string;
 }
@@ -652,8 +657,8 @@ export interface Item {
   readonly content: ItemNodesHeld;
   /**
    * The context declarations of a modelled type, keyed by identifier, which the QTI database's
-   * processing reads and the page never shows. A context declaration of base type `file` or
-   * cardinality `record` is not here, and stays marked `qti-context-declaration`.
+   * processing reads and the page never shows. A context declaration of cardinality `record` is
+   * not here, and stays marked `qti-context-declaration`.
    */
   readonly contexts: ReadonlyMap<string, ContextDeclaration>;
   /**
@@ -1017,9 +1022,10 @@ export const buildTestRubrics = (source: AdmittedDocument): TestRubrics => {
  * cardinality `record` is held in `records`, with no mark, whatever interaction binds it: its
  * `qti-correct-response` and `qti-default-value` are read field by field ({@link recordResponse}),
  * and a Text Entry or an Extended Text bound to one is the string control of cardinality `record`.
- * A declaration of base type `file` is held as one of any other base type, its value a file's name,
- * size and type and never its bytes; Upload and Drawing, which bind one, are notices, as any
- * `qti-*` element the body walk does not read is. An outcome or template declaration of cardinality
+ * A declaration of base type `file` is held as one of any other base type, its value a file's
+ * digest, content type and name and never its bytes; Upload binds one
+ * (`#plate/interactions/upload.ts`), and Drawing, which binds one too, is a notice, as any `qti-*`
+ * element the body walk does not read is. An outcome or template declaration of cardinality
  * `record` is held in `unheld`, beside its mark. `records` and `unheld` are each absent when empty.
  * Template declarations of modelled types are read into `templates`. Nothing is refused.
  *
@@ -1049,8 +1055,8 @@ export const buildItem = (source: AdmittedDocument): Item => {
   const modalFeedback: ModalFeedback[] = [];
   const { content } = build;
   /**
-   * A context declaration the model does not hold, of base type `file` or cardinality `record`,
-   * is an item part and keeps its `qti-context-declaration` mark.
+   * A context declaration the model does not hold, of cardinality `record`, is an item part and
+   * keeps its `qti-context-declaration` mark.
    */
   const readOtherPart = (part: SourceElement): void => {
     const read =

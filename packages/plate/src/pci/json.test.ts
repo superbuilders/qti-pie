@@ -33,9 +33,10 @@ import { boxHolds } from "#plate/test/box.ts";
 const caseHang = Duration.seconds(30);
 
 /**
- * The ten base types a delivered item declares, every QTI base type but `file`, written by hand.
+ * The ten base types Appendix C's binding carries, every QTI base type but `file` (J3), written by
+ * hand.
  */
-const deliveredBaseTypes = [
+const pciBaseTypes = [
   "boolean",
   "directedPair",
   "duration",
@@ -96,7 +97,7 @@ const nullCase: Gen<NullCase> = (source) => {
     };
   }
 
-  const baseType = source.draw(element(deliveredBaseTypes));
+  const baseType = source.draw(element(pciBaseTypes));
 
   if (cardinality === "single") {
     return {

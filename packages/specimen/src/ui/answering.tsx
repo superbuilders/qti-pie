@@ -11,9 +11,11 @@ import { Activity } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { Responses } from "@qti-pie/plate/ui/client";
 import type { Held } from "@qti-pie/plate/ui/client";
+import { specimenUploads } from "#specimen/ui/uploads.ts";
 
 /**
- * An item wrapped in plate's `<Responses>`, holding `value` and handing each change to `onChange`.
+ * An item wrapped in plate's `<Responses>`, holding `value`, handing each change to `onChange`,
+ * and storing an Upload's file through specimen's capability ({@link specimenUploads}).
  *
  * @param item The item, with its islands.
  * @param value The state it holds.
@@ -25,7 +27,7 @@ export const answering = (
   value: Held,
   onChange: ComponentProps<typeof Responses>["onChange"],
 ) => (
-  <Responses onChange={onChange} value={value}>
+  <Responses onChange={onChange} uploads={specimenUploads} value={value}>
     {item}
   </Responses>
 );

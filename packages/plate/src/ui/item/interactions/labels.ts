@@ -133,8 +133,8 @@ const idsOf = (body: readonly RedactedNode[]): ReadonlySet<string> => {
 
 /**
  * The model node of a control plate names when the author named it by nothing: a Choice's, a Hot
- * Text's or a Hotspot's group, a Text Entry, an Extended Text, an Inline Choice, a Slider or a
- * Position Object.
+ * Text's or a Hotspot's group, a Text Entry, an Extended Text, an Inline Choice, a Slider, a
+ * Position Object or an Upload's file chooser.
  */
 type Nameable =
   | ChoiceInteraction<RedactedLevel>
@@ -144,6 +144,7 @@ type Nameable =
   | ModelOf<"hottext", RedactedLevel>
   | ModelOf<"position-object", RedactedLevel>
   | ModelOf<"slider", RedactedLevel>
+  | ModelOf<"upload", RedactedLevel>
   | TextEntryInteraction;
 
 /**
@@ -178,12 +179,13 @@ const nameableKinds: ReadonlySet<Interaction["kind"]> = new Set([
   "position-object",
   "slider",
   "text-entry",
+  "upload",
 ]);
 
 /**
  * Tell whether an interaction is of a kind plate names ({@link Nameable}). The guard names
  * `Nameable` alone, so TypeScript narrows by `kind`; met with the interaction union, it would pair
- * each of the eight kinds with each of the nineteen, 144 of the pairs `never`.
+ * each of the nine kinds with each of the twenty, 171 of the pairs `never`.
  *
  * @param interaction The interaction.
  * @returns Whether its kind is one of {@link nameableKinds}.
@@ -194,8 +196,8 @@ const isNameable = (interaction: Interaction<RedactedLevel>): interaction is Nam
 /**
  * Tell whether plate names a control the author named by nothing ({@link named}), that nothing of
  * its own names either, neither a Prompt that names something (a Choice's, a Hotspot's, a Hot
- * Text's, an Extended Text's, a Slider's) nor a `qti-label` that names something (an Inline
- * Choice's).
+ * Text's, an Extended Text's, a Slider's, an Upload's) nor a `qti-label` that names something (an
+ * Inline Choice's).
  *
  * @param control The control, as the redacted body holds it.
  * @param ids The ids the item's elements carry.
@@ -216,7 +218,8 @@ const isUnnamed = (
     case "extended-text":
     case "hotspot":
     case "hottext":
-    case "slider": {
+    case "slider":
+    case "upload": {
       return (
         !named(control, ids) &&
         !Option.exists(control.prompt, (prompt) => namesSomething(prompt, context.locale))

@@ -6,7 +6,6 @@
  *
  * @module
  */
-import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { SingleOf } from "@qti-pie/processing/value.ts";
@@ -14,9 +13,9 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { word } from "@bjornpagen/testing/dictionary";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Option, Order } from "effect";
+import { Duration, Effect, Formatter, Option } from "effect";
 import { valueCardinalities } from "#plate/model/values.dictionary.ts";
-import { deliveredBaseTypes, fromSingles, own, singlesIn } from "#plate/model/values.ts";
+import { fromSingles, own, singlesIn } from "#plate/model/values.ts";
 
 /**
  * A cardinality a value read from singles takes: every one but record.
@@ -39,29 +38,6 @@ const identifier = (name: string): SingleOf<"identifier"> => {
 
   return value.kind === "null" ? assert.fail("a test's identifier is never empty") : value;
 };
-
-describe("deliveredBaseTypes", () => {
-  it("is BaseTypeEnum's eleven base types but file, each once, in code-point order", () => {
-    const enumerated = [
-      "identifier",
-      "boolean",
-      "integer",
-      "float",
-      "string",
-      "point",
-      "pair",
-      "directedPair",
-      "duration",
-      "file",
-      "uri",
-    ];
-
-    assertThat(
-      [...deliveredBaseTypes],
-      allOf([isSortedBy(Order.String), multisetOf(enumerated.filter((base) => base !== "file"))]),
-    );
-  });
-});
 
 describe("fromSingles", () => {
   it.effect(

@@ -217,7 +217,7 @@ const marksOf = (
     return { after: [], boxes: Array.from({ length: count }, () => none) };
   }
 
-  const given = shown === undefined ? [] : singlesIn(shown);
+  const given = shown === undefined ? [] : singlesIn(shown).flatMap(writable);
 
   if (cardinality === "multiple") {
     const marks = bagMarks(given, marking, (values) => values, writeValue);

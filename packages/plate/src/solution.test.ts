@@ -14,8 +14,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import { nullOf, single } from "@qti-pie/processing/value.ts";
+import type { BaseType } from "@qti-pie/processing/value.ts";
 import type { ResponseDeclaration } from "#plate/model/item.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
 import { UnreadableKey, writtenCorrectOf } from "#plate/solution.ts";
 
 /**
@@ -25,7 +25,7 @@ import { UnreadableKey, writtenCorrectOf } from "#plate/solution.ts";
  * @param text The `qti-value`'s text, as written.
  * @returns The declaration, as the item model holds it.
  */
-const keyed = (baseType: DeliveredBaseType, text: string): ResponseDeclaration => ({
+const keyed = (baseType: BaseType, text: string): ResponseDeclaration => ({
   baseType,
   cardinality: "single",
   correct: Option.some([text]),

@@ -60,13 +60,15 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Data_PortableCustomInteraction
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
-import { Result } from "effect";
+import { Option, Result } from "effect";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { nullOf } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { toPciJson } from "#plate/pci/json.ts";
-import type { PciJsonRefused } from "#plate/pci/json.ts";
+import { pciValueOf, toPciJson } from "#plate/pci/json.ts";
+import { ResponseMistyped } from "#plate/ui/defects.ts";
+import type { PciBaseType, PciJsonRefused } from "#plate/pci/json.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import { sameResponse } from "#plate/held.ts";
 import type { Authored, ClassRoot } from "#plate/ui/attributes.ts";
@@ -105,7 +107,7 @@ export interface PortableCustomProps extends Authored<Group, ClassRoot> {
   /**
    * The response the PCI writes, as its declaration types it.
    */
-  readonly posted: BoundDeclaration;
+  readonly posted: Declared<PciBaseType> | RecordDeclared;
   /**
    * The `qti-prompt`, server-rendered under its scoped id, which `naming` then names the group by;
    * undefined when the interaction has none.
@@ -206,7 +208,11 @@ export const PortableCustom = (props: PortableCustomProps) => {
     templates,
     typeIdentifier,
   } = props;
-  const [value, set] = useResponseValue(posted);
+  const [responded, set] = useResponseValue(posted);
+  const value = Option.getOrThrowWith(
+    pciValueOf(responded),
+    () => new ResponseMistyped({ response: posted.identifier }),
+  );
   const failed = usePciFailed();
   const touch = usePresenceTouch();
   const [phase, setPhase] = useState<PortableCustomPhase>("loading");

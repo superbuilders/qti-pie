@@ -71,9 +71,9 @@
  * plate's item suite (`#plate/model/item.test.ts`) after plate's value type is deleted, its
  * documents declaring no file outcome, collected alone, at the car's laws (QP-SITTING-WRITE) with
  * KEYBOUND3's keys: 486 judged, 486 admitted, all 486 new to this set. The ten of them that declare
- * a variable of base-type file or hold an upload interaction are taken out: the database admits
- * them for authoring, but no delivered item declares a file, so plate's reader refuses each
- * (`DeliveredBaseType`) and no suite opens one (QP-SITTING-WRITE). The 329 synthetic documents of
+ * a variable of base-type file or hold an upload interaction were taken out when plate's reader
+ * refused a file (QP-SITTING-WRITE); the box has declared no file outcome since, so no suite opens
+ * one. The 329 synthetic documents of
  * plate's test rubric suite (`#plate/model/test-rubrics.test.ts`) and of specimen's content-root
  * and rubric suites (`#specimen/ui/content-root.test.ts`, `#specimen/ui/rubric.test.ts`), tests
  * whose test or parts hold rubric blocks and the items beside them, collected alone, were admitted

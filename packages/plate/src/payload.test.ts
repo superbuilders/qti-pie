@@ -53,8 +53,8 @@ import {
 import { solution, writtenCorrectOf } from "#plate/solution.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { BaseType, Text, Value } from "@qti-pie/processing/value.ts";
-import { singlesIn } from "#plate/model/values.ts";
-import type { DeliveredBaseType, Declared } from "#plate/model/values.ts";
+import { singlesIn, writable } from "#plate/model/values.ts";
+import type { Declared } from "#plate/model/values.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";
 import { redact } from "#plate/redact.ts";
@@ -90,10 +90,12 @@ import { previewSeed } from "#plate/seed.ts";
  */
 const secretsOf = (subject: Item): readonly string[] => [
   ...[...subject.responses.values()].flatMap((declaration) =>
-    singlesIn(writtenCorrectOf(subject.identifier, declaration)).map(writeValue),
+    singlesIn(writtenCorrectOf(subject.identifier, declaration)).flatMap(writable).map(writeValue),
   ),
   ...[...subject.outcomes.values()].flatMap((declaration) =>
-    Option.toArray(declaration.defaultValue).flatMap((value) => singlesIn(value).map(writeValue)),
+    Option.toArray(declaration.defaultValue).flatMap((value) =>
+      singlesIn(value).flatMap(writable).map(writeValue),
+    ),
   ),
 ];
 
@@ -1153,15 +1155,6 @@ const orderedIntegers = (values: readonly bigint[]): Value =>
   container("ordered", "integer", values);
 
 /**
- * Give a base type a delivered item declares, failing the test for `file`.
- *
- * @param base The base type.
- * @returns It.
- */
-const deliveredOf = (base: BaseType): DeliveredBaseType =>
-  base === "file" ? assert.fail("no delivered item declares a file") : base;
-
-/**
  * Construct a template declaration, neither a parameter nor a math variable.
  *
  * @param identifier The variable's identifier.
@@ -1175,7 +1168,7 @@ const templateOf = (identifier: string, declared: Value): TemplateDeclaration =>
   return type.cardinality === "record"
     ? assert.fail("a template declaration here is of a base type")
     : {
-        baseType: deliveredOf(type.base),
+        baseType: type.base,
         cardinality: type.cardinality,
         defaultValue: declared.kind === "null" ? Option.none() : Option.some(declared),
         identifier,
@@ -1694,6 +1687,7 @@ const templateNamesOf = (
       ]),
     ),
     ...singlesIn(value)
+      .flatMap(writable)
       .map(writeValue)
       .filter((member) => !identifiers.has(member)),
   ];
@@ -3099,8 +3093,7 @@ describe("choiceOrder", () => {
  * @param baseType Its declared base type.
  * @returns The NULL.
  */
-const nullSingle = (baseType: DeliveredBaseType): Value =>
-  nullOf({ base: baseType, cardinality: "single" });
+const nullSingle = (baseType: BaseType): Value => nullOf({ base: baseType, cardinality: "single" });
 
 /**
  * The responses of the smaller item the growth check reads, each bound to its own Text Entry,
