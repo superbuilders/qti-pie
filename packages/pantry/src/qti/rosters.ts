@@ -11,7 +11,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { kindedMediaTypes } from "#pantry/qti/kinded-media-policy.ts";
-import { extensionMediaTypes } from "#pantry/qti/media-policy.ts";
+import { configurationMediaTypes, extensionMediaTypes } from "#pantry/qti/media-policy.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
@@ -197,12 +197,15 @@ export const SessionSetting = g.closed.unordered("SessionSetting", [
  * (`media-policy-type`).
  */
 export const MediaType = g.closed.unordered("MediaType", [
+  "application/json",
   "application/pdf",
   "audio/mp4",
   "audio/mpeg",
   "audio/ogg",
   "audio/wav",
   "audio/webm",
+  "image/avif",
+  "image/bmp",
   "image/gif",
   "image/jpeg",
   "image/png",
@@ -211,6 +214,7 @@ export const MediaType = g.closed.unordered("MediaType", [
   "text/javascript",
   "text/vtt",
   "video/mp4",
+  "video/ogg",
   "video/webm",
   "withheld",
 ] as const satisfies readonly (ServedType | "withheld")[]);
@@ -220,6 +224,7 @@ export const MediaType = g.closed.unordered("MediaType", [
  */
 type ServedType =
   | (typeof extensionMediaTypes)[keyof typeof extensionMediaTypes]
+  | (typeof configurationMediaTypes)[keyof typeof configurationMediaTypes]
   | keyof typeof kindedMediaTypes;
 
 /**

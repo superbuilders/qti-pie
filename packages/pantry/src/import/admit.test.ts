@@ -328,6 +328,80 @@ describe("import/admit.ts, Structure identifier", () => {
   );
 });
 
+describe("import/admit.ts, the media policy", () => {
+  it.effect(
+    "serves an AVIF and a BMP picture an img names as image/avif and image/bmp (QTI-service, 2026-12-11)",
+    () =>
+      Effect.gen(function* pictures() {
+        const text = itemWith(
+          '<p id="intro">Pick one.</p>',
+          '<p id="intro">Pick one.<img src="a.avif" alt="A"/><img src="b.bmp" alt="B"/></p>',
+        );
+        const exit = yield* admitted({
+          ...base,
+          "a.avif": "avif",
+          "b.bmp": "bmp",
+          "item.xml": text,
+        });
+        assert.deepStrictEqual(rulesOf(exit), []);
+        if (Exit.isSuccess(exit)) {
+          assertThat(
+            exit.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+            multisetOf(["a.avif image/avif", "b.bmp image/bmp"]),
+          );
+        }
+      }),
+  );
+});
+
+describe("import/admit.ts, JSON and Ogg video", () => {
+  it.effect(
+    "serves an Ogg video a video names as video/ogg, refuses a JSON file an img names, and withholds one no document names",
+    () =>
+      Effect.gen(function* oggAndJson() {
+        const video = yield* admitted({
+          ...base,
+          "a.ogv": "ogv",
+          "item.xml": itemWith(
+            '<p id="intro">Pick one.</p>',
+            '<p id="intro">Pick one.</p><video src="a.ogv"/>',
+          ),
+        });
+        assert.deepStrictEqual(rulesOf(video), []);
+        if (Exit.isSuccess(video)) {
+          assert.deepStrictEqual(
+            video.value.media.map(({ mediaType }) => mediaType),
+            ["video/ogg"],
+          );
+        }
+
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted({
+              ...base,
+              "a.json": "{}",
+              "item.xml": itemWith(
+                '<p id="intro">Pick one.</p>',
+                '<p id="intro">Pick one.<img src="a.json" alt="A"/></p>',
+              ),
+            }),
+          ),
+          ["media-policy-type"],
+          "a JSON file is served only as a PCI's configuration",
+        );
+        const unreferenced = yield* admitted({ ...base, "a.json": "{}" });
+        if (Exit.isSuccess(unreferenced)) {
+          assert.deepStrictEqual(
+            unreferenced.value.media.map(({ mediaType }) => mediaType),
+            ["withheld"],
+          );
+        } else {
+          assert.fail(String(unreferenced));
+        }
+      }),
+  );
+});
+
 describe("import/admit.ts, media by digest", () => {
   it.effect(
     "puts every entry but the manifest and the documents in the store, and admits each by the digest the store returns",
@@ -722,18 +796,37 @@ const typedItem = ({ baseType, place, text }: TypedCase): string => {
 
 describe("import/admit.ts, Typed value", () => {
   it.effect(
-    "refuses an empty qti-value of an identifier's correct response (§8.14: IdentifierDType)",
+    "admits the keys QTI-service's census found admission refusing, each as written: a directedPair of one token, of three, joined by a comma, and a point of a decimal or joined by a comma (A1, 466 TimeBack items)",
     () =>
-      Effect.gen(function* emptyIdentifier() {
-        assert.deepStrictEqual(
-          rulesOf(
-            yield* admitted({
-              ...base,
-              "item.xml": typedItem({ baseType: "identifier", place: "correct", text: "" }),
-            }),
-          ),
-          ["typed-copy"],
-        );
+      Effect.gen(function* censusKeys() {
+        const keyed = (
+          baseType: "directedPair" | "point",
+          cardinality: "multiple" | "single",
+          values: readonly string[],
+        ) =>
+          item.replace(
+            '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">\n    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>\n  </qti-response-declaration>',
+            `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-response-declaration identifier="KEYED" cardinality="${cardinality}" base-type="${baseType}"><qti-correct-response>${values.map((value) => `<qti-value>${value}</qti-value>`).join("")}</qti-correct-response></qti-response-declaration>`,
+          );
+        const admitsKeyed = (
+          baseType: "directedPair" | "point",
+          cardinality: "multiple" | "single",
+          values: readonly string[],
+        ) =>
+          Effect.gen(function* admitsKey() {
+            const text = keyed(baseType, cardinality, values);
+            assert.notStrictEqual(text, item, "the base item's response declaration is replaced");
+            assert.deepStrictEqual(
+              rulesOf(yield* admitted({ ...base, "item.xml": text })),
+              [],
+              `${baseType} ${JSON.stringify(values)}`,
+            );
+          });
+        yield* admitsKeyed("directedPair", "multiple", [" pos1", " pos2"]);
+        yield* admitsKeyed("directedPair", "multiple", ["item_1 Explicitly Stated"]);
+        yield* admitsKeyed("directedPair", "multiple", ["_jxgBoard29069L109,_jxgBoard29069L109"]);
+        yield* admitsKeyed("point", "single", ["96.6667 40"]);
+        yield* admitsKeyed("point", "single", ["350,40"]);
       }),
   );
 
@@ -754,7 +847,7 @@ describe("import/admit.ts, Typed value", () => {
     }),
   );
 
-  it.effect("admits exactly the typed values plate opens", (ctx) =>
+  it.effect("admits exactly the default values plate opens, and every key as written", (ctx) =>
     Effect.gen(function* agreesWithPlate() {
       const generator = typedCase;
       yield* boxHolds(generator, TYPED_CASES);
@@ -770,7 +863,7 @@ describe("import/admit.ts, Typed value", () => {
             literal: (typed) => JSON.stringify(typed),
             oracle: {
               kind: "second-implementation",
-              name: "plate's openAdmitted, the judge every admitted item is rendered by: it opens an item exactly when admission keeps it (reading `typed-value-one-reader`)",
+              name: "plate's openAdmitted, the judge every admitted item is rendered by: it opens an item exactly when admission keeps it (reading `typed-value-one-reader`), a default value's; and a key, a correct response or a map key, admitted as written, by the ruling that the compile refuses an ungradeable key",
             },
             suite: "import/admit/typed-values",
           },
@@ -778,10 +871,15 @@ describe("import/admit.ts, Typed value", () => {
             Effect.gen(function* agreement() {
               const text = typedItem(typed);
               const kept = rulesOf(yield* admitted({ ...base, "item.xml": text })).length === 0;
+              c.note(kept ? "admitted" : "refused");
+              if (typed.place === "correct" || typed.place === "map-key") {
+                assert.isTrue(kept, `a key is admitted as written: ${JSON.stringify(typed)}`);
+                return;
+              }
+
               const opened = yield* Effect.exit(
                 openAdmitted("item.xml", new TextEncoder().encode(text)),
               );
-              c.note(kept ? "admitted" : "refused");
               assert.strictEqual(Exit.isSuccess(opened), kept, JSON.stringify(typed));
             }),
         ),
@@ -943,7 +1041,9 @@ describe("import/admit.ts, the strict subset", () => {
               )
             : item,
         });
-        assert.deepStrictEqual(rulesOf(yield* admitted(files("bmp", true))), ["media-policy-type"]);
+        assert.deepStrictEqual(rulesOf(yield* admitted(files("tiff", true))), [
+          "media-policy-type",
+        ]);
         const withheld = yield* admitted(files("css", false));
         assert.isTrue(Exit.isSuccess(withheld), String(withheld));
         if (Exit.isSuccess(withheld)) {
@@ -1003,17 +1103,86 @@ describe("import/admit.ts, the strict subset", () => {
         ["file-exists", "pci-module-location"],
         "a module the package does not hold is also a reference to no entry (File exists)",
       );
-      assert.deepStrictEqual(
-        rulesOf(
-          yield* admitted(
-            files(
-              '<qti-interaction-modules primary-configuration="modules/cfg.json"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
-              "m",
-              { "modules/cfg.json": "{}", "modules/m.js": "define([], () => ({}));" },
-            ),
+      const configured = (configuration: string, held: Readonly<Record<string, string>>) =>
+        admitted(
+          files(
+            `<qti-interaction-modules primary-configuration="${configuration}"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>`,
+            "m",
+            { ...held, "modules/m.js": "define([], () => ({}));" },
           ),
+        );
+      const json = yield* configured("modules/module_resolution.json", {
+        "modules/module_resolution.json": "{}",
+      });
+      assert.deepStrictEqual(
+        rulesOf(json),
+        [],
+        "a PCI's module resolution file is part of its package",
+      );
+      if (Exit.isSuccess(json)) {
+        assertThat(
+          json.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+          multisetOf([
+            "modules/m.js text/javascript",
+            "modules/module_resolution.json application/json",
+          ]),
+        );
+      }
+
+      const secondary = yield* admitted(
+        files(
+          '<qti-interaction-modules secondary-configuration="modules/module_resolution.json"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
+          "m",
+          {
+            "modules/m.js": "define([], () => ({}));",
+            "modules/module_resolution.json": "{}",
+          },
         ),
+      );
+      assert.deepStrictEqual(
+        rulesOf(secondary),
+        [],
+        "a secondary-configuration's module resolution file",
+      );
+      if (Exit.isSuccess(secondary)) {
+        assertThat(
+          secondary.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+          multisetOf([
+            "modules/m.js text/javascript",
+            "modules/module_resolution.json application/json",
+          ]),
+        );
+      }
+
+      const implicit = yield* admitted(
+        files(
+          '<qti-interaction-modules><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
+          "m",
+          {
+            "modules/m.js": "define([], () => ({}));",
+            "modules/module_resolution.json": "{}",
+          },
+        ),
+      );
+      assert.deepStrictEqual(
+        rulesOf(implicit),
+        [],
+        "a PCI that names no primary-configuration reads modules/module_resolution.json as its configuration",
+      );
+      if (Exit.isSuccess(implicit)) {
+        assertThat(
+          implicit.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+          multisetOf([
+            "modules/m.js text/javascript",
+            "modules/module_resolution.json application/json",
+          ]),
+        );
+      }
+
+      assert.deepStrictEqual(
+        rulesOf(yield* configured("modules/cfg.yaml", { "modules/cfg.yaml": "a: 1" })),
         ["media-policy-type", "pci-configuration-location"],
+        "a configuration of a type the policy serves no file as",
       );
     }),
   );

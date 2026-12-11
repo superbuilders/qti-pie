@@ -27,7 +27,7 @@ import type { Attribute, Child, Element, Misc, XmlDocument } from "@qti-pie/crus
 import { collapsed } from "@qti-pie/crust/text.ts";
 import { strayDetailsOf } from "@qti-pie/plate/stray-details";
 import type { DetailsBreach } from "@qti-pie/plate/stray-details";
-import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.ts";
+import { readTypedText } from "@qti-pie/processing/lexical.ts";
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";
@@ -36,6 +36,7 @@ import {
   judgeDocument,
   judgment,
   ownTextOf,
+  visitedOf,
   walk,
 } from "#pantry/grammar/judge.ts";
 import type { LawName } from "#pantry/grammar/judge.ts";
@@ -73,7 +74,7 @@ import type { MediaUnstored } from "#pantry/package/media.ts";
 import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 import { judgeOriginOf, readerOriginOf } from "#pantry/package/refusal-origin.ts";
 import { kindedMediaTypes } from "#pantry/qti/kinded-media-policy.ts";
-import { extensionMediaTypes } from "#pantry/qti/media-policy.ts";
+import { configurationMediaTypes, extensionMediaTypes } from "#pantry/qti/media-policy.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
@@ -139,6 +140,7 @@ export interface AdmittedDocument extends CanonicalDocument {
  */
 export type MediaType =
   | (typeof extensionMediaTypes)[keyof typeof extensionMediaTypes]
+  | (typeof configurationMediaTypes)[keyof typeof configurationMediaTypes]
   | keyof typeof kindedMediaTypes
   | "withheld";
 
@@ -927,16 +929,17 @@ const baseTypeOf = (element: XdmElement<Composed>): Option.Option<BaseType> =>
 /**
  * Hold a stored document's typed values to processing's lexical readers, the one law of what a
  * value of a base type is, which plate reads every value through (`readTypedText`,
- * `readTypedAttribute` of `@qti-pie/processing/lexical.ts`), so admission keeps no value plate
+ * of `@qti-pie/processing/lexical.ts`), so admission keeps no value plate
  * refuses:
  *
- * - "Typed value" (`typed-copy`): each `qti-value` of a declaration's `qti-correct-response` or
- *   `qti-default-value` is a value of the declaration's base type, or, in a record, of the base
- *   type the value writes. An empty `qti-value` of an identifier is no identifier (606 of 96,642
- *   converted TimeBack items held one in a correct response, which plate refused), and a file has
- *   no lexical form, so no `qti-value` of a file declaration is admitted.
- * - "Typed attribute value" (`attribute-lexical`): each `qti-map-entry`'s `map-key` in a response's
- *   `qti-mapping` is a value of the response's base type.
+ * - "Typed value" (`typed-copy`): each `qti-value` of a declaration's `qti-default-value` is a value
+ *   of the declaration's base type, or, in a record, of the base type the value writes. A file has
+ *   no lexical form, so no default `qti-value` of a file declaration is admitted.
+ *
+ * A key's values, a response's `qti-correct-response` and its `qti-mapping`'s `map-key`s, are
+ * admitted as written: admission takes every TimeBack item, and a key that cannot be graded is
+ * refused where it is read, at the compile (QTI-service and QTICONVERT, 2026-12-11; HC-READINGS).
+ *
  * - "Value cardinality" (`value-cardinality`): each `qti-value` of a record's correct or default
  *   value is a field, writing its `field-identifier` and its `base-type` (§8.17, §7.46), which
  *   plate reads each field by.
@@ -956,7 +959,7 @@ const typedValuesOf = (document: {
   const problems: Problem[] = [];
   const judged = (
     read: LexicalRead,
-    law: "Typed attribute value" | "Typed value",
+    law: "Typed value",
     where: string,
     base: BaseType,
     text: string,
@@ -1001,27 +1004,9 @@ const typedValuesOf = (document: {
         }
 
         const base = record ? baseTypeOf(value) : declared;
-        if (Option.isSome(base)) {
+        if (Option.isSome(base) && container.kind !== "qti-correct-response") {
           const text = ownTextOf(value);
           judged(readTypedText(base.value, text), "Typed value", where, base.value, text);
-        }
-      }
-    }
-
-    if (kind !== "qti-response-declaration" || Option.isNone(declared)) {
-      return;
-    }
-
-    for (const mapping of childrenOfKind(element, "qti-mapping")) {
-      for (const [index, entry] of childrenOfKind(mapping, "qti-map-entry").entries()) {
-        for (const key of Option.toArray(writtenAttribute(entry, "map-key"))) {
-          judged(
-            readTypedAttribute(declared.value, key),
-            "Typed attribute value",
-            `${path}/qti-mapping/qti-map-entry[${String(index)}]/@map-key`,
-            declared.value,
-            key,
-          );
         }
       }
     }
@@ -1134,6 +1119,67 @@ const externalMediaOf = (document: AdmittedDocument): readonly Problem[] =>
         ]
       : [],
   );
+
+/**
+ * The attributes of a `qti-interaction-modules` that name a PCI's configuration (QTI 3.0.1 §5.77.1,
+ * §5.77.2).
+ */
+const configurationNames: ReadonlySet<string> = new Set([
+  "primary-configuration",
+  "secondary-configuration",
+]);
+
+/**
+ * The kind a configuration reference stands as among an entry's referencing kinds: an entry only
+ * configurations name is served by `configurationMediaTypes`.
+ */
+const configurationReference = "pci-configuration";
+
+/**
+ * The module resolution file a PCI's loader reads where its `qti-interaction-modules` names no
+ * `primary-configuration`: `modules/module_resolution.json` at the package's root, the base its
+ * module paths resolve against (QTI 3.0.1 §5.77.1; the implementation guide's module resolution),
+ * so a package's module resolution file is the PCI's configuration though no attribute names it
+ * (QTI-service, 2026-12-11: learnwith.ai's 1,030 items).
+ */
+const implicitConfiguration = "modules/module_resolution.json";
+
+/**
+ * The entries a document's PCIs read as their implicit configuration: {@link implicitConfiguration},
+ * once, where some PCI's `qti-interaction-modules` (or the PCI itself, holding none) names no
+ * `primary-configuration`.
+ *
+ * @param document - The stored document.
+ * @returns The configuration's path, none where every PCI names its own.
+ */
+const implicitConfigurationsOf = (document: AdmittedDocument): readonly string[] => {
+  const implicit = visitedOf(document.tree).some(({ element, kind }) => {
+    if (kind !== "qti-portable-custom-interaction") {
+      return false;
+    }
+
+    const modules = element.children.find(
+      (child): child is XdmElement<Composed> =>
+        child._tag === "element" && child.kind === "qti-interaction-modules",
+    );
+
+    return (
+      modules === undefined || Option.isNone(attributeValueOf(modules, "primary-configuration"))
+    );
+  });
+
+  return implicit
+    ? Option.toArray(entryPathOf(resolveFromRoot("package", hrefTextOf(implicitConfiguration))))
+    : [];
+};
+
+/**
+ * The types the policy serves a PCI's configuration as, by extension
+ * (`configurationMediaTypes` of `#pantry/qti/media-policy.ts`).
+ */
+const configurationTypes: ReadonlyMap<string, MediaType> = new Map(
+  Object.entries(configurationMediaTypes),
+);
 
 /**
  * Whether an entry is one the player's media policy serves by its extension alone: an entry a
@@ -1257,6 +1303,11 @@ const strictSubset = (
   document: AdmittedDocument,
   byPath: ReadonlyMap<string, PackageFile>,
 ): readonly Problem[] => {
+  const configurationLocated = (value: string): boolean =>
+    Option.exists(
+      entryPathOf(resolveFromRoot("package", hrefTextOf(value))),
+      (target) => byPath.has(target) && configurationTypes.has(extensionOf(target)),
+    );
   const located = (form: "module" | "package", value: string): boolean =>
     Option.exists(
       entryPathOf(resolveFromRoot(form, hrefTextOf(value))),
@@ -1339,7 +1390,7 @@ const strictSubset = (
         Option.map(
           Option.flatMap(Option.fromUndefinedOr(modules), (held) => attributeValueOf(held, name)),
           (value) => {
-            if (!located("package", value)) {
+            if (!located("package", value) && !configurationLocated(value)) {
               refusals.push(
                 ruled(
                   document.path,
@@ -1425,7 +1476,15 @@ const mediaOf = (
 
     const extension = extensionOf(entry.path);
     const referenced = references.get(entry.path);
-    const fixed = servedTypes.get(extension);
+    const configured = Option.filter(
+      Option.fromUndefinedOr(configurationTypes.get(extension)),
+      () =>
+        referenced !== undefined &&
+        [...referenced].every((kind) => kind === configurationReference),
+    );
+    const fixed = Option.getOrUndefined(
+      Option.orElse(configured, () => Option.fromUndefinedOr(servedTypes.get(extension))),
+    );
     let mediaType: MediaType;
     if (fixed !== undefined) {
       mediaType = fixed;
@@ -1492,7 +1551,13 @@ const referencedMediaOf = (
       }
 
       const kinds = referenced.get(reference.resolution.path) ?? new Set();
-      kinds.add(reference.kind === "source" ? reference.parentKind : reference.kind);
+      kinds.add(
+        reference.kind === "source"
+          ? reference.parentKind
+          : configurationNames.has(Option.getOrElse(reference.name, () => ""))
+            ? configurationReference
+            : reference.kind,
+      );
       Option.map(reference.declared, (declared) => {
         const top = declared.trim().toLowerCase().split("/")[0];
         if (top === "audio" || top === "video") {
@@ -1500,6 +1565,12 @@ const referencedMediaOf = (
         }
       });
       referenced.set(reference.resolution.path, kinds);
+    }
+
+    for (const path of implicitConfigurationsOf(document)) {
+      const kinds = referenced.get(path) ?? new Set();
+      kinds.add(configurationReference);
+      referenced.set(path, kinds);
     }
   }
 
