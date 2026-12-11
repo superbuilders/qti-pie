@@ -20,6 +20,7 @@ import { int } from "@bjornpagen/testing/gen";
 import type { Source } from "@bjornpagen/testing/source";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
+import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { gradeAnswer, processingSeed, rubricsOf } from "@qti-pie/processing";
@@ -33,6 +34,12 @@ import { answersInOf, pendingMemberOf, takeOf } from "#ledger/grading/sitting-in
 import type { PendingRows } from "#ledger/grading/sitting-input.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
+
+/**
+ * The essay's package, named as every package is, by the SHA-256 of its content (here of a fixed
+ * text: the grader reads the name as a key and never the bytes it digests).
+ */
+const packageName = g.Sha256.ofBytes(new TextEncoder().encode("package"));
 
 /**
  * A document the suite's programs read that it does not hold: the suite's defect.
@@ -118,7 +125,7 @@ const rowsAt = (places: readonly bigint[]) =>
       })),
       multiple: cells.multiples,
       ordered: cells.ordereds,
-      package: "package",
+      package: packageName,
       path: "essay.xml",
       pendingIn: [],
       prior: { tag: "first" },
@@ -142,12 +149,12 @@ const rowsAt = (places: readonly bigint[]) =>
  * The demand the essay's one `rubric-score` call makes, as its grade makes it.
  */
 const essayDemand = Effect.gen(function* demand() {
-  const item = yield* programs.item({ package: "package", path: "essay.xml" });
+  const item = yield* programs.item({ package: packageName, path: "essay.xml" });
   const test = yield* programs.test(
-    { package: "package", path: "test.xml" },
+    { package: packageName, path: "test.xml" },
     new Map([["essay", item]]),
   );
-  const seed = processingSeed("seed", "package", "essay");
+  const seed = processingSeed("seed", packageName.toHex(), "essay");
   const take = yield* takeOf(test, item, "essay", new Map(), seed);
   const built = yield* pendingMemberOf(
     item,

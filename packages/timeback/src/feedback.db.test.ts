@@ -248,8 +248,6 @@ describe("the feedback store", () => {
           { local: true },
         );
 
-        let packages = 0;
-
         yield* Effect.provide(
           Effect.gen(function* routes() {
             const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
@@ -269,7 +267,6 @@ describe("the feedback store", () => {
                   media: 0,
                   stimulusRefs: 0,
                 });
-                packages += 1;
                 const created = yield* db.workload.createItemPublished.once({
                   facts: {
                     insert: {
