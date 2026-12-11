@@ -36,6 +36,7 @@ import {
   repairedTree,
   repeatedGaps,
   repeatedPoolChoices,
+  sharedResponses,
   strayChoices,
   treeFallbacks,
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
@@ -49,6 +50,8 @@ import type {
   KeyFate,
   ListedBins,
   RepeatedGaps,
+  ResponseApart,
+  ResponseListed,
   ResponseRenames,
   TreeFallbackId,
   StrayChoice,
@@ -111,6 +114,16 @@ export interface ConvertedItem {
    * child can enter dropped.
    */
   readonly keyFates: readonly KeyFate[];
+  /**
+   * The responses `sharedResponses` bound apart, each bound by several interactions: a text entry
+   * beside a choice given a response nothing scores, or later boxes given responses of their own
+   * with the same key, all required.
+   */
+  readonly responsesApart: readonly ResponseApart[];
+  /**
+   * The responses `sharedResponses` left bound by several interactions, each with why.
+   */
+  readonly responsesListed: readonly ResponseListed[];
   /**
    * The item's text: the text the text rules left where no step of the tree changed the item;
    * else the converted tree as crust writes it.
@@ -508,12 +521,13 @@ const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ 
  * An item converted from TimeBack's store as the converter writes it, with every TimeBack repair:
  * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree every fallback
  * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins`, `strayChoices`,
- * `repeatedPoolChoices`, `choiceIdentity` and `enterableKeys`, in that order, each written against
- * the output of those before it; then written by crust. The text comes back as the text rules left
- * it where no step of the tree changes the item, so a converter writes, and records, exactly the
- * repairs made. The document's prolog, comments, processing instructions, CDATA sections, prefixes
- * and entity references stand as read where the repairs kept them; in an attribute value a repair
- * rewrote, a reference is written as its text, `&amp;name;`, which processing reads alike.
+ * `sharedResponses`, `repeatedPoolChoices`, `choiceIdentity` and `enterableKeys`, in that order,
+ * each written against the output of those before it; then written by crust. The text comes back as
+ * the text rules left it where no step of the tree changes the item, so a converter writes, and
+ * records, exactly the repairs made. The document's prolog, comments, processing instructions,
+ * CDATA sections, prefixes and entity references stand as read where the repairs kept them; in an
+ * attribute value a repair rewrote, a reference is written as its text, `&amp;name;`, which
+ * processing reads alike.
  *
  * @param xml - The item's text as TimeBack's store holds it.
  * @returns The converted item and its record; {@link TextRulesRefused} for a text no rule can read;
@@ -551,7 +565,8 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
   const stray = strayChoices(bins.root);
-  const pools = repeatedPoolChoices(stray.root);
+  const shared = sharedResponses(stray.root);
+  const pools = repeatedPoolChoices(shared.root);
   const choices = choiceIdentity(pools.root);
   if (choices.kind === "refused") {
     return yield* new ChoiceIdentityRefused({ detail: choices.detail, place: choices.place });
@@ -570,6 +585,8 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
     gapsListed: gaps.listed,
     images: bins.images,
     keyFates: keys.fates,
+    responsesApart: shared.apart,
+    responsesListed: shared.listed,
     strayChoices: stray.repaired,
     textRules: ruled?.fired ?? [],
     treeFallbacks: repaired.fired,

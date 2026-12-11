@@ -17,6 +17,7 @@ import {
   repairedTree,
   repeatedGaps,
   repeatedPoolChoices,
+  sharedResponses,
   strayChoices,
   treeFallbacks,
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
@@ -183,7 +184,8 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
   const stray = strayChoices(bins.root);
-  const pools = repeatedPoolChoices(stray.root);
+  const shared = sharedResponses(stray.root);
+  const pools = repeatedPoolChoices(shared.root);
   const choices = choiceIdentity(pools.root);
   if (choices.kind === "refused") {
     return assert.fail(choices.detail);
@@ -194,6 +196,11 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   assert.deepStrictEqual(written.gapRenames, gaps.renames, "the gap renames recorded");
   assert.deepStrictEqual(written.binRewrites, bins.rewrites, "the bin rewrites recorded");
   assert.deepStrictEqual(written.strayChoices, stray.repaired, "the stray choices recorded");
+  assert.deepStrictEqual(
+    written.responsesApart,
+    shared.apart,
+    "the responses bound apart recorded",
+  );
   assert.deepStrictEqual(written.choicesApart, pools.apart, "the repeats written apart recorded");
   assert.deepStrictEqual(written.choiceRenames, choices.renames, "the choice renames recorded");
   assert.deepStrictEqual(written.choiceFeedback, choices.feedback, "the feedback recorded");
