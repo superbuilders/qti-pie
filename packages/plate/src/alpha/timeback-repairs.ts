@@ -38,6 +38,7 @@ import {
   repeatedPoolChoices,
   sharedResponses,
   strayChoices,
+  unprefixedGaps,
   treeFallbacks,
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
 import type {
@@ -47,6 +48,7 @@ import type {
   DrawnImage,
   FeedbackRenames,
   GapRenames,
+  GapsNamed,
   KeyFate,
   ListedBins,
   RepeatedGaps,
@@ -105,6 +107,11 @@ export interface ConvertedItem {
    * every hottext interaction) and the gaps outside every gap match it wrote as blanks.
    */
   readonly strayChoices: readonly StrayChoice[];
+  /**
+   * The gaps `unprefixedGaps` read as QTI 3.0.1's: QTI 2's `gap`, inside a gap match whose key
+   * names it, written `qti-gap`.
+   */
+  readonly gapsNamed: readonly GapsNamed[];
   /**
    * The images `gapBins` drew, each at its `media/<sha256>.svg` path, for the converter to store.
    */
@@ -519,12 +526,12 @@ const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ 
 
 /**
  * An item converted from TimeBack's store as the converter writes it, with every TimeBack repair:
- * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree every fallback
- * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins`, `strayChoices`,
- * `sharedResponses`, `repeatedPoolChoices`, `choiceIdentity` and `enterableKeys`, in that order,
- * each written against the output of those before it; then written by crust. The text comes back as
- * the text rules left it where no step of the tree changes the item, so a converter writes, and
- * records, exactly the repairs made. The document's prolog, comments, processing instructions,
+ * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree `unprefixedGaps`,
+ * `sharedResponses`, every fallback (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`,
+ * `gapBins`, `strayChoices`, `repeatedPoolChoices`, `choiceIdentity` and `enterableKeys`, in that
+ * order, each written against the output of those before it; then written by crust. The text comes
+ * back as the text rules left it where no step of the tree changes the item, so a converter writes,
+ * and records, exactly the repairs made. The document's prolog, comments, processing instructions,
  * CDATA sections, prefixes and entity references stand as read where the repairs kept them; in an
  * attribute value a repair rewrote, a reference is written as its text, `&amp;name;`, which
  * processing reads alike.
@@ -561,7 +568,8 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
   }
 
   const { kept, root } = viewed(document.root);
-  const shared = sharedResponses(root);
+  const unprefixed = unprefixedGaps(root);
+  const shared = sharedResponses(unprefixed.root);
   const repaired = repairedTree(shared.root, everyFallback);
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
@@ -583,6 +591,7 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
     choicesListed: pools.listed,
     gapRenames: gaps.renames,
     gapsListed: gaps.listed,
+    gapsNamed: unprefixed.named,
     images: bins.images,
     keyFates: keys.fates,
     responsesApart: shared.apart,

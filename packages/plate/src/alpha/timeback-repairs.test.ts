@@ -19,6 +19,7 @@ import {
   repeatedPoolChoices,
   sharedResponses,
   strayChoices,
+  unprefixedGaps,
   treeFallbacks,
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
 import type { XmlElement, XmlNode } from "@qti-pie/processing/alpha/timeback-repairs.ts";
@@ -177,7 +178,8 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   const written = yield* convertTimeBackItem(xml);
   const read = codemodTimeBack(xml);
   const ruled = read.kind === "read" ? read.codemodded : assert.fail(read.detail);
-  const shared = sharedResponses(yield* processingRead(ruled?.xml ?? xml));
+  const unprefixed = unprefixedGaps(yield* processingRead(ruled?.xml ?? xml));
+  const shared = sharedResponses(unprefixed.root);
   const repaired = repairedTree(shared.root, new Set(treeFallbacks.map(({ id }) => id)));
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
@@ -193,6 +195,7 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   assert.deepStrictEqual(written.gapRenames, gaps.renames, "the gap renames recorded");
   assert.deepStrictEqual(written.binRewrites, bins.rewrites, "the bin rewrites recorded");
   assert.deepStrictEqual(written.strayChoices, stray.repaired, "the stray choices recorded");
+  assert.deepStrictEqual(written.gapsNamed, unprefixed.named, "the QTI 2 gaps named recorded");
   assert.deepStrictEqual(
     written.responsesApart,
     shared.apart,
