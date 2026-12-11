@@ -41,6 +41,7 @@ import { regex } from "arkregex";
 import { Array as Arr, Option, pipe } from "effect";
 import type { Op } from "quill";
 import { textOfXhtml } from "#plate/interactions/xhtml-text.ts";
+import type { RendererClass } from "#plate/vocabulary.ts";
 
 /**
  * The indents a line may take: none, or 1 to 5, as the shared vocabulary's start margins run.
@@ -498,6 +499,12 @@ const blockClass = (format: LineFormat): string => {
 };
 
 /**
+ * The class a struck-through run's `span` carries: plate's renderer class for struck text, the one
+ * the body's content carries too, so an answer and a body draw it by one definition.
+ */
+const strikeClass: RendererClass = "plate-strike";
+
+/**
  * Write a run: its text inside its format's elements, the outermost first.
  *
  * @param run The run.
@@ -507,7 +514,7 @@ const runXhtml = ({ format, text }: Run): string => {
   let written = escaped(text);
 
   if (format.strike) {
-    written = `<span class="plate-strike">${written}</span>`;
+    written = `<span class="${strikeClass}">${written}</span>`;
   }
 
   if (format.underline) {
@@ -703,7 +710,7 @@ const blockFormatOf = (classes: string): Option.Option<Pick<LineFormat, "align" 
  */
 const inlineFormats: ReadonlyMap<string, Partial<RunFormat>> = new Map([
   ["em", { italic: true }],
-  ["span plate-strike", { strike: true }],
+  [`span ${strikeClass}`, { strike: true }],
   ["span qti-underline", { underline: true }],
   ["strong", { bold: true }],
   ["sub", { script: "sub" }],

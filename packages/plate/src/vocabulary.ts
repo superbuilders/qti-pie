@@ -468,6 +468,13 @@ export const rendererClasses = {
    */
   "plate-stat-q3": "a box plot's third quartile",
   /**
+   * On any element of body content, in an item's, a stimulus's or a feedback's body, and on a
+   * rich-text answer's `span` (`#plate/rich-text/xhtml.ts`): its text struck through (theme.css),
+   * the line HTML's `s`, `del` and `strike` draw, which QTI 3.0.1's XSD admits none of, so a
+   * converter writes this class in their place.
+   */
+  "plate-strike": "text struck through",
+  /**
    * On a `div`, the first child of a `div` of class `plate-details`: that disclosure's summary,
    * HTML's `summary`, its own words the control that opens it (`#plate/document/details.ts`).
    */

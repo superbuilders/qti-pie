@@ -4006,6 +4006,14 @@
   /* == plate's renderer vocabulary in the body (`rendererClasses` in vocabulary.ts) == */
 
   /*
+   * Struck-through text (`plate-strike`): the line HTML's s, del and strike draw, which QTI 3.0.1's
+   * XSD admits none of, on any element of a body and on a rich-text answer's span.
+   */
+  :where([data-plate-content]) .plate-strike {
+    text-decoration-line: line-through;
+  }
+
+  /*
    * A paragraph's number (`plate-paragraph-number`): a green badge with an edge, set apart from the
    * paragraph's first word, as AlphaTest's passages drew it, so "1" never runs into "Once".
    */
