@@ -392,6 +392,7 @@ export interface Published {
     readonly SourceSlot: ReturnType<typeof sourceRowsOf>["SourceSlot"];
     readonly TestTool: readonly never[];
     readonly TestTools: readonly never[];
+    readonly TitleBytes: readonly { readonly bytes: Uint8Array<ArrayBuffer> }[];
     readonly VersionDocument: readonly {
       readonly bodyDigest: g.Sha256;
       readonly contentDigest: g.Sha256;
@@ -403,11 +404,14 @@ export interface Published {
       readonly number: bigint;
       readonly package: g.Sha256;
       readonly path: string;
-      readonly rootTitle: Uint8Array<ArrayBuffer>;
+      readonly renamedResponses: bigint;
+      readonly renames: bigint;
+      readonly repairs: bigint;
+      readonly rootTitleDigest: g.Sha256;
       readonly seq: bigint;
       readonly source: g.Sha256;
       readonly sourceIdentifier: string;
-      readonly title: Uint8Array<ArrayBuffer>;
+      readonly titleDigest: g.Sha256;
     }[];
     readonly VersionInteraction: readonly {
       readonly identifier: string;
@@ -619,6 +623,7 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
         SourceSlot: sourceRows.SourceSlot,
         TestTool: [],
         TestTools: [],
+        TitleBytes: [{ bytes: utf8(identifier) }],
         VersionDocument: [
           {
             ...key,
@@ -630,11 +635,14 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
             number: 0n,
             package: pkg,
             path,
-            rootTitle: utf8(identifier),
+            renamedResponses: 0n,
+            renames: 0n,
+            repairs: 0n,
+            rootTitleDigest: g.Sha256.ofBytes(utf8(identifier)),
             seq: 0n,
             source: sourceRows.source,
             sourceIdentifier: identifier,
-            title: utf8(identifier),
+            titleDigest: g.Sha256.ofBytes(utf8(identifier)),
           },
         ],
         VersionInteraction:
@@ -644,7 +652,7 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
             ...key,
             number: 0n,
             titleFolded: folded(identifier),
-            titleOrder: titleOrderOf(identifier),
+            titleOrder: titleOrderOf(new TextEncoder().encode(identifier)),
           },
         ],
         VersionRepair: [],
@@ -761,6 +769,7 @@ export const rekeyed = (template: Published, identifier: string): Published => {
       JsonSlot: json.JsonSlot,
       SourceBytes: sourceRows.SourceBytes,
       SourceSlot: sourceRows.SourceSlot,
+      TitleBytes: [{ bytes: new TextEncoder().encode(identifier) }],
       VersionDocument: template.timeback.VersionDocument.map((row) => ({
         ...row,
         bodyDigest,
@@ -769,10 +778,10 @@ export const rekeyed = (template: Published, identifier: string): Published => {
         identifier,
         name: identifier,
         package: pkg,
-        rootTitle: new TextEncoder().encode(identifier),
+        rootTitleDigest: g.Sha256.ofBytes(new TextEncoder().encode(identifier)),
         source: sourceRows.source,
         sourceIdentifier: identifier,
-        title: new TextEncoder().encode(identifier),
+        titleDigest: g.Sha256.ofBytes(new TextEncoder().encode(identifier)),
       })),
       VersionInteraction: template.timeback.VersionInteraction.map((row) => ({
         ...row,
@@ -782,7 +791,7 @@ export const rekeyed = (template: Published, identifier: string): Published => {
         ...row,
         identifier,
         titleFolded: folded(identifier),
-        titleOrder: titleOrderOf(identifier),
+        titleOrder: titleOrderOf(new TextEncoder().encode(identifier)),
       })),
     },
   };
@@ -833,6 +842,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   SourceSlot: documents.flatMap((one) => one.timeback.SourceSlot),
   TestTool: documents.flatMap((one) => one.timeback.TestTool),
   TestTools: documents.flatMap((one) => one.timeback.TestTools),
+  TitleBytes: documents.flatMap((one) => one.timeback.TitleBytes),
   VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
   VersionInteraction: documents.flatMap((one) => one.timeback.VersionInteraction),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
@@ -1007,3 +1017,74 @@ export const createParamsOf = (document: Published) => ({
   name: document.identifier,
   version: 0n,
 });
+
+/**
+ * A PUT's caller as its token reads (`#timeback/logins.ts`'s PUT members): whether it holds QTI's
+ * `admin` scope, whether it is restricted to its own documents, and its subject, where it has one.
+ */
+export interface PutCaller {
+  readonly admin: boolean;
+  readonly ownOnly: boolean;
+  readonly subject?: string;
+}
+
+/**
+ * The input of a PUT of an item that publishes `document` as its key's next version
+ * (`putItemPublished` and `putIfMatchItemPublished` of `#timeback/logins.ts`): pantry's facts of
+ * its package and the texts its version names, each a host row; and its version, its listing, its
+ * caller and the facts it sets, the parameters its rules read. It sets no metadata or tools, and
+ * renames and repairs nothing.
+ *
+ * @param document - The version it publishes.
+ * @param caller - Its caller.
+ * @returns The PUT's input.
+ */
+export const putInputOf = (document: Published, caller: PutCaller) => {
+  const [version] = document.timeback.VersionDocument;
+  const [listing] = document.timeback.VersionListing;
+  if (version === undefined || listing === undefined) {
+    throw new Error("a published document holds one version and its listing");
+  }
+  const { timeback } = document;
+  const { identifier: _identifier, kind: _kind, number: _number, seq: _seq, ...stated } = version;
+
+  return {
+    facts: {
+      insert: {
+        ...itemQtiOf([document]),
+        BodyContent: timeback.BodyContent,
+        BodySlot: timeback.BodySlot,
+        ContentJson: timeback.ContentJson,
+        ContentRawXml: timeback.ContentRawXml,
+        JsonSlot: timeback.JsonSlot,
+        JsonSlotMedia: timeback.JsonSlotMedia,
+        MediaFile: timeback.MediaFile,
+        ReferenceTarget: timeback.ReferenceTarget,
+        SourceBytes: timeback.SourceBytes,
+        SourceSlot: timeback.SourceSlot,
+        TitleBytes: timeback.TitleBytes,
+      },
+    },
+    params: {
+      ...stated,
+      admin: caller.admin,
+      choiceRenames: [],
+      gapRenames: [],
+      identifier: document.identifier,
+      kind: "item" as const,
+      metadataStrings: [],
+      ownOnly: caller.ownOnly,
+      responseRenames: [],
+      responseShapes: [],
+      responseShifts: [],
+      setMetadata: [],
+      setTools: [],
+      subject: caller.subject === undefined ? [] : [{ subject: caller.subject }],
+      testTools: [],
+      titleFolded: listing.titleFolded,
+      titleOrder: listing.titleOrder,
+      versionInteractions: timeback.VersionInteraction.map(({ kind, type }) => ({ kind, type })),
+      versionRepairs: [],
+    },
+  };
+};

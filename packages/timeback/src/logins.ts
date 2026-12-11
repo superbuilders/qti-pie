@@ -85,11 +85,21 @@ import {
   MetadataPath,
   MetadataString,
   MetadataText,
+  OwnerSub,
   ResponseRename,
   ResponseValueShift,
   RevisionFloor,
   SourceBytes,
   SourceSlot,
+  ResponseShape,
+  TitleBytes,
+  PutAttempt,
+  PutOutcome,
+  TestTools,
+  VersionListing,
+  VersionContent,
+  MetadataJson,
+  ToolName,
   Standing,
   StructureAttribute,
   StructureItemRef,
@@ -677,8 +687,9 @@ const replyOfKey = <PI, PK, O>(key: {
         package: pkg,
         path,
         source,
-        title,
+        titleDigest,
       } = g.v(VersionDocument, "replyDocument");
+      const { bytes: title } = g.v(TitleBytes, "replyDocumentTitle");
       const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "replySource");
       const {
         contentDigest,
@@ -715,8 +726,9 @@ const replyOfKey = <PI, PK, O>(key: {
           package: pkg,
           path,
           source,
-          title,
+          titleDigest,
         })
+        .match(TitleBytes, { bytes: title, titleDigest })
         .where(g.Logic.eq(standing, "live"))
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
         .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
@@ -812,10 +824,12 @@ export const replyAt = g.answered(
         name,
         package: pkg,
         path,
-        rootTitle,
+        rootTitleDigest,
         source,
-        title,
+        titleDigest,
       } = g.v(VersionDocument, "atDocument");
+      const { bytes: title } = g.v(TitleBytes, "atDocumentTitle");
+      const { bytes: rootTitle } = g.v(TitleBytes, "atDocumentRootTitle");
       const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "atSource");
       const {
         contentDigest,
@@ -850,10 +864,12 @@ export const replyAt = g.answered(
           number,
           package: pkg,
           path,
-          rootTitle,
+          rootTitleDigest,
           source,
-          title,
+          titleDigest,
         })
+        .match(TitleBytes, { bytes: title, titleDigest })
+        .match(TitleBytes, { bytes: rootTitle, titleDigest: rootTitleDigest })
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
         .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
@@ -1307,6 +1323,7 @@ const changeFacts = {
   SourceSlot: [],
   TestTool: [],
   TestTools: [],
+  TitleBytes: [],
   VersionDocument: [],
   VersionInteraction: [],
   VersionListing: [],
@@ -1746,6 +1763,1059 @@ export const continueTestPublished = g.ChangeSet.union(
 ).read("reply", () => replyRead);
 
 /**
+ * The key a PUT writes (D1, lane TIMEBACK-PERF): TimeBack's `PUT` of an item, a test or a stimulus,
+ * decided and written in one statement under the key's unit lock, whatever another call did before
+ * it took the lock. No host read precedes it.
+ */
+const putIdentifier = g.param("identifier", DocumentIdentifier);
+const putKind = g.param("kind", g.closedId(DocumentRoot));
+
+/**
+ * The caller's claims a PUT reads: whether it holds QTI's `admin` scope, whether it is restricted
+ * to its own documents (`adminOwn` without `admin`, beyond-qti-2 `assertMayWrite`), and its
+ * subject, a row of `subject` where the token carries one.
+ */
+const putAdmin = g.param("admin", g.bool);
+const putOwnOnly = g.param("ownOnly", g.bool);
+const putSubjectFields = { subject: OwnerSub } as const;
+
+/**
+ * The fields of the key's current change a PUT follows: a row of the bound `admitted`.
+ */
+const admittedFields = {
+  createdAt: DocumentTime,
+  hasMetadata: g.bool,
+  hasOwner: g.bool,
+  hasTools: g.bool,
+  metadataSeq: g.natural,
+  ownerSeq: g.natural,
+  revision: g.natural,
+  seq: g.natural,
+  toolsSeq: g.natural,
+  updatedAt: DocumentTime,
+  version: g.natural,
+} as const;
+
+/**
+ * Whether the caller may not write the key's live document (403): it is restricted to its own
+ * documents and has no subject, or the document has an owner other than its subject. A document no
+ * one owns is any caller's to write (and claim).
+ */
+const putForbidden = g
+  .query(Timeback)
+  .rule((r) => {
+    const subject = r.relation("subject", putSubjectFields);
+
+    return r
+      .match(CurrentChange, { identifier: putIdentifier, kind: putKind, standing: "live" })
+      .where(g.Logic.and([putOwnOnly, g.Logic.not(putAdmin), g.Logic.not(r.exists(subject, {}))]))
+      .find({ identifier: putIdentifier });
+  })
+  .rule((r) => {
+    const subject = r.relation("subject", putSubjectFields);
+    const { subject: caller } = g.v(subject, "caller");
+    const { ownerSeq } = g.v(CurrentChange, "owned");
+    const { owner } = g.v(DocumentOwner, "owner");
+
+    return r
+      .match(CurrentChange, {
+        hasOwner: true,
+        identifier: putIdentifier,
+        kind: putKind,
+        ownerSeq,
+        standing: "live",
+      })
+      .match(DocumentOwner, { identifier: putIdentifier, kind: putKind, owner, seq: ownerSeq })
+      .match(subject, { subject: caller })
+      .where(g.Logic.and([putOwnOnly, g.Logic.not(putAdmin), g.Logic.ne(owner, caller)]))
+      .find({ identifier: putIdentifier });
+  });
+
+/**
+ * The key's live current change where the caller may write it: what an unconditional PUT follows.
+ */
+const putLiveWritable = g.query(Timeback).rule((r) => {
+  const c = g.v(CurrentChange, "putCurrent");
+  const forbidden = putForbidden.bind({
+    admin: putAdmin,
+    identifier: putIdentifier,
+    kind: putKind,
+    ownOnly: putOwnOnly,
+    subject: r.relation("subject", putSubjectFields),
+  });
+  const fields = {
+    createdAt: c.createdAt,
+    hasMetadata: c.hasMetadata,
+    hasOwner: c.hasOwner,
+    hasTools: c.hasTools,
+    metadataSeq: c.metadataSeq,
+    ownerSeq: c.ownerSeq,
+    revision: c.revision,
+    seq: c.seq,
+    toolsSeq: c.toolsSeq,
+    updatedAt: c.updatedAt,
+    version: c.version,
+  };
+
+  return r
+    .match(CurrentChange, { ...fields, identifier: putIdentifier, kind: putKind, standing: "live" })
+    .where(r.not(forbidden, { identifier: putIdentifier }))
+    .find(fields);
+});
+
+/**
+ * The key's live current change where the caller may write it and the document is at a revision
+ * the PUT's If-Match names (`expected`, every revision its strong tags name; none parsed names
+ * none): what a conditional PUT follows.
+ */
+const putLiveAtExpected = g.query(Timeback).rule((r) => {
+  const writable = putLiveWritable.bind({
+    admin: putAdmin,
+    identifier: putIdentifier,
+    kind: putKind,
+    ownOnly: putOwnOnly,
+    subject: r.relation("subject", putSubjectFields),
+  });
+  const expected = r.relation("expected", { revision: g.natural });
+  const c = g.v(writable, "atExpected");
+  const fields = {
+    createdAt: c.createdAt,
+    hasMetadata: c.hasMetadata,
+    hasOwner: c.hasOwner,
+    hasTools: c.hasTools,
+    metadataSeq: c.metadataSeq,
+    ownerSeq: c.ownerSeq,
+    revision: c.revision,
+    seq: c.seq,
+    toolsSeq: c.toolsSeq,
+    updatedAt: c.updatedAt,
+    version: c.version,
+  };
+
+  return r.match(writable, fields).match(expected, { revision: c.revision }).find(fields);
+});
+
+/**
+ * The key's live current change, whoever may write it: a PUT of a key it does not hold is 404.
+ */
+const putLive = g.query(Timeback).rule((r) => {
+  const { revision } = g.v(CurrentChange, "live");
+
+  return r
+    .match(CurrentChange, { identifier: putIdentifier, kind: putKind, revision, standing: "live" })
+    .find({ revision });
+});
+
+/**
+ * The key's greatest version number: a new version is numbered one above it, never above the
+ * current one, which a lost version may follow. One descent of the versions' key.
+ */
+const putGreatestVersion = g
+  .query(Timeback)
+  .rule((r) => {
+    const { number } = g.v(DocumentVersion, "greatest");
+
+    return r
+      .match(DocumentVersion, { identifier: putIdentifier, kind: putKind, number })
+      .find({ number });
+  })
+  .orderBy(["number", "desc"])
+  .take(1);
+
+/**
+ * The metadata a PUT sets (`setMetadata`, none to keep the stored one), where it differs from the
+ * current change's: no row where it is the same value.
+ */
+const putMetadataChange = g.query(Timeback).rule((r) => {
+  const set = r.relation("setMetadata", { strings: g.natural, value: MetadataJson });
+  const c = g.v(CurrentChange, "metadataBefore");
+  const m = g.v(set, "metadataSet");
+
+  return r
+    .match(CurrentChange, {
+      hasMetadata: c.hasMetadata,
+      identifier: putIdentifier,
+      kind: putKind,
+      metadataSeq: c.metadataSeq,
+      standing: "live",
+    })
+    .match(set, { strings: m.strings, value: m.value })
+    .where(
+      g.Logic.or([
+        g.Logic.not(c.hasMetadata),
+        r.not(DocumentMetadata, {
+          identifier: putIdentifier,
+          kind: putKind,
+          seq: c.metadataSeq,
+          value: m.value,
+        }),
+      ]),
+    )
+    .find({ strings: m.strings, value: m.value });
+});
+
+/**
+ * The owner a PUT claims: its caller's subject, where the document has no owner and the caller is
+ * no admin (beyond-qti-2 `claimedOwner`).
+ */
+const putOwnerClaim = g.query(Timeback).rule((r) => {
+  const subject = r.relation("subject", putSubjectFields);
+  const { hasOwner } = g.v(CurrentChange, "ownerBefore");
+  const { subject: owner } = g.v(subject, "claimant");
+
+  return r
+    .match(CurrentChange, { hasOwner, identifier: putIdentifier, kind: putKind, standing: "live" })
+    .match(subject, { subject: owner })
+    .where(g.Logic.and([g.Logic.not(hasOwner), g.Logic.not(putAdmin)]))
+    .find({ owner });
+});
+
+/**
+ * The tools a test's PUT sets (`setTools`, none to keep the stored ones; `testTools` its tools),
+ * where they differ from the current change's: none stored, another count, or a tool one side holds
+ * and the other does not.
+ */
+const putToolsChange = g
+  .query(Timeback)
+  .rule((r) => {
+    const set = r.relation("setTools", { tools: g.natural });
+    const { hasTools } = g.v(CurrentChange, "toolsNone");
+    const { tools } = g.v(set, "toolsSet");
+
+    return r
+      .match(CurrentChange, {
+        hasTools,
+        identifier: putIdentifier,
+        kind: putKind,
+        standing: "live",
+      })
+      .match(set, { tools })
+      .where(g.Logic.not(hasTools))
+      .find({ tools });
+  })
+  .rule((r) => {
+    const set = r.relation("setTools", { tools: g.natural });
+    const { toolsSeq } = g.v(CurrentChange, "toolsCount");
+    const { tools } = g.v(set, "toolsCounted");
+    const { tools: stored } = g.v(TestTools, "toolsStored");
+
+    return r
+      .match(CurrentChange, {
+        hasTools: true,
+        identifier: putIdentifier,
+        kind: putKind,
+        standing: "live",
+        toolsSeq,
+      })
+      .match(set, { tools })
+      .match(TestTools, { identifier: putIdentifier, kind: putKind, seq: toolsSeq, tools: stored })
+      .where(g.Logic.ne(tools, stored))
+      .find({ tools });
+  })
+  .rule((r) => {
+    const set = r.relation("setTools", { tools: g.natural });
+    const sent = r.relation("testTools", { enabled: g.bool, place: g.natural, tool: ToolName });
+    const { toolsSeq } = g.v(CurrentChange, "toolsAdded");
+    const { tools } = g.v(set, "toolsAddedSet");
+    const { enabled, tool } = g.v(sent, "toolAdded");
+
+    return r
+      .match(CurrentChange, {
+        hasTools: true,
+        identifier: putIdentifier,
+        kind: putKind,
+        standing: "live",
+        toolsSeq,
+      })
+      .match(set, { tools })
+      .match(sent, { enabled, tool })
+      .where(
+        r.not(TestTool, { enabled, identifier: putIdentifier, kind: putKind, seq: toolsSeq, tool }),
+      )
+      .find({ tools });
+  })
+  .rule((r) => {
+    const set = r.relation("setTools", { tools: g.natural });
+    const sent = r.relation("testTools", { enabled: g.bool, place: g.natural, tool: ToolName });
+    const { toolsSeq } = g.v(CurrentChange, "toolsDropped");
+    const { tools } = g.v(set, "toolsDroppedSet");
+    const { enabled, tool } = g.v(TestTool, "toolDropped");
+
+    return r
+      .match(CurrentChange, {
+        hasTools: true,
+        identifier: putIdentifier,
+        kind: putKind,
+        standing: "live",
+        toolsSeq,
+      })
+      .match(set, { tools })
+      .match(TestTool, { enabled, identifier: putIdentifier, kind: putKind, seq: toolsSeq, tool })
+      .where(r.not(sent, { enabled, tool }))
+      .find({ tools });
+  });
+
+/**
+ * The version a PUT sends: its document as admission published it, in the package its content's
+ * digest names, its counts of renames and repairs, its source and body, and its titles.
+ */
+const putVersion = {
+  bodyDigest: g.param("bodyDigest", g.sha256),
+  contentDigest: g.param("contentDigest", g.sha256),
+  digest: g.param("digest", g.sha256),
+  extractor: g.param("extractor", VersionDocument.fields.extractor),
+  name: g.param("name", QtiIdentifier),
+  package: g.param("package", VersionDocument.fields.package),
+  path: g.param("path", VersionDocument.fields.path),
+  renamedResponses: g.param("renamedResponses", g.natural),
+  renames: g.param("renames", g.natural),
+  repairs: g.param("repairs", g.natural),
+  rootTitleDigest: g.param("rootTitleDigest", g.sha256),
+  source: g.param("source", g.sha256),
+  sourceIdentifier: g.param("sourceIdentifier", VersionDocument.fields.sourceIdentifier),
+  titleDigest: g.param("titleDigest", g.sha256),
+  titleFolded: g.param("titleFolded", VersionListing.fields.titleFolded),
+  titleOrder: g.param("titleOrder", VersionListing.fields.titleOrder),
+} as const;
+
+/**
+ * The one decision of a PUT, made once before it writes: the change it inserts where it stores
+ * something new, its seq, revision, times and version, each fact's seq, and which facts it writes
+ * (`newVersion`, where its source is not the current version's; `setsMetadata`, `claimsOwner`,
+ * `setsTools`). No row where the PUT is not admitted or stores nothing new, so it writes nothing
+ * and its revision and `updatedAt` stay as they were.
+ */
+const putAdvanced = g.query(Timeback).rule((r) => {
+  const subject = r.relation("subject", putSubjectFields);
+  const admitted = putLiveWritable.bind({
+    admin: putAdmin,
+    identifier: putIdentifier,
+    kind: putKind,
+    ownOnly: putOwnOnly,
+    subject,
+  });
+  const greatest = putGreatestVersion.bind({ identifier: putIdentifier, kind: putKind });
+  const metadataChange = putMetadataChange.bind({
+    identifier: putIdentifier,
+    kind: putKind,
+    setMetadata: r.relation("setMetadata", { strings: g.natural, value: MetadataJson }),
+  });
+  const ownerClaim = putOwnerClaim.bind({
+    admin: putAdmin,
+    identifier: putIdentifier,
+    kind: putKind,
+    subject,
+  });
+  const toolsChange = putToolsChange.bind({
+    identifier: putIdentifier,
+    kind: putKind,
+    setTools: r.relation("setTools", { tools: g.natural }),
+    testTools: r.relation("testTools", { enabled: g.bool, place: g.natural, tool: ToolName }),
+  });
+  const c = g.v(admitted, "advancedBefore");
+  const { number: top } = g.v(greatest, "advancedTop");
+  const { floor } = g.v(RevisionFloor, "putFloor");
+  const { source: current } = g.v(VersionDocument, "currentVersion");
+  const now = g.param("now", DocumentTime);
+  const nextSeq = g.Logic.when(
+    g.Num.within(g.Num.add(g.Type.base(c.seq), 1n), 0n, naturalTop),
+    (y) => g.Type.cast(y, g.natural),
+    c.seq,
+  );
+  const newVersion = g.Logic.ne(putVersion.source, current);
+  const setsMetadata = r.exists(metadataChange, {});
+  const claimsOwner = r.exists(ownerClaim, {});
+  const setsTools = r.exists(toolsChange, {});
+  const yes = g.Type.literal(g.bool, true);
+  const number = g.Logic.when(
+    g.Num.within(g.Num.add(g.Type.base(top), 1n), 0n, naturalTop),
+    (y) => g.Type.cast(y, g.natural),
+    top,
+  );
+
+  return r
+    .match(admitted, {
+      createdAt: c.createdAt,
+      hasMetadata: c.hasMetadata,
+      hasOwner: c.hasOwner,
+      hasTools: c.hasTools,
+      metadataSeq: c.metadataSeq,
+      ownerSeq: c.ownerSeq,
+      revision: c.revision,
+      seq: c.seq,
+      toolsSeq: c.toolsSeq,
+      updatedAt: c.updatedAt,
+      version: c.version,
+    })
+    .match(greatest, { number: top })
+    .match(RevisionFloor, { floor, source: "store" })
+    .match(VersionDocument, {
+      identifier: putIdentifier,
+      kind: putKind,
+      number: c.version,
+      source: current,
+    })
+    .where(g.Logic.or([newVersion, setsMetadata, claimsOwner, setsTools]))
+    .find({
+      claimsOwner: g.Logic.cond(claimsOwner, yes, false),
+      createdAt: c.createdAt,
+      floor,
+      followed: c.revision,
+      hasMetadata: g.Logic.cond(setsMetadata, yes, c.hasMetadata),
+      hasOwner: g.Logic.cond(claimsOwner, yes, c.hasOwner),
+      hasTools: g.Logic.cond(setsTools, yes, c.hasTools),
+      metadataSeq: g.Logic.cond(setsMetadata, nextSeq, c.metadataSeq),
+      newVersion: g.Logic.cond(newVersion, yes, false),
+      number,
+      ownerSeq: g.Logic.cond(claimsOwner, nextSeq, c.ownerSeq),
+      revision: g.Logic.when(
+        g.Num.within(
+          g.Num.add(g.Logic.greatest(g.Type.base(c.revision), g.Type.base(floor)), 1n),
+          0n,
+          naturalTop,
+        ),
+        (y) => g.Type.cast(y, g.natural),
+        c.revision,
+      ),
+      seq: nextSeq,
+      setsMetadata: g.Logic.cond(setsMetadata, yes, false),
+      setsTools: g.Logic.cond(setsTools, yes, false),
+      toolsSeq: g.Logic.cond(setsTools, nextSeq, c.toolsSeq),
+      updatedAt: g.Logic.greatest(now, c.updatedAt, c.createdAt),
+      version: g.Logic.cond(newVersion, number, c.version),
+    });
+});
+
+/**
+ * The fields of the bound decision, as each fact's rule reads it.
+ */
+const advancedFields = {
+  claimsOwner: g.bool,
+  createdAt: DocumentTime,
+  floor: g.natural,
+  followed: g.natural,
+  hasMetadata: g.bool,
+  hasOwner: g.bool,
+  hasTools: g.bool,
+  metadataSeq: g.natural,
+  newVersion: g.bool,
+  number: g.natural,
+  ownerSeq: g.natural,
+  revision: g.natural,
+  seq: g.natural,
+  setsMetadata: g.bool,
+  setsTools: g.bool,
+  toolsSeq: g.natural,
+  updatedAt: DocumentTime,
+  version: g.natural,
+} as const;
+
+/**
+ * Every fact a PUT writes, each by a rule over its one bound decision (`advanced`), and its refusal
+ * where it is not admitted (`PutAttempt`). Its decision's parts are bound by its member.
+ */
+const putFacts = g.ChangeSet.empty(Timeback)
+  .insert(
+    DocumentChange,
+    g.query(Timeback).rule((r) => {
+      const a = g.v(r.relation("advanced", advancedFields), "change");
+
+      return r
+        .match(r.relation("advanced", advancedFields), {
+          createdAt: a.createdAt,
+          floor: a.floor,
+          hasMetadata: a.hasMetadata,
+          hasOwner: a.hasOwner,
+          hasTools: a.hasTools,
+          metadataSeq: a.metadataSeq,
+          ownerSeq: a.ownerSeq,
+          revision: a.revision,
+          seq: a.seq,
+          toolsSeq: a.toolsSeq,
+          updatedAt: a.updatedAt,
+          version: a.version,
+        })
+        .find({
+          createdAt: a.createdAt,
+          floor: a.floor,
+          hasMetadata: a.hasMetadata,
+          hasOwner: a.hasOwner,
+          hasTools: a.hasTools,
+          identifier: putIdentifier,
+          kind: putKind,
+          metadataSeq: a.metadataSeq,
+          ownerSeq: a.ownerSeq,
+          revision: a.revision,
+          seq: a.seq,
+          source: ChangeSource.handle("store"),
+          standing: Standing.handle("live"),
+          toolsSeq: a.toolsSeq,
+          updatedAt: a.updatedAt,
+          version: a.version,
+        });
+    }),
+  )
+  .insert(
+    DocumentVersion,
+    g.query(Timeback).rule((r) => {
+      const { number, seq } = g.v(r.relation("advanced", advancedFields), "added");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number, seq })
+        .find({
+          content: VersionContent.handle("kept"),
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          seq,
+        });
+    }),
+  )
+  .insert(
+    VersionDocument,
+    g.query(Timeback).rule((r) => {
+      const { number, seq } = g.v(r.relation("advanced", advancedFields), "published");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number, seq })
+        .find({
+          bodyDigest: putVersion.bodyDigest,
+          contentDigest: putVersion.contentDigest,
+          digest: putVersion.digest,
+          extractor: putVersion.extractor,
+          identifier: putIdentifier,
+          kind: putKind,
+          name: putVersion.name,
+          number,
+          package: putVersion.package,
+          path: putVersion.path,
+          renamedResponses: putVersion.renamedResponses,
+          renames: putVersion.renames,
+          repairs: putVersion.repairs,
+          rootTitleDigest: putVersion.rootTitleDigest,
+          seq,
+          source: putVersion.source,
+          sourceIdentifier: putVersion.sourceIdentifier,
+          titleDigest: putVersion.titleDigest,
+        });
+    }),
+  )
+  .insert(
+    VersionListing,
+    g.query(Timeback).rule((r) => {
+      const { number } = g.v(r.relation("advanced", advancedFields), "listed");
+
+      return r.match(r.relation("advanced", advancedFields), { newVersion: true, number }).find({
+        identifier: putIdentifier,
+        kind: putKind,
+        number,
+        titleFolded: putVersion.titleFolded,
+        titleOrder: putVersion.titleOrder,
+      });
+    }),
+  )
+  .insert(
+    ChoiceRename,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("choiceRenames", {
+        forward: ChoiceRename.fields.forward,
+        fresh: ChoiceRename.fields.fresh,
+        old: ChoiceRename.fields.old,
+        place: ChoiceRename.fields.place,
+        renames: ChoiceRename.fields.renames,
+        response: ChoiceRename.fields.response,
+        set: ChoiceRename.fields.set,
+        shape: ChoiceRename.fields.shape,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "choiceRenamesAt");
+      const n = g.v(rows, "choiceRenamesRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          forward: n.forward,
+          fresh: n.fresh,
+          old: n.old,
+          place: n.place,
+          renames: n.renames,
+          response: n.response,
+          set: n.set,
+          shape: n.shape,
+        })
+        .find({
+          forward: n.forward,
+          fresh: n.fresh,
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          old: n.old,
+          place: n.place,
+          renames: n.renames,
+          response: n.response,
+          set: n.set,
+          shape: n.shape,
+        });
+    }),
+  )
+  .insert(
+    GapRename,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("gapRenames", {
+        copy: GapRename.fields.copy,
+        gap: GapRename.fields.gap,
+        place: GapRename.fields.place,
+        response: GapRename.fields.response,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "gapRenamesAt");
+      const n = g.v(rows, "gapRenamesRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          copy: n.copy,
+          gap: n.gap,
+          place: n.place,
+          response: n.response,
+        })
+        .find({
+          copy: n.copy,
+          gap: n.gap,
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          place: n.place,
+          response: n.response,
+        });
+    }),
+  )
+  .insert(
+    ResponseRename,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("responseRenames", {
+        copy: ResponseRename.fields.copy,
+        fresh: ResponseRename.fields.fresh,
+        old: ResponseRename.fields.old,
+        place: ResponseRename.fields.place,
+        renamedResponses: ResponseRename.fields.renamedResponses,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "responseRenamesAt");
+      const n = g.v(rows, "responseRenamesRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          copy: n.copy,
+          fresh: n.fresh,
+          old: n.old,
+          place: n.place,
+          renamedResponses: n.renamedResponses,
+        })
+        .find({
+          copy: n.copy,
+          fresh: n.fresh,
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          old: n.old,
+          place: n.place,
+          renamedResponses: n.renamedResponses,
+        });
+    }),
+  )
+  .insert(
+    ResponseShape,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("responseShapes", {
+        response: ResponseShape.fields.response,
+        shape: ResponseShape.fields.shape,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "responseShapesAt");
+      const n = g.v(rows, "responseShapesRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          response: n.response,
+          shape: n.shape,
+        })
+        .find({
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          response: n.response,
+          shape: n.shape,
+        });
+    }),
+  )
+  .insert(
+    ResponseValueShift,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("responseShifts", {
+        offset: ResponseValueShift.fields.offset,
+        response: ResponseValueShift.fields.response,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "responseShiftsAt");
+      const n = g.v(rows, "responseShiftsRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          offset: n.offset,
+          response: n.response,
+        })
+        .find({
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          offset: n.offset,
+          response: n.response,
+        });
+    }),
+  )
+  .insert(
+    VersionInteraction,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("versionInteractions", {
+        kind: VersionInteraction.fields.kind,
+        type: VersionInteraction.fields.type,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "versionInteractionsAt");
+      const n = g.v(rows, "versionInteractionsRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          kind: n.kind,
+          type: n.type,
+        })
+        .find({
+          identifier: putIdentifier,
+          kind: n.kind,
+          number,
+          type: n.type,
+        });
+    }),
+  )
+  .insert(
+    VersionRepair,
+    g.query(Timeback).rule((r) => {
+      const rows = r.relation("versionRepairs", {
+        place: VersionRepair.fields.place,
+        repair: VersionRepair.fields.repair,
+        repairs: VersionRepair.fields.repairs,
+      });
+      const { number } = g.v(r.relation("advanced", advancedFields), "versionRepairsAt");
+      const n = g.v(rows, "versionRepairsRow");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(rows, {
+          place: n.place,
+          repair: n.repair,
+          repairs: n.repairs,
+        })
+        .find({
+          identifier: putIdentifier,
+          kind: putKind,
+          number,
+          place: n.place,
+          repair: n.repair,
+          repairs: n.repairs,
+        });
+    }),
+  )
+  .insert(
+    DocumentMetadata,
+    g.query(Timeback).rule((r) => {
+      const change = r.relation("metadataChange", { strings: g.natural, value: MetadataJson });
+      const { seq } = g.v(r.relation("advanced", advancedFields), "metadataAt");
+      const { strings, value } = g.v(change, "metadataValue");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { seq, setsMetadata: true })
+        .match(change, { strings, value })
+        .find({ identifier: putIdentifier, kind: putKind, seq, strings, value });
+    }),
+  )
+  .insert(
+    MetadataString,
+    g.query(Timeback).rule((r) => {
+      const change = r.relation("metadataChange", { strings: g.natural, value: MetadataJson });
+      const sent = r.relation("metadataStrings", {
+        depth: g.natural,
+        path: MetadataPath,
+        place: g.natural,
+        value: MetadataText,
+      });
+      const { seq } = g.v(r.relation("advanced", advancedFields), "stringsAt");
+      const { strings } = g.v(change, "stringsOf");
+      const m = g.v(sent, "string");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { seq, setsMetadata: true })
+        .match(change, { strings })
+        .match(sent, { depth: m.depth, path: m.path, place: m.place, value: m.value })
+        .find({
+          depth: m.depth,
+          identifier: putIdentifier,
+          kind: putKind,
+          path: m.path,
+          place: m.place,
+          seq,
+          strings,
+          value: m.value,
+        });
+    }),
+  )
+  .insert(
+    DocumentOwner,
+    g.query(Timeback).rule((r) => {
+      const claim = r.relation("ownerClaim", { owner: OwnerSub });
+      const { seq } = g.v(r.relation("advanced", advancedFields), "ownerAt");
+      const { owner } = g.v(claim, "claimed");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { claimsOwner: true, seq })
+        .match(claim, { owner })
+        .find({ identifier: putIdentifier, kind: putKind, owner, seq });
+    }),
+  )
+  .insert(
+    TestTools,
+    g.query(Timeback).rule((r) => {
+      const change = r.relation("toolsChange", { tools: g.natural });
+      const { seq } = g.v(r.relation("advanced", advancedFields), "toolsAt");
+      const { tools } = g.v(change, "toolsOf");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { seq, setsTools: true })
+        .match(change, { tools })
+        .find({ identifier: putIdentifier, kind: putKind, seq, tools });
+    }),
+  )
+  .insert(
+    TestTool,
+    g.query(Timeback).rule((r) => {
+      const change = r.relation("toolsChange", { tools: g.natural });
+      const sent = r.relation("testTools", { enabled: g.bool, place: g.natural, tool: ToolName });
+      const { seq } = g.v(r.relation("advanced", advancedFields), "toolAt");
+      const { tools } = g.v(change, "toolsCounted");
+      const { enabled, place, tool } = g.v(sent, "tool");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { seq, setsTools: true })
+        .match(change, { tools })
+        .match(sent, { enabled, place, tool })
+        .find({ enabled, identifier: putIdentifier, kind: putKind, place, seq, tool, tools });
+    }),
+  )
+  .insert(
+    PutAttempt,
+    g
+      .query(Timeback)
+      .rule((r) =>
+        r.where(r.not(r.relation("live", { revision: g.natural }), {})).find({
+          identifier: putIdentifier,
+          kind: putKind,
+          outcome: PutOutcome.handle("missing"),
+        }),
+      )
+      .rule((r) =>
+        r.match(r.relation("forbidden", { identifier: DocumentIdentifier }), {}).find({
+          identifier: putIdentifier,
+          kind: putKind,
+          outcome: PutOutcome.handle("forbidden"),
+        }),
+      )
+      .rule((r) =>
+        r
+          .match(r.relation("writable", admittedFields), {})
+          .where(r.not(r.relation("admitted", admittedFields), {}))
+          .find({
+            identifier: putIdentifier,
+            kind: putKind,
+            outcome: PutOutcome.handle("mismatch"),
+          }),
+      ),
+  );
+
+/**
+ * The facts a PUT publishes beside pantry's package: the version's body, source, content JSON,
+ * media files and titles, each stored by its digest (a stored one is an exact repeat, which inserts
+ * nothing), and the key each external reference names.
+ */
+const putPublishFacts = g.ChangeSet.empty(Timeback).insertAll({
+  BodyContent: [],
+  BodySlot: [],
+  ContentJson: [],
+  ContentRawXml: [],
+  JsonSlot: [],
+  JsonSlotMedia: [],
+  MediaFile: [],
+  ReferenceTarget: [],
+  SourceBytes: [],
+  SourceSlot: [],
+  TitleBytes: [],
+});
+
+/**
+ * A test PUT's facts: {@link putPublishFacts}, and the test's structure as its source holds it.
+ */
+const putTestPublishFacts = g.ChangeSet.union(
+  putPublishFacts,
+  g.ChangeSet.empty(Timeback).insertAll({
+    StructureAttribute: [],
+    StructureItemRef: [],
+    StructureNestedRef: [],
+    StructureOutcome: [],
+    StructurePart: [],
+    StructureRule: [],
+    StructureSection: [],
+    TestStructure: [],
+  }),
+);
+
+/**
+ * A conditional PUT's decision: the unconditional one's, where the change it follows is at a
+ * revision the PUT's If-Match names (`expected`).
+ */
+const putAdvancedAtExpected = g.query(Timeback).rule((r) => {
+  const advanced = putAdvanced.bind({
+    admin: putAdmin,
+    identifier: putIdentifier,
+    kind: putKind,
+    now: g.param("now", DocumentTime),
+    ownOnly: putOwnOnly,
+    setMetadata: r.relation("setMetadata", { strings: g.natural, value: MetadataJson }),
+    setTools: r.relation("setTools", { tools: g.natural }),
+    source: putVersion.source,
+    subject: r.relation("subject", putSubjectFields),
+    testTools: r.relation("testTools", { enabled: g.bool, place: g.natural, tool: ToolName }),
+  });
+  const a = g.v(advanced, "atExpected");
+  const fields = {
+    claimsOwner: a.claimsOwner,
+    createdAt: a.createdAt,
+    floor: a.floor,
+    followed: a.followed,
+    hasMetadata: a.hasMetadata,
+    hasOwner: a.hasOwner,
+    hasTools: a.hasTools,
+    metadataSeq: a.metadataSeq,
+    newVersion: a.newVersion,
+    number: a.number,
+    ownerSeq: a.ownerSeq,
+    revision: a.revision,
+    seq: a.seq,
+    setsMetadata: a.setsMetadata,
+    setsTools: a.setsTools,
+    toolsSeq: a.toolsSeq,
+    updatedAt: a.updatedAt,
+    version: a.version,
+  };
+
+  return r
+    .match(advanced, fields)
+    .match(r.relation("expected", { revision: g.natural }), { revision: a.followed })
+    .find(fields);
+});
+
+/**
+ * The parts of a PUT's one decision, each evaluated once before the PUT writes, under its key's
+ * unit lock, so every part reads one state, and every rule that writes reads the parts it is bound
+ * (grizzle's ChangeSet bind): the key's live change, whether the caller may write it, the change
+ * the PUT may follow (`admitted`), what the PUT changes, and the decision itself.
+ */
+const putShared = {
+  forbidden: putForbidden,
+  live: putLive,
+  metadataChange: putMetadataChange,
+  ownerClaim: putOwnerClaim,
+  toolsChange: putToolsChange,
+  writable: putLiveWritable,
+} as const;
+
+/**
+ * An unconditional PUT's decision, and a conditional one's.
+ */
+const putUnconditional = {
+  ...putShared,
+  admitted: putLiveWritable,
+  advanced: putAdvanced,
+} as const;
+const putConditional = {
+  ...putShared,
+  admitted: putLiveAtExpected,
+  advanced: putAdvancedAtExpected,
+} as const;
+
+/**
+ * An unconditional PUT of an item (TimeBack's `PUT /api/assessment-items/:identifier` without
+ * If-Match): last writer wins. It answers its key's reply, or is refused under "No PUT of a missing
+ * key" (404) or "No PUT the caller may not make" (403), rolled back whole. Two PUTs of one key at
+ * once are taken one after the other by its unit lock; two of the same new content publish one
+ * package, named by its content's digest, the second's facts the first's exact repeat.
+ */
+export const putItemPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertItemWrite, putFacts),
+  putPublishFacts,
+)
+  .read("reply", () => replyRead)
+  .bind(putUnconditional);
+
+/**
+ * A conditional PUT of an item (with If-Match, `expected` the revisions its strong tags name): as
+ * {@link putItemPublished}, and refused under "No PUT at another revision" (412) where the document
+ * is at none of them.
+ */
+export const putIfMatchItemPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertItemWrite, putFacts),
+  putPublishFacts,
+)
+  .read("reply", () => replyRead)
+  .bind(putConditional);
+
+/**
+ * An unconditional PUT of a stimulus, as {@link putItemPublished}.
+ */
+export const putStimulusPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertStimulusWrite, putFacts),
+  putPublishFacts,
+)
+  .read("reply", () => replyRead)
+  .bind(putUnconditional);
+
+/**
+ * A conditional PUT of a stimulus, as {@link putIfMatchItemPublished}.
+ */
+export const putIfMatchStimulusPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertStimulusWrite, putFacts),
+  putPublishFacts,
+)
+  .read("reply", () => replyRead)
+  .bind(putConditional);
+
+/**
+ * An unconditional PUT of a test, as {@link putItemPublished}.
+ */
+export const putTestPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertTestWrite, putFacts),
+  putTestPublishFacts,
+)
+  .read("reply", () => replyRead)
+  .bind(putUnconditional);
+
+/**
+ * A conditional PUT of a test, as {@link putIfMatchItemPublished}.
+ */
+export const putIfMatchTestPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertTestWrite, putFacts),
+  putTestPublishFacts,
+)
+  .read("reply", () => replyRead)
+  .bind(putConditional);
+
+/**
  * A revival that publishes a new item package.
  */
 export const reviveItemPublished = g.ChangeSet.union(
@@ -1938,8 +3008,9 @@ export const testItemsOf = g.answered(
         package: pkg,
         path,
         source,
-        title,
+        titleDigest,
       } = g.v(VersionDocument, "testDocument");
+      const { bytes: title } = g.v(TitleBytes, "testDocumentTitle");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "testBodyText");
 
       return r
@@ -1969,8 +3040,9 @@ export const testItemsOf = g.answered(
           package: pkg,
           path,
           source,
-          title,
+          titleDigest,
         })
+        .match(TitleBytes, { bytes: title, titleDigest })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
@@ -2028,8 +3100,9 @@ export const testItemsOf = g.answered(
               package: pkg,
               path,
               source,
-              title,
+              titleDigest,
             } = g.v(VersionDocument, "itemDocument");
+            const { bytes: title } = g.v(TitleBytes, "itemDocumentTitle");
             const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "itemSource");
             const {
               contentDigest,
@@ -2070,8 +3143,9 @@ export const testItemsOf = g.answered(
                 package: pkg,
                 path,
                 source,
-                title,
+                titleDigest,
               })
+              .match(TitleBytes, { bytes: title, titleDigest })
               .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
               .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
               .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
@@ -2247,6 +3321,12 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         liveFeedbackOf,
         mediaExtensionsOf,
         mediaUrlsOf,
+        putIfMatchItemPublished: g.clocked(putIfMatchItemPublished, clock),
+        putIfMatchStimulusPublished: g.clocked(putIfMatchStimulusPublished, clock),
+        putIfMatchTestPublished: g.clocked(putIfMatchTestPublished, clock),
+        putItemPublished: g.clocked(putItemPublished, clock),
+        putStimulusPublished: g.clocked(putStimulusPublished, clock),
+        putTestPublished: g.clocked(putTestPublished, clock),
         replyOf,
         revisionFloor,
         reviveItemPublished: g.clocked(reviveItemPublished, clock),

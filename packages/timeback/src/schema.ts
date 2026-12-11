@@ -224,6 +224,18 @@ export const documentLaws = {
     source:
       "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-8 byte range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text",
   },
+  "No PUT at another revision": {
+    source:
+      "TimeBack's PUT with If-Match (beyond-qti-2 http/revision.ts ifMatch): a document at no revision the header names is 412, decided in the write's own statement (lane TIMEBACK-PERF, D1)",
+  },
+  "No PUT of a missing key": {
+    source:
+      "TimeBack's PUT (beyond-qti-2 routes/assessment-items/write.ts): a missing or withdrawn key is 404, before any other answer, decided in the write's own statement (lane TIMEBACK-PERF, D1)",
+  },
+  "No PUT the caller may not make": {
+    source:
+      "TimeBack's PUT (beyond-qti-2 http/auth.ts assertMayWrite): a caller restricted to its own documents (adminOwn without admin) may not write another's, or any without a subject: 403, after 404 and before 412, decided in the write's own statement (lane TIMEBACK-PERF, D1)",
+  },
   "Reference target": {
     source:
       "plan §3 (tests across packages), timeback-layer-review F1-F3 and design T: each external reference of a bundled document names a key of its kind, as its bytes say, whether or not that key exists, keyed by pantry's DocumentReference row, and every one has its target",
@@ -263,6 +275,10 @@ export const documentLaws = {
   Times: {
     source:
       "timeback-layer-review G4 and timeback-review-fold 1: createdAt and updatedAt are the API's stated times; this store's create or revival sets both to one instant, createdAt is never after updatedAt, and updatedAt never falls; TimeBack's loaded times stand as TimeBack recorded them",
+  },
+  "Title kept": {
+    source:
+      "QTI-service (2026-12-11): each version's column title and its source root's title are served byte for byte; stored once by digest so a write that numbers its version in its statement names them (lane TIMEBACK-PERF, D1)",
   },
   "Version body": {
     source:
@@ -472,6 +488,24 @@ export const RevisionFloor = named(
  */
 export const Standing = g.closed.ordered("Standing", ["live", "withdrawn"]);
 
+/**
+ * Why an unconditional or conditional PUT is not admitted, in TimeBack's order of answers: its key
+ * is missing or withdrawn (404), its caller may not write the owner's document (403), or the
+ * document is at no revision its If-Match names (412).
+ */
+export const PutOutcome = g.closed.unordered("PutOutcome", ["forbidden", "mismatch", "missing"]);
+
+/**
+ * A PUT that is not admitted, by its outcome: inserted by the PUT's own rule from its one decision
+ * only where the PUT is not admitted, and refused by that outcome's law, so the call rolls back
+ * whole and its refusal names the 404, 403 or 412 ("No PUT of a missing key", "No PUT the caller
+ * may not make", "No PUT at another revision"). No row is ever stored. In the key's unit.
+ */
+export const PutAttempt = g.relation("PutAttempt", { ...keyed, outcome: g.closedId(PutOutcome) }, [
+  "identifier",
+  "kind",
+]);
+
 export const DocumentChange = named(
   "Changes gapless",
   g.relation.generated(
@@ -527,14 +561,14 @@ export const VersionDocument = named(
       number: g.natural,
       package: PackageName,
       path: EntryPath,
-      renamedResponses: g.drawn(g.natural),
-      renames: g.drawn(g.natural),
-      repairs: g.drawn(g.natural),
-      rootTitle: g.bytea,
+      renamedResponses: g.natural,
+      renames: g.natural,
+      repairs: g.natural,
+      rootTitleDigest: g.sha256,
       seq: g.natural,
       source: g.sha256,
       sourceIdentifier: DocumentIdentifier,
-      title: g.bytea,
+      titleDigest: g.sha256,
     },
     ["identifier", "kind", "number"],
   ),
@@ -655,7 +689,7 @@ export const DocumentMetadata = named(
   "Fact of a change",
   g.relation(
     "DocumentMetadata",
-    { ...keyed, seq: g.natural, strings: g.drawn(g.natural), value: MetadataJson },
+    { ...keyed, seq: g.natural, strings: g.natural, value: MetadataJson },
     ["identifier", "kind", "seq"],
   ),
 );
@@ -686,7 +720,15 @@ export const MetadataString = named(
   "Fact of a change",
   g.relation.generated(
     "MetadataString",
-    { ...keyed, depth: g.natural, path: MetadataPath, seq: g.natural, value: MetadataText },
+    {
+      ...keyed,
+      depth: g.natural,
+      path: MetadataPath,
+      place: g.natural,
+      seq: g.natural,
+      strings: g.natural,
+      value: MetadataText,
+    },
     ["identifier", "kind", "seq", "depth", "path", "valueDigest"],
     (m) => ({ valueDigest: g.generated(g.sha256, g.Crypto.sha256(m.value)) }),
   ),
@@ -700,7 +742,7 @@ export const MetadataString = named(
  */
 export const TestTools = named(
   "Fact of a change",
-  g.relation("TestTools", { ...keyed, seq: g.natural, tools: g.drawn(g.natural) }, [
+  g.relation("TestTools", { ...keyed, seq: g.natural, tools: g.natural }, [
     "identifier",
     "kind",
     "seq",
@@ -712,12 +754,18 @@ export const TestTools = named(
  */
 export const TestTool = named(
   "Fact of a change",
-  g.relation("TestTool", { ...keyed, enabled: g.bool, seq: g.natural, tool: ToolName }, [
-    "identifier",
-    "kind",
-    "seq",
-    "tool",
-  ]),
+  g.relation(
+    "TestTool",
+    {
+      ...keyed,
+      enabled: g.bool,
+      place: g.natural,
+      seq: g.natural,
+      tool: ToolName,
+      tools: g.natural,
+    },
+    ["identifier", "kind", "seq", "tool"],
+  ),
 );
 
 /**
@@ -780,6 +828,8 @@ export const ChoiceRename = named(
       fresh: DocumentName,
       number: g.natural,
       old: SourceIdentifier,
+      place: g.natural,
+      renames: g.natural,
       response: DocumentName,
       set: g.closedId(ChoiceSet),
       shape: g.closedId(ChoiceShape),
@@ -803,7 +853,15 @@ export const ResponseRename = named(
   "Response rename",
   g.relation(
     "ResponseRename",
-    { ...keyed, copy: g.natural, fresh: DocumentName, number: g.natural, old: SourceIdentifier },
+    {
+      ...keyed,
+      copy: g.natural,
+      fresh: DocumentName,
+      number: g.natural,
+      old: SourceIdentifier,
+      place: g.natural,
+      renamedResponses: g.natural,
+    },
     ["identifier", "kind", "number", "fresh"],
   ),
 );
@@ -876,12 +934,17 @@ export const RepairRule = g.str.and(g.str.bytes(128), g.str.regex(repairRulePatt
  */
 export const VersionRepair = named(
   "Repair of a version",
-  g.relation("VersionRepair", { ...keyed, number: g.natural, repair: RepairRule }, [
-    "identifier",
-    "kind",
-    "number",
-    "repair",
-  ]),
+  g.relation(
+    "VersionRepair",
+    {
+      ...keyed,
+      number: g.natural,
+      place: g.natural,
+      repair: RepairRule,
+      repairs: g.natural,
+    },
+    ["identifier", "kind", "number", "repair"],
+  ),
 );
 
 /**
@@ -923,6 +986,27 @@ export const ReferenceTarget = named(
  * `source`, not `digest`, so pantry's `Content`, keyed by `digest`, stays outside it.
  */
 const timebackSource = g.unit.sealed("TimebackSource", { source: g.sha256 }, "keyed");
+
+/**
+ * The unit of a stored title's bytes ({@link TitleBytes}), by their digest: sealed at founding, so
+ * a later write of the same bytes repeats them exactly.
+ */
+const timebackTitle = g.unit.sealed("TimebackTitle", { titleDigest: g.sha256 }, "keyed");
+
+/**
+ * A title's bytes as its writer sent them, stored once by the SHA-256 PostgreSQL computes of them:
+ * a version's column title and the title its source's root carried (`VersionDocument.titleDigest`,
+ * `rootTitleDigest`). Bytes, not a text: 236 of TimeBack's item titles are not NFC, which the
+ * store's text refuses. A version names its titles by digest so a write that computes the version's
+ * number in its statement states them through parameters, which a bytea cannot be (grizzle); both
+ * writers insert the bytes as a host fact, an exact repeat inserting nothing ("Title kept").
+ */
+export const TitleBytes = named(
+  "Title kept",
+  g.relation.generated("TitleBytes", { bytes: g.bytea }, ["titleDigest"], (b) => ({
+    titleDigest: g.generated(g.sha256, g.Crypto.sha256(b.bytes)),
+  })),
+);
 
 /**
  * A version's source, the bytes its writer sent (TimeBack's stored `raw_xml` for a loaded version),
@@ -1531,6 +1615,8 @@ export const TimebackStored = g.schema.extend(
     RevisionFloor,
     Standing,
     DocumentChange,
+    PutOutcome,
+    PutAttempt,
     DocumentVersion,
     VersionDocument,
     VersionListing,
@@ -1551,6 +1637,7 @@ export const TimebackStored = g.schema.extend(
     VersionRepair,
     ReferenceTarget,
     SourceBytes,
+    TitleBytes,
     SlotEncoding,
     SlotFill,
     SourceSlot,
@@ -1636,6 +1723,20 @@ export const TimebackStored = g.schema.extend(
       g.check("Created_after_the_load", DocumentKey, (k) =>
         g.Logic.or([g.Logic.eq(k.ordinalFloor, 0n), g.Logic.gt(k.ordinal, k.ordinalFloor)]),
       ),
+    ),
+    named(
+      "No PUT of a missing key",
+      g.check("No_put_of_a_missing_key", PutAttempt, (p) => g.Logic.ne(p.outcome, "missing")),
+    ),
+    named(
+      "No PUT the caller may not make",
+      g.check("No_put_the_caller_may_not_make", PutAttempt, (p) =>
+        g.Logic.ne(p.outcome, "forbidden"),
+      ),
+    ),
+    named(
+      "No PUT at another revision",
+      g.check("No_put_at_another_revision", PutAttempt, (p) => g.Logic.ne(p.outcome, "mismatch")),
     ),
     named("Created after the load", g.key(g.on(RevisionFloor, "ordinal"))),
     named(
@@ -1815,9 +1916,31 @@ export const TimebackStored = g.schema.extend(
         g.on(TestTools, "kind", "identifier", "seq"),
       ),
     ),
+    named("Fact of a change", g.key(g.on(TestTool, "identifier", "kind", "seq", "place"))),
     named(
       "Fact of a change",
-      g.counted(g.on(TestTool, "identifier", "kind", "seq"), g.fin(TestTools, "tools")),
+      g.contained(
+        g.on(TestTool, "identifier", "kind", "seq", g.pred("place")),
+        g.on(TestTool, "identifier", "kind", "seq", "place"),
+      ),
+    ),
+    named(
+      "Fact of a change",
+      g.check("Tool_place_within", TestTool, (m) => g.Logic.lt(m.place, m.tools)),
+    ),
+    named(
+      "Fact of a change",
+      g.contained(
+        g.on(TestTool, "identifier", "kind", "seq", "tools"),
+        g.on(TestTools, "identifier", "kind", "seq", "tools"),
+      ),
+    ),
+    named(
+      "Fact of a change",
+      g.contained(
+        g.on(TestTools, "identifier", "kind", "seq", g.pred("tools")),
+        g.on(TestTool, "identifier", "kind", "seq", "place"),
+      ),
     ),
     named(
       "Fact of a change",
@@ -1829,18 +1952,56 @@ export const TimebackStored = g.schema.extend(
         g.Logic.or([g.Logic.gt(m.depth, 0n), g.Logic.eq(m.path, "")]),
       ),
     ),
+    named("Fact of a change", g.key(g.on(MetadataString, "identifier", "kind", "seq", "place"))),
     named(
       "Fact of a change",
-      g.counted(
-        g.on(MetadataString, "identifier", "kind", "seq"),
-        g.fin(DocumentMetadata, "strings"),
+      g.contained(
+        g.on(MetadataString, "identifier", "kind", "seq", g.pred("place")),
+        g.on(MetadataString, "identifier", "kind", "seq", "place"),
+      ),
+    ),
+    named(
+      "Fact of a change",
+      g.check("String_place_within", MetadataString, (m) => g.Logic.lt(m.place, m.strings)),
+    ),
+    named(
+      "Fact of a change",
+      g.contained(
+        g.on(MetadataString, "identifier", "kind", "seq", "strings"),
+        g.on(DocumentMetadata, "identifier", "kind", "seq", "strings"),
+      ),
+    ),
+    named(
+      "Fact of a change",
+      g.contained(
+        g.on(DocumentMetadata, "identifier", "kind", "seq", g.pred("strings")),
+        g.on(MetadataString, "identifier", "kind", "seq", "place"),
+      ),
+    ),
+    named("Choice rename", g.key(g.on(ChoiceRename, "identifier", "kind", "number", "place"))),
+    named(
+      "Choice rename",
+      g.contained(
+        g.on(ChoiceRename, "identifier", "kind", "number", g.pred("place")),
+        g.on(ChoiceRename, "identifier", "kind", "number", "place"),
       ),
     ),
     named(
       "Choice rename",
-      g.counted(
-        g.on(ChoiceRename, "identifier", "kind", "number"),
-        g.fin(VersionDocument, "renames"),
+      g.check("Rename_place_within", ChoiceRename, (m) => g.Logic.lt(m.place, m.renames)),
+    ),
+    named(
+      "Choice rename",
+      g.contained(
+        g.on(ChoiceRename, "identifier", "kind", "number", "renames"),
+        g.on(VersionDocument, "identifier", "kind", "number", "renames"),
+      ),
+    ),
+    named(
+      "Choice rename",
+      g.contained(
+        g.on(VersionDocument, "identifier", "kind", "number", g.pred("renames")),
+        g.on(ChoiceRename, "identifier", "kind", "number", "place"),
       ),
     ),
     named(
@@ -1886,11 +2047,32 @@ export const TimebackStored = g.schema.extend(
         g.on(ResponseShape, "kind", "identifier", "number", "response", "shape"),
       ),
     ),
+    named("Response rename", g.key(g.on(ResponseRename, "identifier", "kind", "number", "place"))),
     named(
       "Response rename",
-      g.counted(
-        g.on(ResponseRename, "identifier", "kind", "number"),
-        g.fin(VersionDocument, "renamedResponses"),
+      g.contained(
+        g.on(ResponseRename, "identifier", "kind", "number", g.pred("place")),
+        g.on(ResponseRename, "identifier", "kind", "number", "place"),
+      ),
+    ),
+    named(
+      "Response rename",
+      g.check("Response_rename_place_within", ResponseRename, (m) =>
+        g.Logic.lt(m.place, m.renamedResponses),
+      ),
+    ),
+    named(
+      "Response rename",
+      g.contained(
+        g.on(ResponseRename, "identifier", "kind", "number", "renamedResponses"),
+        g.on(VersionDocument, "identifier", "kind", "number", "renamedResponses"),
+      ),
+    ),
+    named(
+      "Response rename",
+      g.contained(
+        g.on(VersionDocument, "identifier", "kind", "number", g.pred("renamedResponses")),
+        g.on(ResponseRename, "identifier", "kind", "number", "place"),
       ),
     ),
     named(
@@ -1958,9 +2140,31 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Repair of a version",
-      g.counted(
-        g.on(VersionRepair, "identifier", "kind", "number"),
-        g.fin(VersionDocument, "repairs"),
+      g.key(g.on(VersionRepair, "identifier", "kind", "number", "place")),
+    ),
+    named(
+      "Repair of a version",
+      g.contained(
+        g.on(VersionRepair, "identifier", "kind", "number", g.pred("place")),
+        g.on(VersionRepair, "identifier", "kind", "number", "place"),
+      ),
+    ),
+    named(
+      "Repair of a version",
+      g.check("Repair_place_within", VersionRepair, (m) => g.Logic.lt(m.place, m.repairs)),
+    ),
+    named(
+      "Repair of a version",
+      g.contained(
+        g.on(VersionRepair, "identifier", "kind", "number", "repairs"),
+        g.on(VersionDocument, "identifier", "kind", "number", "repairs"),
+      ),
+    ),
+    named(
+      "Repair of a version",
+      g.contained(
+        g.on(VersionDocument, "identifier", "kind", "number", g.pred("repairs")),
+        g.on(VersionRepair, "identifier", "kind", "number", "place"),
       ),
     ),
     named(
@@ -1979,6 +2183,15 @@ export const TimebackStored = g.schema.extend(
       g.contained(g.on(ReferenceTarget, "package"), g.on(Package, "package")),
     ),
     timebackSource,
+    timebackTitle,
+    named(
+      "Title kept",
+      g.contained(g.on(VersionDocument, "titleDigest"), g.on(TitleBytes, "titleDigest")),
+    ),
+    named(
+      "Title kept",
+      g.contained(g.on(VersionDocument, "rootTitleDigest"), g.on(TitleBytes, "titleDigest")),
+    ),
     timebackContent,
     timebackBody,
     timebackMedia,

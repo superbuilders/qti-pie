@@ -17,7 +17,6 @@ import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import { versionDigestsMax } from "#timeback/logins.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import { loadInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
 import { versionDigestKeys } from "#timeback/version-digests.ts";
 
@@ -49,15 +48,18 @@ describe("versionDigestsOf", () => {
           login: loaderLogin,
           pool: { instances: 1, kind: "kept" },
         });
-        const template = yield* publishedOf(`${run}-template`, packageNameOf(0), itemShape);
+        const template = yield* publishedOf(`${run}-template`, itemShape);
         const items = Array.from({ length: moreKeys }, (_, k) =>
-          rekeyed(template, `${run}-${String(k)}`, packageNameOf(k + 1)),
+          rekeyed(template, `${run}-${String(k)}`),
         );
 
         yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } });
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+            });
             const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
             assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
 

@@ -71,17 +71,28 @@ const renamesOf = (item: Published) => {
     old,
   });
 
+  const choiceRenames = [
+    rename("M_1", "A", "MATCH", "first", "pair"),
+    rename("M_2", "A", "MATCH", "second", "pair"),
+    rename("C_1", "1 a", "CHOICE", "only", "identifier"),
+  ];
+  const responseRenames = [
+    renamedResponse("CHOICE", "Count dots - up to 10_1", 0n),
+    renamedResponse("MATCH", "M", 0n),
+    renamedResponse("MATCH_B", "M", 1n),
+  ];
+
   return {
-    ChoiceRename: [
-      rename("M_1", "A", "MATCH", "first", "pair"),
-      rename("M_2", "A", "MATCH", "second", "pair"),
-      rename("C_1", "1 a", "CHOICE", "only", "identifier"),
-    ],
-    ResponseRename: [
-      renamedResponse("CHOICE", "Count dots - up to 10_1", 0n),
-      renamedResponse("MATCH", "M", 0n),
-      renamedResponse("MATCH_B", "M", 1n),
-    ],
+    ChoiceRename: choiceRenames.map((row, place) => ({
+      ...row,
+      place: BigInt(place),
+      renames: BigInt(choiceRenames.length),
+    })),
+    ResponseRename: responseRenames.map((row, place) => ({
+      ...row,
+      place: BigInt(place),
+      renamedResponses: BigInt(responseRenames.length),
+    })),
     ResponseShape: [shaped("MATCH", "pair"), shaped("CHOICE", "identifier")],
   };
 };
@@ -129,16 +140,26 @@ const loadOf = (items: readonly Published[], alter: (renames: Renames) => Rename
         ResponseShape: renames.ResponseShape,
         ResponseValueShift: [],
         VersionDocument: input.facts.insert.VersionDocument.map((row) =>
-          row.identifier === renamed?.identifier ? { ...row, sourceIdentifier: sourceRoot } : row,
+          row.identifier === renamed?.identifier
+            ? {
+                ...row,
+                renamedResponses: BigInt(renames.ResponseRename.length),
+                renames: BigInt(renames.ChoiceRename.length),
+                repairs: BigInt(repairIds.length),
+                sourceIdentifier: sourceRoot,
+              }
+            : row,
         ),
         VersionRepair:
           renamed === undefined
             ? []
-            : repairIds.map((repair) => ({
+            : repairIds.map((repair, place) => ({
                 identifier: renamed.identifier,
                 kind: "item" as const,
                 number: 0n,
+                place: BigInt(place),
                 repair,
+                repairs: BigInt(repairIds.length),
               })),
       },
     },
@@ -178,7 +199,10 @@ describe("a grading read", () => {
         const refusals = yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n } });
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+            });
             const attempts: readonly ((r: Renames) => Renames)[] = [
               (r) => ({
                 ...r,
@@ -314,6 +338,7 @@ describe("a grading read", () => {
                   SourceSlot: [],
                   TestTool: [],
                   TestTools: [],
+                  TitleBytes: [],
                   VersionDocument: [],
                   VersionInteraction: [],
                   VersionListing: [],

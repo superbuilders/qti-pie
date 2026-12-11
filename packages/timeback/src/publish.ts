@@ -751,6 +751,31 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     return yield* refused("shift");
   }
 
+  const byKey = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+  const renames = munged.renames
+    .toSorted((left, right) => byKey(left.fresh, right.fresh))
+    .map((rename, place, all) => ({
+      ...rename,
+      place: BigInt(place),
+      renames: BigInt(all.length),
+    }));
+  const repairs = [...new Set(munged.repairs)]
+    .toSorted(byKey)
+    .map((repair, place, all) => ({ place: BigInt(place), repair, repairs: BigInt(all.length) }));
+  const responseRenames = munged.responseRenames
+    .map((rename, k) => ({
+      ...rename,
+      copy: BigInt(
+        munged.responseRenames.slice(0, k).filter((other) => other.old === rename.old).length,
+      ),
+    }))
+    .toSorted((left, right) => byKey(left.fresh, right.fresh))
+    .map((rename, place, all) => ({
+      ...rename,
+      place: BigInt(place),
+      renamedResponses: BigInt(all.length),
+    }));
+
   return {
     puts: munged.media.flatMap((file) =>
       Option.match(file.put, {
@@ -838,6 +863,14 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         scopeKind: "section" as const,
       })),
       TestStructure: input.kind === "test" ? [{ ...at, root: "test" as const }] : [],
+      TitleBytes: [
+        ...new Map(
+          [input.title, munged.rootTitle].map((bytes) => [
+            Buffer.from(bytes).toString("base64"),
+            { bytes },
+          ]),
+        ).values(),
+      ],
     },
     version: {
       document: {
@@ -848,10 +881,13 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         name: input.name,
         package: bundle,
         path,
-        rootTitle: munged.rootTitle,
+        renamedResponses: BigInt(responseRenames.length),
+        renames: BigInt(renames.length),
+        repairs: BigInt(repairs.length),
+        rootTitleDigest: g.Sha256.ofBytes(munged.rootTitle),
         source: sourceDigest,
         sourceIdentifier: munged.sourceRoot,
-        title: input.title,
+        titleDigest: g.Sha256.ofBytes(input.title),
       },
       gapRenames: munged.gapRenames.flatMap((rename) =>
         rename.gaps.map((copy, place) => ({
@@ -862,14 +898,9 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         })),
       ),
       interactions: input.kind === "item" ? [{ type: munged.interactionType }] : [],
-      renames: munged.renames,
-      repairs: [...new Set(munged.repairs)].map((repair) => ({ repair })),
-      responseRenames: munged.responseRenames.map((rename, k) => ({
-        ...rename,
-        copy: BigInt(
-          munged.responseRenames.slice(0, k).filter((other) => other.old === rename.old).length,
-        ),
-      })),
+      renames,
+      repairs,
+      responseRenames,
       responseShifts: shifts,
       shapes: [
         ...new Map(

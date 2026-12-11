@@ -1136,15 +1136,18 @@ const measureSlas = Effect.gen(function* measureSlas() {
             identifier,
             kind: "item" as const,
             seq: read + 1n,
+            strings: BigInt(strings.length),
             value,
           })),
           MetadataString: keys.flatMap((identifier) =>
-            strings.map(([path, text]) => ({
+            strings.map(([path, text], place) => ({
               depth: 1n,
               identifier,
               kind: "item" as const,
               path,
+              place: BigInt(place),
               seq: read + 1n,
+              strings: BigInt(strings.length),
               value: text,
             })),
           ),
@@ -1256,7 +1259,13 @@ const measureSlas = Effect.gen(function* measureSlas() {
                           facts: {
                             insert: {
                               DocumentMetadata: [
-                                { identifier: sameKey, kind: "item", seq: BigInt(seq) + 1n, value },
+                                {
+                                  identifier: sameKey,
+                                  kind: "item",
+                                  seq: BigInt(seq) + 1n,
+                                  strings: 0n,
+                                  value,
+                                },
                               ],
                               MetadataString: [],
                             },

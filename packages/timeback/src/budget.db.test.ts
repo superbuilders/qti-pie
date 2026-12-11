@@ -104,18 +104,24 @@ const metadataPerKey = 31;
 
 /**
  * The descents a key makes of each relation at qti-pie's pin while grizzle 6f78ed2d14's regression
- * stands (43 together at grizzle 47f03b72), held exactly so it cannot grow before F-DELTA lands.
+ * stands, held exactly so it cannot grow before F-DELTA lands: 53 together at grizzle 47f03b72 with
+ * L1a's `LiveEntry` (12 a key of its upkeep, its stored relation, `VersionListing`, and the change
+ * and key it re-derives, which the LiveEntry move after the weekend takes out of a metadata write)
+ * and D1's metadata strings as place rows (3 a key, 2 fewer than the counted family's 5; lane
+ * TIMEBACK-PERF).
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   __stored_2t5q6mixyv: 3,
+  __stored_wuoyundqrn: 2,
   __timeback_key_head_2rcllqvhhn: 2,
-  document_change: 26,
-  document_key: 1,
+  document_change: 30,
+  document_key: 4,
   document_metadata: 3,
   document_version: 1,
-  metadata_string: 5,
+  metadata_string: 3,
   revision_floor: 1,
   version_document: 1,
+  version_listing: 3,
 };
 
 /**
@@ -203,7 +209,10 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
   yield* Effect.provide(
     Effect.gen(function* fill() {
       const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-      yield* db.workload.floorWrite.once({ facts: {}, params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n } });
+      yield* db.workload.floorWrite.once({
+        facts: {},
+        params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+      });
       const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
       assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
     }),
@@ -250,6 +259,7 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
               identifier: item.identifier,
               kind: "item" as const,
               seq: 1n,
+              strings: 1n,
               value: '{"level":"x"}',
             })),
             MetadataString: batch.map((item) => ({
@@ -257,7 +267,9 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
               identifier: item.identifier,
               kind: "item" as const,
               path: "level",
+              place: 0n,
               seq: 1n,
+              strings: 1n,
               value: "x",
             })),
           },
@@ -352,13 +364,24 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
   return measured;
 });
 
+/**
+ * The keys `replyAt` reads of a relation that holds more than one of its row's facts: `TitleBytes`,
+ * the column title's digest and the source root's (`titleDigest`, `rootTitleDigest`), one key probe
+ * each. Every other relation it reads is one key.
+ */
+const replyAtKeys: ReadonlyMap<string, number> = new Map([["title_bytes", 2]]);
+
 describe("Timeback's calls per ref and per key", () => {
   it.live("hold their index descents at this pin's counts a ref and a key", () =>
     Effect.gen(function* budgets() {
       const { metadataSlopes, publishSlopes, replyOfTest, testItemsSlopes } =
         yield* measuredBudgets;
       for (const [relation, descents] of descentsOf(replyOfTest)) {
-        assert.isAtMost(descents, 1, `replyAt of a test, ${relation}: one descent`);
+        assert.isAtMost(
+          descents,
+          replyAtKeys.get(relation) ?? 1,
+          `replyAt of a test, ${relation}: one descent a key it reads`,
+        );
       }
       for (const [relation, slope] of testItemsSlopes) {
         assert.isAtMost(slope, testItemsPerRef, `testItemsOf, ${relation}: a ref`);

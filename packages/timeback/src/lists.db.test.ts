@@ -212,7 +212,7 @@ describe("a list of live items", () => {
             VersionListing: item.timeback.VersionListing.map((listing) => ({
               ...listing,
               titleFolded: folded(row.title),
-              titleOrder: titleOrderOf(row.title),
+              titleOrder: titleOrderOf(new TextEncoder().encode(row.title)),
             })),
           },
         };
@@ -292,6 +292,7 @@ describe("a list of live items", () => {
                 SourceSlot: [],
                 TestTool: [],
                 TestTools: [],
+                TitleBytes: [],
                 VersionDocument: [],
                 VersionInteraction: [],
                 VersionListing: [],

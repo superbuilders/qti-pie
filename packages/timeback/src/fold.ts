@@ -28,17 +28,18 @@ export const folded = (text: string): string =>
 const escapeFrom = 0x7e;
 
 /**
- * A title's order key: its UTF-8 bytes as ASCII text, each byte below `~` itself and each other
- * byte `~` and its two halves as characters of 0x40 to 0x4F. Each byte's code sorts as the byte
- * does and no code is a prefix of another's, so two keys compare as their titles' bytes do,
- * TimeBack's `title COLLATE "C"` order, a prefix first; and the key is ASCII, a text in NFC, which
- * every stored text must be and a title need not be. A title of ASCII alone is its own key.
+ * A title's order key: its UTF-8 bytes, as its writer sent them, as ASCII text, each byte below
+ * `~` itself and each other byte `~` and its two halves as characters of 0x40 to 0x4F. Each byte's
+ * code sorts as the byte does and no code is a prefix of another's, so two keys compare as their
+ * titles' bytes do, TimeBack's `title COLLATE "C"` order, a prefix first, whatever the bytes hold;
+ * and the key is ASCII, a text in NFC, which every stored text must be and a title need not be. A
+ * title of ASCII alone is its own key.
  *
- * @param title - The title, as TimeBack holds it.
+ * @param title - The title's bytes.
  * @returns Its order key.
  */
-export const titleOrderOf = (title: string): string =>
-  Array.from(new TextEncoder().encode(title), (byte) =>
+export const titleOrderOf = (title: Uint8Array): string =>
+  Array.from(title, (byte) =>
     byte < escapeFrom
       ? String.fromCharCode(byte)
       : `~${String.fromCharCode(0x40 + (byte >> 4), 0x40 + (byte & 0x0f))}`,

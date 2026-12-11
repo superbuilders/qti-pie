@@ -1,0 +1,265 @@
+/**
+ * TimeBack's `PUT` of an item over the store (D1, lane TIMEBACK-PERF): `putItemPublished` and
+ * `putIfMatchItemPublished` of `#timeback/logins.ts`, each one statement under its key's unit lock
+ * that decides and writes, against TimeBack's own answers (beyond-qti-2 9d08345,
+ * `routes/assessment-items/write.ts`, `http/auth.ts`, `http/revision.ts`): a missing or withdrawn
+ * key is 404, a caller restricted to its own documents writing another's (or any, with no subject)
+ * is 403, a document at no revision If-Match names is 412, each refused whole under its own law,
+ * and otherwise the write answers the key's reply, a new version where its source is new, nothing
+ * at all where it stores nothing new, and the caller's claim of a document no one owns. Two PUTs of
+ * one key at once both commit, one after the other; two of the same new content share one bundle.
+ *
+ * @module
+ */
+import { randomBytes } from "node:crypto";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
+import { assert, describe, it } from "@effect/vitest";
+import { bounded } from "@qti-pie/pantry/test/deadline.ts";
+import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
+import { Effect } from "effect";
+import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
+import { loadInputOf, publishedOf, putInputOf } from "#timeback/sla/documents.ts";
+import { documentTimeKey } from "#timeback/schema.ts";
+import * as g from "@bjornpagen/grizzle";
+
+/**
+ * An item of `bytes` canonical bytes, no media and no stimulus ref: two sizes are two contents.
+ *
+ * @param bytes - Its size.
+ * @returns Its shape.
+ */
+const itemOf = (bytes: number) => ({ bytes, kind: "item", media: 0, stimulusRefs: 0 }) as const;
+
+/**
+ * The caller of every PUT but the ownership cases: QTI's admin, which claims nothing.
+ */
+const admin = { admin: true, ownOnly: false } as const;
+
+/**
+ * A loaded change's time, as the store's domain holds it.
+ */
+const documentTime = g.mintOf(documentTimeKey);
+
+describe("a TimeBack PUT", () => {
+  it.live(
+    "answers 404, 403 and 412 as TimeBack does, each refused whole, and otherwise writes its key's next change or nothing",
+    () =>
+      Effect.gen(function* put() {
+        const { connection } = yield* fileConnections("put");
+        const run = `p${randomBytes(4).toString("hex")}`;
+        const loader = gRuntime.DbLayer.make({
+          ...connection,
+          login: loaderLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        const writer = gRuntime.DbLayer.make({
+          ...connection,
+          login: writerLogin,
+          pool: { instances: 2, kind: "kept" },
+        });
+        const key = `${run}-a`;
+        const withdrawn = `${run}-w`;
+        const loaded = yield* publishedOf(key, itemOf(0));
+        const gone = yield* publishedOf(withdrawn, itemOf(0));
+
+        yield* Effect.provide(
+          Effect.gen(function* fill() {
+            const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+            });
+            const input = loadInputOf([loaded, gone]);
+            assert.strictEqual(
+              (yield* db.workload.loadItemPublished.once(input))._tag,
+              "accepted",
+              "the keys are loaded",
+            );
+            const [, goneChange] = input.facts.insert.DocumentChange;
+            if (goneChange === undefined) {
+              return yield* Effect.die(new Error("two loaded changes"));
+            }
+            const withdrawal = yield* db.workload.loadWrite.once({
+              facts: {
+                insert: {
+                  BodyContent: [],
+                  BodySlot: [],
+                  ChoiceRename: [],
+                  ContentJson: [],
+                  ContentRawXml: [],
+                  DocumentChange: [
+                    {
+                      ...goneChange,
+                      revision: 2n,
+                      seq: 1n,
+                      standing: "withdrawn" as const,
+                      updatedAt: documentTime(goneChange.updatedAt + 1n),
+                    },
+                  ],
+                  DocumentKey: [],
+                  DocumentMetadata: [],
+                  DocumentOwner: [],
+                  DocumentVersion: [],
+                  GapRename: [],
+                  JsonSlot: [],
+                  JsonSlotMedia: [],
+                  MediaFile: [],
+                  MetadataString: [],
+                  ResponseRename: [],
+                  ResponseShape: [],
+                  ResponseValueShift: [],
+                  SourceBytes: [],
+                  SourceSlot: [],
+                  TestTool: [],
+                  TestTools: [],
+                  TitleBytes: [],
+                  VersionDocument: [],
+                  VersionInteraction: [],
+                  VersionListing: [],
+                  VersionRepair: [],
+                },
+              },
+              params: {},
+            });
+            assert.strictEqual(withdrawal._tag, "accepted", "one key is withdrawn");
+          }),
+          loader,
+          { local: true },
+        );
+
+        yield* Effect.provide(
+          Effect.gen(function* puts() {
+            const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+            const replyOf = (
+              outcome: Effect.Success<ReturnType<typeof db.workload.putItemPublished.once>>,
+            ) => outcome.reads.reply;
+
+            const second = yield* publishedOf(key, itemOf(2048));
+            const [changed] = replyOf(
+              yield* db.workload.putItemPublished.once(putInputOf(second, admin)),
+            );
+            assert.strictEqual(changed?.number, 1n, "a new source is the key's next version");
+            assert.isAbove(Number(changed?.revision ?? 0n), 1, "its revision rises");
+
+            const [same] = replyOf(
+              yield* db.workload.putItemPublished.once(putInputOf(second, admin)),
+            );
+            assert.deepStrictEqual(
+              [same?.number, same?.revision],
+              [changed?.number, changed?.revision],
+              "a PUT that stores nothing new leaves the version and the revision as they were",
+            );
+
+            const missing = yield* Effect.flip(
+              db.workload.putItemPublished.once(
+                putInputOf(yield* publishedOf(`${run}-none`, itemOf(16)), admin),
+              ),
+            );
+            assert.include(
+              JSON.stringify(missing),
+              "No_put_of_a_missing_key",
+              "a missing key is 404",
+            );
+            const absent = yield* Effect.flip(
+              db.workload.putItemPublished.once(
+                putInputOf(yield* publishedOf(withdrawn, itemOf(16)), admin),
+              ),
+            );
+            assert.include(
+              JSON.stringify(absent),
+              "No_put_of_a_missing_key",
+              "a withdrawn key is 404",
+            );
+
+            const claimed = yield* publishedOf(key, itemOf(4096));
+            const [byAlice] = replyOf(
+              yield* db.workload.putItemPublished.once(
+                putInputOf(claimed, { admin: false, ownOnly: false, subject: "alice" }),
+              ),
+            );
+            assert.strictEqual(byAlice?.number, 2n, "the claiming PUT writes its version");
+            const third = yield* publishedOf(key, itemOf(8192));
+            const byBob = yield* Effect.flip(
+              db.workload.putItemPublished.once(
+                putInputOf(third, { admin: false, ownOnly: true, subject: "bob" }),
+              ),
+            );
+            assert.include(
+              JSON.stringify(byBob),
+              "No_put_the_caller_may_not_make",
+              "a caller restricted to its own may not write another's: 403",
+            );
+            const bySubjectless = yield* Effect.flip(
+              db.workload.putItemPublished.once(putInputOf(third, { admin: false, ownOnly: true })),
+            );
+            assert.include(
+              JSON.stringify(bySubjectless),
+              "No_put_the_caller_may_not_make",
+              "a restricted caller with no subject: 403",
+            );
+
+            const stale = yield* Effect.flip(
+              db.workload.putIfMatchItemPublished.once({
+                ...putInputOf(third, admin),
+                params: { ...putInputOf(third, admin).params, expected: [{ revision: 1n }] },
+              }),
+            );
+            assert.include(
+              JSON.stringify(stale),
+              "No_put_at_another_revision",
+              "a stale If-Match is 412",
+            );
+            const [matched] = replyOf(
+              yield* db.workload.putIfMatchItemPublished.once({
+                ...putInputOf(third, admin),
+                params: {
+                  ...putInputOf(third, admin).params,
+                  expected: [{ revision: byAlice?.revision ?? 0n }],
+                },
+              }),
+            );
+            assert.strictEqual(matched?.number, 3n, "an If-Match at the current revision writes");
+
+            const [left, right] = yield* Effect.all(
+              [
+                db.workload.putItemPublished.once(
+                  putInputOf(yield* publishedOf(key, itemOf(16384)), admin),
+                ),
+                db.workload.putItemPublished.once(
+                  putInputOf(yield* publishedOf(key, itemOf(24576)), admin),
+                ),
+              ],
+              { concurrency: 2 },
+            );
+            assertThat(
+              [...replyOf(left), ...replyOf(right)].map((reply) => reply.number),
+              multisetOf([4n, 5n]),
+              "two PUTs at once both commit, one after the other",
+            );
+
+            const [twinA, twinB] = yield* Effect.all(
+              [
+                db.workload.putItemPublished.once(
+                  putInputOf(yield* publishedOf(key, itemOf(49152)), admin),
+                ),
+                db.workload.putItemPublished.once(
+                  putInputOf(yield* publishedOf(key, itemOf(49152)), admin),
+                ),
+              ],
+              { concurrency: 2 },
+            );
+            assert.deepStrictEqual(
+              [replyOf(twinA)[0]?.number, replyOf(twinB)[0]?.number],
+              [6n, 6n],
+              "two PUTs of one new content at once both answer the one version they share",
+            );
+          }),
+          writer,
+          { local: true },
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});

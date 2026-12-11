@@ -124,9 +124,10 @@ describe("a test's structure", () => {
           ...builtTest,
           timeback: {
             ...builtTest.timeback,
+            TitleBytes: [...builtTest.timeback.TitleBytes, { bytes: columnTitle }],
             VersionDocument: builtTest.timeback.VersionDocument.map((row) => ({
               ...row,
-              title: columnTitle,
+              titleDigest: gRuntime.Sha256.ofBytes(columnTitle),
             })),
           },
         };
@@ -175,7 +176,10 @@ describe("a test's structure", () => {
         yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n } });
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+            });
             const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
             assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
           }),

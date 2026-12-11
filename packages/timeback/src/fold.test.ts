@@ -90,8 +90,8 @@ describe("titleOrderOf", () => {
           Effect.sync(() => {
             const bytesA = Buffer.from(a);
             const bytesB = Buffer.from(b);
-            const keyA = titleOrderOf(a);
-            const keyB = titleOrderOf(b);
+            const keyA = titleOrderOf(bytesA);
+            const keyB = titleOrderOf(bytesB);
             const escapes = (bytes: Buffer) => bytes.some((byte) => byte >= 0x7e);
             if (a === b) {
               c.note("equal");

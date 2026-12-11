@@ -158,7 +158,10 @@ describe("a publish", () => {
         yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n } });
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+            });
             const loaded = yield* db.workload.loadItemPublished.once({
               facts: {
                 insert: {
@@ -210,7 +213,7 @@ describe("a publish", () => {
                       kind: "item",
                       number: 0n,
                       titleFolded: folded("Café"),
-                      titleOrder: titleOrderOf("Café"),
+                      titleOrder: titleOrderOf(new TextEncoder().encode("Café")),
                     },
                   ],
                 },
@@ -324,7 +327,10 @@ describe("a publish", () => {
         yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n } });
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+            });
             const loaded = yield* db.workload.loadItemPublished.once({
               facts: {
                 insert: {
@@ -376,7 +382,7 @@ describe("a publish", () => {
                       kind: "item",
                       number: 0n,
                       titleFolded: folded("Café"),
-                      titleOrder: titleOrderOf("Café"),
+                      titleOrder: titleOrderOf(new TextEncoder().encode("Café")),
                     },
                   ],
                 },

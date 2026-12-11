@@ -232,12 +232,17 @@ export interface MetadataChange {
 }
 
 /**
- * The facts a change's metadata value is stored as: its `DocumentMetadata` row and its
- * `MetadataString` rows, each at the change's key and seq, as a ChangeSet inserts them.
+ * The facts a change's metadata value is stored as: its `DocumentMetadata` row with its count of
+ * strings, and its `MetadataString` rows, each placed below that count, each at the change's key
+ * and seq, as a ChangeSet inserts them.
  */
 export interface MetadataFacts {
-  readonly DocumentMetadata: readonly (MetadataChange & { readonly value: string })[];
-  readonly MetadataString: readonly (MetadataChange & MetadataStringRow)[];
+  readonly DocumentMetadata: readonly (MetadataChange & {
+    readonly strings: bigint;
+    readonly value: string;
+  })[];
+  readonly MetadataString: readonly (MetadataChange &
+    MetadataStringRow & { readonly place: bigint; readonly strings: bigint })[];
 }
 
 /**
@@ -262,8 +267,15 @@ export const metadataFactsOf = (
     return Result.fail(MetadataRefused.make({ at: "", reason: "value" }));
   }
 
+  const count = BigInt(strings.success.length);
+
   return Result.succeed({
-    DocumentMetadata: [{ ...change, value: text }],
-    MetadataString: strings.success.map((row) => ({ ...change, ...row })),
+    DocumentMetadata: [{ ...change, strings: count, value: text }],
+    MetadataString: strings.success.map((row, place) => ({
+      ...change,
+      ...row,
+      place: BigInt(place),
+      strings: count,
+    })),
   });
 };

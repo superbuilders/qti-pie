@@ -34,7 +34,6 @@ import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import type { TimebackFeedbackRow, WithdrawalRead } from "#timeback/feedback.ts";
 import { feedbackFactsOf, withdrawalOf } from "#timeback/feedback.ts";
 import { metadataFactsOf, metadataTextOf } from "#timeback/metadata.ts";
-import { packageNameOf } from "#timeback/package-name.ts";
 import {
   createParamsOf,
   itemQtiOf,
@@ -264,7 +263,7 @@ describe("the feedback store", () => {
               standing: "live" | "withdrawn",
             ) =>
               Effect.gen(function* item() {
-                const published = yield* publishedOf(identifier, packageNameOf(packages), {
+                const published = yield* publishedOf(identifier, {
                   bytes: 0,
                   kind: "item",
                   media: 0,
@@ -284,6 +283,7 @@ describe("the feedback store", () => {
                                 identifier,
                                 kind: "item" as const,
                                 seq: 0n,
+                                strings: BigInt(stringsOf(identifier, 0n, metadata).length),
                                 value: canonical(metadata),
                               },
                             ],
@@ -318,6 +318,7 @@ describe("the feedback store", () => {
                         SourceSlot: [],
                         TestTool: [],
                         TestTools: [],
+                        TitleBytes: [],
                         VersionDocument: [],
                         VersionInteraction: [],
                         VersionListing: [],
@@ -396,6 +397,7 @@ describe("the feedback store", () => {
                               identifier: questionId,
                               kind: "item" as const,
                               seq,
+                              strings: BigInt(stringsOf(questionId, seq, patched).length),
                               value: canonical(patched),
                             },
                           ],
@@ -516,6 +518,9 @@ describe("the feedback store", () => {
                                     identifier: decided.questionId,
                                     kind: "item" as const,
                                     seq: decided.seq,
+                                    strings: BigInt(
+                                      stringsOf(decided.questionId, decided.seq, patched).length,
+                                    ),
                                     value: canonical(patched),
                                   },
                                 ],
@@ -798,6 +803,10 @@ describe("the feedback store", () => {
                         identifier: question("item"),
                         kind: "item" as const,
                         seq: 1n,
+                        strings: BigInt(
+                          stringsOf(question("item"), 1n, { humanApproved: true, subject: "b" })
+                            .length,
+                        ),
                         value: canonical({ humanApproved: true, subject: "b" }),
                       },
                     ],
