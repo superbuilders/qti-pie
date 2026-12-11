@@ -22,7 +22,7 @@ import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { acceptedItem, openAdmitted, redact } from "@qti-pie/plate";
 import type { Redacted } from "@qti-pie/plate";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import {
@@ -101,7 +101,10 @@ const packageOf = (pkg: string, xml: string, testXml: Option.Option<string>) =>
       yield* fs.writeFileString(`${dir}/${TEST}`, testXml.value);
     }
 
-    return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(pkg));
+    return yield* readPackageInMemory(
+      PackageLocation.Directory({ path: dir }),
+      StoredName.make(pkg),
+    );
   });
 
 /**

@@ -28,7 +28,7 @@ import { finite } from "@bjornpagen/testing/gen";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { sameScalar, sameSingle, single, textOf } from "@qti-pie/processing/value.ts";
@@ -238,7 +238,7 @@ const published = Effect.scoped(
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
     yield* fs.writeFileString(`${dir}/${TEST}`, testXml);
     const outcome = yield* publishedOf(
-      yield* readPackage(PackageLocation.Directory({ path: dir }), name),
+      yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), name),
       [],
     );
     assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);

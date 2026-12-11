@@ -11,6 +11,7 @@
 import { Effect } from "effect";
 import { readPackage } from "#pantry/import/admit.ts";
 import { admitPackage } from "#pantry/import/program.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
 
@@ -38,7 +39,8 @@ export interface Preview {
  * without opening the database.
  *
  * @param location - The package's directory or `.zip` file.
- * @param name - The name the package would be stored under.
+ * @param name - The name the package would be stored under. Its media go to a store of the
+ *   preview's own, in memory, so a dry run writes no file.
  * @returns The counts. Fails with `ImportRefused` naming the rule the reader, the container, the
  *   codec or the host's judge refused the package under, and with the platform's error when the
  *   package cannot be read.
@@ -47,7 +49,9 @@ export const previewPackage = Effect.fn("import.previewPackage")(function* previ
   location: PackageLocation,
   name: StoredName,
 ) {
-  const program = yield* admitPackage(yield* readPackage(location, name));
+  const program = yield* admitPackage(
+    yield* readPackage(location, name).pipe(Effect.provide(memoryMediaStore)),
+  );
   const counts = Object.values(program.insert).map((rows: readonly unknown[]) => rows.length);
   const preview: Preview = {
     databaseChecked: false,

@@ -17,6 +17,7 @@
  *
  * @module
  */
+import { availableParallelism } from "node:os";
 import { regex } from "arkregex";
 import { Array as Arr, Effect, Option } from "effect";
 import type { FileSystem, PlatformError } from "effect";
@@ -30,7 +31,13 @@ import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.t
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";
-import { attributeValueOf, judgeDocument, judgment, ownTextOf, walk } from "#pantry/grammar/judge.ts";
+import {
+  attributeValueOf,
+  judgeDocument,
+  judgment,
+  ownTextOf,
+  walk,
+} from "#pantry/grammar/judge.ts";
 import type { LawName } from "#pantry/grammar/judge.ts";
 import type { Breach } from "#pantry/grammar/judge.ts";
 import { breachLine, noBound, textExplained } from "#pantry/grammar/explained.ts";
@@ -59,9 +66,11 @@ import { handleNameOf } from "#pantry/model/xdm.ts";
 import type { ExpandedName, XdmChild, XdmDocument, XdmElement } from "#pantry/model/xdm.ts";
 import { rubricBlockMisfit, rubricForms } from "@qti-pie/processing";
 import type { RubricNode } from "@qti-pie/processing";
-import { sha256Of } from "#pantry/import/extract.ts";
 import { PackageReadError, readEntries } from "#pantry/package/read.ts";
-import type { PackageFile, PackageLocation } from "#pantry/package/read.ts";
+import type { HeldFile, PackageFile, PackageLocation } from "#pantry/package/read.ts";
+import { MediaStore } from "#pantry/package/media.ts";
+import type { MediaUnstored } from "#pantry/package/media.ts";
+import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 import { judgeOriginOf, readerOriginOf } from "#pantry/package/refusal-origin.ts";
 import { kindedMediaTypes } from "#pantry/qti/kinded-media-policy.ts";
 import { extensionMediaTypes } from "#pantry/qti/media-policy.ts";
@@ -134,10 +143,10 @@ export type MediaType =
   | "withheld";
 
 /**
- * An entry that is no stored document: its path, bytes, SHA-256 and the type it is served as.
+ * An entry that is no stored document: its path, the SHA-256 its bytes are held under in the media
+ * store, and the type it is served as.
  */
 export interface MediaEntry {
-  readonly bytes: Uint8Array;
   readonly digest: g.Sha256;
   readonly mediaType: MediaType;
   readonly path: PackagePath;
@@ -413,7 +422,7 @@ const detailsBreachText: Readonly<Record<DetailsBreach, string>> = {
  * @returns The canonical document; the reader's, the codec's or the canonical form's refusal.
  */
 export const canonicalOf = Effect.fnUntraced(function* canonicalOf(
-  file: Pick<PackageFile, "bytes" | "path">,
+  file: Pick<HeldFile, "bytes" | "path">,
 ): Effect.fn.Return<CanonicalDocument, ImportRefused> {
   const read = yield* readXml(htmlEntitiesRewritten(file.bytes)).pipe(
     Effect.mapError((refused) => codecRefusalOf(refused, file.path)),
@@ -666,7 +675,7 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
   entries: readonly PackageFile[],
   name: StoredName,
 ): Effect.fn.Return<QtiPackage, ImportRefused> {
-  const manifestEntry = entries.find(({ kind }) => kind === "manifest");
+  const manifestEntry = entries.find((entry): entry is HeldFile => entry.kind === "manifest");
   if (manifestEntry === undefined) {
     return yield* Effect.fail(
       containerRefusalOf(
@@ -719,26 +728,36 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
   }
 
   const listed = [...listing.values()];
-  const read = yield* Effect.forEach(listed, ({ entry }) => canonicalOf(entry));
+  const read = yield* Effect.forEach(listed, ({ entry }) =>
+    entry.kind === "media"
+      ? Effect.succeed(Option.none<CanonicalDocument>())
+      : Effect.map(canonicalOf(entry), Option.some),
+  );
   const documents: AdmittedDocument[] = [];
   for (const breach of judgeDocument(manifest.tree)) {
     problems.push(problemOf(manifest.path, breach));
   }
 
-  for (const [index, { by }] of listed.entries()) {
-    const document = read[index];
+  for (const [index, { by, entry }] of listed.entries()) {
     const first = by[0];
-    if (document === undefined || first === undefined) {
+    const held = read[index] ?? Option.none<CanonicalDocument>();
+    if (first === undefined) {
       continue;
     }
 
-    const rootKind = document.tree.root.kind;
+    const rootKind = Option.match(held, {
+      onNone: () =>
+        entry.kind === "media"
+          ? Option.getOrElse(Option.map(entry.root, kindOfRoot), () => "")
+          : "",
+      onSome: (document) => document.tree.root.kind,
+    });
     const bearing = by.filter(({ type }) => rootBearsType(rootKind, type));
     const typing = bearing[0] ?? first;
     if (bearing.length === 0) {
       problems.push(
         ruled(
-          document.path,
+          entry.path,
           "root-type-reverse",
           `its root is ${rootKind}, and its resource's type ${typing.type} names no such root. List it under the type of its root`,
         ),
@@ -749,7 +768,7 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
           ruled(
             manifestPath,
             "entry-kind",
-            `the resource ${other.identifier} names ${document.path}, whose root ${rootKind} its type ${other.type} does not read. Name the document from a resource of its root's type alone`,
+            `the resource ${other.identifier} names ${entry.path}, whose root ${rootKind} its type ${other.type} does not read. Name the document from a resource of its root's type alone`,
           ),
         );
       }
@@ -760,6 +779,15 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
       continue;
     }
 
+    if (Option.isNone(held)) {
+      return yield* Effect.die(
+        new Error(
+          `${entry.path} is a document of the package (its resource is of type ${typing.type}), and its caller gave it as a media entry: admission reads a document's bytes, so pass the manifest and every document of an item's, a stimulus's or a test's resource with its bytes (heldEntriesOf)`,
+        ),
+      );
+    }
+
+    const document = held.value;
     named.add(document.path);
     for (const breach of judgeDocument(document.tree)) {
       problems.push(problemOf(document.path, breach));
@@ -813,6 +841,14 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     return yield* Effect.fail(problemsRefusalOf(problems));
   }
 
+  if (media.held.length > 0) {
+    return yield* Effect.die(
+      new Error(
+        `${media.held.join(", ")}: no document of the package, and its caller gave its bytes. Admission takes every entry but the manifest and the documents by its digest in the media store, so put its bytes there first and pass a media entry (heldEntriesOf)`,
+      ),
+    );
+  }
+
   const usageDataRoots = new Map<string, string>();
   for (const document of documents) {
     for (const { kind, resolution } of fileReferencesOf(document)) {
@@ -821,8 +857,10 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
         continue;
       }
 
-      for (const xml of Option.toArray(yield* Effect.option(readXml(entry.bytes)))) {
-        usageDataRoots.set(entry.path, `{${xml.root.namespace}}${xml.root.local}`);
+      if (entry.kind === "media") {
+        for (const root of Option.toArray(entry.root)) {
+          usageDataRoots.set(entry.path, root);
+        }
       }
     }
   }
@@ -1366,12 +1404,22 @@ const mediaOf = (
   entries: readonly PackageFile[],
   named: ReadonlySet<string>,
   documents: readonly AdmittedDocument[],
-): { readonly entries: readonly MediaEntry[]; readonly problems: readonly Problem[] } => {
+): {
+  readonly entries: readonly MediaEntry[];
+  readonly held: readonly string[];
+  readonly problems: readonly Problem[];
+} => {
   const references = referencedMediaOf(documents);
   const out: MediaEntry[] = [];
+  const held: string[] = [];
   const problems: Problem[] = [];
   for (const entry of entries) {
     if (named.has(entry.path)) {
+      continue;
+    }
+
+    if (entry.kind !== "media") {
+      held.push(entry.path);
       continue;
     }
 
@@ -1415,10 +1463,10 @@ const mediaOf = (
       continue;
     }
 
-    out.push({ bytes: entry.bytes, digest: sha256Of(entry.bytes), mediaType, path: entry.path });
+    out.push({ digest: entry.digest, mediaType, path: entry.path });
   }
 
-  return { entries: out, problems };
+  return { entries: out, held, problems };
 };
 
 /**
@@ -1475,8 +1523,8 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
   name: StoredName,
 ): Effect.fn.Return<
   QtiPackage,
-  ImportRefused | PlatformError.PlatformError,
-  FileSystem.FileSystem
+  ImportRefused | MediaUnstored | PlatformError.PlatformError,
+  FileSystem.FileSystem | MediaStore
 > {
   const entries = yield* readEntries(location).pipe(
     Effect.catchTags({
@@ -1486,8 +1534,89 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
     }),
   );
 
-  return yield* admitEntries(entries, name);
+  return yield* admitEntries(yield* heldEntriesOf(entries), name);
 });
+
+/**
+ * A root's kind as the grammar names it, from its expanded name `{namespace}local`: the prefix the
+ * namespace's kinds carry and the local name, `{namespace}local` itself for a namespace the
+ * grammar holds no kinds of, which bears no resource type.
+ */
+const kindOfRoot = (expanded: string): string => {
+  const close = expanded.indexOf("}");
+  const namespace = expanded.slice(1, close);
+  const local = expanded.slice(close + 1);
+  const vocabulary = Object.values(vocabularyNamespaces).find(
+    (held) => held.namespace === namespace,
+  );
+
+  return vocabulary === undefined ? expanded : `${vocabulary.prefix}${local}`;
+};
+
+/**
+ * The paths of the entries a manifest names as documents admission reads whole: each resource of an
+ * item's, a stimulus's or a test's type, at its href.
+ *
+ * @param manifest - The manifest, canonical.
+ * @returns The paths.
+ */
+const documentPathsOf = (manifest: CanonicalDocument): ReadonlySet<string> =>
+  new Set(
+    resourcesOf(manifest.tree).flatMap((resource) =>
+      rootsByType.has(resource.type) ? Option.toArray(resource.href) : [],
+    ),
+  );
+
+/**
+ * A package's entries as admission takes them, from entries held whole ({@link HeldFile}, as
+ * `readEntries` reads a directory or a ZIP): the manifest and each document its item, stimulus and
+ * test resources name kept whole, and every other entry's bytes put in the media store, which
+ * returns their digest, each a media entry (`MediaFile` of `#pantry/package/read.ts`) with its XML
+ * root where it is XML. The one way a holder of bytes (the command line, a test) gives admission a
+ * package: admission itself takes no media bytes.
+ *
+ * @param held - The package's entries, with their bytes.
+ * @returns The entries. Fails as the manifest's reader or codec refuses it, or as the store refuses
+ *   a put.
+ */
+export const heldEntriesOf = Effect.fn("import.heldEntriesOf")(function* heldEntriesOf(
+  held: readonly HeldFile[],
+): Effect.fn.Return<readonly PackageFile[], ImportRefused | MediaUnstored, MediaStore> {
+  const manifest = held.find(({ kind }) => kind === "manifest");
+  const documents =
+    manifest === undefined ? new Set<string>() : documentPathsOf(yield* canonicalOf(manifest));
+  const store = yield* MediaStore;
+
+  return yield* Effect.forEach(
+    held,
+    (entry): Effect.Effect<PackageFile, MediaUnstored> =>
+      entry.kind === "manifest" || documents.has(entry.path)
+        ? Effect.succeed(entry)
+        : Effect.map(
+            Effect.all([
+              store.put(entry.bytes),
+              extensionOf(entry.path) === "xml"
+                ? Effect.map(Effect.option(readXml(entry.bytes)), (xml) =>
+                    Option.map(xml, ({ root }) => `{${root.namespace}}${root.local}`),
+                  )
+                : Effect.succeed(Option.none<string>()),
+            ]),
+            ([digest, root]): PackageFile => ({ digest, kind: "media", path: entry.path, root }),
+          ),
+    { concurrency: availableParallelism() },
+  );
+});
+
+/**
+ * Admit a package whose entries its caller holds whole: {@link heldEntriesOf}, then
+ * {@link admitEntries}.
+ *
+ * @param held - The package's entries, with their bytes.
+ * @param name - The package's name.
+ * @returns The package.
+ */
+export const admitHeldEntries = (held: readonly HeldFile[], name: StoredName) =>
+  Effect.flatMap(heldEntriesOf(held), (entries) => admitEntries(entries, name));
 
 /**
  * A document's verdict, judged alone: admitted, with its canonical text, or refused, with the rules

@@ -17,9 +17,10 @@ import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
 import type { Insert } from "@qti-pie/pantry/import/extract.ts";
 import { extractorVersion, packageDigestOf, textDigestOf } from "@qti-pie/pantry/import/extract.ts";
 import { admitPackage } from "@qti-pie/pantry/import/program.ts";
+import { digestOf } from "@qti-pie/pantry/package/media.ts";
 import type { PackageFile } from "@qti-pie/pantry/package/read.ts";
 import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { bundleDigestOf } from "#timeback/bundle.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { storedJsonOf } from "#timeback/splice.ts";
@@ -192,9 +193,10 @@ const admitted = (
       },
       { bytes: encoder.encode(text), kind: "file", path: PackagePath.make(path) },
       ...media.map((file): PackageFile => ({
-        bytes: png,
-        kind: "file",
+        digest: digestOf(png),
+        kind: "media",
         path: PackagePath.make(file),
+        root: Option.none(),
       })),
     ];
     const kept: QtiPackage = yield* admitEntries(entries, StoredName.make(pkg));

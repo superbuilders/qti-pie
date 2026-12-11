@@ -33,7 +33,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { materialize } from "@qti-pie/pantry/test/fixtures.ts";
@@ -230,7 +230,10 @@ const packageOf = (name: FixtureName) =>
       const written = Buffer.from(yield* fs.readFile(manifest)).toString("latin1");
       yield* fs.writeFile(manifest, Buffer.from(lomWritten(written), "latin1"));
 
-      return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(name));
+      return yield* readPackageInMemory(
+        PackageLocation.Directory({ path: dir }),
+        StoredName.make(name),
+      );
     }),
   );
 

@@ -1,11 +1,14 @@
 import { assert } from "@effect/vitest";
 import { Effect } from "effect";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { HeldFile } from "#pantry/package/read.ts";
 import { judge, shownBreach } from "#pantry/test/oracle.ts";
 import type { Breach, Judgment, LawName } from "#pantry/test/oracle.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
+import { admitHeldEntries } from "#pantry/import/admit.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 
 /**
  * The QTI 3 ASI namespace, of every item and test element.
@@ -74,9 +77,9 @@ export const test = `<qti-assessment-test xmlns="${asi}" identifier="T" title="T
  * @param files - Each file's text by path; `imsmanifest.xml` is the manifest.
  * @returns The entries, sorted by path.
  */
-export const packageOf = (files: Readonly<Record<string, string>>): readonly PackageFile[] =>
+export const packageOf = (files: Readonly<Record<string, string>>): readonly HeldFile[] =>
   Object.entries(files)
-    .map(([path, text]): PackageFile => ({
+    .map(([path, text]): HeldFile => ({
       bytes: new TextEncoder().encode(text),
       kind: path === "imsmanifest.xml" ? "manifest" : "file",
       path: PackagePath.make(path),
@@ -174,3 +177,18 @@ export const refusedBy = (law: LawName, ...edits: readonly (readonly [string, st
  */
 export const contextPci = (identifier: string, markup: string): string =>
   `<qti-portable-custom-interaction response-identifier="RESPONSE" module="m" custom-interaction-type-identifier="t"><qti-interaction-modules><qti-interaction-module id="m"/></qti-interaction-modules><qti-interaction-markup>${markup}</qti-interaction-markup><qti-context-variable identifier="${identifier}"/></qti-portable-custom-interaction>`;
+
+/**
+ * Admit a package whose entries a test holds whole, its media put in a store of its own in memory
+ * (`admitHeldEntries` of `#pantry/import/admit.ts`): a test that admits a package without storing
+ * it, whose store's refusal of a put is a defect of the test.
+ *
+ * @param held - The package's entries, with their bytes.
+ * @param name - The package's name.
+ * @returns The package.
+ */
+export const admitInMemory = (held: readonly HeldFile[], name: StoredName) =>
+  admitHeldEntries(held, name).pipe(
+    Effect.catchTag("MediaUnstored", (unstored) => Effect.die(unstored)),
+    Effect.provide(memoryMediaStore),
+  );

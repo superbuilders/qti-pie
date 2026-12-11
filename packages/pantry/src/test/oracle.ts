@@ -129,7 +129,7 @@ import type {
   XdmDocument,
   XdmElement,
 } from "#pantry/model/xdm.ts";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { HeldFile } from "#pantry/package/read.ts";
 import { builtinDomainOf } from "#pantry/vocab/derive/domains.ts";
 import { attributeDeclarations } from "#pantry/vocab/inventory/attributes.ts";
 import type { Domain, WhiteSpace } from "#pantry/vocab/inventory/types.ts";
@@ -6092,7 +6092,7 @@ const documentLangBreaches = (
 const packageBreaches = (
   input: {
     readonly documents: readonly Listed[];
-    readonly files: readonly PackageFile[];
+    readonly files: readonly HeldFile[];
     readonly manifest: View;
     readonly missing: readonly string[];
   },
@@ -7136,7 +7136,7 @@ const inPlaceBreaches = (
  * @returns The judgment.
  */
 export const judge = Effect.fn("oracle.judge")(function* judge(
-  files: readonly PackageFile[],
+  files: readonly HeldFile[],
   grammar: ComposedGrammar,
   laws: Laws,
 ): Effect.fn.Return<Judgment> {
@@ -7161,7 +7161,7 @@ export const judge = Effect.fn("oracle.judge")(function* judge(
       onNone: () => [],
       onSome: (view) => documentsOf(resourcesOf(view, grammar), grammar),
     });
-    const byPath = new Map<string, PackageFile>(files.map((file) => [file.path, file]));
+    const byPath = new Map<string, HeldFile>(files.map((file) => [file.path, file]));
     const documents: Listed[] = [];
     const missing: string[] = [];
     /**

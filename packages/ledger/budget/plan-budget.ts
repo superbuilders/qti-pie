@@ -69,7 +69,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, installationConnection } from "@qti-pie/pantry/db/connection.ts";
 import { publishInputOf } from "#ledger/publication.ts";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
 import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
 import { accepted, acceptedOrHeld, opened, read } from "@qti-pie/plan-budget/calls.ts";
@@ -214,7 +214,7 @@ class UnlistedDocument extends Schema.TaggedError<UnlistedDocument>()("UnlistedD
 /**
  * The package as the run reads it once, from the folder it writes it to.
  */
-type Listed = Effect.Success<ReturnType<typeof readPackage>>;
+type Listed = Effect.Success<ReturnType<typeof readPackageInMemory>>;
 
 /**
  * A member of the package a call names, with its place in the choice tests' order.
@@ -896,7 +896,7 @@ const program = (run: Run) =>
         prefix: `${choicePackage}-`,
       });
       writeChoicePackage(packageDir);
-      const listed = yield* readPackage(
+      const listed = yield* readPackageInMemory(
         PackageLocation.Directory({ path: packageDir }),
         choiceName,
       );

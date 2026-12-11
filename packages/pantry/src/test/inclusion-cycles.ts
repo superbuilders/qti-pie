@@ -14,7 +14,7 @@
  */
 import { regex } from "arkregex";
 import { assert } from "@effect/vitest";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { HeldFile } from "#pantry/package/read.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
@@ -123,13 +123,13 @@ const replaceOnce = (text: string, search: string, replacement: string): string 
  * @returns The case's entries, sorted by path.
  */
 export const cyclePackageOf = (
-  base: readonly PackageFile[],
+  base: readonly HeldFile[],
   drawn: CycleCase,
-): readonly PackageFile[] => {
-  const edited = base.map((file): PackageFile => {
+): readonly HeldFile[] => {
+  const edited = base.map((file): HeldFile => {
     const text = new TextDecoder().decode(file.bytes);
     const set = regex("rtest01-set0(?<n>[123])\\.xml$", "u").exec(file.path)?.groups.n;
-    const encode = (edit: string): PackageFile => ({
+    const encode = (edit: string): HeldFile => ({
       ...file,
       bytes: new TextEncoder().encode(edit),
     });

@@ -61,7 +61,9 @@ const moreKeys = 6;
  * testItemsOf reads `replyOf`'s ranges.
  */
 const testItemsPerRef: Readonly<Record<string, number>> = {
-  /** `CurrentChange`'s stored rows. */
+  /**
+   * `CurrentChange`'s stored rows.
+   */
   __stored_2t5q6mixyv: 1,
   body_content: 1,
   content: 1,

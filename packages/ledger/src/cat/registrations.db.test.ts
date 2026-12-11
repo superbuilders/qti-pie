@@ -30,7 +30,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Duration, Effect, FileSystem, Formatter, Result } from "effect";
@@ -218,7 +218,10 @@ const publish = Effect.scoped(
     }
 
     const outcome = yield* publishedOf(
-      yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(testPackage)),
+      yield* readPackageInMemory(
+        PackageLocation.Directory({ path: dir }),
+        StoredName.make(testPackage),
+      ),
       [],
     );
     assert.include(["accepted", "unchanged"], outcome._tag, `${testPackage}: published`);

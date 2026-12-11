@@ -22,11 +22,11 @@ import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Config, Duration, Effect, Layer } from "effect";
+import { Config, Duration, Effect, Layer, Option } from "effect";
 import { AuthorAppLayer, UploaderAppLayer, authorDb, uploaderDb } from "#pantry/db/layer.ts";
 import { admitEntries } from "#pantry/import/admit.ts";
 import { importPackages } from "#pantry/import/package.ts";
-import { memoryMediaStore } from "#pantry/package/media.ts";
+import { digestOf, memoryMediaStore } from "#pantry/package/media.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 
@@ -136,9 +136,10 @@ const entriesOf = (
       path: PackagePath.make(document.path),
     })),
     ...media.map((path): PackageFile => ({
-      bytes: png,
-      kind: "file",
+      digest: digestOf(png),
+      kind: "media",
       path: PackagePath.make(path),
+      root: Option.none(),
     })),
   ];
 };

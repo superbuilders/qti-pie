@@ -30,7 +30,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { finite, map, option } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Predicate, Ref, Result } from "effect";
 import { answerStageItem } from "#ledger/grading/answer.ts";
@@ -161,7 +161,7 @@ const published = Effect.scoped(
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml);
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
     const outcome = yield* publishedOf(
-      yield* readPackage(PackageLocation.Directory({ path: dir }), name),
+      yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), name),
       [],
     );
     assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);

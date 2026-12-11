@@ -7,11 +7,18 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-import { admitEntries } from "#pantry/import/admit.ts";
+
 import { admitPackage } from "#pantry/import/program.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { entryPathBytes, identifierBytes, StoredName } from "#pantry/qti/limits.ts";
-import { base, item, itemResource, manifestOf, packageOf } from "#pantry/test/probe.ts";
+import {
+  admitInMemory,
+  base,
+  item,
+  itemResource,
+  manifestOf,
+  packageOf,
+} from "#pantry/test/probe.ts";
 
 /**
  * The name every package here is admitted under.
@@ -27,7 +34,7 @@ const name = StoredName.make("b0000000");
 const boundOf = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* bound() {
     const exit = yield* Effect.exit(
-      Effect.flatMap(admitEntries(packageOf(files), name), admitPackage),
+      Effect.flatMap(admitInMemory(packageOf(files), name), admitPackage),
     );
     if (Exit.isSuccess(exit)) {
       return "admitted";

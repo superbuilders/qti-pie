@@ -5,6 +5,7 @@
  * count of crust's own tree of the canonical text finds there, and its identifiers to that
  * element's attributes as crust read them.
  */
+import { admitInMemory } from "#pantry/test/probe.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect, Option, Result } from "effect";
@@ -19,7 +20,7 @@ import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
-import { admitEntries } from "#pantry/import/admit.ts";
+
 import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -279,7 +280,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("testFactsOf over the c
       let members = 0;
       for (const { dir, name } of packages) {
         const entries = yield* Effect.orDie(readEntries(PackageLocation.Directory({ path: dir })));
-        const admitted = yield* Effect.option(admitEntries(entries, StoredName.make(name)));
+        const admitted = yield* Effect.option(admitInMemory(entries, StoredName.make(name)));
         if (Option.isNone(admitted)) {
           continue;
         }

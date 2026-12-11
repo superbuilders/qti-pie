@@ -16,7 +16,7 @@ import type { Scope } from "effect";
 import type { Admitted, Named } from "#pantry/import/package.ts";
 import { PackagesRefused } from "#pantry/import/package.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { programOf } from "#pantry/import/wire.ts";
+import { programOf, wireOf } from "#pantry/import/wire.ts";
 import type { WorkerAnswer } from "#pantry/import/wire.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 
@@ -57,7 +57,7 @@ const admitOn = <P extends Loaded>(
       };
       worker.once("message", onMessage);
       worker.once("error", onError);
-      worker.postMessage({ entries: doc.entries, name: doc.name }, []);
+      worker.postMessage({ entries: wireOf(doc.entries), name: doc.name }, []);
     }),
     (answer): Effect.Effect<Admitted<P>, PackagesRefused> => {
       if (answer._tag === "Admitted") {

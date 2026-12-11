@@ -184,7 +184,10 @@ describe("a media store", () => {
                   Effect.gen(function* importDigests() {
                     const dir = yield* scopedPackage(packageOf(files));
                     const rows = yield* admitPackage(
-                      yield* readPackage(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+                      yield* readPackage(
+                        PackageLocation.Directory({ path: dir }),
+                        nameOf(dir),
+                      ).pipe(Effect.provide(memoryMediaStore)),
                     );
                     const stated = yield* Effect.forEach(files, (file, at) =>
                       Effect.gen(function* stateOf() {

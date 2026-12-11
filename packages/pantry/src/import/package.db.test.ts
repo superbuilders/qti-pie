@@ -24,12 +24,12 @@ import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { UploaderLogin } from "#pantry/db/served.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exportEntries } from "#pantry/export/package.ts";
-import { admitEntries } from "#pantry/import/admit.ts";
+import { admitHeldEntries } from "#pantry/import/admit.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { importPackages, PackagesRefused } from "#pantry/import/package.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { HeldFile } from "#pantry/package/read.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { migrationClientOf } from "#pantry/test/file-database.ts";
@@ -123,7 +123,7 @@ const admittedOf = (directories: readonly string[], prefix: string) =>
     for (const [index, dir] of directories.entries()) {
       const entries = yield* readEntries(PackageLocation.Directory({ path: dir }));
       const exit = yield* Effect.exit(
-        admitEntries(entries, StoredName.make(`${prefix}${String(index).padStart(7, "0")}`)),
+        admitHeldEntries(entries, StoredName.make(`${prefix}${String(index).padStart(7, "0")}`)),
       );
       if (Exit.isSuccess(exit)) {
         packages.push({ dir, pkg: exit.value });
@@ -227,7 +227,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             first.map(({ outcome }) => outcome),
             batch.map(() => "accepted"),
           );
-          const fresh = yield* admitEntries(
+          const fresh = yield* admitHeldEntries(
             packageOf({ ...base, "item.xml": item.replace("Pick one.", "Pick one again.") }),
             StoredName.make("q9999999"),
           );
@@ -240,12 +240,12 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
 
           for (const pkg of packages) {
             const entries = yield* exportEntries(pkg.name);
-            const files: PackageFile[] = entries.map(({ bytes, path }) => ({
+            const files: HeldFile[] = entries.map(({ bytes, path }) => ({
               bytes,
               kind: path === "imsmanifest.xml" ? "manifest" : "file",
               path: PackagePath.make(path),
             }));
-            const back = yield* admitEntries(files, pkg.name);
+            const back = yield* admitHeldEntries(files, pkg.name);
             assert.deepStrictEqual(storedOf(back), storedOf(pkg), pkg.name);
           }
         }),
@@ -275,7 +275,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
               ["b0000002", "template.xml"],
             ] as const,
             ([name, file]) =>
-              admitEntries(
+              admitHeldEntries(
                 packageOf({ ...base, "images/sign.png": "png", "item.xml": fixture(file) }),
                 StoredName.make(name),
               ),
@@ -284,7 +284,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             (pkg, at) =>
               `<qti-assessment-item-ref identifier="i${String(at)}" href="qti-package:${pkg.name}/item.xml"/>`,
           );
-          const testPackage = yield* admitEntries(
+          const testPackage = yield* admitHeldEntries(
             packageOf({
               "imsmanifest.xml": manifestOf(
                 '<resource identifier="RT" type="imsqti_test_xmlv3p0" href="test.xml"><file href="test.xml"/></resource>',
@@ -299,7 +299,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             multisetOf(["b0000001 accepted", "b0000002 accepted", "b0000003 accepted"]),
           );
 
-          const broken = yield* admitEntries(
+          const broken = yield* admitHeldEntries(
             packageOf({
               ...base,
               "item.xml": item.replace(
@@ -309,7 +309,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             }),
             StoredName.make("b0000004"),
           );
-          const sound = yield* admitEntries(
+          const sound = yield* admitHeldEntries(
             packageOf({ ...base, "item.xml": item.replace("Pick one.", "Pick one now.") }),
             StoredName.make("b0000005"),
           );
@@ -328,9 +328,9 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
     suite.effect("refuses another package under a stored name, naming it", () =>
       Effect.gen(function* refused() {
         const workload = yield* uploader;
-        const stored = yield* admitEntries(packageOf(base), StoredName.make("r0000001"));
+        const stored = yield* admitHeldEntries(packageOf(base), StoredName.make("r0000001"));
         yield* importPackages(workload, [stored]);
-        const other = yield* admitEntries(
+        const other = yield* admitHeldEntries(
           packageOf({ ...base, "item.xml": item.replace("Pick one.", "Pick another.") }),
           StoredName.make("r0000001"),
         );
@@ -348,7 +348,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             "<qti-response-processing>",
             '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="c" definition="https://example.org/operators/c"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-custom-operator></qti-set-outcome-value>',
           );
-          const pkg = yield* admitEntries(
+          const pkg = yield* admitHeldEntries(
             packageOf({ ...base, "item.xml": operated }),
             StoredName.make("o0000001"),
           );
@@ -378,7 +378,10 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
           const before = yield* sizeOf();
           const items = (yield* admittedOf(yield* storableDirectories, "s"))
             .map(({ pkg }) => pkg)
-            .filter((pkg) => pkg.documents.every(({ root }) => root === "item"));
+            .filter(
+              (pkg) =>
+                pkg.documents.length > 0 && pkg.documents.every(({ root }) => root === "item"),
+            );
           const count = items.reduce((sum, pkg) => sum + pkg.documents.length, 0);
           assert.isAbove(count, 5, "the corpus admits items to size");
           yield* importPackages(yield* uploader, nonEmptyOf(items));
@@ -392,7 +395,10 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
           const facts = yield* factBytes;
           const again = (yield* admittedOf(yield* storableDirectories, "t"))
             .map(({ pkg }) => pkg)
-            .filter((pkg) => pkg.documents.every(({ root }) => root === "item"));
+            .filter(
+              (pkg) =>
+                pkg.documents.length > 0 && pkg.documents.every(({ root }) => root === "item"),
+            );
           yield* importPackages(yield* uploader, nonEmptyOf(again));
           const marginal = ((yield* factBytes) - facts) / count;
           yield* Effect.logInfo("marginal fact bytes per item", { count, marginal });

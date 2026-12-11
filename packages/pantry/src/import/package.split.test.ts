@@ -10,13 +10,13 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
-import { admitEntries } from "#pantry/import/admit.ts";
+
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { importPackagesThrough } from "#pantry/import/package.ts";
 import type { ImportCalls } from "#pantry/import/package.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
-import { base, item, packageOf } from "#pantry/test/probe.ts";
+import { admitInMemory, base, item, packageOf } from "#pantry/test/probe.ts";
 
 /**
  * The most texts the stand-in's transport carries in one call.
@@ -63,7 +63,7 @@ const callsOf = (taken: number[]): ImportCalls => ({
  * @returns The package.
  */
 const packageAt = (at: number) =>
-  admitEntries(
+  admitInMemory(
     packageOf({ ...base, "item.xml": item.replace("Pick one.", `Pick one, ${String(at)}.`) }),
     StoredName.make(`p${String(at).padStart(7, "0")}`),
   );

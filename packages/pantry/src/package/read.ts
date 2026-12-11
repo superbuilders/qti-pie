@@ -1,6 +1,7 @@
 import { availableParallelism } from "node:os";
-import { Data, Effect, FileSystem, Result, Schema } from "effect";
+import { Data, Effect, FileSystem, Option, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
+import type * as g from "@bjornpagen/grizzle";
 import { checkBudget, checkCount, packageBudget, readZip } from "#pantry/package/zip.ts";
 import type { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import { parsePackagePath } from "#pantry/qti/limits.ts";
@@ -82,11 +83,34 @@ export class PackageReadError extends Schema.TaggedError<PackageReadError>()("Pa
  * `kind` is `manifest` for the `imsmanifest.xml` at the package root and `file` for every other
  * file, an `imsmanifest.xml` in a subdirectory included.
  */
-export interface PackageFile {
+export interface HeldFile {
   readonly bytes: Uint8Array;
   readonly kind: "manifest" | "file";
   readonly path: PackagePath;
 }
+
+/**
+ * A media entry of a package, as admission takes it: its path and the SHA-256 its bytes are held
+ * under in the one hash-addressed media store (`MediaStore` of `#pantry/package/media.ts`), its
+ * caller having put them there first, never its bytes (Bjorn's rule: every medium lives in the one
+ * signed bucket named by its digest). The digest is trusted as given: only our writer, which
+ * digested the bytes as it put them, makes a `media/<sha256>` key. `root` is the entry's XML root
+ * as `{namespace}local`, where its caller read one (a test's usage data, which admission judges by
+ * its root), none for any other file.
+ */
+export interface MediaFile {
+  readonly digest: g.Sha256;
+  readonly kind: "media";
+  readonly path: PackagePath;
+  readonly root: Option.Option<string>;
+}
+
+/**
+ * One entry of a package as admission takes it (`admitEntries` of `#pantry/import/admit.ts`): the
+ * manifest and every document with its bytes ({@link HeldFile}), every other entry a media entry by
+ * its digest ({@link MediaFile}).
+ */
+export type PackageFile = HeldFile | MediaFile;
 
 /**
  * One entry of a package as {@link readEntries} reads it, its role named from its path.
@@ -95,7 +119,7 @@ export interface PackageFile {
  * @param bytes - Its bytes.
  * @returns The entry: `manifest` for the root `imsmanifest.xml`, `file` for any other path.
  */
-const packageFileOf = (path: PackagePath, bytes: Uint8Array): PackageFile => ({
+const packageFileOf = (path: PackagePath, bytes: Uint8Array): HeldFile => ({
   bytes,
   kind: path === MANIFEST ? "manifest" : "file",
   path,
@@ -142,7 +166,7 @@ export const locatePackage = Effect.fn("package.locatePackage")(function* locate
 const readZipPackage = Effect.fn("package.readZipPackage")(function* readZipPackage(
   zip: string,
 ): Effect.fn.Return<
-  readonly PackageFile[],
+  readonly HeldFile[],
   PackageReadError | PackageTooLarge | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
@@ -265,7 +289,7 @@ const readDirectoryPackage = Effect.fn("package.readDirectoryPackage")(
   function* readDirectoryPackage(
     dir: string,
   ): Effect.fn.Return<
-    readonly PackageFile[],
+    readonly HeldFile[],
     PackageReadError | PackageTooLarge | PlatformError.PlatformError,
     FileSystem.FileSystem
   > {
@@ -292,7 +316,7 @@ const readDirectoryPackage = Effect.fn("package.readDirectoryPackage")(
  * central directory, parsed once, and a directory by its listing.
  *
  * @param location - The package's directory or `.zip` file.
- * @returns Its entries as {@link PackageFile} values, `path` relative to the package root and
+ * @returns Its entries as {@link HeldFile} values, `path` relative to the package root and
  *   `/`-separated, sorted by path, or a {@link PackageReadError}: `manifest-root` when the package
  *   has no `imsmanifest.xml` at its root (for a zip, `readZip`'s `manifest-root` refusal),
  *   `entry-path` when a listed path is no entry path or leads outside the package directory through
@@ -301,7 +325,7 @@ const readDirectoryPackage = Effect.fn("package.readDirectoryPackage")(
 export const readEntries = Effect.fn("package.readEntries")(function* readEntries(
   location: PackageLocation,
 ): Effect.fn.Return<
-  readonly PackageFile[],
+  readonly HeldFile[],
   PackageReadError | PackageTooLarge | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {

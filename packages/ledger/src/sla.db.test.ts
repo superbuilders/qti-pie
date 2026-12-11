@@ -24,7 +24,7 @@ import { writeFileSync } from "node:fs";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
@@ -114,7 +114,10 @@ const packageOf = (name: string) =>
         yield* fs.writeFileString(`${dir}/items/i${String(k)}.xml`, itemXml(`i${String(k)}`));
       }
 
-      return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(name));
+      return yield* readPackageInMemory(
+        PackageLocation.Directory({ path: dir }),
+        StoredName.make(name),
+      );
     }),
   );
 

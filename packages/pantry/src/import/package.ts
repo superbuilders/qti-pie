@@ -3,9 +3,10 @@
  * under the name its caller gave it, or one named refusal.
  *
  * Each package is built into its rows once (`admitPackage` of `#pantry/import/program.ts`); its
- * media files' bytes are put in the content-addressed store first (`MediaStore` of
- * `#pantry/package/media.ts`), each under the SHA-256 its `Media` row states, so no stored row
- * names bytes the store lacks; then the rows of the whole batch are written by one call of the
+ * media files' bytes are already in the content-addressed store (`MediaStore` of
+ * `#pantry/package/media.ts`), put there by its caller before admission took each by its digest
+ * (`heldEntriesOf` of `#pantry/import/admit.ts`), so no stored row names bytes the store lacks;
+ * then the rows of the whole batch are written by one call of the
  * uploader login's narrowest write that holds every relation they fill (`#pantry/qti/logins.ts`): a
  * batch of stimuli by `insertStimulusWrite`, of items and stimuli by `insertItemWrite`, of tests
  * alone by `insertTestWrite`, any other by `insertPackageWrite`, so an item's publish never names a
@@ -23,7 +24,6 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { availableParallelism } from "node:os";
 import { Array as Arr, Duration, Effect, Option, Order, Schema } from "effect";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { appendAll, emptyInsert, textDigestOf, writtenRelations } from "#pantry/import/extract.ts";
@@ -32,9 +32,7 @@ import { admitPackage, batchTraitsOf, foreignTraitsOf } from "#pantry/import/pro
 import type { PackageProgram } from "#pantry/import/program.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { MediaStore } from "#pantry/package/media.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
-import type { MediaUnstored } from "#pantry/package/media.ts";
 import type {
   insertItemWrite,
   insertPackageWrite,
@@ -43,12 +41,6 @@ import type {
   itemTraitsOf,
   storedContentOf,
 } from "#pantry/qti/logins.ts";
-
-/**
- * How many media files the import puts in the store at once: one for each CPU the machine reports,
- * never a number of its own.
- */
-const PUT_CONCURRENCY = availableParallelism();
 
 /**
  * Grizzle's call errors but the `refused` one, which the import names as a `PackagesRefused`.
@@ -543,11 +535,10 @@ const orderedOf = <P extends Named>(
 
 /**
  * Import packages admission kept, each under its name, through a `Db`'s workload, `db.workload` of
- * any uploader login, and the content-addressed store its media files' bytes go to. A package
+ * any uploader login. A package
  * imported alone is a batch of one.
  *
- * Builds every package's rows, puts every media file's bytes of the batch in the store, once per
- * digest across the batch, reads the traits of each item of a package outside the batch that an
+ * Builds every package's rows, reads the traits of each item of a package outside the batch that an
  * item ref names, all of them in one read across the batch (`itemTraitsOf`), states the traits of
  * the batch's own items for the batch's tests (`batchTraitsOf`), reads once which of its texts the
  * database stores, then writes the batch in one call ({@link writeSplit}), every package before a
@@ -564,8 +555,7 @@ const orderedOf = <P extends Named>(
  *
  * @param calls - The import's calls, an uploader workload's ({@link importCallsOf}).
  * @param packages - The packages, at least one, no two of one name (`RepeatedPackageNames`).
- * @returns What the import did with each package, in the batch's order. Fails with `MediaUnstored`
- *   when the store refuses a media file's bytes, before anything is written; with
+ * @returns What the import did with each package, in the batch's order. Fails with
  *   `PackagesRefused` naming the package and the rules the database refused it under; with
  *   `RepeatedPackageNames` before anything is read; and with grizzle's own error otherwise.
  */
@@ -574,8 +564,7 @@ export const importPackagesThrough = <P extends QtiPackage>(
   packages: Arr.NonEmptyReadonlyArray<P>,
 ): Effect.Effect<
   Arr.NonEmptyReadonlyArray<Imported>,
-  PackagesRefused | RepeatedPackageNames | UnrefusedCallError | MediaUnstored,
-  MediaStore
+  PackagesRefused | RepeatedPackageNames | UnrefusedCallError
 > => Effect.withSpan(importBatch(calls, packages), "import.importPackages");
 
 /**
@@ -639,7 +628,6 @@ export const importAdmittedThrough = <P extends Named>(
       return yield* new RepeatedPackageNames({ packages: repeated });
     }
 
-    const store = yield* MediaStore;
     const programs = Arr.map(admitted, ({ program }) => program);
     const written = Arr.map(admitted, ({ program, source }): Written<P> => ({
       ...program,
@@ -648,17 +636,6 @@ export const importAdmittedThrough = <P extends Named>(
         program.insert.Content.map((row) => [textDigestOf(row.text).toHex(), row] as const),
       ),
     }));
-    const distinct = new Map(
-      programs.flatMap((program) =>
-        program.media.map((file) => [file.digest.toHex(), file.bytes] as const),
-      ),
-    );
-
-    yield* Effect.forEach(distinct.values(), (bytes) => store.put(bytes), {
-      concurrency: PUT_CONCURRENCY,
-      discard: true,
-    });
-
     const batched = batchTraitsOf(programs);
     const outside = Map.groupBy(
       programs.flatMap((program) =>
@@ -711,7 +688,7 @@ export const importAdmittedThrough = <P extends Named>(
     yield* Effect.annotateCurrentSpan({
       applyMillis: Duration.toMillis(elapsed),
       founded: outcome.founded.size,
-      media: distinct.size,
+      media: programs.reduce((sum, program) => sum + program.media.length, 0),
       packages: packages.length,
     });
     yield* Effect.logDebug("import applied", {

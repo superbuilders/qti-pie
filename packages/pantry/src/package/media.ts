@@ -1,10 +1,11 @@
 /**
  * A package's media bytes, outside the database: the content-addressed store each media entry's
  * bytes live in, under the SHA-256 its `Media` row states (`#pantry/qti/package.ts`). The database
- * is no document store: it holds a document as its tree alone and a media file as its digest
- * alone, so the import puts each media file's bytes here before it writes the package's rows
- * (`importPackage` of `#pantry/import/package.ts`), and the export reads them back by digest
- * (`exportEntries` of `#pantry/export/package.ts`).
+ * holds a media file as its digest alone, and admission takes a media entry by its digest alone
+ * (`MediaFile` of `#pantry/package/read.ts`), so a package's caller puts each media file's bytes
+ * here first (`heldEntriesOf` of `#pantry/import/admit.ts`, for one holding the bytes: the command
+ * line, a test), and the export reads them back by digest (`exportEntries` of
+ * `#pantry/export/package.ts`).
  *
  * A digest names one sequence of bytes, so a store never holds two files under one name, a put of
  * bytes already held changes nothing, and a get returns the bytes whose digest it names. A put

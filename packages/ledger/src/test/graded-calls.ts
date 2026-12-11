@@ -158,19 +158,6 @@ export const storedInputOf = (db: RunnerDb, key: DocumentKey) =>
   );
 
 /**
- * A media file of a package, its bytes as the package holds them.
- *
- * @param read - The package, as admission read it.
- * @param path - The file's path.
- * @returns Its bytes, or none where the package holds no media file at the path.
- */
-const fileBytesOf = (read: QtiPackage, path: string) =>
-  Option.map(
-    Arr.findFirst(read.media, (entry) => entry.path === path),
-    ({ bytes }) => bytes,
-  );
-
-/**
  * The compiled programs of the documents the suite published, each compiled from the rows it is
  * stored as ({@link storedInputOf}), once a document.
  *
@@ -685,17 +672,18 @@ const gradedCallsOver = (
  * ({@link gradedCallsOver}), with the `Section`s the suite's package's files make and the PNPs
  * given.
  *
- * @param read - The suite's package, as the import read it.
+ * @param read - The suite's package, as the import read it, with its files' bytes by path
+ *   (`readPackageInMemory` of `@qti-pie/pantry/test/admission.ts`).
  * @param engines - The engines a CAT step calls, by roster name.
  * @param pnps - The PNP of each child that has one, by the child.
  * @returns `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`,
  *   `openCat`, `present` and `startCat`.
  */
 export const gradedCallsWith = (
-  read: QtiPackage,
+  read: QtiPackage & { readonly bytesOf: (path: string) => Option.Option<Uint8Array> },
   engines: ReadonlyMap<string, CatEngine>,
   pnps: ReadonlyMap<string, AccessForAllPnp>,
-) => gradedCallsOver((path) => fileBytesOf(read, path), engines, pnps);
+) => gradedCallsOver(read.bytesOf, engines, pnps);
 
 /**
  * The suite's graded calls over its login, for a package with no adaptive section: no CAT step

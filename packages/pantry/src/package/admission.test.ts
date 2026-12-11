@@ -12,6 +12,7 @@ import { assert, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { readPackage } from "#pantry/import/admit.ts";
 import { writePackageOf } from "#pantry/package/admission.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { item } from "#pantry/test/probe.ts";
@@ -32,7 +33,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("writePackageOf", (it) 
           const read = yield* readPackage(
             PackageLocation.Directory({ path: out }),
             StoredName.make("admission"),
-          );
+          ).pipe(Effect.provide(memoryMediaStore));
 
           assert.deepStrictEqual(
             read.documents.map(({ path }) => path),

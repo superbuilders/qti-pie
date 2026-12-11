@@ -22,7 +22,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { previewSeed } from "@qti-pie/plate";
 import type { ItemRecord } from "@qti-pie/plate";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
@@ -235,7 +235,7 @@ const packaged = Effect.fn("speech-served.package")(function* packaged(
     yield* fs.writeFileString(`${dir}/${takeFile(take)}`, take);
   }
 
-  return yield* readPackage(PackageLocation.Directory({ path: dir }), pkg);
+  return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), pkg);
 });
 
 /**

@@ -28,7 +28,7 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
@@ -268,7 +268,10 @@ const packageRead = (name: string, entries: ReadonlyMap<string, Uint8Array>) =>
         yield* fs.writeFile(`${dir}/${path}`, bytes);
       }
 
-      return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(name));
+      return yield* readPackageInMemory(
+        PackageLocation.Directory({ path: dir }),
+        StoredName.make(name),
+      );
     }),
   );
 

@@ -110,7 +110,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { createHash, createHmac } from "node:crypto";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import {
   Array as Arr,
   Duration,
@@ -1217,7 +1217,7 @@ const suiteRead = Effect.scoped(
       yield* fs.writeFileString(`${dir}/${path}`, bytes);
     }
 
-    return yield* readPackage(PackageLocation.Directory({ path: dir }), PACKAGE);
+    return yield* readPackageInMemory(PackageLocation.Directory({ path: dir }), PACKAGE);
   }),
 );
 

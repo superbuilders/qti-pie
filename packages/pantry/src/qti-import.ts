@@ -13,10 +13,11 @@ import { ImportData, importDefinition, reportImported } from "#pantry/cli/import
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { uploaderDb } from "#pantry/db/layer.ts";
-import { readPackage } from "#pantry/import/admit.ts";
+import { admitHeldEntries } from "#pantry/import/admit.ts";
+import { containerRefusalOf } from "#pantry/import/rules.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
-import { locatePackage } from "#pantry/package/read.ts";
+import { locatePackage, readEntries } from "#pantry/package/read.ts";
 
 /**
  * Import the package in `dir` under `name`, or under `--dry-run` read and check it and print how
@@ -52,9 +53,16 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
     return;
   }
 
-  const pkg = yield* readPackage(location, named);
+  const held = yield* readEntries(location).pipe(
+    Effect.catchTags({
+      PackageReadError: (refused) => Effect.fail(containerRefusalOf(refused)),
+      PackageTooLarge: (refused) => Effect.fail(containerRefusalOf(refused)),
+      ZipRefusal: (refused) => Effect.fail(containerRefusalOf(refused)),
+    }),
+  );
   const [stored] = yield* withUploaderApp(
     Effect.gen(function* importOnPool() {
+      const pkg = yield* admitHeldEntries(held, named);
       const db = yield* uploaderDb;
 
       return yield* importPackages(db.workload, [pkg]).pipe(

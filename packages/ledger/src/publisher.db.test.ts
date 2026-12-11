@@ -17,7 +17,7 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { admitPackage } from "@qti-pie/pantry/import/program.ts";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { resultUploader } from "#ledger/test/result-installations.ts";
@@ -84,7 +84,10 @@ const readOf = (pkg: string) =>
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg));
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
 
-    return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(pkg));
+    return yield* readPackageInMemory(
+      PackageLocation.Directory({ path: dir }),
+      StoredName.make(pkg),
+    );
   });
 
 /**

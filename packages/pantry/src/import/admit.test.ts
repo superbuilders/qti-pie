@@ -14,7 +14,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { array, element as oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Exit, Formatter } from "effect";
+import { Duration, Effect, Exit, Formatter, Option } from "effect";
 
 import { readXml } from "@qti-pie/crust/read.ts";
 import { openAdmitted } from "@qti-pie/plate";
@@ -22,7 +22,7 @@ import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { elementOfText } from "#pantry/export/text.ts";
 import type { RowElement } from "#pantry/export/text.ts";
 import { visitedOf } from "#pantry/grammar/judge.ts";
-import { admitEntries, canonicalOf } from "#pantry/import/admit.ts";
+import { admitEntries, canonicalOf, heldEntriesOf } from "#pantry/import/admit.ts";
 import { factsOf } from "#pantry/import/extract.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
@@ -32,8 +32,17 @@ import {
   oracleAgreedNames,
   specOf,
 } from "#pantry/test/fixtures.ts";
-import { base, item, itemResource, manifestOf, packageOf, test } from "#pantry/test/probe.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import {
+  admitInMemory,
+  base,
+  item,
+  itemResource,
+  manifestOf,
+  packageOf,
+  test,
+} from "#pantry/test/probe.ts";
+import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
+import { digestOf, MediaStore, memoryMediaStore } from "#pantry/package/media.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 
@@ -49,7 +58,7 @@ const name = StoredName.make("p0000000");
  * @returns The admission's exit.
  */
 const admitted = (files: Readonly<Record<string, string>>) =>
-  Effect.exit(admitEntries(packageOf(files), name));
+  Effect.exit(admitInMemory(packageOf(files), name));
 
 /**
  * Each kind of content a rubric block's `qti-content-body` may hold, as the rubric content law
@@ -248,7 +257,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       () =>
         Effect.gen(function* engine() {
           const dir = yield* materializeSpec(specOf("test-adaptive"));
-          const pkg = yield* admitEntries(
+          const pkg = yield* admitInMemory(
             yield* readEntries(PackageLocation.Directory({ path: dir })),
             name,
           );
@@ -314,6 +323,76 @@ describe("import/admit.ts, Structure identifier", () => {
           ),
           "structure-identifier",
           "a section ref named as its section; no stored row holds a section ref, so admission judges it",
+        );
+      }),
+  );
+});
+
+describe("import/admit.ts, media by digest", () => {
+  it.effect(
+    "puts every entry but the manifest and the documents in the store, and admits each by the digest the store returns",
+    () =>
+      Effect.gen(function* byDigest() {
+        const files = { ...base, "a.png": "png", "notes.txt": "notes" };
+        const entries = yield* heldEntriesOf(packageOf(files));
+        const store = yield* MediaStore;
+        assertThat(
+          entries.map((entry) => `${entry.path} ${entry.kind}`),
+          multisetOf([
+            "a.png media",
+            "imsmanifest.xml manifest",
+            "item.xml file",
+            "notes.txt media",
+          ]),
+          "the manifest and the item keep their bytes, every other entry is a media entry",
+        );
+        for (const entry of entries) {
+          if (entry.kind !== "media") {
+            continue;
+          }
+
+          const text = new TextDecoder().decode(yield* store.get(entry.digest));
+          assert.strictEqual(text, files[entry.path === "a.png" ? "a.png" : "notes.txt"]);
+          assert.strictEqual(
+            entry.digest.toHex(),
+            digestOf(new TextEncoder().encode(text)).toHex(),
+          );
+        }
+
+        const pkg = yield* admitEntries(entries, name);
+        assertThat(
+          pkg.media.map(({ digest, path }) => `${path} ${digest.toHex()}`),
+          multisetOf(
+            entries.flatMap((entry) =>
+              entry.kind === "media" ? [`${entry.path} ${entry.digest.toHex()}`] : [],
+            ),
+          ),
+        );
+      }).pipe(Effect.provide(memoryMediaStore)),
+  );
+
+  it.effect(
+    "takes a media entry's digest as given, reading no bytes, and dies on a non-document held whole",
+    () =>
+      Effect.gen(function* given() {
+        const held = packageOf(base);
+        const digest = digestOf(new TextEncoder().encode("bytes no caller gave"));
+        const pkg = yield* admitEntries(
+          [
+            ...held,
+            { digest, kind: "media", path: PackagePath.make("a.png"), root: Option.none() },
+          ],
+          name,
+        );
+        assert.deepStrictEqual(
+          pkg.media.map((entry) => entry.digest.toHex()),
+          [digest.toHex()],
+        );
+
+        const exit = yield* Effect.exit(admitEntries(packageOf({ ...base, "a.png": "png" }), name));
+        assert.isTrue(
+          Exit.hasDies(exit),
+          "a media file held whole is its caller's defect: admission takes media by digest",
         );
       }),
   );
@@ -992,7 +1071,7 @@ describe("import/admit.ts, the strict subset", () => {
   it.effect("refuses a markup breach under the rule its law keeps, the judge its origin", () =>
     Effect.gen(function* judged() {
       const exit = yield* Effect.exit(
-        admitEntries(
+        admitInMemory(
           packageOf({ ...base, "item.xml": itemWith('max-choices="1"', 'max-choices="many"') }),
           name,
         ),

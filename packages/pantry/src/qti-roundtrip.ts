@@ -23,7 +23,7 @@ import { uploaderDb } from "#pantry/db/layer.ts";
 import { byPath, comparedEntriesOf, compareSource, renderReport } from "#pantry/export/compare.ts";
 import type { Report } from "#pantry/export/compare.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
-import { admitEntries } from "#pantry/import/admit.ts";
+import { admitHeldEntries } from "#pantry/import/admit.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { containerRefusalOf } from "#pantry/import/rules.ts";
@@ -124,9 +124,9 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
       ZipRefusal: (refused) => Effect.fail(containerRefusalOf(refused)),
     }),
   );
-  const pkg = yield* admitEntries(source, named);
   const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
+      const pkg = yield* admitHeldEntries(source, named);
       const db = yield* uploaderDb;
       const [imported] = yield* importPackages(db.workload, [pkg]).pipe(
         Effect.catchTags({

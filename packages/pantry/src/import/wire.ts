@@ -1,14 +1,36 @@
 /**
- * A package's program as it crosses a thread (`#pantry/import/pool.ts`): the structured clone keeps
- * plain rows, `bigint`s and bytes but no class, so each grizzle `Sha256` crosses as its hex
- * ({@link wireOf}) and is read back by grizzle's own parse ({@link programOf}); and what a worker
+ * A package's entries and its program as they cross a thread (`#pantry/import/pool.ts`): the
+ * structured clone keeps plain rows, `bigint`s and bytes but no class, so each grizzle `Sha256`
+ * crosses as its hex and each `Option` as its value or `null` ({@link wireOf}), read back by
+ * grizzle's own parse and `Option`'s ({@link entriesOf}, {@link programOf}); and what a worker
  * answers for one package ({@link WorkerAnswer}).
  *
  * @module
  */
+import { Option } from "effect";
 import * as g from "@bjornpagen/grizzle";
 import type { PackageProgram } from "#pantry/import/program.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
+import type { PackageFile } from "#pantry/package/read.ts";
+
+/**
+ * An `Option` as it crosses a thread: its value, or `null` for none.
+ */
+interface WireOption {
+  readonly option: unknown;
+}
+
+/**
+ * Whether a value is an `Option` as it crossed a thread.
+ *
+ * @param value - A value off the wire.
+ * @returns Whether it is one.
+ */
+const isWireOption = (value: unknown): value is WireOption =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.keys(value).length === 1 &&
+  "option" in value;
 
 /**
  * A digest as it crosses a thread: its lowercase hex.
@@ -34,7 +56,8 @@ export type WorkerAnswer =
   | { readonly _tag: "Defect"; readonly message: string };
 
 /**
- * Whether a value is a grizzle digest: the one class a program's rows hold.
+ * Whether a value is a grizzle digest: the one class a program's rows hold. Bytes are none, though
+ * a `Uint8Array` has a `toHex` of its own (ES2026), so bytes are told apart first.
  *
  * @param value - A value of a program.
  * @returns Whether it is one.
@@ -42,6 +65,7 @@ export type WorkerAnswer =
 const isDigest = (value: unknown): value is g.Sha256 =>
   typeof value === "object" &&
   value !== null &&
+  !(value instanceof Uint8Array) &&
   "toHex" in value &&
   typeof value.toHex === "function";
 
@@ -70,6 +94,10 @@ export const wireOf = (value: unknown): unknown => {
     return { sha256: value.toHex() };
   }
 
+  if (Option.isOption(value)) {
+    return { option: Option.getOrNull(Option.map(value, wireOf)) };
+  }
+
   if (Array.isArray(value)) {
     return value.map(wireOf);
   }
@@ -89,6 +117,10 @@ export const wireOf = (value: unknown): unknown => {
  * @throws A defect where a digest's hex is none, which no worker writes.
  */
 const unwired = (value: unknown): unknown => {
+  if (isWireOption(value)) {
+    return Option.map(Option.fromNullishOr(value.option), unwired);
+  }
+
   if (isWireDigest(value)) {
     const read = g.Sha256.fromHex(value.sha256);
     if (!read.ok) {
@@ -138,4 +170,34 @@ export const programOf = (wire: unknown): PackageProgram => {
   }
 
   return program;
+};
+
+/**
+ * Whether a value read back off the wire is a package's entries: an array of entries, each with its
+ * kind and path.
+ *
+ * @param value - The value.
+ * @returns Whether it is one.
+ */
+const isEntries = (value: unknown): value is readonly PackageFile[] =>
+  Array.isArray(value) &&
+  value.every(
+    (entry: unknown) =>
+      typeof entry === "object" && entry !== null && "kind" in entry && "path" in entry,
+  );
+
+/**
+ * A package's entries off the wire, every media entry's digest and root read back.
+ *
+ * @param wire - What the pool sent.
+ * @returns The entries.
+ * @throws A defect where they are none, which the pool never sends.
+ */
+export const entriesOf = (wire: unknown): readonly PackageFile[] => {
+  const entries = unwired(wire);
+  if (!isEntries(entries)) {
+    throw new Error("the admission pool sent no package's entries");
+  }
+
+  return entries;
 };

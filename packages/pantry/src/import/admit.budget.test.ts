@@ -24,10 +24,12 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-import { admitEntries } from "#pantry/import/admit.ts";
+
+import { admitEntries, heldEntriesOf } from "#pantry/import/admit.ts";
 import { factsOf } from "#pantry/import/extract.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#pantry/test/fixtures.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 
@@ -62,17 +64,25 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             yield* Effect.forEach(fixtureNames, (fixture) => materializeSpec(specOf(fixture))),
           );
         const packages: (readonly PackageFile[])[] = [];
+        let bytes = 0;
         for (const dir of directories) {
-          const entries = yield* readEntries(PackageLocation.Directory({ path: dir }));
+          const held = yield* readEntries(PackageLocation.Directory({ path: dir }));
+          const stored = yield* Effect.exit(
+            heldEntriesOf(held).pipe(Effect.provide(memoryMediaStore)),
+          );
+          if (Exit.isFailure(stored)) {
+            continue;
+          }
+
+          const entries = stored.value;
           if (Exit.isSuccess(yield* Effect.exit(admitEntries(entries, name)))) {
             packages.push(entries);
+            bytes += held
+              .filter(({ path }) => path.endsWith(".xml"))
+              .reduce((sum, { bytes: file }) => sum + file.length, 0);
           }
         }
 
-        const bytes = packages
-          .flat()
-          .filter(({ path }) => path.endsWith(".xml"))
-          .reduce((sum, { bytes: held }) => sum + held.length, 0);
         const least = packages.map(() => Number.POSITIVE_INFINITY);
         for (let round = 0; round < rounds; round += 1) {
           for (const [at, entries] of packages.entries()) {

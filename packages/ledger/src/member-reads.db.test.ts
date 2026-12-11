@@ -34,7 +34,7 @@
 import { randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/admit.ts";
+import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
 import {
   choiceItems,
   choicePackage,
@@ -78,7 +78,10 @@ const publish = Effect.scoped(
     writeChoicePackage(dir);
 
     const published = yield* publishedOf(
-      yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(choicePackage)),
+      yield* readPackageInMemory(
+        PackageLocation.Directory({ path: dir }),
+        StoredName.make(choicePackage),
+      ),
       [],
     );
 

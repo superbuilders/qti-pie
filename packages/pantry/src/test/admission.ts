@@ -9,12 +9,13 @@
  */
 import { availableParallelism } from "node:os";
 import { getHeapStatistics } from "node:v8";
-import { Effect, FileSystem, Path, Schema, Semaphore } from "effect";
+import { Effect, FileSystem, Option, Path, Schema, Semaphore } from "effect";
 import { readPackage } from "#pantry/import/admit.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import type { ImportWorkload } from "#pantry/import/package.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
-import { PackageLocation } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
 
 /**
  * The roots plate opens, an item, a section and a stimulus: the documents an admission run admits.
@@ -223,3 +224,31 @@ export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
     ? yield* reserved(alone, importOnce(workload, folder, name))
     : first;
 });
+
+/**
+ * Read and admit a package a test holds on disk, its media put in a store of its own in memory
+ * (`readPackage` of `#pantry/import/admit.ts`), with the bytes of each of its files by path, read
+ * again from disk, for a test that hands a package's files to something beside the store (a CAT
+ * engine's settings and usage data). A store's refusal of a put, and a read the admission's own
+ * read succeeded at, are defects of the test.
+ *
+ * @param location - The package's directory or `.zip` file.
+ * @param name - The package's name.
+ * @returns The package, with `bytesOf` each file's bytes by its path, none for a path it lacks.
+ */
+export const readPackageInMemory = (location: PackageLocation, name: StoredName) =>
+  Effect.zipWith(
+    readPackage(location, name).pipe(
+      Effect.catchTag("MediaUnstored", (unstored) => Effect.die(unstored)),
+      Effect.provide(memoryMediaStore),
+    ),
+    Effect.orDie(readEntries(location)),
+    (pkg, held) => ({
+      ...pkg,
+      bytesOf: (path: string): Option.Option<Uint8Array> =>
+        Option.map(
+          Option.fromUndefinedOr(held.find((file) => file.path === path)),
+          ({ bytes }) => bytes,
+        ),
+    }),
+  );

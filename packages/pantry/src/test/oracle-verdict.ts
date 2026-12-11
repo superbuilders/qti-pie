@@ -11,10 +11,10 @@ import { grammar } from "#pantry/grammar/production.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { HeldFile } from "#pantry/package/read.ts";
 import { judge, ruleOf } from "#pantry/test/oracle.ts";
 import { ImportRefused, subsetRules } from "#pantry/import/rules.ts";
-import { admitEntries } from "#pantry/import/admit.ts";
+import { admitHeldEntries } from "#pantry/import/admit.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { factRules, judgedLawNames, packageLawNames } from "#pantry/test/held-laws.ts";
@@ -40,7 +40,7 @@ export type OracleVerdict =
  * @param files - The package's entries, as `readEntries` read them.
  * @returns The verdict.
  */
-export const oracleVerdict = (files: readonly PackageFile[]): Effect.Effect<OracleVerdict> =>
+export const oracleVerdict = (files: readonly HeldFile[]): Effect.Effect<OracleVerdict> =>
   Effect.map(judge(files, grammar, laws), (judgment): OracleVerdict => {
     if (judgment._tag === "CodecRefusal") {
       return {
@@ -70,9 +70,7 @@ export const oracleVerdict = (files: readonly PackageFile[]): Effect.Effect<Orac
  * @param files - The package's entries, as `readEntries` read them.
  * @returns The rule, or none when the oracle reads every document and judges the laws.
  */
-export const oracleCodecRule = (
-  files: readonly PackageFile[],
-): Effect.Effect<Option.Option<string>> =>
+export const oracleCodecRule = (files: readonly HeldFile[]): Effect.Effect<Option.Option<string>> =>
   Effect.map(judge(files, grammar, laws), (judgment) =>
     judgment._tag === "CodecRefusal" ? Option.some(judgment.rule) : Option.none(),
   );
@@ -99,7 +97,7 @@ export const importAgreesWithOracle = (dir: string, label: string) =>
 
     if (Result.isSuccess(outcome)) {
       const stored = new Set(
-        (yield* admitEntries(entries, nameOf(dir))).documents.map(({ path }): string => path),
+        (yield* admitHeldEntries(entries, nameOf(dir))).documents.map(({ path }): string => path),
       );
       assert.isTrue(
         expected.kind === "accepted" ||

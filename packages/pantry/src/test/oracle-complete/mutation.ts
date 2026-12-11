@@ -27,7 +27,7 @@ import type { Composed } from "#pantry/model/composed.ts";
 import { fold } from "#pantry/model/folds.ts";
 import type { FoldedNode, FoldedRows } from "#pantry/model/folds.ts";
 import { shred } from "#pantry/model/shred.ts";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { HeldFile } from "#pantry/package/read.ts";
 import { everyRelationPackage } from "#pantry/test/gen/every-relation.ts";
 import type { MemberCounts, PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import type { LawName } from "#pantry/test/oracle.ts";
@@ -365,9 +365,9 @@ export const isElementNode = (grammar: ComposedGrammar, node: FoldedNode<Compose
  * @param entries - The package.
  * @returns Its files.
  */
-export const filesOf = (entries: PackageEntries): readonly PackageFile[] =>
+export const filesOf = (entries: PackageEntries): readonly HeldFile[] =>
   [...entries]
-    .map(([path, bytes]): PackageFile => ({
+    .map(([path, bytes]): HeldFile => ({
       bytes,
       kind: path === "imsmanifest.xml" ? "manifest" : "file",
       path: PackagePath.make(path),
