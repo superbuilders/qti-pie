@@ -1106,6 +1106,23 @@ export const floorWrite = g.ChangeSet.empty(Timeback).insert(
 );
 
 /**
+ * The most item refs one test write may hold: TimeBack's request bound on a test's parts,
+ * sections, refs and rules in all, less the one part and one section that hold them. Its census
+ * holds at most 5,208 (`test-apwh-1756695674-ge013bc31a72a460eff15219e0c0c699a`), but a login's
+ * `sla` may not cap a call the contract allows, so the reader's and the writer's worst test is the
+ * contract's.
+ *
+ * @limitKind derived
+ * @owner TimeBack's API (beyond-qti-2 `src/routes/request-limits.ts`, `REQUEST_LIMITS.testEntries`)
+ * @unit `qti-assessment-item-ref` elements
+ * @scope one test document a write publishes
+ * @derivation `testEntries: 69_000` ("A test's parts, sections, refs and rules in all"), less one
+ *   part and one section (beyond-qti-2 9d08345, read 2026-12-11)
+ * @from TimeBack's `REQUEST_LIMITS.testEntries`
+ */
+export const testItemRefsMax = 69_000 - 2;
+
+/**
  * The most items one {@link itemsMetadataWrite} call changes: TimeBack's own request limit (its
  * `request-limits.ts`, `questionIds`), which the route keeps. Each item is one exclusive advisory
  * lock of the call's transaction (grizzle's `__borrow` of its key's unit, measured in
