@@ -237,6 +237,17 @@ CREATE TABLE "qti"."media_reference" (
   CONSTRAINT "__media_reference_pk_xncuwxx7be" PRIMARY KEY ("package", "path", "target")
 );
 
+CREATE TABLE "qti"."member_variable_read" (
+  "document" "qti"."__text_viybvx6n34" NOT NULL,
+  "item_package" "qti"."__text_223td4tbse" NOT NULL,
+  "member" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "package" "qti"."__text_223td4tbse" NOT NULL,
+  "path" "qti"."__text_viybvx6n34" NOT NULL,
+  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "variable" "qti"."__text_m67ef6lq5w" NOT NULL,
+  CONSTRAINT "__member_variable_read_pk_lodudkizgr" PRIMARY KEY ("package", "path", "start", "variable")
+);
+
 CREATE TABLE "qti"."min_time" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
@@ -416,6 +427,7 @@ CREATE TABLE "qti"."test_member" (
   CONSTRAINT "__test_member_key_package_path_item_c7fxpu3iqf" UNIQUE NULLS DISTINCT ("package", "path", "item"),
   CONSTRAINT "__test_member_key_package_path_k_denzc3bjp4" UNIQUE NULLS DISTINCT ("package", "path", "k"),
   CONSTRAINT "__test_member_key_package_path_start_section_item_m344wl3kxu" UNIQUE NULLS DISTINCT ("package", "path", "start", "section", "item", "item_package", "document"),
+  CONSTRAINT "__test_member_key_package_path_start_item_package_5dvx3fp54b" UNIQUE NULLS DISTINCT ("package", "path", "start", "item_package", "document"),
   CONSTRAINT "__test_member_subset_kind_emkkbxb5ri" CHECK (("kind" = 0::smallint) IS TRUE),
   CONSTRAINT "__test_member_subset_root_c525qvkcwp" CHECK (("root" = 0::smallint) IS TRUE),
   CONSTRAINT "__test_member_subset_scope_kind_rr4mt3ceng" CHECK (("scope_kind" = 4::smallint) IS TRUE)
@@ -614,6 +626,10 @@ ALTER TABLE "qti"."media_reference"
   ADD CONSTRAINT "__media_reference_fk_package_path_p3y2jab3i6" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__media_reference_fk_package_target_fngqunnyzd" FOREIGN KEY ("package", "target") REFERENCES "qti"."media" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
+ALTER TABLE "qti"."member_variable_read"
+  ADD CONSTRAINT "__member_variable_read_fk_item_package_document_ocpmbkqh5p" FOREIGN KEY ("item_package", "document", "variable") REFERENCES "qti"."declaration_name" ("package", "path", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__member_variable_read_fk_package_path_member_item_ktowuiqwt6" FOREIGN KEY ("package", "path", "member", "item_package", "document") REFERENCES "qti"."test_member" ("package", "path", "start", "item_package", "document") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
 ALTER TABLE "qti"."min_time" ADD CONSTRAINT "__min_time_fk_package_path_scope_woogeeppyi" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."normal_maximum" ADD CONSTRAINT "__normal_maximum_fk_package_path_start_declaration_3ybaqrvj4m" FOREIGN KEY ("package", "path", "start", "declaration_kind") REFERENCES "qti"."declaration_name" ("package", "path", "start", "declaration_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
@@ -757,6 +773,8 @@ COMMENT ON CONSTRAINT "__media_pk_scp4yymok4" ON "qti"."media" IS 'primary key o
 
 COMMENT ON CONSTRAINT "__media_reference_pk_xncuwxx7be" ON "qti"."media_reference" IS 'primary key of MediaReference';
 
+COMMENT ON CONSTRAINT "__member_variable_read_pk_lodudkizgr" ON "qti"."member_variable_read" IS 'primary key of MemberVariableRead';
+
 COMMENT ON CONSTRAINT "__min_time_pk_u6lo4nrhad" ON "qti"."min_time" IS 'primary key of MinTime';
 
 COMMENT ON CONSTRAINT "__normal_maximum_pk_zlhcz2bseu" ON "qti"."normal_maximum" IS 'primary key of NormalMaximum';
@@ -826,6 +844,8 @@ COMMENT ON CONSTRAINT "__test_member_key_package_path_item_c7fxpu3iqf" ON "qti".
 COMMENT ON CONSTRAINT "__test_member_key_package_path_k_denzc3bjp4" ON "qti"."test_member" IS 'key TestMember(package, path, k)';
 
 COMMENT ON CONSTRAINT "__test_member_key_package_path_start_section_item_m344wl3kxu" ON "qti"."test_member" IS 'key TestMember(package, path, start, section, item, itemPackage, document)';
+
+COMMENT ON CONSTRAINT "__test_member_key_package_path_start_item_package_5dvx3fp54b" ON "qti"."test_member" IS 'key TestMember(package, path, start, itemPackage, document)';
 
 COMMENT ON CONSTRAINT "__test_member_subset_kind_emkkbxb5ri" ON "qti"."test_member" IS 'closed id subset check of TestMember.kind';
 
@@ -930,6 +950,10 @@ COMMENT ON CONSTRAINT "__media_fk_package_tk3i6jhyqa" ON "qti"."media" IS 'forei
 COMMENT ON CONSTRAINT "__media_reference_fk_package_path_p3y2jab3i6" ON "qti"."media_reference" IS 'foreign key MediaReference(package, path) to Document(package, path)';
 
 COMMENT ON CONSTRAINT "__media_reference_fk_package_target_fngqunnyzd" ON "qti"."media_reference" IS 'foreign key MediaReference(package, target) to Media(package, path)';
+
+COMMENT ON CONSTRAINT "__member_variable_read_fk_item_package_document_ocpmbkqh5p" ON "qti"."member_variable_read" IS 'foreign key MemberVariableRead(itemPackage, document, variable) to DeclarationName(package, path, identifier)';
+
+COMMENT ON CONSTRAINT "__member_variable_read_fk_package_path_member_item_ktowuiqwt6" ON "qti"."member_variable_read" IS 'foreign key MemberVariableRead(package, path, member, itemPackage, document) to TestMember(package, path, start, itemPackage, document)';
 
 COMMENT ON CONSTRAINT "__min_time_fk_package_path_scope_woogeeppyi" ON "qti"."min_time" IS 'foreign key MinTime(package, path, scope) to Scope(package, path, start)';
 

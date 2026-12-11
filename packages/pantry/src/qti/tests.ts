@@ -9,6 +9,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { DeclarationName } from "#pantry/qti/declarations.ts";
 import { Document } from "#pantry/qti/package.ts";
 import { DocumentReference } from "#pantry/qti/references.ts";
 import {
@@ -176,6 +177,32 @@ export const TestMember = g.law(
       start: natural,
     },
     ["package", "path", "start"],
+  ),
+);
+
+/**
+ * Each prefixed read of a test's processing, `<member>.<variable>`, that names a variable its
+ * member's item must declare, by the reading element's position and the variable: the member's
+ * position and its item, `(itemPackage, document)`, restated so "Variable declared" holds the name
+ * to a declaration of that item in its own package, a `qti-package:` one's included (spec reading
+ * `package-item-ref`; QTI 3.0.1 §6.9.40: a variable "has been declared in a corresponding
+ * variableDeclaration or is one of the built-in variables"). A read of an item's built-in, or of a
+ * name a variable mapping of the member gives (§7.47, §7.48), has no row.
+ */
+export const MemberVariableRead = g.law(
+  entryOf("Variable declared"),
+  g.relation(
+    "MemberVariableRead",
+    {
+      document: EntryPath,
+      itemPackage: PackageName,
+      member: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      variable: QtiIdentifier,
+    },
+    ["package", "path", "start", "variable"],
   ),
 );
 
@@ -410,6 +437,7 @@ export const testRelations = [
   Subsection,
   SectionShuffle,
   TestMember,
+  MemberVariableRead,
   ItemRefSection,
   ItemRefTrait,
   AdaptiveSection,
@@ -584,6 +612,16 @@ export const testLawsByName = {
   ]),
   "Undelivered test": declared("Undelivered test", [
     g.contained(g.on(UndeliverableTest, "package", "path"), g.on(TestRoot, "package", "path")),
+  ]),
+  "Variable declared": declared("Variable declared", [
+    g.contained(
+      g.on(MemberVariableRead, "package", "path", "member", "itemPackage", "document"),
+      g.on(TestMember, "package", "path", "start", "itemPackage", "document"),
+    ),
+    g.contained(
+      g.on(MemberVariableRead, "itemPackage", "document", "variable"),
+      g.on(DeclarationName, "package", "path", "identifier"),
+    ),
   ]),
 } as const;
 
