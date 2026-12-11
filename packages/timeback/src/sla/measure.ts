@@ -701,7 +701,10 @@ const measureSlas = Effect.gen(function* measureSlas() {
       );
       if ([...writer].length === 0) {
         yield* perCall(loaderLogin)(
-          db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } }),
+          db.workload.floorWrite.once({
+            facts: {},
+            params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+          }),
         );
       }
     }),

@@ -96,6 +96,10 @@
  *   JSON body a GET returns of a kept version, which carries write-time fields beside the
  *   document's, stored once by its own digest, so a revert to an earlier body adds no bytes (Neon
  *   round 2 A-9).
+ * - **{@link Feedback}**, **{@link FeedbackQuestion}**, **{@link FeedbackWithdrawn}** and
+ *   **{@link FeedbackQuestionWithdrawn}**: reviewers' feedback on a question or a lesson, its
+ *   question, and its withdrawal, kept for good, the question's side keyed under the question
+ *   (`#timeback/feedback.ts`).
  * - **{@link MediaUrl}** `urlDigest → url, mediaDigest`: MEDIA-CRAWL's manifest, which the loader
  *   writes and a live write resolves its source's addresses against.
  *
@@ -185,6 +189,22 @@ export const documentLaws = {
   "Fact of a change": {
     source:
       "Neon DOC-LEVEL review 2, timeback-layer-review D1, B2 and timeback-review-fold 4: an owner, a metadata value and a test's tools stand exactly where the change that writes them says they are present, and a version's renames, repairs and tools are families fixed at insert, so nothing is attached to a change after it",
+  },
+  "Feedback live once": {
+    source:
+      "TimeBack's partial unique index feedback_identifier_live (beyond-qti-2 0002) and the coordinator's ruling (2026-12-11): an identifier has at most one live row, every withdrawn one kept",
+  },
+  "Feedback of a question": {
+    source:
+      "TimeBack's feedback table (beyond-qti-2 0001, src/db/feedback.ts) and TIMEBACK-PERF's approved shape (2026-12-11): a feedback by its identifier, the service's UUID, with its question exactly where its caller named one, one question a feedback, of the feedback's own type",
+  },
+  "Feedback text": {
+    source:
+      "TimeBack's feedback.feedback (beyond-qti-2 0001): the reviewer's text as sent, its UTF-8 bytes whole, stored once by its digest",
+  },
+  "Feedback withdrawn": {
+    source:
+      "TimeBack's soft delete (src/routes/feedback.ts deleteFeedback) and QTI-service's rulings (2026-12-11): a withdrawal is a fact kept for good, once a feedback; a question's feedback is withdrawn under its question exactly where it is withdrawn",
   },
   "Gap rename": {
     source:
@@ -439,7 +459,12 @@ export const RevisionFloor = named(
   "Above the floor",
   g.relation(
     "RevisionFloor",
-    { floor: g.natural, ordinal: g.natural, source: g.closedId(ChangeSource) },
+    {
+      feedbackOrdinal: g.natural,
+      floor: g.natural,
+      ordinal: g.natural,
+      source: g.closedId(ChangeSource),
+    },
     ["source"],
   ),
 );
@@ -1392,6 +1417,142 @@ export const StructureOutcome = named(
 );
 
 /**
+ * Feedback (lane TIMEBACK-FEEDBACK): reviewers' text about a question or a lesson, which the QTI
+ * service's `/api/feedback` routes create and withdraw, beside the item metadata they touch
+ * (`#timeback/feedback.ts` holds the programs and the reasons). It is PII: a caller's id and their
+ * text, so nothing here names a stored row's value.
+ */
+
+/**
+ * A feedback's type, as TimeBack spells it: question-level or lesson-level, set by the route.
+ */
+export const FeedbackType = g.closed.unordered("FeedbackType", ["LESSON", "QUESTION"]);
+
+/**
+ * An id as a feedback's caller gave it, a feedback's own identifier, its question's, its user's
+ * and its lesson's: any text within {@link identifierMaxBytes}, the empty text among them, as
+ * TimeBack's `z.string()` admits. A question's id names an item only where it is a
+ * {@link DocumentIdentifier} some key holds; any other names none, so a DELETE clears nothing for
+ * it, as TimeBack's does for its falsy `""`. DRAFT bound, set from the census as
+ * {@link identifierMaxBytes} is.
+ */
+export const FeedbackRef = g.str.bytes(identifierMaxBytes);
+
+/**
+ * Which row of its identifier a feedback is: TimeBack's own row id for a loaded one (TimeBack's
+ * table holds one identifier on several rows, all but one soft-deleted, its unique index being
+ * partial), and for one this store creates the database's clock above the freeze's greatest loaded
+ * feedback id, its `ordinalFloor` ("Created after the load", `#timeback/ordinal.ts`).
+ */
+export const FeedbackOrdinal = g.natural;
+
+/**
+ * A feedback's text: its UTF-8 bytes, as the caller sent it (a stored text column holds NFC alone,
+ * and TimeBack's holds whatever a reviewer typed), stored once by its digest, which its feedback
+ * rows name, so a feedback row is written by a query that computes its ordinal and the bytes travel
+ * as rows of their own.
+ */
+export const FeedbackText = named(
+  "Feedback text",
+  g.relation.generated("FeedbackText", { text: g.bytea }, ["digest"], (f) => ({
+    digest: g.generated(g.sha256, g.Crypto.sha256(f.text)),
+  })),
+);
+
+/**
+ * One feedback row, by its identifier (the UUID the QTI service minted, or TimeBack's as loaded)
+ * and its {@link FeedbackOrdinal}, with the floor it was created over (`ordinalFloor`, 0 for a
+ * loaded one): who wrote it (`userId`), its text ({@link FeedbackText}, by digest), its type, its
+ * lesson, its times (the database's clock for one this store creates, TimeBack's as recorded for a
+ * loaded one) and TimeBack's `__v` (`version`, 0 for one this store creates). At most one row of an
+ * identifier is live ({@link LiveFeedback}, "Feedback live once"), as TimeBack's partial unique
+ * index holds, and the routes address that row by its identifier. Whether it names a question
+ * (`hasQuestion`) is fixed when it is inserted, and its question, exactly where it names one, is
+ * {@link FeedbackQuestion} ("Feedback of a question", both ways), so no question is attached to a
+ * feedback after it; its withdrawal is {@link FeedbackWithdrawn}.
+ */
+export const Feedback = named(
+  "Feedback of a question",
+  g.relation(
+    "Feedback",
+    {
+      createdAt: DocumentTime,
+      hasQuestion: g.bool,
+      identifier: FeedbackRef,
+      lessonId: FeedbackRef,
+      ordinal: FeedbackOrdinal,
+      ordinalFloor: g.natural,
+      textDigest: g.sha256,
+      type: g.closedId(FeedbackType),
+      updatedAt: DocumentTime,
+      userId: FeedbackRef,
+      version: g.natural,
+    },
+    ["identifier", "ordinal"],
+  ),
+);
+
+/**
+ * The question a feedback row names, a row exactly where its caller gave one (a lesson's feedback
+ * may name one too), keyed under the question, with the feedback's type beside it, so the
+ * question's live feedback ({@link LiveQuestionFeedback}) is read inside the question's unit alone.
+ */
+export const FeedbackQuestion = named(
+  "Feedback of a question",
+  g.relation(
+    "FeedbackQuestion",
+    {
+      identifier: FeedbackRef,
+      ordinal: FeedbackOrdinal,
+      questionId: FeedbackRef,
+      type: g.closedId(FeedbackType),
+    },
+    ["questionId", "identifier", "ordinal"],
+  ),
+);
+
+/**
+ * A feedback row's withdrawal (TimeBack's soft delete) and when, kept for good: a withdrawn
+ * feedback stays, and no write revives it.
+ */
+export const FeedbackWithdrawn = named(
+  "Feedback withdrawn",
+  g.relation(
+    "FeedbackWithdrawn",
+    { at: DocumentTime, identifier: FeedbackRef, ordinal: FeedbackOrdinal },
+    ["identifier", "ordinal"],
+  ),
+);
+
+/**
+ * The withdrawal of a feedback row that names a question, keyed under the question: exactly the
+ * withdrawals of {@link FeedbackQuestion}'s feedback, so whether a question's feedback is live is
+ * read inside the question's unit, which every create and withdrawal of its feedback borrows.
+ */
+export const FeedbackQuestionWithdrawn = named(
+  "Feedback withdrawn",
+  g.relation(
+    "FeedbackQuestionWithdrawn",
+    { identifier: FeedbackRef, ordinal: FeedbackOrdinal, questionId: FeedbackRef },
+    ["questionId", "identifier", "ordinal"],
+  ),
+);
+
+/**
+ * The unit of a feedback's identifier: every write of its rows and their withdrawals holds the
+ * identifier alone, so "Feedback live once" is judged with every earlier write of the identifier
+ * committed. Bulk, since the loader writes many identifiers in one call.
+ */
+const feedbackKey = g.unit("FeedbackKey", { identifier: FeedbackRef }, "bulk");
+
+/**
+ * The unit of a question's feedback: every write of a feedback that names the question, and every
+ * read of its live feedback, holds the question alone. Bulk, since the loader writes many
+ * questions' feedback in one call.
+ */
+const feedbackSubject = g.unit("FeedbackSubject", { questionId: FeedbackRef }, "bulk");
+
+/**
  * The stored level: every relation above, the key's unit, and the laws over stored fields.
  */
 export const TimebackStored = g.schema.extend(
@@ -1446,6 +1607,12 @@ export const TimebackStored = g.schema.extend(
     StructureNestedRef,
     StructureRule,
     StructureOutcome,
+    FeedbackType,
+    FeedbackText,
+    Feedback,
+    FeedbackQuestion,
+    FeedbackWithdrawn,
+    FeedbackQuestionWithdrawn,
   ],
   [
     timebackKey,
@@ -2281,6 +2448,71 @@ export const TimebackStored = g.schema.extend(
         g.on(StructureItemRef, "package", "path", "start", "name", "identifier"),
       ),
     ),
+    feedbackKey,
+    feedbackSubject,
+    named(
+      "Created after the load",
+      g.check("Feedback_created_after_the_load", Feedback, (f) =>
+        g.Logic.or([g.Logic.eq(f.ordinalFloor, 0n), g.Logic.gt(f.ordinal, f.ordinalFloor)]),
+      ),
+    ),
+    named("Created after the load", g.key(g.on(RevisionFloor, "feedbackOrdinal"))),
+    named(
+      "Created after the load",
+      g.contained(
+        g.on(
+          g.select(Feedback, (f) => g.Logic.gt(f.ordinalFloor, 0n)),
+          "ordinalFloor",
+        ),
+        g.on(RevisionFloor, "feedbackOrdinal"),
+      ),
+    ),
+    named("Feedback text", g.contained(g.on(Feedback, "textDigest"), g.on(FeedbackText, "digest"))),
+    named("Feedback of a question", g.key(g.on(FeedbackQuestion, "identifier", "ordinal"))),
+    named(
+      "Feedback of a question",
+      g.contained(
+        g.on(FeedbackQuestion, "identifier", "ordinal", "type"),
+        g.on(
+          g.select(Feedback, (f) => f.hasQuestion),
+          "identifier",
+          "ordinal",
+          "type",
+        ),
+      ),
+    ),
+    named(
+      "Feedback of a question",
+      g.contained(
+        g.on(
+          g.select(Feedback, (f) => f.hasQuestion),
+          "identifier",
+          "ordinal",
+        ),
+        g.on(FeedbackQuestion, "identifier", "ordinal"),
+      ),
+    ),
+    named(
+      "Feedback withdrawn",
+      g.contained(
+        g.on(FeedbackWithdrawn, "identifier", "ordinal"),
+        g.on(Feedback, "identifier", "ordinal"),
+      ),
+    ),
+    named(
+      "Feedback withdrawn",
+      g.contained(
+        g.on(FeedbackQuestionWithdrawn, "questionId", "identifier", "ordinal"),
+        g.on(FeedbackQuestion, "questionId", "identifier", "ordinal"),
+      ),
+    ),
+    named(
+      "Feedback withdrawn",
+      g.contained(
+        g.on(FeedbackQuestionWithdrawn, "identifier", "ordinal"),
+        g.on(FeedbackWithdrawn, "identifier", "ordinal"),
+      ),
+    ),
   ],
 );
 
@@ -2564,6 +2796,56 @@ export const VersionAfter = g.derived(
 );
 
 /**
+ * Each identifier's live feedback row, the one not withdrawn: at most one ("Feedback live once"),
+ * stored in the identifier's unit, where the routes find the row they address.
+ */
+export const LiveFeedback = g.derived(
+  "LiveFeedback",
+  g.query(TimebackStored).rule((r) => {
+    const { identifier, ordinal, type } = g.v(Feedback, "liveFeedback");
+
+    return r
+      .match(Feedback, { identifier, ordinal, type })
+      .where(r.not(FeedbackWithdrawn, { identifier, ordinal }))
+      .find({ identifier, ordinal, type });
+  }),
+);
+
+/**
+ * A question's live QUESTION feedback: each feedback row of type QUESTION that names the question
+ * and is not withdrawn, all of it read inside the question's unit, so it is stored there, and a
+ * withdrawal reads whether any remains under the borrow that orders it against every other write
+ * of the question's feedback.
+ */
+export const LiveQuestionFeedback = g.derived(
+  "LiveQuestionFeedback",
+  g.query(TimebackStored).rule((r) => {
+    const { identifier, ordinal, questionId } = g.v(FeedbackQuestion, "liveQuestionFeedback");
+
+    return r
+      .match(FeedbackQuestion, { identifier, ordinal, questionId, type: "QUESTION" })
+      .where(r.not(FeedbackQuestionWithdrawn, { identifier, ordinal, questionId }))
+      .find({ identifier, ordinal, questionId });
+  }),
+);
+
+/**
+ * Each withdrawn feedback row that names a question, by its question: what "Feedback withdrawn"
+ * holds equal to {@link FeedbackQuestionWithdrawn}.
+ */
+export const WithdrawnQuestionFeedback = g.derived(
+  "WithdrawnQuestionFeedback",
+  g.query(TimebackStored).rule((r) => {
+    const { identifier, ordinal, questionId } = g.v(FeedbackQuestion, "withdrawnQuestionFeedback");
+
+    return r
+      .match(FeedbackQuestion, { identifier, ordinal, questionId })
+      .match(FeedbackWithdrawn, { identifier, ordinal })
+      .find({ identifier, ordinal, questionId });
+  }),
+);
+
+/**
  * The document level: the stored level, {@link CurrentChange}, and the laws over queries: every
  * key has a latest change, every external reference of a bundled document names its target, and
  * every media file a version's texts name is one of its document's media references.
@@ -2581,6 +2863,9 @@ export const Timeback = g.schema.extend(
     RenamedResponse,
     StructuredTestPart,
     StructuredTestSection,
+    LiveFeedback,
+    LiveQuestionFeedback,
+    WithdrawnQuestionFeedback,
   ],
   [
     named(
@@ -2708,5 +2993,13 @@ export const Timeback = g.schema.extend(
         g.on(StructuredTestSection, "package", "path", "start"),
       ),
     ),
+    named(
+      "Feedback withdrawn",
+      g.contained(
+        g.on(WithdrawnQuestionFeedback, "questionId", "identifier", "ordinal"),
+        g.on(FeedbackQuestionWithdrawn, "questionId", "identifier", "ordinal"),
+      ),
+    ),
+    named("Feedback live once", g.key(g.on(LiveFeedback, "identifier"))),
   ],
 );

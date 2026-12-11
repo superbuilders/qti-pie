@@ -22,18 +22,27 @@ const naturalTop = 9_223_372_036_854_775_807n;
  * below the floor would tie every create at the floor). Where the sum passes the greatest bigint it
  * is the floor itself, which the law refuses. Every
  * create of an ordered row matches it over the floor field of its identity sequence, a key's
- * `ordinal`.
+ * `ordinal`, a feedback row's `feedbackOrdinal`.
  *
  * @param field - The floor's field: the greatest loaded identity of the row's sequence.
  * @returns The query of the created ordinal and its floor.
  */
-export const createdOrdinalOf = (field: "ordinal") =>
+export const createdOrdinalOf = (field: "feedbackOrdinal" | "ordinal") =>
   g.query(Timeback).rule((r) => {
     const freeze = g.v(RevisionFloor, "createdFloor");
-    const loaded = freeze[field];
+    const loaded = g.Logic.cond(
+      g.Type.literal(g.bool, field === "ordinal"),
+      freeze.ordinal,
+      freeze.feedbackOrdinal,
+    );
 
     return r
-      .match(RevisionFloor, { floor: freeze.floor, ordinal: freeze.ordinal, source: "store" })
+      .match(RevisionFloor, {
+        feedbackOrdinal: freeze.feedbackOrdinal,
+        floor: freeze.floor,
+        ordinal: freeze.ordinal,
+        source: "store",
+      })
       .find({
         ordinal: g.Logic.when(
           g.Num.within(

@@ -50,6 +50,16 @@ import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { createdOrdinalOf } from "#timeback/ordinal.ts";
 import {
+  feedbackCreate,
+  feedbackLoad,
+  feedbackQuestionOf,
+  feedbackRowsOf,
+  feedbackWithdraw,
+  feedbackWithdrawClearing,
+  feedbackWithdrawQuestion,
+  liveFeedbackOf,
+} from "#timeback/feedback.ts";
+import {
   BodyContent,
   BodySlot,
   ChangeSource,
@@ -1537,12 +1547,14 @@ export const mediaUrlsWrite = g.ChangeSet.empty(Timeback).insertAll({ MediaUrl: 
 
 /**
  * The revision floor, written once at the freeze, after TimeBack takes its last write: its last
- * revision (`floor`) and its documents' greatest row identity (`ordinal`).
+ * revision (`floor`), its documents' greatest row identity (`ordinal`) and its feedback's
+ * (`feedbackOrdinal`).
  */
 export const floorWrite = g.ChangeSet.empty(Timeback).insert(
   RevisionFloor,
   g.query(Timeback).rule((r) =>
     r.find({
+      feedbackOrdinal: g.param("feedbackOrdinal", g.natural),
       floor: g.param("floor", g.natural),
       ordinal: g.param("ordinal", g.natural),
       source: ChangeSource.handle("store"),
@@ -2214,7 +2226,8 @@ export const timebackReaderOf = (limit: LoginLimit) =>
  * createTestPublished of a test of 68,998 item refs, worst 21,838.074 ms (at 9bc2d6b9 under load
  * about 520; 16,751.446 at 67ecf553); createItemPublished of a 10 MiB item 901.958; 2 x 21,838.074
  * = 43,676.148; the test's 8,119,887 bytes at 12,500 bytes/ms = 649.591 ms; 44,325.739, rounded up.
- * itemsMetadataWrite is timeback_metadata_app's.
+ * itemsMetadataWrite of many keys is timeback_metadata_app's; the writer serves it for one item
+ * alone (markHumanApproved, `#timeback/feedback.ts`).
  *
  * @limitKind provisional
  * @owner Timeback's timeback_writer_app (`#timeback/logins.ts`)
@@ -2264,8 +2277,15 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         ),
         documentOf,
         documentsOf,
+        feedbackCreate: g.clocked(feedbackCreate, clock),
+        feedbackQuestionOf,
+        feedbackWithdraw: g.clocked(feedbackWithdraw, clock),
+        feedbackWithdrawClearing: g.clocked(feedbackWithdrawClearing, clock),
+        feedbackWithdrawQuestion: g.clocked(feedbackWithdrawQuestion, clock),
+        itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
         keyOfName,
         lastPackage,
+        liveFeedbackOf,
         mediaExtensionsOf,
         mediaUrlsOf,
         replyOf,
@@ -2405,6 +2425,8 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
       g.workload(Loader, {
         bundleOf,
         documentOf,
+        feedbackLoad,
+        feedbackRowsOf,
         floorWrite,
         itemTraitsOf,
         keyOfName,

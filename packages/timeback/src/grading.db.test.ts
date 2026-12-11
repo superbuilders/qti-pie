@@ -179,7 +179,7 @@ describe("a grading read", () => {
         const refusals = yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } });
+            yield* db.workload.floorWrite.once({ facts: {}, params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n } });
             const attempts: readonly ((r: Renames) => Renames)[] = [
               (r) => ({
                 ...r,

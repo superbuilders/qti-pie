@@ -50,16 +50,22 @@ const levelSchemas = ["timeback", "timeback_stored"] as const;
  * structure's seven relations (`TestStructure`, `StructurePart`, `StructureSection`,
  * `StructureAttribute`, `StructureItemRef`, `StructureRule`, `StructureOutcome`) and
  * `StructureNestedRef`.
+ * And the feedback store's 5 relations and 2 stored derived ones (`FeedbackText`, `Feedback`,
+ * `FeedbackQuestion`, `FeedbackWithdrawn`, `FeedbackQuestionWithdrawn`; `LiveFeedback`,
+ * `LiveQuestionFeedback`, lane TIMEBACK-FEEDBACK), as generated.
  */
-const tableBudget = 40;
+const tableBudget = 47;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
  * TIMEBACK-PERF): `LiveEntry`'s key and one index a sort, `VersionListing`'s key, and "Created
  * after the load"'s key of the floor's ordinal and its containment's index of a key's floor; and
  * the test structure's keys and law indexes (lane TIMEBACK-STRUCT).
+ * With the feedback store's (lane TIMEBACK-FEEDBACK): each relation's key, FeedbackQuestion's key on
+ * its feedback row, the feedback key its question's type is held to, LiveFeedback's and
+ * LiveQuestionFeedback's keys, and the floor's feedback ordinal's key, as generated.
  */
-const indexBudget = 101;
+const indexBudget = 97;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
