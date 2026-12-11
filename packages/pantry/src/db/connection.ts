@@ -385,7 +385,12 @@ const processServices = NodeChildProcessSpawner.layer.pipe(
  * takes none.
  *
  * The command's bound is its own: past it, the run's scope closes, which sends the command's
- * process group SIGTERM, then SIGKILL after {@link commandKillGrace}, and the run fails. Nothing
+ * process group SIGTERM, then SIGKILL after {@link commandKillGrace}, and waits until every process
+ * of the group is gone; only then does the run fail. The bound races the spawn and the read inside
+ * the scope, never the scoped run itself: a race resumes with its winner without awaiting its
+ * loser's interruption (Effect's `raceFirst`, which `timeout` is), so a bound around the scoped
+ * run failed while the stop was still in flight, and a process of the group could outlive the
+ * failure. Nothing
  * else stops it: grizzle runs an attempt's password Effect detached from the attempt
  * (`Effect.runPromiseWith`), so an attempt that times out or is interrupted leaves the command to
  * this bound.
@@ -408,18 +413,30 @@ const runPasswordCommand = (
 ): Effect.Effect<Redacted.Redacted, PasswordCommandError> =>
   Effect.gen(function* passwordCommandRun() {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const handle = yield* spawner.spawn(
-      ChildProcess.make(command, [role], {
-        forceKillAfter: commandKillGrace,
-        stderr: "inherit",
-        stdin: "inherit",
-        stdout: "pipe",
-      }),
-    );
-    const { exitCode, output } = yield* Effect.all(
-      { exitCode: handle.exitCode, output: Stream.mkString(Stream.decodeText(handle.stdout)) },
-      { concurrency: "unbounded" },
-    );
+    const ran = yield* Effect.gen(function* passwordCommandSpawned() {
+      const handle = yield* spawner.spawn(
+        ChildProcess.make(command, [role], {
+          forceKillAfter: commandKillGrace,
+          stderr: "inherit",
+          stdin: "inherit",
+          stdout: "pipe",
+        }),
+      );
+
+      return yield* Effect.all(
+        { exitCode: handle.exitCode, output: Stream.mkString(Stream.decodeText(handle.stdout)) },
+        { concurrency: "unbounded" },
+      );
+    }).pipe(Effect.timeoutOption(timeout));
+    if (Option.isNone(ran)) {
+      return yield* new PasswordCommandTimedOut({
+        command,
+        role,
+        timeout: Duration.format(timeout),
+      });
+    }
+
+    const { exitCode, output } = ran.value;
     const password = output.trim();
     if (exitCode !== ChildProcessSpawner.ExitCode(0)) {
       return yield* new PasswordCommandFailed({ command, exitCode, role });
@@ -435,13 +452,6 @@ const runPasswordCommand = (
     Effect.catchTag("PlatformError", (cause) =>
       Effect.fail(new PasswordCommandNotRun({ command, reason: cause.message, role })),
     ),
-    Effect.timeoutOrElse({
-      duration: timeout,
-      orElse: () =>
-        Effect.fail(
-          new PasswordCommandTimedOut({ command, role, timeout: Duration.format(timeout) }),
-        ),
-    }),
     Effect.provide(processServices),
     Effect.withSpan("db.passwordCommand", { attributes: { role } }),
   );
