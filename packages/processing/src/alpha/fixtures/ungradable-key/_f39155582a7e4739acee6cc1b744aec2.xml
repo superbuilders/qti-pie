@@ -1,0 +1,39 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="_f39155582a7e4739acee6cc1b744aec2" title="Geometry: Pool Volume and Gallons" adaptive="false" time-dependent="false" xml:lang="en">
+  
+  <qti-response-declaration identifier="RESPONSE_BLANK_1" cardinality="single" base-type="float">
+    <qti-correct-response>
+      <qti-value>22</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="RESPONSE_BLANK_2" cardinality="single" base-type="float">
+    <qti-correct-response>
+      <qti-value>165</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" view="author"/>
+  <qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float" view="author">
+    <qti-default-value>
+      <qti-value>2.0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+
+  <qti-item-body>
+    <qti-prompt/>
+    <p>A child-sized swimming pool can be modeled by a cylinder. The pool has a diameter of</p>
+    <p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mrow><mn>6</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow></mrow><annotation encoding="application/x-tex">6 \frac{1}{2}</annotation></semantics></math></p>
+    <p>feet and a height of 12 inches. The pool is filled with water to</p>
+    <p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mrow><mfrac><mn>2</mn><mn>3</mn></mfrac></mrow></mrow><annotation encoding="application/x-tex">\frac{2}{3}</annotation></semantics></math></p>
+    <p>of its height. Determine and state the volume of the water in the pool, to the nearest cubic foot.</p>
+    <qti-text-entry-interaction response-identifier="RESPONSE_BLANK_1" expected-length="10"/>
+    <p>One cubic foot equals 7.48 gallons of water. Determine and state, to the nearest gallon, the number of gallons of water in the pool.</p>
+    <qti-text-entry-interaction response-identifier="RESPONSE_BLANK_2" expected-length="10"/>
+  </qti-item-body>
+
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-base-value base-type="float">0.0</qti-base-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+
+</qti-assessment-item>

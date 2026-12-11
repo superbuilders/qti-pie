@@ -448,7 +448,10 @@ list holds.
   identifier's correct response is refused at admission, where plate refused it before (606 of 96,642 converted
   TimeBack items). A file has no lexical form, so no `qti-value` of a file declaration is admitted. A
   declaration that writes no base type, or one outside the list, types none of its values: the grammar judges its
-  `base-type`. (Lane PLATE-ADMIT-AGREE, 2026-12-11.)
+  `base-type`. (Lane PLATE-ADMIT-AGREE, 2026-12-11.) processing's compile reads each such value through the same
+  reader and refuses one that reads as none (`attribute`), so a document admitted with it (QTI-service's ruling for
+  LOAD: admission takes every TimeBack item) is stored and never served for credit, as upstream's compile refused
+  it. (Lane HC-READINGS, 2026-12-11.)
 
 - [`plate-details-admission`] **Admission keeps plate's disclosure pair only where plate reads it, by plate's own
   law; a pair in an interaction's prompt is refused.** The pair (`div.plate-details` led by `div.plate-summary`,
@@ -6071,7 +6074,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
     box it was (`typedNumberOf`, `enteredReading` in `@qti-pie/plate`'s `model/typed-text.ts`): nothing changes for a
     child. An item whose response processing would hold no rule to stand the refusal beside (none; a template the
     package does not hold; a published template, which scores RESPONSE alone, beside another converted response)
-    is left as written: the core refuses each. The base type changes only where the
+    is left as written: the core refuses each. So is a response whose declared type does not read a copy it writes
+    (its correct response, default or a map key: `9.15 x 10^-19`, `2.6*10^2`, `The 3rd President`), which the core
+    refuses `attribute` as upstream's compile refused it (QTI-service's ruling for LOAD: an item whose key cannot
+    be graded refuses at compile, never at admission), and a response the response processing never reads, so the
+    refusal is never its only read and an item of several parts that reads one not at all is refused
+    `undeclared-scoring`, as upstream refused it. The base type changes only where the
     replay of the old service's handoff vectors and DEV-RULINGS §2's slack proves every verdict unchanged
     (`src/alpha/timeback/typed-number.test.ts`). A container number response, and one no typed interaction binds (a
     slider's), is left as written. A converted response, its interaction so marked, holds a number, not typed text:
@@ -6179,7 +6187,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
     program reads SCORE anywhere (a condition's `SCORE > 2` among them), since narrowing it could change a verdict;
     `full-marks` writes the old verdict's SCORE rule into an item that declares `normal-maximum` too; `grader-points`
     rewrites a non-positive `normal-maximum` in place rather than writing a second; `identifiers`, rebinding an
-    interaction to the one declared response no interaction binds, renames every read of the old identifier too;
+    interaction to the one declared response no interaction binds, renames every read of the old identifier too,
+    and rebinds none where the processing reads both identifiers, which would merge two responses it reads apart
+    (8 pcb-items whose RESPONSE4, keyed 7, would also have to match RESPONSE1's 2): the core refuses those
+    `unknown-identifier`, as upstream refused them;
     `score-decl` declares an outcome set from SCORE in the pass that declares SCORE; and a character reference past
     U+10FFFF is kept as written, never decoded, so no rule throws (the repairs module's entries refuse such a text).
   - `entities`: an HTML entity name outside comments, CDATA sections and processing instructions (`&nbsp;`,

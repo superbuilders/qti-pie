@@ -33,10 +33,16 @@
  * The refusal is a rule, so it needs rules to stand beside: a published template the response
  * processing names is written out whichever responses it reads, and an item whose response
  * processing writes no rule even then (none at all, or a template the package does not hold, which
- * the core refuses) is left as written. A container response, and a number response no typed
- * interaction binds (a slider's), is left as written: the slider posts a numeral of its type. The
- * converter runs after `text-entry-normalise`, which reads only string responses, and changes
- * nothing it has written: the item itself where nothing changes.
+ * the core refuses) is left as written. So is a response whose declared type does not read a copy
+ * it writes (a correct response, default or map key of `9.15 x 10^-19` or `The 3rd President`
+ * under `integer` or `float`): the core refuses it (`attribute`) as upstream's compile refused it,
+ * and the converter never makes such a key readable. So is a response the item's processing never
+ * reads: the refusal would be its only read, and the core refuses an item of several parts whose
+ * processing reads one of them not at all (`undeclared-scoring`), as upstream's compile refused it.
+ * A container response, and a number response no typed interaction binds (a slider's), is left as
+ * written: the slider posts a numeral of its type. The converter runs after `text-entry-normalise`,
+ * which reads only string responses, and changes nothing it has written: the item itself where
+ * nothing changes.
  *
  * @module
  */
@@ -53,6 +59,7 @@ import {
   processingOf,
   qtiElement,
   readerDefinitions,
+  readIdentifiers,
   readThrough,
   templateWritten,
   typedDeclarations,
@@ -60,6 +67,7 @@ import {
 } from "#processing/alpha/timeback/response-reads.ts";
 import type { MapEntryRead } from "#processing/alpha/timeback/response-reads.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
+import { readsItsCopies } from "#processing/compile/declarations.ts";
 import { mapped, withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
@@ -240,27 +248,35 @@ const marked = (root: XmlElement, bases: ReadonlyMap<string, "float" | "integer"
  * @returns The item, its typed number responses read in its content; itself where none is read.
  */
 export const typedNumberReading = (root: XmlElement): XmlElement => {
-  const numbers = new Map(
+  const typed = new Map(
     [...typedDeclarations(root)].flatMap(([identifier, declaration]) => {
       const base = attributeOf(declaration, "base-type");
 
       return (base === "integer" || base === "float") &&
-        attributeOf(declaration, "cardinality") === "single"
+        attributeOf(declaration, "cardinality") === "single" &&
+        readsItsCopies(declaration, base)
         ? [[identifier, { base, declaration }] as const]
         : [];
     }),
   );
-  if (numbers.size === 0) {
+  if (typed.size === 0) {
     return root;
   }
 
   const places = placesPast(root);
-  const responses: ReadonlySet<string> = new Set(numbers.keys());
-  const expanded = templateWritten(root, responses, places);
+  const expanded = templateWritten(root, new Set(typed.keys()), places);
   const unwritten = processingOf(expanded);
   if (unwritten === undefined || qtiChildren(unwritten).length === 0) {
     return root;
   }
+
+  const readByProcessing = readIdentifiers(unwritten);
+  const numbers = new Map([...typed].filter(([identifier]) => readByProcessing.has(identifier)));
+  if (numbers.size === 0) {
+    return root;
+  }
+
+  const responses: ReadonlySet<string> = new Set(numbers.keys());
 
   const written = marked(
     expanded,

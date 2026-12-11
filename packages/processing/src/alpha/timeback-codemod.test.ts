@@ -162,6 +162,16 @@ describe("STORE-DECLARE's codemod, as qti-pie owns it", () => {
     assert.strictEqual(summary.kind === "graded" ? summary.correct : undefined, true);
   });
 
+  it("leaves an interaction's undeclared response unbound where rebinding it would merge two responses the processing reads apart", () => {
+    const xml = item(
+      `<qti-response-declaration identifier="RESPONSE4" cardinality="single" base-type="string"><qti-correct-response><qti-value>7</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE1"/></p></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-and><qti-match><qti-variable identifier="RESPONSE1"/><qti-base-value base-type="string">2</qti-base-value></qti-match><qti-match><qti-variable identifier="RESPONSE4"/><qti-base-value base-type="string">7</qti-base-value></qti-match></qti-and><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing>`,
+    );
+    const written = rule("identifiers")(xml) ?? xml;
+    assert.include(written, `response-identifier="RESPONSE1"`);
+    const compiled = compiledFrom(written);
+    assert.strictEqual(compiled.ok ? "compiled" : compiled.refusal.code, "unknown-identifier");
+  });
+
   it("reads a text holding a character reference past U+10FFFF without throwing", () => {
     assert.doesNotThrow(() =>
       codemodContent(

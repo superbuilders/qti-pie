@@ -1,0 +1,94 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="pcb-item-76d32dc62e6144018335a710dde8adaa" title="Place Value &amp; Numbers (Up to 120)_Put numbers in order - up to 20" adaptive="false" time-dependent="false"> 
+<!-- Response declarations --> 
+<qti-response-declaration identifier="RESPONSE1" cardinality="single" base-type="string"> 
+<qti-correct-response> 
+<qti-value>18</qti-value> 
+</qti-correct-response> 
+</qti-response-declaration> 
+
+<qti-response-declaration identifier="RESPONSE3" cardinality="single" base-type="string"> 
+<qti-correct-response> 
+<qti-value>17</qti-value> 
+</qti-correct-response> 
+</qti-response-declaration> 
+<qti-response-declaration identifier="RESPONSE4" cardinality="single" base-type="string"> 
+<qti-correct-response> 
+<qti-value>14</qti-value> 
+</qti-correct-response> 
+</qti-response-declaration> 
+<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"> 
+<qti-default-value> 
+<qti-value>0</qti-value> 
+</qti-default-value> 
+</qti-outcome-declaration> 
+<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/> 
+<qti-item-body> 
+Put these numbers in order from greatest to least:<br/> 
+<span style="font-size:25px; padding-left:15px;">14, 18, 17</span><br/><br/> 
+<qti-text-entry-interaction response-identifier="RESPONSE1" class="qti-input-width-5" expected-length="4"/> 
+<qti-text-entry-interaction response-identifier="RESPONSE2" class="qti-input-width-5" expected-length="4"/> 
+<qti-text-entry-interaction response-identifier="RESPONSE3" class="qti-input-width-5" expected-length="4"/><b style="font-size:1px;">,</b> 
+
+<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show"> 
+<qti-content-body> 
+<!-- Optional correct message --> 
+</qti-content-body> 
+</qti-modal-feedback> 
+<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show"> 
+<qti-content-body> 
+<h3>Correct Answer: <span>18, 17, 14</span></h3> 
+<h3>Solution:</h3> 
+<h6>First, find the greatest number among the given numbers.</h6> 
+<h6>When we count up from 1, we say <b>18</b> after 14 and 17. So, <b>18</b> is the greatest. 
+<img src="https://timeback-media.s3.us-west-2.amazonaws.com/vaidik/M_1_Put_numbers_in_order_-_up_to_20_CCX__63_-1765362241449-3.png" style="width: auto; height: auto;"/> The numbers left are 14 and 17.</h6> 
+<h6>The greatest number between 14 and 17 is <b>17</b>. So, <b>17</b> goes next to 18 in the order.</h6> 
+<img src="https://timeback-media.s3.us-west-2.amazonaws.com/vaidik/M_1_Put_numbers_in_order_-_up_to_20_CCX__66_-1765362241441-0.png" style="width: auto; height: auto;"/> 
+<h6>The only number left is <b>14</b>, so it goes last.</h6> 
+<img src="https://timeback-media.s3.us-west-2.amazonaws.com/vaidik/M_1_Put_numbers_in_order_-_up_to_20_CCX__64_-1765362241448-2.png" style="width: auto; height: auto;"/> So, the numbers in order from greatest to least are: <br/><strong>18, 17, 14</strong>. 
+
+</qti-content-body> 
+</qti-modal-feedback> 
+</qti-item-body> 
+<!-- Custom response processing: CORRECT only if all four are correct --> 
+<qti-response-processing> 
+<!-- default score 0 --> 
+<qti-set-outcome-value identifier="SCORE"> 
+<qti-base-value base-type="float">0</qti-base-value> 
+</qti-set-outcome-value> 
+<qti-response-condition> 
+<qti-response-if> 
+<qti-and> 
+<qti-match> 
+<qti-variable identifier="RESPONSE1"/> 
+<qti-base-value base-type="string">18</qti-base-value> 
+</qti-match> 
+<qti-match> 
+<qti-variable identifier="RESPONSE2"/> 
+<qti-base-value base-type="string">17</qti-base-value> 
+</qti-match> 
+<qti-match> 
+<qti-variable identifier="RESPONSE3"/> 
+<qti-base-value base-type="string">15</qti-base-value> 
+</qti-match> 
+<qti-match> 
+<qti-variable identifier="RESPONSE4"/> 
+<qti-base-value base-type="string">14</qti-base-value> 
+</qti-match> 
+</qti-and> 
+<!-- all correct --> 
+<qti-set-outcome-value identifier="SCORE"> 
+<qti-base-value base-type="float">1</qti-base-value> 
+</qti-set-outcome-value> 
+<qti-set-outcome-value identifier="FEEDBACK"> 
+<qti-base-value base-type="identifier">CORRECT</qti-base-value> 
+</qti-set-outcome-value> 
+</qti-response-if> 
+<qti-response-else> 
+<!-- anything else --> 
+<qti-set-outcome-value identifier="FEEDBACK"> 
+<qti-base-value base-type="identifier">INCORRECT</qti-base-value> 
+</qti-set-outcome-value> 
+</qti-response-else> 
+</qti-response-condition> 
+</qti-response-processing> 
+</qti-assessment-item>

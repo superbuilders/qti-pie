@@ -24,7 +24,7 @@ import type {
   View,
 } from "#processing/program.ts";
 import { baseTypes, container, nullOf, recordOf, textValue } from "#processing/value.ts";
-import type { BaseType, RecordField, Single, Value, ValueType } from "#processing/value.ts";
+import type { BaseType, Null, RecordField, Single, Value, ValueType } from "#processing/value.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -169,10 +169,53 @@ const singleOf = (
 ): Checked<Single | undefined> => {
   const read = readSingle(base, textOf(value));
   if (read === undefined) {
-    return refused("attribute", place, `write each qti-value as a ${base}`);
+    return refused(
+      "attribute",
+      place,
+      `write each qti-value as a value of base type ${base}: "${textOf(value)}" is none (QTI 3.0.1 BaseTypeEnum)`,
+    );
   }
 
   return checked(read.kind === "null" ? undefined : read);
+};
+
+/**
+ * A map entry's key read in its response's base type, its tabs and line ends read as spaces
+ * (`map-key` is an `xs:normalizedString`, reading `typed-value-whitespace`).
+ *
+ * @param base - The response's base type.
+ * @param entry - The `qti-map-entry`.
+ * @returns The key, NULL, or `undefined` where the base type reads none.
+ */
+const mapKeyOf = (base: BaseType, entry: XmlElement): Null | Single | undefined =>
+  readSingle(base, (attributeOf(entry, "map-key") ?? "").replaceAll(lineBreakOrTab, " "));
+
+/**
+ * Whether a single or container declaration's base type reads every copy it writes: each
+ * `qti-value` of its correct response and its default, and each map entry's key. Where one is not
+ * read, the core refuses the declaration (`attribute`, as upstream's compile refused it).
+ *
+ * @param declaration - The declaration.
+ * @param base - Its base type.
+ * @returns Whether every copy reads.
+ */
+export const readsItsCopies = (declaration: XmlElement, base: BaseType): boolean => {
+  const values = ["qti-correct-response", "qti-default-value"].flatMap((local) => {
+    const holder = childNamed(declaration, local);
+
+    return holder === undefined ? [] : childrenNamed(holder, "qti-value");
+  });
+  const mapping = childNamed(declaration, "qti-mapping");
+  const entries = mapping === undefined ? [] : childrenNamed(mapping, "qti-map-entry");
+
+  return (
+    values.every((value) => readSingle(base, textOf(value)) !== undefined) &&
+    entries.every((entry) => {
+      const key = mapKeyOf(base, entry);
+
+      return key !== undefined && key.kind !== "null";
+    })
+  );
 };
 
 /**
@@ -372,23 +415,19 @@ const mappingOf = (
   const entries: MapEntry[] = [];
   for (const entry of childrenNamed(mapping, "qti-map-entry")) {
     const at = placeOf(entry);
-    const key = readSingle(
-      base,
-      (attributeOf(entry, "map-key") ?? "").replaceAll(lineBreakOrTab, " "),
-    );
-    const value = readDouble(collapsed(attributeOf(entry, "mapped-value") ?? ""));
-    const caseSensitive = readBoolean(collapsed(attributeOf(entry, "case-sensitive") ?? "false"));
-    if (
-      key === undefined ||
-      key.kind === "null" ||
-      value === undefined ||
-      caseSensitive === undefined
-    ) {
+    const key = mapKeyOf(base, entry);
+    if (key === undefined || key.kind === "null") {
       return refused(
         "attribute",
         at,
-        "write each map entry's map-key, mapped-value and case-sensitive",
+        `write each map entry's map-key as a value of base type ${base}: "${attributeOf(entry, "map-key") ?? ""}" is none (QTI 3.0.1 BaseTypeEnum)`,
       );
+    }
+
+    const value = readDouble(collapsed(attributeOf(entry, "mapped-value") ?? ""));
+    const caseSensitive = readBoolean(collapsed(attributeOf(entry, "case-sensitive") ?? "false"));
+    if (value === undefined || caseSensitive === undefined) {
+      return refused("attribute", at, "write each map entry's mapped-value and case-sensitive");
     }
 
     entries.push({ caseSensitive, key, value });

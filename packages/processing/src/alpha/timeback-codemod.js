@@ -1040,7 +1040,8 @@ function plan(xml) {
       const b = BINDS[i.local];
       return b !== undefined && b.cards.includes(d.attrs.get("cardinality")?.value ?? "") && b.bases.includes(retyped.has(collapsed(d.attrs.get("identifier").value)) ? "string" : d.attrs.get("base-type")?.value ?? "");
     };
-    if (unbound.length === 1 && undeclaredBinders.length === 1 && fits(unbound[0][1])) {
+    const merges = unbound.length === 1 && [x, unbound[0][0]].every((id) => els.some((e) => READS.has(e.local) && collapsed(e.attrs.get("identifier")?.value ?? "") === id));
+    if (unbound.length === 1 && undeclaredBinders.length === 1 && fits(unbound[0][1]) && !merges) {
       edit({ start: a.start, end: a.end, text: unbound[0][0] });
       for (const e of els) {
         const read = READS.has(e.local) ? e.attrs.get("identifier") : undefined;

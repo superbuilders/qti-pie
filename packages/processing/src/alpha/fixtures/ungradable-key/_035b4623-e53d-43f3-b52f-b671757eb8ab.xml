@@ -1,0 +1,50 @@
+
+  <qti-assessment-item
+    xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="_035b4623-e53d-43f3-b52f-b671757eb8ab"
+    title="Range Plotter"
+    time-dependent="false"
+    xml:lang="en-US"
+  >
+    <qti-response-declaration identifier="_RESPONSE" cardinality="multiple" base-type="directedPair">
+      <qti-correct-response>
+        <qti-value>_jxgBoard29069L109,_jxgBoard29069L109</qti-value>
+      </qti-correct-response>
+      
+    </qti-response-declaration>
+    <qti-outcome-declaration identifier="_SCORE" cardinality="single" base-type="float">
+      <qti-default-value><qti-value>0</qti-value></qti-default-value>
+    </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="_FEEDBACK" cardinality="single" base-type="identifier">
+      
+    </qti-outcome-declaration>
+    <qti-item-body>
+      <qti-graphic-gap-match-interaction max-associations="1" response-identifier="_RESPONSE" class="qti-choices-left">
+        <qti-prompt><p><span>The length of a yellow ribbon is <span data-latex="6.75"></span> inches. The length of a green ribbon is greater than the length of the yellow ribbon.</span></p><p><br /></p><p><span>On the number line, graph of an inequality that represents all the possible lengths, in inches, of the green ribbon?</span></p><p><br /></p><p><span>Click on a solution set indicator (below the number line), then click on the appropriate location on the number line.</span></p></qti-prompt>
+        <img src="" alt="No image provided" />
+        <qti-gap-img identifier="placeholder_gapimg" match-max="1">
+          <img src="" alt="Placeholder gap image" />
+        </qti-gap-img>
+        <qti-associable-hotspot identifier="placeholder_hotspot" shape="rect" coords="0,0,10,10" match-max="1" />
+      </qti-graphic-gap-match-interaction>
+    </qti-item-body>
+    <qti-response-processing>
+      <qti-response-condition>
+        <qti-response-if>
+          <qti-is-null>
+            <qti-variable identifier="_RESPONSE"/>
+          </qti-is-null>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-base-value base-type="float">0.0</qti-base-value>
+          </qti-set-outcome-value>
+        </qti-response-if>
+        <qti-response-else>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-map-response identifier="_RESPONSE"/>
+          </qti-set-outcome-value>
+        </qti-response-else>
+      </qti-response-condition>
+    </qti-response-processing>
+  </qti-assessment-item>

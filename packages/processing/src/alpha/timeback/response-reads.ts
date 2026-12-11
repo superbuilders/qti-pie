@@ -217,7 +217,7 @@ export const placesPast = (root: XmlElement): Places => ({ next: lastPlace(root)
  * @param processing - The `qti-response-processing`.
  * @returns The identifiers.
  */
-const readIdentifiers = (processing: XmlElement): ReadonlySet<string> =>
+export const readIdentifiers = (processing: XmlElement): ReadonlySet<string> =>
   new Set(
     elementsOf(processing)
       .filter(
