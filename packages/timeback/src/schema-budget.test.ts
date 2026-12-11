@@ -49,7 +49,10 @@ const levelSchemas = ["timeback", "timeback_stored"] as const;
  * repeated gaps and slider shifts), `MediaFile` (a stored file's extension by its digest), the test
  * structure's seven relations (`TestStructure`, `StructurePart`, `StructureSection`,
  * `StructureAttribute`, `StructureItemRef`, `StructureRule`, `StructureOutcome`) and
- * `StructureNestedRef`.
+ * `StructureNestedRef`. A package named by its bundle's SHA-256 (lane PKG-NAMING) takes
+ * `PackageBundle` away and stores the derived `StructuredTestPart` and `StructuredTestSection`,
+ * since their package's facts sit under pantry's sealed `Package` unit rather than a unit of this
+ * level's own, which the shared key leaves no room for.
  * And the feedback store's 5 relations and 2 stored derived ones (`FeedbackText`, `Feedback`,
  * `FeedbackQuestion`, `FeedbackWithdrawn`, `FeedbackQuestionWithdrawn`; `LiveFeedback`,
  * `LiveQuestionFeedback`, lane TIMEBACK-FEEDBACK), as generated.

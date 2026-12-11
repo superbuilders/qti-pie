@@ -1,6 +1,7 @@
 /**
  * A test fixture's package name, computed as the publisher computes it: the package's files
- * admitted in memory (pantry's `admitEntries`) and named by their content (`packageNameOf`), so a
+ * admitted in memory (pantry's `admitHeldEntries`, every entry but the manifest and the documents put
+ * in a store held in memory) and named by their content (`packageNameOf`), so a
  * case can state the name its rows key before anything is published. A package's name is its
  * content's digest, never a name the case chooses; a fixture's manifest therefore states no name of
  * its own.
@@ -9,9 +10,10 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import { Effect, Result } from "effect";
-import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
+import { admitHeldEntries } from "@qti-pie/pantry/import/admit.ts";
 import { packageNameOf, sha256Of } from "@qti-pie/pantry/import/extract.ts";
-import type { PackageFile } from "@qti-pie/pantry/package/read.ts";
+import { memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
+import type { HeldFile } from "@qti-pie/pantry/package/read.ts";
 import { parsePackagePath } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
@@ -25,13 +27,17 @@ export const nameOfFiles = (
   files: Readonly<Record<string, string | Uint8Array>>,
 ): Promise<g.Sha256> => {
   const encoder = new TextEncoder();
-  const entries = Object.entries(files).map(([path, data]): PackageFile => ({
+  const entries = Object.entries(files).map(([path, data]): HeldFile => ({
     bytes: typeof data === "string" ? encoder.encode(data) : data,
     kind: path === "imsmanifest.xml" ? "manifest" : "file",
     path: Result.getOrThrow(parsePackagePath(path)),
   }));
 
-  return Effect.runPromise(Effect.orDie(Effect.map(admitEntries(entries), packageNameOf)));
+  return Effect.runPromise(
+    Effect.orDie(
+      Effect.map(admitHeldEntries(entries), packageNameOf).pipe(Effect.provide(memoryMediaStore)),
+    ),
+  );
 };
 
 /**
