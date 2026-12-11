@@ -187,6 +187,8 @@ export const batchTraitsOf = (
         return [
           ...(mode?.adaptive === true ? (["adaptive"] as const) : []),
           ...(mode?.hasTemplateProcessing === true ? (["templateProcessing"] as const) : []),
+          ...(mode?.hasPartialCredit === true ? (["partialCredit"] as const) : []),
+          ...(mode?.hasAutoplay === true ? (["autoplay"] as const) : []),
           ...(uploads.has(path) ? (["upload"] as const) : []),
           ...(files.has(path) ? (["fileDeclaration"] as const) : []),
           ...(scored.has(path) ? [] : (["unscored"] as const)),
