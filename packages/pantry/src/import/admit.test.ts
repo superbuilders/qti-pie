@@ -289,6 +289,44 @@ describe("import/admit.ts, a stimulus ref outside its package", () => {
   );
 });
 
+describe("import/admit.ts, a kinded medium", () => {
+  it.effect(
+    "serves a .webm a card plays as audio, withholds one no document references, and refuses one no element plays",
+    () =>
+      Effect.gen(function* kinded() {
+        const carded = item.replace(
+          "</qti-item-body>",
+          '</qti-item-body><qti-catalog-info><qti-catalog id="c"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">said.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>',
+        );
+        const exit = yield* admitted({
+          ...base,
+          "item.xml": carded,
+          "listed.webm": "listed",
+          "said.webm": "said",
+        });
+        assert.deepStrictEqual(rulesOf(exit), []);
+        if (Exit.isSuccess(exit)) {
+          assertThat(
+            exit.value.media.map(({ mediaType, path }) => `${path} ${mediaType}`),
+            multisetOf(["listed.webm withheld", "said.webm audio/webm"]),
+          );
+        }
+
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted({
+              ...base,
+              "item.xml": item.replace("Pick one.", 'Pick one. <a href="said.webm">Listen</a>'),
+              "said.webm": "said",
+            }),
+          ),
+          ["media-kind"],
+          "a hyperlink plays no medium, so a .webm it names has no kind",
+        );
+      }),
+  );
+});
+
 describe("import/admit.ts, media-external", () => {
   /**
    * The base item with a fragment after its prompt.
