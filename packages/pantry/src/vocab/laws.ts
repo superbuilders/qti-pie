@@ -848,7 +848,7 @@ export const lawTable = {
   "Operator facts": {
     rule: "stored-fact",
     source:
-      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §7.29 customOperator: each custom operator call with its class, definition and operands, ranked gaplessly from 0, each operand's variable or literal (operators.ts)",
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §7.29 customOperator: each custom operator call with its class, definition and operands, ranked gaplessly from 1, each operand's variable or literal (operators.ts)",
   },
   "Outcome only": {
     rule: "outcome-only",

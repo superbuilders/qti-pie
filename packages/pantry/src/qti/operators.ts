@@ -1,9 +1,9 @@
 /**
  * The custom operator facts (design.md §(a), Neon r2 B-2): each `qti-custom-operator` call of an
- * item's or a test's processing, its operands ranked from 0, and each operand's variable or
- * literal. The registry's bound operators, recorded applications and profile checks read them.
- * Named `CustomOperatorCall` and `CustomOperatorOperand` so they meet none of the registry roster's
- * `CustomOperator` and `OperatorOperand`.
+ * item's or a test's processing, its operands ranked from 1, as the registry's slots are, and each
+ * operand's variable or literal. The registry's bound operators, recorded applications and profile
+ * checks read them. Named `CustomOperatorCall` and `CustomOperatorOperand` so they meet none of the
+ * registry roster's `CustomOperator` and `OperatorOperand`.
  *
  * @module
  */
@@ -63,8 +63,9 @@ export const CustomOperatorDefinition = g.law(
 
 /**
  * Each operand of a custom operator call, by the call's position and its rank among the call's
- * operands, from 0 with no gap: its element's position, its kind, and the base type and
- * cardinality the registry fits it by, with whether every member of a container is a base value.
+ * operands, from 1 with no gap, as the registry numbers its slots and the old OperandOf did: its
+ * element's position, its kind, and the base type and cardinality the registry fits it by, with
+ * whether every member of a container is a base value.
  */
 export const CustomOperatorOperand = g.law(
   entryOf("Operator facts"),
@@ -151,7 +152,7 @@ export const operatorLaws = declared("Operator facts", [
   ),
   g.contained(
     g.on(
-      g.select(CustomOperatorOperand, (o) => o.gt(o.rank, 0n)),
+      g.select(CustomOperatorOperand, (o) => o.gt(o.rank, 1n)),
       "package",
       "path",
       "operator",
@@ -159,6 +160,7 @@ export const operatorLaws = declared("Operator facts", [
     ),
     g.on(CustomOperatorOperand, "package", "path", "operator", "rank"),
   ),
+  g.check("Operand_rank_from_one", CustomOperatorOperand, (o) => o.ge(o.rank, 1n)),
   g.contained(
     g.on(OperandVariable, "package", "path", "operator", "rank", "kind"),
     g.on(CustomOperatorOperand, "package", "path", "operator", "rank", "kind"),
