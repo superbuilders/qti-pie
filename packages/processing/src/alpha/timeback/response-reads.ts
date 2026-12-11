@@ -14,6 +14,7 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import { copiedAt, lastPlace, withChildren } from "#processing/alpha/timeback/tree.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { publishedTemplate } from "#processing/compile/document.ts";
@@ -102,6 +103,48 @@ export const typedDeclarations = (root: XmlElement): ReadonlyMap<string, XmlElem
 
         return bound.has(identifier) ? [[identifier, child] as const] : [];
       }),
+  );
+};
+
+/**
+ * The white space a `class` attribute's tokens are separated by (HTML's ASCII white space).
+ */
+const classSpaces = regex("[\\t\\n\\f\\r ]+", "u");
+
+/**
+ * The classes `typed-number-reading` marks a converted interaction with, which `@qti-pie/plate`
+ * reads a `string` box marked as typing a number of a base type by (`typedNumberClasses` in its
+ * `#plate/model/typed-text.ts`).
+ */
+export const typedNumberClasses = {
+  float: "plate-typed-float",
+  integer: "plate-typed-integer",
+} as const;
+
+/**
+ * The responses `typed-number-reading` converted: those a typed interaction of the item body marked
+ * with one of {@link typedNumberClasses} binds. Their `string` declarations hold numbers, read
+ * through `read-integer` or `read-number`, so no reading of typed text applies to them.
+ *
+ * @param root - The item.
+ * @returns The responses.
+ */
+export const typedNumberResponses = (root: XmlElement): ReadonlySet<string> => {
+  const marks: ReadonlySet<string> = new Set(Object.values(typedNumberClasses));
+
+  return new Set(
+    qtiChildren(root)
+      .filter((child) => child.local === "qti-item-body")
+      .flatMap((body) => elementsOf(body))
+      .filter(
+        (element) =>
+          element.namespace === qtiNamespace &&
+          typedInteractions.has(element.local) &&
+          (attributeOf(element, "class") ?? "")
+            .split(classSpaces)
+            .some((token) => marks.has(token)),
+      )
+      .map((element) => attributeOf(element, "response-identifier") ?? ""),
   );
 };
 

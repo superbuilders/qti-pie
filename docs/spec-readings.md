@@ -6013,8 +6013,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
     (`src/alpha/timeback/typed-number.ts`): a single integer or float response bound to a text-entry or
     extended-text interaction is declared `string`, what the interaction posts (QTI 3.0.1's binding reads an integer
     or float text by its lexical form, so `1,000` or `12.0` would be NULL before a rule ran), its correct response,
-    mapping and default as written; every read of it in the response processing (`qti-variable`, `qti-correct`,
-    `qti-default`) is read through `read-integer` or `read-number` (`src/alpha/operators/read-number.ts`, one
+    mapping and default as written; every read of it in the item (`qti-variable`, `qti-correct`, `qti-default`; rules
+    a store item writes outside its response processing among them) is read through `read-integer` or `read-number` (`src/alpha/operators/read-number.ts`, one
     reader, two registry entries, exactly the old service's `canonicalNumeric`, `values.ts:294-315`: a whole
     thousands grouping loses its commas, an integer with an all-zero fraction is that integer, a float is a finite
     decimal numeral, `1e400` none as `Number.isFinite` read it, an integer stays inside xs:int, after the text
@@ -6031,7 +6031,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
     is left as written: the core refuses each. The base type changes only where the
     replay of the old service's handoff vectors and DEV-RULINGS §2's slack proves every verdict unchanged
     (`src/alpha/timeback/typed-number.test.ts`). A container number response, and one no typed interaction binds (a
-    slider's), is left as written.
+    slider's), is left as written. A converted response, its interaction so marked, holds a number, not typed text:
+    `text-entry-normalise` leaves it alone, and no read of it is left bare for a fallback that keys on a string
+    declaration (`numeric-match-literal`), so a second pass of every repair changes nothing.
   - `choice-identity-per-interaction`: an item whose interactions repeat one another's choice identifiers
     (`option_0`.. in each of several Inline Choice interactions), which QTI 3.0.1's document-wide law refuses
     (reading `choice-identifier-scope`, `repeatedChoice`), has every choice that repeats an earlier one's identifier

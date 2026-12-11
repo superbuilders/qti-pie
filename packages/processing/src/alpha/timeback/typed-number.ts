@@ -42,6 +42,7 @@
  */
 import {
   baseValue,
+  typedNumberClasses,
   declared,
   isQtiNamed,
   isReader,
@@ -177,15 +178,6 @@ const clearedOf = (root: XmlElement): Cleared => {
 };
 
 /**
- * The class `@qti-pie/plate` reads a `string` box marked as typing a number of a base type by
- * (`typedNumberClasses` in its `#plate/model/typed-text.ts`).
- */
-const typedNumberClass = {
-  float: "plate-typed-float",
-  integer: "plate-typed-integer",
-} as const;
-
-/**
  * The interactions typing some responses.
  */
 const typedInteractions: ReadonlySet<string> = new Set([
@@ -219,8 +211,8 @@ const marked = (root: XmlElement, bases: ReadonlyMap<string, "float" | "integer"
             const written = attributeOf(element, "class");
             const value =
               written === undefined
-                ? typedNumberClass[base]
-                : `${written.trim()} ${typedNumberClass[base]}`.trim();
+                ? typedNumberClasses[base]
+                : `${written.trim()} ${typedNumberClasses[base]}`.trim();
 
             return written === undefined
               ? {
@@ -322,21 +314,25 @@ export const typedNumberReading = (root: XmlElement): XmlElement => {
     ),
   );
   const unmapped = mapResponsesWritten(processing, mappings, taken, places);
-  const read = mappedUnder(unmapped.processing, (element, parent) =>
+  const cleared = clearedOf(item);
+  const refusals = [...numbers.keys()].map((identifier) =>
+    refusal(places, identifier, readerOf(identifier), cleared),
+  );
+  const guarded = declared(
+    withProcessing(
+      item,
+      processing,
+      withChildren(unmapped.processing, [...refusals, ...unmapped.processing.children]),
+    ),
+    unmapped.declarations,
+  );
+
+  return mappedUnder(guarded, (element, parent) =>
     element.namespace === processing.namespace &&
     valueReads.has(element.local) &&
     responses.has(attributeOf(element, "identifier") ?? "") &&
     !isReader(parent)
       ? readThrough(places, readerOf(attributeOf(element, "identifier") ?? ""), element)
       : element,
-  );
-  const cleared = clearedOf(item);
-  const refusals = [...numbers.keys()].map((identifier) =>
-    refusal(places, identifier, readerOf(identifier), cleared),
-  );
-
-  return declared(
-    withProcessing(item, processing, withChildren(read, [...refusals, ...read.children])),
-    unmapped.declarations,
   );
 };

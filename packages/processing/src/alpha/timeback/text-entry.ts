@@ -23,7 +23,9 @@
  *   fallback's reading of the correct response stands in for each `qti-correct` as a literal, since
  *   `normalize-text` would make that value NULL where the fallback kept a text.
  *
- * A read already through `normalize-text`, `read-number` or `read-integer` is never read again, so
+ * A response `typed-number-reading` converted (its interaction marked `plate-typed-integer` or
+ * `plate-typed-float`) holds a number, not typed text, and is left alone. A read already through
+ * `normalize-text`, `read-number` or `read-integer` is never read again, so
  * the converter changes nothing it has written (and nothing `typed-number-reading` wrote): the item
  * itself where nothing changes.
  *
@@ -46,6 +48,7 @@ import {
   readThrough,
   templateWritten,
   typedDeclarations,
+  typedNumberResponses,
   withProcessing,
 } from "#processing/alpha/timeback/response-reads.ts";
 import type { MapEntryRead } from "#processing/alpha/timeback/response-reads.ts";
@@ -179,9 +182,11 @@ const textKeys =
  * @returns The item, its typed string responses read in its content; itself where none is read.
  */
 export const textEntryNormalise = (root: XmlElement): XmlElement => {
+  const numbers = typedNumberResponses(root);
   const typed = new Map(
     [...typedDeclarations(root)].filter(
-      ([, declaration]) =>
+      ([identifier, declaration]) =>
+        !numbers.has(identifier) &&
         attributeOf(declaration, "base-type") === "string" &&
         readCardinalities.has(attributeOf(declaration, "cardinality") ?? ""),
     ),

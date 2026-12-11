@@ -198,6 +198,12 @@ const items = {
     textEntry,
     scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`),
   ),
+  "typed-number-reading, a keyless number box": item(
+    response("single", "integer", [""]),
+    textEntry,
+    `${scoredIf(`<qti-match>${variable}${literal("integer", "7")}</qti-match>`)}<qti-set-outcome-value identifier="SCORE">${variable}</qti-set-outcome-value>`,
+  ),
+  "typed-number-reading, rules outside the processing": `<qti-assessment-item xmlns="${ns}" identifier="item-1" title="T" adaptive="false" time-dependent="false">${response("single", "float", ["6.0"])}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body>${textEntry}</qti-item-body>${scoredIf(`<qti-match>${variable}${literal("float", "6.0")}</qti-match>`)}</qti-assessment-item>`,
   "unreadable-number-literal": item(
     response("single", "integer", ["39"]),
     textEntry,
