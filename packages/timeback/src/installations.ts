@@ -19,58 +19,75 @@ import { Timeback } from "#timeback/schema.ts";
 export const schemas = [Timeback] as const;
 
 /**
- * The sessions of Timeback's reader login the QTI service's installation admits at once, the
- * login's total across the service's tasks, a task's pool the limit over 9: the service runs 6
- * tasks, and a deploy runs at most 9 at once (ECS maximumPercent 150).
- *
- * @limitKind derived
- * @owner the QTI service's installation of Timeback (`#timeback/logins.ts` timebackReaderOf)
- * @unit sessions
- * @scope every session of the reader login on the QTI service's installation, across its tasks
- * @derivation the ALB's peak minute, 31,493 requests (about 525 a second, 2026-12-07 15:50Z,
- *   CloudWatch RequestCount 2026-12-02 to 08), at TargetResponseTime's worst daily p99, 40 ms, is
- *   21 sessions busy by Little's law, a pool of 4 a task times 9 tasks, 36, an upper bound since a
- *   request's time overstates its database time (QTI-service, 2026-12-11). Revalidate on
- *   PlanetScale's timed sample.
- * @from QTI-service's installation sizing, its CloudWatch record (~/.cache/qti-service/aws-trilogy.md)
+ * An ECS service's deployment as the scheduler reads it: the tasks it keeps running
+ * (`desiredCount`) and the most it runs at once while a deployment replaces them, as a percent of
+ * that count (`maximumPercent`).
  */
-const readerConnections = 36;
+export type Deployment = Readonly<{ desiredCount: number; maximumPercent: number }>;
 
 /**
- * The sessions of Timeback's writer login the QTI service's installation admits at once, the
- * login's total across the service's tasks, as {@link readerConnections} is.
+ * The most tasks of a service that run at once, so the most that each hold a pool of a login's
+ * sessions: ECS's upper limit during a deployment, `desiredCount` times `maximumPercent` over 100,
+ * rounded down. Each login's connections are its pool a task times this, and a task's pool is the
+ * login's connections over this, the one division the QTI service's store reads (`poolOf`).
+ *
+ * @param deployment - The service's deployment.
+ * @returns The most tasks that run at once.
+ * @see {@link https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_DeploymentConfiguration.html | ECS DeploymentConfiguration, maximumPercent}
+ */
+export const tasksAtOnce = (deployment: Deployment): number =>
+  Math.floor((deployment.desiredCount * deployment.maximumPercent) / 100);
+
+/**
+ * The QTI service's deployment: 6 tasks, and a blue/green deployment that runs a second set of 6
+ * through its bake before the first stops, 200 percent.
+ *
+ * @limitKind derived
+ * @owner the QTI service's ECS service (`#timeback/installations.ts` {@link timebackTasksAtOnce})
+ * @unit tasks, percent of them
+ * @scope the QTI service's production deployment
+ * @derivation `desiredCount` 6 (beyond-qti-2 9d08345 `stack/cdk.json`, prod and staging); its
+ *   `deploymentStrategy` BLUE_GREEN with `maxHealthyPercent` 200 (`stack/lib/stack-beyond-qti-2.ts`,
+ *   rendered `MaximumPercent: 200`, `stack-beyond-qti-2.test.ts`): during the bake the old tasks keep
+ *   their sessions beside the new ones
+ * @from QTI-service's ask (2026-12-11): the divisor is desired times maximumPercent over 100, 12
+ *   during the blue/green bake
+ */
+export const qtiServiceDeployment: Deployment = { desiredCount: 6, maximumPercent: 200 };
+
+/**
+ * The most tasks of the QTI service that hold sessions at once, 12: each login's connections are
+ * its pool a task times this.
+ */
+export const timebackTasksAtOnce = tasksAtOnce(qtiServiceDeployment);
+
+/**
+ * The sessions one task of the QTI service holds of each login that every task opens: the
+ * reader's, the writer's and the bulk metadata call's.
+ *
+ * - `reader` 4: the ALB's peak minute, 31,493 requests (about 525 a second, 2026-12-07 15:50Z,
+ *   CloudWatch RequestCount 2026-12-02 to 08), at TargetResponseTime's worst daily p99, 40 ms, is
+ *   21 sessions busy by Little's law, under 4 a task across 6 tasks, an upper bound since a
+ *   request's time overstates its database time (QTI-service, 2026-12-11).
+ * - `writer` 2: about 42 writes a second at peak (ten times about 360k a day) at 50 ms p99 is about 2
+ *   busy (QTI-service's Little's-law sizing, ruled provisional by CONCURRENCY-AUDIT, its inputs
+ *   estimates).
+ * - `metadata` 2: a bulk call is one session for its whole transaction, so 2 a task lets a task run a
+ *   bulk call beside another without either waiting for a session.
  *
  * @limitKind provisional
- * @owner the QTI service's installation of Timeback (`#timeback/logins.ts` timebackWriterOf)
- * @unit sessions
- * @scope every session of the writer login on the QTI service's installation, across its tasks
- * @guards writes past the login's CONNECTION LIMIT, each refused by the server (53300), and the
+ * @owner the QTI service's installation of Timeback (`#timeback/logins.ts` timebackReaderOf,
+ *   timebackWriterOf, timebackMetadataOf)
+ * @unit sessions a task
+ * @scope one task of the QTI service, each login's pool
+ * @guards a login's sessions past its CONNECTION LIMIT, each refused by the server (53300), and the
  *   shared PlanetScale server's max_connections
- * @measure PlanetScale's timed sample of the service's writes: their peak rate and p99 latency, by
- *   Little's law the busy sessions; today's inputs are estimates (about 42 writes a second at peak,
- *   ten times about 360k a day, at 50 ms p99, about 2 busy, a pool of 2 a task times 9 tasks)
- * @origin QTI-service's Little's-law sizing (2026-12-11), ruled provisional by CONCURRENCY-AUDIT,
- *   its inputs estimates
+ * @measure PlanetScale's timed sample of the service's reads and writes: their peak rate and p99
+ *   latency, by Little's law the busy sessions
+ * @origin QTI-service's installation sizing, its CloudWatch record (~/.cache/qti-service/aws-trilogy.md)
  * @recorded 2026-12-11
  */
-const writerConnections = 18;
-
-/**
- * The sessions of Timeback's bulk metadata login the QTI service's installation admits at once, the
- * login's total across the service's tasks, as {@link writerConnections} is: a pool of 2 a task
- * times 9 tasks. A bulk call is one session for its whole transaction, so 2 a task lets a task run
- * a bulk call beside another without either waiting for a session.
- *
- * @limitKind derived
- * @owner the QTI service's installation of Timeback (`#timeback/logins.ts` timebackMetadataOf)
- * @unit sessions
- * @scope every session of the bulk metadata login on the QTI service's installation, across its
- *   tasks
- * @derivation a pool of 2 a task (QTI-service, 2026-12-11) times the most tasks a deploy runs at
- *   once, 9 (6 tasks, ECS maximumPercent 150)
- * @from QTI-service's installation sizing (2026-12-11)
- */
-const metadataConnections = 2 * 9;
+export const timebackPoolPerTask = { metadata: 2, reader: 4, writer: 2 } as const;
 
 /**
  * The sessions of Timeback's loader login the QTI service's installation admits at once: the bulk
@@ -92,15 +109,17 @@ const metadataConnections = 2 * 9;
 const loaderConnections = 16;
 
 /**
- * The sessions of each login the QTI service's installation of Timeback admits at once: the
- * reader's ({@link readerConnections}), the writer's ({@link writerConnections}), the bulk metadata
- * call's ({@link metadataConnections}) and the loader's ({@link loaderConnections}).
+ * The sessions of each login the QTI service's installation of Timeback admits at once, each
+ * login's total across the service's tasks: the reader's, the writer's and the bulk metadata
+ * call's, each its pool a task ({@link timebackPoolPerTask}) times the tasks that run at once
+ * ({@link timebackTasksAtOnce}); and the loader's ({@link loaderConnections}), whose writers are
+ * no task's.
  */
 export const timebackConnections = {
   loader: loaderConnections,
-  metadata: metadataConnections,
-  reader: readerConnections,
-  writer: writerConnections,
+  metadata: timebackPoolPerTask.metadata * timebackTasksAtOnce,
+  reader: timebackPoolPerTask.reader * timebackTasksAtOnce,
+  writer: timebackPoolPerTask.writer * timebackTasksAtOnce,
 } as const;
 
 /**
