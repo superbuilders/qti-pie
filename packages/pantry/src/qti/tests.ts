@@ -65,8 +65,31 @@ export const Scope = g.law(
 );
 
 /**
+ * Each identifier a test's parts, sections and members are named by, with the element that holds
+ * it: one key over all three, so no two of them share one (QTI 3.0.1, `qti-assessment-section`'s
+ * and `qti-assessment-item-ref`'s identifier: "must be unique within the test and must not be the
+ * identifier of any testPart"). Each part, section and member is contained here by its
+ * identifier, role and position.
+ */
+export const TestIdentifier = g.law(
+  entryOf("Test facts"),
+  g.relation(
+    "TestIdentifier",
+    {
+      identifier: QtiIdentifier,
+      package: PackageName,
+      path: EntryPath,
+      scopeKind: g.closedId(ScopeKind, { only: ["part", "section", "member"] }),
+      start: natural,
+    },
+    ["package", "path", "identifier"],
+  ),
+);
+
+/**
  * Each test part, by its position (QTI 3.0.1 §5.159): its `identifier`, `part`, its `ordinal` among
- * the test's parts from 0 in document order with no gap, and its two modes, both required.
+ * the test's parts from 0 in document order with no gap, below `parts`, its test's count of parts
+ * restated from its `TestRoot`, and its two modes, both required.
  */
 export const TestPart = g.law(
   entryOf("Test facts"),
@@ -77,6 +100,7 @@ export const TestPart = g.law(
       ordinal: natural,
       package: PackageName,
       part: QtiIdentifier,
+      parts: natural,
       path: EntryPath,
       scopeKind: g.closedId(ScopeKind, { only: ["part"] }),
       start: natural,
@@ -432,6 +456,7 @@ export const UndeliverableTest = g.law(
 export const testRelations = [
   TestRoot,
   Scope,
+  TestIdentifier,
   TestPart,
   TestPartTitle,
   Section,
@@ -495,6 +520,25 @@ export const testLawsByName = {
       g.on(TestRoot, "package", "path", g.pred("parts")),
       g.on(TestPart, "package", "path", "ordinal"),
     ),
+    g.check("Test_parts_counted", TestRoot, (t) => t.ge(t.parts, 1n)),
+    g.contained(g.on(TestIdentifier, "package", "path"), g.on(TestRoot, "package", "path")),
+    g.contained(
+      g.on(TestPart, "package", "path", "part", "scopeKind", "start"),
+      g.on(TestIdentifier, "package", "path", "identifier", "scopeKind", "start"),
+    ),
+    g.contained(
+      g.on(Section, "package", "path", "identifier", "scopeKind", "start"),
+      g.on(TestIdentifier, "package", "path", "identifier", "scopeKind", "start"),
+    ),
+    g.contained(
+      g.on(TestMember, "package", "path", "item", "scopeKind", "start"),
+      g.on(TestIdentifier, "package", "path", "identifier", "scopeKind", "start"),
+    ),
+    g.contained(
+      g.on(TestPart, "package", "path", "parts"),
+      g.on(TestRoot, "package", "path", "parts"),
+    ),
+    g.check("Part_ordinal_below_parts", TestPart, (p) => p.lt(p.ordinal, p.parts)),
     g.contained(
       g.on(Section, "package", "path", "start", "scopeKind"),
       g.on(Scope, "package", "path", "start", "scopeKind"),

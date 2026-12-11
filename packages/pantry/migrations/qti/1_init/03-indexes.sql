@@ -34,6 +34,8 @@ CREATE INDEX "__test_member_ix_package_part_path_section_57n3wvsv3w" ON "qti"."t
 
 CREATE INDEX "__test_member_ix_path_package_4_niaq_2_gkuk_pred_k_vrhynt3ijh" ON "qti"."test_member" USING btree ("path", "__package_4niaq2gkuk", "__pred_k_og7hj4mata");
 
+CREATE INDEX "__test_part_ix_package_parts_path_5pdpmatild" ON "qti"."test_part" USING btree ("package", "parts", "path");
+
 CREATE INDEX "__test_part_ix_path_package_d_76_bdvvcwx_pred_wawwmr6nbr" ON "qti"."test_part" USING btree ("path", "__package_d76bdvvcwx", "__pred_ordinal_e545zctcav");
 
 CREATE INDEX "__typed_declaration_name_ix_package_path_base_type_raayld66ck" ON "qti"."typed_declaration_name" USING btree ("package", "path", "base_type");
@@ -75,6 +77,8 @@ COMMENT ON INDEX "qti"."__test_member_ix_document_item_package_root_kmuzhfjuf7" 
 COMMENT ON INDEX "qti"."__test_member_ix_package_part_path_section_57n3wvsv3w" IS 'btree index TestMember(package, part, path, section)';
 
 COMMENT ON INDEX "qti"."__test_member_ix_path_package_4_niaq_2_gkuk_pred_k_vrhynt3ijh" IS 'btree index TestMember(path, __package_4niaq2gkuk, __pred_k_og7hj4mata)';
+
+COMMENT ON INDEX "qti"."__test_part_ix_package_parts_path_5pdpmatild" IS 'btree index TestPart(package, parts, path)';
 
 COMMENT ON INDEX "qti"."__test_part_ix_path_package_d_76_bdvvcwx_pred_wawwmr6nbr" IS 'btree index TestPart(path, __package_d76bdvvcwx, __pred_ordinal_e545zctcav)';
 

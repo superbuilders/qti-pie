@@ -110,10 +110,18 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
             navigation: "linear",
             ordinal: 0,
             part: "P1",
+            parts: 1,
             scopeKind: "part",
             start: 3,
             submission: "individual",
           },
+        ]);
+        assert.deepStrictEqual(plainRows(facts.TestIdentifier), [
+          { identifier: "P1", scopeKind: "part", start: 3 },
+          { identifier: "S1", scopeKind: "section", start: 5 },
+          { identifier: "S2", scopeKind: "section", start: 8 },
+          { identifier: "A", scopeKind: "member", start: 7 },
+          { identifier: "B", scopeKind: "member", start: 9 },
         ]);
         assert.deepStrictEqual(plainRows(facts.TestPartTitle), [{ start: 3, title: "Part one" }]);
         assert.deepStrictEqual(plainRows(facts.Section), [

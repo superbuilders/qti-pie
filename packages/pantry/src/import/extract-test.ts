@@ -47,6 +47,7 @@ import type {
   SectionShuffle,
   SessionControl,
   Subsection,
+  TestIdentifier,
   TestMember,
   TestPart,
   TestPartTitle,
@@ -132,6 +133,7 @@ export interface TestFacts {
   readonly SectionShuffle: readonly Row<typeof SectionShuffle>[];
   readonly SessionControl: readonly Row<typeof SessionControl>[];
   readonly Subsection: readonly Row<typeof Subsection>[];
+  readonly TestIdentifier: readonly Row<typeof TestIdentifier>[];
   readonly TestMember: readonly Row<typeof TestMember>[];
   readonly TestPart: readonly Row<typeof TestPart>[];
   readonly TestPartTitle: readonly Row<typeof TestPartTitle>[];
@@ -325,6 +327,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
     SectionShuffle: [],
     SessionControl: [],
     Subsection: [],
+    TestIdentifier: [],
     TestMember: [],
     TestPart: [],
     TestPartTitle: [],
@@ -372,11 +375,18 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
         handleOf(SubmissionMode.handles, submission),
       ]),
     )) {
+      facts.TestIdentifier.push({
+        ...at,
+        identifier: identifierOf(part),
+        scopeKind: "part",
+        start: part.start,
+      });
       facts.TestPart.push({
         ...at,
         navigation: mode,
         ordinal: BigInt(ordinal),
         part: identifierOf(part),
+        parts: BigInt(parts.length),
         scopeKind: "part",
         start: part.start,
         submission: held,
@@ -397,6 +407,12 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
     const ordinal = ordinals.get(section.parent) ?? 0;
     ordinals.set(section.parent, ordinal + 1);
     facts.Scope.push({ ...at, scopeKind: "section", start: section.start });
+    facts.TestIdentifier.push({
+      ...at,
+      identifier: identifierOf(section),
+      scopeKind: "section",
+      start: section.start,
+    });
     facts.Section.push({
       ...at,
       identifier: identifierOf(section),
@@ -451,6 +467,12 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
   }
 
   members.forEach((member, k) => {
+    facts.TestIdentifier.push({
+      ...at,
+      identifier: member.item,
+      scopeKind: "member",
+      start: member.start,
+    });
     facts.TestMember.push({
       ...at,
       document: member.document,

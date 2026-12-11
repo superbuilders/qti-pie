@@ -359,6 +359,7 @@ const testInsertOf = (insert: Insert) => ({
   SectionShuffle: insert.SectionShuffle,
   SessionControl: insert.SessionControl,
   Subsection: insert.Subsection,
+  TestIdentifier: insert.TestIdentifier,
   TestMember: insert.TestMember,
   TestPart: insert.TestPart,
   TestPartTitle: insert.TestPartTitle,

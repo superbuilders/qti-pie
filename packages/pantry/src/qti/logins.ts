@@ -92,6 +92,7 @@ const testRelations = {
   SectionShuffle: [],
   SessionControl: [],
   Subsection: [],
+  TestIdentifier: [],
   TestMember: [],
   TestPart: [],
   TestPartTitle: [],

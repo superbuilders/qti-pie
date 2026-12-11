@@ -60,10 +60,10 @@ export const InteractionExpectedLines = g.law(
 );
 
 /**
- * Each choice of an interaction, by its element's position: the interaction's position, its
- * response and the choice's `identifier`, unique within its response (QTI 3.0.1 §5.21:
- * "The identifier of the choice. This identifier must not be used by any other choice or item
- * variable"). Timeback's choice renames are contained here.
+ * Each choice of an interaction, keyed by its response and the choice's `identifier`, its element's
+ * position a field beside the interaction's: the identifier is unique within its response (QTI
+ * 3.0.1 §5.21: "The identifier of the choice. This identifier must not be used by any other choice
+ * or item variable"). Timeback's choice renames are contained here.
  */
 export const Choice = g.law(
   entryOf("Interaction facts"),
@@ -77,7 +77,7 @@ export const Choice = g.law(
       responseIdentifier: QtiIdentifier,
       start: natural,
     },
-    ["package", "path", "start"],
+    ["package", "path", "responseIdentifier", "identifier"],
   ),
 );
 
@@ -131,7 +131,6 @@ export const interactionLaws = declared("Interaction facts", [
     g.on(Choice, "package", "path", "interaction", "responseIdentifier"),
     g.on(Interaction, "package", "path", "start", "responseIdentifier"),
   ),
-  g.key(g.on(Choice, "package", "path", "responseIdentifier", "identifier")),
   g.contained(
     g.on(UncountingEndAttempt, "package", "path", "start", "kind"),
     g.on(Interaction, "package", "path", "start", "kind"),

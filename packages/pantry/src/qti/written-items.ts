@@ -264,6 +264,11 @@ export const testFacts = (pkg: string, text: string, itemPackage: string, variab
     SectionShuffle: [],
     SessionControl: [],
     Subsection: [],
+    TestIdentifier: [
+      { ...place, identifier: "P", scopeKind: "part", start: 3n },
+      { ...place, identifier: "S", scopeKind: "section", start: 4n },
+      { ...place, identifier: "i", scopeKind: "member", start: 5n },
+    ],
     TestMember: [
       {
         ...place,
@@ -286,6 +291,7 @@ export const testFacts = (pkg: string, text: string, itemPackage: string, variab
         navigation: "linear",
         ordinal: 0n,
         part: "P",
+        parts: 1n,
         scopeKind: "part",
         start: 3n,
         submission: "individual",
