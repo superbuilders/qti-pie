@@ -6,8 +6,11 @@
  * trimmed, zero-width characters dropped, curly quotes straightened, dashes and the minus sign as
  * `-`, `×` and `·` as `*`, `÷` as `/`), then parsed by `#processing/alpha/math-expression.ts`
  * (implicit multiplication; `x` a variable, never a times sign). Free variables are sampled at
- * fixed, distinct points, each variable its own values; the two are equal where every sample at
- * which both have a finite real value agrees within 1e-9 relative, and at least five do. A side
+ * fixed, distinct points, each variable its own values (no two variables the same values); the two
+ * are equal where every sample at which both have a finite real value agrees within 1e-9 relative,
+ * and at least five do, the values scaled tenfold, up to a thousandfold, while fewer have. Within
+ * 1e-9 of each other below 1 in magnitude is agreement (`0` and `1e-10` agree): binary64
+ * evaluation leaves an error of that size where exact values are equal. A side
  * that does not parse, is empty, longer than 256 UTF-16 units or more than 200 nodes, or a pair
  * with more than six variables, is no equivalence.
  *
@@ -66,6 +69,26 @@ const baseSamples = [
   0.25, 0.5, 0.75, -0.25, -0.5, -0.75, 0.1, -0.9, 2, -3, 5, -1.5, -4, 6, -2.5, 3.5, -7, 1.25, -8,
   11, -13, 9.5, -6.5, 17, -2.25,
 ] as const;
+
+/**
+ * A variable's offset into the sample values: the service's `5 · index`, and one more for each
+ * full turn of the values, so no two of a pair's variables (at most {@link maxVariables}) read the
+ * same values: under the service's own offsets the sixth variable read the first's, shifted by
+ * 0.615, so `a+b+c+d+e+f` equalled `2*a+b+c+d+e+0.615`.
+ *
+ * @param index - The variable's place among the pair's variables, from 0.
+ * @returns Its offset.
+ */
+const offsetOf = (index: number): number =>
+  5 * index + Math.floor((5 * index) / baseSamples.length);
+
+/**
+ * The scales of the sample values, in order: the service's values first, then each ten times the
+ * last, read only while fewer than {@link minValidSamples} samples have both sides finite, so a
+ * pair defined only far from 0 (`sqrt(x - 20)`, whose every service sample is below 20) is sampled
+ * where it is defined, and every pair the service's values decided is decided as it decided it.
+ */
+const sampleScales = [1, 10, 100, 1000] as const;
 
 /**
  * One side, parsed: `undefined` where it is empty, too long or no expression.
@@ -156,30 +179,36 @@ export const algebraicallyEquivalent = (a: string, b: string): boolean => {
   }
 
   let valid = 0;
-  for (const [sample] of baseSamples.entries()) {
-    const scope = new Map<string, number>();
-    for (const [index, name] of variables.entries()) {
-      const base = baseSamples[(sample + index * 5) % baseSamples.length] ?? 0;
-      scope.set(name, base + index * 0.123 + sample * 0.0007);
-    }
-
-    const valueA = evaluate(left, scope);
-    const valueB = valueA === undefined ? undefined : evaluate(right, scope);
-    if (
-      valueA !== undefined &&
-      valueB !== undefined &&
-      Number.isFinite(valueA) &&
-      Number.isFinite(valueB)
-    ) {
-      if (!numbersClose(valueA, valueB)) {
-        return false;
+  for (const scale of sampleScales) {
+    for (const [sample] of baseSamples.entries()) {
+      const scope = new Map<string, number>();
+      for (const [index, name] of variables.entries()) {
+        const base = baseSamples[(sample + offsetOf(index)) % baseSamples.length] ?? 0;
+        scope.set(name, base * scale + index * 0.123 + sample * 0.0007);
       }
 
-      valid += 1;
+      const valueA = evaluate(left, scope);
+      const valueB = valueA === undefined ? undefined : evaluate(right, scope);
+      if (
+        valueA !== undefined &&
+        valueB !== undefined &&
+        Number.isFinite(valueA) &&
+        Number.isFinite(valueB)
+      ) {
+        if (!numbersClose(valueA, valueB)) {
+          return false;
+        }
+
+        valid += 1;
+      }
+    }
+
+    if (valid >= minValidSamples) {
+      return true;
     }
   }
 
-  return valid >= minValidSamples;
+  return false;
 };
 
 /**

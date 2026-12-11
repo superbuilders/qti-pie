@@ -142,6 +142,16 @@ describe("com.alpha-1edtech.AlgebraicEquivalence", () => {
     ),
   );
 
+  it("gives each of six variables values of its own: a+b+c+d+e+f differs from 2a+b+c+d+e+0.615", () => {
+    assert.isFalse(algebraicallyEquivalent("a+b+c+d+e+f", "2*a+b+c+d+e+0.615"));
+    assert.isTrue(algebraicallyEquivalent("a+b+c+d+e+f", "f+e+d+c+b+a"));
+  });
+
+  it("samples a function where it is defined: sqrt(x - 20) equals itself, and not sqrt(x - 21)", () => {
+    assert.isTrue(algebraicallyEquivalent("sqrt(x - 20)", "sqrt(x - 20)"));
+    assert.isFalse(algebraicallyEquivalent("sqrt(x - 20)", "sqrt(x - 21)"));
+  });
+
   it("is found by its class, whatever its definition, and by no definition", () => {
     const className = "com.alpha-1edtech.AlgebraicEquivalence";
     assert.strictEqual(
