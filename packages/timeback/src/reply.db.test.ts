@@ -341,6 +341,7 @@ const createdItem = (name: string, pkg: string) => {
         RubricBlockView: [],
         Scope: [],
         ScorerRubric: [],
+        SourceBytes: [],
         TestTool: [],
         TestTools: [],
         TypedDeclarationName: [],
@@ -443,6 +444,52 @@ const plainItem = (name: string, pkg: string) => {
 };
 
 /**
+ * The source an outside-graded item was written from, its exact bytes as TimeBack stored them: a
+ * CRLF line ending and a decomposed `é` (`e` and U+0301), neither of which the stored canonical,
+ * NFC text keeps.
+ */
+const gradedSource = new TextEncoder().encode(
+  '<?xml version="1.0" encoding="UTF-8"?>\r\n<qti-assessment-item identifier="graded">caf\u0065\u0301</qti-assessment-item>',
+);
+
+/**
+ * The parameters and facts of a create that publishes an item whose response processing calls an
+ * outside grader (TimeBack's ExternalApiScore), its version's source the digest of
+ * {@link gradedSource}, with that source's bytes or without them.
+ *
+ * @param name - The key's identifier and name.
+ * @param pkg - The package's name.
+ * @param kept - Whether the write states the source's bytes.
+ * @returns The write's input.
+ */
+const gradedItem = (name: string, pkg: string, kept: boolean) => {
+  const created = createdItem(name, pkg);
+  const { insert } = created.facts;
+
+  return {
+    facts: {
+      insert: {
+        ...insert,
+        CustomOperatorCall: [
+          {
+            className: "com.alpha-1edtech.ExternalApiScore",
+            elementChildren: 1n,
+            hasOpenAttribute: false,
+            language: "response",
+            package: pkg,
+            path: itemPath,
+            start: 2n,
+          },
+        ],
+        SourceBytes: kept ? [{ bytes: gradedSource }] : [],
+        VersionDocument: [{ ...insert.VersionDocument[0], source: g.Sha256.ofBytes(gradedSource) }],
+      },
+    },
+    params: created.params,
+  } as const;
+};
+
+/**
  * The slot, media and reference relations a GET reads only where a text holds a slot.
  */
 const slotRelations = [
@@ -477,6 +524,7 @@ describe("a TimeBack GET", () => {
         const run = randomBytes(4).toString("hex");
         const name = `measured-${run}`;
         const plainName = `plain-${run}`;
+        const gradedName = `graded-${run}`;
         const withdrawnName = `key-${run}-0`;
         const writers = Math.min(availableParallelism(), timebackConnections.writer);
         const writer = gRuntime.DbLayer.make({
@@ -527,6 +575,21 @@ describe("a TimeBack GET", () => {
               { concurrency: writers, discard: true },
             );
 
+            const unkept = yield* Effect.flip(
+              db.workload.createItemPublished.once(
+                gradedItem(`graded-lost-${run}`, packageNameOf(keys + 2), false),
+              ),
+            );
+            assert.include(
+              JSON.stringify(unkept),
+              "OutsideGradedSource",
+              "an outside-graded version without its source's bytes is refused by Source kept",
+            );
+            const kept = yield* db.workload.createItemPublished.once(
+              gradedItem(gradedName, packageNameOf(keys + 3), true),
+            );
+            assert.strictEqual(kept._tag, "accepted", "an outside-graded version keeps its source");
+
             const plain = yield* db.workload.createItemPublished.once(
               plainItem(plainName, packageNameOf(keys + 1)),
             );
@@ -542,6 +605,7 @@ describe("a TimeBack GET", () => {
                   DocumentOwner: [],
                   DocumentVersion: [],
                   MetadataString: [],
+                  SourceBytes: [],
                   TestTool: [],
                   TestTools: [],
                   VersionDocument: [],
@@ -630,6 +694,18 @@ describe("a TimeBack GET", () => {
                 `${table.table}: a GET of a text of no slot reads no slot relation`,
               );
             }
+
+            const sources = [
+              ...(yield* db.workload.sourceOf.once({
+                facts: {},
+                params: { identifier: gradedName, kind: "item", number: 0n },
+              })),
+            ];
+            assert.deepStrictEqual(
+              sources.map((row) => Buffer.from(row.bytes).toString("hex")),
+              [Buffer.from(gradedSource).toString("hex")],
+              "the outside grader's handoff reads the source's exact bytes",
+            );
 
             const gone = {
               facts: {},

@@ -69,6 +69,7 @@ import {
   MetadataString,
   MetadataText,
   PackageBundle,
+  SourceBytes,
   ReferenceTarget,
   RevisionFloor,
   Standing,
@@ -229,7 +230,7 @@ const toolsOf = (at: KeyTerms) =>
  * @param at - The key and the version.
  * @returns The source's digest.
  */
-const sourceOf = (at: {
+const sourceDigestOf = (at: {
   readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
   readonly kind: KindTerm;
   readonly version: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
@@ -329,7 +330,7 @@ export const documentOf = g.answered(
           version,
         });
     })
-    .attach("source", (key) => sourceOf(key), "array")
+    .attach("source", (key) => sourceDigestOf(key), "array")
     .attach("owner", (key) => ownerOf(key), "array")
     .attach("metadata", (key) => metadataOf(key), "array")
     .attach("tools", (key) => toolsOf(key), "array"),
@@ -715,6 +716,30 @@ export const replyAt = g.answered(
 );
 
 /**
+ * The exact source bytes a version was written from, as TimeBack stored them: what an outside
+ * grader's handoff sends as `rawXml`, never the converted text a caller reads. One probe of the
+ * version's key, then one of {@link SourceBytes}'s by the version's source digest. No row: no such
+ * version, or one whose source the store keeps no bytes of (its document calls no
+ * outside grader, "Source kept").
+ */
+export const sourceOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const { source } = g.v(VersionDocument, "sourceVersion");
+    const { bytes } = g.v(SourceBytes, "sourceBytes");
+
+    return r
+      .match(VersionDocument, {
+        identifier: r.param("identifier", DocumentIdentifier),
+        kind: r.param("kind", g.closedId(DocumentRoot)),
+        number: r.param("number", g.natural),
+        source,
+      })
+      .match(SourceBytes, { bytes, digest: source })
+      .find({ bytes });
+  }),
+);
+
+/**
  * A key's version history, `(number, content)` for each number it holds: one range of the key's
  * versions.
  */
@@ -786,6 +811,7 @@ const changeFacts = {
   DocumentOwner: [],
   DocumentVersion: [],
   MetadataString: [],
+  SourceBytes: [],
   TestTool: [],
   TestTools: [],
   VersionDocument: [],
@@ -1542,6 +1568,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
         keysWithMetadata,
         replyAt,
         replyOf,
+        sourceOf,
         standingsOf,
         testItemsOf,
         versionsOf,
@@ -1583,6 +1610,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         reviveStimulusPublished: g.clocked(reviveStimulusPublished, clock),
         reviveTestPublished: g.clocked(reviveTestPublished, clock),
         reviveWrite: g.clocked(reviveWrite, clock),
+        sourceOf,
         standingsOf,
         ...keyReads,
       }),

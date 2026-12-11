@@ -747,6 +747,13 @@ CREATE TABLE "timeback_stored"."revision_floor" (
   CONSTRAINT "floor_of_the_store" CHECK (("floor" < 9223372036854775807::bigint AND "source" = 0::smallint) IS TRUE)
 );
 
+CREATE TABLE "timeback_stored"."source_bytes" (
+  "bytes" "pg_catalog"."bytea" NOT NULL,
+  "digest" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__source_bytes_pk_fsmchb7qkt" PRIMARY KEY ("digest"),
+  CONSTRAINT "__source_bytes_check_source_bytes_pk_digest_63u42darpg" CHECK (("digest" = "pg_catalog"."sha256"("bytes")) IS TRUE)
+);
+
 CREATE TABLE "timeback_stored"."test_tool" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
@@ -1528,6 +1535,10 @@ COMMENT ON CONSTRAINT "__reference_target_subset_scope_c3rokzko67" ON "timeback_
 COMMENT ON CONSTRAINT "__revision_floor_pk_zgacb7glwb" ON "timeback_stored"."revision_floor" IS 'primary key of RevisionFloor';
 
 COMMENT ON CONSTRAINT "__revision_floor_key_source_floor_qczudiz54b" ON "timeback_stored"."revision_floor" IS 'key RevisionFloor(source, floor)';
+
+COMMENT ON CONSTRAINT "__source_bytes_pk_fsmchb7qkt" ON "timeback_stored"."source_bytes" IS 'primary key of SourceBytes';
+
+COMMENT ON CONSTRAINT "__source_bytes_check_source_bytes_pk_digest_63u42darpg" ON "timeback_stored"."source_bytes" IS 'check of SourceBytes for law primary key SourceBytes(digest)';
 
 COMMENT ON CONSTRAINT "__test_tool_pk_i676jd6jya" ON "timeback_stored"."test_tool" IS 'primary key of TestTool';
 

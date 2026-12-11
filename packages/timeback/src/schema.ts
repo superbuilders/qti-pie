@@ -100,8 +100,15 @@ import { Qti } from "@qti-pie/pantry/qti/schema.ts";
  * and the external references each bundled document makes, with the roster of which root each
  * reference kind names.
  */
-const { Content, Document, DocumentReference, MediaReference, Package, RefKindRoot } =
-  Qti.relations;
+const {
+  Content,
+  CustomOperatorCall,
+  Document,
+  DocumentReference,
+  MediaReference,
+  Package,
+  RefKindRoot,
+} = Qti.relations;
 
 /**
  * An NCName (Namespaces in XML 1.0, §3), the pattern pantry's `limits.ts` holds a package's name
@@ -181,6 +188,10 @@ export const documentLaws = {
   },
   "Revisions rise": {
     source: "plan §3 and timeback-layer-review G11: a key's revisions rise with its changes",
+  },
+  "Source kept": {
+    source:
+      "QTI-service and the coordinator (2026-12-11): an outside grader receives the item's source exactly as TimeBack stored it (rawXml), so every version whose document calls an outside grader keeps its source's bytes, named by the version's source digest",
   },
   "Text slot": {
     source:
@@ -680,6 +691,33 @@ export const PackageBundle = named(
 );
 
 /**
+ * A version's source as its writer sent it, its exact bytes, stored once by their SHA-256, which
+ * PostgreSQL computes from the bytes, so `digest` is `VersionDocument.source` of every version
+ * written from them. Bytes, not a text: the converted, canonical text a caller reads is
+ * `Content`'s, NFC and Canonical XML, while an outside grader (TimeBack's handoff passes the item's
+ * stored XML as `rawXml`, beyond-qti-2 `outside-graders.ts`) may read anything in the source, so
+ * it receives exactly the bytes TimeBack stored. Kept for every version whose document calls an
+ * outside grader ("Source kept"), and served by `sourceOf` of `#timeback/logins.ts`.
+ */
+export const SourceBytes = named(
+  "Source kept",
+  g.relation.generated("SourceBytes", { bytes: g.bytea }, ["digest"], (b) => ({
+    digest: g.generated(g.sha256, g.Crypto.sha256(b.bytes)),
+  })),
+);
+
+/**
+ * The custom operators whose value a web service computes, by class (`#processing/alpha/
+ * operators/outside-graders.ts`): TimeBack's ExternalApiScore, FRQGraderScore and AsyncScore. A
+ * version whose document calls one keeps its source's bytes.
+ */
+export const outsideGraderClasses = [
+  "com.alpha-1edtech.ExternalApiScore",
+  "com.alpha-1edtech.FRQGraderScore",
+  "com.alpha-1edtech.AsyncScore",
+] as const;
+
+/**
  * A reply's text: any text whose UTF-16 length a law can read, within the bytes PostgreSQL's
  * regex engine reads ({@link g.regexTextMaxBytes}), which `Text.utf16Length` needs proved.
  */
@@ -928,6 +966,7 @@ export const TimebackStored = g.schema.extend(
     JsonSlotMedia,
     JsonSlotReference,
     BodyContent,
+    SourceBytes,
     BodySlot,
   ],
   [
@@ -1455,6 +1494,26 @@ export const VersionTarget = g.derived(
 );
 
 /**
+ * The source digest of each kept version whose document calls an outside grader anywhere (a
+ * `CustomOperatorCall` whose class is one of {@link outsideGraderClasses}, in any processing: an
+ * AsyncScore anywhere in an item hands each attempt off): every one has its {@link SourceBytes} row
+ * ("Source kept"), so no handoff lacks its rawXml. A law's side, read at COMMIT.
+ */
+export const OutsideGradedSource = g.derived(
+  "OutsideGradedSource",
+  g.query(TimebackStored).rule((r) => {
+    const { package: pkg, path, source } = g.v(VersionDocument, "gradedVersion");
+    const { className } = g.v(CustomOperatorCall, "gradedCall");
+
+    return r
+      .match(VersionDocument, { package: pkg, path, source })
+      .match(CustomOperatorCall, { className, package: pkg, path })
+      .where(r.in(className, [...outsideGraderClasses]))
+      .find({ source });
+  }),
+);
+
+/**
  * Each media file a kept version's texts name: a slot's target, of the version's package. Every one
  * is one of the document's own media references (pantry's `MediaReference`), so a GET's join to
  * `Media` never drops a slot ("Media slot"). A law's side, read at COMMIT.
@@ -1660,6 +1719,7 @@ export const Timeback = g.schema.extend(
     VersionMedia,
     VersionReferenceSlot,
     VersionTarget,
+    OutsideGradedSource,
   ],
   [
     named(
@@ -1760,6 +1820,10 @@ export const Timeback = g.schema.extend(
         g.on(VersionReferenceSlot, "package", "path", "start", "name"),
         g.on(ReferenceTarget, "package", "path", "start", "name"),
       ),
+    ),
+    named(
+      "Source kept",
+      g.contained(g.on(OutsideGradedSource, "source"), g.on(SourceBytes, "digest")),
     ),
     named(
       "Reference slot",

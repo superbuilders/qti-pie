@@ -2,6 +2,8 @@ CREATE INDEX "__adaptive_pool_item_ix_package_path_section_qjl4n45qfj" ON "qti".
 
 CREATE INDEX "__choice_ix_interaction_package_path_response_rtzr62szj6" ON "qti"."choice" USING btree ("interaction", "package", "path", "response_identifier");
 
+CREATE INDEX "__custom_operator_call_ix_class_name_package_path_xlnsrrykv5" ON "qti"."custom_operator_call" USING btree ("class_name", "package", "path");
+
 CREATE INDEX "__custom_operator_operand_ix_operator_path_package_ycxymuhsef" ON "qti"."custom_operator_operand" USING btree ("operator", "path", "__package_mfjfdqwktg", "__pred_rank_4vfdvfjxwp");
 
 CREATE INDEX "__digital_material_ix_package_target_fxf3q5gqi3" ON "qti"."digital_material" USING btree ("package", "target");
@@ -87,6 +89,8 @@ CREATE INDEX "__xml_slot_ix_units_xml_wtyz5ltlf7" ON "timeback_stored"."xml_slot
 COMMENT ON INDEX "qti"."__adaptive_pool_item_ix_package_path_section_qjl4n45qfj" IS 'btree index AdaptivePoolItem(package, path, section)';
 
 COMMENT ON INDEX "qti"."__choice_ix_interaction_package_path_response_rtzr62szj6" IS 'btree index Choice(interaction, package, path, responseIdentifier)';
+
+COMMENT ON INDEX "qti"."__custom_operator_call_ix_class_name_package_path_xlnsrrykv5" IS 'btree index CustomOperatorCall(className, package, path)';
 
 COMMENT ON INDEX "qti"."__custom_operator_operand_ix_operator_path_package_ycxymuhsef" IS 'btree index CustomOperatorOperand(operator, path, __package_mfjfdqwktg, __pred_rank_4vfdvfjxwp)';
 
