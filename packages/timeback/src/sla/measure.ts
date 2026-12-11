@@ -14,6 +14,13 @@
  *   TimeBack stores, at the batch size the bulk load's caller sends: the loader writes TimeBack's
  *   history, so its worst batch is the census's, not the contract's.
  *
+ * With `contention` among `TIMEBACK_SLA_CALLS`, the metadata call runs again as many times with
+ * probes beside it: a reader looping on `replyOf` of one of its keys, a writer looping on
+ * publishes of new items (another key of the same kind), and one metadata write of one of its keys
+ * sent once the bulk call is halfway through, each timed against a baseline of the same calls
+ * before any bulk call: the wait a bulk call imposes on the calls of its keys and of their kind
+ * (grizzle's F-BORROW takes the kind's lock past its K).
+ *
  * Each run reports its wall time, the client's whole call, and its server time, the call's
  * transaction from its first statement to its COMMIT as the server's own clock stamped them
  * (`#timeback/sla/observer.ts`), with the WAL its backend wrote; each write is also measured once
@@ -50,7 +57,18 @@ import {
   migrationConnection,
   primedConnection,
 } from "@qti-pie/pantry/db/connection.ts";
-import { Array as Arr, Config, Console, Effect, Redacted } from "effect";
+import {
+  Array as Arr,
+  Cause,
+  Config,
+  Console,
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Redacted,
+  Ref,
+} from "effect";
 import { Client } from "pg";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
@@ -384,6 +402,83 @@ const commitOf = (dir: string) =>
   ).pipe(Effect.orElseSucceed(() => "unknown"));
 
 /**
+ * How many calls of each probe the contention runs time before any bulk call, the probes'
+ * baseline: a test's own sample size.
+ */
+const contentionBaseline = 20;
+
+/**
+ * How many fresh items the contention runs' other-key writer may publish in all, more than it
+ * publishes while every bulk call runs.
+ */
+const contentionWrites = 20_000;
+
+/**
+ * One probe call: its wall time and whether it failed.
+ */
+interface Probe {
+  readonly failed: boolean;
+  readonly ms: number;
+}
+
+/**
+ * Time a call `count` times, one after another.
+ *
+ * @param count - How many calls.
+ * @param call - The call.
+ * @returns Each call's wall time, in milliseconds, and whether it failed.
+ */
+const timesOf = <A, E, R>(count: number, call: Effect.Effect<A, E, R>) =>
+  Effect.forEach(
+    Array.from({ length: count }, (_, k) => k),
+    () =>
+      Effect.map(Effect.timed(Effect.exit(call)), ([elapsed, exit]): Probe => ({
+        failed: exit._tag === "Failure",
+        ms: Duration.toMillis(elapsed),
+      })),
+  );
+
+/**
+ * Time a call again and again until `done` holds: the last call, which may have waited on the
+ * whole of what set it, is timed too.
+ *
+ * @param done - Set once the calls should stop.
+ * @param call - The call.
+ * @returns Each call's wall time, in milliseconds, and whether it failed.
+ */
+const loopUntil = <A, E, R>(done: Ref.Ref<boolean>, call: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* probeLoop() {
+    const times: Probe[] = [];
+    while (!(yield* Ref.get(done))) {
+      const [elapsed, exit] = yield* Effect.timed(Effect.exit(call));
+      times.push({ failed: exit._tag === "Failure", ms: Duration.toMillis(elapsed) });
+    }
+
+    return times;
+  });
+
+/**
+ * The count of some probe calls, the failed among them, and the median and greatest time of the
+ * rest.
+ *
+ * @param times - The calls.
+ * @returns Their statistics.
+ */
+const statsOf = (times: readonly Probe[]) => {
+  const sorted = times
+    .filter((one) => !one.failed)
+    .map((one) => one.ms)
+    .toSorted((a, b) => a - b);
+
+  return {
+    calls: times.length,
+    failed: times.length - sorted.length,
+    max: sorted.at(-1),
+    median: at(sorted, 0.5),
+  };
+};
+
+/**
  * Drive every call the settings name and write their runs.
  */
 const measureSlas = Effect.gen(function* measureSlas() {
@@ -434,6 +529,11 @@ const measureSlas = Effect.gen(function* measureSlas() {
     ...writerConnection,
     login: writerLogin,
     pool: { kind: "kept", max: 1 },
+  });
+  const probeWriterLayer = gRuntime.DbLayer.make({
+    ...writerConnection,
+    login: writerLogin,
+    pool: { kind: "kept", max: 2 },
   });
   const readerLayer = gRuntime.DbLayer.make({
     ...readerConnection,
@@ -493,6 +593,61 @@ const measureSlas = Effect.gen(function* measureSlas() {
           ...seen,
           hostLoad: loadavg()[0] ?? 0,
         })),
+    );
+
+  /**
+   * Fail unless a metadata call was accepted.
+   */
+  const acceptedMetadata = <E, R>(call: Effect.Effect<{ readonly _tag: string }, E, R>) =>
+    Effect.flatMap(call, (outcome) =>
+      outcome._tag === "accepted"
+        ? Effect.void
+        : Effect.die(new Error(`itemsMetadataWrite answered ${outcome._tag}`)),
+    );
+  /**
+   * The server's clock, in microseconds since the epoch.
+   */
+  const serverNow = Effect.map(
+    Effect.promise(() =>
+      observer.query<{ now: number }>(
+        "SELECT (EXTRACT(EPOCH FROM pg_catalog.clock_timestamp()) * 1000000)::float8 AS now",
+      ),
+    ),
+    (result) => result.rows[0]?.now ?? 0,
+  );
+  /**
+   * The backend of a login whose transaction began after `after`, once one has: its pid and its
+   * transaction's start, in microseconds.
+   */
+  const openTransactionOf = (role: string, after: number) =>
+    Effect.repeat(
+      Effect.map(
+        Effect.promise(() =>
+          observer.query<{ pid: number; xactStart: number }>(
+            `SELECT pid, (EXTRACT(EPOCH FROM xact_start) * 1000000)::float8 AS "xactStart"
+              FROM pg_catalog.pg_stat_activity
+              WHERE usename = $1 AND datname = pg_catalog.current_database() AND xact_start IS NOT NULL
+                AND EXTRACT(EPOCH FROM xact_start) * 1000000 >= $2 ORDER BY xact_start LIMIT 1`,
+            [role, after],
+          ),
+        ),
+        (result) => result.rows[0],
+      ),
+      { until: (row) => row !== undefined },
+    );
+  /**
+   * A backend's last state change, in microseconds: for an idle one, the end of its last COMMIT.
+   */
+  const stateChangeOf = (pid: number) =>
+    Effect.map(
+      Effect.promise(() =>
+        observer.query<{ at: number }>(
+          `SELECT (EXTRACT(EPOCH FROM state_change) * 1000000)::float8 AS at
+            FROM pg_catalog.pg_stat_activity WHERE pid = $1`,
+          [pid],
+        ),
+      ),
+      (result) => result.rows[0]?.at ?? 0,
     );
 
   const item: DocumentShape = {
@@ -833,12 +988,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
         const tally = countsOf(yield* db.workload.itemsMetadataWrite.measure(input(0n)));
         const samples = yield* timedRuns(
           roles.writer,
-          (k) =>
-            Effect.flatMap(db.workload.itemsMetadataWrite.once(input(BigInt(k))), (outcome) =>
-              outcome._tag === "accepted"
-                ? Effect.void
-                : Effect.die(new Error(`itemsMetadataWrite answered ${outcome._tag}`)),
-            ),
+          (k) => acceptedMetadata(db.workload.itemsMetadataWrite.once(input(BigInt(k)))),
           true,
         );
 
@@ -855,6 +1005,132 @@ const measureSlas = Effect.gen(function* measureSlas() {
       shape: { keys: keys.length, metadataBytes: value.length, strings: config.metadataStrings },
       summary: summaryOf(runs),
     });
+
+    if (calls.has("contention")) {
+      const [probed] = keys;
+      const sameKey = keys.at(-1);
+      if (probed === undefined || sameKey === undefined) {
+        return yield* Effect.die(new Error("a contention run needs the metadata call's keys"));
+      }
+      const replyInput = { facts: {}, params: { identifier: probed, kind: "item" } } as const;
+      const fresh = yield* documentsOf("probe", small, contentionWrites);
+      let nextFresh = 0;
+      const contention = yield* Effect.provide(
+        Effect.gen(function* contended() {
+          const bulk = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+          yield* bulk.workload.revisionFloor.once();
+          const probeWriter = yield* Effect.provide(
+            gRuntime.Db.open(writerLogin.roles.writer, {}),
+            yield* Layer.build(probeWriterLayer),
+          );
+          const reader = yield* Effect.provide(
+            gRuntime.Db.open(readerLogin.roles.reader, {}),
+            yield* Layer.build(readerLayer),
+          );
+          const publishFresh = Effect.suspend(() => {
+            const document = fresh[nextFresh];
+            nextFresh += 1;
+
+            return document === undefined
+              ? Effect.die(new Error("the contention probe ran out of fresh items"))
+              : probeWriter.workload.createItemPublished.once({
+                  facts: { insert: { ...itemQtiOf([document]), ...timebackFactsOf([document]) } },
+                  params: createParamsOf(document),
+                });
+          });
+          const baseline = {
+            otherKeyWriteMs: yield* timesOf(contentionBaseline, publishFresh),
+            readMs: yield* timesOf(contentionBaseline, reader.workload.replyOf.once(replyInput)),
+          };
+          const before = yield* Effect.forEach(
+            Array.from({ length: config.runs }, (_, k) => config.runs + k),
+            (seq) =>
+              Effect.gen(function* contendedRun() {
+                const done = yield* Ref.make(false);
+                const bulkStart = yield* serverNow;
+                const bulkCall = yield* Effect.forkChild(
+                  Effect.timed(
+                    acceptedMetadata(bulk.workload.itemsMetadataWrite.once(input(BigInt(seq)))),
+                  ),
+                );
+                const bulkPid = yield* openTransactionOf(roles.writer, bulkStart);
+                const readerLoop = yield* Effect.forkChild(
+                  loopUntil(done, reader.workload.replyOf.once(replyInput)),
+                );
+                const writerLoop = yield* Effect.forkChild(loopUntil(done, publishFresh));
+                yield* Effect.sleep(Duration.millis((summaryOf(runs).serverMedian ?? 0) / 2));
+                const sameKeyCall = yield* Effect.forkChild(
+                  Effect.timed(
+                    Effect.exit(
+                      probeWriter.workload.itemsMetadataWrite.once({
+                        facts: {
+                          insert: {
+                            DocumentMetadata: [
+                              { identifier: sameKey, kind: "item", seq: BigInt(seq) + 1n, value },
+                            ],
+                            MetadataString: [],
+                          },
+                        },
+                        params: { edits: [{ identifier: sameKey, read: BigInt(seq) }] },
+                      }),
+                    ),
+                  ),
+                );
+                const [bulkElapsed] = yield* Fiber.join(bulkCall);
+                yield* Ref.set(done, true);
+                const bulkEnd = yield* stateChangeOf(bulkPid.pid);
+                const [sameKeyElapsed, sameKeyExit] = yield* Fiber.join(sameKeyCall);
+                const readTimes = yield* Fiber.join(readerLoop);
+                const writeTimes = yield* Fiber.join(writerLoop);
+
+                return {
+                  bulkServerMs: (bulkEnd - bulkPid.xactStart) / 1000,
+                  bulkWallMs: Duration.toMillis(bulkElapsed),
+                  hostLoad: loadavg()[0] ?? 0,
+                  otherKeyWriteMs: statsOf(writeTimes),
+                  readMs: statsOf(readTimes),
+                  sameKeyWrite: {
+                    ms: Duration.toMillis(sameKeyElapsed),
+                    outcome:
+                      sameKeyExit._tag === "Success"
+                        ? sameKeyExit.value._tag
+                        : Cause.pretty(sameKeyExit.cause).split("\n")[0],
+                  },
+                };
+              }),
+          );
+
+          return {
+            baseline: {
+              otherKeyWriteMs: statsOf(baseline.otherKeyWriteMs),
+              readMs: statsOf(baseline.readMs),
+            },
+            runs: before,
+          };
+        }),
+        writerLayer,
+        { local: true },
+      );
+      yield* record({
+        call: "itemsMetadataWrite contention",
+        counts: contention,
+        login: "timeback_writer_app",
+        runs: [],
+        shape: { keys: keys.length, strings: config.metadataStrings },
+        summary: {
+          bulkServerMax: contention.runs.reduce((most, one) => Math.max(most, one.bulkServerMs), 0),
+          otherKeyWriteMax: contention.runs.reduce(
+            (most, one) => Math.max(most, one.otherKeyWriteMs.max ?? 0),
+            0,
+          ),
+          readMax: contention.runs.reduce((most, one) => Math.max(most, one.readMs.max ?? 0), 0),
+          sameKeyWriteMax: contention.runs.reduce(
+            (most, one) => Math.max(most, one.sameKeyWrite.ms),
+            0,
+          ),
+        },
+      });
+    }
   }
 
   report();
