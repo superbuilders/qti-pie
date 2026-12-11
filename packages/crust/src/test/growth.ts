@@ -5,7 +5,8 @@
  * inside itself among them, such as the regex engine's or bigint arithmetic's. Plate counts the
  * blocks of JavaScript instead where a computation's growth lives in JavaScript
  * (`blockGrowth`, `#plate/test/growth.ts`), a number that is the same on every run and under any
- * load.
+ * load. {@link cpuRatio}, the measurement both rest on, also holds a computation to a budget
+ * against its floor, a cheaper computation on the same input.
  *
  * @module
  */
@@ -91,28 +92,40 @@ const sampleOf = (work: () => void, runs: number): Sample => {
 };
 
 /**
- * Measure how a computation's CPU time grows with its input: sample it on a smaller input and on a
- * larger one, {@link growthFactor} times as large in a growth check, alternating so a busy spell
- * slows both sizes, and keep each size's cheapest run over {@link growthRuns} samples. Each sample
- * lasts at least {@link sampleMillis}, a shorter run repeated as many times in a row as reach it,
- * and a size's later samples start at the runs its last one took.
+ * Measure how many times the CPU time of one computation another takes: sample each in turn,
+ * alternating so a busy spell slows both, and keep each one's cheapest run over
+ * {@link growthRuns} samples. Each sample lasts at least {@link sampleMillis}, a shorter run
+ * repeated as many times in a row as reach it, and a computation's later samples start at the
+ * runs its last one took.
+ *
+ * @param baseline The computation the other is measured against.
+ * @param work The computation measured.
+ * @returns How many times as long one run of `work` took as one run of `baseline`.
+ */
+export const cpuRatio = (baseline: () => void, work: () => void): Effect.Effect<number> =>
+  Effect.sync(() => {
+    let baselineSample: Sample = { millis: 0, runs: 1 };
+    let workSample: Sample = { millis: 0, runs: 1 };
+    let baselineMs = Number.POSITIVE_INFINITY;
+    let workMs = Number.POSITIVE_INFINITY;
+    for (let run = 0; run < growthRuns; run += 1) {
+      baselineSample = sampleOf(baseline, baselineSample.runs);
+      workSample = sampleOf(work, workSample.runs);
+      baselineMs = Math.min(baselineMs, baselineSample.millis / baselineSample.runs);
+      workMs = Math.min(workMs, workSample.millis / workSample.runs);
+    }
+
+    return workMs / baselineMs;
+  });
+
+/**
+ * Measure how a computation's CPU time grows with its input: {@link cpuRatio} of the computation
+ * on a larger input, {@link growthFactor} times as large in a growth check, to the computation on
+ * a smaller one.
  *
  * @param fewer The computation on the smaller input, which may run many times.
  * @param more The computation on the larger input, which may run more than once.
  * @returns How many times as long one run of `more` took as one run of `fewer`.
  */
 export const growthRatio = (fewer: () => void, more: () => void): Effect.Effect<number> =>
-  Effect.sync(() => {
-    let fewerSample: Sample = { millis: 0, runs: 1 };
-    let moreSample: Sample = { millis: 0, runs: 1 };
-    let fewerMs = Number.POSITIVE_INFINITY;
-    let moreMs = Number.POSITIVE_INFINITY;
-    for (let run = 0; run < growthRuns; run += 1) {
-      fewerSample = sampleOf(fewer, fewerSample.runs);
-      moreSample = sampleOf(more, moreSample.runs);
-      fewerMs = Math.min(fewerMs, fewerSample.millis / fewerSample.runs);
-      moreMs = Math.min(moreMs, moreSample.millis / moreSample.runs);
-    }
-
-    return moreMs / fewerMs;
-  });
+  cpuRatio(fewer, more);
