@@ -129,6 +129,56 @@ const perCall = (login: { readonly file: { readonly sla: { readonly millis: numb
 const documentBytesMax = 10 * 1024 * 1024;
 
 /**
+ * A node of a plan EXPLAIN ANALYZE ran, as grizzle's `explainAnalyze` gives it: what a list
+ * scenario records of it.
+ */
+interface ExecutedNode {
+  readonly actual: {
+    readonly rows: number;
+    readonly searches: number;
+    readonly totalMs: number;
+  };
+  readonly children: readonly ExecutedNode[];
+  readonly node: string;
+  readonly on: unknown;
+}
+
+/**
+ * An executed plan's nodes, depth first: each node's type, what it reads, and what it did.
+ *
+ * @param plan - The plan's root.
+ * @returns Its nodes.
+ */
+const planNodesOf = (plan: ExecutedNode): readonly Readonly<Record<string, unknown>>[] => [
+  {
+    ms: plan.actual.totalMs,
+    node: plan.node,
+    on: plan.on,
+    rows: plan.actual.rows,
+    searches: plan.actual.searches,
+  },
+  ...plan.children.flatMap(planNodesOf),
+];
+
+/**
+ * The live items a list reads at its worst: TimeBack's whole live item relation, so the last
+ * numbered page's position is the relation's length less a page.
+ *
+ * @limitKind observed
+ * @owner TimeBack's store (the census of its items)
+ * @unit live items
+ * @scope one kind's list
+ * @observed QTI-service's list decision 1 (2026-12-11): "offset = the whole live relation (3.47M items)"
+ */
+const listItemsMax = 3_470_000;
+
+/**
+ * The most entries one list page holds: TimeBack's `limit` bound (beyond-qti-2
+ * `src/routes/lists.ts`, "`limit` at most 1000").
+ */
+const listPageMax = 1000;
+
+/**
  * Read the harness's settings: where it writes, how many runs a call, which calls it drives, the
  * bulk load's batch and the census's shapes its caller states, and the contract's worst cases,
  * which a smaller run may state smaller.
@@ -141,6 +191,7 @@ const settings = Config.all({
   itemBytes: Config.Int("TIMEBACK_SLA_ITEM_BYTES").pipe(Config.withDefault(documentBytesMax)),
   itemMedia: Config.Int("TIMEBACK_SLA_ITEM_MEDIA"),
   itemStimulusRefs: Config.Int("TIMEBACK_SLA_ITEM_STIMULUS_REFS"),
+  listItems: Config.Int("TIMEBACK_SLA_LIST_ITEMS").pipe(Config.withDefault(listItemsMax)),
   loadBatch: Config.Int("TIMEBACK_SLA_LOAD_BATCH"),
   loadItemBytes: Config.Int("TIMEBACK_SLA_LOAD_ITEM_BYTES"),
   metadataKeys: Config.Int("TIMEBACK_SLA_METADATA_KEYS").pipe(Config.withDefault(itemsMetadataMax)),
@@ -629,7 +680,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
       );
       if ([...writer].length === 0) {
         yield* perCall(loaderLogin)(
-          db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } }),
+          db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } }),
         );
       }
     }),
@@ -885,6 +936,146 @@ const measureSlas = Effect.gen(function* measureSlas() {
         { local: true },
       );
     }
+  }
+
+  if (calls.has("lists")) {
+    const fillStart = Date.now();
+    for (const chunk of Arr.chunksOf(
+      Array.from({ length: config.listItems }, (_, k) => k),
+      config.loadBatch * width,
+    )) {
+      yield* loadAll(yield* documentsOf(`list${String(chunk[0])}`, small, chunk.length));
+    }
+    const fillMs = Date.now() - fillStart;
+    yield* Effect.provide(
+      Effect.gen(function* lists() {
+        const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+        const params = { kind: "item" } as const;
+        const [count] = [
+          ...(yield* perCall(readerLogin)(db.workload.liveCountOf.once({ facts: {}, params }))),
+        ];
+        const live = Number(count?.live ?? 0n);
+        if (live < config.listItems) {
+          return yield* Effect.die(
+            new Error(
+              `liveCountOf answered ${String(live)}, fewer than the ${String(config.listItems)} loaded`,
+            ),
+          );
+        }
+        const lastPage = Math.max(0, live - listPageMax);
+        const deepWindow = yield* perCall(readerLogin)(
+          db.workload.listIdentifierAsc.once({
+            facts: {},
+            params,
+            window: { anchor: { kind: "at", position: lastPage - 1 }, size: 1 },
+          }),
+        );
+        const deepEnds = deepWindow.ends;
+        if (deepEnds.kind !== "rows") {
+          return yield* Effect.die(new Error("no key deep in the list"));
+        }
+        const windows = [
+          ["start", { anchor: { kind: "start" }, size: listPageMax }],
+          [
+            "after a deep key",
+            { anchor: { key: deepEnds.last.key, kind: "after" }, size: listPageMax },
+          ],
+          [
+            "last page by number",
+            { anchor: { kind: "at", position: lastPage }, size: listPageMax },
+          ],
+        ] as const;
+        const members = [
+          ["listIdentifierAsc", db.workload.listIdentifierAsc],
+          ["listTitleAsc", db.workload.listTitleAsc],
+          ["listUpdatedAtDesc", db.workload.listUpdatedAtDesc],
+        ] as const;
+        const shape = { live, pageSize: listPageMax };
+        const fill = { fillItemsPerSecond: (config.listItems * 1000) / fillMs, fillMs };
+        for (const [name, member] of members) {
+          for (const [where, window] of windows) {
+            if (name !== "listIdentifierAsc" && where === "after a deep key") {
+              continue;
+            }
+            const input = { facts: {}, params, window };
+            const runs = yield* timedRuns(
+              roles.reader,
+              () => perCall(readerLogin)(member.once(input)),
+              false,
+            );
+            const explained = yield* perCall(readerLogin)(member.explainAnalyze(input));
+            yield* record({
+              call: `${name} (${where})`,
+              counts: {
+                ...fill,
+                executionMs: [explained.executionMs],
+                plan: planNodesOf(explained.plan),
+              },
+              login: "timeback_reader_app",
+              runs,
+              shape: { ...shape, anchor: window.anchor.kind },
+              summary: summaryOf(runs),
+            });
+          }
+        }
+        const page = yield* perCall(readerLogin)(
+          db.workload.listIdentifierAsc.once({
+            facts: {},
+            params,
+            window: { anchor: { kind: "at", position: lastPage }, size: listPageMax },
+          }),
+        );
+        const keyed = {
+          facts: {},
+          params: {
+            keys: [...page].map((row) => ({ identifier: row.identifier, kind: "item" as const })),
+          },
+        };
+        const timedRead = <A, B, E, R>(
+          call: string,
+          once: () => Effect.Effect<A, E, R>,
+          explain: () => Effect.Effect<
+            { readonly executionMs: number; readonly plan: ExecutedNode } & B,
+            E,
+            R
+          >,
+        ) =>
+          Effect.gen(function* oneListRead() {
+            const runs = yield* timedRuns(roles.reader, () => perCall(readerLogin)(once()), false);
+            const explained = yield* perCall(readerLogin)(explain());
+            yield* record({
+              call,
+              counts: {
+                ...fill,
+                executionMs: [explained.executionMs],
+                plan: planNodesOf(explained.plan),
+              },
+              login: "timeback_reader_app",
+              runs,
+              shape,
+              summary: summaryOf(runs),
+            });
+          });
+        const search = { facts: {}, params: { ...params, term: "\u{1f50e}none" } };
+        yield* timedRead(
+          "repliesOf (a page's keys)",
+          () => db.workload.repliesOf.once(keyed),
+          () => db.workload.repliesOf.explainAnalyze(keyed),
+        );
+        yield* timedRead(
+          "liveCountOf",
+          () => db.workload.liveCountOf.once({ facts: {}, params }),
+          () => db.workload.liveCountOf.explainAnalyze({ facts: {}, params }),
+        );
+        yield* timedRead(
+          "searchCountOf (a term no key holds)",
+          () => db.workload.searchCountOf.once(search),
+          () => db.workload.searchCountOf.explainAnalyze(search),
+        );
+      }),
+      readerLayer,
+      { local: true },
+    );
   }
 
   if (calls.has("metadata")) {

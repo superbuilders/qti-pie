@@ -48,6 +48,7 @@ import {
 } from "@qti-pie/pantry/qti/logins.ts";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { createdOrdinalOf } from "#timeback/ordinal.ts";
 import {
   BodyContent,
   BodySlot,
@@ -61,17 +62,21 @@ import {
   DocumentMetadata,
   DocumentOwner,
   DocumentTime,
+  documentTimeKey,
   DocumentVersion,
+  IdentifierFold,
   JsonSlot,
   JsonSlotMedia,
   JsonSlotReference,
+  ListFold,
+  LiveEntry,
   MetadataPath,
   MetadataString,
   MetadataText,
   PackageBundle,
-  SourceBytes,
   ReferenceTarget,
   RevisionFloor,
+  SourceBytes,
   Standing,
   TestTool,
   Timeback,
@@ -79,7 +84,6 @@ import {
   XmlSlot,
   XmlSlotMedia,
   XmlSlotReference,
-  documentTimeKey,
 } from "#timeback/schema.ts";
 
 /**
@@ -532,50 +536,19 @@ const documentTargetsOf = (at: ReplyTerms) =>
  * (`Content` and {@link ContentJson}, by the digest and extractor the version carries) and the
  * version's body.
  */
-export const replyRead = g
-  .query(Timeback)
-  .rule((r) => {
-    const kind = g.param("kind", g.closedId(DocumentRoot));
-    const identifier = g.param("identifier", DocumentIdentifier);
-    const {
-      createdAt,
-      hasMetadata,
-      hasOwner,
-      hasTools,
-      metadataSeq,
-      ownerSeq,
-      revision,
-      seq,
-      standing,
-      toolsSeq,
-      updatedAt,
-      version,
-    } = g.v(CurrentChange, "replyLatest");
-    const {
-      bodyDigest,
-      digest,
-      extractor,
-      name,
-      package: pkg,
-      path,
-      source,
-    } = g.v(VersionDocument, "replyDocument");
-    const { text: xml } = g.v(Content, "replyText");
-    const {
-      slots: jsonSlotCount,
-      text: content,
-      xmlSlots: xmlSlotCount,
-    } = g.v(ContentJson, "replyJson");
-    const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
-
-    return r
-      .match(CurrentChange, {
+const replyOfKey = <PI, PK, O>(key: {
+  readonly identifier: g.TermOf<typeof DocumentIdentifier, PI, O>;
+  readonly kind: g.TermOf<ReturnType<typeof g.closedId<typeof DocumentRoot>>, PK, O>;
+}) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { identifier, kind } = key;
+      const {
         createdAt,
         hasMetadata,
         hasOwner,
         hasTools,
-        identifier,
-        kind,
         metadataSeq,
         ownerSeq,
         revision,
@@ -584,71 +557,113 @@ export const replyRead = g
         toolsSeq,
         updatedAt,
         version,
-      })
-      .match(VersionDocument, {
+      } = g.v(CurrentChange, "replyLatest");
+      const {
         bodyDigest,
         digest,
         extractor,
-        identifier,
-        kind,
         name,
-        number: version,
         package: pkg,
         path,
         source,
-      })
-      .where(g.Logic.eq(standing, "live"))
-      .match(Content, { digest, text: xml })
-      .match(ContentJson, {
-        extractor,
+      } = g.v(VersionDocument, "replyDocument");
+      const { text: xml } = g.v(Content, "replyText");
+      const {
         slots: jsonSlotCount,
         text: content,
-        xml: digest,
         xmlSlots: xmlSlotCount,
-      })
-      .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
-      .find({
-        body,
-        bodyDigest,
-        bodySlotCount,
-        content,
-        createdAt,
-        digest,
-        extractor,
-        hasMetadata,
-        hasOwner,
-        hasTools,
-        identifier,
-        jsonSlotCount,
-        kind,
-        metadataSeq,
-        name,
-        number: version,
-        ownerSeq,
-        package: pkg,
-        path,
-        revision,
-        seq,
-        source,
-        standing,
-        toolsSeq,
-        updatedAt,
-        xml,
-        xmlSlotCount,
-      });
-  })
-  .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
-  .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
-  .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
-  .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
-  .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
-  .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
-  .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-  .attach("media", (row) => packageMediaOf(row), "array")
-  .attach("targets", (row) => documentTargetsOf(row), "array")
-  .attach("owner", (row) => ownerOf(row), "array")
-  .attach("metadata", (row) => metadataOf(row), "array")
-  .attach("tools", (row) => toolsOf(row), "array");
+      } = g.v(ContentJson, "replyJson");
+      const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
+
+      return r
+        .match(CurrentChange, {
+          createdAt,
+          hasMetadata,
+          hasOwner,
+          hasTools,
+          identifier,
+          kind,
+          metadataSeq,
+          ownerSeq,
+          revision,
+          seq,
+          standing,
+          toolsSeq,
+          updatedAt,
+          version,
+        })
+        .match(VersionDocument, {
+          bodyDigest,
+          digest,
+          extractor,
+          identifier,
+          kind,
+          name,
+          number: version,
+          package: pkg,
+          path,
+          source,
+        })
+        .where(g.Logic.eq(standing, "live"))
+        .match(Content, { digest, text: xml })
+        .match(ContentJson, {
+          extractor,
+          slots: jsonSlotCount,
+          text: content,
+          xml: digest,
+          xmlSlots: xmlSlotCount,
+        })
+        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+        .find({
+          body,
+          bodyDigest,
+          bodySlotCount,
+          content,
+          createdAt,
+          digest,
+          extractor,
+          hasMetadata,
+          hasOwner,
+          hasTools,
+          identifier,
+          jsonSlotCount,
+          kind,
+          metadataSeq,
+          name,
+          number: version,
+          ownerSeq,
+          package: pkg,
+          path,
+          revision,
+          seq,
+          source,
+          standing,
+          toolsSeq,
+          updatedAt,
+          xml,
+          xmlSlotCount,
+        });
+    })
+    .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
+    .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
+    .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
+    .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+    .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
+    .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
+    .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+    .attach("media", (row) => packageMediaOf(row), "array")
+    .attach("targets", (row) => documentTargetsOf(row), "array")
+    .attach("owner", (row) => ownerOf(row), "array")
+    .attach("metadata", (row) => metadataOf(row), "array")
+    .attach("tools", (row) => toolsOf(row), "array");
+
+/**
+ * A GET's reply of the key its parameters name ({@link replyOfKey}).
+ */
+export const replyRead = replyOfKey({
+  identifier: g.param("identifier", DocumentIdentifier),
+  kind: g.param("kind", g.closedId(DocumentRoot)),
+});
 
 /**
  * A GET of a key's current document: {@link replyRead}, answered at its call's instant.
@@ -876,6 +891,7 @@ const changeFacts = {
   TestTool: [],
   TestTools: [],
   VersionDocument: [],
+  VersionListing: [],
   VersionRepair: [],
 } as const;
 
@@ -901,15 +917,21 @@ const next = g.param("seq", g.natural);
 const first = g.Type.literal(g.natural, 0n);
 
 /**
- * A key's row, inserted by a create and stated again, unchanged, by the loader.
+ * A created key's row, placed after every loaded key ({@link createdOrdinalOf}).
  */
-const keyRow = g.query(Timeback).rule((r) =>
-  r.find({
+const keyRow = g.query(Timeback).rule((r) => {
+  const created = createdOrdinalOf("ordinal").bind({ now: g.param("now", DocumentTime) });
+  const { ordinal, ordinalFloor } = g.v(created, "keyOrdinal");
+
+  return r.match(created, { ordinal, ordinalFloor }).find({
     identifier: g.param("identifier", DocumentIdentifier),
+    identifierFolded: g.param("identifierFolded", IdentifierFold),
     kind: g.param("kind", g.closedId(DocumentRoot)),
     name: g.param("name", QtiIdentifier),
-  }),
-);
+    ordinal,
+    ordinalFloor,
+  });
+});
 
 /**
  * A create: change 0 of a new key, both times the database's clock, its revision one above the
@@ -1099,15 +1121,18 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
 });
 
 /**
- * The revision floor, written once at the freeze, after TimeBack takes its last write.
+ * The revision floor, written once at the freeze, after TimeBack takes its last write: its last
+ * revision (`floor`) and its documents' greatest row identity (`ordinal`).
  */
 export const floorWrite = g.ChangeSet.empty(Timeback).insert(
   RevisionFloor,
-  g
-    .query(Timeback)
-    .rule((r) =>
-      r.find({ floor: g.param("floor", g.natural), source: ChangeSource.handle("store") }),
-    ),
+  g.query(Timeback).rule((r) =>
+    r.find({
+      floor: g.param("floor", g.natural),
+      ordinal: g.param("ordinal", g.natural),
+      source: ChangeSource.handle("store"),
+    }),
+  ),
 );
 
 /**
@@ -1660,6 +1685,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
     sla: timebackReaderSla,
     workload: [
       g.workload(Reader, {
+        ...listMembers,
         choiceRenamesOf,
         keysWithMetadata,
         replyAt,
@@ -1882,3 +1908,245 @@ export type TimebackMetadataAppLogin = ReturnType<typeof timebackMetadataOf>;
  * The type of the loader's login.
  */
 export type TimebackLoaderAppLogin = ReturnType<typeof timebackLoaderOf>;
+
+/**
+ * A list's sort: the field TimeBack's lists sort by (`sort=`), a title by its order key
+ * (`titleOrderOf` of `#timeback/fold.ts`), whose byte order is the title's, TimeBack's `title
+ * COLLATE "C"`. Ties are broken as TimeBack broke them, by its rows' insert order against the sort
+ * (`column ASC, id DESC`): the key's `ordinal`, TimeBack's own identity for a loaded key and the
+ * floor plus the database's clock for a create ({@link createdOrdinalOf}), then its identifier, so
+ * the order is total. Two creates in one microsecond tie on the ordinal and are ordered by
+ * identifier, the one place the order can differ from TimeBack's insert order (a recorded
+ * difference, lane TIMEBACK-PERF).
+ */
+type ListSort = "createdAt" | "identifier" | "titleOrder" | "updatedAt";
+
+/**
+ * The direction a list's ties run in, against its sort's.
+ */
+const against = { asc: "desc", desc: "asc" } as const;
+
+/**
+ * The kind a list reads.
+ */
+const listKind = g.param("kind", g.closedId(DocumentRoot));
+
+/**
+ * A search's term, folded by `folded` of `#timeback/fold.ts`, as each listing's folds are.
+ */
+const listTerm = g.param("term", ListFold);
+
+/**
+ * A kind's live listing, unordered: each row `LiveEntry`'s key and the fields lists sort by.
+ */
+const listedOf = g.query(Timeback).rule((r) => {
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "listed");
+
+  return r
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * Build a kind's live listing in one sort, each row its key and the fields lists sort by: what a
+ * page of a list reads before its replies ({@link repliesOf}). Its rows carry `LiveEntry`'s whole
+ * key (`at` with the document's key), so the read is a range of rows already distinct, never a
+ * DISTINCT, which would sort every live key of the kind before a page. Its ties run against its
+ * sort ({@link ListSort}), so one index, the sort ascending and its ties descending, serves a sort
+ * read either way. A window
+ * is one range of the index over its order and one key probe of `LiveEntry` a row it keeps, so a
+ * window `after` a key costs its size, and a window `at` a position is an OFFSET over that index,
+ * linear in the position (grizzle's `paged`).
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const listingOf = (sort: Exclude<ListSort, "identifier">, order: "asc" | "desc") =>
+  listedOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a kind's live listing in identifier order: identifiers are distinct among a kind's live
+ * keys, so its ties, none, are broken by `at` alone.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const identifierListingOf = (order: "asc" | "desc") =>
+  listedOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A kind's live listing of the keys whose folded title or folded identifier holds the folded search
+ * term (items' `query=`, TimeBack's case-blind substring over the two), unordered. It reads
+ * `LiveEntry` alone, never a version's text, but it reads every live key of the kind that the term
+ * does not prune: its cost is the kind's live keys, not its page.
+ */
+const searchMatchesOf = g
+  .query(Timeback)
+  .rule((r) => {
+    const { at, createdAt, identifier, ordinal, titleFolded, titleOrder, updatedAt } = g.v(
+      LiveEntry,
+      "titled",
+    );
+
+    return r
+      .match(LiveEntry, {
+        at,
+        createdAt,
+        identifier,
+        kind: listKind,
+        ordinal,
+        titleFolded,
+        titleOrder,
+        updatedAt,
+      })
+      .where(g.Text.contains(titleFolded, listTerm))
+      .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+  })
+  .rule((r) => {
+    const { at, createdAt, identifier, identifierFolded, ordinal, titleOrder, updatedAt } = g.v(
+      LiveEntry,
+      "identified",
+    );
+
+    return r
+      .match(LiveEntry, {
+        at,
+        createdAt,
+        identifier,
+        identifierFolded,
+        kind: listKind,
+        ordinal,
+        titleOrder,
+        updatedAt,
+      })
+      .where(g.Text.contains(identifierFolded, listTerm))
+      .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+  });
+
+/**
+ * Build a kind's search listing in one sort, its ties as a list's ({@link ListSort}).
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const searchListingOf = (sort: Exclude<ListSort, "identifier">, order: "asc" | "desc") =>
+  searchMatchesOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a kind's search listing in identifier order: identifiers are distinct among a kind's live
+ * keys, so its ties, none, are broken by `at` alone.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const identifierSearchListingOf = (order: "asc" | "desc") =>
+  searchMatchesOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A kind's count of live keys: a list's `total` with no filter. A count of every key of a kind can
+ * be kept in no row without every write of the kind waiting on that row (grizzle stores no
+ * aggregate whose groups span units), so it counts `LiveEntry`'s range of the kind: its cost is
+ * the kind's live keys, as TimeBack's count was.
+ */
+export const liveCountOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const e = g.v(LiveEntry, "counted");
+
+    return r
+      .match(LiveEntry, {
+        at: e.at,
+        createdAt: e.createdAt,
+        identifier: e.identifier,
+        identifierFolded: e.identifierFolded,
+        kind: listKind,
+        ordinal: e.ordinal,
+        titleFolded: e.titleFolded,
+        titleOrder: e.titleOrder,
+        updatedAt: e.updatedAt,
+        version: e.version,
+      })
+      .find({ live: r.count() });
+  }),
+);
+
+/**
+ * A kind's count of the live keys its search finds: the items' search's `total`, the count of the
+ * rows {@link searchMatchesOf}, the one search every `search*` member pages, holds. It reads every
+ * live key of the kind, as the search does.
+ */
+export const searchCountOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const matches = searchMatchesOf.bind({ kind: listKind, term: listTerm });
+    const m = g.v(matches, "matched");
+
+    return r
+      .match(matches, {
+        at: m.at,
+        createdAt: m.createdAt,
+        identifier: m.identifier,
+        kind: m.kind,
+        ordinal: m.ordinal,
+        titleOrder: m.titleOrder,
+        updatedAt: m.updatedAt,
+      })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
+ * Each listed key's reply, as a GET of it answers ({@link replyOfKey}): the replies of one page of
+ * a list, the keys its listing gave, in one statement. A key withdrawn since its listing was read
+ * has no reply.
+ */
+export const repliesOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const keys = r.relation("keys", {
+        identifier: DocumentIdentifier,
+        kind: g.closedId(DocumentRoot),
+      });
+      const { identifier, kind } = g.v(keys, "listedKey");
+
+      return r.match(keys, { identifier, kind }).find({ identifier, kind });
+    })
+    .attach("reply", (key) => replyOfKey(key), "array"),
+);
+
+/**
+ * The list members of the reader: each kind's live listing in every sort, and its search listing
+ * (items' `query=`), each paged; their counts; and each page's replies.
+ */
+export const listMembers = {
+  listCreatedAtAsc: g.answered(g.paged(listingOf("createdAt", "asc"))),
+  listCreatedAtDesc: g.answered(g.paged(listingOf("createdAt", "desc"))),
+  listIdentifierAsc: g.answered(g.paged(identifierListingOf("asc"))),
+  listIdentifierDesc: g.answered(g.paged(identifierListingOf("desc"))),
+  listTitleAsc: g.answered(g.paged(listingOf("titleOrder", "asc"))),
+  listTitleDesc: g.answered(g.paged(listingOf("titleOrder", "desc"))),
+  listUpdatedAtAsc: g.answered(g.paged(listingOf("updatedAt", "asc"))),
+  listUpdatedAtDesc: g.answered(g.paged(listingOf("updatedAt", "desc"))),
+  liveCountOf,
+  repliesOf,
+  searchCountOf,
+  searchCreatedAtAsc: g.answered(g.paged(searchListingOf("createdAt", "asc"))),
+  searchCreatedAtDesc: g.answered(g.paged(searchListingOf("createdAt", "desc"))),
+  searchIdentifierAsc: g.answered(g.paged(identifierSearchListingOf("asc"))),
+  searchIdentifierDesc: g.answered(g.paged(identifierSearchListingOf("desc"))),
+  searchTitleAsc: g.answered(g.paged(searchListingOf("titleOrder", "asc"))),
+  searchTitleDesc: g.answered(g.paged(searchListingOf("titleOrder", "desc"))),
+  searchUpdatedAtAsc: g.answered(g.paged(searchListingOf("updatedAt", "asc"))),
+  searchUpdatedAtDesc: g.answered(g.paged(searchListingOf("updatedAt", "desc"))),
+} as const;

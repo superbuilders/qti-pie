@@ -9,11 +9,18 @@
  * adds a version, or, where a stored package resolves to everything the new one would (its
  * {@link PackageBundle}), names that package again.
  *
- * - **{@link DocumentKey}** `(kind, identifier) → name`: the key, kept for good once written. `name`
- *   is the NCName every version's document carries as its `identifier`, given at the key's first
- *   admission and never changed, unique per kind.
- * - **{@link RevisionFloor}** `source → floor`: one row, TimeBack's last revision, written by the
- *   loader at the freeze; no change of this store commits before it ("Above the floor").
+ * - **{@link DocumentKey}** `(kind, identifier) → name, identifierFolded, ordinal, ordinalFloor`: the
+ *   key, kept for good once written. `ordinal` is its place in TimeBack's insert order, which a
+ *   list breaks its ties by: TimeBack's own row identity for a loaded key, and for a create one
+ *   past the freeze's greatest loaded identity, its `ordinalFloor` (0 for a loaded key), plus the
+ *   database's clock ("Created after the load"). `name` is the NCName every version's document
+ *   carries as its `identifier`, given at the key's first admission and never changed, unique per
+ *   kind; `identifierFolded` is the identifier folded by `#timeback/fold.ts`, the one fold every
+ *   listing of the key carries ("Listing of a version").
+ * - **{@link RevisionFloor}** `source → floor, ordinal`: one row, TimeBack's last revision and its
+ *   greatest row identity, written by the loader at the freeze; no change of this store commits
+ *   before it ("Above the floor"), and no key it creates sorts before a loaded one ("Created after
+ *   the load").
  * - **{@link DocumentChange}** `(kind, identifier, at) → seq, revision, source, standing, createdAt,
  *   updatedAt, version, ownerSeq, hasOwner, metadataSeq, hasMetadata, toolsSeq, hasTools`: closed,
  *   one row per change of the key (content, metadata, tools, withdrawal, revival, owner), its `at`
@@ -147,6 +154,10 @@ export const documentLaws = {
     source:
       "design T, Timeback level: QTI-service's JSON of a content is a function of its XML, so it is keyed by the XML's digest, stored once, and every kept version's text has one; T-ADMIT (2026-12-11): it carries its XML as rawXml through one slot, filled with the served XML, so each text is sent and stored once",
   },
+  "Created after the load": {
+    source:
+      "QTI-service's list routes (lane TIMEBACK-PERF): TimeBack breaks a list's ties by its rows' insert identity against the sort, so every key a create makes sorts after every key the load wrote; the freeze's floor names the greatest loaded identity",
+  },
   "Current change": {
     source: "every key has a latest change, derived and stored",
   },
@@ -165,6 +176,10 @@ export const documentLaws = {
   "Fact of a change": {
     source:
       "Neon DOC-LEVEL review 2, timeback-layer-review D1, B2 and timeback-review-fold 4: an owner, a metadata value and a test's tools stand exactly where the change that writes them says they are present, and a version's renames, repairs and tools are families fixed at insert, so nothing is attached to a change after it",
+  },
+  "Listing of a version": {
+    source:
+      "QTI-service's list routes (TimeBack's /api/assessment-items, /assessment-tests and /stimuli, lane TIMEBACK-PERF): every kept version states its title folded by #timeback/fold.ts, which its lists sort and search by; a title is served from the version's reply, byte for byte",
   },
   "Loaded history first": {
     source:
@@ -359,9 +374,26 @@ export const ToolName = g.str.and(g.str.bytes(255), g.str.regex("^.*$", "su"));
  */
 const keyed = { identifier: DocumentIdentifier, kind: g.closedId(DocumentRoot) } as const;
 
+/**
+ * An identifier folded for a list's search (`folded` of `#timeback/fold.ts`): Unicode's lowercase
+ * mapping lengthens a character's UTF-8 by at most half (`İ`, 2 bytes, to `i̇`, 3), so three times
+ * an identifier's bytes bound it with room.
+ */
+export const IdentifierFold = g.str.bytes(3 * identifierMaxBytes);
+
 export const DocumentKey = named(
   "Document key",
-  g.relation("DocumentKey", { ...keyed, name: QtiIdentifier }, ["identifier", "kind"]),
+  g.relation(
+    "DocumentKey",
+    {
+      ...keyed,
+      identifierFolded: IdentifierFold,
+      name: QtiIdentifier,
+      ordinal: g.natural,
+      ordinalFloor: g.natural,
+    },
+    ["identifier", "kind"],
+  ),
 );
 
 /**
@@ -369,11 +401,16 @@ export const DocumentKey = named(
  * `document_revision` sequence's `last_value` and every stored row's revision, read once TimeBack
  * takes no write. Every change this store makes is above it: a live write's revision is computed
  * from it. The loader writes its one row at the freeze; until then no change of this store
- * commits ("Above the floor").
+ * commits ("Above the floor"). `ordinal` is the greatest row identity of TimeBack's documents, so
+ * every key a create makes is placed after every loaded one ("Created after the load").
  */
 export const RevisionFloor = named(
   "Above the floor",
-  g.relation("RevisionFloor", { floor: g.natural, source: g.closedId(ChangeSource) }, ["source"]),
+  g.relation(
+    "RevisionFloor",
+    { floor: g.natural, ordinal: g.natural, source: g.closedId(ChangeSource) },
+    ["source"],
+  ),
 );
 
 /**
@@ -450,6 +487,56 @@ export const VersionDocument = named(
       repairs: g.drawn(g.natural),
       seq: g.natural,
       source: g.sha256,
+    },
+    ["identifier", "kind", "number"],
+  ),
+);
+
+/**
+ * The most bytes of a title's order key (`titleOrderOf` of `#timeback/fold.ts`). DRAFT bound, set
+ * from the census (its longest item title is 781 bytes, so its key at most 2,343): a version whose
+ * key is longer is refused. With an identifier of {@link identifierMaxBytes}, the ordinal, `at`
+ * and the kind, a title index's row stays within PostgreSQL's B-tree row bound (2,704 bytes at
+ * 8 KiB pages) uncompressed, which `lists.db.test.ts` writes.
+ */
+export const listOrderMaxBytes = 2048;
+
+/**
+ * A title's order key: the title's UTF-8 bytes in ASCII, each byte below 0x7E itself and each
+ * other byte `~` and two characters of 0x40 to 0x4F, so its byte order is the title's (TimeBack's
+ * `title COLLATE "C"`), and it is a text in NFC, which a stored text must be and a title need not
+ * be.
+ */
+export const ListOrderKey = g.str.and(
+  g.str.bytes(listOrderMaxBytes),
+  g.str.regex("^[\\u{1}-\\u{7E}]*$", "u"),
+);
+
+/**
+ * A title folded for a list's search (`folded` of `#timeback/fold.ts`, in NFC, as every stored
+ * text is): Unicode's lowercase mapping and NFC may lengthen a title, so three times its order
+ * key's bound. No index holds it: a search tests every live key of the kind.
+ */
+export const ListFold = g.str.bytes(3 * listOrderMaxBytes);
+
+/**
+ * Each kept version's listing: its title, as the version's document names it, as the order key a
+ * list sorts by (`titleOrderOf`, TimeBack's byte order) and folded for a list's search (`folded`),
+ * both of `#timeback/fold.ts`, so no list reads a version's text. The title itself is served from
+ * the version's reply, byte for byte, never from here: a stored text is in NFC, and a title need
+ * not be. Its writer states it, one a kept version ("Listing of a version"). The identifier's fold
+ * is its key's alone ({@link DocumentKey}), stated once, so a key's search by identifier never
+ * turns on which of its versions is current.
+ */
+export const VersionListing = named(
+  "Listing of a version",
+  g.relation(
+    "VersionListing",
+    {
+      ...keyed,
+      number: g.natural,
+      titleFolded: ListFold,
+      titleOrder: ListOrderKey,
     },
     ["identifier", "kind", "number"],
   ),
@@ -968,6 +1055,7 @@ export const TimebackStored = g.schema.extend(
     DocumentChange,
     DocumentVersion,
     VersionDocument,
+    VersionListing,
     DocumentOwner,
     DocumentMetadata,
     MetadataString,
@@ -994,6 +1082,21 @@ export const TimebackStored = g.schema.extend(
   ],
   [
     timebackKey,
+    named(
+      "Listing of a version",
+      g.contained(
+        g.on(VersionListing, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
+      ),
+    ),
+    named(
+      "Listing of a version",
+      g.contained(
+        g.on(VersionDocument, "kind", "identifier", "number"),
+        g.on(VersionListing, "kind", "identifier", "number"),
+      ),
+    ),
+
     named("Document key", g.key(g.on(DocumentKey, "kind", "name"))),
     named(
       "Changes gapless",
@@ -1028,6 +1131,23 @@ export const TimebackStored = g.schema.extend(
           "floor",
         ),
         g.on(RevisionFloor, "source", "floor"),
+      ),
+    ),
+    named(
+      "Created after the load",
+      g.check("Created_after_the_load", DocumentKey, (k) =>
+        g.Logic.or([g.Logic.eq(k.ordinalFloor, 0n), g.Logic.gt(k.ordinal, k.ordinalFloor)]),
+      ),
+    ),
+    named("Created after the load", g.key(g.on(RevisionFloor, "ordinal"))),
+    named(
+      "Created after the load",
+      g.contained(
+        g.on(
+          g.select(DocumentKey, (k) => g.Logic.gt(k.ordinalFloor, 0n)),
+          "ordinalFloor",
+        ),
+        g.on(RevisionFloor, "ordinal"),
       ),
     ),
     named(
@@ -1661,6 +1781,64 @@ export const CurrentChange = g.derived(
 );
 
 /**
+ * Each live key's listing as its lists read it: its kind and identifier and the identifier's fold
+ * ({@link DocumentKey}), its current version's title fold ({@link VersionListing}), and
+ * its change's `at`, version and times. Its key is its change's, `(identifier, kind, at)`: a list
+ * finds `at` with the key, so its rows are distinct by construction. Defined as
+ * {@link CurrentChange} is, a key's change no change follows, over the changes, the keys and the
+ * listings, all insert-only, so it is derived and stored, kept by each write at its own key: a list
+ * reads live keys alone, by an index over the order it sorts by, never a withdrawn key, an older
+ * version or a version's text.
+ */
+export const LiveEntry = g.derived(
+  "LiveEntry",
+  g.query(TimebackStored).rule((r) => {
+    const c = g.v(DocumentChange, "liveChange");
+    const { titleFolded, titleOrder } = g.v(VersionListing, "liveListing");
+    const { identifierFolded, ordinal } = g.v(DocumentKey, "liveKey");
+
+    return r
+      .match(DocumentChange, {
+        at: c.at,
+        createdAt: c.createdAt,
+        identifier: c.identifier,
+        kind: c.kind,
+        seq: c.seq,
+        standing: "live",
+        updatedAt: c.updatedAt,
+        version: c.version,
+      })
+      .where(
+        r.not(DocumentChange, {
+          identifier: c.identifier,
+          kind: c.kind,
+          prior: g.Type.base(c.seq),
+        }),
+      )
+      .match(DocumentKey, { identifier: c.identifier, identifierFolded, kind: c.kind, ordinal })
+      .match(VersionListing, {
+        identifier: c.identifier,
+        kind: c.kind,
+        number: c.version,
+        titleFolded,
+        titleOrder,
+      })
+      .find({
+        at: c.at,
+        createdAt: c.createdAt,
+        identifier: c.identifier,
+        identifierFolded,
+        kind: c.kind,
+        ordinal,
+        titleFolded,
+        titleOrder,
+        updatedAt: c.updatedAt,
+        version: c.version,
+      });
+  }),
+);
+
+/**
  * Each change after the first beside its predecessor: what one step of the key's history reads.
  */
 export const ChangeStep = g.derived(
@@ -1781,6 +1959,7 @@ export const Timeback = g.schema.extend(
   "Timeback",
   [
     CurrentChange,
+    LiveEntry,
     ChangeStep,
     VersionAdded,
     VersionAfter,

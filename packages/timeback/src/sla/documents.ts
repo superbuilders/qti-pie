@@ -23,6 +23,7 @@ import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option } from "effect";
 import { bundleDigestOf } from "#timeback/bundle.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
+import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { storedJsonOf } from "#timeback/splice.ts";
 
 /**
@@ -423,6 +424,13 @@ export interface Published {
       readonly seq: bigint;
       readonly source: g.Sha256;
     }[];
+    readonly VersionListing: readonly {
+      readonly identifier: string;
+      readonly kind: "item" | "test";
+      readonly number: bigint;
+      readonly titleFolded: string;
+      readonly titleOrder: string;
+    }[];
     readonly VersionRepair: readonly never[];
     readonly XmlSlot: ReturnType<typeof slotRowsOf>["slots"];
     readonly XmlSlotMedia: ReturnType<typeof slotRowsOf>["media"];
@@ -569,6 +577,14 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             source: digest,
           },
         ],
+        VersionListing: [
+          {
+            ...key,
+            number: 0n,
+            titleFolded: folded(identifier),
+            titleOrder: titleOrderOf(identifier),
+          },
+        ],
         VersionRepair: [],
         XmlSlot: xmlRows.slots,
         XmlSlotMedia: xmlRows.media,
@@ -591,9 +607,10 @@ const documentTime = g.mintOf(documentTimeKey);
  *
  * @param published - The document.
  * @param micros - Its times, in microseconds since the epoch.
+ * @param ordinal - Its key's place in TimeBack's insert order, TimeBack's row identity.
  * @returns The change's row and the key's.
  */
-export const loadedChangeOf = (published: Published, micros: bigint) => ({
+export const loadedChangeOf = (published: Published, micros: bigint, ordinal: bigint) => ({
   change: {
     createdAt: documentTime(micros),
     floor: 0n,
@@ -612,7 +629,14 @@ export const loadedChangeOf = (published: Published, micros: bigint) => ({
     updatedAt: documentTime(micros),
     version: 0n,
   } as const,
-  key: { identifier: published.identifier, kind: published.kind, name: published.identifier },
+  key: {
+    identifier: published.identifier,
+    identifierFolded: folded(published.identifier),
+    kind: published.kind,
+    name: published.identifier,
+    ordinal,
+    ordinalFloor: 0n,
+  },
 });
 
 /**
@@ -685,6 +709,12 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
         package: pkg,
         source: digest,
       })),
+      VersionListing: template.timeback.VersionListing.map((row) => ({
+        ...row,
+        identifier,
+        titleFolded: folded(identifier),
+        titleOrder: titleOrderOf(identifier),
+      })),
     },
   };
 };
@@ -730,6 +760,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   TestTool: documents.flatMap((one) => one.timeback.TestTool),
   TestTools: documents.flatMap((one) => one.timeback.TestTools),
   VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
+  VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
   VersionRepair: documents.flatMap((one) => one.timeback.VersionRepair),
   XmlSlot: documents.flatMap((one) => one.timeback.XmlSlot),
   XmlSlotMedia: documents.flatMap((one) => one.timeback.XmlSlotMedia),
@@ -825,14 +856,15 @@ export const testQtiOf = ({ qti }: Published) => ({
 
 /**
  * The input of one `loadItemPublished` call: the items' packages, their versions, and the change 0
- * and key of each as TimeBack recorded it, at the call's instant.
+ * and key of each as TimeBack recorded it, at the call's instant, each key's ordinal a stand-in for
+ * TimeBack's row identity: the call's instant and the item's place in the call, rising.
  *
  * @param items - The items.
  * @returns The call's input.
  */
 export const loadInputOf = (items: readonly Published[]) => {
   const micros = BigInt(Date.now()) * 1000n;
-  const loaded = items.map((item) => loadedChangeOf(item, micros));
+  const loaded = items.map((item, k) => loadedChangeOf(item, micros, micros + BigInt(k)));
 
   return {
     facts: {
@@ -859,6 +891,7 @@ export const createParamsOf = (document: Published) => ({
   hasOwner: false,
   hasTools: false,
   identifier: document.identifier,
+  identifierFolded: folded(document.identifier),
   kind: document.kind,
   name: document.identifier,
   version: 0n,

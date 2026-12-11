@@ -43,14 +43,17 @@ const InstalledTables = Schema.Struct({
 const levelSchemas = ["timeback", "timeback_stored"] as const;
 
 /**
- * The tables the level installs at grizzle 79943d0c: 24 base relations and 4 stored derived ones.
+ * The tables the level installs at grizzle 78ed34da with the lists (lane TIMEBACK-PERF), which add
+ * `VersionListing` and the stored `LiveEntry`.
  */
-const tableBudget = 28;
+const tableBudget = 27;
 
 /**
- * The indexes the level installs at grizzle 79943d0c, primary keys included.
+ * The indexes the level installs at grizzle 78ed34da, primary keys included, with the lists (lane
+ * TIMEBACK-PERF): `LiveEntry`'s key and one index a sort, `VersionListing`'s key, and "Created
+ * after the load"'s key of the floor's ordinal and its containment's index of a key's floor.
  */
-const indexBudget = 83;
+const indexBudget = 85;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content`, and the

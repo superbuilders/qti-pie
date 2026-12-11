@@ -36,6 +36,7 @@ import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { bundleDigestOf } from "#timeback/bundle.ts";
+import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
 import { servedTextsOf, storedJsonOf } from "#timeback/splice.ts";
@@ -405,6 +406,7 @@ const createdItem = (name: string, pkg: string) => {
             source: xmlDigest,
           },
         ],
+        VersionListing: [{ ...version, titleFolded: folded(name), titleOrder: titleOrderOf(name) }],
         VersionRepair: [],
         XmlSlot: xmlSlots.slots,
         XmlSlotMedia: xmlSlots.media,
@@ -416,6 +418,7 @@ const createdItem = (name: string, pkg: string) => {
       hasMetadata: false,
       hasOwner: false,
       hasTools: false,
+      identifierFolded: folded(key.identifier),
       name,
       version: 0n,
     },
@@ -595,7 +598,7 @@ describe("a TimeBack GET", () => {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
             const outcome = yield* db.workload.floorWrite.once({
               facts: {},
-              params: { floor: 0n },
+              params: { floor: 0n, ordinal: 0n },
             });
 
             assert.strictEqual(outcome._tag, "accepted", "the floor is written");
@@ -656,6 +659,7 @@ describe("a TimeBack GET", () => {
                   TestTool: [],
                   TestTools: [],
                   VersionDocument: [],
+                  VersionListing: [],
                   VersionRepair: [],
                 },
               },
@@ -896,7 +900,7 @@ describe("a bulk metadata write", () => {
       yield* Effect.provide(
         Effect.gen(function* freeze() {
           const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-          yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
+          yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } });
         }),
         loader,
         { local: true },
