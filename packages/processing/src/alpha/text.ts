@@ -136,14 +136,10 @@ export const byFirstCharacter = (
 };
 
 /**
- * QTI's case fold, the one `qti-string-match` reads with `case-sensitive="false"`: each character's
- * full uppercase, then the text's full lowercase, Unicode's default case conversion
- * (SpecialCasing's unconditional mappings and Final_Sigma), as plate folds.
- *
- * @param text - The text.
- * @returns The folded text.
+ * QTI's case fold, the one `qti-string-match` reads with `case-sensitive="false"`: the core's
+ * `foldCase` itself, so Alpha's operators and the core's string match can never fold apart.
  */
-export const folded = (text: string): string => text.toUpperCase().toLowerCase();
+export { foldCase as folded } from "#processing/operators/strings.ts";
 
 /**
  * Two texts compared by their code points, the order every sorted print of the operators is in.
