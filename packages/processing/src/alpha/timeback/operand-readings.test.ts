@@ -528,3 +528,44 @@ describe("match-container-member", () => {
       ),
   );
 });
+
+/**
+ * Every way a point's text may be spaced: white space or none before it, one or more spaces or a
+ * tab between its coordinates, white space or none after it.
+ */
+const [firstSpacing, ...otherSpacings] = ["", " \n"].flatMap((before) =>
+  [" ", "  ", "\t"].flatMap((between) => ["", " "].map((after) => ({ after, before, between }))),
+);
+
+describe("fractional-point", () => {
+  it.effect(
+    "credits a point posted as its coordinates however its correct values are spaced",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "correct points 3.5 -2 and -4 1.5, white space or none before, one or more spaces or a tab between, white space or none after",
+          members: [firstSpacing ?? assert.fail("a spacing"), ...otherSpacings],
+          oracle:
+            "QTI 3.0.1 point (two coordinates separated by white space, which is no part of the value) and the string comparison's exactness: the posted point 3.5 -2 is the declared 3.5 -2 however written",
+          suite: "processing/alpha/timeback-fractional-point-spacing",
+        },
+        ({ after, before, between }) => {
+          const compiled = timeBack(
+            item(
+              response(
+                "multiple",
+                "point",
+                ["3.5 -2", "-4 1.5"].map(
+                  (point) => `${before}${point.replace(" ", between)}${after}`,
+                ),
+              ),
+              `<qti-portable-custom-interaction custom-interaction-type-identifier="urn:example:plot" module="plot" response-identifier="RESPONSE"><qti-interaction-markup/></qti-portable-custom-interaction>`,
+              scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`),
+            ),
+          );
+          assert.strictEqual(scoreOf(compiled, { RESPONSE: ["3.5 -2", "-4 1.5"] }), "1");
+        },
+      ),
+  );
+});

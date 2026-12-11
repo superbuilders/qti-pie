@@ -44,7 +44,7 @@
  */
 import { regex } from "arkregex";
 import { typedNumber } from "#processing/alpha/operators/read-number.ts";
-import { isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
+import { isQti, mapped, placePast, withChildren } from "#processing/alpha/timeback/tree.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { readValue, writeValue } from "#processing/lexical.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
@@ -607,8 +607,32 @@ const customBound = (root: XmlElement, identifier: string): boolean => {
 };
 
 /**
+ * A declaration with each of its values written as a point's text: its two coordinates, one space
+ * between them, no space around them.
+ *
+ * @param element - The declaration, or an element within it.
+ * @returns It, its values so written.
+ */
+const pointTexts = (element: XmlElement): XmlElement =>
+  isQti(element, "qti-value")
+    ? {
+        ...element,
+        children: [
+          { kind: "text", value: textOf(element).trim().split(coordinateSpace).join(" ") },
+        ],
+      }
+    : withChildren(
+        element,
+        element.children.map((child): XmlNode =>
+          child.kind === "element" ? pointTexts(child) : child,
+        ),
+      );
+
+/**
  * Fallback `fractional-point`: a point response whose declared values hold a coordinate no integer
- * is, read by the rules only as text, is declared a string response.
+ * is, read by the rules only as text, is declared a string response, each of its values written as
+ * a point's text (its coordinates, one space between them): a point's white space is no part of its
+ * value, and a string compares its text exactly.
  *
  * @param root - The item.
  * @returns The item, those declarations read.
@@ -632,7 +656,7 @@ export const fractionalPoint = (root: XmlElement): XmlElement => {
     }
 
     return {
-      ...child,
+      ...pointTexts(child),
       attributes: child.attributes.map((attribute) =>
         attribute.namespace === "" && attribute.local === "base-type"
           ? { ...attribute, value: "string" }
