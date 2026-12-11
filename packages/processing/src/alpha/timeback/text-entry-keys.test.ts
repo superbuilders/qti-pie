@@ -6,8 +6,9 @@
  * with spaces around signs, a two-line key, a typographic minus, a spaced map key, a curly quote
  * in a literal, two map keys that read as one.
  */
+import { repairedItem } from "#processing/alpha/test/timeback.ts";
 import { assert, describe, it } from "@effect/vitest";
-import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
+import { timeBackResponses } from "#processing/alpha/service.ts";
 import { textEntryKeys } from "#processing/alpha/timeback/text-entry-keys.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { summaryOf } from "#processing/summary.ts";
@@ -57,13 +58,13 @@ const scoreWhen = (condition: string): string =>
 const mapped = `<qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="R"/></qti-set-outcome-value>`;
 
 /**
- * Compile an item through TimeBack's entry.
+ * Compile an item through TimeBack's repaired content.
  *
  * @param xml - The item.
  * @returns It, compiled.
  */
 const compiled = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(xml, rootOf, { sha256: "9".repeat(64) }, noGraderHost);
+  const item = repairedItem(xml, { sha256: "9".repeat(64) }, noGraderHost);
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };

@@ -1,0 +1,104 @@
+/**
+ * TimeBack's content as the suites grade it: the stored text repaired as a converter writes it
+ * (`#processing/alpha/timeback-repairs.ts`: STORE-DECLARE's content rules and shims, every tree
+ * repair, then the choices renamed), read by crust, and compiled by the core's own compile, as a
+ * grading service compiles it, after its hand-off check. The old in-memory entry applied the same
+ * repairs in the same order, so each suite's expectations, written against it and the old
+ * service, hold the repaired content to the grades it gave.
+ *
+ * @module
+ */
+import { handoffRefusal } from "#processing/alpha/service.ts";
+import type { GraderHosts } from "#processing/alpha/service.ts";
+import { choiceIdentity } from "#processing/alpha/timeback/choice-identity.ts";
+import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
+import { codemodTimeBack, repairedTree } from "#processing/alpha/timeback-repairs.ts";
+import { repeatedChoice } from "#processing/compile/body.ts";
+import { compileItemOver } from "#processing/compile/document.ts";
+import { earningKey, enterableKey } from "#processing/compile/key.ts";
+import type { Digest } from "#processing/graded.ts";
+import type { Checked } from "#processing/operators/operator.ts";
+import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
+import { operatorTable } from "#processing/operators/table.ts";
+import type { CompiledItem } from "#processing/program.ts";
+import { customOperatorOf } from "#processing/registry.ts";
+import { noRubrics } from "#processing/rubric.ts";
+import { rootOf } from "#processing/test/xml.ts";
+import type { XmlElement } from "#processing/xml.ts";
+
+/**
+ * A stored item's text with STORE-DECLARE's content rules and shims written.
+ *
+ * @param stored - The item's text, as the store holds it.
+ * @returns The text.
+ */
+export const repairedText = (stored: string): string => codemodTimeBack(stored)?.xml ?? stored;
+
+/**
+ * A stored item's tree with every repair of the text and the tree written, its choices not yet
+ * renamed.
+ *
+ * @param stored - The item's text, as the store holds it.
+ * @returns The tree.
+ */
+export const repairedRoot = (stored: string): XmlElement =>
+  repairedTree(rootOf(repairedText(stored)), new Set(treeFallbacks.map(({ id }) => id))).root;
+
+/**
+ * A stored item compiled as a grading service compiles its repaired content: the hand-off checked,
+ * its choices renamed (a refusal of the rename is the core's `duplicate-identifier`, as the core
+ * refuses the item unrenamed), then the core's compile (`compileItemWith`: QTI 3.0.1's choice law,
+ * the compile, the key enterable and earning the maximum), over some custom operators.
+ *
+ * @param stored - The item's text, as the store holds it.
+ * @param digest - The stored document's digest.
+ * @param graderHosts - The grader hosts the service hands attempts off to.
+ * @param operators - The custom operators: the suite's registry.
+ * @returns The compiled item, or the first refusal.
+ */
+export const repairedItemOver = (
+  stored: string,
+  digest: Digest,
+  graderHosts: GraderHosts,
+  operators: (names: OperatorNames) => CustomOperator | undefined,
+): Checked<CompiledItem> => {
+  const tree = repairedRoot(stored);
+  const handoff = handoffRefusal(tree, graderHosts);
+  if (handoff !== undefined) {
+    return { ok: false, refusal: handoff };
+  }
+
+  const renamed = choiceIdentity(tree);
+
+  if (renamed.kind === "refused") {
+    return {
+      ok: false,
+      refusal: { code: "duplicate-identifier", detail: renamed.detail, place: renamed.place },
+    };
+  }
+
+  const repeated = repeatedChoice(renamed.root);
+  if (repeated !== undefined) {
+    return { ok: false, refusal: repeated };
+  }
+
+  const compiled = compileItemOver(renamed.root, digest, operatorTable, operators, noRubrics);
+  const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
+
+  return enterable.ok ? earningKey(operatorTable, enterable.value) : enterable;
+};
+
+/**
+ * A stored item compiled as a grading service compiles its repaired content
+ * ({@link repairedItemOver}), over the core's registry.
+ *
+ * @param stored - The item's text, as the store holds it.
+ * @param digest - The stored document's digest.
+ * @param graderHosts - The grader hosts the service hands attempts off to.
+ * @returns The compiled item, or the first refusal.
+ */
+export const repairedItem = (
+  stored: string,
+  digest: Digest,
+  graderHosts: GraderHosts,
+): Checked<CompiledItem> => repairedItemOver(stored, digest, graderHosts, customOperatorOf);

@@ -1,12 +1,13 @@
 /**
  * TimeBack's content readings at the text of a stored item, over generated synthetic items of
- * each class: the core refuses each as stored, and compiles it as `timeBackXml` reads it. The
+ * each class: the core refuses each as stored, and compiles it as `codemodTimeBack` reads it. The
  * readings are STORE-DECLARE's composed codemod, vendored: its bytes are the pinned build, it
  * imports nothing, it applies the rules in `compose.ts`'s order, content rules before the
  * full-marks shim, and an item as the store will write it reads exactly as the item as authored.
  * The differential of the vendored build against STORE-DECLARE's rules over every graded item of
  * TimeBack's store runs outside this public repository (lane QPW-01), since that content is real.
  */
+import { repairedItem, repairedText } from "#processing/alpha/test/timeback.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -21,10 +22,10 @@ import {
   MISSING,
   RULES,
 } from "#processing/alpha/timeback-codemod.js";
-import { codemodSha256, timeBackXml } from "#processing/alpha/timeback-xml.ts";
-import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
+import { codemodSha256 } from "#processing/alpha/timeback-repairs.ts";
+
 import { everyMember } from "#processing/test/exhausted.ts";
-import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import { summaryOf } from "#processing/summary.ts";
 import { container, isText, textValue } from "#processing/value.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -89,6 +90,13 @@ const spellings = (name: string): readonly string[] => [
 const cases: readonly {
   readonly code: string;
   readonly name: string;
+  /**
+   * The core's refusal of the item as repaired, where it refuses it: STORE-DECLARE's
+   * `multi-correct-single` keeps a repeated key value (`A`, `B`, `A` read as a multiple key no
+   * candidate can enter), which no answer ever matched on the old service either; the core refuses
+   * such a key (`unenterable-key`) rather than grade every answer wrong.
+   */
+  readonly repaired?: string;
   readonly xml: string;
 }[] = [
   ...spellings("match_correct").map((uri) => ({
@@ -107,6 +115,9 @@ const cases: readonly {
     ].map((keys) => ({
       code: "value-cardinality",
       name: `several keys ${keys.join(",")} under max-choices ${cardinality === "single" ? "1" : "2"}`,
+      ...(cardinality === "multiple" && keys.length > new Set(keys).size
+        ? { repaired: "unenterable-key" }
+        : {}),
       xml: item(
         `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response>${keys
           .map((key) => `<qti-value>${key}</qti-value>`)
@@ -233,10 +244,10 @@ const kept = (before: string, after: string): readonly [number, number] => {
  * A compiled item, or the test fails.
  *
  * @param xml - The item's text, as the store holds it.
- * @returns The item TimeBack's entry compiles.
+ * @returns The item the core compiles from TimeBack's repaired content.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const compiled = compileTimeBackItem(xml, rootOf, { sha256: "7".repeat(64) }, noGraderHost);
+  const compiled = repairedItem(xml, { sha256: "7".repeat(64) }, noGraderHost);
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
@@ -376,13 +387,18 @@ describe("TimeBack's content readings", () => {
           box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier, a qti-or listing a multiple response's key inside qti-match, an integer base value written 3/7, two conditions side by side",
           members: [first, ...rest],
           oracle:
-            "STORE-DECLARE's content rules and full-marks shim: the item as read compiles on qti-pie",
+            "STORE-DECLARE's content rules and shims: the item as repaired compiles on the core's own compile, but a key no candidate can enter",
           suite: "processing/alpha/timeback-xml-compiles",
         },
         (each) => {
           const core = compiledFrom(each.xml);
           assert.strictEqual(core.ok ? "compiled" : core.refusal.code, each.code, each.name);
-          assert.strictEqual(timeBack(each.xml).kind, "item", each.name);
+          const repaired = repairedItem(each.xml, { sha256: "7".repeat(64) }, noGraderHost);
+          assert.strictEqual(
+            repaired.ok ? "compiled" : repaired.refusal.code,
+            each.repaired ?? "compiled",
+            each.name,
+          );
         },
       ),
   );
@@ -400,12 +416,12 @@ describe("TimeBack's content readings", () => {
           suite: "processing/alpha/timeback-xml-written",
         },
         ({ name, xml }) => {
-          const read = timeBackXml(xml);
+          const read = repairedText(xml);
           const written = codemodContent(xml)?.xml ?? xml;
-          assert.strictEqual(timeBackXml(written), read, name);
+          assert.strictEqual(repairedText(written), read, name);
           assert.isNull(codemodContent(written), name);
           assert.isNull(codemodTimeBack(read), name);
-          assert.strictEqual(timeBackXml(read), read, name);
+          assert.strictEqual(repairedText(read), read, name);
           assert.notStrictEqual(read, xml, name);
 
           const [prefix, suffix] = kept(xml, read);
@@ -428,7 +444,7 @@ describe("TimeBack's content readings", () => {
       cases.find((each) => each.name === "a literal SCORE of 2 and no declared maximum")?.xml ?? "",
     );
     assert.include(
-      timeBackXml(
+      repairedText(
         cases.find((each) => each.name === "a literal SCORE of 2 and no declared maximum")?.xml ??
           "",
       ),

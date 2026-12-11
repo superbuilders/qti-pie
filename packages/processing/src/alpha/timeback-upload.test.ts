@@ -3,27 +3,18 @@
  * entry graded them as stored: an item of the store's shape (`base-type="file"` response, a
  * `qti-upload-interaction`, SCORE declared, no response processing), and each answer TimeBack's
  * client posts for it (a file's name, a base64 payload, nothing), bound by TimeBack's binding,
- * graded and summarised; the summary on the core over the converter's repairs (STORE-DECLARE's
- * rules and shims, every tree repair) equals the summary on TimeBack's entry over the item as
- * stored. The oracle is TimeBack's entry, run beside it while it stands.
+ * graded and summarised. The oracle is TimeBack's entry, run beside the core over the same answers
+ * in the commit before its deletion (`test(processing): TimeBack's upload items grade every posted
+ * answer ...`), whose summary for every answer is the fixture here: score 0, incorrect, full marks
+ * 1 (the full-marks repair's), feedback Incorrect.
  */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  compileTimeBackItem,
-  timeBackResponses,
-  timeBackSummary,
-} from "#processing/alpha/timeback.ts";
-import {
-  codemodTimeBack,
-  repairedTree,
-  treeFallbacks,
-} from "#processing/alpha/timeback-repairs.ts";
-import { compileItem } from "#processing/entries.ts";
+import { repairedItem } from "#processing/alpha/test/timeback.ts";
+import { timeBackResponses, timeBackSummary } from "#processing/alpha/service.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { noRubrics } from "#processing/rubric.ts";
 import type { Summary } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
-import { gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { gradedOnce } from "#processing/test/xml.ts";
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
@@ -70,20 +61,22 @@ const summarised = (item: CompiledItem, posted: Readonly<Record<string, string>>
   return timeBackSummary(item, "failure" in grade ? grade : grade.result, new Map());
 };
 
+/**
+ * TimeBack's entry's summary of every answer to the upload, before its deletion.
+ */
+const entrySummary: Summary = {
+  correct: false,
+  feedback: { identifier: "incorrect", value: "Incorrect" },
+  fullMarks: 1,
+  kind: "graded",
+  score: 0,
+};
+
 describe("TimeBack's upload items", () => {
   it.effect(
-    "grade every posted answer on the core over the converted content as on TimeBack's entry",
+    "grade every posted answer on the core over the converted content as TimeBack's entry did",
     (ctx) => {
-      const old = compileTimeBackItem(upload, rootOf, { sha256: "a".repeat(64) }, noGraderHost);
-      const stored = old.ok ? old.value : assert.fail(old.refusal.detail);
-      const converted = compileItem(
-        repairedTree(
-          rootOf(codemodTimeBack(upload)?.xml ?? upload),
-          new Set(treeFallbacks.map(({ id }) => id)),
-        ).root,
-        { sha256: "a".repeat(64) },
-        noRubrics,
-      );
+      const converted = repairedItem(upload, { sha256: "a".repeat(64) }, noGraderHost);
       const item = converted.ok ? converted.value : assert.fail(converted.refusal.detail);
 
       return everyMember(
@@ -91,11 +84,12 @@ describe("TimeBack's upload items", () => {
         {
           box: "a file's name, a base64 payload, an empty text, and no response posted",
           members: answers,
-          oracle: "TimeBack's entry, compileTimeBackItem, on the item as stored",
+          oracle:
+            "TimeBack's entry, compileTimeBackItem, on the item as stored, recorded before its deletion",
           suite: "processing/alpha/timeback-upload",
         },
         (posted) => {
-          assert.deepStrictEqual(summarised(item, posted), summarised(stored, posted));
+          assert.deepStrictEqual(summarised(item, posted), entrySummary);
         },
       );
     },

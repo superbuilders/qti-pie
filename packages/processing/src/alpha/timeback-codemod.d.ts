@@ -1,11 +1,11 @@
 /**
  * The types of `timeback-codemod.js` beside this file: STORE-DECLARE's composed TimeBack codemod,
  * vendored byte for byte as its build emits it (one dependency-free ES module, built for the
- * browser so it reaches no Node API), its bytes pinned by {@link codemodSha256} in
- * `timeback-xml.ts`. It is every STORE-DECLARE rule in the order its `compose.ts` composes them,
- * each a pure, synchronous function of an item's text that splices the original string. The rules
- * whose path is `content` are what TimeBack's store writes carry; the rules whose path is `shim`
- * (full marks) are applied in memory only, after every content rule.
+ * browser so it reaches no Node API), its bytes pinned by `codemodSha256` in `timeback-repairs.ts`.
+ * It is every STORE-DECLARE rule in the order its `compose.ts` composes them, each a pure,
+ * synchronous function of an item's text that splices the original string. The rules whose path is
+ * `content` are what TimeBack's store writes carry; each rule whose path is `shim` runs after every
+ * content rule, and a converter now writes those too (`codemodShims`).
  *
  * @module
  */
@@ -69,7 +69,7 @@ export declare const MISSING: readonly string[];
 export declare const codemodContent: (xml: string) => Codemodded | null;
 
 /**
- * The content rules, then the shims, in order: the text TimeBack's entry reads.
+ * The content rules, then the shims, in order: the text a converter writes.
  *
  * @param xml - The item's text.
  * @returns The rewritten text and the rules that changed it, or null where no rule changed it.

@@ -5916,11 +5916,18 @@ against it. A reading that is not an information-model-over-XSD case says which 
 
 ## TimeBack fallbacks
 
-- [`census-retired-timeback-fallbacks`] **TimeBack's entry point reads what its store holds that its old service
-  tolerated and QTI 3.0.1 does not say, each fallback until a count of the store shows no item needs it; nothing else
-  reads it.** `compileTimeBackItem` (`@qti-pie/processing/alpha/timeback.ts`, in `alpha/`) takes the item's stored
-  text, applies each fallback to the text and then to the tree in memory, the stored item never written, then compiles
-  it as the core does; AlphaTest compiles through the core's `compileItem`, so no fallback reaches it. A fallback is
+- [`census-retired-timeback-fallbacks`] **What TimeBack's store holds that its old service tolerated and QTI 3.0.1
+  does not say is repaired in the content, each repair recorded per item; nothing reads it at grading.** Each fallback
+  below is a repair a converter writes into an item's text (`@qti-pie/processing/alpha/timeback-repairs.ts`: the
+  text's rules, then the tree's, then the choices renamed, each naming itself in the item's record), and TimeBack's
+  items are graded by the core's own `compileItem`, the one compile of an item: no other exists
+  (`src/alpha/fallback-reach.test.ts`, "an item's compile"), so an item no repair was written into is judged as QTI
+  3.0.1 judges it, keys a candidate cannot enter or that never earn the maximum refused with every other item's
+  (QTI-service, relaying Bjorn, 2026-12-11: every TimeBack read-time path becomes a recorded content fix in its
+  converter, and the TimeBack entry is deleted). A grading service's own policy beside the core (the grader hosts an
+  AsyncScore may hand off to, the binding of its posted texts) is
+  `@qti-pie/processing/alpha/service.ts`, which reaches no repair. A fallback is
+  deleted only by a laneA fallback is
   deleted only by a lane that shows, over the store it serves, a count in which no item needs it (Bjorn, 2026-12-10:
   "(a) Delete each workaround when a count of the store shows zero items need it. Then: each one goes as soon as
   content is fixed; the two nothing needs go now; no child's answer goes ungradable."; it replaces his rulings of
@@ -6027,16 +6034,21 @@ against it. A reading that is not an information-model-over-XSD case says which 
     replay of the old service's handoff vectors and DEV-RULINGS §2's slack proves every verdict unchanged
     (`src/alpha/timeback/typed-number.test.ts`). A container number response, and one no typed interaction binds (a
     slider's), is left as written.
-  - `choice-identity-per-interaction`: a choice's identifier is its class's alone within the nearest interaction
-    holding it, not within the document (reading `choice-identifier-scope`), so an item whose interactions repeat
-    one another's choice identifiers (`option_0`.. in each of several Inline Choice interactions) compiles, and
-    admission judges each response against its own interaction's choices, as before; two choices of one class in
-    one interaction, or two that no interaction holds, still share no identifier. The old service bound each
-    response to its own declaration and never compared choices (`process.ts`); TimeBack's players post those
-    identifiers, so the store's content cannot rename them without changing what is posted. The core's compile
-    takes no scope: QTI 3.0.1's document-wide law (`repeatedChoice`) is a step of the core's entry before it
-    compiles, and TimeBack's entry checks `repeatedChoiceInInteraction` (`src/alpha/timeback/choice-scope.ts`) in
-    its place, so removing the fallback leaves nothing behind in the core.
+  - `choice-identity-per-interaction`: an item whose interactions repeat one another's choice identifiers
+    (`option_0`.. in each of several Inline Choice interactions), which QTI 3.0.1's document-wide law refuses
+    (reading `choice-identifier-scope`, `repeatedChoice`), has every choice that repeats an earlier one's identifier
+    in another pool renamed (`choiceIdentity`, `src/alpha/timeback/choice-identity.ts`): in document order, the
+    first keeps its identifier and each later one is `tb_c_<interaction>_<identifier>`, past every identifier the
+    item uses. A pool is where one response's value takes a choice: one interaction's choices, or one side of a
+    directed pair (a match's first set and its last, a gap match's gap texts and its gaps), so the renames are
+    recorded by the bound interaction's response and side, never by a declaration's base type. What names a renamed
+    choice is rewritten with it: the key, default and mapping keys, `match-group`, and the literals compared with
+    the response in `qti-match`, `qti-member` and `qti-contains` or set by `qti-set-correct-response` and
+    `qti-set-default-value`; any other use of a renamed response's value, a choice repeated in its own pool, or a
+    repeated choice no interaction holds refuses the rename, naming the place, since none would be exact. The old
+    service bound each response to its own declaration and never compared choices (`process.ts`), so each response
+    grades by its own interaction's key, as before; a recorded answer is read through the same table
+    (`renamedAnswers`, by response and shape, unrenamed and unoffered texts kept).
   - `string-number-comparison`, a converter of the tree that writes the reading into the content
     (`src/alpha/timeback/string-number.ts`): an operand of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`,
     `qti-gte` or `qti-lte` that is statically a single string is read as a number, as the old service read every
@@ -6080,27 +6092,15 @@ against it. A reading that is not an information-model-over-XSD case says which 
     declared values hold a coordinate no integer is (`3.5 -2`), and which the rules read only as an operand of `qti-match` or `qti-is-null` (its value or correct
     response), is declared a string response; QTI 3.0.1's point is two integers, and the old service compared
     point values as text (`comparison.ts:203-215`).
-  - `gap-capacity`: a Gap Match gap that writes `match-max` and that the interaction's correct response fills more
-    than once holds that many choices (`match-max="0"`: up to the interaction's `max-associations`). QTI 3.0.1 fills a
-    gap with one choice (the ASI XSD's `GapDType` declares no `match-max`, and admission refuses a second,
-    `gapMatchGapFull`), so no content rule can write a capacity; TimeBack's store holds sorting items written as gap
-    matches whose gaps are bins (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`: 1,150 items,
-    5 graded), and the old service never read the body, so it graded their keys as written. The core holds every gap
-    to one choice and knows nothing of this: TimeBack's entry reads such a gap `G` of capacity `n` as `n` one-choice
-    gaps, `G` and `tbcap.G.2` .. `tbcap.G.n` (`gapCapacity`, `src/alpha/timeback/gap-capacity.ts`), and gives the
-    pairs naming `G` slots by one function (`slotted`: by source, in turn; pairs past the last slot keep `G`, so they
-    still overfill it) for the key, the mapping (each entry repeated per slot), the item's own directed-pair literals
-    and the posted answer (`timeBackResponses`). It reads so only where that is exact: `match_correct`, `map_response`
-    where no source is placed twice, or the item's own rules over an interaction of one source; any other item is
-    left as written.
-  - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
-    STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
+  - At the text, before the item is parsed, the converter applies (`codemodContent`, then `codemodShims`;
+    `codemodTimeBack` is both) STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
     dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
     `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `integer-lexical`,
     `condition-and`, `math-equal`, `body-close`, `rp-placement`, `dup-choice-within`, `rp-declare`,
     `score-from-verdict`, `part-read`, `null-not-correct`, `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`,
     `empty-default`, `case-sensitive-explicit`, `score-decl`, `max-associations`, `match-value-list`), then the shims
-    `multi-correct-outside` and `ggm-image`, and last the shim `full-marks`, which is never written: SCORE's `normal-maximum` declared as the old
+    `multi-correct-outside` and `ggm-image`, and last the shim `full-marks`, which TimeBack's store write never carried
+    and the converter now writes, as it writes the other two: SCORE's `normal-maximum` declared as the old
     service's inferred ceiling where the item declares none (MAXSCORE above 0, else the mapping's maximum, else the
     largest literal SCORE, else 1: `process.ts:317-332`, `:371-437`). Each rule is a pure function of the text that
     splices the original string, and keeps the old service's verdict on its own output; what each reads and why is in
@@ -6322,7 +6322,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     `normal-maximum-positive`); the old service inferred full marks per run (`process.ts:317-333`, `:371-383`,
     `:408-430`, `templates.ts:127-141`) and never read `normal-maximum`.
 
-- [`timeback-overfull`] **On TimeBack's entry, several different texts posted for a single response refuse the answer:
+- [`timeback-overfull`] **In TimeBack's binding of its posted texts, several different texts for a single response refuse the answer:
   score 0, incorrect, never graded; texts that all read one value (`12` and `12.0`) are one answer, and beside a
   choice the response's interaction offers, an identifier it does not offer is no answer.** A single response has one value (IM
   §7.7), and a conforming player sends one (a choice interaction's `max-choices="1"`). The old service bound the list

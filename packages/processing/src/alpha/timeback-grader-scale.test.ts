@@ -8,7 +8,7 @@
  * attempt. The old service's 0.7 / 70 threshold survives only where it wrote it into the rules: the
  * Correct or Incorrect a record answer carries where the grader wrote no feedback.
  */
-import { noRubrics } from "#processing/rubric.ts";
+import { repairedItemOver } from "#processing/alpha/test/timeback.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
@@ -19,17 +19,14 @@ import {
   outsideGrader,
   outsideGraders,
 } from "#processing/alpha/operators/outside-graders.ts";
-import { timeBackSummary } from "#processing/alpha/timeback.ts";
-import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
-import { compileItemOver } from "#processing/compile/document.ts";
-import { operatorTable } from "#processing/operators/table.ts";
+import { timeBackSummary } from "#processing/alpha/service.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { customOperatorIn, definitionDigest, registered } from "#processing/registry.ts";
 import type { Demand } from "#processing/run.ts";
 import { candidateOutcomes, summaryOf } from "#processing/summary.ts";
 import type { Summary } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
-import { gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { gradedOnce } from "#processing/test/xml.ts";
 import { single, textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
@@ -134,19 +131,21 @@ const scoreFrom = (operator: string): string =>
   `<qti-set-outcome-value identifier="SCORE">${operator}</qti-set-outcome-value>`;
 
 /**
- * Compile an item on TimeBack's entry, over the test's registry.
+ * The grader hosts the suite's service hands attempts off to: every one, as its items name only
+ * synthetic graders.
+ *
+ * @returns Yes.
+ */
+const anyGraderHost = (): boolean => true;
+
+/**
+ * Compile an item on TimeBack's repaired content, over the test's registry.
  *
  * @param xml - The item.
  * @returns It compiled.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileItemOver(
-    timeBackTree(xml, rootOf),
-    { sha256: "5".repeat(64) },
-    operatorTable,
-    lookup,
-    noRubrics,
-  );
+  const item = repairedItemOver(xml, { sha256: "5".repeat(64) }, anyGraderHost, lookup);
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };

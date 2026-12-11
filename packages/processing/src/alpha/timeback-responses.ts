@@ -25,7 +25,6 @@
  */
 import { regex } from "arkregex";
 import { comparedText } from "#processing/alpha/compared-text.ts";
-import { slotsOf, slotted } from "#processing/alpha/timeback/gap-capacity.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import { readValue } from "#processing/lexical.ts";
@@ -190,13 +189,6 @@ export const timeBackResponses = (
   item: CompiledItem,
   posted: Readonly<Record<string, string | readonly string[]>>,
 ): TimeBackResponses => {
-  const gapSlots = new Map(
-    item.interactions.flatMap((interaction: Interaction) =>
-      interaction.kind === "gap-match"
-        ? [[interaction.response, slotsOf(interaction.gaps.map((gap) => gap.identifier))] as const]
-        : [],
-    ),
-  );
   const values = new Map<string, Value>();
   const refused: RefusedResponse[] = [];
   for (const declaration of item.declarations.values()) {
@@ -213,7 +205,7 @@ export const timeBackResponses = (
     const texts =
       type.cardinality === "single"
         ? answersOf(type.base, offeredChoices(item, identifier), given)
-        : slotted(given, gapSlots.get(identifier) ?? new Map());
+        : given;
     if (type.cardinality === "record" || texts.length === 0) {
       continue;
     }

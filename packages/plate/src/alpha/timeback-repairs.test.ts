@@ -38,11 +38,10 @@ const typedReadings: ReadonlySet<TreeFallbackId> = new Set([
 ]);
 
 /**
- * The fallbacks a converter writes into the content, the typed readings aside: every one but
- * gap-capacity, tied to grading.
+ * The fallbacks a converter writes into the content, the typed readings aside: every one.
  */
 const content: ReadonlySet<TreeFallbackId> = new Set(
-  [...every].filter((id) => id !== "gap-capacity" && !typedReadings.has(id)),
+  [...every].filter((id) => !typedReadings.has(id)),
 );
 
 /**

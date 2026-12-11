@@ -18,8 +18,8 @@
  * node, or the attribute's value as read; anything made or rewritten is plain text. So the text
  * written, read again by crust and processing, is the tree the fallbacks gave, but for places.
  *
- * Apply it to the text after STORE-DECLARE's content rules (`codemodContent`, the same export), as
- * TimeBack's entry applies the tree's fallbacks after the text's rules.
+ * Apply it to the text after STORE-DECLARE's content rules and shims (`codemodTimeBack`, the same
+ * export): the tree's fallbacks were written against their output.
  *
  * @module
  */

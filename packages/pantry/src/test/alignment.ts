@@ -545,7 +545,7 @@ const readingEntries = {
   },
   "census-retired-timeback-fallbacks": {
     owner:
-      "`@qti-pie/processing/alpha/timeback.ts` (`compileTimeBackItem`), held by `src/alpha/timeback.test.ts`; each fallback's store count in `src/alpha/timeback/census.ts`, held to the fallbacks applied by `src/alpha/timeback/census.test.ts`; pantry stores items as written",
+      "`@qti-pie/processing/alpha/timeback-repairs.ts`, the repairs a converter writes, each held by its own suite under `src/alpha/`, and the core's `compileItem` the one compile (`src/alpha/fallback-reach.test.ts`); each fallback's store count in `src/alpha/timeback/census.ts`, held to the fallbacks by `src/alpha/timeback/census.test.ts`; pantry stores items as written",
     status: "G",
   },
   "center-point": {
@@ -1680,7 +1680,7 @@ const readingEntries = {
   },
   "timeback-overfull": {
     owner:
-      "`@qti-pie/processing/alpha/timeback.ts`'s `timeBackResponses` (`src/alpha/timeback-responses.ts`), which refuses several different texts for a single response on TimeBack's entry alone; pantry stores items as written",
+      "`@qti-pie/processing/alpha/service.ts`'s `timeBackResponses` (`src/alpha/timeback-responses.ts`), which refuses several different texts for a single response in TimeBack's binding alone; pantry stores items as written",
     status: "G",
   },
   tolerance: {

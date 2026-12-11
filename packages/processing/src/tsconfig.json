@@ -4,5 +4,5 @@
     "types": []
   },
   "include": ["."],
-  "exclude": ["**/*.test.ts", "test"]
+  "exclude": ["**/*.test.ts", "test", "alpha/test/timeback.ts"]
 }

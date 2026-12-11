@@ -1,17 +1,23 @@
 /**
  * `@qti-pie/processing/alpha/timeback-repairs.ts`: the TimeBack fallbacks (docs/spec-readings.md,
  * reading `census-retired-timeback-fallbacks`) as repairs a converter writes into the content, each
- * by its census id, so the converter records exactly which ones changed an item. Two kinds, applied
- * in the order TimeBack's entry (`#processing/alpha/timeback.ts`) applies them, since each was
- * written against the output of those before it:
+ * by its census id, so the converter records exactly which ones changed an item. Nothing grades an
+ * item through them: TimeBack's items are graded by the core's own `compileItem`, the one compile
+ * of an item, so what QTI 3.0.1 refuses no repair left undone can make gradable. Three kinds,
+ * applied in this order, since each was written against the output of those before it:
  *
- * - STORE-DECLARE's text rules (`RULES`): {@link codemodContent} applies the `content` rules,
- *   {@link codemodTimeBack} those and then the `shim` rules, each giving the text and the ids of
- *   the rules that changed it.
+ * - STORE-DECLARE's text rules (`RULES`): {@link codemodContent} applies the `content` rules, then
+ *   {@link codemodShims} the rules once applied in memory only and never written
+ *   (`multi-correct-outside`, `ggm-image`, `full-marks`), now repairs the converter writes and
+ *   records; {@link codemodTimeBack} is the two in one call. Each gives the text and the ids of the
+ *   rules that changed it.
  * - The tree's fallbacks ({@link treeFallbacks}), on the tree read from that text:
  *   {@link repairedTree} applies those a converter chooses, in their array's order, and names the
  *   ones that changed it. Each one's `apply` returns its argument itself where it changes nothing,
  *   so a fallback changed an item exactly where its result is another object.
+ * - Last, the choices interactions repeat one another's identifiers by ({@link choiceIdentity},
+ *   fallback `choice-identity-per-interaction`): renamed by a recorded table, by which
+ *   {@link renamedAnswers} maps an item's recorded answers.
  *
  * The typed readings among the tree's fallbacks (`text-entry-normalise`,
  * `string-number-comparison`, `typed-number-reading`) write the operators `normalize-text`,
@@ -27,11 +33,19 @@
  */
 import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
 import type { TreeFallbackId } from "#processing/alpha/timeback/stored-tree.ts";
+import { RULES } from "#processing/alpha/timeback-codemod.js";
+import type { Codemodded } from "#processing/alpha/timeback-codemod.js";
 import type { XmlElement } from "#processing/xml.ts";
 
 export { codemodContent, codemodTimeBack, RULES } from "#processing/alpha/timeback-codemod.js";
 export type { Codemodded, Rule } from "#processing/alpha/timeback-codemod.js";
-export { codemodSha256 } from "#processing/alpha/timeback-xml.ts";
+export { choiceIdentity, renamedAnswers } from "#processing/alpha/timeback/choice-identity.ts";
+export type {
+  ChoiceIdentity,
+  ChoiceRename,
+  ChoiceShape,
+  ResponseRenames,
+} from "#processing/alpha/timeback/choice-identity.ts";
 export { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
 export { normalizeText } from "#processing/alpha/operators/normalize-text.ts";
 export { readInteger, readNumber } from "#processing/alpha/operators/read-number.ts";
@@ -42,6 +56,12 @@ export type { TreeFallback, TreeFallbackId } from "#processing/alpha/timeback/st
 export type { FallbackId } from "#processing/alpha/timeback/census.ts";
 export { qtiNamespace } from "#processing/xml.ts";
 export type { XmlAttribute, XmlElement, XmlNode, XmlText } from "#processing/xml.ts";
+
+/**
+ * The SHA-256 of `timeback-codemod.js`'s bytes, as STORE-DECLARE's build emitted them: a vendored
+ * copy is replaced whole, by a new build and a new pin, never edited.
+ */
+export const codemodSha256 = "c73423eedc672b553d3eece4d669d3db0ac6fa970ead2f45c1a93e6aa6d3dda1";
 
 /**
  * A tree after the fallbacks a converter chose, and the ones that changed it.
@@ -60,8 +80,7 @@ export interface RepairedTree {
 /**
  * An item's tree after the tree's fallbacks a converter chose, each applied once, in
  * {@link treeFallbacks}' order whatever order the choice lists them in, to the previous one's
- * output. The tree is read from the item's text after STORE-DECLARE's rules, as TimeBack's entry
- * reads it.
+ * output. The tree is read from the item's text after STORE-DECLARE's rules, content and shims.
  *
  * @param root - The item's tree.
  * @param chosen - The ids of the fallbacks to apply; an id that names none of them is refused by
@@ -87,4 +106,35 @@ export const repairedTree = (
   }
 
   return { fired, root: tree };
+};
+
+/**
+ * STORE-DECLARE's shims as repairs the converter writes: the rules TimeBack's old entry applied in
+ * memory only, after every content rule, and its store never wrote (`multi-correct-outside`,
+ * `ggm-image`, and `full-marks`, SCORE's declaration given the full marks the old service reported
+ * where the item declared none: beyond-qti-2 0f3d7b96, `process.ts`'s `fullMarks`), each applied
+ * once, in `RULES`' order, to the previous one's output. Apply it to the text after the content
+ * rules ({@link codemodContent}), as the old entry did: the shims were written against their
+ * output. {@link codemodTimeBack} is the two in one call.
+ *
+ * @param xml - The item's text, after the content rules.
+ * @returns The text with the shims written, and the ids of those that changed it; null where none
+ *   did.
+ */
+export const codemodShims = (xml: string): Codemodded | null => {
+  let text = xml;
+  const fired: string[] = [];
+  for (const rule of RULES) {
+    if ((rule.path ?? (rule.id === "full-marks" ? "shim" : "content")) !== "shim") {
+      continue;
+    }
+
+    const written = rule.apply(text);
+    if (written !== null) {
+      text = written;
+      fired.push(rule.id);
+    }
+  }
+
+  return fired.length === 0 ? null : { fired, xml: text };
 };

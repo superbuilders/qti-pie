@@ -6,12 +6,13 @@
  * `canonicalNumeric`); and the overfull refusal (reading `timeback-overfull`), the old service's
  * any-of credit not reproduced. Synthetic items only.
  */
+import { repairedItem } from "#processing/alpha/test/timeback.ts";
 import { assert, describe, it } from "@effect/vitest";
-import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
+import { timeBackResponses } from "#processing/alpha/service.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { summaryOf } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
-import { gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { gradedOnce } from "#processing/test/xml.ts";
 import type { Value } from "#processing/value.ts";
 
 /**
@@ -40,9 +41,8 @@ const noGraderFeedback: string | undefined = undefined;
  * @returns The item.
  */
 const itemOf = (base: string, key: string): CompiledItem => {
-  const item = compileTimeBackItem(
+  const item = repairedItem(
     `<qti-assessment-item xmlns="${ns}" identifier="i" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="${base}"><qti-correct-response><qti-value>${key}</qti-value></qti-correct-response></qti-response-declaration><qti-response-declaration identifier="P" cardinality="single" base-type="pair"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
-    rootOf,
     { sha256: "8".repeat(64) },
     noGraderHost,
   );
@@ -165,9 +165,8 @@ describe("DR-F2 typed-number-reading", () => {
  * all or nothing.
  */
 const oneAnswer = (): CompiledItem => {
-  const item = compileTimeBackItem(
+  const item = repairedItem(
     `<qti-assessment-item xmlns="${ns}" identifier="c" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice><qti-simple-choice identifier="C">c</qti-simple-choice><qti-simple-choice identifier="D">d</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
-    rootOf,
     { sha256: "7".repeat(64) },
     noGraderHost,
   );
@@ -199,9 +198,8 @@ const matchesKey = (identifier: string): string =>
  * `not(and(match(R_HOUR, 12), match(R_MIN, 40)))`, else 1, so a NULL response scores full marks.
  */
 const negatedMatch = (): CompiledItem => {
-  const item = compileTimeBackItem(
+  const item = repairedItem(
     `<qti-assessment-item xmlns="${ns}" identifier="n" title="T" adaptive="false" time-dependent="false">${integerResponse("R_HOUR", "12")}${integerResponse("R_MIN", "40")}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><p><qti-text-entry-interaction response-identifier="R_HOUR"/><qti-text-entry-interaction response-identifier="R_MIN"/></p></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-not><qti-and>${matchesKey("R_HOUR")}${matchesKey("R_MIN")}</qti-and></qti-not><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
-    rootOf,
     { sha256: "6".repeat(64) },
     noGraderHost,
   );
@@ -281,9 +279,8 @@ describe("timeback-overfull", () => {
     );
     assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat "] }), "refused");
 
-    const several = compileTimeBackItem(
+    const several = repairedItem(
       `<qti-assessment-item xmlns="${ns}" identifier="m" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"><qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-order-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-order-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
-      rootOf,
       { sha256: "5".repeat(64) },
       noGraderHost,
     );

@@ -1,7 +1,8 @@
 /**
  * Three TimeBack fallbacks (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`) for
  * the outcomes an outside grader's answer reaches, each read from TimeBack's QTI service
- * (beyond-qti-2 0f3d7b96) and applied by `timeBackTree` after `outside-grader-operands`:
+ * (beyond-qti-2 0f3d7b96) and written by a converter after `outside-grader-operands`
+ * (`#processing/alpha/timeback-repairs.ts`):
  *
  * - `outside-grader-record-field`: a `qti-variable` of a record outcome writing a `field` attribute
  *   (no QTI attribute) is NULL, as the old service, which set the outcome to the whole record, read

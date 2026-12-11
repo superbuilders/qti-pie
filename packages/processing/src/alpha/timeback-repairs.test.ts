@@ -5,7 +5,7 @@
  * each prefix of the fallbacks, each fallback's result is the tree itself where it is structurally
  * equal to it, and structurally different where it is another object. The items are synthetic
  * look-alikes of the store's shapes each fallback's census row counts (the fallbacks' own suites
- * hold their gradings), at least one each fallback changes, read as TimeBack's entry reads them:
+ * hold their gradings), at least one each fallback changes, read as the converter repairs them:
  * after STORE-DECLARE's content rules alone, as a converter writes them, and after its shims too.
  */
 import { assert, describe, it } from "@effect/vitest";
@@ -215,7 +215,7 @@ const items = {
 } as const;
 
 /**
- * The text readings TimeBack's entry may apply before the tree: the content rules alone, as a
+ * The text repairs a converter may apply before the tree: the content rules alone, as a
  * converter writes them, or with the shims after them, as the entry reads.
  */
 const readings = {

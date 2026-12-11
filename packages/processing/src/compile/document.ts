@@ -1364,9 +1364,8 @@ export const compileItemOver = <K extends ExpressionKind>(
 /**
  * Compile an item against the registry, its choice identifiers first held to QTI 3.0.1's law
  * ({@link repeatedChoice}), and its key held to what a candidate can enter and to earning the
- * item's maximum (`enterableKey`, `earningKey`, `#processing/compile/key.ts`): the core's verdict.
- * TimeBack's entry compiles through {@link compileItemOver} with its own readings and answer
- * binding, and judges neither.
+ * item's maximum (`enterableKey`, `earningKey`, `#processing/compile/key.ts`): the core's verdict,
+ * and the one compile of an item every export reaches, TimeBack's repaired content's among them.
  *
  * @param root - The item's `qti-assessment-item`.
  * @param digest - The stored document's digest.

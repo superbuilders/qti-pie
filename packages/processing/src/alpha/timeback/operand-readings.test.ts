@@ -1,14 +1,15 @@
 /**
  * The TimeBack fallbacks over response processing's operands
- * (`#processing/alpha/timeback/operand-readings.ts`), through TimeBack's entry point: each item the
- * core refuses compiles on TimeBack's path and grades every posted answer as beyond-qti-2 0f3d7b96
- * graded it (the `old` column, read from that service's code and confirmed on the store's real
- * answers by lane EDGE-4). The items are synthetic look-alikes of the store's shapes, no stored
- * item's text.
+ * (`#processing/alpha/timeback/operand-readings.ts`), through TimeBack's repaired content: each
+ * item the core refuses compiles on TimeBack's path and grades every posted answer as beyond-qti-2
+ * 0f3d7b96 graded it (the `old` column, read from that service's code and confirmed on the store's
+ * real answers by lane EDGE-4). The items are synthetic look-alikes of the store's shapes, no
+ * stored item's text.
  */
+import { repairedItem } from "#processing/alpha/test/timeback.ts";
 import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
-import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
+import { timeBackResponses } from "#processing/alpha/service.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
@@ -116,7 +117,7 @@ const timeBack = (xml: string): CompiledItem => {
   const core = compileItem(rootOf(xml), { sha256: "5".repeat(64) }, noRubrics);
   assert.isFalse(core.ok, "the core refuses it");
 
-  const compiled = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);
+  const compiled = repairedItem(xml, { sha256: "5".repeat(64) }, noGraderHost);
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
@@ -223,7 +224,7 @@ describe("the TimeBack fallbacks over response processing's operands", () => {
       textEntry,
       scoredIf(`<qti-match>${variable}${literal("string", "five")}</qti-match>`),
     );
-    assert.isFalse(compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost).ok);
+    assert.isFalse(repairedItem(xml, { sha256: "5".repeat(64) }, noGraderHost).ok);
   });
 
   it("unreadable-number-literal: a match with an integer literal no number spells is dropped beside its sibling", () => {

@@ -1,14 +1,18 @@
 /**
  * The TimeBack fallbacks reach TimeBack's exports alone (docs/spec-readings.md, reading
  * `census-retired-timeback-fallbacks`): no module that states itself one of them is in the static
- * import closure of any export of this package but TimeBack's two, `./alpha/timeback.ts`, its
- * entry, and `./alpha/timeback-repairs.ts`, the same fallbacks as repairs a converter writes into
- * the content. So the core, and every host that compiles through it (AlphaTest's graders, pantry's
- * admission), reads none of them, whatever a document writes, and removing one, once a census shows
- * no item needs it, removes modules only TimeBack's exports import. A module states itself a
- * TimeBack fallback by citing the reading's id, as each one's documentation does.
+ * import closure of any export of this package but `./alpha/timeback-repairs.ts`, the fallbacks as
+ * repairs a converter writes into the content. So the core, and every host that compiles through it
+ * (AlphaTest's graders, pantry's admission, TimeBack's grading service through
+ * `./alpha/service.ts`), reads none of them, whatever a document writes. A module
+ * states itself a TimeBack fallback by citing the reading's id, as each one's documentation does.
+ *
+ * And an item is compiled only by the core's own entry: no module but the core's compile names the
+ * compile that takes another operator registry, and none but the registry builds one, so no
+ * export of this package compiles an item any other way, and an item no repair was written into is
+ * judged as QTI 3.0.1 judges it.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assert, describe, it } from "@effect/vitest";
@@ -75,12 +79,9 @@ const closureOf = (entries: readonly string[]): ReadonlyMap<string, string> => {
 };
 
 /**
- * TimeBack's exports: its entry, and its fallbacks as repairs of the content.
+ * TimeBack's export: its fallbacks as repairs of the content.
  */
-const timeBackExports: ReadonlySet<string> = new Set([
-  "./alpha/timeback-repairs.ts",
-  "./alpha/timeback.ts",
-]);
+const timeBackExports: ReadonlySet<string> = new Set(["./alpha/timeback-repairs.ts"]);
 
 /**
  * The files of every export of this package but TimeBack's.
@@ -113,11 +114,44 @@ describe("the TimeBack fallbacks", () => {
     assert.deepStrictEqual(fallbacks, [], "a TimeBack fallback the core reaches");
   });
 
-  it("are found by the same closure from TimeBack's entry, so the check can see one", () => {
-    const timeBack = closureOf([path.join(packageRoot, "src/alpha/timeback.ts")]);
+  it("are found by the same closure from TimeBack's repairs, so the check can see one", () => {
+    const repairs = closureOf([path.join(packageRoot, "src/alpha/timeback-repairs.ts")]);
     assert.isTrue(
-      [...timeBack.values()].some((source) => source.includes(fallbackReading)),
-      "TimeBack's entry reaches its fallbacks",
+      [...repairs.values()].some((source) => source.includes(fallbackReading)),
+      "TimeBack's repairs reach its fallbacks",
     );
+  });
+});
+
+/**
+ * Every module of this package's sources but its tests and their support, with its source.
+ *
+ * @returns The modules.
+ */
+const sourceModules = (): ReadonlyMap<string, string> =>
+  new Map(
+    readdirSync(path.join(packageRoot, "src"), { recursive: true, withFileTypes: true })
+      .filter(
+        (entry) => entry.isFile() && (entry.name.endsWith(".ts") || entry.name.endsWith(".js")),
+      )
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter(
+        (file) =>
+          !file.endsWith(".test.ts") &&
+          !file.startsWith(path.join(packageRoot, "src/test/")) &&
+          !file.startsWith(path.join(packageRoot, "src/alpha/test/")),
+      )
+      .map((file) => [file.slice(packageRoot.length), readFileSync(file, "utf8")] as const),
+  );
+
+describe("an item's compile", () => {
+  it("is the core's own entry's alone: nothing else compiles against another registry", () => {
+    const modules = sourceModules();
+    assert.isTrue(modules.has("src/compile/document.ts"), "the core's compile is found");
+
+    const naming = (name: string): readonly string[] =>
+      [...modules].filter(([, source]) => source.includes(name)).map(([file]) => file);
+    assert.deepStrictEqual(naming("compileItemOver"), ["src/compile/document.ts"]);
+    assert.deepStrictEqual(naming("customOperatorIn("), ["src/registry.ts"]);
   });
 });

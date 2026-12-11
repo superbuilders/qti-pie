@@ -1,15 +1,16 @@
 /**
  * The store census of the TimeBack fallbacks (docs/spec-readings.md, reading
- * `census-retired-timeback-fallbacks`): for each fallback TimeBack's entry applies, how many items
- * of TimeBack's store it changes and how many need it. A fallback goes only when a lane shows a
- * count of the store it serves in which no item needs it (Bjorn, 2026-12-10); that lane deletes its
- * fallback and its row here together, citing its own count, and no clock or date decides one.
+ * `census-retired-timeback-fallbacks`): for each fallback, now a repair a converter writes, how
+ * many items of TimeBack's store it changes and how many need it. A fallback goes only when a lane
+ * shows a count of the store it serves in which no item needs it (Bjorn, 2026-12-10); that lane
+ * deletes its fallback and its row here together, citing its own count, and no clock or date
+ * decides one.
  *
  * The counts are lane DEC31's census of 2026-12-09 (alphatest, `tb-summary.txt`): 3,474,328 items
- * of TimeBack's store, each compiled on TimeBack's entry at this package's vendored codemod
- * (`codemodSha256`), then once more with each fallback skipped alone. An item needs a fallback
- * where the entry compiles it with every fallback and refuses it with that one skipped: without it,
- * the item's answers go ungradable.
+ * of TimeBack's store, each compiled on TimeBack's entry (since deleted) at this package's vendored
+ * codemod (`codemodSha256`), then once more with each fallback skipped alone. An item needs a
+ * fallback where the entry compiled it with every fallback and refused it with that one skipped:
+ * without it, the item's answers go ungradable.
  *
  * @module
  */
@@ -42,7 +43,7 @@ export const censusTaken = "2026-12-09";
 export const censusItems = 3_474_328;
 
 /**
- * Each fallback TimeBack's entry applies, by its id, with its count: STORE-DECLARE's rules
+ * Each fallback, by its id, with its count: STORE-DECLARE's rules
  * (`RULES`, `#processing/alpha/timeback-codemod.js`), the tree's fallbacks
  * (`#processing/alpha/timeback/stored-tree.ts`, `text-entry-normalise` and `typed-number-reading`
  * among them, which the binding applied before they were written into the content), and the
@@ -61,7 +62,6 @@ export const fallbackCensus = {
   entities: { changes: 6059, needed: 6024 },
   "fractional-point": { changes: 90, needed: 87 },
   "full-marks": { changes: 2_999_592, needed: 208_321 },
-  "gap-capacity": { changes: 72, needed: 0 },
   "ggm-image": { changes: 750, needed: 720 },
   "grader-points": { changes: 8, needed: 0 },
   identifiers: { changes: 753, needed: 711 },

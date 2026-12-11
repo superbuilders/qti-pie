@@ -8,8 +8,8 @@
  * - **Full marks**: what SCORE is out of, the scoring law's maximum: an all-or-nothing item's one
  *   positive SCORE constant read from the document, else SCORE's `normal-maximum`, else the
  *   constant above 0 MAXSCORE states, by its default or its response processing (reading
- *   `declared-maximum`); none where the item gives none (TimeBack's entry point declares its old
- *   service's full marks where it wrote none, the `full-marks` shim).
+ *   `declared-maximum`); none where the item gives none (TimeBack's converter writes its old
+ *   service's full marks where it wrote none, the `full-marks` repair).
  * - **Correct**: SCORE at or above SCORE's `mastery-value` where it declares one (QTI 3.0.1 §4.5.9,
  *   the value "above which" the candidate has mastered it, read as at or above; main's approval of
  *   2026-11-29); else SCORE at or above full marks, as TimeBack's old service read it (main's

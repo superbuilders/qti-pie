@@ -1,23 +1,20 @@
 /**
  * TimeBack's graph widgets on its entry, end to end: an item as the store holds it, read by
- * `timeBackXml` (STORE-DECLARE's codemod, whose shim `ggm-image` gives a graphic gap match the
+ * `codemodTimeBack` (STORE-DECLARE's codemod, whose shim `ggm-image` gives a graphic gap match the
  * image and gap choices QTI 3.0.1 requires where the widget's renderer draws them from data-*
- * attributes), compiled by `compileTimeBackItem`, and a posted answer bound by `timeBackResponses`
- * as TimeBack posts it: each association a plain directed pair, `source target`, as one text or a
- * list of them. The old service graded the key literally (it never read the body), so the key is
- * right, another declared hotspot is wrong, and a hotspot the item does not declare is refused. The
- * differential over every real request to TimeBack's graph widgets runs outside this public
- * repository (lane QPW-11), since that content is real.
+ * attributes), compiled by the core's compile (`repairedItem`, `#processing/test/timeback.ts`), and
+ * a posted answer bound by `timeBackResponses` as TimeBack posts it: each association a plain
+ * directed pair, `source target`, as one text or a list of them. The old service graded the key
+ * literally (it never read the body), so the key is right, another declared hotspot is wrong, and a
+ * hotspot the item does not declare is refused. The differential over every real request to
+ * TimeBack's graph widgets runs outside this public repository (lane QPW-11), since that content is
+ * real.
  */
+import { repairedItem, repairedText } from "#processing/alpha/test/timeback.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { codemodTimeBack } from "#processing/alpha/timeback-codemod.js";
-import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
-import {
-  compileTimeBackItem,
-  timeBackResponses,
-  timeBackSummary,
-} from "#processing/alpha/timeback.ts";
-import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { timeBackResponses, timeBackSummary } from "#processing/alpha/service.ts";
+import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import type { CompiledItem } from "#processing/program.ts";
 
 /**
@@ -73,25 +70,20 @@ const line = widget(["_line_L1 _hotspot_0_0", "_line_L1 _hotspot_2_6"], "", [
 ]);
 
 /**
- * The item TimeBack's entry compiles, or the test fails.
+ * The item the core compiles from TimeBack's repaired content, or the test fails.
  *
  * @param xml - The item's text, as the store holds it.
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const compiled = compileTimeBackItem(
-    timeBackXml(xml),
-    rootOf,
-    { sha256: "7".repeat(64) },
-    noGraderHost,
-  );
+  const compiled = repairedItem(repairedText(xml), { sha256: "7".repeat(64) }, noGraderHost);
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
 
 /**
- * An answer as TimeBack posts it, graded on TimeBack's entry: whether it is right, or why it was
- * refused.
+ * An answer as TimeBack posts it, graded on TimeBack's repaired content: whether it is right, or
+ * why it was refused.
  *
  * @param compiled - The item.
  * @param posted - The posted response: one pair, or a list of pairs.
@@ -122,8 +114,8 @@ const verdict = (compiled: CompiledItem, posted: string | readonly string[]): st
 };
 
 /**
- * Hold that a graph widget the core refuses for want of an image compiles on TimeBack's entry,
- * where the codemod's `ggm-image` gives it one.
+ * Hold that a graph widget the core refuses for want of an image compiles on TimeBack's repaired
+ * content, where the codemod's `ggm-image` gives it one.
  *
  * @param xml - The widget's item.
  * @param name - The widget, for the failure's message.
@@ -136,7 +128,7 @@ const imagedOnTimeBack = (xml: string, name: string): void => {
 };
 
 describe("TimeBack's graph widgets", () => {
-  it("compile on TimeBack's entry where the core refuses them for want of an image", () => {
+  it("compile on TimeBack's repaired content where the core refuses them for want of an image", () => {
     imagedOnTimeBack(point, "the point widget");
     imagedOnTimeBack(line, "the line widget");
   });
@@ -172,12 +164,7 @@ describe("TimeBack's graph widgets", () => {
     assert.strictEqual(verdict(timeBack(whole), "_answer-point-A _hotspot_4_-2"), "right");
 
     const unkeyed = widget([], "", ["_hotspot_4_-2"]);
-    const read = compileTimeBackItem(
-      timeBackXml(unkeyed),
-      rootOf,
-      { sha256: "7".repeat(64) },
-      noGraderHost,
-    );
+    const read = repairedItem(repairedText(unkeyed), { sha256: "7".repeat(64) }, noGraderHost);
     assert.strictEqual(read.ok ? "compiled" : read.refusal.code, "element");
   });
 });

@@ -6,6 +6,7 @@
  * (no live grader URL, no stored item), each expectation the old service's (beyond-qti-2 0f3d7b96,
  * `external-api-score.ts`, `context.ts`'s `scoredBy`, `process.ts`'s `summarize`).
  */
+import { repairedRoot } from "#processing/alpha/test/timeback.ts";
 import { noRubrics } from "#processing/rubric.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -23,8 +24,7 @@ import {
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
-import { timeBackSummary } from "#processing/alpha/timeback.ts";
-import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
+import { timeBackSummary } from "#processing/alpha/service.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -110,7 +110,7 @@ type Compiled =
  * Compile an item over the registry and the synthetic grader, after a tree function.
  *
  * @param xml - The item's text.
- * @param tree - The text's tree: as TimeBack's entry reads it, or as the core reads it, with or
+ * @param tree - The text's tree: as TimeBack's repaired content reads, or as the core reads it, with or
  *   without one fallback.
  * @returns The compiled item, or the refusal's code.
  */
@@ -272,7 +272,7 @@ describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", (
         suite: "processing/alpha/timeback-ap-essays",
       },
       ({ feedback, reply, score, xml }) => {
-        const item = compiled(xml, (text) => timeBackTree(text, rootOf));
+        const item = compiled(xml, (text) => repairedRoot(text));
         assert.deepStrictEqual(
           item.kind === "compiled" ? replied(item.item, reply) : item.code,
           oneRuleSummary(score, feedback),
@@ -371,7 +371,7 @@ describe("outside-grader-record-field", () => {
       `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="COPY" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
       `${askGrader}<qti-set-outcome-value identifier="COPY"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="API_RESPONSE" field="score"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Grader failed</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Graded</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
     );
-    const outcome = compiled(xml, (text) => timeBackTree(text, rootOf));
+    const outcome = compiled(xml, (text) => repairedRoot(text));
     const item = outcome.kind === "compiled" ? outcome.item : assert.fail(outcome.code);
     const responses = new Map([["RESPONSE", textValue("string", "an essay")]]);
     const first = gradedOnce(item, responses, new Map());
@@ -444,9 +444,7 @@ describe("outside-grader-null-score and outside-grader-record-field on every pat
         suite: "processing/alpha/timeback-ap-essay-exits",
       },
       ({ rules, score }) => {
-        const outcome = compiled(itemXml(essayDeclarations, rules), (text) =>
-          timeBackTree(text, rootOf),
-        );
+        const outcome = compiled(itemXml(essayDeclarations, rules), (text) => repairedRoot(text));
         assert.deepStrictEqual(
           outcome.kind === "compiled"
             ? replied(
@@ -465,12 +463,12 @@ describe("outside-grader-null-score and outside-grader-record-field on every pat
       essayDeclarations,
       `${askGrader}${scoreByField}<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="SCORE"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">No score</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
     );
-    assert.isUndefined(refusalOf(compiled(xml, (text) => timeBackTree(text, rootOf))));
+    assert.isUndefined(refusalOf(compiled(xml, (text) => repairedRoot(text))));
   });
 
   it("sets SCORE to 0 before an exit only once its response is read", () => {
     const xml = itemXml(essayDeclarations, `${exitWhenEmpty}${askGrader}${scoreByField}`);
-    const outcome = compiled(xml, (text) => timeBackTree(text, rootOf));
+    const outcome = compiled(xml, (text) => repairedRoot(text));
     const item = outcome.kind === "compiled" ? outcome.item : assert.fail(outcome.code);
     const empty = gradedOnce(
       item,
@@ -555,7 +553,7 @@ describe("outside-grader-unread-default and a later qti-default", () => {
  * @param form - Its form, for the failure's message.
  */
 const appliedOnce = (xml: string, form: string): void => {
-  const once = timeBackTree(xml, rootOf);
+  const once = repairedRoot(xml);
   assert.deepStrictEqual(
     outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(once))),
     once,
