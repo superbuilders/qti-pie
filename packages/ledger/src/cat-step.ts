@@ -1191,7 +1191,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * Record one outcome variable an answer reported: its identifier and cardinality, its item where
    * an item result reported it, its base type, views, interpretations, normal range and mastery
    * value where given, and its values from `v` = 0, each a record's with its field (reading
-   * `cat-value-forms`).
+   * `cat-value-forms`). A value that is no text of its base type is no value, a file's among them:
+   * the engine writes a file as its name, which names no stored octets.
    *
    * @param at - The outcome's section, submission and number.
    * @param at.o - Its number.
@@ -1204,75 +1205,79 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     at: { readonly o: bigint; readonly s: bigint; readonly section: bigint },
     variable: OutcomeVariable,
     item: ItemOf | undefined,
-  ) => {
-    params.catOutcomes.push({
-      ...at,
-      cardinality: variable.cardinality,
-      identifier: variable.identifier,
+  ) =>
+    Effect.gen(function* catOutcome() {
+      params.catOutcomes.push({
+        ...at,
+        cardinality: variable.cardinality,
+        identifier: variable.identifier,
+      });
+      if (item !== undefined) {
+        params.catOutcomeItems.push({ ...at, package: item.package, path: item.path });
+      }
+
+      if (variable.cardinality !== "record") {
+        params.catOutcomeBaseTypes.push({ ...at, baseType: variable.baseType });
+      }
+
+      for (const view of new Set(variable.view)) {
+        params.catOutcomeViews.push({ ...at, view });
+      }
+
+      if (variable.interpretation.kind === "stated") {
+        params.catOutcomeInterpretations.push({ ...at, text: variable.interpretation.value });
+      }
+
+      if (variable.longInterpretation.kind === "stated") {
+        params.catOutcomeLongInterpretations.push({
+          ...at,
+          uri: variable.longInterpretation.value,
+        });
+      }
+
+      if (variable.masteryValue.kind === "stated") {
+        params.catOutcomeMasteryValues.push({ ...at, value: variable.masteryValue.value });
+      }
+
+      if (variable.normalMaximum.kind === "stated") {
+        params.catOutcomeNormalMaximums.push({ ...at, value: variable.normalMaximum.value });
+      }
+
+      if (variable.normalMinimum.kind === "stated") {
+        params.catOutcomeNormalMinimums.push({ ...at, value: variable.normalMinimum.value });
+      }
+
+      const texts: readonly {
+        readonly base: BaseTypeTerm;
+        readonly field: Stated<string>;
+        readonly text: string;
+      }[] =
+        variable.cardinality === "record"
+          ? variable.value.map((value) => ({
+              base: value.baseType,
+              field: stated(value.fieldIdentifier),
+              text: value.value,
+            }))
+          : variable.value.map((value) => ({
+              base: variable.baseType,
+              field: unstated,
+              text: value.value,
+            }));
+      let v = 0n;
+      for (const { base, field, text } of texts) {
+        const read = readValue(base, text);
+        if (read.kind !== "read" || read.value.kind !== "single") {
+          continue;
+        }
+
+        params.catOutcomeValues.push({ ...at, v, value: yield* cellOf(read.value) });
+        if (field.kind === "stated") {
+          params.catOutcomeValueFields.push({ ...at, field: field.value, v });
+        }
+
+        v += 1n;
+      }
     });
-    if (item !== undefined) {
-      params.catOutcomeItems.push({ ...at, package: item.package, path: item.path });
-    }
-
-    if (variable.cardinality !== "record") {
-      params.catOutcomeBaseTypes.push({ ...at, baseType: variable.baseType });
-    }
-
-    for (const view of new Set(variable.view)) {
-      params.catOutcomeViews.push({ ...at, view });
-    }
-
-    if (variable.interpretation.kind === "stated") {
-      params.catOutcomeInterpretations.push({ ...at, text: variable.interpretation.value });
-    }
-
-    if (variable.longInterpretation.kind === "stated") {
-      params.catOutcomeLongInterpretations.push({ ...at, uri: variable.longInterpretation.value });
-    }
-
-    if (variable.masteryValue.kind === "stated") {
-      params.catOutcomeMasteryValues.push({ ...at, value: variable.masteryValue.value });
-    }
-
-    if (variable.normalMaximum.kind === "stated") {
-      params.catOutcomeNormalMaximums.push({ ...at, value: variable.normalMaximum.value });
-    }
-
-    if (variable.normalMinimum.kind === "stated") {
-      params.catOutcomeNormalMinimums.push({ ...at, value: variable.normalMinimum.value });
-    }
-
-    const texts: readonly {
-      readonly base: BaseTypeTerm;
-      readonly field: Stated<string>;
-      readonly text: string;
-    }[] =
-      variable.cardinality === "record"
-        ? variable.value.map((value) => ({
-            base: value.baseType,
-            field: stated(value.fieldIdentifier),
-            text: value.value,
-          }))
-        : variable.value.map((value) => ({
-            base: variable.baseType,
-            field: unstated,
-            text: value.value,
-          }));
-    let v = 0n;
-    for (const { base, field, text } of texts) {
-      const read = readValue(base, text);
-      if (read.kind !== "read" || read.value.kind !== "single" || read.value.base === "file") {
-        continue;
-      }
-
-      params.catOutcomeValues.push({ ...at, v, value: cellOf(read.value) });
-      if (field.kind === "stated") {
-        params.catOutcomeValueFields.push({ ...at, field: field.value, v });
-      }
-
-      v += 1n;
-    }
-  };
 
   let compiledTest: CompiledTest | undefined;
 
@@ -1446,7 +1451,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         const scope = yield* scopeOf(each.item, each.identifier, engine, presented);
         for (const variable of each.variables) {
           o += 1n;
-          outcome({ o, s, section }, variable, each.item);
+          yield* outcome({ o, s, section }, variable, each.item);
           const type = reportedTypeOf(variable);
           merges.push({
             merged: mergedOf(scope, { identifier: variable.identifier, type }),

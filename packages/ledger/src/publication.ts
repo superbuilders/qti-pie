@@ -184,8 +184,9 @@ const templateDefaultsOf = (
 };
 
 /**
- * Whether an item declares a variable of base type `file`, pantry's trait `fileDeclaration`: an
- * item no test this runtime delivers holds (`DeliveredTest`, `#ledger/delivery.ts`).
+ * Whether an item declares a variable of base type `file`, which plate's open refuses as a defect
+ * (`DeliveredBaseType`, `@qti-pie/plate`'s `#plate/model/values.ts`): its printed text is not
+ * judged until plate opens a file declaration.
  *
  * @param item - The compiled item.
  * @returns Whether one of its declarations is of base type `file`.
@@ -202,9 +203,7 @@ const declaresFile = (item: CompiledItem): boolean =>
  * (`valueSizesOf`), its tests' template defaults among them; a test's rubrics by
  * `rubricPrintedTextRefusal`, bounded by what its outcomes may hold (`testValueSizesOf`). A
  * document plate leaves unchecked renders nothing and is not judged, nor is an item that declares a
- * variable of base type `file` ({@link declaresFile}): no delivery serves it (`DeliveredTest`,
- * `#ledger/delivery.ts`), and plate, which opens only what a delivery serves, admits no such
- * declaration.
+ * variable of base type `file` ({@link declaresFile}), which plate does not open yet.
  *
  * @param documents - The package's documents, as pantry admitted them.
  * @param items - The compiled items, by path.

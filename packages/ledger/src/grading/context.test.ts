@@ -137,14 +137,18 @@ describe("a context the sitting binds no value for holds its declared default", 
             (bound, c) =>
               Effect.gen(function* boundContexts() {
                 c.note(extentOf(bound));
-                const rows = bound.map((identifier) => ({
-                  identifier,
-                  value: cellOf({
-                    base: "integer",
-                    kind: "single",
-                    value: bindings.get(identifier) ?? 0n,
-                  }),
-                }));
+                const rows = yield* Effect.all(
+                  bound.map((identifier) =>
+                    Effect.map(
+                      cellOf({
+                        base: "integer",
+                        kind: "single",
+                        value: bindings.get(identifier) ?? 0n,
+                      }),
+                      (value) => ({ identifier, value }),
+                    ),
+                  ),
+                );
                 const context = yield* contextOf(item, rows);
                 const take = takeItem(
                   item,

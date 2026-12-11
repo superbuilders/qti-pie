@@ -56,7 +56,8 @@ export type ResultFile =
   | "cat_sessions"
   | "cat_items"
   | "nfc_response"
-  | "rubric_read";
+  | "rubric_read"
+  | "file_response";
 
 /**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's

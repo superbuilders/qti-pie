@@ -9,14 +9,14 @@
  *   value read back is NULL of its declared type where its variable holds none.
  * - Each single is one cell, its tag the value's base type and its arm the value's fields: an
  *   identifier, string or URI its text, a boolean, an integer exact, a float or a duration's
- *   seconds a double, a point its `x` and `y`, a directed pair its `source` and `target`, and a
- *   pair its identifiers in code-point order (`least`, `greatest`), so its two orders are one
- *   value.
+ *   seconds a double, a point its `x` and `y`, a directed pair its `source` and `target`, a pair
+ *   its identifiers in code-point order (`least`, `greatest`), so its two orders are one value, and
+ *   a file its octets' `digest` (32 bytes, from and to processing's 64 lowercase hex digits), its
+ *   `contentType` and its `name`.
  * - A multiple's distinct values are distinct as the cell's one equality, its identity, tells them
  *   apart ({@link identityOf}): a pair in either order is one value, and a double is its IEEE 754
- *   value, `-0` and `0` two values, every NaN one.
- * - No file value is in the codec's domain ({@link CellValue}): the only frontend posts no file, so
- *   no present value of base type file reaches the ledger, and a file-typed variable is NULL.
+ *   value, `-0` and `0` two values, every NaN one, and a file is its digest, its content type and
+ *   its name together.
  *
  * The rows read back are typed structurally ({@link ValueRows}): each application's read attaches a
  * snapshot's rows in this form, and they are its own database's, typed from their columns, so they
@@ -26,16 +26,18 @@
  *
  * @module
  */
+import * as g from "@bjornpagen/grizzle";
 import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
 import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
+  Container,
   ContainerCardinality,
   ContainerOf,
-  NonEmpty,
   Null,
   RecordField,
   Scalars,
+  Single,
   SingleOf,
   Text,
   Value,
@@ -45,65 +47,56 @@ import { Effect, Match } from "effect";
 import type { QtiSingle } from "#ledger/scalars.ts";
 
 /**
- * The base types a cell holds: every base type but file.
+ * How each base type's scalar is written as its cell: a file's digest read from its hex, which
+ * dies where the hex is no SHA-256's ({@link fileDigestOf}).
  */
-export type CellBase = Exclude<BaseType, "file">;
+type CellWriters = {
+  readonly [B in BaseType]: (value: Scalars[B]) => Effect.Effect<QtiSingle>;
+};
 
 /**
- * A single value the ledger holds.
+ * A file's digest as its cell holds it, its 32 bytes, from the 64 lowercase hexadecimal digits
+ * processing holds: any other text is no digest of the file's octets, a broken contract.
+ *
+ * @param file - The file.
+ * @returns Its digest's bytes.
  */
-export type CellSingle = { readonly [B in CellBase]: SingleOf<B> }[CellBase];
+const fileDigestOf = (file: Scalars["file"]): Effect.Effect<g.Sha256> => {
+  const read = g.Sha256.fromHex(file.digest.sha256);
 
-/**
- * A container the ledger holds: a multiple or an ordered of one base type a cell holds.
- */
-export type CellContainer = {
-  readonly [B in CellBase]: ContainerOf<B, "multiple"> | ContainerOf<B, "ordered">;
-}[CellBase];
-
-/**
- * A record's field the ledger holds: its name and its single value.
- */
-export interface CellField {
-  readonly name: string;
-  readonly value: CellSingle;
-}
-
-/**
- * A record the ledger holds.
- */
-export interface CellRecord {
-  readonly fields: NonEmpty<CellField>;
-  readonly kind: "record";
-}
-
-/**
- * A value the ledger holds: processing's `Value` with no present file, NULL of any type.
- */
-export type CellValue = CellContainer | CellRecord | CellSingle | Null;
-
-/**
- * How each base type's scalar is written as its cell.
- */
-type CellWriters = { readonly [B in CellBase]: (value: Scalars[B]) => QtiSingle };
+  return read.ok
+    ? Effect.succeed(read.value)
+    : Effect.die(
+        `a file's digest is ${JSON.stringify(file.digest.sha256)}, not a SHA-256's 64 lowercase hexadecimal digits`,
+      );
+};
 
 /**
  * The cell of each base type's scalar.
  */
 const cellOfScalar: CellWriters = {
-  boolean: (value) => ({ tag: "boolean", value }),
-  directedPair: ({ source, target }) => ({ source, tag: "directedPair", target }),
-  duration: (value) => ({ tag: "duration", value }),
-  float: (value) => ({ tag: "float", value }),
-  identifier: (value) => ({ tag: "identifier", value }),
-  integer: (value) => ({ tag: "integer", value }),
+  boolean: (value) => Effect.succeed({ tag: "boolean", value }),
+  directedPair: ({ source, target }) => Effect.succeed({ source, tag: "directedPair", target }),
+  duration: (value) => Effect.succeed({ tag: "duration", value }),
+  file: (file) =>
+    Effect.map(fileDigestOf(file), (digest) => ({
+      contentType: file.contentType,
+      digest,
+      name: file.name,
+      tag: "file",
+    })),
+  float: (value) => Effect.succeed({ tag: "float", value }),
+  identifier: (value) => Effect.succeed({ tag: "identifier", value }),
+  integer: (value) => Effect.succeed({ tag: "integer", value }),
   pair: ({ first, second }) =>
-    compareCodePoints(first, second) <= 0
-      ? { greatest: second, least: first, tag: "pair" }
-      : { greatest: first, least: second, tag: "pair" },
-  point: ({ x, y }) => ({ tag: "point", x, y }),
-  string: (value) => ({ tag: "string", value }),
-  uri: (value) => ({ tag: "uri", value }),
+    Effect.succeed(
+      compareCodePoints(first, second) <= 0
+        ? { greatest: second, least: first, tag: "pair" }
+        : { greatest: first, least: second, tag: "pair" },
+    ),
+  point: ({ x, y }) => Effect.succeed({ tag: "point", x, y }),
+  string: (value) => Effect.succeed({ tag: "string", value }),
+  uri: (value) => Effect.succeed({ tag: "uri", value }),
 };
 
 /**
@@ -113,7 +106,7 @@ const cellOfScalar: CellWriters = {
  * @param value - The scalar.
  * @returns Its cell.
  */
-const cellAt = <B extends CellBase>(base: B, value: Scalars[B]): QtiSingle => {
+const cellAt = <B extends BaseType>(base: B, value: Scalars[B]): Effect.Effect<QtiSingle> => {
   const cellOfIt: (typeof cellOfScalar)[B] = cellOfScalar[base];
 
   return cellOfIt(value);
@@ -123,14 +116,13 @@ const cellAt = <B extends CellBase>(base: B, value: Scalars[B]): QtiSingle => {
  * A single value's cell.
  *
  * @param value - The single.
- * @returns Its cell.
+ * @returns Its cell; a file whose digest is no SHA-256's hex dies ({@link fileDigestOf}).
  */
-export const cellOf = (value: CellSingle): QtiSingle => cellAt(value.base, value.value);
+export const cellOf = (value: Single): Effect.Effect<QtiSingle> => cellAt(value.base, value.value);
 
 /**
- * A cell of another base type than its variable's declaration states, or a file's: the "Declared
- * type" laws hold every cell to its declaration's, and no file reaches the ledger, so this is a
- * broken contract.
+ * A cell of another base type than its variable's declaration states: the "Declared type" laws
+ * hold every cell to its declaration's, so this is a broken contract.
  *
  * @param declared - What the declaration states.
  * @param cell - The cell.
@@ -140,8 +132,9 @@ const misdeclared = (declared: string, cell: QtiSingle) =>
   Effect.die(`a ${cell.tag} cell stands where its declaration states ${declared}`);
 
 /**
- * A cell's text as processing's `Text`: a cell's identifier, string, URI and pair members are of
- * one character or more by their columns' domains, so an empty one is a broken contract.
+ * A cell's text as processing's `Text`: a cell's identifier, string, URI, pair members and file's
+ * content type and name are of one character or more by their columns' domains, so an empty one is
+ * a broken contract.
  *
  * @param cell - The cell, which names the defect.
  * @param text - Its text.
@@ -154,7 +147,7 @@ const textOf = (cell: QtiSingle, text: string): Effect.Effect<Text> =>
  * How each base type's scalar is read from its cell.
  */
 type ScalarReaders = {
-  readonly [B in CellBase]: (cell: QtiSingle) => Effect.Effect<Scalars[B]>;
+  readonly [B in BaseType]: (cell: QtiSingle) => Effect.Effect<Scalars[B]>;
 };
 
 /**
@@ -172,6 +165,17 @@ const scalarOfCell: ScalarReaders = {
       : misdeclared("directedPair", cell),
   duration: (cell) =>
     cell.tag === "duration" ? Effect.succeed(cell.value) : misdeclared("duration", cell),
+  file: (cell) =>
+    cell.tag === "file"
+      ? Effect.map(
+          Effect.all([textOf(cell, cell.contentType), textOf(cell, cell.name)]),
+          ([contentType, name]) => ({
+            contentType,
+            digest: { sha256: g.Sha256.toHex(cell.digest) },
+            name,
+          }),
+        )
+      : misdeclared("file", cell),
   float: (cell) => (cell.tag === "float" ? Effect.succeed(cell.value) : misdeclared("float", cell)),
   identifier: (cell) =>
     cell.tag === "identifier" ? textOf(cell, cell.value) : misdeclared("identifier", cell),
@@ -198,7 +202,7 @@ const scalarOfCell: ScalarReaders = {
  * @param cell - The cell.
  * @returns Its scalar; a cell of another base type dies ({@link misdeclared}).
  */
-const scalarAt = <B extends CellBase>(base: B, cell: QtiSingle): Effect.Effect<Scalars[B]> => {
+const scalarAt = <B extends BaseType>(base: B, cell: QtiSingle): Effect.Effect<Scalars[B]> => {
   const scalarOfIt: (typeof scalarOfCell)[B] = scalarOfCell[base];
 
   return scalarOfIt(cell);
@@ -211,7 +215,7 @@ const scalarAt = <B extends CellBase>(base: B, cell: QtiSingle): Effect.Effect<S
  * @param cell - The cell.
  * @returns The single; a cell of another base type dies.
  */
-export const singleOf = <B extends CellBase>(
+export const singleOf = <B extends BaseType>(
   base: B,
   cell: QtiSingle,
 ): Effect.Effect<SingleOf<B>> => Effect.map(scalarAt(base, cell), (value) => single(base, value));
@@ -220,7 +224,7 @@ export const singleOf = <B extends CellBase>(
  * How a base type's values are read from its cells: a single from its one cell, a container from
  * its members' cells, NULL of the container's type where it has none.
  */
-interface Reader<B extends CellBase> {
+interface Reader<B extends BaseType> {
   readonly single: (cell: QtiSingle) => Effect.Effect<SingleOf<B>>;
   readonly container: (
     kind: ContainerCardinality,
@@ -234,7 +238,7 @@ interface Reader<B extends CellBase> {
  * @param base - The base type.
  * @returns Its reader.
  */
-const readerOf = <B extends CellBase>(base: B): Reader<B> => ({
+const readerOf = <B extends BaseType>(base: B): Reader<B> => ({
   container: (kind, cells) =>
     Effect.map(Effect.all(cells.map((cell) => scalarAt(base, cell))), (members) =>
       kind === "multiple"
@@ -247,7 +251,7 @@ const readerOf = <B extends CellBase>(base: B): Reader<B> => ({
 /**
  * A reader of each base type.
  */
-type Readers = { readonly [B in CellBase]: Reader<B> };
+type Readers = { readonly [B in BaseType]: Reader<B> };
 
 /**
  * Each base type's reader, so a declared base type read at run time keeps its values' types.
@@ -256,6 +260,7 @@ const readers: Readers = {
   boolean: readerOf("boolean"),
   directedPair: readerOf("directedPair"),
   duration: readerOf("duration"),
+  file: readerOf("file"),
   float: readerOf("float"),
   identifier: readerOf("identifier"),
   integer: readerOf("integer"),
@@ -267,17 +272,18 @@ const readers: Readers = {
 
 /**
  * A record field's single, of the base type its cell's tag states, since a record declares no base
- * type: a file cell dies, no file being in the ledger's domain.
+ * type.
  *
  * @param cell - The field's cell.
  * @returns Its single.
  */
-const fieldSingleOf = (cell: QtiSingle): Effect.Effect<CellSingle> =>
+const fieldSingleOf = (cell: QtiSingle): Effect.Effect<Single> =>
   Match.value(cell).pipe(
     Match.discriminatorsExhaustive("tag")({
       boolean: (it) => singleOf("boolean", it),
       directedPair: (it) => singleOf("directedPair", it),
       duration: (it) => singleOf("duration", it),
+      file: (it) => singleOf("file", it),
       float: (it) => singleOf("float", it),
       identifier: (it) => singleOf("identifier", it),
       integer: (it) => singleOf("integer", it),
@@ -297,7 +303,7 @@ const fieldSingleOf = (cell: QtiSingle): Effect.Effect<CellSingle> =>
  * @param cell - The cell.
  * @returns The single; a cell of another base type dies.
  */
-export const declaredSingleOf = (base: CellBase, cell: QtiSingle): Effect.Effect<CellSingle> =>
+export const declaredSingleOf = (base: BaseType, cell: QtiSingle): Effect.Effect<Single> =>
   Effect.flatMap(fieldSingleOf(cell), (value) =>
     value.base === base ? Effect.succeed(value) : misdeclared(base, cell),
   );
@@ -320,8 +326,8 @@ const doubleImage = (x: number): string => {
 
 /**
  * A cell's identity, as a text one exactly where the cell's equality holds two cells one: its tag
- * and each of its fields, a double by {@link doubleImage}, so the distinct values of a multiple are
- * the ledger's.
+ * and each of its fields, a double by {@link doubleImage} and a digest by its hex, so the distinct
+ * values of a multiple are the ledger's.
  *
  * @param cell - The cell.
  * @returns Its identity.
@@ -333,6 +339,12 @@ export const identityOf = (cell: QtiSingle): string =>
         boolean: ({ tag, value }) => [tag, value],
         directedPair: ({ source, tag, target }) => [tag, source, target],
         duration: ({ tag, value }) => [tag, doubleImage(value)],
+        file: ({ contentType, digest, name, tag }) => [
+          tag,
+          g.Sha256.toHex(digest),
+          contentType,
+          name,
+        ],
         float: ({ tag, value }) => [tag, doubleImage(value)],
         identifier: ({ tag, value }) => [tag, value],
         integer: ({ tag, value }) => [tag, String(value)],
@@ -375,10 +387,10 @@ export interface CellRows {
  * @param values - The members.
  * @returns Their cells, in order.
  */
-const membersAt = <B extends CellBase>(
+const membersAt = <B extends BaseType>(
   base: B,
   values: readonly Scalars[B][],
-): readonly QtiSingle[] => values.map((member) => cellAt(base, member));
+): Effect.Effect<readonly QtiSingle[]> => Effect.all(values.map((member) => cellAt(base, member)));
 
 /**
  * A container's members as cells.
@@ -386,60 +398,48 @@ const membersAt = <B extends CellBase>(
  * @param value - The container.
  * @returns Its members' cells, in its order.
  */
-const membersOf = (value: CellContainer): readonly QtiSingle[] =>
+const membersOf = (value: Container): Effect.Effect<readonly QtiSingle[]> =>
   membersAt(value.base, value.values);
 
 /**
- * A present file at the ledger's boundary, a broken grade: the only frontend posts no file, so no
- * value the grade computes holds one.
- *
- * @param variable - The variable whose value holds it.
- * @returns A defect.
+ * One variable's value as its cells, by cardinality: a single its one cell, a container its
+ * members' in order, a record its fields' by name, NULL none.
  */
-const fileValue = (variable: string) =>
-  Effect.die(`${variable}'s value holds a file, which no value the ledger records can`);
+type ValueCells =
+  | { readonly cell: QtiSingle; readonly kind: "single" }
+  | { readonly cells: readonly QtiSingle[]; readonly kind: "multiple" | "ordered" }
+  | {
+      readonly fields: readonly { readonly cell: QtiSingle; readonly name: string }[];
+      readonly kind: "record";
+    }
+  | { readonly kind: "null" };
 
 /**
- * A single the ledger holds, where it is no file.
+ * A value's cells.
  *
- * @param variable - Its variable, which names a file's defect.
- * @param value - The single.
- * @returns It as a cell's single; a file dies ({@link fileValue}).
- */
-const cellSingleOf = (
-  variable: string,
-  value: Extract<Value, { readonly kind: "single" }>,
-): Effect.Effect<CellSingle> =>
-  value.base === "file" ? fileValue(variable) : Effect.succeed(value);
-
-/**
- * A value the ledger holds, where it holds no present file: processing's `Value` narrowed to
- * {@link CellValue}, NULL of any type among them.
- *
- * @param variable - Its variable, which names a file's defect.
  * @param value - The value.
- * @returns It as a cell value; a present file dies ({@link fileValue}).
+ * @returns Its cells; a file whose digest is no SHA-256's hex dies ({@link fileDigestOf}).
  */
-const cellValueOf = (variable: string, value: Value): Effect.Effect<CellValue> => {
+const valueCellsOf = (value: Value): Effect.Effect<ValueCells> => {
   switch (value.kind) {
     case "null": {
-      return Effect.succeed(value);
+      return Effect.succeed({ kind: "null" });
     }
     case "single": {
-      return cellSingleOf(variable, value);
+      return Effect.map(cellOf(value), (cell) => ({ cell, kind: "single" }));
     }
     case "multiple":
     case "ordered": {
-      return value.base === "file" ? fileValue(variable) : Effect.succeed(value);
+      return Effect.map(membersOf(value), (cells) => ({ cells, kind: value.kind }));
     }
     case "record": {
-      const [first, ...rest] = value.fields;
-      const fieldOf = ({ name, value: member }: RecordField) =>
-        Effect.map(cellSingleOf(variable, member), (cell): CellField => ({ name, value: cell }));
-
       return Effect.map(
-        Effect.all({ head: fieldOf(first), tail: Effect.all(rest.map((field) => fieldOf(field))) }),
-        ({ head, tail }): CellRecord => ({ fields: [head, ...tail], kind: "record" }),
+        Effect.all(
+          value.fields.map(({ name, value: member }) =>
+            Effect.map(cellOf(member), (cell) => ({ cell, name })),
+          ),
+        ),
+        (fields) => ({ fields, kind: "record" }),
       );
     }
   }
@@ -451,7 +451,7 @@ const cellValueOf = (variable: string, value: Value): Effect.Effect<CellValue> =
  * @param values - Each variable and its value.
  * @returns The rows of every cardinality.
  */
-const rowsOfCells = (values: readonly (readonly [string, CellValue])[]): CellRows => {
+const rowsOfCells = (values: readonly (readonly [string, ValueCells])[]): CellRows => {
   const singles: { readonly value: QtiSingle; readonly variable: string }[] = [];
   const multiples: {
     readonly count: bigint;
@@ -472,13 +472,13 @@ const rowsOfCells = (values: readonly (readonly [string, CellValue])[]): CellRow
         break;
       }
       case "single": {
-        singles.push({ value: cellOf(value), variable });
+        singles.push({ value: value.cell, variable });
         break;
       }
       case "multiple": {
         const counted = new Map<string, { readonly cell: QtiSingle; count: bigint }>();
 
-        for (const cell of membersOf(value)) {
+        for (const cell of value.cells) {
           const identity = identityOf(cell);
           const seen = counted.get(identity);
 
@@ -496,15 +496,15 @@ const rowsOfCells = (values: readonly (readonly [string, CellValue])[]): CellRow
         break;
       }
       case "ordered": {
-        for (const [place, cell] of membersOf(value).entries()) {
+        for (const [place, cell] of value.cells.entries()) {
           ordereds.push({ place: BigInt(place), value: cell, variable });
         }
 
         break;
       }
       case "record": {
-        for (const { name, value: member } of value.fields) {
-          fields.push({ field: name, value: cellOf(member), variable });
+        for (const { cell, name } of value.fields) {
+          fields.push({ field: name, value: cell, variable });
         }
 
         break;
@@ -521,13 +521,14 @@ const rowsOfCells = (values: readonly (readonly [string, CellValue])[]): CellRow
  * fields each by its `field`; NULL none.
  *
  * @param values - Each variable's value.
- * @returns The rows of every cardinality; a present file dies, a broken grade ({@link fileValue}).
+ * @returns The rows of every cardinality; a file whose digest is no SHA-256's hex dies
+ *   ({@link fileDigestOf}).
  */
 export const rowsOf = (values: ReadonlyMap<string, Value>): Effect.Effect<CellRows> =>
   Effect.map(
     Effect.all(
       [...values].map(([variable, value]) =>
-        Effect.map(cellValueOf(variable, value), (cell) => [variable, cell] as const),
+        Effect.map(valueCellsOf(value), (cells) => [variable, cells] as const),
       ),
     ),
     (cells) => rowsOfCells(cells),
@@ -558,15 +559,6 @@ export interface ValueRows {
 }
 
 /**
- * Whether a declared base type is one a cell holds: every one but file, whose variable is always
- * NULL here.
- *
- * @param base - The declared base type.
- * @returns Whether a cell holds it.
- */
-export const isCellBase = (base: BaseType): base is CellBase => base !== "file";
-
-/**
  * How a variable's cells of each cardinality but a record's are read from its rows.
  */
 type CellsByCardinality = {
@@ -589,8 +581,7 @@ const cellsOf: CellsByCardinality = {
  *
  * @param type - The variable's declared type.
  * @param rows - Its rows, every one of its variable.
- * @returns The value; a cell of another base type than its declaration's, or a cell of a file-typed
- *   variable, dies.
+ * @returns The value; a cell of another base type than its declaration's dies.
  */
 export const valueOf = (type: ValueType, rows: ValueRows): Effect.Effect<Value> => {
   if (type.cardinality === "record") {
@@ -613,10 +604,6 @@ export const valueOf = (type: ValueType, rows: ValueRows): Effect.Effect<Value> 
 
   if (first === undefined) {
     return Effect.succeed(nullOf(type));
-  }
-
-  if (!isCellBase(base)) {
-    return misdeclared(base, first);
   }
 
   const reader = readers[base];

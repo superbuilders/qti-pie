@@ -258,7 +258,7 @@ export const catSessionsOf = (
    * relations carry it (`#ledger.ts`).
    */
   const tagged = (row: { readonly value: Parameters<typeof QtiValue.tag>[0] }) => ({
-    baseType: g.generated(g.closedId(BaseType, { except: ["file"] }), QtiValue.tag(row.value)),
+    baseType: g.generated(g.closedId(BaseType), QtiValue.tag(row.value)),
   });
 
   const CatSessionRequest = named(

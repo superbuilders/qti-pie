@@ -1,11 +1,11 @@
 /**
- * The codec's round trip: every value the ledger holds (`#ledger/value-cells.ts` `CellValue`), of
- * every base type a cell holds and every cardinality, NULL among them, written as rows by `rowsOf`
- * and read back by `valuesOf` under its own type, is the value it was: a single and an ordered's
- * members each the same scalar in order, a multiple's the same bag, a record's the same fields by
- * name, NULL of the same type, each scalar the same by processing's `sameScalar` and a double by
- * its IEEE 754 bits (`-0` apart from `0`, NaN as NaN). The universal oracle is the round trip
- * itself: nothing is computed twice.
+ * The codec's round trip: every value processing holds, of every base type, a file's among them,
+ * and every cardinality, NULL among them, written as rows by `rowsOf` and read back by `valuesOf`
+ * under its own type, is the value it was: a single and an ordered's members each the same scalar
+ * in order, a multiple's the same bag, a record's the same fields by name, NULL of the same type,
+ * each scalar the same by processing's `sameScalar` (a file its digest, content type and name) and
+ * a double by its IEEE 754 bits (`-0` apart from `0`, NaN as NaN). The universal oracle is the
+ * round trip itself: nothing is computed twice.
  *
  * @module
  */
@@ -29,6 +29,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  baseTypes,
   container,
   nullOf,
   sameScalar,
@@ -38,10 +39,14 @@ import {
   valueTypeOf,
 } from "@qti-pie/processing/value.ts";
 import type {
+  BaseType,
+  Container,
   ContainerOf,
   Null,
   Pair,
+  RecordField,
   Scalars,
+  Single,
   SingleOf,
   Text,
   Value,
@@ -49,13 +54,6 @@ import type {
 } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, Formatter, pipe } from "effect";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
-import type {
-  CellBase,
-  CellContainer,
-  CellField,
-  CellSingle,
-  CellValue,
-} from "#ledger/value-cells.ts";
 
 /**
  * How long one case may run before its search reports it hung: a case is one value of a few
@@ -70,22 +68,6 @@ const caseHang = Duration.seconds(30);
 const FLOOR = 100;
 
 /**
- * Every base type a cell holds.
- */
-const cellBases = [
-  "boolean",
-  "directedPair",
-  "duration",
-  "float",
-  "identifier",
-  "integer",
-  "pair",
-  "point",
-  "string",
-  "uri",
-] as const satisfies readonly CellBase[];
-
-/**
  * What a case reached: a record, NULL, a multiple holding one value twice, `-0`, NaN, a pair
  * written greatest first, and each cardinality of each base type.
  */
@@ -96,7 +78,7 @@ const situations = [
   "negative zero",
   "NaN",
   "a pair greatest first",
-  ...cellBases.flatMap(
+  ...baseTypes.flatMap(
     (base) => [`single ${base}`, `multiple ${base}`, `ordered ${base}`] as const,
   ),
 ] as const;
@@ -139,17 +121,37 @@ const double: Gen<number> = element([
 ]);
 
 /**
- * A generator of each base type's scalars.
+ * A content type, a text.
+ *
+ * @param written - The type.
+ * @returns It, as a Text.
  */
-type ScalarGens = { readonly [B in CellBase]: Gen<Scalars[B]> };
+const contentType = (written: string): Text =>
+  textOf(written) ?? assert.fail("a content type is empty");
 
 /**
- * A scalar of each base type a cell holds.
+ * A file: one of two digests, one of two content types and a name, so a multiple holds one file
+ * twice and two files that differ by one part alone.
+ */
+const file: Gen<Scalars["file"]> = (source) => ({
+  contentType: element([contentType("text/plain"), contentType("image/png")])(source),
+  digest: { sha256: element(["0".repeat(64), "ab".repeat(32)])(source) },
+  name: text(source),
+});
+
+/**
+ * A generator of each base type's scalars.
+ */
+type ScalarGens = { readonly [B in BaseType]: Gen<Scalars[B]> };
+
+/**
+ * A scalar of each base type.
  */
 const scalars: ScalarGens = {
   boolean,
   directedPair: (source) => ({ source: text(source), target: text(source) }),
   duration: double,
+  file,
   float: double,
   identifier: text,
   integer,
@@ -166,7 +168,7 @@ const scalars: ScalarGens = {
  * @returns Its generator.
  */
 const singleGenOf =
-  <B extends CellBase>(base: B): Gen<SingleOf<B>> =>
+  <B extends BaseType>(base: B): Gen<SingleOf<B>> =>
   (source) => {
     const scalar: (typeof scalars)[B] = scalars[base];
 
@@ -176,7 +178,7 @@ const singleGenOf =
 /**
  * The containers of a base type, a multiple or an ordered of one to four members.
  */
-interface Containers<B extends CellBase> {
+interface Containers<B extends BaseType> {
   readonly multiple: Gen<ContainerOf<B, "multiple"> | Null>;
   readonly ordered: Gen<ContainerOf<B, "ordered"> | Null>;
 }
@@ -187,7 +189,7 @@ interface Containers<B extends CellBase> {
  * @param base - The base type.
  * @returns Its generator of each cardinality.
  */
-const containerGenOf = <B extends CellBase>(base: B): Containers<B> => {
+const containerGenOf = <B extends BaseType>(base: B): Containers<B> => {
   const scalar: (typeof scalars)[B] = scalars[base];
   const members = array(scalar, { max: 4, min: 1 });
 
@@ -200,7 +202,7 @@ const containerGenOf = <B extends CellBase>(base: B): Containers<B> => {
 /**
  * A base type's generators: its single and its containers.
  */
-interface Generators<B extends CellBase> {
+interface Generators<B extends BaseType> {
   readonly containers: Containers<B>;
   readonly single: Gen<SingleOf<B>>;
 }
@@ -211,7 +213,7 @@ interface Generators<B extends CellBase> {
  * @param base - The base type.
  * @returns Its generators.
  */
-const generatorsOf = <B extends CellBase>(base: B): Generators<B> => ({
+const generatorsOf = <B extends BaseType>(base: B): Generators<B> => ({
   containers: containerGenOf(base),
   single: singleGenOf(base),
 });
@@ -219,7 +221,7 @@ const generatorsOf = <B extends CellBase>(base: B): Generators<B> => ({
 /**
  * Generators of each base type.
  */
-type GeneratorsByBase = { readonly [B in CellBase]: Generators<B> };
+type GeneratorsByBase = { readonly [B in BaseType]: Generators<B> };
 
 /**
  * Each base type's generators.
@@ -228,6 +230,7 @@ const generators: GeneratorsByBase = {
   boolean: generatorsOf("boolean"),
   directedPair: generatorsOf("directedPair"),
   duration: generatorsOf("duration"),
+  file: generatorsOf("file"),
   float: generatorsOf("float"),
   identifier: generatorsOf("identifier"),
   integer: generatorsOf("integer"),
@@ -238,23 +241,23 @@ const generators: GeneratorsByBase = {
 };
 
 /**
- * A single of any base type a cell holds.
+ * A single of any base type.
  */
-const anySingle: Gen<CellSingle> = oneOf(
+const anySingle: Gen<Single> = oneOf(
   pipe(
-    cellBases,
-    Arr.map((base): Gen<CellSingle> => generators[base].single),
+    baseTypes,
+    Arr.map((base): Gen<Single> => generators[base].single),
   ),
 );
 
 /**
  * A record of one to three fields, each a single of any base type, by distinct names.
  */
-const record: Gen<CellValue> = (source) => {
-  const fields = new Map<string, CellField>();
+const record: Gen<Value> = (source) => {
+  const fields = new Map<string, RecordField>();
 
   for (const field of array(
-    (inner): CellField => ({ name: text(inner), value: anySingle(inner) }),
+    (inner): RecordField => ({ name: text(inner), value: anySingle(inner) }),
     { max: 3, min: 1 },
   )(source)) {
     fields.set(field.name, field);
@@ -268,11 +271,11 @@ const record: Gen<CellValue> = (source) => {
 };
 
 /**
- * Every type a cell's variable may be declared with.
+ * Every type a variable may be declared with.
  */
 const valueTypes: readonly [ValueType, ...ValueType[]] = [
   { cardinality: "record" },
-  ...cellBases.flatMap((base) =>
+  ...baseTypes.flatMap((base) =>
     (["single", "multiple", "ordered"] as const).map((cardinality): ValueType => ({
       base,
       cardinality,
@@ -281,17 +284,17 @@ const valueTypes: readonly [ValueType, ...ValueType[]] = [
 ];
 
 /**
- * NULL of a type a cell's variable may be declared with.
+ * NULL of a type a variable may be declared with.
  */
-const nulls: Gen<CellValue> = map(element(valueTypes), nullOf);
+const nulls: Gen<Value> = map(element(valueTypes), nullOf);
 
 /**
- * A value the ledger holds.
+ * A value.
  */
-const values: Gen<CellValue> = oneOf([
+const values: Gen<Value> = oneOf([
   record,
   nulls,
-  ...cellBases.flatMap((base): Gen<CellValue>[] => [
+  ...baseTypes.flatMap((base): Gen<Value>[] => [
     generators[base].single,
     generators[base].containers.multiple,
     generators[base].containers.ordered,
@@ -307,7 +310,7 @@ const values: Gen<CellValue> = oneOf([
  * @param right - The other.
  * @returns Whether they are the same.
  */
-const sameMember = <B extends CellBase>(base: B, left: Scalars[B], right: Scalars[B]): boolean =>
+const sameMember = <B extends BaseType>(base: B, left: Scalars[B], right: Scalars[B]): boolean =>
   base === "float" || base === "duration" ? Object.is(left, right) : sameScalar(base, left, right);
 
 /**
@@ -318,7 +321,7 @@ const sameMember = <B extends CellBase>(base: B, left: Scalars[B], right: Scalar
  * @param right - The other.
  * @returns Whether they are the same bag.
  */
-const sameBag = <B extends CellBase>(
+const sameBag = <B extends BaseType>(
   base: B,
   left: readonly Scalars[B][],
   right: readonly Scalars[B][],
@@ -341,7 +344,7 @@ const sameBag = <B extends CellBase>(
  * @param value - A single or a container.
  * @returns Its members, in its order.
  */
-const membersOf = (value: CellContainer | CellSingle): readonly Scalars[CellBase][] =>
+const membersOf = (value: Container | Single): readonly Scalars[BaseType][] =>
   value.kind === "single" ? [value.value] : value.values;
 
 /**
@@ -351,7 +354,7 @@ const membersOf = (value: CellContainer | CellSingle): readonly Scalars[CellBase
  * @param read - The value read back.
  * @returns Whether they are the same.
  */
-const sameValue = (written: CellValue, read: Value): boolean => {
+const sameValue = (written: Value, read: Value): boolean => {
   if (written.kind === "null" || read.kind === "null") {
     return (
       written.kind === "null" && read.kind === "null" && sameValueType(written.type, read.type)
@@ -363,22 +366,20 @@ const sameValue = (written: CellValue, read: Value): boolean => {
       written.kind === "record" &&
       read.kind === "record" &&
       written.fields.length === read.fields.length &&
-      written.fields
-        .toSorted((a, b) => compareCodePoints(a.name, b.name))
-        .every((field, k) => {
-          const other = read.fields[k];
+      written.fields.every((field) => {
+        const other = read.fields.find(({ name }) => name === field.name);
 
-          return (
-            other !== undefined &&
-            other.name === field.name &&
-            other.value.base === field.value.base &&
-            sameValue(field.value, other.value)
-          );
-        })
+        return (
+          other !== undefined &&
+          other.name === field.name &&
+          other.value.base === field.value.base &&
+          sameValue(field.value, other.value)
+        );
+      })
     );
   }
 
-  if (read.base === "file" || written.base !== read.base || written.kind !== read.kind) {
+  if (written.base !== read.base || written.kind !== read.kind) {
     return false;
   }
 
@@ -397,7 +398,7 @@ const sameValue = (written: CellValue, read: Value): boolean => {
  * @param value - The value.
  * @returns Its pairs, or none.
  */
-const pairsOf = (value: CellContainer | CellSingle): readonly Pair[] => {
+const pairsOf = (value: Container | Single): readonly Pair[] => {
   if (value.base !== "pair") {
     return [];
   }
@@ -411,7 +412,7 @@ const pairsOf = (value: CellContainer | CellSingle): readonly Pair[] => {
  * @param value - The value.
  * @returns Its doubles, or none.
  */
-const doublesOf = (value: CellContainer | CellSingle): readonly number[] => {
+const doublesOf = (value: Container | Single): readonly number[] => {
   if (value.base !== "float" && value.base !== "duration") {
     return [];
   }
@@ -425,7 +426,7 @@ const doublesOf = (value: CellContainer | CellSingle): readonly number[] => {
  * @param value - The value.
  * @returns Its situations.
  */
-const situationsOf = (value: CellValue): readonly Situation[] => {
+const situationsOf = (value: Value): readonly Situation[] => {
   if (value.kind === "null") {
     return ["null"];
   }
@@ -453,7 +454,7 @@ const situationsOf = (value: CellValue): readonly Situation[] => {
 
 describe("the codec between processing's values and the ledger's cells", () => {
   it.effect(
-    `round-trips every value the ledger holds through its rows: a rotating stream to its bound a run`,
+    `round-trips every value through its rows: a rotating stream to its bound a run`,
     (ctx) =>
       searched(
         ctx,

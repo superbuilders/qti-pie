@@ -209,10 +209,6 @@ export const ledgerLaws = {
   "Feeds its scope": {
     source: `${catIg} §4.3.2 (the platform 'must process the result reported by the CAT engine by merging' it with the declared and built-in variables and other engines'): each kept outcome feeds the variables of its scope the merge gives it, each once, or is ignored for one cause, never both, its answer's write storing the merge's answer beside it (spec reading cat-outcome-merge; src/cat-merge.ts mergedOf; src/cat-sessions.ts CatOutcomeFeeds, CatOutcomeIgnored; src/cat-session-laws.ts FedAndIgnored, UnmergedOutcome)`,
   },
-  "File value bound": {
-    source:
-      "src/scalars.ts FileName, FileType: a file value's name at most NAME_MAX bytes, as a file system bounds one (pantry's src/qti/limits.ts nameMaxBytes), and its MIME type at most RFC 6838's type and subtype of 127 characters each about a slash (pantry's src/qti/media.ts mediaTypeBytes)",
-  },
   "Final after the end": {
     source:
       "src/sittings.ts SittingFinal: 'A sitting whose outcomes are final', stored once its sitting has ended (src/part-ends.ts SittingEnd, its last part's PartEnd)",

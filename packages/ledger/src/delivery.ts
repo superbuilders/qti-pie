@@ -30,16 +30,14 @@
  *   to no adaptive item and no item with template processing (whose template values the take would
  *   draw: §2.7.3, "Template processing consists of one or more TemplateRules that are followed by
  *   the cloning engine or delivery system in order to assign values to the template variables"),
- *   and no item that holds a `qti-upload-interaction` or declares a variable of base-type `file`:
- *   this runtime's page posts no file and AlphaTest's served tests hold none, so no file value
- *   reaches a delivered session (authoring still admits them), and no pool item of an adaptive
- *   section whose response processing can await an evaluation (reading
- *   `cat-processed-before-submit`). Every other valid test is content pantry admits and this
- *   runtime does not open: "Delivered shape" holds every sitting's test to a key of DeliveredTest,
- *   which the sealed Package stores at publication, so no test is ever delivered half to its rules
- *   and no write of a sitting re-derives its test's clauses. Each construct it leaves out has no
- *   form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0
- *   of 2,825 refused, QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
+ *   and no pool item of an adaptive section whose response processing can await an evaluation
+ *   (reading `cat-processed-before-submit`). Every other valid test is content pantry admits and
+ *   this runtime does not open: "Delivered shape" holds every sitting's test to a key of
+ *   DeliveredTest, which the sealed Package stores at publication, so no test is ever delivered
+ *   half to its rules and no write of a sitting re-derives its test's clauses. Each construct it
+ *   leaves out has no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`,
+ *   T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the
+ *   runtime that delivers it.
  * - The laws of a sitting's candidate sessions and parts: nothing of the sitting follows its end (its
  *   last part's, `SittingEnd`), its end falls in an open candidate session, every presentation
  *   falls in its candidate session, and a linear part's presentations never go back (Table
@@ -300,9 +298,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    *
    * - An item ref to an adaptive item, or to one with template processing, whose template values the
    *   take would draw;
-   * - An item ref to one that holds a `qti-upload-interaction` or declares a variable of base-type
-   *   `file`: this runtime's page posts no file, and AlphaTest's served tests hold none, so no file
-   *   value ever reaches a delivered item's session (authoring still admits them);
    * - A pool item of an adaptive section (`AdaptivePoolItem`) whose response processing can await an
    *   evaluation: one holding an application of a recorded class (`RecordedApplication`, every
    *   `ApplicationDemand`'s, a handoff's among them), read as its pool ref's `RecordedItemRef` at
@@ -332,20 +327,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
       return r
         .match(ItemRefTrait, { package: pkg, path, trait: "templateProcessing" })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(ItemRefTrait, "uploadRef");
-
-      return r
-        .match(ItemRefTrait, { package: pkg, path, trait: "upload" })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(ItemRefTrait, "fileRef");
-
-      return r
-        .match(ItemRefTrait, { package: pkg, path, trait: "fileDeclaration" })
         .find({ package: pkg, path });
     })
     .rule((r) => {

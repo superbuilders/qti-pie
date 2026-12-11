@@ -11,9 +11,10 @@
  *   datestamps are in their instants' order both as text and as `DateTime`s (`compareInstants`).
  * - A value's texts are its members in order, none for NULL, one for a single and one each for a
  *   container's members, and for a record one each of its fields, with the field's identifier and
- *   base type; a file's member has none. Each text reads back (`@qti-pie/processing/lexical.ts`
- *   readValue) as its member, over drawn values: NULL of every type, singles and containers of one
- *   to four members of every base type, a file's among them, and records of one to three fields.
+ *   base type. Each text reads back (`@qti-pie/processing/lexical.ts` readValue) as its member, a
+ *   file's, which has no lexical form, being its name (reading `results-file-value`), over drawn
+ *   values: NULL of every type, singles and containers of one to four members of every base type, a
+ *   file's among them, and records of one to three fields.
  *
  * @module
  */
@@ -24,7 +25,6 @@ import {
   array,
   boolean,
   characterOf,
-  constant,
   element,
   finite,
   int,
@@ -46,6 +46,7 @@ import {
   nullOf,
   recordOf,
   single,
+  singlesOf,
 } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
@@ -178,15 +179,6 @@ const textOf = (written: string): Text =>
   isText(written) ? written : assert.fail("an empty text");
 
 /**
- * A file: a file has no text, so what it holds is never read.
- */
-const fileScalar: Scalars["file"] = {
-  contentType: textOf("text/plain"),
-  digest: { sha256: "0".repeat(64) },
-  name: textOf("a.txt"),
-};
-
-/**
  * The values' situations: NULL, a record and a record holding a file's field, and each cardinality
  * of each base type.
  */
@@ -209,6 +201,19 @@ const text: Gen<Text> = map(
   string(characterOf(["a", "B", "é", "\u{1F600}", "_"]), { max: 3, min: 1 }),
   textOf,
 );
+
+/**
+ * A file of one content type and digest under a drawn name, whose text in a report is its name, so
+ * two file members are told apart by their names alone.
+ *
+ * @param source - The draw.
+ * @returns The file.
+ */
+const fileScalar: Gen<Scalars["file"]> = (source) => ({
+  contentType: textOf("text/plain"),
+  digest: { sha256: "0".repeat(64) },
+  name: text(source),
+});
 
 /**
  * An exact integer, small or past 2^64.
@@ -247,7 +252,7 @@ const scalars: ScalarGens = {
   boolean,
   directedPair: (source) => ({ source: text(source), target: text(source) }),
   duration: double,
-  file: constant(fileScalar),
+  file: fileScalar,
   float: double,
   identifier: text,
   integer,
@@ -398,19 +403,17 @@ const situationsOf = (value: Value): readonly Situation[] => {
 };
 
 /**
- * A member a submission reports of a value: its base type, its field's name where it is a record's
- * field, and its scalar.
+ * A member a submission reports of a value: its field's name where it is a record's field, and its
+ * single.
  */
 interface Member {
-  readonly base: BaseType;
   readonly field: string | undefined;
-  readonly scalar: unknown;
+  readonly single: Single;
 }
 
 /**
  * A value's members as a submission reports them, by reading `cat-value-forms`: none for NULL, the
- * single, a container's members in order, a record's fields in order each with its name, and none
- * of a file.
+ * single, a container's members in order, and a record's fields in order each with its name.
  *
  * @param value - The value.
  * @returns The members.
@@ -420,23 +423,13 @@ const membersOf = (value: Value): readonly Member[] => {
     case "null": {
       return [];
     }
-    case "single": {
-      return value.base === "file"
-        ? []
-        : [{ base: value.base, field: undefined, scalar: value.value }];
-    }
+    case "single":
     case "multiple":
     case "ordered": {
-      const held: readonly unknown[] = value.values;
-
-      return value.base === "file"
-        ? []
-        : held.map((scalar) => ({ base: value.base, field: undefined, scalar }));
+      return singlesOf(value).map((member) => ({ field: undefined, single: member }));
     }
     case "record": {
-      return value.fields
-        .filter((field) => field.value.base !== "file")
-        .map((field) => ({ base: field.value.base, field: field.name, scalar: field.value.value }));
+      return value.fields.map((field) => ({ field: field.name, single: field.value }));
     }
   }
 };
@@ -492,7 +485,7 @@ describe("a submission's report", () => {
   );
 
   it.effect(
-    "reports a value's members in order, a record's fields with their identifiers and base types, none for NULL or a file, each text reading back as its member: a rotating stream to its bound a run",
+    "reports a value's members in order, a record's fields with their identifiers and base types, none for NULL, each text reading back as its member and a file's its name: a rotating stream to its bound a run",
     (ctx) =>
       searched(
         ctx,
@@ -537,16 +530,25 @@ describe("a submission's report", () => {
                       value: each.value,
                     }));
               assert.strictEqual(texts.length, members.length, "a text for each member");
-              for (const [at, { base, field, scalar }] of members.entries()) {
+              for (const [at, { field, single: member }] of members.entries()) {
+                const { base } = member;
                 const written = texts[at];
-                const read = written === undefined ? undefined : readValue(base, written.value);
-                const actual: unknown = read?.kind === "read" ? read.value : read;
-                const expected: unknown = { base, kind: "single", value: scalar };
-                assert.deepStrictEqual(
-                  actual,
-                  expected,
-                  `text ${String(at)}, ${Formatter.format(written)}, reads back as its member`,
-                );
+                if (member.base === "file") {
+                  assert.strictEqual(
+                    written?.value,
+                    member.value.name,
+                    `text ${String(at)}, a file's, is its name`,
+                  );
+                } else {
+                  const read = written === undefined ? undefined : readValue(base, written.value);
+                  const actual: unknown = read?.kind === "read" ? read.value : read;
+                  const expected: unknown = member;
+                  assert.deepStrictEqual(
+                    actual,
+                    expected,
+                    `text ${String(at)}, ${Formatter.format(written)}, reads back as its member`,
+                  );
+                }
                 assert.strictEqual(written?.fieldIdentifier, field, `text ${String(at)}'s field`);
                 assert.strictEqual(
                   written?.baseType,

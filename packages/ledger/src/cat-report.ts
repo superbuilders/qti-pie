@@ -26,8 +26,8 @@
  * A delivered test holds no templated item (`#ledger/delivery.ts` "Delivered shape"), so no item
  * reports a template variable; a response its shuffled interaction binds carries its
  * `choiceSequence`, the order plate presented its choices in under the item session's shuffle seed
- * (`#ledger/cat-step.ts`); and a value of base type `file` has no lexical form here, so a file
- * variable reports its declaration and no value.
+ * (`#ledger/cat-step.ts`); and a value of base type `file`, which has no lexical form, reports its
+ * name (reading `results-file-value`).
  *
  * An item is reported answered or skipped (`ReportedItem`, reading `cat-skipped-item`): a skip, an
  * item whose closing attempt submitted its defaults (`DefaultSubmission`), is `final` with its
@@ -135,7 +135,7 @@ export const datestampOf = (micros: bigint): string => {
  * variable whose cardinality is not `record` with its base type and its values' texts, one each in
  * order for a container, none for NULL; a `record` with no base type of its own and its fields'
  * values, each with its field's identifier and base type. A value of base type `file` has no
- * lexical form here, so a file member reports no text.
+ * lexical form, so a file member reports its name (reading `results-file-value`).
  */
 export type TypedValues =
   | {
@@ -146,13 +146,23 @@ export type TypedValues =
   | { readonly cardinality: "record"; readonly value: readonly FieldValue[] };
 
 /**
- * Single values' texts, none for a file's.
+ * A single value's text in a report: its lexical form, a file's name (reading
+ * `results-file-value`).
+ *
+ * @param value - The value.
+ * @returns Its text.
+ */
+const reportedTextOf = (value: Single): string =>
+  value.base === "file" ? value.value.name : writeValue(value);
+
+/**
+ * Single values' texts.
  *
  * @param values - The values.
- * @returns Their lexical forms, in order.
+ * @returns Their texts, in order.
  */
 const textsOf = (values: readonly Single[]): readonly ScalarValue[] =>
-  values.flatMap((each) => (each.base === "file" ? [] : [{ value: writeValue(each) }]));
+  values.map((each) => ({ value: reportedTextOf(each) }));
 
 /**
  * A value's texts of a type, as a CAT variable of that type holds them ({@link TypedValues}).
@@ -167,17 +177,11 @@ const typedValuesOf = (type: ValueType, value: Value): TypedValues => {
       cardinality: "record",
       value:
         value.kind === "record"
-          ? value.fields.flatMap((field) =>
-              field.value.base === "file"
-                ? []
-                : [
-                    {
-                      baseType: field.value.base,
-                      fieldIdentifier: field.name,
-                      value: writeValue(field.value),
-                    },
-                  ],
-            )
+          ? value.fields.map((field) => ({
+              baseType: field.value.base,
+              fieldIdentifier: field.name,
+              value: reportedTextOf(field.value),
+            }))
           : [],
     };
   }

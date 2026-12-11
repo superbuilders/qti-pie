@@ -694,7 +694,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * foreign key carrying the tag.
    */
   const tagged = (row: { readonly value: Parameters<typeof QtiValue.tag>[0] }) => ({
-    baseType: g.generated(g.closedId(BaseType, { except: ["file"] }), QtiValue.tag(row.value)),
+    baseType: g.generated(g.closedId(BaseType), QtiValue.tag(row.value)),
   });
 
   /**

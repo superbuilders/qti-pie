@@ -80,15 +80,15 @@ import {
 } from "@qti-pie/processing";
 import type { CompiledItem, Take } from "@qti-pie/processing";
 import { nullOf, textValue } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
+import type { BaseType, Value } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { storedInputOf } from "#ledger/grading/programs.ts";
 import type { RubricRows } from "#ledger/rubrics.ts";
 import type { DocumentText } from "#ledger/grading/programs.ts";
 import { declaredOf } from "#ledger/grading/sitting-input.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
-import { declaredSingleOf, isCellBase, valuesOf } from "#ledger/value-cells.ts";
-import type { CellBase, ValueRows } from "#ledger/value-cells.ts";
+import { declaredSingleOf, valuesOf } from "#ledger/value-cells.ts";
+import type { ValueRows } from "#ledger/value-cells.ts";
 
 /**
  * What an application serves differently, which every opening of an item names: the address a page
@@ -1115,8 +1115,8 @@ export type JudgedCredit =
   | { readonly kind: "uncredited" };
 
 /**
- * A mark of a value of no response the item declares of a base type a cell holds: the grade marks
- * a declared response's values alone, so this is a broken contract.
+ * A mark of a value of no response the item declares, or of a record response: the grade marks a
+ * declared response's members alone, so this is a broken contract.
  */
 class UndeclaredMark extends Schema.TaggedError<UndeclaredMark>()("UndeclaredMark", {
   variable: Schema.String,
@@ -1127,12 +1127,12 @@ class UndeclaredMark extends Schema.TaggedError<UndeclaredMark>()("UndeclaredMar
  *
  * @param item The item's program.
  * @param variable The response.
- * @returns Its base type, where it declares one a cell holds.
+ * @returns Its base type, where it declares one.
  */
-const markedBaseOf = (item: CompiledItem, variable: string): Option.Option<CellBase> => {
+const markedBaseOf = (item: CompiledItem, variable: string): Option.Option<BaseType> => {
   const type = item.declarations.get(variable)?.type;
 
-  return type === undefined || type.cardinality === "record" || !isCellBase(type.base)
+  return type === undefined || type.cardinality === "record"
     ? Option.none()
     : Option.some(type.base);
 };
