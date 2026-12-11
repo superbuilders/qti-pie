@@ -31,6 +31,7 @@ import { writeXmlText } from "@qti-pie/crust/write.ts";
 import {
   choiceIdentity,
   codemodTimeBack,
+  enterableKeys,
   gapBins,
   repairedTree,
   repeatedGaps,
@@ -40,6 +41,7 @@ import type {
   BinRewrite,
   DrawnImage,
   GapRenames,
+  KeyFate,
   ListedBins,
   RepeatedGaps,
   ResponseRenames,
@@ -79,6 +81,11 @@ export interface ConvertedItem {
    * The images `gapBins` drew, each at its `media/<sha256>.svg` path, for the converter to store.
    */
   readonly images: readonly DrawnImage[];
+  /**
+   * The keys `enterableKeys` repaired, each with its fate: a repeated value dropped, or a key no
+   * child can enter dropped.
+   */
+  readonly keyFates: readonly KeyFate[];
   /**
    * The item's text: the text the text rules left where no step of the tree changed the item;
    * else the converted tree as crust writes it.
@@ -475,13 +482,13 @@ const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ 
 /**
  * An item converted from TimeBack's store as the converter writes it, with every TimeBack repair:
  * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree every fallback
- * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins` and `choiceIdentity`, in
- * that order, each written against the output of those before it; then written by crust. The text
- * comes back as the text rules left it where no step of the tree changes the item, so a converter
- * writes, and records, exactly the repairs made. The document's prolog, comments, processing
- * instructions, CDATA sections, prefixes and entity references stand as read where the repairs kept
- * them; in an attribute value a repair rewrote, a reference is written as its text, `&amp;name;`,
- * which processing reads alike.
+ * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins`, `choiceIdentity` and
+ * `enterableKeys`, in that order, each written against the output of those before it; then written
+ * by crust. The text comes back as the text rules left it where no step of the tree changes the
+ * item, so a converter writes, and records, exactly the repairs made. The document's prolog,
+ * comments, processing instructions, CDATA sections, prefixes and entity references stand as read
+ * where the repairs kept them; in an attribute value a repair rewrote, a reference is written as
+ * its text, `&amp;name;`, which processing reads alike.
  *
  * @param xml - The item's text as TimeBack's store holds it.
  * @returns The converted item and its record; {@link TextRulesRefused} for a text no rule can read;
@@ -523,6 +530,8 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
     return yield* new ChoiceIdentityRefused({ detail: choices.detail, place: choices.place });
   }
 
+  const keys = enterableKeys(choices.root);
+
   const record: Omit<ConvertedItem, "text"> = {
     binRewrites: bins.rewrites,
     binsListed: bins.listed,
@@ -530,14 +539,15 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
     gapRenames: gaps.renames,
     gapsListed: gaps.listed,
     images: bins.images,
+    keyFates: keys.fates,
     textRules: ruled?.fired ?? [],
     treeFallbacks: repaired.fired,
   };
-  if (choices.root === root) {
+  if (keys.root === root) {
     return { ...record, text };
   }
 
-  const written = crustOf(kept)(choices.root);
+  const written = crustOf(kept)(keys.root);
   if (Result.isFailure(written)) {
     return yield* new UnwritableRepair({ detail: written.failure });
   }

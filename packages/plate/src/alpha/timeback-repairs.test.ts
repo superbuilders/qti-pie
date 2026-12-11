@@ -12,6 +12,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import {
   choiceIdentity,
   codemodTimeBack,
+  enterableKeys,
   gapBins,
   repairedTree,
   repeatedGaps,
@@ -189,9 +190,11 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   assert.deepStrictEqual(written.gapRenames, gaps.renames, "the gap renames recorded");
   assert.deepStrictEqual(written.binRewrites, bins.rewrites, "the bin rewrites recorded");
   assert.deepStrictEqual(written.choiceRenames, choices.renames, "the choice renames recorded");
+  const keys = enterableKeys(choices.root);
+  assert.deepStrictEqual(written.keyFates, keys.fates, "the key fates recorded");
   assert.deepStrictEqual(
     contentOf(yield* processingRead(written.text)),
-    contentOf(choices.root),
+    contentOf(keys.root),
     "the written text, read again, is the tree in memory",
   );
 
@@ -323,6 +326,29 @@ describe("convertTimeBackItem", () => {
         },
       ]);
       assert.isTrue(written.text.includes(`<qti-inline-choice identifier="tb_c_2_option_1">y`));
+    }),
+  );
+
+  it.effect("drops a key's later repeat of a value, and records its fate", () =>
+    Effect.gen(function* () {
+      const key = (values: readonly string[]): string =>
+        `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response>${values.map((value) => `<qti-value>${value}</qti-value>`).join("")}</qti-correct-response></qti-response-declaration>`;
+      const rest = `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`;
+      const matched = scoredIf(
+        `<qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>`,
+      );
+      const before = plainItem(`${key(["A", "B", "A"])}${rest}`, matched).replace(
+        `max-choices="1"`,
+        `max-choices="2"`,
+      );
+      const written = yield* converted(before);
+      assert.deepStrictEqual(written.keyFates, [
+        { kind: "deduplicated", removed: ["A"], response: "RESPONSE" },
+      ]);
+      assert.strictEqual(
+        written.text,
+        ruledText(before).replace(key(["A", "B", "A"]), key(["A", "B"])),
+      );
     }),
   );
 
