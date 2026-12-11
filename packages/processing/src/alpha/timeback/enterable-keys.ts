@@ -9,12 +9,26 @@
  * - A correct response that repeats a value (`A`, `B`, `A` for a choice interaction; a gap match's
  *   `comma P1` twice) loses each later repeat, where that alone makes every key enterable: the key
  *   the author meant, now one a child can enter (a fate: the item credits what it never could).
- * - Otherwise each credited answer the item's interactions cannot take is dropped: a correct response
- *   no child can enter, or a map entry crediting a value no child can post. No child's answer ever
- *   matched it, so every answer grades as before, and the item is listed for its authors.
+ * - Otherwise, where TimeBack's old service compiled the item, each credited answer no child can
+ *   enter is dropped: a correct response, or a map entry crediting a value no child can post. The
+ *   old service compiled every such item and scored its posted key 0 (QTI-service's compile census:
+ *   stubs with no choices, directed pairs turned around, keys naming nothing, a label or a choice
+ *   in another case), so every answer grades as before, and the item is listed for its authors.
+ * - A mapping whose every entry would be dropped is never left empty (XML Schema requires one): one
+ *   no processing reads (beside a `match_correct` template) credits nothing and is dropped whole;
+ *   one the processing reads keeps its entries, each mapping to the mapping's default value, as a
+ *   posting would map were they absent (`map_response` items whose every key names a gap text by
+ *   another identifier; upstream scored them 0).
+ * - Where the old service refused the item for a repeated choice (two of one kind with one identifier
+ *   in one interaction, or among those outside every interaction: YAE_4's two `choice_1`, incept's
+ *   stray hottexts), an unenterable key is left as written, its choices' repairs notwithstanding:
+ *   the core refuses the item at compile (`unenterable-key`), as the old service refused it, and
+ *   the fate (`left`) names the response and why (QTI-service's ruling of 2026-12-11: admission
+ *   takes every TimeBack item, and a key that cannot be graded refuses at compile; no converter
+ *   makes such a key gradable).
  *
  * The judge is the core's own compile, so a repaired item is one the core compiles past its key
- * gate.
+ * gate, or one it refuses there.
  *
  * @module
  */
@@ -53,6 +67,30 @@ export type KeyFate =
        * The values dropped: the correct response's, or each entry's key.
        */
       readonly values: readonly string[];
+    }
+  | {
+      readonly kind: "defaulted";
+      /**
+       * The core's words for why no child could post them.
+       */
+      readonly reason: string;
+      readonly response: string;
+      /**
+       * Each entry's key, now mapping to the mapping's default value.
+       */
+      readonly values: readonly string[];
+    }
+  | {
+      readonly kind: "left";
+      /**
+       * What was left as written: the correct response, or the mapping.
+       */
+      readonly part: "correct-response" | "map-entry";
+      /**
+       * The core's words for why no child could enter it, which it refuses the item with.
+       */
+      readonly reason: string;
+      readonly response: string;
     };
 
 /**
@@ -235,16 +273,24 @@ const withoutCorrect = (
  * @returns The entries.
  */
 const creditingEntries = (root: XmlElement, response: string): readonly XmlElement[] =>
+  entriesOf(root, response).filter(
+    (entry) => Number(collapsed(attributeOf(entry, "mapped-value") ?? "0")) > 0,
+  );
+
+/**
+ * Every map entry of a response's mapping.
+ *
+ * @param root - The item.
+ * @param response - The response.
+ * @returns The entries.
+ */
+const entriesOf = (root: XmlElement, response: string): readonly XmlElement[] =>
   declarationsOf(root)
     .filter((declaration) => collapsed(attributeOf(declaration, "identifier") ?? "") === response)
     .flatMap((declaration) => qtiChildren(declaration))
     .filter((part) => part.local === "qti-mapping")
     .flatMap((mapping) => qtiChildren(mapping))
-    .filter(
-      (entry) =>
-        entry.local === "qti-map-entry" &&
-        Number(collapsed(attributeOf(entry, "mapped-value") ?? "0")) > 0,
-    );
+    .filter((entry) => entry.local === "qti-map-entry");
 
 /**
  * An item with some map entries dropped.
@@ -273,34 +319,144 @@ const withoutEntries = (
   );
 
 /**
- * Make an item's keys enterable, by the rules this module's comment gives.
+ * Whether an item's processing reads a response's mapping: a `qti-map-response` or
+ * `qti-map-response-point` of it, or a template that maps (`map_response`, `map_response_point`).
  *
- * @param root - The item's `qti-assessment-item`, after every other TimeBack repair.
- * @returns The item and what became of each key it changed.
+ * @param root - The item.
+ * @param response - The response.
+ * @returns Whether it does.
  */
-export const enterableKeys = (root: XmlElement): EnterableKeys => {
-  const first = unenterable(judge(root));
-  if (first === undefined) {
-    return { fates: [], root };
-  }
+const mappingRead = (root: XmlElement, response: string): boolean => {
+  const reads = (element: XmlElement): boolean =>
+    ((element.local === "qti-map-response" || element.local === "qti-map-response-point") &&
+      collapsed(attributeOf(element, "identifier") ?? "") === response) ||
+    (element.local === "qti-response-processing" &&
+      (attributeOf(element, "template") ?? "").includes("map_response")) ||
+    qtiChildren(element).some(reads);
 
-  const repeats = withoutRepeats(root);
-  if (repeats.root !== root && unenterable(judge(repeats.root)) === undefined) {
-    return repeats;
-  }
+  return qtiChildren(root).some(
+    (child) =>
+      child.local !== "qti-item-body" && child.local !== "qti-response-declaration" && reads(child),
+  );
+};
 
+/**
+ * An item with some map entries mapping to their mapping's default value, which a posting they
+ * match then maps to as it would were they absent: where dropping them would leave a mapping the
+ * processing reads with no entry, which XML Schema refuses.
+ *
+ * @param root - The item.
+ * @param response - The response.
+ * @param defaulting - The entries.
+ * @returns The item.
+ */
+const defaulted = (
+  root: XmlElement,
+  response: string,
+  defaulting: ReadonlySet<XmlElement>,
+): XmlElement =>
+  withDeclaration(root, response, (children) =>
+    children.map((part) => {
+      if (part.kind !== "element" || part.local !== "qti-mapping") {
+        return part;
+      }
+
+      const value = attributeOf(part, "default-value") ?? "0";
+
+      return {
+        ...part,
+        children: part.children.map((entry) =>
+          entry.kind === "element" && defaulting.has(entry)
+            ? {
+                ...entry,
+                attributes: entry.attributes.map((attribute) =>
+                  attribute.local === "mapped-value" ? { ...attribute, value } : attribute,
+                ),
+              }
+            : entry,
+        ),
+      };
+    }),
+  );
+
+/**
+ * The choice classes TimeBack's old service held to an identifier of their own, each with the kinds
+ * it shares identifiers with (beyond-qti-2 9d08345, `src/qti/rules/interactions.ts`'s `CHOICES`).
+ */
+const choiceKinds: ReadonlyMap<string, readonly string[]> = new Map([
+  ["qti-simple-choice", ["choice"]],
+  ["qti-simple-associable-choice", ["choice"]],
+  ["qti-inline-choice", ["choice"]],
+  ["qti-hotspot-choice", ["choice", "hotspot"]],
+  ["qti-associable-hotspot", ["hotspot"]],
+  ["qti-gap", ["gap"]],
+  ["qti-gap-img", ["image"]],
+  ["qti-gap-text", ["text"]],
+  ["qti-hottext", ["hottext"]],
+]);
+
+/**
+ * Whether an item gives two choices of one kind one identifier where TimeBack's old service refused
+ * it (`duplicate-identifier`, qti-pie 9b4f7067's dated fallback `choice-identity-per-interaction`
+ * under beyond-qti-2 9d08345, as `checkChoiceIdentifier` scopes it): within one interaction, or
+ * among the choices outside every interaction, a choice writing no identifier counting as the
+ * empty one. A choice inside an interaction and one outside it, or two in different interactions,
+ * may share one, as the old service read it.
+ *
+ * @param root - The item as written.
+ * @returns Whether the old service refused it for a repeated choice.
+ */
+const repeatsAChoice = (root: XmlElement): boolean => {
+  const scopes = new Map<XmlElement, Set<string>>();
+  const repeats = (element: XmlElement, scope: XmlElement): boolean => {
+    const inner = element.local.endsWith("-interaction") ? element : scope;
+    const kinds = choiceKinds.get(element.local);
+    const identifier = attributeOf(element, "identifier") ?? "";
+    if (kinds !== undefined) {
+      const seen = scopes.get(scope) ?? new Set<string>();
+      scopes.set(scope, seen);
+      const keys = kinds.map((kind) => `${kind} ${collapsed(identifier)}`);
+      if (keys.some((key) => seen.has(key))) {
+        return true;
+      }
+
+      for (const key of keys) {
+        seen.add(key);
+      }
+    }
+
+    return qtiChildren(element).some((child) => repeats(child, inner));
+  };
+
+  return repeats(root, root);
+};
+
+/**
+ * Drop an item's unenterable keys one refusal at a time, each where a test allows it, else leave it
+ * and stop: the core refuses the item at that key.
+ *
+ * @param root - The item.
+ * @param may - Whether an unenterable key may be dropped.
+ * @returns The item and the fates.
+ */
+const dropped = (root: XmlElement, may: () => boolean): EnterableKeys => {
   let item = root;
   const fates: KeyFate[] = [];
   for (
-    let refused: ReturnType<typeof unenterable> = first;
+    let refused = unenterable(judge(item));
     refused !== undefined && fates.length <= declarationsOf(root).length * 2;
     refused = unenterable(judge(item))
   ) {
     const { detail, part, response } = refused;
+    const left: KeyFate = { kind: "left", part, reason: detail, response };
+    if (!may()) {
+      return { fates: [...fates, left], root: item };
+    }
+
     if (part === "correct-response") {
-      const dropped = withoutCorrect(item, response);
-      item = dropped.root;
-      fates.push({ kind: "dropped", part, reason: detail, response, values: dropped.values });
+      const without = withoutCorrect(item, response);
+      item = without.root;
+      fates.push({ kind: "dropped", part, reason: detail, response, values: without.values });
       continue;
     }
 
@@ -314,16 +470,65 @@ export const enterableKeys = (root: XmlElement): EnterableKeys => {
 
       return unenterable(judge(alone))?.response === response;
     });
-    const dropping = bad.length === 0 ? entries : bad;
-    item = withoutEntries(item, response, new Set(dropping));
+    const dropping = new Set(bad.length === 0 ? entries : bad);
+    if (entriesOf(item, response).every((entry) => dropping.has(entry))) {
+      const read = mappingRead(item, response);
+      const unmapped = read
+        ? defaulted(item, response, dropping)
+        : withDeclaration(item, response, (children) =>
+            children.filter(
+              (child) => !(child.kind === "element" && child.local === "qti-mapping"),
+            ),
+          );
+      if (unenterable(judge(unmapped))?.response === response) {
+        return { fates: [...fates, left], root: item };
+      }
+
+      item = unmapped;
+      if (read) {
+        fates.push({
+          kind: "defaulted",
+          reason: detail,
+          response,
+          values: [...dropping].map((entry) => collapsed(attributeOf(entry, "map-key") ?? "")),
+        });
+        continue;
+      }
+    } else {
+      item = withoutEntries(item, response, dropping);
+    }
+
     fates.push({
       kind: "dropped",
       part,
       reason: detail,
       response,
-      values: dropping.map((entry) => collapsed(attributeOf(entry, "map-key") ?? "")),
+      values: [...dropping].map((entry) => collapsed(attributeOf(entry, "map-key") ?? "")),
     });
   }
 
   return { fates, root: item };
+};
+
+/**
+ * Make an item's keys enterable, by the rules this module's comment gives.
+ *
+ * @param written - The item as written, before the converter's gap and choice repairs
+ *   (`repeatedGaps` to `choiceIdentity`): what decides whether the old service compiled it.
+ * @param root - The item's `qti-assessment-item`, after every other TimeBack repair.
+ * @returns The item and what became of each key it changed or left.
+ */
+export const enterableKeys = (written: XmlElement, root: XmlElement): EnterableKeys => {
+  if (unenterable(judge(root)) === undefined) {
+    return { fates: [], root };
+  }
+
+  const repeats = withoutRepeats(root);
+  if (repeats.root !== root && unenterable(judge(repeats.root)) === undefined) {
+    return repeats;
+  }
+
+  const compiledUpstream = !repeatsAChoice(written);
+
+  return dropped(root, () => compiledUpstream);
 };

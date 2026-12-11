@@ -1,8 +1,9 @@
 /**
  * TimeBack's content as the suites grade it: the stored text repaired as a converter writes it
- * (`#processing/alpha/timeback-repairs.ts`: STORE-DECLARE's content rules and shims, every tree
- * repair, gaps that share an identifier written apart, the gap bins, the choices renamed, then
- * the keys made enterable),
+ * (`#processing/alpha/timeback-repairs.ts`, in plate's `convertTimeBackItem`'s order:
+ * STORE-DECLARE's content rules and shims, QTI 2's gaps read, shared responses bound apart, every
+ * tree repair, gaps that share an identifier written apart, the gap bins, stray choices, choices
+ * repeated in one pool, the choices renamed, then the keys made enterable),
  * read by crust, and compiled by the core's own compile, as a grading service compiles it, after
  * its hand-off check. The old in-memory entry applied the same repairs in the same order, so each
  * suite's expectations, written against it and the old service, hold the repaired content to the
@@ -18,7 +19,14 @@ import { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
 import { gapBins } from "#processing/alpha/timeback/gap-bins.ts";
 import { repeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
-import { codemodTimeBack, repairedTree } from "#processing/alpha/timeback-repairs.ts";
+import {
+  codemodTimeBack,
+  repairedTree,
+  repeatedPoolChoices,
+  sharedResponses,
+  strayChoices,
+  unprefixedGaps,
+} from "#processing/alpha/timeback-repairs.ts";
 import { repeatedChoice } from "#processing/compile/body.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { earningKey, enterableKey } from "#processing/compile/key.ts";
@@ -52,7 +60,10 @@ export const repairedText = (stored: string): string => {
  * @returns The tree.
  */
 export const repairedRoot = (stored: string): XmlElement =>
-  repairedTree(rootOf(repairedText(stored)), new Set(treeFallbacks.map(({ id }) => id))).root;
+  repairedTree(
+    sharedResponses(unprefixedGaps(rootOf(repairedText(stored))).root).root,
+    new Set(treeFallbacks.map(({ id }) => id)),
+  ).root;
 
 /**
  * A stored item compiled as a grading service compiles its repaired content: the hand-off checked,
@@ -78,7 +89,9 @@ export const repairedItemOver = (
     return { ok: false, refusal: handoff };
   }
 
-  const renamed = choiceIdentity(gapBins(repeatedGaps(tree).root).root);
+  const renamed = choiceIdentity(
+    repeatedPoolChoices(strayChoices(gapBins(repeatedGaps(tree).root).root).root).root,
+  );
 
   if (renamed.kind === "refused") {
     return {
@@ -87,7 +100,7 @@ export const repairedItemOver = (
     };
   }
 
-  const { root } = enterableKeys(renamed.root);
+  const { root } = enterableKeys(tree, renamed.root);
   const repeated = repeatedChoice(root);
   if (repeated !== undefined) {
     return { ok: false, refusal: repeated };

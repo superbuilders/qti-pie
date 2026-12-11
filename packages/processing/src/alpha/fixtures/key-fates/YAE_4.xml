@@ -1,0 +1,87 @@
+<qti-assessment-item
+  xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd"
+  identifier="YAE_4"
+  title="One more with pictures - up to 5_YAE"
+  adaptive="false"
+  time-dependent="false">
+
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>choice_2</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+
+  <qti-outcome-declaration identifier="FEEDBACK-INLINE" cardinality="single" base-type="identifier"/>
+
+  <qti-item-body>
+    <div>
+      <div style="font-size: 22px">Count the butterflies in the group.<br/><br/><img src="https://i.postimg.cc/mk6jHRtM/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-14.png" alt="Image" style="max-width: 35%; height: auto;" /><br/><br/>Select the group that has one more than the above group.</div>
+    </div>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1" orientation="vertical">
+      <qti-simple-choice identifier="choice_1">
+      <img src="https://i.postimg.cc/mg9jtvRz/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-15.png" alt="Image" width="250" height="150" style="font-size: 16px; font-family: Arial, sans-serif; color: #000000; padding: 8px; margin: 4px; border-radius: 4px; border: none; box-shadow: none; text-align: left"/>
+      </qti-simple-choice>
+      <qti-simple-choice identifier="choice_1">
+      <img src="https://i.postimg.cc/Zqhc3wKf/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-16.png" alt="Image" width="320" height="150" style="font-size: 16px; font-family: Arial, sans-serif; color: #000000; padding: 8px; margin: 4px; border-radius: 4px; border: none; box-shadow: none; text-align: left"/>
+      </qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show">
+      <qti-content-body>
+      <div style="font-size: 22px">Correct! <br/><br/>Well done.<br/></div>
+      </qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show">
+      <qti-content-body>
+      <div style="font-size: 22px">Not quite!<br/><br/>
+
+<strong>Correct answer:</strong><img src="https://i.postimg.cc/LX93QhPL/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-17.png" alt="Image" style="max-width: 35%; height: auto;" /><br/><br/>
+
+Count the butterflies in this group.<br/><br/><img src="https://i.postimg.cc/sXT9kyP8/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-18.png" alt="Image" style="max-width: 25%; height: auto;" /><br/><br/>
+
+There are <strong>2 butterflies</strong>.<br/><br/>
+
+Find the number that is <strong>one more than 2</strong>. <br/>
+
+<img src="https://i.postimg.cc/hvw8Gr51/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-19.png" alt="Image" style="max-width: 40%; height: auto;" /><br/>
+
+So, the group that has <strong>one more</strong> is:<img src="https://i.postimg.cc/SQtfVSxY/Copy-of-M-K-One-more-with-pictures-up-to-5-YAE-20.png" alt="Image" style="max-width: 40%; height: auto;" /></div>
+      </qti-content-body>
+    </qti-feedback-block>
+  </qti-item-body>
+
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-variable identifier="RESPONSE"/>
+          <qti-correct identifier="RESPONSE"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">1</qti-base-value>
+        </qti-set-outcome-value>
+        <qti-set-outcome-value identifier="FEEDBACK">
+          <qti-base-value base-type="identifier">CORRECT</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">0</qti-base-value>
+        </qti-set-outcome-value>
+        <qti-set-outcome-value identifier="FEEDBACK">
+          <qti-base-value base-type="identifier">INCORRECT</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+
+</qti-assessment-item>

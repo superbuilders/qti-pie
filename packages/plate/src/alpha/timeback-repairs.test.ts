@@ -204,7 +204,7 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   assert.deepStrictEqual(written.choicesApart, pools.apart, "the repeats written apart recorded");
   assert.deepStrictEqual(written.choiceRenames, choices.renames, "the choice renames recorded");
   assert.deepStrictEqual(written.choiceFeedback, choices.feedback, "the feedback recorded");
-  const keys = enterableKeys(choices.root);
+  const keys = enterableKeys(repaired.root, choices.root);
   assert.deepStrictEqual(written.keyFates, keys.fates, "the key fates recorded");
   assert.deepStrictEqual(
     contentOf(yield* processingRead(written.text)),

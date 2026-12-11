@@ -3,8 +3,10 @@
  * 2026-12-11 by the mom test): each item here has a key the core refuses (`unenterable-key`), and
  * the oracle is the old service's grading of the item as written, which no child's answer ever
  * matched, against the repaired item's: a mechanically repeated key value is dropped so the key the
- * author meant credits its answer; any other unenterable key is dropped, and every answer grades as
- * before. The items are synthetic: their shape is the store's, their text made up.
+ * author meant credits its answer; any other key already unenterable as written is dropped, and
+ * every answer grades as before; a key the converter's repairs made unenterable, or a mapping
+ * dropping would empty, is left, and the core refuses the item as upstream did. The items are
+ * synthetic: their shape is the store's, their text made up.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
@@ -105,7 +107,7 @@ describe("enterableKeys: TimeBack's keys no child can enter", () => {
     );
     const stored = compiledFrom(xml);
     assert.strictEqual(stored.ok ? undefined : stored.refusal.code, "unenterable-key");
-    const done = enterableKeys(rootOf(xml));
+    const done = enterableKeys(rootOf(xml), rootOf(xml));
     assert.deepStrictEqual(done.fates, [
       { kind: "deduplicated", removed: ["A"], response: "RESPONSE" },
     ]);
@@ -134,7 +136,7 @@ describe("enterableKeys: TimeBack's keys no child can enter", () => {
         `<qti-correct-response><qti-value>A</qti-value><qti-value>Z</qti-value></qti-correct-response>`,
         "match_correct",
       );
-      const done = enterableKeys(rootOf(xml));
+      const done = enterableKeys(rootOf(xml), rootOf(xml));
       assert.deepStrictEqual(
         done.fates.map((fate) => (fate.kind === "dropped" ? [fate.part, fate.values] : [])),
         [["correct-response", ["A", "Z"]]],
@@ -164,7 +166,7 @@ describe("enterableKeys: TimeBack's keys no child can enter", () => {
         `<qti-mapping default-value="0" lower-bound="0" upper-bound="1"><qti-map-entry map-key="A" mapped-value="0.5"/><qti-map-entry map-key="B" mapped-value="0.5"/><qti-map-entry map-key="Z" mapped-value="1"/></qti-mapping>`,
         "map_response",
       );
-      const done = enterableKeys(rootOf(xml));
+      const done = enterableKeys(rootOf(xml), rootOf(xml));
       assert.deepStrictEqual(
         done.fates.map((fate) => (fate.kind === "dropped" ? [fate.part, fate.values] : [])),
         [["map-entry", ["Z"]]],
@@ -189,7 +191,7 @@ describe("enterableKeys: TimeBack's keys no child can enter", () => {
 
   it("drops a gap match's duplicated key entry, as the incept items write it", () => {
     const xml = `<qti-assessment-item xmlns="${ns}" identifier="p" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"><qti-correct-response><qti-value>comma P1</qti-value><qti-value>comma P1</qti-value><qti-value>colon P2</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-gap-match-interaction response-identifier="RESPONSE" max-associations="5"><qti-gap-text identifier="comma" match-max="5">,</qti-gap-text><qti-gap-text identifier="colon" match-max="5">:</qti-gap-text><p>One<qti-gap identifier="P1"/> two<qti-gap identifier="P2"/> three</p></qti-gap-match-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
-    const done = enterableKeys(rootOf(xml));
+    const done = enterableKeys(rootOf(xml), rootOf(xml));
     assert.deepStrictEqual(done.fates, [
       { kind: "deduplicated", removed: ["comma P1"], response: "RESPONSE" },
     ]);
@@ -203,6 +205,90 @@ describe("enterableKeys: TimeBack's keys no child can enter", () => {
         "match_correct",
       ),
     );
-    assert.deepStrictEqual(enterableKeys(root), { fates: [], root });
+    assert.deepStrictEqual(enterableKeys(root, root), { fates: [], root });
   });
+
+  it("leaves an unenterable key of an item the old service refused for a repeated choice, so the core refuses it", () => {
+    const key = `<qti-correct-response><qti-value>C</qti-value></qti-correct-response>`;
+    const written = rootOf(
+      choiceItem(key, "match_correct").replace(`identifier="C">C<`, `identifier="B">C<`),
+    );
+    const repaired = rootOf(
+      choiceItem(key, "match_correct").replace(`identifier="C">C<`, `identifier="B_2">C<`),
+    );
+    const done = enterableKeys(written, repaired);
+    assert.deepStrictEqual(
+      done.fates.map((fate) => [fate.kind, "part" in fate ? fate.part : "", fate.response]),
+      [["left", "correct-response", "RESPONSE"]],
+    );
+    assert.strictEqual(done.root, repaired);
+    const compiled = compileItem(done.root, { sha256: "c".repeat(64) }, noRubrics);
+    assert.strictEqual(compiled.ok ? undefined : compiled.refusal.code, "unenterable-key");
+  });
+
+  it.effect(
+    "keeps a mapping its processing reads whose every entry no child can post, each mapping to the default, never empty",
+    (ctx) => {
+      const root = rootOf(
+        choiceItem(
+          `<qti-mapping default-value="0"><qti-map-entry map-key="Y" mapped-value="0.5"/><qti-map-entry map-key="Z" mapped-value="0.5"/></qti-mapping>`,
+          "map_response",
+        ),
+      );
+      const done = enterableKeys(root, root);
+      assert.deepStrictEqual(
+        done.fates.map((fate) => [fate.kind, fate.response]),
+        [["defaulted", "RESPONSE"]],
+      );
+      const item = core(done.root);
+
+      return everyMember(
+        ctx,
+        {
+          box: "every subset of the four choices",
+          members: choiceAnswers,
+          oracle:
+            "the old service's map_response: no answer posts Y or Z, so every answer maps to the default, 0",
+          suite: "processing/alpha/enterable-keys-defaulted",
+        },
+        (answer) => {
+          assert.strictEqual(scored(item, "identifier", answer), 0);
+        },
+      );
+    },
+  );
+
+  it.effect(
+    "drops whole a mapping no processing reads whose every entry no child can post",
+    (ctx) => {
+      const root = rootOf(
+        choiceItem(
+          `<qti-correct-response><qti-value>A</qti-value></qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="Z" mapped-value="1"/></qti-mapping>`,
+          "match_correct",
+        ),
+      );
+      const done = enterableKeys(root, root);
+      assert.deepStrictEqual(
+        done.fates.map((fate) => [fate.kind, fate.response]),
+        [["dropped", "RESPONSE"]],
+      );
+      const item = core(done.root);
+
+      return everyMember(
+        ctx,
+        {
+          box: "every subset of the four choices",
+          members: choiceAnswers,
+          oracle: "the old service's match_correct: A alone credited, the mapping never read",
+          suite: "processing/alpha/enterable-keys-unread-mapping",
+        },
+        (answer) => {
+          assert.strictEqual(
+            scored(item, "identifier", answer),
+            answer.length === 1 && answer[0] === "A" ? 1 : 0,
+          );
+        },
+      );
+    },
+  );
 });

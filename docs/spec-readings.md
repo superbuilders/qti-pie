@@ -6173,6 +6173,21 @@ against it. A reading that is not an information-model-over-XSD case says which 
     gaps in document order (`display: "document-order"` in the record), and a recorded answer's k-th pair naming the
     identifier names its k-th gap (`repeatedGapAnswers`), which grades alike. It applies only to an item graded by
     `match_correct` over single-use cards; any other is listed for a person.
+  - Keys no child can enter, the repair `enterableKeys` (`src/alpha/timeback/enterable-keys.ts`), the converter's
+    last step: the core refuses an item whose correct response or crediting map entry its own interactions do not
+    admit (`unenterable-key`). A correct response repeating a value (`A`, `B`, `A`) loses the repeat where that alone
+    makes the key enterable. Otherwise, where TimeBack's old service compiled the item, an unenterable key is
+    dropped: it compiled every such item and scored its posted key 0 (QTI-service's compile census: 23,607 stubs
+    with no choices, 17,661 directed pairs written turned around, 4,000 keys naming nothing, 32 naming a choice's
+    label, 16 a choice in another case, all 200 and 0), so every posting grades as before. Where the old service
+    refused the item for a repeated choice (two of one kind with one identifier, a missing one counting as empty,
+    in one interaction or among those outside every interaction: qti-pie 9b4f7067's dated fallback
+    `choice-identity-per-interaction`), the key is left as written (fate `left`) whatever the choice repairs made of
+    it, and the core refuses the item at compile, as the old service refused it (QTI-service's list A2, 30 items). A
+    mapping is never left empty: one no processing reads is dropped whole, and one the processing reads keeps its
+    entries, each mapping to the mapping's default (fate `defaulted`), so a posting maps as it would were they
+    absent (list B1, 17 items, each graded as upstream). QTI-service's rulings of 2026-12-11; every fate is
+    recorded in the item's record.
   - `gap-capacity`, now the repair `gapBins` (`src/alpha/timeback/gap-bins.ts`): a Gap Match whose gaps are bins
     (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`), which QTI 3.0.1 cannot write (the ASI XSD's
     `GapDType` declares no `match-max`, and admission refuses a second choice, `gapMatchGapFull`), is rewritten into

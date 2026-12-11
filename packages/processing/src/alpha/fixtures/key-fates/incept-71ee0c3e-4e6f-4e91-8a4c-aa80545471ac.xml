@@ -1,0 +1,34 @@
+<qti-assessment-item identifier="incept-71ee0c3e-4e6f-4e91-8a4c-aa80545471ac" time-dependent="false" title="W.6.5 - Use Commas in Series, Dates, Places" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>pos1 comma</qti-value>
+<qti-value>pos2 comma</qti-value>
+<qti-value>pos3 comma</qti-value>
+<qti-value>pos4 comma</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Correct the text by inserting a comma or commas. (Note: in this skill, serial commas are not optional.)</h4> </div>
+<qti-gap-match-interaction max-associations="4" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="comma" match-max="4">
+                    ,
+                </qti-gap-text>
+<p> At <qti-gap identifier="pos1"/> the <qti-gap identifier="pos2"/> annual <qti-gap identifier="pos3"/> RiverLights <qti-gap identifier="pos4"/> Festival <qti-gap identifier="pos5"/> in <qti-gap identifier="pos6"/> Asheville <qti-gap identifier="pos1"/> North <qti-gap identifier="pos2"/> Carolina <qti-gap identifier="pos7"/> attendees <qti-gap identifier="pos8"/> enjoyed <qti-gap identifier="pos9"/> live <qti-gap identifier="pos10"/> music <qti-gap identifier="pos3"/> colorful <qti-gap identifier="pos11"/> crafts <qti-gap identifier="pos4"/> and <qti-gap identifier="pos12"/> tasty <qti-gap identifier="pos13"/> food <qti-gap identifier="pos14"/> from <qti-gap identifier="pos15"/> many <qti-gap identifier="pos16"/> cultures <qti-gap identifier="pos17"/> while <qti-gap identifier="pos18"/> strolling <qti-gap identifier="pos19"/> along <qti-gap identifier="pos20"/> the <qti-gap identifier="pos21"/> illuminated <qti-gap identifier="pos22"/> riverside <qti-gap identifier="pos23"/> paths.</p>
+</qti-gap-match-interaction>
+<qti-feedback-block identifier="CORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>You placed every comma just where it belongs—nice work!</strong><br/><br/><strong>Why your answer is right:</strong><br/>• A city–state pair that sits in the middle of a sentence needs two commas: one after the city and one after the state. That is why we write <em>Asheville, North Carolina,</em>.<br/>• A list of three things needs a comma between each item, and we always keep the Oxford comma right before the word <em>and</em>. So the list becomes <em>live music, colorful crafts, and tasty food</em>.<br/><br/>Put it all together and the fully corrected sentence is:<br/><em>At the annual RiverLights Festival in Asheville, North Carolina, attendees enjoyed live music, colorful crafts, and tasty food from many cultures while strolling along the illuminated riverside paths.</em> </p>
+</qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block identifier="INCORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Let’s see where every comma belongs.</strong><br/><br/><strong>The rules:</strong><br/>• A city–state written inside a sentence needs two commas—one after the city and another after the state—because the sentence keeps going.<br/>• A list of three or more things needs a comma after each item, including the Oxford comma right before <em>and</em>.<br/><br/><strong>Step-by-step with this sentence:</strong><br/>1. Find the place name: <em>Asheville North Carolina</em>. Add a comma after <em>Asheville</em> and another after <em>Carolina</em>: <em>Asheville, North Carolina,</em>.<br/>2. Find the list: <em>live music colorful crafts and tasty food</em>. Put a comma after <em>music</em> and another after <em>crafts</em> (the Oxford comma): <em>live music, colorful crafts, and tasty food</em>.<br/><br/><strong>The fully corrected sentence:</strong><br/><em>At the annual RiverLights Festival in Asheville, North Carolina, attendees enjoyed live music, colorful crafts, and tasty food from many cultures while strolling along the illuminated riverside paths.</em><br/><br/>Use these two rules—commas around city–state pairs and commas in every three-item list—and you will place commas correctly every time. </p>
+</qti-content-body>
+</qti-feedback-block>
+</qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

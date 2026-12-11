@@ -1,0 +1,30 @@
+<qti-assessment-item identifier="incept-2371171c-76a9-40e4-ab5c-1338dd7d5055" time-dependent="false" title="RI.3.10 - Match problems with their solutions" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>A pos1</qti-value>
+<qti-value>B pos2</qti-value>
+<qti-value>C pos3</qti-value>
+<qti-value>D pos4</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Read the text. Then match the problems to their solutions.</h4><p>The Mars rover is a rolling robot on the red planet. Each day it explores craters and hills. On Mars, the rover faces many problems. Sharp rocks have started to poke holes in its thin metal wheels. To avoid worse damage, mission drivers plan new paths and drive more slowly. Fine dust also sticks to the rover's solar panels. When the panels are dirty, they make less power. The team tells the rover to tip its panels. A passing wind then blows the dust off. Dust can also block the rover's front camera. If the camera cannot see, the rover might drive into danger. A tiny brush swings in front of the lens and wipes it clean. Mars nights are colder than any winter on Earth. The cold could crack wires and pipes. Inside the rover are small heaters that switch on after sunset. With each smart fix, the rover keeps rolling. It sends back new science.</p> </div>
+<qti-gap-match-interaction max-associations="4" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="A" match-max="1">
+                    Sharp rocks cut the rover's wheels.
+                </qti-gap-text>
+<qti-gap-text identifier="B" match-max="1">
+                    Dust covers the solar panels.
+                </qti-gap-text>
+<qti-gap-text identifier="C" match-max="1">
+                    Dust blocks the front camera.
+                </qti-gap-text>
+<qti-gap-text identifier="D" match-max="1">
+                    Mars nights are freezing cold.
+                </qti-gap-text>
+<table><thead><tr><th>\"width: 50%;\"&gt;Problem</th></tr><th>\"width: 50%;\"&gt;Solution</th></thead></table></qti-gap-match-interaction><tbody><tr><td><qti-gap>\"pos1\"/&gt;</qti-gap></td><td>Drivers plan new paths and slow down.</td></tr><tr><td><qti-gap>\"pos2\"/&gt;</qti-gap></td><td>The rover tips its panels and lets wind blow dust away.</td></tr><tr><td><qti-gap>\"pos3\"/&gt;</qti-gap></td><td>A tiny brush wipes the camera lens clean.</td></tr><tr><td><qti-gap>\"pos4\"/&gt;</qti-gap></td><td>Small heaters warm the rover at night.</td></tr></tbody></qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,35 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_itemv3p0p1_v1p0.xsd" identifier="_b2c56112-921f-4b17-b426-4d0d291c6597" title="2.G.A.1 — Q27" time-dependent="false" xml:lang="en-US">
+  <qti-catalog xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
+    <qti-catalog-info support="audio-text-synchronization" delivery-mode="audio">
+      <qti-resource identifier="tts-audio-title-0" type="audio/mpeg" href="https://prod-mastery-track-assets.s3.us-east-1.amazonaws.com/tts/1c20d6b0afea0463077ef1f3cae09bca506d411b.mp3"/>
+      <qti-support-description>
+        <qti-content-body><div>Audio narration of the question or passage title</div></qti-content-body>
+      </qti-support-description>
+    </qti-catalog-info>
+    <qti-catalog-info support="text-to-speech" delivery-mode="audio">
+      <qti-resource identifier="tts-audio-title-0-tts" type="application/ssml+xml">
+        <qti-content-body>
+          <speak xmlns="http://www.w3.org/2001/10/synthesis" version="1.1" xml:lang="en-US">
+            <audio src="https://prod-mastery-track-assets.s3.us-east-1.amazonaws.com/tts/1c20d6b0afea0463077ef1f3cae09bca506d411b.mp3"/>
+          </speak>
+        </qti-content-body>
+      </qti-resource>
+    </qti-catalog-info>
+  </qti-catalog>
+  
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"><qti-correct-response><qti-value>_31d63bff34fb0d1402 _f276f936f766e6304f</qti-value><qti-value>_7fedf3ba74ebfeb4b3 _9759da26672b021aac</qti-value><qti-value>_eefdf98d7f14e80fc3 _6195b888e7d501fe34</qti-value><qti-value>_bbf18c1701a692e9b4 _2c30101323e4996195</qti-value></qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="_87599784828a8dff02 _176e81008b8649b8e7" mapped-value="1"/><qti-map-entry map-key="_8576fd08d9543604f9 _ffcfbeaa286fe5ac92" mapped-value="1"/><qti-map-entry map-key="_8f2657f7daaabce47e _c70c9b29a0a9fb9465" mapped-value="1"/><qti-map-entry map-key="_27f69d3c5d0867868c _6119bc7ba6186117a1" mapped-value="1"/></qti-mapping></qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>
+  <qti-item-body><div>
+    <qti-match-interaction response-identifier="RESPONSE" shuffle="false" max-associations="4"><qti-prompt><p>Match each shape to its name.</p></qti-prompt><qti-simple-match-set>
+        <qti-simple-associable-choice identifier="_7fedf3ba74ebfeb4b3" match-max="1"><qti-html-content><svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 60 60"><rect x="8" y="8" width="44" height="44" fill="#90cdf4" stroke="#2c5282"/></svg></qti-html-content></qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_eefdf98d7f14e80fc3" match-max="1"><qti-html-content><svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 60 60"><polygon points="30,6 54,24 45,52 15,52 6,24" fill="#9ae6b4" stroke="#276749"/></svg></qti-html-content></qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_bbf18c1701a692e9b4" match-max="1"><qti-html-content><svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 60 60"><polygon points="18,8 42,8 54,30 42,52 18,52 6,30" fill="#fbd38d" stroke="#975a16"/></svg></qti-html-content></qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_31d63bff34fb0d1402" match-max="1"><qti-html-content><svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 60 60"><polygon points="30,8 54,52 6,52" fill="#90cdf4" stroke="#2c5282"/></svg></qti-html-content></qti-simple-associable-choice>
+      </qti-simple-match-set><qti-simple-match-set>
+        <qti-simple-associable-choice identifier="_f276f936f766e6304f" match-max="1"><qti-html-content><p>Triangle</p></qti-html-content></qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_9759da26672b021aac" match-max="1"><qti-html-content><p>Square</p></qti-html-content></qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_6195b888e7d501fe34" match-max="1"><qti-html-content><p>Pentagon</p></qti-html-content></qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_2c30101323e4996195" match-max="1"><qti-html-content><p>Hexagon</p></qti-html-content></qti-simple-associable-choice>
+      </qti-simple-match-set></qti-match-interaction>
+  </div></qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>

@@ -1,0 +1,24 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_itemv3p0p1_v1p0.xsd" identifier="_69ca591d-2114-4425-bfdd-90677ebe35f0" title="2.NBT.A.1 — Q1" time-dependent="false" xml:lang="en-US">
+  <qti-catalog xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
+    <qti-catalog-info support="audio-text-synchronization" delivery-mode="audio">
+      <qti-resource identifier="tts-audio-title-0" type="audio/mpeg" href="https://prod-mastery-track-assets.s3.us-east-1.amazonaws.com/tts/8cd4f317f3e83bde0411f2f1250e2332cdb37b13.mp3"/>
+      <qti-support-description>
+        <qti-content-body><div>Audio narration of the question or passage title</div></qti-content-body>
+      </qti-support-description>
+    </qti-catalog-info>
+    <qti-catalog-info support="text-to-speech" delivery-mode="audio">
+      <qti-resource identifier="tts-audio-title-0-tts" type="application/ssml+xml">
+        <qti-content-body>
+          <speak xmlns="http://www.w3.org/2001/10/synthesis" version="1.1" xml:lang="en-US">
+            <audio src="https://prod-mastery-track-assets.s3.us-east-1.amazonaws.com/tts/8cd4f317f3e83bde0411f2f1250e2332cdb37b13.mp3"/>
+          </speak>
+        </qti-content-body>
+      </qti-resource>
+    </qti-catalog-info>
+  </qti-catalog>
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"><qti-correct-response><qti-value>_01638543f138163e04 _a6a9f9d8703b6c740c</qti-value><qti-value>_41c74d6225d01ee12b _2a708ac92504c4606d</qti-value><qti-value>_2bc8b3cb726405fe1e _6257f7028f2067b9c5</qti-value></qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="_a7c21aefb5ba29b262 _1d23ccb7804891b42e" mapped-value="1"/><qti-map-entry map-key="_64e14688d911c8f16b _d396a7c0a651ba7c46" mapped-value="1"/><qti-map-entry map-key="_859cc795e71b3790c9 _37738dc9348cbafa08" mapped-value="1"/><qti-map-entry map-key="_e5d469222e88f52f78 _c76a999496b1b9ab5f" mapped-value="1"/></qti-mapping></qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>
+  <qti-item-body><div>
+    <qti-match-interaction response-identifier="RESPONSE" shuffle="false" max-associations="3"><qti-prompt><p>Match each set of place-value terms to its number.</p></qti-prompt><qti-simple-match-set><qti-simple-associable-choice identifier="_01638543f138163e04" match-max="1"><qti-html-content><p>5 hundreds, 2 tens, and 4 ones</p></qti-html-content></qti-simple-associable-choice><qti-simple-associable-choice identifier="_41c74d6225d01ee12b" match-max="1"><qti-html-content><p>2 hundreds, 5 tens, and 4 ones</p></qti-html-content></qti-simple-associable-choice><qti-simple-associable-choice identifier="_2bc8b3cb726405fe1e" match-max="1"><qti-html-content><p>2 hundreds, 4 tens, and 5 ones</p></qti-html-content></qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="_2a708ac92504c4606d" match-max="1"><qti-html-content><p>254</p></qti-html-content></qti-simple-associable-choice><qti-simple-associable-choice identifier="_6257f7028f2067b9c5" match-max="1"><qti-html-content><p>245</p></qti-html-content></qti-simple-associable-choice><qti-simple-associable-choice identifier="_a6a9f9d8703b6c740c" match-max="1"><qti-html-content><p>524</p></qti-html-content></qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>
+  </div></qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>

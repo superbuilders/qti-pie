@@ -1,0 +1,32 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 http://www.imsglobal.org/xsd/qti/qtiv3p0/imsqti_asiv3p0_v1p0.xsd" identifier="_69bda83e0d4a0bff74f38b3b" title="Drag &amp; Drop" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
+    <qti-correct-response>
+      <qti-value>Tj2m5cs Gtnawtu</qti-value>
+      <qti-value>Tvmrqc1 Gt6k44j</qti-value>
+    </qti-correct-response>
+    <qti-mapping default-value="0" lower-bound="0">
+      <qti-map-entry map-key="Tj2m5cs Gtnawtu" mapped-value="0.5"/>
+      <qti-map-entry map-key="Tvmrqc1 Gt6k44j" mapped-value="0.5"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" max-associations="2">
+      <qti-prompt><p><span>A scientist performs an activity to study how different materials are affected by heat. She fills a container with water at 80°C and places four rods made of different materials in the container. The scientist mounts a wax ball of the same size on each rod, as shown in the diagram below, and records the time for each wax ball to melt completely.</span></p><p><br/></p><p><img src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-science-g6-1/6c56a418a009a5b52e4090cec0a407f52cd28252.png" alt="Image"/> </p><p><br/></p><p><span></span></p><p><span>Indicate the materials that are the best conductor and best insulator by dragging the corresponding letters to the boxes in the table below.</span></p><p><span><br/></span></p></qti-prompt>
+      <qti-gap-text identifier="_Tvmrqc1" match-max="1"><p>W</p></qti-gap-text>
+      <qti-gap-text identifier="_Tm2gkc5" match-max="1"><p>X</p></qti-gap-text>
+      <qti-gap-text identifier="_Tj2m5cs" match-max="1"><p>Y</p></qti-gap-text>
+      <qti-gap-text identifier="_Tbzh7to" match-max="1"><p>Z</p></qti-gap-text>
+      <div><p><span>A scientist performs an activity to study how different materials are affected by heat. She fills a container with water at 80°C and places four rods made of different materials in the container. The scientist mounts a wax ball of the same size on each rod, as shown in the diagram below, and records the time for each wax ball to melt completely.</span></p><p><br/></p><p><img src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-science-g6-1/6c56a418a009a5b52e4090cec0a407f52cd28252.png" alt="Image"/> </p><p><br/></p><p><span></span></p><p><span>Indicate the materials that are the best conductor and best insulator by dragging the corresponding letters to the boxes in the table below.</span></p><p><span><br/></span></p><table><tbody><tr><td><span>Best Conductor</span></td><td><span> <qti-gap identifier="Gtnawtu"></qti-gap><br/></span></td></tr><tr><td><span>Best Insulator</span></td><td><span> <qti-gap identifier="Gt6k44j"></qti-gap><br/></span></td></tr></tbody></table><p><br/></p></div>
+    </qti-gap-match-interaction>
+    <qti-modal-feedback identifier="hint" outcome-identifier="FEEDBACK">
+      <qti-content-body><div>3fac1648-ec4c-4070-adbc-421daf64d270</div></qti-content-body>
+    </qti-modal-feedback>
+  </qti-item-body>
+  <qti-response-processing template="http://www.imsglobal.org/question/qti_v3p0/rptemplates/https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>
+</qti-assessment-item>

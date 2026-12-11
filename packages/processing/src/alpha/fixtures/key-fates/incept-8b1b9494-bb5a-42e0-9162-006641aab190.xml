@@ -1,0 +1,38 @@
+<qti-assessment-item identifier="incept-8b1b9494-bb5a-42e0-9162-006641aab190" time-dependent="false" title="W.6.5 - Use Commas in Series, Dates, Places" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>pos1 comma</qti-value>
+<qti-value>pos2 comma</qti-value>
+<qti-value>pos3 comma</qti-value>
+<qti-value>pos4 comma</qti-value>
+<qti-value>pos5 comma</qti-value>
+<qti-value>pos6 comma</qti-value>
+<qti-value>pos7 comma</qti-value>
+<qti-value>pos8 comma</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Correct the text by inserting a comma or commas. (Note: in this skill, serial commas are not optional.)</h4> </div>
+<qti-gap-match-interaction max-associations="8" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="comma" match-max="8">
+                    ,
+                </qti-gap-text>
+<p> During a late-night observing session on April 3 <qti-gap identifier="pos1"/> 2024 <qti-gap identifier="pos2"/> the astronomers at Santiago <qti-gap identifier="pos3"/> Chile <qti-gap identifier="pos4"/> noting the Orion Nebula <qti-gap identifier="pos5"/> a vast stellar nursery captured by a new telescope <qti-gap identifier="pos6"/> measured variations in gas clouds <qti-gap identifier="pos7"/> dust lanes <qti-gap identifier="pos8"/> and newborn stars. </p>
+</qti-gap-match-interaction>
+<qti-feedback-block identifier="CORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Well done! Your commas are in all the right places.</strong><br/><br/><strong>Here’s why each one is needed:</strong><br/>• <em>Dates:</em> In a month–day–year date, add a comma after the day and another after the year because the whole date acts like extra information inside the sentence. That’s why we write "April 3,<qti-gap/> 2024,<qti-gap/>".<br/>• <em>City and country:</em> When you name a city together with its country (or state), the pair is also treated like extra information. Put a comma after the city and after the country: "Santiago,<qti-gap/> Chile,<qti-gap/>".<br/>• <em>Non-essential appositive:</em> The words "a vast stellar nursery captured by a new telescope" tell us more about the Orion Nebula but are not needed to know what the sentence means, so we set them off with a comma before and after the phrase.<br/>• <em>List of three items:</em> In a list of three or more, put commas between every item and include the Oxford comma before <em>and</em>: "gas clouds,<qti-gap/> dust lanes,<qti-gap/> and newborn stars."<br/><br/><strong>The fully corrected sentence:</strong><br/>During a late-night observing session on April 3, 2024, the astronomers at Santiago, Chile, noting the Orion Nebula, a vast stellar nursery captured by a new telescope, measured variations in gas clouds, dust lanes, and newborn stars. </p>
+</qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block identifier="INCORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Let’s check each comma rule step by step.</strong><br/><br/>• After the day and the year in a full month–day–year date, insert commas.<br/>• After the city and after the country/state in a city–country or city–state pair, insert commas.<br/>• If a phrase only adds extra information about a noun and the sentence would still make sense without it, put a comma before and after that phrase.<br/>• In any list of three or more items, put commas between every item, including one right before the word <em>and</em> (this last one is called the Oxford comma).<br/><br/>Read the sentence again, look for those four situations, and place a comma each time you spot one. Following these rules will make the sentence clear and correct. </p>
+</qti-content-body>
+</qti-feedback-block>
+</qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

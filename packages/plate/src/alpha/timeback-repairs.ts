@@ -117,8 +117,10 @@ export interface ConvertedItem {
    */
   readonly images: readonly DrawnImage[];
   /**
-   * The keys `enterableKeys` repaired, each with its fate: a repeated value dropped, or a key no
-   * child can enter dropped.
+   * The keys `enterableKeys` repaired or left, each with its fate: a repeated value dropped, a key
+   * no child can enter dropped, a mapping's entries mapped to its default, or, where the old
+   * service refused the item for a repeated choice, a key left as written (the core refuses the
+   * item).
    */
   readonly keyFates: readonly KeyFate[];
   /**
@@ -529,12 +531,13 @@ const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ 
  * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree `unprefixedGaps`,
  * `sharedResponses`, every fallback (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`,
  * `gapBins`, `strayChoices`, `repeatedPoolChoices`, `choiceIdentity` and `enterableKeys`, in that
- * order, each written against the output of those before it; then written by crust. The text comes
- * back as the text rules left it where no step of the tree changes the item, so a converter writes,
- * and records, exactly the repairs made. The document's prolog, comments, processing instructions,
- * CDATA sections, prefixes and entity references stand as read where the repairs kept them; in an
- * attribute value a repair rewrote, a reference is written as its text, `&amp;name;`, which
- * processing reads alike.
+ * order, each written against the output of those before it (`enterableKeys` also reads the tree
+ * the fallbacks left, to tell whether TimeBack's old service compiled the item); then written by
+ * crust. The text comes back as the text rules left it where no step of the tree changes the item,
+ * so a converter writes, and records, exactly the repairs made. The document's prolog, comments,
+ * processing instructions, CDATA sections, prefixes and entity references stand as read where the
+ * repairs kept them; in an attribute value a repair rewrote, a reference is written as its text,
+ * `&amp;name;`, which processing reads alike.
  *
  * @param xml - The item's text as TimeBack's store holds it.
  * @returns The converted item and its record; {@link TextRulesRefused} for a text no rule can read;
@@ -580,7 +583,7 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
     return yield* new ChoiceIdentityRefused({ detail: choices.detail, place: choices.place });
   }
 
-  const keys = enterableKeys(choices.root);
+  const keys = enterableKeys(repaired.root, choices.root);
 
   const record: Omit<ConvertedItem, "text"> = {
     binRewrites: bins.rewrites,
