@@ -6115,8 +6115,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
     and alternatives (a mapping crediting either of two single-use cards in one gap) are left as written. The
     read-time slots (`tbcap.G.k`) and the answer's re-slotting it replaces are deleted.
   - At the text, before the item is parsed, the converter applies (`codemodContent`, then `codemodShims`;
-    `codemodTimeBack` is both) STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
-    dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
+    `codemodTimeBack` is both) STORE-DECLARE's composed codemod, vendored from its build and owned by qti-pie since 2026-12-11, its source being in
+    no repository (`alpha/timeback-codemod.js`, one dependency-free module, edited in place, its SHA-256 pinned as
+    `codemodSha256`): every STORE-DECLARE rule in the order its
     `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `integer-lexical`,
     `condition-and`, `math-equal`, `body-close`, `rp-placement`, `dup-choice-within`, `rp-declare`,
     `score-from-verdict`, `part-read`, `null-not-correct`, `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`,
@@ -6128,7 +6129,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
     splices the original string, and keeps the old service's verdict on its own output; what each reads and why is in
     STORE-DECLARE's rule READMEs. The content rules are the very function TimeBack's store writes carry and are
     idempotent as a whole, so an item as written and the item as authored read alike, by construction, not by a port
-    kept equal by a test. A new rule reaches TimeBack only as a new build and a new pin.
+    kept equal by a test. A change reaches TimeBack only as an edit of that file and a new pin. qti-pie's edits of
+    2026-12-11, each held by `src/alpha/timeback-codemod.test.ts`: `full-marks` leaves a mapping as written where the
+    program reads SCORE anywhere (a condition's `SCORE > 2` among them), since narrowing it could change a verdict;
+    `full-marks` writes the old verdict's SCORE rule into an item that declares `normal-maximum` too; `grader-points`
+    rewrites a non-positive `normal-maximum` in place rather than writing a second; and a character reference past
+    U+10FFFF is kept as written, never decoded, so no rule throws (the repairs module's entries refuse such a text).
   - `entities`: an HTML entity name outside comments, CDATA sections and processing instructions (`&nbsp;`,
     `&minus;`) becomes the numeric character reference to its code point, and every C0 control character is deleted;
     an item is an XML 1.0 document, which needs no declaration only for its five entities (XML 1.0 §4.1, WFC Entity

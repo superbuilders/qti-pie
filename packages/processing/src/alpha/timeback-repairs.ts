@@ -74,10 +74,11 @@ export { qtiNamespace } from "#processing/xml.ts";
 export type { XmlAttribute, XmlElement, XmlNode, XmlText } from "#processing/xml.ts";
 
 /**
- * The SHA-256 of `timeback-codemod.js`'s bytes, as STORE-DECLARE's build emitted them: a vendored
- * copy is replaced whole, by a new build and a new pin, never edited.
+ * The SHA-256 of `timeback-codemod.js`'s bytes: STORE-DECLARE's build, which qti-pie owns since
+ * 2026-12-11 (QTI-service: its source is in no repository) and edits in place, each edit a new pin
+ * a converter records beside the repairs it wrote.
  */
-export const codemodSha256 = "c73423eedc672b553d3eece4d669d3db0ac6fa970ead2f45c1a93e6aa6d3dda1";
+export const codemodSha256 = "b949e7bc04cd3164d23e6e51e79e2530b5013b715880ed665d13cd486b3fb800";
 
 /**
  * A tree after the fallbacks a converter chose, and the ones that changed it.

@@ -783,7 +783,12 @@ var rule2 = {
 
 // ../rules/identifiers/scan.ts
 var PREDEFINED = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
-var decode2 = (raw) => raw.indexOf("&") === -1 ? raw : raw.replace(/&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]*);/g, (m, ref) => ref[0] === "#" ? String.fromCodePoint(ref[1] === "x" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10)) : PREDEFINED[ref] ?? m);
+var codePointOf = (ref) => ref[1] === "x" || ref[1] === "X" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
+var characterOf = (ref, m) => {
+  const cp = codePointOf(ref);
+  return cp >= 0 && cp <= 1114111 ? String.fromCodePoint(cp) : m;
+};
+var decode2 = (raw) => raw.indexOf("&") === -1 ? raw : raw.replace(/&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]*);/g, (m, ref) => ref[0] === "#" ? characterOf(ref, m) : PREDEFINED[ref] ?? m);
 var NAME2 = /[^\s/>=]+/y;
 var ATTR = /\s*([^\s/>=]+)\s*=\s*("([^"]*)"|'([^']*)')/y;
 var TAG_END = /\s*(\/?)>/y;
@@ -2619,7 +2624,7 @@ var lawConflict = (p, maximum) => {
     if (vs.some((v) => !(v >= 0 && v <= maximum)))
       return `law: a single response's mapping holds a value outside [0, ${maximum}]`;
   }
-  const scoreRead = [...descendants(p.program)].some((e) => (e.local === "qti-set-outcome-value" || e.local === "qti-lookup-outcome-value") && (attr(e, "identifier") ?? "").trim() === "SCORE" && [...descendants(e)].some((v) => v.local === "qti-variable" && (attr(v, "identifier") ?? "").trim() === "SCORE"));
+  const scoreRead = [...descendants(p.program)].some((v) => v.local === "qti-variable" && (attr(v, "identifier") ?? "").trim() === "SCORE");
   for (const { r, local } of mappings) {
     if (!isContainer(r))
       continue;
@@ -2695,10 +2700,11 @@ var boundsOnly = (p, correlate) => {
   }
   return { kind: "declare", maximum: C, detail };
 };
-function analyze(xml) {
-  const p = prepare(xml);
-  if (!("program" in p))
-    return p;
+function analyze(xml, undeclared = false) {
+  const prepared = prepare(xml);
+  if (!("program" in prepared))
+    return prepared;
+  const p = undeclared ? { ...prepared, declared: undefined } : prepared;
   const { analysis, correlate } = judged(p);
   if (p.declared !== undefined && analysis.kind !== "declare")
     return boundsOnly(p, correlate);
@@ -2756,7 +2762,7 @@ function verdictRewrite(xml) {
     const at = b.children[0].end;
     out = out.slice(0, at) + set + out.slice(at);
   }
-  const after = analyze(out);
+  const after = analyze(out, true);
   if (after.kind !== "declare" || after.maximum !== 1)
     return;
   return { xml: out, branches: branches.length };
@@ -2817,6 +2823,15 @@ var declareScore = (xml) => {
   return `${xml.slice(0, at)}<${prefix}qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>${xml.slice(at)}`;
 };
 function apply9(xml) {
+  const p0 = prepare(xml);
+  if ("program" in p0 && p0.declared !== undefined) {
+    const free = judged({ ...p0, declared: undefined }).analysis;
+    if (free.kind === "conflict" && free.why.startsWith("a path assigns no SCORE")) {
+      const v = verdictRewrite(xml);
+      if (v)
+        return declare(v.xml, 1);
+    }
+  }
   const a = analyze(xml);
   if (a.kind === "declare")
     return declare(xml, a.maximum);
@@ -3646,7 +3661,7 @@ var collapse3 = (s) => s.replace(/[\t\n\r ]+/g, " ").trim();
 var isTrue = (v) => v !== undefined && (collapse3(v) === "true" || collapse3(v) === "1");
 var kids2 = (el, local) => el.children.filter((c) => c.local === local);
 var ENTITY = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
-var textOf2 = (raw) => raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<[^>]*>|&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z]+);/g, (_m, cdata, ref) => cdata ?? (ref === undefined ? "" : ref[0] === "#" ? String.fromCodePoint(ref[1] === "x" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10)) : ENTITY[ref] ?? `&${ref};`));
+var textOf2 = (raw) => raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<[^>]*>|&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z]+);/g, (_m, cdata, ref) => cdata ?? (ref === undefined ? "" : ref[0] === "#" ? characterOf(ref, `&${ref};`) : ENTITY[ref] ?? `&${ref};`));
 var escapeText = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function numericSpelling(value, baseType) {
   const normalized = value.replace(/[\u200b\ufeff\u200c\u200d]/g, "").replace(/[\s\u00a0]+/g, " ").trim().replace(/[\u2018\u2019\u201b\u02bc]/g, "'").replace(/[\u201c\u201d\u201f]/g, '"').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u00ad]/g, "-");
@@ -4860,7 +4875,8 @@ function analyze2(xml) {
       edits.push({ at: insertAt, end: insertAt, text: scalingRule(n, scale) });
       why.push("scale");
       if (nm === undefined) {
-        edits.push({ at: score.attrsEnd, end: score.attrsEnd, text: ` normal-maximum="${spell2(n)}"` });
+        const written = score.attrs.find((x) => x.name === "normal-maximum");
+        edits.push(written ? { at: written.valueStart, end: written.valueEnd, text: spell2(n) } : { at: score.attrsEnd, end: score.attrsEnd, text: ` normal-maximum="${spell2(n)}"` });
         why.push("normal-maximum");
       }
     }

@@ -1,7 +1,8 @@
 /**
- * The types of `timeback-codemod.js` beside this file: STORE-DECLARE's composed TimeBack codemod,
- * vendored byte for byte as its build emits it (one dependency-free ES module, built for the
- * browser so it reaches no Node API), its bytes pinned by `codemodSha256` in `timeback-repairs.ts`.
+ * The types of `timeback-codemod.js` beside this file: STORE-DECLARE's composed TimeBack codemod
+ * (one dependency-free ES module, built for the browser so it reaches no Node API), vendored from
+ * its build and owned by qti-pie since 2026-12-11, its source being in no repository: edited in
+ * place, its bytes pinned by `codemodSha256` in `timeback-repairs.ts`.
  * It is every STORE-DECLARE rule in the order its `compose.ts` composes them, each a pure,
  * synchronous function of an item's text that splices the original string. The rules whose path is
  * `content` are what TimeBack's store writes carry; each rule whose path is `shim` runs after every
