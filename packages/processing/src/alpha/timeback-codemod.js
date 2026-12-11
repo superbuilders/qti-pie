@@ -5258,6 +5258,22 @@ function* descendants6(el) {
 }
 
 // ../rules/ggm-image/rule.ts
+var CHOICE_KINDS = new Map([["qti-gap-text", ["text"]], ["qti-gap-img", ["image"]], ["qti-associable-hotspot", ["hotspot"]]]);
+var repeatsAChoice = (g) => {
+  const seen = new Set;
+  for (const e of descendants6(g)) {
+    const kinds = CHOICE_KINDS.get(e.local);
+    if (kinds === undefined)
+      continue;
+    const id = (attr8(e, "identifier") ?? "").trim().split(/\s+/).join(" ");
+    for (const k of kinds) {
+      if (seen.has(`${k} ${id}`))
+        return true;
+      seen.add(`${k} ${id}`);
+    }
+  }
+  return false;
+};
 var GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 var COUNT3 = /^\s*\+?([0-9]+)\s*$/;
 var esc = (v) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -5278,9 +5294,19 @@ function apply22(xml) {
       keys.set(id, cr ? cr.children.filter((c) => c.local === "qti-value").map((v) => v.text.trim()) : []);
     }
   const edits = [];
+  const replacements = [];
   for (const g of all.filter((e) => e.local === "qti-graphic-gap-match-interaction")) {
     const p = g.name.slice(0, g.name.length - g.local.length);
     const kids = g.children;
+    const writtenChoice = kids.some((c) => c.local === "qti-gap-text" || c.local === "qti-gap-img");
+    const qtiObjects = kids.filter((c) => c.local === "qti-object");
+    if (qtiObjects.length > 0 && (!writtenChoice || repeatsAChoice(g)))
+      continue;
+    for (const o of qtiObjects) {
+      replacements.push({ start: o.start + 1, end: o.start + 1 + o.name.length, text: `${p}object` });
+      if (o.closeStart !== o.end)
+        replacements.push({ start: o.closeStart + 2, end: o.closeStart + 2 + o.name.length, text: `${p}object` });
+    }
     const hasImage = kids.some((c) => c.local === "img" || c.local === "picture" || c.local === "object" || c.local === "qti-object");
     const hasChoice = kids.some((c) => c.local === "qti-gap-text" || c.local === "qti-gap-img");
     if (hasImage && hasChoice)
@@ -5310,11 +5336,12 @@ function apply22(xml) {
       edits.push({ at: img.end, text });
     }
   }
-  if (!edits.length)
+  if (!edits.length && !replacements.length)
     return null;
   let out = xml;
-  for (const e of edits.sort((a, b) => b.at - a.at))
-    out = out.slice(0, e.at) + e.text + out.slice(e.at);
+  const spans = [...edits.map((e) => ({ start: e.at, end: e.at, text: e.text })), ...replacements];
+  for (const e of spans.sort((a, b) => b.start - a.start || b.end - a.end))
+    out = out.slice(0, e.start) + e.text + out.slice(e.end);
   return out;
 }
 var rule27 = {

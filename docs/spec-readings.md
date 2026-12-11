@@ -6477,7 +6477,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
     into the content, the placeholder reaches every client that renders the item (whether an inline `data:` image
     fits the one hash-addressed media store is QTI-service's to rule); QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (one
     image, one or more gap choices) and IM §5.60.7; the old service never read the body when it graded
-    (`assessment-item.ts:455-484`, `process.ts:441-465`), so it graded the key literally.
+    (`assessment-item.ts:455-484`, `process.ts:441-465`), so it graded the key literally. A background written as a
+    `qti-object` (no QTI element) is written an HTML `object`, its `data` and size as written, and no second image is
+    added, where the interaction writes its gap choices and repeats no choice identifier: the old service compiled
+    exactly those (QTI-service's census over the 197 such items: 113 compiled, their keys graded as upstream graded
+    them), and refused one with no gap choice (57, `element`) or a repeated hotspot (29, `duplicate-identifier`),
+    which is left as written, so the core refuses it too (QTI-service's ruling of 2026-12-11, choice (a), narrowed).
   - `full-marks` (shim: TimeBack's store write never carried it; the converter now writes it, `codemodShims`): SCORE's declaration gets `normal-maximum` equal to
     the full marks the old service inferred, found by interpreting the program over every path (a positive MAXSCORE,
     else the first declared mapping's maximum where a `qti-map-response` ran, else the largest literal SCORE, else

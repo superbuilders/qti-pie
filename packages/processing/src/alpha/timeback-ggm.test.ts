@@ -169,36 +169,90 @@ describe("TimeBack's graph widgets", () => {
     assert.strictEqual(read.ok ? "compiled" : read.refusal.code, "element");
   });
 
+  it("takes a plain object as the background and gives its gap choices, no second image", () => {
+    const xml = widget(
+      ["_answer-point-A _hotspot_4_-2"],
+      `<object data="grid.png" type="image/png" width="480" height="480"/>`,
+      ["_hotspot_4_-2"],
+    );
+    const written = codemodTimeBack(xml)?.xml ?? xml;
+    assert.notInclude(written, "data:image/gif", "no image beside the background");
+    assert.include(
+      written,
+      `<object data="grid.png" type="image/png" width="480" height="480"/><qti-gap-text identifier="_answer-point-A" match-max="1">`,
+    );
+    assert.strictEqual(verdict(timeBack(xml), "_answer-point-A _hotspot_4_-2"), "right");
+    assert.notInclude(
+      codemodTimeBack(written)?.fired ?? [],
+      "ggm-image",
+      "a second pass changes nothing",
+    );
+  });
+
   it.effect(
-    "take a qti-object or object as the background: no second image, gap choices only, a second pass changes nothing",
+    "write a qti-object background an object only beside written gap choices and no repeated choice, as the old service compiled it",
     (ctx) =>
       everyMember(
         ctx,
         {
-          box: "a graph widget whose background is a qti-object or a plain object",
+          box: "a graph widget with a qti-object background: with its gap choice written, without one, and with a hotspot written twice",
           members: [
-            `<qti-object data="grid.png" type="image/png" width="480" height="480"/>`,
-            `<object data="grid.png" type="image/png" width="480" height="480"/>`,
+            {
+              choices: `<qti-gap-text identifier="_answer-point-A" match-max="1">A</qti-gap-text>`,
+              compiles: true,
+              hotspots: ["_hotspot_4_-2"],
+            },
+            { choices: "", compiles: false, hotspots: ["_hotspot_4_-2"] },
+            {
+              choices: `<qti-gap-text identifier="_answer-point-A" match-max="1">A</qti-gap-text>`,
+              compiles: false,
+              hotspots: ["_hotspot_4_-2", "_hotspot_4_-2"],
+            },
           ],
           oracle:
-            "QTI 3.0.1 GraphicGapMatchInteractionDType: one background (an img, picture or object) and its gap choices",
-          suite: "processing/alpha/ggm-object-background",
+            "the old service (qti-pie 9b4f7067 under beyond-qti-2 9d08345), QTI-service's census over the 197 such items: it compiled one whose gap choices are written and no choice repeats, the key right (113 items, 200), and refused one with no gap choice (57, element) or a repeated hotspot (29, duplicate-identifier)",
+          suite: "processing/alpha/ggm-qti-object",
         },
-        (background) => {
-          const xml = widget(["_answer-point-A _hotspot_4_-2"], background, ["_hotspot_4_-2"]);
+        ({ choices, compiles, hotspots }) => {
+          const xml = widget(
+            ["_answer-point-A _hotspot_4_-2"],
+            `<qti-object data="grid.png" type="image/png" width="480" height="480"/>${choices}`,
+            hotspots,
+          );
           const written = codemodTimeBack(xml)?.xml ?? xml;
           assert.notInclude(written, "data:image/gif", "no image beside the background");
-          assert.include(
-            written,
-            `${background}<qti-gap-text identifier="_answer-point-A" match-max="1">`,
-            "the gap choice written after the background",
-          );
-          assert.notInclude(
-            codemodTimeBack(written)?.fired ?? [],
-            "ggm-image",
-            "a second pass changes nothing",
-          );
+          const read = repairedItem(repairedText(xml), { sha256: "7".repeat(64) }, noGraderHost);
+          if (compiles) {
+            assert.include(
+              written,
+              `<object data="grid.png" type="image/png" width="480" height="480"/>`,
+            );
+            assert.notInclude(written, "qti-object");
+            assert.strictEqual(verdict(timeBack(xml), "_answer-point-A _hotspot_4_-2"), "right");
+          } else {
+            assert.include(written, "<qti-object", "left as written");
+            assert.strictEqual(
+              written.includes("<qti-gap-text"),
+              choices !== "",
+              "no gap choice invented",
+            );
+            assert.isFalse(read.ok, "the core refuses it");
+          }
         },
       ),
   );
+
+  it("writes a qti-object background with content an object, its close tag too", () => {
+    const xml = widget(
+      ["_answer-point-A _hotspot_4_-2"],
+      `<qti-object data="grid.svg" type="image/svg+xml" width="480" height="480">A grid</qti-object><qti-gap-text identifier="_answer-point-A" match-max="1">A</qti-gap-text>`,
+      ["_hotspot_4_-2"],
+    );
+    const written = codemodTimeBack(xml)?.xml ?? xml;
+    assert.include(
+      written,
+      `<object data="grid.svg" type="image/svg+xml" width="480" height="480">A grid</object>`,
+    );
+    assert.strictEqual(verdict(timeBack(xml), "_answer-point-A _hotspot_4_-2"), "right");
+  });
 });
