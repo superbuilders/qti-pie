@@ -21,7 +21,8 @@ import { digestOf } from "@qti-pie/pantry/package/media.ts";
 import type { PackageFile } from "@qti-pie/pantry/package/read.ts";
 import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option } from "effect";
-import { bundleDigestOf } from "#timeback/bundle.ts";
+import type { BundleStructure } from "#timeback/bundle.ts";
+import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { storedJsonOf } from "#timeback/splice.ts";
@@ -43,7 +44,15 @@ export type DocumentShape =
       readonly media: number;
       readonly stimulusRefs: number;
     }
-  | { readonly itemRefs: readonly string[]; readonly kind: "test" };
+  | {
+      readonly itemRefs: readonly string[];
+      readonly kind: "test";
+      /**
+       * Each ref's identifier as the stored text writes it, where the converter renamed it (two
+       * refs of one item): the item's key where none is given.
+       */
+      readonly refNames?: readonly string[];
+    };
 
 /**
  * A PNG of one transparent pixel, every media file's bytes: a media file's size is the store's,
@@ -142,16 +151,17 @@ const itemText = (
  *
  * @param name - The test's identifier.
  * @param itemRefs - The items' identifiers, in order.
+ * @param refNames - Each ref's identifier as written, where it is not its item's key.
  * @returns Its text.
  */
-const testText = (name: string, itemRefs: readonly string[]) =>
+const testText = (name: string, itemRefs: readonly string[], refNames: readonly string[]) =>
   [
     `<qti-assessment-test xmlns="${asi}" identifier="${name}" title="${name}">`,
     `<qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">`,
     `<qti-assessment-section identifier="S" title="S" visible="true">`,
     ...itemRefs.map(
       (item, k) =>
-        `<qti-assessment-item-ref identifier="r${String(k)}" href="${urnOf("item", item)}"/>`,
+        `<qti-assessment-item-ref identifier="${refNames[k] ?? item}" href="${urnOf("item", item)}"/>`,
     ),
     `</qti-assessment-section></qti-test-part></qti-assessment-test>`,
   ].join("");
@@ -372,6 +382,11 @@ export interface Published {
   readonly identifier: string;
   readonly kind: "item" | "test";
   readonly qti: Insert;
+  /**
+   * A test's structure as its source holds it (an item's is empty), which a test's publish states
+   * ({@link structureFactsOf}) and its bundle reads.
+   */
+  readonly structure: BundleStructure;
   readonly timeback: {
     readonly BodyContent: readonly { readonly body: string; readonly slots: bigint }[];
     readonly BodySlot: readonly never[];
@@ -473,7 +488,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
               Math.max(0, shape.bytes - new TextEncoder().encode(itemText("", shape, "")).length),
             ),
           )
-        : testText(identifier, shape.itemRefs);
+        : testText(identifier, shape.itemRefs, shape.refNames ?? []);
     const program = yield* admitted(pkg, path, type, text, media);
     const stored = program.documents[0]?.text ?? "";
     const qti = program.insert;
@@ -523,10 +538,50 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       served: servedOf(kind, target),
       start: row.start,
     }));
+    const scopeStart = (scopeKind: "part" | "section") =>
+      qti.Scope.find((row) => row.scopeKind === scopeKind)?.start ?? 0n;
+    const structure: BundleStructure =
+      shape.kind === "test"
+        ? {
+            outcomes: [],
+            parts: [
+              {
+                identifier: "P",
+                navigationMode: new TextEncoder().encode("linear"),
+                part: 0n,
+                start: scopeStart("part"),
+                submissionMode: new TextEncoder().encode("individual"),
+              },
+            ],
+            refs: references.map(({ identifier: target, row }) => ({
+              direct: true,
+              identifier: target,
+              ordinal: 0n,
+              part: 0n,
+              section: "S",
+              start: row.start,
+            })),
+            rules: [],
+            sections: [
+              {
+                fixed: false,
+                identifier: "S",
+                ordinal: 0n,
+                part: 0n,
+                partStart: scopeStart("part"),
+                required: false,
+                start: scopeStart("section"),
+                title: new TextEncoder().encode("S"),
+                visible: true,
+              },
+            ],
+          }
+        : noStructure;
     const bundle = bundleDigestOf({
       digest,
       extractor: extractorVersion,
       media: qti.Media.map((row) => ({ mediaDigest: row.mediaDigest, path: row.path })),
+      structure,
       targets: targets.map(({ identifier: target, kind, name, served, start }) => ({
         identifier: target,
         kind,
@@ -539,6 +594,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
     const published: Published = {
       ...key,
       qti,
+      structure,
       textBytes: new TextEncoder().encode(stored).length,
       timeback: {
         BodyContent: [{ body, slots: 0n }],
@@ -675,6 +731,7 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
   return {
     identifier,
     kind: template.kind,
+    structure: noStructure,
     qti: {
       ...qti,
       Choice: placed(qti.Choice),
@@ -700,7 +757,13 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
       JsonSlot: [json.slot],
       PackageBundle: [
         {
-          bundle: bundleDigestOf({ digest, extractor: extractorVersion, media: [], targets: [] }),
+          bundle: bundleDigestOf({
+            digest,
+            extractor: extractorVersion,
+            media: [],
+            structure: noStructure,
+            targets: [],
+          }),
           package: pkg,
         },
       ],
@@ -772,6 +835,43 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   XmlSlotMedia: documents.flatMap((one) => one.timeback.XmlSlotMedia),
   XmlSlotReference: documents.flatMap((one) => one.timeback.XmlSlotReference),
 });
+/**
+ * The structure facts of a test's publish: its `TestStructure` row and each of its families' rows,
+ * at its package and path.
+ *
+ * @param test - The test.
+ * @returns The facts, as a ChangeSet inserts them.
+ */
+export const structureFactsOf = (test: Published) => {
+  const at = { package: test.qti.Package[0]?.package ?? "", path: "t.xml" } as const;
+
+  return {
+    StructureItemRef: test.structure.refs.map((ref) => ({
+      ...at,
+      ...ref,
+      kind: "item" as const,
+      name: "href" as const,
+      scopeKind: "member" as const,
+    })),
+    StructureOutcome: test.structure.outcomes.map((outcome) => ({ ...at, ...outcome })),
+    StructurePart: test.structure.parts.map((part) => ({
+      ...at,
+      ...part,
+      scopeKind: "part" as const,
+    })),
+    StructureRule: test.structure.rules.map((rule) => ({
+      ...at,
+      ...rule,
+      rule: rule.rule === "branchRule" ? ("branchRule" as const) : ("preCondition" as const),
+    })),
+    StructureSection: test.structure.sections.map((section) => ({
+      ...at,
+      ...section,
+      scopeKind: "section" as const,
+    })),
+    TestStructure: [{ ...at, root: "test" as const }],
+  };
+};
 
 /**
  * Pantry's facts of an item write (`insertItemWrite`), every relation it names.

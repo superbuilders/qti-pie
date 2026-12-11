@@ -12,7 +12,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import type { Bundle, BundleMedia, BundleTarget } from "#timeback/bundle.ts";
-import { bundleDigestOf, bundleTextOf } from "#timeback/bundle.ts";
+import { bundleDigestOf, bundleTextOf, noStructure } from "#timeback/bundle.ts";
 
 /**
  * Two distinct file and text digests.
@@ -89,7 +89,7 @@ const targetSets: readonly (readonly BundleTarget[])[] = subsets([
 const bundles: readonly Bundle[] = digests.flatMap((digest) =>
   ["t1", "t2"].flatMap((extractor) =>
     mediaSets.flatMap((media) =>
-      targetSets.map((targets) => ({ digest, extractor, media, targets })),
+      targetSets.map((targets) => ({ digest, extractor, media, structure: noStructure, targets })),
     ),
   ),
 );

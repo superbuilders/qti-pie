@@ -35,7 +35,7 @@ import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
-import { bundleDigestOf } from "#timeback/bundle.ts";
+import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
@@ -285,6 +285,7 @@ const createdItem = (name: string, pkg: string) => {
     digest: xmlDigest,
     extractor: "t1",
     media: imagePaths.map((path) => ({ mediaDigest: pngDigest, path })),
+    structure: noStructure,
     targets: [{ ...stimulusRef, identifier: "stim-1", kind: "stimulus", served: servedHref }],
   });
   const packageDigest = g.Sha256.ofBytes(
@@ -478,7 +479,13 @@ const plainItem = (name: string, pkg: string) => {
         ],
         PackageBundle: [
           {
-            bundle: bundleDigestOf({ digest: xmlDigest, extractor: "t1", media: [], targets: [] }),
+            bundle: bundleDigestOf({
+              digest: xmlDigest,
+              extractor: "t1",
+              media: [],
+              structure: noStructure,
+              targets: [],
+            }),
             package: pkg,
           },
         ],

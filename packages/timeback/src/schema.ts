@@ -103,6 +103,7 @@ import {
   ExtractorVersion,
   ReferenceKind,
   ReferenceScope,
+  ScopeKind,
 } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 
@@ -119,6 +120,10 @@ const {
   MediaReference,
   Package,
   RefKindRoot,
+  Scope,
+  Section,
+  Subsection,
+  TestPart,
 } = Qti.relations;
 
 /**
@@ -211,6 +216,14 @@ export const documentLaws = {
   "Source kept": {
     source:
       "QTI-service and the coordinator (2026-12-11): an outside grader receives the item's source exactly as TimeBack stored it (rawXml), so every version whose document calls an outside grader keeps its source's bytes, named by the version's source digest",
+  },
+  "Test structure": {
+    source:
+      "QTI-service's ask 5 (2026-12-11) and the TESTS lane's field list (beyond-qti-2 9d08345 src/qti/assessment-test.ts testStructure): a test's parts, direct sections, item refs, rules and outcome declarations are stored at load, parsed once from its source, each family whole and gapless, so no read reparses XML",
+  },
+  "Test item ref": {
+    source:
+      "QTI-service's ask 3 (2026-12-11), two Neon calls (TIMEBACK-STRUCT r1 s1): /questions looks an item ref's item up by its identifier attribute, not its href, so the stored ref is keyed by it and every item ReferenceTarget names that same key",
   },
   "Text slot": {
     source:
@@ -746,6 +759,10 @@ export const RepairId = g.closed.unordered("RepairId", [
   "text-entry-single",
   "unreadable-number-literal",
   "value-literal",
+  "test-identifier-given",
+  "test-item-ref-href-given",
+  "test-section-title-given",
+  "test-ref-placed",
 ]);
 
 /**
@@ -1079,6 +1096,186 @@ export const BodySlot = named(
 );
 
 /**
+ * A served text of a test's structure as its source holds it, exactly: its UTF-8 bytes (a part's
+ * modes, a section's title, a rule's or an outcome declaration's JSON). Bytes, not a text, since a
+ * text the store holds is NFC and these are served as the old service served them, whatever their
+ * form (QTI-service, 2026-12-11: a normalized title would change a reply); none is keyed or
+ * matched.
+ */
+export const StructureBytes = g.bytea;
+
+/**
+ * The rules a part, a section or an item ref holds: its `qti-pre-condition`s and its
+ * `qti-branch-rule`s.
+ */
+export const StructureRuleKind = g.closed.unordered("StructureRuleKind", [
+  "preCondition",
+  "branchRule",
+]);
+
+/**
+ * The unit of a package's own facts at this level ({@link PackageBundle}, {@link ReferenceTarget},
+ * {@link TestStructure} and its families): a Timeback package, by its name. It is sealed at
+ * founding, so the publish that first stores a package writes all of them whole and no later write
+ * appends to them: a test's structure is complete as its converter wrote it, with no count to
+ * keep, as {@link timebackText} seals a text's projections ("Test structure").
+ */
+const timebackPackage = g.unit.sealed("TimebackPackage", { package: ContentPackageName }, "keyed");
+
+/**
+ * A kept test version's structure, by its package and path: the anchor of its parts, direct
+ * sections, item refs, rules and root outcome declarations, each written whole by the publish that
+ * founds the package ({@link timebackPackage}). Every kept test version names one, and only a test
+ * document has one. Its rows are facts of the version's source as the converter parsed it once (the
+ * TESTS lane's field list, with the old service's repairs), not of the stored canonical text, which
+ * may differ (an item ref's identifier renamed where two refs share one, which pantry refuses), so
+ * they are keyed by the package, as {@link ReferenceTarget} is, and are part of its bundle
+ * (`#timeback/bundle.ts`).
+ */
+export const TestStructure = named(
+  "Test structure",
+  g.relation(
+    "TestStructure",
+    {
+      package: ContentPackageName,
+      path: EntryPath,
+      root: g.closedId(DocumentRoot, { only: ["test"] }),
+    },
+    ["package", "path"],
+  ),
+);
+
+/**
+ * Each `qti-test-part` of a test's root, by its ordinal from 0 in document order: its element's
+ * position (`start`, pantry's `Scope`), its `identifier`, and its `navigation-mode` and
+ * `submission-mode` as written, each its bytes ({@link StructureBytes}).
+ */
+export const StructurePart = named(
+  "Test structure",
+  g.relation.generated(
+    "StructurePart",
+    {
+      identifier: DocumentIdentifier,
+      navigationMode: StructureBytes,
+      package: ContentPackageName,
+      part: g.natural,
+      path: EntryPath,
+      scopeKind: g.closedId(ScopeKind, { only: ["part"] }),
+      start: g.natural,
+      submissionMode: StructureBytes,
+    },
+    ["package", "path", "part"],
+    (p) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(p.part), 1n), g.int8)),
+    }),
+  ),
+);
+
+/**
+ * Each direct `qti-assessment-section` of a part, by the part's ordinal and its own from 0 among
+ * that part's direct sections (served as `sequence`, one more): its position, its part's position
+ * (`partStart`, pantry's `Section.part`), `identifier`, `title`,
+ * and `visible`, `required` and `fixed` as the old service read them (`visible` true where absent,
+ * the others false; an `xs:boolean` true only for `true` or `1`, whitespace collapsed). A nested
+ * section is no row: only its identifier is served, as an item ref's innermost section.
+ */
+export const StructureSection = named(
+  "Test structure",
+  g.relation.generated(
+    "StructureSection",
+    {
+      fixed: g.bool,
+      identifier: DocumentIdentifier,
+      ordinal: g.natural,
+      package: ContentPackageName,
+      part: g.natural,
+      partStart: g.natural,
+      path: EntryPath,
+      required: g.bool,
+      scopeKind: g.closedId(ScopeKind, { only: ["section"] }),
+      start: g.natural,
+      title: StructureBytes,
+      visible: g.bool,
+    },
+    ["package", "path", "part", "ordinal"],
+    (c) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(c.ordinal), 1n), g.int8)),
+    }),
+  ),
+);
+
+/**
+ * Each `qti-assessment-item-ref` of a test inside a section, by its element's position (pantry's
+ * `DocumentReference` and {@link ReferenceTarget}, its href's attribute `name`): `identifier`, the
+ * source's identifier attribute as written, the item key `/questions` looks the ref up by ("Test
+ * item ref"), and which no law holds unique, since the old service kept a repeated one; the part
+ * and the part's direct section whose subtree holds it (`part`, `ordinal`), whether that section is
+ * its parent (`direct`, so it is one of that section's own refs), and its innermost section's
+ * identifier (`section`). Document order, its `start`'s, is the old service's `itemRefs` order.
+ */
+export const StructureItemRef = named(
+  "Test item ref",
+  g.relation(
+    "StructureItemRef",
+    {
+      direct: g.bool,
+      identifier: DocumentIdentifier,
+      kind: g.closedId(DocumentRoot, { only: ["item"] }),
+      name: g.closedId(DocumentReference.fields.name.roster, { only: ["href"] }),
+      ordinal: g.natural,
+      package: ContentPackageName,
+      part: g.natural,
+      path: EntryPath,
+      scopeKind: g.closedId(ScopeKind, { only: ["member"] }),
+      section: DocumentIdentifier,
+      start: g.natural,
+    },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * Each rule of a part, a direct section or an item ref, by its holder's position (`owner`), its
+ * kind and its place from 0 among the holder's rules of that kind: its content value as the old
+ * service's JSON text, its bytes.
+ */
+export const StructureRule = named(
+  "Test structure",
+  g.relation.generated(
+    "StructureRule",
+    {
+      json: StructureBytes,
+      owner: g.natural,
+      package: ContentPackageName,
+      path: EntryPath,
+      place: g.natural,
+      rule: g.closedId(StructureRuleKind),
+    },
+    ["package", "path", "owner", "rule", "place"],
+    (r) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(r.place), 1n), g.int8)),
+    }),
+  ),
+);
+
+/**
+ * Each `qti-outcome-declaration` of a test's root, by its place from 0 in document order: the
+ * object the old service served for it, as its JSON text's bytes (its identifier, cardinality, base
+ * type, normal bounds and default values, each where it serves one).
+ */
+export const StructureOutcome = named(
+  "Test structure",
+  g.relation.generated(
+    "StructureOutcome",
+    { json: StructureBytes, package: ContentPackageName, path: EntryPath, place: g.natural },
+    ["package", "path", "place"],
+    (o) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(o.place), 1n), g.int8)),
+    }),
+  ),
+);
+
+/**
  * The stored level: every relation above, the key's unit, and the laws over stored fields.
  */
 export const TimebackStored = g.schema.extend(
@@ -1119,6 +1316,13 @@ export const TimebackStored = g.schema.extend(
     BodyContent,
     SourceBytes,
     BodySlot,
+    StructureRuleKind,
+    TestStructure,
+    StructurePart,
+    StructureSection,
+    StructureItemRef,
+    StructureRule,
+    StructureOutcome,
   ],
   [
     timebackKey,
@@ -1438,6 +1642,7 @@ export const TimebackStored = g.schema.extend(
     ),
     timebackText,
     timebackBody,
+    timebackPackage,
     named("Content JSON", g.contained(g.on(ContentJson, "xml"), g.on(Content, "digest"))),
     named(
       "Content JSON",
@@ -1669,6 +1874,129 @@ export const TimebackStored = g.schema.extend(
       "Version body",
       g.contained(g.on(VersionDocument, "bodyDigest"), g.on(BodyContent, "bodyDigest")),
     ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(TestStructure, "package", "path", "root"),
+        g.on(Document, "package", "path", "root"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
+          "package",
+          "path",
+        ),
+        g.on(TestStructure, "package", "path"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructurePart, "package", "path", g.pred("part")),
+        g.on(StructurePart, "package", "path", "part"),
+      ),
+    ),
+    named("Test structure", g.key(g.on(StructurePart, "package", "path", "start"))),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructurePart, "package", "path", "start", "scopeKind"),
+        g.on(Scope, "package", "path", "start", "scopeKind"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructurePart, "package", "path", "start", "part"),
+        g.on(TestPart, "package", "path", "start", "ordinal"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureSection, "package", "path", "part", "partStart"),
+        g.on(StructurePart, "package", "path", "part", "start"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureSection, "package", "path", "start", "partStart", "ordinal"),
+        g.on(Section, "package", "path", "start", "part", "ordinal"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureSection, "package", "path", "part", g.pred("ordinal")),
+        g.on(StructureSection, "package", "path", "part", "ordinal"),
+      ),
+    ),
+    named("Test structure", g.key(g.on(StructureSection, "package", "path", "start"))),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureSection, "package", "path", "start", "scopeKind"),
+        g.on(Scope, "package", "path", "start", "scopeKind"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureItemRef, "package", "path", "part", "ordinal"),
+        g.on(StructureSection, "package", "path", "part", "ordinal"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureItemRef, "package", "path", "start", "scopeKind"),
+        g.on(Scope, "package", "path", "start", "scopeKind"),
+      ),
+    ),
+
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureRule, "package", "path", "owner", "rule", g.pred("place")),
+        g.on(StructureRule, "package", "path", "owner", "rule", "place"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureOutcome, "package", "path", g.pred("place")),
+        g.on(StructureOutcome, "package", "path", "place"),
+      ),
+    ),
+    named(
+      "Test item ref",
+      g.key(g.on(ReferenceTarget, "package", "path", "start", "name", "kind", "identifier")),
+    ),
+    named(
+      "Test item ref",
+      g.contained(
+        g.on(StructureItemRef, "package", "path", "start", "name", "kind", "identifier"),
+        g.on(ReferenceTarget, "package", "path", "start", "name", "kind", "identifier"),
+      ),
+    ),
+    named(
+      "Test item ref",
+      g.contained(
+        g.on(
+          g.select(ReferenceTarget, (t) => g.Logic.eq(t.kind, "item")),
+          "package",
+          "path",
+          "start",
+          "name",
+          "identifier",
+        ),
+        g.on(StructureItemRef, "package", "path", "start", "name", "identifier"),
+      ),
+    ),
   ],
 );
 
@@ -1805,6 +2133,75 @@ export const VersionMedia = g.derived(
         .match(VersionDocument, { bodyDigest, package: pkg, path })
         .match(BodySlot, { bodyDigest, target })
         .find({ package: pkg, path, target });
+    }),
+);
+
+/**
+ * Each part of a structured test as pantry read the stored text: every one is a
+ * {@link StructurePart} at its position and ordinal, so no part of the test is left out of its
+ * structure ("Test structure"). A law's side, read at COMMIT.
+ */
+export const StructuredTestPart = g.derived(
+  "StructuredTestPart",
+  g.query(TimebackStored).rule((r) => {
+    const { package: pkg, path } = g.v(TestStructure, "structuredTest");
+    const { ordinal, start } = g.v(TestPart, "structuredPart");
+
+    return r
+      .match(TestStructure, { package: pkg, path })
+      .match(TestPart, { ordinal, package: pkg, path, start })
+      .find({ ordinal, package: pkg, path, start });
+  }),
+);
+
+/**
+ * Each direct section of a structured test's part as pantry read the stored text, a section no
+ * other section holds: every one is a {@link StructureSection} at its position, so no direct section
+ * is left out ("Test structure"). A law's side, read at COMMIT.
+ */
+export const StructuredTestSection = g.derived(
+  "StructuredTestSection",
+  g.query(TimebackStored).rule((r) => {
+    const { package: pkg, path } = g.v(TestStructure, "sectionedTest");
+    const { start } = g.v(Section, "structuredSection");
+
+    return r
+      .match(TestStructure, { package: pkg, path })
+      .match(Section, { package: pkg, path, start })
+      .where(r.not(Subsection, { package: pkg, path, section: start }))
+      .find({ package: pkg, path, start });
+  }),
+);
+
+/**
+ * Each element a test's rule may stand on: a stored part, direct section or item ref, by its
+ * position. A rule's holder is one ("Test structure"), so no rule hangs on a nested section or any
+ * other element. A law's side, read at COMMIT.
+ */
+export const StructureOwner = g.derived(
+  "StructureOwner",
+  g
+    .query(TimebackStored)
+    .rule((r) => {
+      const { package: pkg, path, start } = g.v(StructurePart, "ownerPart");
+
+      return r
+        .match(StructurePart, { package: pkg, path, start })
+        .find({ package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start } = g.v(StructureSection, "ownerSection");
+
+      return r
+        .match(StructureSection, { package: pkg, path, start })
+        .find({ package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start } = g.v(StructureItemRef, "ownerRef");
+
+      return r
+        .match(StructureItemRef, { package: pkg, path, start })
+        .find({ package: pkg, path, start });
     }),
 );
 
@@ -2037,6 +2434,9 @@ export const Timeback = g.schema.extend(
     VersionTarget,
     OutsideGradedSource,
     RenamedResponse,
+    StructuredTestPart,
+    StructuredTestSection,
+    StructureOwner,
   ],
   [
     named(
@@ -2158,6 +2558,28 @@ export const Timeback = g.schema.extend(
       g.contained(
         g.on(ResponseShape, "kind", "identifier", "number", "response"),
         g.on(RenamedResponse, "kind", "identifier", "number", "response"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructuredTestPart, "package", "path", "start", "ordinal"),
+        g.on(StructurePart, "package", "path", "start", "part"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructuredTestSection, "package", "path", "start"),
+        g.on(StructureSection, "package", "path", "start"),
+      ),
+    ),
+    named("Test structure", g.key(g.on(StructureOwner, "package", "path", "start"))),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureRule, "package", "path", "owner"),
+        g.on(StructureOwner, "package", "path", "start"),
       ),
     ),
     named(

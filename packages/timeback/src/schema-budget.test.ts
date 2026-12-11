@@ -8,8 +8,8 @@
  * At grizzle 79943d0c the level installs 21 base tables and 4 stored derived ones. Three of the
  * derived ones (`ChangeStep`, `VersionAdded`, `VersionAfter`) are stored only because laws read
  * them, which grizzle's F-UPKEEP step 1 makes live (DESIGN-T-REVIEW T3): when the pin carries it,
- * regenerate and lower each budget to what it produces. The indexes include the one `testItemsOf`
- * drafts on `ReferenceTarget(kind, package, path)` (DESIGN-T-REVIEW R3), the one `keysWithMetadata`
+ * regenerate and lower each budget to what it produces. `testItemsOf` reads its refs from
+ * `StructureItemRef`'s key, so it drafts no index on `ReferenceTarget`; the one `keysWithMetadata`
  * drafts on `MetadataString(kind, depth, path, valueDigest)`, and `CurrentChange`'s declared key
  * `(identifier, kind)`, which serves every probe of a key's latest change (R1).
  *
@@ -43,17 +43,21 @@ const InstalledTables = Schema.Struct({
 const levelSchemas = ["timeback", "timeback_stored"] as const;
 
 /**
- * The tables the level installs at grizzle 78ed34da with the lists (lane TIMEBACK-PERF), which add
- * `VersionListing` and the stored `LiveEntry`.
+ * The tables the level installs at grizzle 47f03b72: with the lists (lane TIMEBACK-PERF), which add
+ * `VersionListing` and the stored `LiveEntry`, 27; and the test structure (lane TIMEBACK-STRUCT),
+ * which adds its relations (`TestStructure`, `StructurePart`, `StructureSection`,
+ * `StructureItemRef`, `StructureRule`, `StructureOutcome`) and the derived `StructureOwner`,
+ * stored since a containment reads it.
  */
-const tableBudget = 27;
+const tableBudget = 32;
 
 /**
- * The indexes the level installs at grizzle 78ed34da, primary keys included, with the lists (lane
+ * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
  * TIMEBACK-PERF): `LiveEntry`'s key and one index a sort, `VersionListing`'s key, and "Created
- * after the load"'s key of the floor's ordinal and its containment's index of a key's floor.
+ * after the load"'s key of the floor's ordinal and its containment's index of a key's floor; and
+ * the test structure's keys and law indexes (lane TIMEBACK-STRUCT).
  */
-const indexBudget = 85;
+const indexBudget = 98;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content`, and the

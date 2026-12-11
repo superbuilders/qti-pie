@@ -78,6 +78,11 @@ import {
   RevisionFloor,
   SourceBytes,
   Standing,
+  StructureItemRef,
+  StructureOutcome,
+  StructurePart,
+  StructureRule,
+  StructureSection,
   TestTool,
   Timeback,
   VersionDocument,
@@ -521,6 +526,134 @@ const documentTargetsOf = (at: ReplyTerms) =>
   });
 
 /**
+ * A test version's package and path, and its kind, as parent variables of its structure's reads.
+ */
+interface StructureTerms {
+  readonly kind: KindTerm;
+  readonly package: g.TermOf<typeof VersionDocument.fields.package, unknown, g.InputOrigin>;
+  readonly path: g.TermOf<typeof VersionDocument.fields.path, unknown, g.InputOrigin>;
+}
+
+/**
+ * Build a test version's parts, each by its ordinal (`TestStructure`'s family of
+ * `#timeback/schema.ts`), read only where the version is a test's.
+ *
+ * @param at - The version's row.
+ * @returns Each part.
+ */
+const structurePartsOf = (at: StructureTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { identifier, navigationMode, part, start, submissionMode } = g.v(
+      StructurePart,
+      "structurePart",
+    );
+
+    return r
+      .match(StructurePart, {
+        identifier,
+        navigationMode,
+        package: at.package,
+        part,
+        path: at.path,
+        start,
+        submissionMode,
+      })
+      .where(g.Logic.eq(at.kind, "test"))
+      .find({ identifier, navigationMode, part, start, submissionMode });
+  });
+
+/**
+ * Build a test version's direct sections, each by its part and ordinal.
+ *
+ * @param at - The version's row.
+ * @returns Each section.
+ */
+const structureSectionsOf = (at: StructureTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { fixed, identifier, ordinal, part, required, start, title, visible } = g.v(
+      StructureSection,
+      "structureSection",
+    );
+
+    return r
+      .match(StructureSection, {
+        fixed,
+        identifier,
+        ordinal,
+        package: at.package,
+        part,
+        path: at.path,
+        required,
+        start,
+        title,
+        visible,
+      })
+      .where(g.Logic.eq(at.kind, "test"))
+      .find({ fixed, identifier, ordinal, part, required, start, title, visible });
+  });
+
+/**
+ * Build a test version's item refs, each by its position, with the item key it names and where it
+ * stands; the href each serves is its `ReferenceTarget`'s, among the version's targets.
+ *
+ * @param at - The version's row.
+ * @returns Each item ref.
+ */
+const structureRefsOf = (at: StructureTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { direct, identifier, ordinal, part, section, start } = g.v(
+      StructureItemRef,
+      "structureRef",
+    );
+
+    return r
+      .match(StructureItemRef, {
+        direct,
+        identifier,
+        ordinal,
+        package: at.package,
+        part,
+        path: at.path,
+        section,
+        start,
+      })
+      .where(g.Logic.eq(at.kind, "test"))
+      .find({ direct, identifier, ordinal, part, section, start });
+  });
+
+/**
+ * Build a test version's rules, each by its holder's position, its kind and its place.
+ *
+ * @param at - The version's row.
+ * @returns Each rule's content value, as JSON text.
+ */
+const structureRulesOf = (at: StructureTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { json, owner, place, rule } = g.v(StructureRule, "structureRule");
+
+    return r
+      .match(StructureRule, { json, owner, package: at.package, path: at.path, place, rule })
+      .where(g.Logic.eq(at.kind, "test"))
+      .find({ json, owner, place, rule });
+  });
+
+/**
+ * Build a test version's outcome declarations, each by its place, as JSON text.
+ *
+ * @param at - The version's row.
+ * @returns Each declaration.
+ */
+const structureOutcomesOf = (at: StructureTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { json, place } = g.v(StructureOutcome, "structureOutcome");
+
+    return r
+      .match(StructureOutcome, { json, package: at.package, path: at.path, place })
+      .where(g.Logic.eq(at.kind, "test"))
+      .find({ json, place });
+  });
+
+/**
  * A GET of a key's current document, one statement: the key's state (its name, latest change with
  * its revision, times, standing, version, and the changes whose owner and metadata hold) and its
  * current version's reply: the canonical XML, its JSON content and the version's body, each stored
@@ -655,7 +788,12 @@ const replyOfKey = <PI, PK, O>(key: {
     .attach("targets", (row) => documentTargetsOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
-    .attach("tools", (row) => toolsOf(row), "array");
+    .attach("tools", (row) => toolsOf(row), "array")
+    .attach("parts", (row) => structurePartsOf(row), "array")
+    .attach("sections", (row) => structureSectionsOf(row), "array")
+    .attach("itemRefs", (row) => structureRefsOf(row), "array")
+    .attach("rules", (row) => structureRulesOf(row), "array")
+    .attach("outcomes", (row) => structureOutcomesOf(row), "array");
 
 /**
  * A GET's reply of the key its parameters name ({@link replyOfKey}).
@@ -1359,6 +1497,23 @@ const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
 });
 
 /**
+ * A test publish's facts: {@link publishFacts}, and the test's structure as its source holds it,
+ * its parts, direct sections, item refs, rules and outcome declarations, each family whole
+ * (`TestStructure` and its kin of `#timeback/schema.ts`).
+ */
+const testPublishFacts = g.ChangeSet.union(
+  publishFacts,
+  g.ChangeSet.empty(Timeback).insertAll({
+    StructureItemRef: [],
+    StructureOutcome: [],
+    StructurePart: [],
+    StructureRule: [],
+    StructureSection: [],
+    TestStructure: [],
+  }),
+);
+
+/**
  * A create that publishes a new item package.
  */
 export const createItemPublished = g.ChangeSet.union(
@@ -1379,7 +1534,7 @@ export const createStimulusPublished = g.ChangeSet.union(
  */
 export const createTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, createWrite),
-  publishFacts,
+  testPublishFacts,
 ).read("reply", () => replyRead);
 
 /**
@@ -1403,7 +1558,7 @@ export const continueStimulusPublished = g.ChangeSet.union(
  */
 export const continueTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, continueWrite),
-  publishFacts,
+  testPublishFacts,
 ).read("reply", () => replyRead);
 
 /**
@@ -1427,7 +1582,7 @@ export const reviveStimulusPublished = g.ChangeSet.union(
  */
 export const reviveTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, reviveWrite),
-  publishFacts,
+  testPublishFacts,
 ).read("reply", () => replyRead);
 
 /**
@@ -1452,7 +1607,7 @@ export const loadStimulusPublished = g.ChangeSet.union(
  */
 export const loadTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, loadWrite),
-  publishFacts,
+  testPublishFacts,
 );
 
 /**
@@ -1678,13 +1833,20 @@ export const testItemsOf = g.answered(
     .attach("owner", (test) => ownerOf(test), "array")
     .attach("metadata", (test) => metadataOf(test), "array")
     .attach("tools", (test) => toolsOf(test), "array")
+    .attach("targets", (test) => documentTargetsOf(test), "array")
+    .attach("parts", (test) => structurePartsOf(test), "array")
+    .attach("sections", (test) => structureSectionsOf(test), "array")
+    .attach("rules", (test) => structureRulesOf(test), "array")
     .attach(
       "refs",
       (test) =>
         g
           .query(Timeback)
           .rule((r) => {
-            const { identifier, start } = g.v(ReferenceTarget, "itemRef");
+            const { direct, identifier, ordinal, part, section, start } = g.v(
+              StructureItemRef,
+              "itemRef",
+            );
             const {
               createdAt,
               hasMetadata,
@@ -1711,11 +1873,14 @@ export const testItemsOf = g.answered(
             const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
 
             return r
-              .match(ReferenceTarget, {
+              .match(StructureItemRef, {
+                direct,
                 identifier,
-                kind: "item",
+                ordinal,
                 package: test.package,
+                part,
                 path: test.path,
+                section,
                 start,
               })
               .match(CurrentChange, {
@@ -1757,6 +1922,7 @@ export const testItemsOf = g.answered(
                 content,
                 createdAt,
                 digest,
+                direct,
                 extractor,
                 hasMetadata,
                 identifier,
@@ -1764,10 +1930,13 @@ export const testItemsOf = g.answered(
                 kind: DocumentRoot.handle("item"),
                 metadataSeq,
                 number: version,
+                ordinal,
                 ownerSeq,
                 package: pkg,
+                part,
                 path,
                 revision,
+                section,
                 start,
                 toolsSeq,
                 updatedAt,

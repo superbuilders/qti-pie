@@ -92,6 +92,7 @@ import {
   publishedOf,
   rekeyed,
   testQtiOf,
+  structureFactsOf,
   timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { ServerSpan } from "#timeback/sla/observer.ts";
@@ -845,7 +846,13 @@ const measureSlas = Effect.gen(function* measureSlas() {
       Effect.gen(function* publishTest() {
         const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
         const input = (document: Published) => ({
-          facts: { insert: { ...testQtiOf(document), ...timebackFactsOf([document]) } },
+          facts: {
+            insert: {
+              ...testQtiOf(document),
+              ...timebackFactsOf([document]),
+              ...structureFactsOf(document),
+            },
+          },
           params: createParamsOf(document),
         });
         const tally =

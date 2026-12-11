@@ -35,6 +35,7 @@ import {
   loadInputOf,
   publishedOf,
   testQtiOf,
+  structureFactsOf,
   timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { Published } from "#timeback/sla/documents.ts";
@@ -67,10 +68,13 @@ const testItemsPerRef = 1;
 const itemShape = { bytes: 4096, kind: "item", media: 2, stimulusRefs: 0 } as const;
 
 /**
- * The descents a `createTestPublished` call makes a ref, at this pin (measured 2026-12-11, grizzle
- * `79943d0c`), of every relation together: each new row's own index searches and law checks.
+ * The descents a `createTestPublished` call makes a ref, of every relation together: each new row's
+ * own index searches and law checks. 28 a ref at grizzle `78ed34da` before the test's structure,
+ * and its item ref's `StructureItemRef` row adds 6 (lane TIMEBACK-STRUCT, measured 2026-12-11): its
+ * two index entries, its checks of `Scope`, `ReferenceTarget` and its section, and
+ * `ReferenceTarget`'s check of it ("Test item ref"), each one descent.
  */
-const publishTestPerRef = 32;
+const publishTestPerRef = 34;
 
 /**
  * Of {@link publishTestPerRef}, the descents a ref makes of the one parent row every ref of the
@@ -83,6 +87,7 @@ const publishTestParentsPerRef: Readonly<Record<string, number>> = {
   content_json: 2,
   document: 2,
   package_bundle: 2,
+  structure_section: 1,
 };
 
 /**
@@ -212,7 +217,9 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     Effect.gen(function* writes() {
       const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
       const publishOf = (test: Published) => ({
-        facts: { insert: { ...testQtiOf(test), ...timebackFactsOf([test]) } },
+        facts: {
+        insert: { ...testQtiOf(test), ...timebackFactsOf([test]), ...structureFactsOf(test) },
+      },
         params: createParamsOf(test),
       });
       const [fewTest, moreTest] = tests;
