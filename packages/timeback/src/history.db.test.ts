@@ -2,15 +2,16 @@
  * TimeBack's history loaded as QTI-service's driver loads it (2026-12-11): each change of a key its
  * own loader call, oldest first, a version's call `loadItemPublished` of `publishFactsOf`'s facts
  * (`itemFactsOf` and `versionFactsAt`) with the change, the key stated again and the version's
- * listing, a withdrawal's call `loadWrite` of its change alone. Key `A` loads version 0, version 1
- * and its withdrawal; key `B` loads version 0, its withdrawal and version 1 reviving it. The oracle
- * is the history the test states, each content JSON as TimeBack holds it, with no `rawXml` member
- * (none of E2E-SMOKE's 4,000 sampled rows has one): read back, the reader's `replyOf` serves `B`'s
- * version 1 at its revival's change and nothing of withdrawn `A`; `replyAt` serves each kept
- * version's own source, title and content JSON byte for byte, `A`'s with its withdrawn standing;
- * the lists, count and search hold `B` alone, under its latest version's title; and the loader's
- * `versionDigestsOf` answers each loaded version's admission digest and no row for a version never
- * loaded.
+ * listing, a withdrawal's call `loadWrite` of its change alone; a key's current row, its last,
+ * carries TimeBack's revision (`ChangeRevision`), a history row none. Key `A` loads version 0,
+ * version 1 and its withdrawal; key `B` loads version 0, its withdrawal and version 1 reviving it.
+ * The oracle is the history the test states, each content JSON as TimeBack holds it, with no
+ * `rawXml` member (none of E2E-SMOKE's 4,000 sampled rows has one): read back, the reader's
+ * `replyOf` serves `B`'s version 1 at its revival's change and nothing of withdrawn `A`; `replyAt`
+ * serves each kept version's own source, title and content JSON byte for byte, `A`'s with its
+ * withdrawn standing; the lists, count and search hold `B` alone, under its latest version's title;
+ * and the loader's `versionDigestsOf` answers each loaded version's admission digest and no row for
+ * a version never loaded.
  *
  * @module
  */
@@ -25,7 +26,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Duration, Effect, Formatter } from "effect";
+import { Duration, Effect, Formatter, Option } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
@@ -93,7 +94,10 @@ const mungedOf = (sent: string, identifier: string, title: string): Munged => ({
 interface Step {
   readonly createdAt: bigint;
   readonly identifier: string;
-  readonly revision: bigint;
+  /**
+   * TimeBack's revision of the change, held only on a key's current row: none for a history row.
+   */
+  readonly revision: Option.Option<bigint>;
   readonly seq: bigint;
   readonly standing: "live" | "withdrawn";
   readonly updatedAt: bigint;
@@ -120,7 +124,6 @@ const changeOf = (step: Step) => ({
   kind: "item" as const,
   metadataSeq: step.factsSeq,
   ownerSeq: step.factsSeq,
-  revision: step.revision,
   seq: step.seq,
   source: "timeback" as const,
   standing: step.standing,
@@ -128,6 +131,27 @@ const changeOf = (step: Step) => ({
   updatedAt: documentTime(step.updatedAt),
   version: step.version,
 });
+
+/**
+ * A step's `ChangeRevision` row, where TimeBack held a revision: a key's current row alone.
+ *
+ * @param step - The step.
+ * @returns The row, or none.
+ */
+const revisionsOf = (step: Step) =>
+  Option.match(step.revision, {
+    onNone: () => [],
+    onSome: (revision) => [
+      {
+        floor: 0n,
+        identifier: step.identifier,
+        kind: "item" as const,
+        revision,
+        seq: step.seq,
+        source: "timeback" as const,
+      },
+    ],
+  });
 
 /**
  * A key's `DocumentKey` row, stated again on each of its calls.
@@ -164,6 +188,7 @@ const emptyLoad = {
   ...noFacts,
   BodyContent: [],
   BodySlot: [],
+  ChangeRevision: [],
   ChoiceRename: [],
   ContentJson: [],
   ContentRawXml: [],
@@ -263,6 +288,7 @@ describe("a loaded history", () => {
                 number: version.number,
                 seq: step.seq,
               }),
+              ChangeRevision: revisionsOf(step),
               DocumentChange: [changeOf(step)],
               DocumentKey: [keyOf(version.identifier, ordinals.get(version.identifier) ?? 0n)],
               VersionListing: [
@@ -282,6 +308,7 @@ describe("a loaded history", () => {
           facts: {
             insert: {
               ...emptyLoad,
+              ChangeRevision: revisionsOf(step),
               DocumentChange: [changeOf(step)],
               DocumentKey: [keyOf(step.identifier, ordinals.get(step.identifier) ?? 0n)],
             },
@@ -295,7 +322,7 @@ describe("a loaded history", () => {
             createdAt: at(0),
             factsSeq: 0n,
             identifier: a,
-            revision: 1n,
+            revision: Option.none(),
             seq: 0n,
             standing: "live",
             updatedAt: at(0),
@@ -305,7 +332,7 @@ describe("a loaded history", () => {
             createdAt: at(0),
             factsSeq: 0n,
             identifier: a,
-            revision: 2n,
+            revision: Option.none(),
             seq: 1n,
             standing: "live",
             updatedAt: at(1),
@@ -315,7 +342,7 @@ describe("a loaded history", () => {
             createdAt: at(0),
             factsSeq: 0n,
             identifier: a,
-            revision: 3n,
+            revision: Option.some(3n),
             seq: 2n,
             standing: "withdrawn",
             updatedAt: at(2),
@@ -327,7 +354,7 @@ describe("a loaded history", () => {
             createdAt: at(3),
             factsSeq: 0n,
             identifier: b,
-            revision: 1n,
+            revision: Option.none(),
             seq: 0n,
             standing: "live",
             updatedAt: at(3),
@@ -337,7 +364,7 @@ describe("a loaded history", () => {
             createdAt: at(3),
             factsSeq: 0n,
             identifier: b,
-            revision: 2n,
+            revision: Option.none(),
             seq: 1n,
             standing: "withdrawn",
             updatedAt: at(4),
@@ -347,7 +374,7 @@ describe("a loaded history", () => {
             createdAt: at(3),
             factsSeq: 2n,
             identifier: b,
-            revision: 3n,
+            revision: Option.some(3n),
             seq: 2n,
             standing: "live",
             updatedAt: at(5),

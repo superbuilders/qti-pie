@@ -240,6 +240,16 @@ describe("a test's item refs", () => {
                     number: 0n,
                     seq: 0n,
                   }),
+                  ChangeRevision: [
+                    {
+                      floor: 0n,
+                      identifier: "T",
+                      kind: "test",
+                      revision: 1n,
+                      seq: 0n,
+                      source: "timeback",
+                    },
+                  ],
                   DocumentChange: [
                     {
                       createdAt: changedAt,
@@ -251,7 +261,6 @@ describe("a test's item refs", () => {
                       kind: "test",
                       metadataSeq: 0n,
                       ownerSeq: 0n,
-                      revision: 1n,
                       seq: 0n,
                       source: "timeback",
                       standing: "live",
