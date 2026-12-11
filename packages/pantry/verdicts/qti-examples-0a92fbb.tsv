@@ -5,7 +5,7 @@ qtiv2p2-examples/items/items.zip	refused	unmodeled-vocabulary
 qtiv3-examples/CAT/CAT_Test01_Adaptive_EchoAdapt.zip	refused	unmodeled-vocabulary
 qtiv3-examples/PCI/sample_pci.zip	refused	unmodeled-vocabulary
 qtiv3-examples/items/shared-vocabulary/shared-vocabulary-imsmanifest.zip	refused	attribute-admission
-qtiv3-examples/packaging/BBQsTest/BBQsTest.zip	refused	file-exists|text-copy
+qtiv3-examples/packaging/BBQsTest/BBQsTest.zip	refused	file-exists|text-copy|media-external
 qtiv3-examples/packaging/CASE/CASE.zip	refused	text-copy
 qtiv3-examples/packaging/CASEWithOutcome/CASEWithOutcome.zip	refused	text-copy
 qtiv3-examples/packaging/basicFeedbackTest/basicFeedbackTest.zip	refused	text-copy
