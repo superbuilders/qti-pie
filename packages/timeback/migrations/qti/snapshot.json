@@ -40700,6 +40700,9 @@
 								{
 									"kind": "law",
 									"law": "__json_slot_pk_xml_extractor_place_nh3lxh36ay"
+								},
+								{
+									"kind": "access"
 								}
 							]
 						}
@@ -42124,6 +42127,9 @@
 								{
 									"kind": "law",
 									"law": "__xml_slot_pk_xml_extractor_place_x4c2tkpbel"
+								},
+								{
+									"kind": "access"
 								}
 							]
 						}
@@ -42283,7 +42289,7 @@
 			"f82f8ab0adaa92f160c02bafdf290d76fbf067af2715e0201263906757a5bcc8": "7c335243d4ecf7ef0ed52e91a4c8ee9cfc9805d065854b922f3adfb1e961306f"
 		}
 	},
-	"fingerprint": "e74a8136991429ada219a689cdf0779a7266fe5734f0fad03644a9c78e12e700",
+	"fingerprint": "937eb4de60b2dc3d654e1a5a6bf2fcc44349107970027fe3a12beeae623f4cf8",
 	"format": "14:06285ee56272112fa223c5b1f66c6a22b41a244181b3c88d3709af0766cd6e39",
 	"levels": [
 		{

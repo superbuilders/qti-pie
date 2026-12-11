@@ -77,7 +77,16 @@ import { timebackConnections } from "#timeback/installations.ts";
 import { itemsMetadataMax } from "#timeback/logins.ts";
 import { packageNameOf, packageNumberOf } from "#timeback/package-name.ts";
 import type { DocumentShape, Published } from "#timeback/sla/documents.ts";
-import { factsText, loadedChangeOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
+import {
+  createParamsOf,
+  factsText,
+  itemQtiOf,
+  loadInputOf,
+  publishedOf,
+  rekeyed,
+  testQtiOf,
+  timebackFactsOf,
+} from "#timeback/sla/documents.ts";
 import type { ServerSpan } from "#timeback/sla/observer.ts";
 import { observed } from "#timeback/sla/observer.ts";
 
@@ -230,165 +239,6 @@ const countsOf = (measure: gRuntime.CallMeasure) => {
     updated: total("updated"),
   };
 };
-
-/**
- * The Timeback facts a published write states beside pantry's, as each loaded or live publish
- * names them.
- *
- * @param documents - The documents.
- * @returns Their Timeback rows, relation by relation.
- */
-const timebackFactsOf = (documents: readonly Published[]) => ({
-  BodyContent: documents.flatMap((one) => one.timeback.BodyContent),
-  BodySlot: documents.flatMap((one) => one.timeback.BodySlot),
-  ChoiceRename: documents.flatMap((one) => one.timeback.ChoiceRename),
-  ContentJson: documents.flatMap((one) => one.timeback.ContentJson),
-  DocumentMetadata: documents.flatMap((one) => one.timeback.DocumentMetadata),
-  DocumentOwner: documents.flatMap((one) => one.timeback.DocumentOwner),
-  DocumentVersion: documents.flatMap((one) => one.timeback.DocumentVersion),
-  JsonSlot: documents.flatMap((one) => one.timeback.JsonSlot),
-  JsonSlotMedia: documents.flatMap((one) => one.timeback.JsonSlotMedia),
-  JsonSlotReference: documents.flatMap((one) => one.timeback.JsonSlotReference),
-  MetadataString: documents.flatMap((one) => one.timeback.MetadataString),
-  PackageBundle: documents.flatMap((one) => one.timeback.PackageBundle),
-  ReferenceTarget: documents.flatMap((one) => one.timeback.ReferenceTarget),
-  SourceBytes: documents.flatMap((one) => one.timeback.SourceBytes),
-  TestTool: documents.flatMap((one) => one.timeback.TestTool),
-  TestTools: documents.flatMap((one) => one.timeback.TestTools),
-  VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
-  VersionRepair: documents.flatMap((one) => one.timeback.VersionRepair),
-  XmlSlot: documents.flatMap((one) => one.timeback.XmlSlot),
-  XmlSlotMedia: documents.flatMap((one) => one.timeback.XmlSlotMedia),
-  XmlSlotReference: documents.flatMap((one) => one.timeback.XmlSlotReference),
-});
-
-/**
- * Pantry's facts of an item write (`insertItemWrite`), every relation it names.
- *
- * @param documents - The documents.
- * @returns Their rows.
- */
-const itemQtiOf = (documents: readonly Published[]) => ({
-  Choice: documents.flatMap((one) => one.qti.Choice),
-  Content: documents.flatMap((one) => one.qti.Content),
-  CustomOperatorCall: documents.flatMap((one) => one.qti.CustomOperatorCall),
-  CustomOperatorDefinition: documents.flatMap((one) => one.qti.CustomOperatorDefinition),
-  CustomOperatorOperand: documents.flatMap((one) => one.qti.CustomOperatorOperand),
-  DeclarationName: documents.flatMap((one) => one.qti.DeclarationName),
-  DigitalMaterial: documents.flatMap((one) => one.qti.DigitalMaterial),
-  Document: documents.flatMap((one) => one.qti.Document),
-  DocumentReference: documents.flatMap((one) => one.qti.DocumentReference),
-  Interaction: documents.flatMap((one) => one.qti.Interaction),
-  InteractionExpectedLength: documents.flatMap((one) => one.qti.InteractionExpectedLength),
-  InteractionExpectedLines: documents.flatMap((one) => one.qti.InteractionExpectedLines),
-  ItemMode: documents.flatMap((one) => one.qti.ItemMode),
-  Media: documents.flatMap((one) => one.qti.Media),
-  MediaReference: documents.flatMap((one) => one.qti.MediaReference),
-  NormalMaximum: documents.flatMap((one) => one.qti.NormalMaximum),
-  OperandLiteral: documents.flatMap((one) => one.qti.OperandLiteral),
-  OperandVariable: documents.flatMap((one) => one.qti.OperandVariable),
-  OutcomeExternalScored: documents.flatMap((one) => one.qti.OutcomeExternalScored),
-  OutcomeHiddenFromCandidate: documents.flatMap((one) => one.qti.OutcomeHiddenFromCandidate),
-  Package: documents.flatMap((one) => one.qti.Package),
-  RubricBlockView: documents.flatMap((one) => one.qti.RubricBlockView),
-  Scope: documents.flatMap((one) => one.qti.Scope),
-  ScorerRubric: documents.flatMap((one) => one.qti.ScorerRubric),
-  TypedDeclarationName: documents.flatMap((one) => one.qti.TypedDeclarationName),
-  UncountingEndAttempt: documents.flatMap((one) => one.qti.UncountingEndAttempt),
-});
-
-/**
- * Pantry's facts of a test write (`insertTestWrite`), every relation it names.
- *
- * @param document - The test.
- * @returns Its rows.
- */
-const testQtiOf = ({ qti }: Published) => ({
-  AdaptivePoolItem: qti.AdaptivePoolItem,
-  AdaptiveRef: qti.AdaptiveRef,
-  AdaptiveRefTarget: qti.AdaptiveRefTarget,
-  AdaptiveSection: qti.AdaptiveSection,
-  Content: qti.Content,
-  CustomOperatorCall: qti.CustomOperatorCall,
-  CustomOperatorDefinition: qti.CustomOperatorDefinition,
-  CustomOperatorOperand: qti.CustomOperatorOperand,
-  DeclarationName: qti.DeclarationName,
-  DigitalMaterial: qti.DigitalMaterial,
-  Document: qti.Document,
-  DocumentReference: qti.DocumentReference,
-  ForeignPrefixedRead: qti.ForeignPrefixedRead,
-  ItemRefSection: qti.ItemRefSection,
-  ItemRefTrait: qti.ItemRefTrait,
-  LateSubmission: qti.LateSubmission,
-  MaxAttempts: qti.MaxAttempts,
-  MaxTime: qti.MaxTime,
-  Media: qti.Media,
-  MediaReference: qti.MediaReference,
-  MinTime: qti.MinTime,
-  NormalMaximum: qti.NormalMaximum,
-  OperandLiteral: qti.OperandLiteral,
-  OperandVariable: qti.OperandVariable,
-  OutcomeExternalScored: qti.OutcomeExternalScored,
-  OutcomeHiddenFromCandidate: qti.OutcomeHiddenFromCandidate,
-  Package: qti.Package,
-  PackagedReference: qti.PackagedReference,
-  RubricBlockView: qti.RubricBlockView,
-  Scope: qti.Scope,
-  ScorerRubric: qti.ScorerRubric,
-  Section: qti.Section,
-  SectionShuffle: qti.SectionShuffle,
-  SessionControl: qti.SessionControl,
-  Subsection: qti.Subsection,
-  TestIdentifier: qti.TestIdentifier,
-  TestMember: qti.TestMember,
-  TestPart: qti.TestPart,
-  TestPartTitle: qti.TestPartTitle,
-  TestRoot: qti.TestRoot,
-  TypedDeclarationName: qti.TypedDeclarationName,
-  UndeliverableTest: qti.UndeliverableTest,
-  UnlimitedAttempts: qti.UnlimitedAttempts,
-});
-
-/**
- * The input of one `loadItemPublished` call: the items' packages, their versions, and the change 0
- * and key of each as TimeBack recorded it, at the call's instant.
- *
- * @param items - The items.
- * @returns The call's input.
- */
-const loadInputOf = (items: readonly Published[]) => {
-  const micros = BigInt(Date.now()) * 1000n;
-  const loaded = items.map((item) => loadedChangeOf(item, micros));
-
-  return {
-    facts: {
-      insert: {
-        ...itemQtiOf(items),
-        ...timebackFactsOf(items),
-        DocumentChange: loaded.map(({ change }) => change),
-        DocumentKey: loaded.map(({ key }) => key),
-      },
-    },
-    params: {},
-  } as const;
-};
-
-/**
- * The parameters of a create that publishes a document: its key and version 0, of no owner,
- * metadata or tools.
- *
- * @param document - The document.
- * @returns The parameters.
- */
-const createParamsOf = (document: Published) => ({
-  hasMetadata: false,
-  hasOwner: false,
-  hasTools: false,
-  identifier: document.identifier,
-  kind: document.kind,
-  name: document.identifier,
-  version: 0n,
-});
 
 /**
  * Read a git checkout's commit.

@@ -36,6 +36,217 @@ export interface FilledSlot {
 }
 
 /**
+ * A slot of a reply's text, media or reference, as `replyOf` and `replyAt` of
+ * `#timeback/logins.ts` deliver it: its place in its text's one sequence of slots, what fills it,
+ * and its range.
+ */
+export interface TextSlot extends ReplySlot {
+  readonly fill: "media" | "reference";
+  readonly place: bigint;
+}
+
+/**
+ * A media slot's file, by its slot's place: the file's path in the version's package.
+ */
+export interface MediaFill {
+  readonly place: bigint;
+  readonly target: string;
+}
+
+/**
+ * A reference slot's reference, by its slot's place: its element's position and attribute.
+ */
+export interface ReferenceFill {
+  readonly name: string;
+  readonly place: bigint;
+  readonly start: bigint;
+}
+
+/**
+ * A media file of the version's package, by its path.
+ */
+export interface PackageMedia<Digest> {
+  readonly mediaDigest: Digest;
+  readonly path: string;
+}
+
+/**
+ * A reference of the version's document, by its element's position and attribute, with the href a
+ * reply serves in its place.
+ */
+export interface DocumentTarget {
+  readonly name: string;
+  readonly served: string;
+  readonly start: bigint;
+}
+
+/**
+ * A media slot of a reply's body, with its file's path in the version's package.
+ */
+export interface BodySlot extends ReplySlot {
+  readonly target: string;
+}
+
+/**
+ * The value of each media slot of a reply: the address the host makes of a file's digest.
+ */
+export type AddressOf<Digest> = (mediaDigest: Digest) => string;
+
+/**
+ * A reply's slot reads as `replyOf` and `replyAt` of `#timeback/logins.ts` deliver them, each one
+ * relation's range: each text's slots and their media and reference fills, the body's slots, the
+ * version's package's media files and its document's references.
+ */
+export interface ReplyReads<Digest> {
+  readonly bodySlots: readonly BodySlot[];
+  readonly jsonMedia: readonly MediaFill[];
+  readonly jsonReferences: readonly ReferenceFill[];
+  readonly jsonSlots: readonly TextSlot[];
+  readonly media: readonly PackageMedia<Digest>[];
+  readonly targets: readonly DocumentTarget[];
+  readonly xmlMedia: readonly MediaFill[];
+  readonly xmlReferences: readonly ReferenceFill[];
+  readonly xmlSlots: readonly TextSlot[];
+}
+
+/**
+ * Each slot of a reply's texts with its value, by text: the XML's, the JSON content's and the
+ * body's, each ready for {@link spliced}.
+ */
+export interface ReplyFills {
+  readonly body: readonly FilledSlot[];
+  readonly content: readonly FilledSlot[];
+  readonly xml: readonly FilledSlot[];
+}
+
+/**
+ * The address of the file at `target` in the version's package.
+ *
+ * @param files - The package's files, by path.
+ * @param target - A slot's target.
+ * @param addressOf - The host's address of a digest.
+ * @returns The address.
+ * @throws RangeError where the package holds no file at `target`: the schema holds every slot's
+ *   target among its document's media references ("Media slot"), so the read refuses rather than
+ *   serve a slot unfilled.
+ */
+const addressAt = <Digest>(
+  files: ReadonlyMap<string, PackageMedia<Digest>>,
+  target: string,
+  addressOf: AddressOf<Digest>,
+): string => {
+  const file = files.get(target);
+  if (file === undefined) {
+    throw new RangeError(`no file of the version's package is at ${target}`);
+  }
+
+  return addressOf(file.mediaDigest);
+};
+
+/**
+ * Each slot of one text with its value: a media slot's the address of its fill's file, a reference
+ * slot's the href its fill's reference serves.
+ *
+ * @param slots - The text's slots.
+ * @param media - Its media slots' fills.
+ * @param references - Its reference slots' fills.
+ * @param files - The package's files, by path.
+ * @param served - The document's served hrefs, by reference ({@link referenceKey}).
+ * @param addressOf - The host's address of a digest.
+ * @returns The slots, each with its value.
+ * @throws RangeError where a slot has no fill row of its kind, or its fill names no file or
+ *   reference of the version: the schema keeps every slot filled and every fill present ("Text
+ *   slot", "Media slot", "Reference slot").
+ */
+const textFillsOf = <Digest>(
+  slots: readonly TextSlot[],
+  media: readonly MediaFill[],
+  references: readonly ReferenceFill[],
+  files: ReadonlyMap<string, PackageMedia<Digest>>,
+  served: ReadonlyMap<string, string>,
+  addressOf: AddressOf<Digest>,
+): readonly FilledSlot[] => {
+  if (slots.length === 0) {
+    return [];
+  }
+
+  const targetAt = new Map(media.map((fill) => [fill.place, fill.target]));
+  const referenceAt = new Map(references.map((fill) => [fill.place, fill]));
+
+  return slots.map((slot): FilledSlot => {
+    switch (slot.fill) {
+      case "media": {
+        const target = targetAt.get(slot.place);
+        if (target === undefined) {
+          throw new RangeError(`media slot ${slot.place} has no file`);
+        }
+
+        return { slot, value: addressAt(files, target, addressOf) };
+      }
+      case "reference": {
+        const reference = referenceAt.get(slot.place);
+        const href = reference === undefined ? undefined : served.get(referenceKey(reference));
+        if (href === undefined) {
+          throw new RangeError(`reference slot ${slot.place} has no served href`);
+        }
+
+        return { slot, value: href };
+      }
+    }
+  });
+};
+
+/**
+ * A reference's key in a map: its element's position, then its attribute's name. A decimal
+ * position holds no space, so the first space ends it and two references share a key only where
+ * both parts are equal.
+ *
+ * @param reference - The reference.
+ * @returns Its key.
+ */
+const referenceKey = (reference: { readonly name: string; readonly start: bigint }) =>
+  `${reference.start} ${reference.name}`;
+
+/**
+ * Each slot of a reply's texts with its value: a media slot's the address of its file, a reference
+ * slot's the href its reference serves. A reply reads each of its slot relations, the package's
+ * media and the document's references as one range of one relation, so they are joined here, each
+ * by its key, in one pass over each: the read's cost is one index descent a relation whatever the
+ * count of slots (lane TIMEBACK-PERF, F1), and the package's media and the document's references
+ * reach the served texts only through the slots that name them.
+ *
+ * @param reply - The reply's slot reads.
+ * @param addressOf - The host's address of a file's digest.
+ * @returns Each text's slots, each with its value, ready for {@link spliced}.
+ * @throws RangeError where a slot has no fill row of its kind, or its fill names no file or
+ *   reference of the version: the schema keeps every slot filled and every fill present ("Text
+ *   slot", "Media slot", "Reference slot"), so the read refuses rather than serve a slot unfilled.
+ */
+export const replyFillsOf = <Digest>(
+  reply: ReplyReads<Digest>,
+  addressOf: AddressOf<Digest>,
+): ReplyFills => {
+  const files = new Map(reply.media.map((file) => [file.path, file]));
+  const served = new Map(reply.targets.map((target) => [referenceKey(target), target.served]));
+
+  return {
+    body: reply.bodySlots.map((slot) => ({
+      slot,
+      value: addressAt(files, slot.target, addressOf),
+    })),
+    content: textFillsOf(
+      reply.jsonSlots,
+      reply.jsonMedia,
+      reply.jsonReferences,
+      files,
+      served,
+      addressOf,
+    ),
+    xml: textFillsOf(reply.xmlSlots, reply.xmlMedia, reply.xmlReferences, files, served, addressOf),
+  };
+};
+
+/**
  * A value as an XML attribute's value delimited by `"`: `&`, `<` and `"` written as references
  * (XML 1.0 §3.1, AttValue), `&` first.
  *

@@ -680,6 +680,28 @@
 					},
 					{
 						"dir": "asc",
+						"expr": "xml"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "JsonSlot",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "extractor"
+					},
+					{
+						"dir": "asc",
 						"expr": "place"
 					},
 					{
@@ -710,6 +732,28 @@
 					},
 					{
 						"dir": "asc",
+						"expr": "xml"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "JsonSlotMedia",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "extractor"
+					},
+					{
+						"dir": "asc",
 						"expr": "place"
 					},
 					{
@@ -726,6 +770,28 @@
 				"kind": "every"
 			},
 			"use": "key lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "extractor"
+					},
+					{
+						"dir": "asc",
+						"expr": "xml"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "JsonSlotReference",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
 		},
 		{
 			"keys": {
@@ -1061,6 +1127,28 @@
 				"kind": "every"
 			},
 			"use": "key lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "package"
+					},
+					{
+						"dir": "asc",
+						"expr": "path"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "ReferenceTarget",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
 		},
 		{
 			"keys": {
@@ -1653,6 +1741,28 @@
 					},
 					{
 						"dir": "asc",
+						"expr": "xml"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "XmlSlot",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "extractor"
+					},
+					{
+						"dir": "asc",
 						"expr": "place"
 					},
 					{
@@ -1683,6 +1793,28 @@
 					},
 					{
 						"dir": "asc",
+						"expr": "xml"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "XmlSlotMedia",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "extractor"
+					},
+					{
+						"dir": "asc",
 						"expr": "place"
 					},
 					{
@@ -1699,6 +1831,28 @@
 				"kind": "every"
 			},
 			"use": "key lookup"
+		},
+		{
+			"keys": {
+				"equality": [
+					{
+						"dir": "asc",
+						"expr": "extractor"
+					},
+					{
+						"dir": "asc",
+						"expr": "xml"
+					}
+				],
+				"ordered": []
+			},
+			"method": "btree",
+			"relation": "XmlSlotReference",
+			"role": "access",
+			"rows": {
+				"kind": "every"
+			},
+			"use": "equality lookup"
 		},
 		{
 			"keys": {
@@ -22627,7 +22781,7 @@
 		},
 		"proved": {}
 	},
-	"seal": "7000cb12d25e43e4d9ff7c4c9752b014e5199bc50a3cb41594a06943060d0da1",
+	"seal": "2dd31efbc26e893b084f90b74d1c04575aa8efa6f2c74ac2e8ce66190675b2b3",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -32368,10 +32522,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "fill"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -32394,14 +32544,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "place"
-								},
-								{
-									"dir": "asc",
-									"field": "target"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -32412,7 +32554,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -32421,10 +32563,6 @@
 								{
 									"dir": "asc",
 									"field": "extractor"
-								},
-								{
-									"dir": "asc",
-									"field": "place"
 								},
 								{
 									"dir": "asc",
@@ -32438,29 +32576,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "package"
-								},
-								{
-									"dir": "asc",
-									"field": "path"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "Media",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -32486,19 +32602,11 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "name"
-								},
-								{
-									"dir": "asc",
 									"field": "package"
 								},
 								{
 									"dir": "asc",
 									"field": "path"
-								},
-								{
-									"dir": "asc",
-									"field": "start"
 								}
 							],
 							"ordered": []
@@ -32508,7 +32616,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -32572,10 +32680,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "fill"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -32598,14 +32702,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "place"
-								},
-								{
-									"dir": "asc",
-									"field": "target"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -32616,7 +32712,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -32625,10 +32721,6 @@
 								{
 									"dir": "asc",
 									"field": "extractor"
-								},
-								{
-									"dir": "asc",
-									"field": "place"
 								},
 								{
 									"dir": "asc",
@@ -32642,7 +32734,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					}
 				]
 			},
@@ -32812,10 +32904,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "fill"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -32838,14 +32926,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "place"
-								},
-								{
-									"dir": "asc",
-									"field": "target"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -32856,7 +32936,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -32865,10 +32945,6 @@
 								{
 									"dir": "asc",
 									"field": "extractor"
-								},
-								{
-									"dir": "asc",
-									"field": "place"
 								},
 								{
 									"dir": "asc",
@@ -32882,29 +32958,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "package"
-								},
-								{
-									"dir": "asc",
-									"field": "path"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "Media",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -32930,19 +32984,11 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "name"
-								},
-								{
-									"dir": "asc",
 									"field": "package"
 								},
 								{
 									"dir": "asc",
 									"field": "path"
-								},
-								{
-									"dir": "asc",
-									"field": "start"
 								}
 							],
 							"ordered": []
@@ -32952,7 +32998,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -33016,10 +33062,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "fill"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -33042,14 +33084,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "place"
-								},
-								{
-									"dir": "asc",
-									"field": "target"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -33060,7 +33094,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -33069,10 +33103,6 @@
 								{
 									"dir": "asc",
 									"field": "extractor"
-								},
-								{
-									"dir": "asc",
-									"field": "place"
 								},
 								{
 									"dir": "asc",
@@ -33086,7 +33116,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					}
 				]
 			},
