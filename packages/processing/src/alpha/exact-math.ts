@@ -204,7 +204,9 @@ const integerPower = (base: bigint, power: bigint): bigint => {
       result *= square;
     }
 
-    square *= square;
+    if (k > 1n) {
+      square *= square;
+    }
   }
 
   return result;
@@ -232,11 +234,28 @@ const rationalPower = (a: Rational, power: bigint): Rational | undefined => {
 const decimalNumeral = regex("^([-+]?)([0-9]*)(?:[.]([0-9]*))?(?:[eE]([-+]?[0-9]+))?$", "u");
 
 /**
+ * A numeral's leading zeros.
+ */
+const leadingZeros = regex("^0+", "u");
+
+/**
+ * The decimal exponents of the leading digit a binary64 spans: `Number.MAX_VALUE` is below 10^309
+ * and `Number.MIN_VALUE` above 10^-324 (IEEE 754 binary64, ECMA-262 §6.1.6.1).
+ */
+const decimalExponents = {
+  least: Math.floor(Math.log10(Number.MIN_VALUE)),
+  most: Math.floor(Math.log10(Number.MAX_VALUE)),
+} as const;
+
+/**
  * A decimal numeral's exact value, its digits read as written: `0.1` is 1/10, `1e+21` is 10^21,
- * `-0` is 0.
+ * `-0` is 0. None where its value is not zero and its leading digit's decimal exponent is past
+ * those a binary64 spans ({@link decimalExponents}), where a double reads it as an infinity or as
+ * zero, so a numeral never costs more bits than its digits and binary64's range: an exponent
+ * written to cost what it says (`1e400000000`) is read in one comparison, never built.
  *
  * @param text - The numeral.
- * @returns Its value, or none where it is no decimal numeral.
+ * @returns Its value, or none where it is no decimal numeral or past binary64's range.
  */
 export const decimalOf = (text: string): Rational | undefined => {
   const match = decimalNumeral.exec(text);
@@ -249,8 +268,19 @@ export const decimalOf = (text: string): Rational | undefined => {
     return undefined;
   }
 
-  const digits = BigInt(`${whole}${fraction}` || "0") * (sign === "-" ? -1n : 1n);
+  const written = `${whole}${fraction}`;
+  const significant = written.replace(leadingZeros, "");
+  if (significant === "") {
+    return zero;
+  }
+
   const scale = BigInt(exponent) - BigInt(fraction.length);
+  const leading = scale + BigInt(significant.length - 1);
+  if (leading > BigInt(decimalExponents.most) || leading < BigInt(decimalExponents.least)) {
+    return undefined;
+  }
+
+  const digits = BigInt(significant) * (sign === "-" ? -1n : 1n);
 
   return scale >= 0n
     ? rational(digits * integerPower(10n, scale), 1n)
@@ -265,6 +295,31 @@ export const decimalOf = (text: string): Rational | undefined => {
  * @returns Its logarithm.
  */
 const lg = (n: bigint): number => (n === 0n ? 0 : abs(n).toString(2).length - 1);
+
+/**
+ * The work one form's reading may still do, in term operations: each product of two terms, each
+ * term a power of a sine expands into, and each product of two monomials of exponents. It is
+ * charged before the work is done, the whole of a product at once ({@link spent}), so a reading
+ * never does more than it was given; once a charge is refused the reading is outside the class
+ * ({@link formOfTree}). A key's own form, which is trusted, is read with all it needs.
+ */
+interface Meter {
+  left: number;
+}
+
+/**
+ * Charges a meter, before the work: `false`, and the meter spent for good, where the cost is past
+ * what it has left.
+ *
+ * @param meter - The meter.
+ * @param cost - The term operations about to be done.
+ * @returns Whether they may be.
+ */
+const spent = (meter: Meter, cost: number): boolean => {
+  meter.left = cost > meter.left ? Number.NEGATIVE_INFINITY : meter.left - cost;
+
+  return meter.left >= 0;
+};
 
 /**
  * The bound below which Miller–Rabin with the first thirteen primes as witnesses decides primality
@@ -347,12 +402,17 @@ const isPrime = (n: bigint): boolean => {
 
 /**
  * A non-trivial factor of a composite odd integer by Pollard's rho with Brent's cycle finding, its
- * polynomials `x² + c` tried for `c` = 1, 2, … until one splits it.
+ * polynomials `x² + c` tried for `c` = 1, 2, … until one splits it, each step charged to a meter
+ * first: none where the meter refuses a step. A step costs a product and a greatest common divisor
+ * of integers below {@link certifiedBelow}, about what a term operation costs, and a factor `p`
+ * takes about `√p` steps, so a composite of two primes near 2^41 takes about 2^20, which the meter
+ * holds to the answer's budget.
  *
  * @param n - The composite.
- * @returns A factor strictly between 1 and `n`.
+ * @param meter - The meter.
+ * @returns A factor strictly between 1 and `n`, or none.
  */
-const rhoFactor = (n: bigint): bigint => {
+const rhoFactor = (n: bigint, meter: Meter): bigint | undefined => {
   for (let c = 1n; ; c += 1n) {
     let y = 2n;
     let x = 2n;
@@ -360,6 +420,10 @@ const rhoFactor = (n: bigint): bigint => {
     for (let power = 1n; g === 1n; power *= 2n) {
       x = y;
       for (let k = 0n; k < power && g === 1n; k += 1n) {
+        if (!spent(meter, 1)) {
+          return undefined;
+        }
+
         y = (y * y + c) % n;
         g = gcd(abs(x - y), n);
       }
@@ -375,9 +439,10 @@ const rhoFactor = (n: bigint): bigint => {
  * The prime factorisation of a positive integer below {@link certifiedBelow}.
  *
  * @param n - The integer.
- * @returns Each prime with its multiplicity.
+ * @param meter - The meter each rho step is charged to ({@link rhoFactor}).
+ * @returns Each prime with its multiplicity, or none where the meter refuses a step.
  */
-const factorised = (n: bigint): ReadonlyMap<bigint, bigint> => {
+const factorised = (n: bigint, meter: Meter): ReadonlyMap<bigint, bigint> | undefined => {
   const found = new Map<bigint, bigint>();
   const pending: bigint[] = [n];
   for (let m = pending.pop(); m !== undefined; m = pending.pop()) {
@@ -391,7 +456,11 @@ const factorised = (n: bigint): ReadonlyMap<bigint, bigint> => {
     } else if (isPrime(m)) {
       found.set(m, (found.get(m) ?? 0n) + 1n);
     } else {
-      const factor = rhoFactor(m);
+      const factor = rhoFactor(m, meter);
+      if (factor === undefined) {
+        return undefined;
+      }
+
       pending.push(factor, m / factor);
     }
   }
@@ -404,15 +473,22 @@ const factorised = (n: bigint): ReadonlyMap<bigint, bigint> => {
  * none where its numerator or denominator is past {@link certifiedBelow}.
  *
  * @param a - The rational, positive.
- * @returns Each prime's exponent.
+ * @param meter - The meter each rho step is charged to ({@link rhoFactor}).
+ * @returns Each prime's exponent, or none where the meter refuses a step.
  */
-const primeExponents = (a: Rational): ReadonlyMap<bigint, bigint> | undefined => {
+const primeExponents = (a: Rational, meter: Meter): ReadonlyMap<bigint, bigint> | undefined => {
   if (a.n >= certifiedBelow || a.d >= certifiedBelow) {
     return undefined;
   }
 
-  const exponents = new Map(factorised(a.n));
-  for (const [p, k] of factorised(a.d)) {
+  const numerator = factorised(a.n, meter);
+  const denominator = numerator === undefined ? undefined : factorised(a.d, meter);
+  if (numerator === undefined || denominator === undefined) {
+    return undefined;
+  }
+
+  const exponents = new Map(numerator);
+  for (const [p, k] of denominator) {
     exponents.set(p, (exponents.get(p) ?? 0n) - k);
   }
 
@@ -430,11 +506,15 @@ type Monomial = ReadonlyMap<string, bigint>;
  * @param monomial - The monomial.
  * @returns Its key.
  */
-const monomialKey = (monomial: Monomial): string =>
-  [...monomial]
-    .toSorted(([a], [b]) => (a < b ? -1 : 1))
-    .map(([name, power]) => `${name}^${String(power)}`)
-    .join("*");
+const monomialKey = (monomial: Monomial): string => {
+  const names = [...monomial.keys()].toSorted();
+  let key = "";
+  for (const name of names) {
+    key += `${key === "" ? "" : "*"}${name}^${String(monomial.get(name) ?? 0n)}`;
+  }
+
+  return key;
+};
 
 /**
  * The product of two monomials.
@@ -521,26 +601,36 @@ const polynomialPlus = (a: Polynomial, b: Polynomial): Polynomial => {
 };
 
 /**
- * The product of two polynomials.
+ * The product of two polynomials, its monomials' products charged to a meter first: none where the
+ * meter refuses them.
  *
  * @param a - One.
  * @param b - The other.
- * @returns Their product.
+ * @param meter - The meter.
+ * @returns Their product, or none.
  */
-const polynomialTimes = (a: Polynomial, b: Polynomial): Polynomial => {
-  let product: Polynomial = new Map();
+const polynomialTimes = (a: Polynomial, b: Polynomial, meter: Meter): Polynomial | undefined => {
+  if (!spent(meter, a.size * b.size)) {
+    return undefined;
+  }
+
+  const product = new Map<
+    string,
+    { readonly coefficient: Rational; readonly monomial: Monomial }
+  >();
   for (const left of a.values()) {
     for (const right of b.values()) {
       const monomial = monomialTimes(left.monomial, right.monomial);
-      product = polynomialPlus(
-        product,
-        new Map([
-          [
-            monomialKey(monomial),
-            { coefficient: times(left.coefficient, right.coefficient), monomial },
-          ],
-        ]),
+      const key = monomialKey(monomial);
+      const total = plus(
+        product.get(key)?.coefficient ?? zero,
+        times(left.coefficient, right.coefficient),
       );
+      if (total.n === 0n) {
+        product.delete(key);
+      } else {
+        product.set(key, { coefficient: total, monomial });
+      }
     }
   }
 
@@ -640,6 +730,23 @@ const sumOf = (term: Term): Sum =>
   term.coefficient.n === 0n ? new Map() : new Map([[atomsKey(term.atoms), term]]);
 
 /**
+ * Adds a term into a sum being built, in place: its coefficient added to that of the term with its
+ * atoms, the term dropped where they cancel.
+ *
+ * @param into - The sum being built.
+ * @param term - The term.
+ */
+const addTerm = (into: Map<string, Term>, term: Term): void => {
+  const key = atomsKey(term.atoms);
+  const total = plus(into.get(key)?.coefficient ?? zero, term.coefficient);
+  if (total.n === 0n) {
+    into.delete(key);
+  } else {
+    into.set(key, { atoms: term.atoms, coefficient: total });
+  }
+};
+
+/**
  * A circular atom's key: the function's name and its variable, a space between, which no name G
  * prints holds.
  *
@@ -663,9 +770,17 @@ const sinePrefix = circularKey("sin", "");
  * zero exactly where it has no term.
  *
  * @param term - The term, its circular exponents not negative.
- * @returns Its normal form.
+ * @param meter - The meter each expansion's terms are charged to first.
+ * @returns Its normal form's terms, the term alone where no sine is past degree 1, or none where
+ *   the meter refuses an expansion.
  */
-const reducedOf = (term: Term): Sum => {
+const reducedOf = (term: Term, meter: Meter): readonly Term[] | undefined => {
+  if (
+    ![...term.atoms.circular].some(([name, power]) => name.startsWith(sinePrefix) && power >= 2n)
+  ) {
+    return [term];
+  }
+
   let reduced = sumOf(term);
   for (const [name, power] of term.atoms.circular) {
     if (!name.startsWith(sinePrefix) || power < 2n) {
@@ -674,7 +789,11 @@ const reducedOf = (term: Term): Sum => {
 
     const cosine = circularKey("cos", name.slice(sinePrefix.length));
     const half = power / 2n;
-    let next: Sum = new Map();
+    if (!spent(meter, reduced.size * (Number(half) + 1))) {
+      return undefined;
+    }
+
+    const next = new Map<string, Term>();
     for (const each of reduced.values()) {
       const kept = new Map(each.atoms.circular);
       if (power % 2n === 0n) {
@@ -691,16 +810,10 @@ const reducedOf = (term: Term): Sum => {
           circular.set(cosine, cosinePower);
         }
 
-        next = sumPlus(
-          next,
-          sumOf({
-            atoms: { ...each.atoms, circular },
-            coefficient: times(
-              each.coefficient,
-              rational(j % 2n === 0n ? binomial : -binomial, 1n),
-            ),
-          }),
-        );
+        addTerm(next, {
+          atoms: { ...each.atoms, circular },
+          coefficient: times(each.coefficient, rational(j % 2n === 0n ? binomial : -binomial, 1n)),
+        });
         binomial = (binomial * (half - j)) / (j + 1n);
       }
     }
@@ -708,7 +821,7 @@ const reducedOf = (term: Term): Sum => {
     reduced = next;
   }
 
-  return reduced;
+  return [...reduced.values()];
 };
 
 /**
@@ -816,17 +929,30 @@ const termTimes = (a: Term, b: Term): Term => {
 };
 
 /**
- * The product of two sums.
+ * The product of two sums, collected in place, its term products charged to a meter first: none
+ * where the meter refuses them or a sine's expansion ({@link reducedOf}).
  *
  * @param a - One.
  * @param b - The other.
- * @returns Their product.
+ * @param meter - The meter.
+ * @returns Their product, or none.
  */
-const sumTimes = (a: Sum, b: Sum): Sum => {
-  let product: Sum = new Map();
+const sumTimes = (a: Sum, b: Sum, meter: Meter): Sum | undefined => {
+  if (!spent(meter, a.size * b.size)) {
+    return undefined;
+  }
+
+  const product = new Map<string, Term>();
   for (const left of a.values()) {
     for (const right of b.values()) {
-      product = sumPlus(product, reducedOf(termTimes(left, right)));
+      const reduced = reducedOf(termTimes(left, right), meter);
+      if (reduced === undefined) {
+        return undefined;
+      }
+
+      for (const term of reduced) {
+        addTerm(product, term);
+      }
     }
   }
 
@@ -901,7 +1027,16 @@ const formOf = (num: Sum, den: Sum): Form => {
   const inverse =
     divisor === undefined || divisor.atoms.circular.size > 0 ? undefined : termReciprocal(divisor);
 
-  return inverse === undefined ? { den, num } : { den: unit, num: sumTimes(num, sumOf(inverse)) };
+  if (inverse === undefined) {
+    return { den, num };
+  }
+
+  const scaled = new Map<string, Term>();
+  for (const term of num.values()) {
+    addTerm(scaled, termTimes(term, inverse));
+  }
+
+  return { den: unit, num: scaled };
 };
 
 /**
@@ -914,34 +1049,52 @@ export const constantForm = (value: Rational): Form =>
   formOf(sumOf({ atoms: noAtoms, coefficient: value }), unit);
 
 /**
- * The sum of two forms.
+ * The sum of two forms: none where the meter refuses its products.
  *
  * @param a - One.
  * @param b - The other.
+ * @param meter - The meter.
  * @returns Their sum.
  */
-const formPlus = (a: Form, b: Form): Form =>
-  formOf(sumPlus(sumTimes(a.num, b.den), sumTimes(b.num, a.den)), sumTimes(a.den, b.den));
+const formPlus = (a: Form, b: Form, meter: Meter): Form | undefined => {
+  const left = sumTimes(a.num, b.den, meter);
+  const right = left === undefined ? undefined : sumTimes(b.num, a.den, meter);
+  const den = right === undefined ? undefined : sumTimes(a.den, b.den, meter);
+
+  return left === undefined || right === undefined || den === undefined
+    ? undefined
+    : formOf(sumPlus(left, right), den);
+};
 
 /**
- * The product of two forms.
+ * The product of two forms: none where the meter refuses its products.
  *
  * @param a - One.
  * @param b - The other.
+ * @param meter - The meter.
  * @returns Their product.
  */
-const formTimes = (a: Form, b: Form): Form =>
-  formOf(sumTimes(a.num, b.num), sumTimes(a.den, b.den));
+const formTimes = (a: Form, b: Form, meter: Meter): Form | undefined => {
+  const num = sumTimes(a.num, b.num, meter);
+  const den = num === undefined ? undefined : sumTimes(a.den, b.den, meter);
+
+  return num === undefined || den === undefined ? undefined : formOf(num, den);
+};
 
 /**
- * The quotient of two forms: none where the divisor is zero.
+ * The quotient of two forms: none where the divisor is zero or the meter refuses its products.
  *
  * @param a - The dividend.
  * @param b - The divisor.
+ * @param meter - The meter.
  * @returns Their quotient.
  */
-const formOver = (a: Form, b: Form): Form | undefined =>
-  b.num.size === 0 ? undefined : formOf(sumTimes(a.num, b.den), sumTimes(a.den, b.num));
+const formOver = (a: Form, b: Form, meter: Meter): Form | undefined => {
+  const num = b.num.size === 0 ? undefined : sumTimes(a.num, b.den, meter);
+  const den = num === undefined ? undefined : sumTimes(a.den, b.num, meter);
+
+  return num === undefined || den === undefined ? undefined : formOf(num, den);
+};
 
 /**
  * A form's one constant term: its dividend's one term over its divisor's, none where either has
@@ -1042,16 +1195,21 @@ const primeTo = (p: bigint, power: Polynomial): Term => {
 };
 
 /**
- * A constant positive term to a polynomial power: each prime of its coefficient and its radicals
- * to its exponent times the power, each exponential's exponent times the power. None where the
- * term holds a variable or π, its coefficient is not positive, or its coefficient cannot be
- * factored exactly ({@link certifiedBelow}).
+ * A constant positive term to a polynomial power: each prime of its coefficient and its radicals to
+ * its exponent times the power, each exponential's exponent times the power. None where the term
+ * holds a variable or π, its coefficient is not positive, its coefficient cannot be factored
+ * exactly ({@link certifiedBelow}), the meter refuses a factorisation's step or an exponent's
+ * product, or the coefficient the power's constant part makes would have more bits than the budget:
+ * each prime `p` to a whole `w` costs `|w| · log2 p` bits, counted before any of them is computed,
+ * as {@link fits} counts an integer power's.
  *
  * @param base - The term.
  * @param power - The power.
+ * @param budget - The budget.
+ * @param meter - The meter.
  * @returns The term.
  */
-const termTo = (base: Term, power: Polynomial): Term | undefined => {
+const termTo = (base: Term, power: Polynomial, budget: Budget, meter: Meter): Term | undefined => {
   if (
     base.atoms.variables.size > 0 ||
     base.atoms.circular.size > 0 ||
@@ -1061,7 +1219,7 @@ const termTo = (base: Term, power: Polynomial): Term | undefined => {
     return undefined;
   }
 
-  const exponents = primeExponents(base.coefficient);
+  const exponents = primeExponents(base.coefficient, meter);
   if (exponents === undefined) {
     return undefined;
   }
@@ -1071,13 +1229,27 @@ const termTo = (base: Term, power: Polynomial): Term | undefined => {
     logs.set(p, plus(logs.get(p) ?? zero, f));
   }
 
+  const scaledPowers = [...logs].map(([p, log]) => [p, polynomialScaled(power, log)] as const);
+  let bits = 0;
+  for (const [p, scaled] of scaledPowers) {
+    bits += Number(abs(floorOf(splitConstant(scaled).constant))) * Math.log2(Number(p));
+  }
+
+  if (bits > budget.bits) {
+    return undefined;
+  }
+
   let term: Term = { atoms: noAtoms, coefficient: one };
-  for (const [p, log] of logs) {
-    term = termTimes(term, primeTo(p, polynomialScaled(power, log)));
+  for (const [p, scaled] of scaledPowers) {
+    term = termTimes(term, primeTo(p, scaled));
   }
 
   for (const [base_, exponent] of base.atoms.exps) {
-    const scaled = polynomialTimes(exponent, power);
+    const scaled = polynomialTimes(exponent, power, meter);
+    if (scaled === undefined) {
+      return undefined;
+    }
+
     if (scaled.size > 0) {
       term = termTimes(term, {
         atoms: { ...noAtoms, exps: new Map([[base_, scaled]]) },
@@ -1091,11 +1263,22 @@ const termTo = (base: Term, power: Polynomial): Term | undefined => {
 
 /**
  * What an answer may cost, held to its key's own form ({@link budgetOf}): the most degree and the
- * most coefficient bits a power or a factorial may make.
+ * most coefficient bits a power, a factorial or a constant's power may make, and the term
+ * operations its whole reading may do ({@link Meter}).
  */
 export interface Budget {
   readonly bits: number;
   readonly degree: number;
+  readonly work: number;
+}
+
+/**
+ * A form's size: its largest degree, its largest coefficient's bits, and its terms.
+ */
+export interface Size {
+  readonly bits: number;
+  readonly degree: number;
+  readonly terms: number;
 }
 
 /**
@@ -1125,28 +1308,38 @@ const termDegree = (term: Term): number => {
 };
 
 /**
- * A form's size: its terms' largest degree, the dividend's and the divisor's added, and its
- * largest coefficient's bits with the bits of its term count, the most a multinomial adds.
+ * A form's size: its terms' largest degree, the dividend's and the divisor's added; its largest
+ * coefficient's bits, each radical `p^f` counted as the `f · log2 p` bits its powers carry into the
+ * coefficient, with the bits of its larger part's term count, the most a multinomial adds; and its
+ * terms, the dividend's and the divisor's.
  *
  * @param a - The form.
  * @returns Its size.
  */
-export const sizeOf = (a: Form): Budget => {
+export const sizeOf = (a: Form): Size => {
   let degree = 0;
   let coefficientBits = 0;
-  let terms = 0n;
+  let most = 0n;
   for (const part of [a.num, a.den]) {
     let partDegree = 0;
     for (const term of part.values()) {
       partDegree = Math.max(partDegree, termDegree(term));
-      coefficientBits = Math.max(coefficientBits, lg(term.coefficient.n) + lg(term.coefficient.d));
+      let radicalBits = 0;
+      for (const [p, f] of term.atoms.radicals) {
+        radicalBits += (Number(f.n) / Number(f.d)) * Math.log2(Number(p));
+      }
+
+      coefficientBits = Math.max(
+        coefficientBits,
+        lg(term.coefficient.n) + lg(term.coefficient.d) + radicalBits,
+      );
     }
 
     degree += partDegree;
-    terms = BigInt(part.size) > terms ? BigInt(part.size) : terms;
+    most = BigInt(part.size) > most ? BigInt(part.size) : most;
   }
 
-  return { bits: coefficientBits + lg(terms), degree };
+  return { bits: coefficientBits + lg(most), degree, terms: a.num.size + a.den.size };
 };
 
 /**
@@ -1155,21 +1348,37 @@ export const sizeOf = (a: Form): Budget => {
 export const unbounded: Budget = {
   bits: Number.POSITIVE_INFINITY,
   degree: Number.POSITIVE_INFINITY,
+  work: Number.POSITIVE_INFINITY,
 };
 
 /**
- * The budget of an answer of a length to a key of a form: the key's own size, plus one degree and
- * one bit for each character the answer writes.
+ * The budget of an answer of a length to a key of a size: the key's own size, plus one degree and
+ * one bit for each character the answer writes; and as work, the term operations of one product of
+ * two sums each of the key's terms and the answer's length together, `(t + n)²`. An equivalent
+ * answer's form has its key's terms, and it reaches them by products of what it writes, each
+ * term a product of terms it wrote; so the reading of a text written to cost what it says stops
+ * at `(t + n)²` term operations, polynomial in its length, where its expansion would be
+ * exponential (a product of `k` binomials has `2^k` terms).
+ *
+ * @param key - The key's size.
+ * @param answerLength - The answer's length in code points.
+ * @returns The budget.
+ */
+export const answerBudget = (key: Size, answerLength: number): Budget => ({
+  bits: key.bits + answerLength,
+  degree: key.degree + answerLength,
+  work: (key.terms + answerLength) ** 2,
+});
+
+/**
+ * The budget of an answer of a length to a key of a form ({@link answerBudget}).
  *
  * @param key - The key's form.
  * @param answerLength - The answer's length in code points.
  * @returns The budget.
  */
-export const budgetOf = (key: Form, answerLength: number): Budget => {
-  const size = sizeOf(key);
-
-  return { bits: size.bits + answerLength, degree: size.degree + answerLength };
-};
+export const budgetOf = (key: Form, answerLength: number): Budget =>
+  answerBudget(sizeOf(key), answerLength);
 
 /**
  * Whether a power's result fits a budget: its base's size times the power's magnitude.
@@ -1187,37 +1396,85 @@ const fits = (base: Form, power: bigint, budget: Budget): boolean => {
 };
 
 /**
- * A form to an integer power, by squaring: none where the power is negative and the form zero, or
- * the result would not fit the budget.
+ * A term with no circular atom to a non-zero integer power, in one step: its coefficient to the
+ * power, each exponent times it, each radical's power carried ({@link primePower}).
+ *
+ * @param term - The term.
+ * @param power - The power, not zero.
+ * @returns The power, none where the term's reciprocal is.
+ */
+const termPower = (term: Term, power: bigint): Term | undefined => {
+  const base = power < 0n ? termReciprocal(term) : term;
+  if (base === undefined) {
+    return undefined;
+  }
+
+  const k = abs(power);
+  let raised: Term = {
+    atoms: {
+      circular: new Map(),
+      exps: new Map(
+        [...base.atoms.exps].map(([b, exponent]) => [
+          b,
+          polynomialScaled(exponent, rational(k, 1n)),
+        ]),
+      ),
+      pi: base.atoms.pi * k,
+      radicals: new Map(),
+      variables: new Map([...base.atoms.variables].map(([name, exponent]) => [name, exponent * k])),
+    },
+    coefficient: rationalPower(base.coefficient, k) ?? one,
+  };
+  for (const [p, f] of base.atoms.radicals) {
+    raised = termTimes(raised, primePower(p, times(f, rational(k, 1n))));
+  }
+
+  return raised;
+};
+
+/**
+ * A form to an integer power: none where the power is negative and the form zero, the result would
+ * not fit the budget, or the meter refuses a product. A form of one term with no circular atom is
+ * raised in one step ({@link termPower}), one term operation however large the power; any other is
+ * raised by squaring, whose steps are at most twice the power's bits, and the power at most the
+ * budget's bits, since a form of two terms or more costs at least one bit ({@link fits}).
  *
  * @param base - The form.
  * @param power - The power.
  * @param budget - The budget.
+ * @param meter - The meter.
  * @returns The power.
  */
-const formToInteger = (base: Form, power: bigint, budget: Budget): Form | undefined => {
+const formToInteger = (
+  base: Form,
+  power: bigint,
+  budget: Budget,
+  meter: Meter,
+): Form | undefined => {
   if (!fits(base, power, budget)) {
     return undefined;
   }
 
-  const oriented = power < 0n ? formOver(constantForm(one), base) : base;
-  if (oriented === undefined) {
-    return undefined;
+  const term = power === 0n ? undefined : termOf(base);
+  if (term?.atoms.circular.size === 0) {
+    const raised = spent(meter, 1) ? termPower(term, power) : undefined;
+
+    return raised === undefined ? undefined : formOf(sumOf(raised), unit);
   }
 
-  let result = constantForm(one);
-  let square = oriented;
-  for (let k = abs(power); k > 0n; k /= 2n) {
+  let square = power < 0n ? formOver(constantForm(one), base, meter) : base;
+  let result: Form | undefined = constantForm(one);
+  for (let k = abs(power); k > 0n && result !== undefined && square !== undefined; k /= 2n) {
     if (k % 2n === 1n) {
-      result = formTimes(result, square);
+      result = formTimes(result, square, meter);
     }
 
     if (k > 1n) {
-      square = formTimes(square, square);
+      square = formTimes(square, square, meter);
     }
   }
 
-  return result;
+  return square === undefined ? undefined : result;
 };
 
 /**
@@ -1226,9 +1483,16 @@ const formToInteger = (base: Form, power: bigint, budget: Budget): Form | undefi
  *
  * @param base - The form.
  * @param power - The power.
+ * @param budget - The budget.
+ * @param meter - The meter.
  * @returns The power.
  */
-const formToRational = (base: Form, power: Rational): Form | undefined => {
+const formToRational = (
+  base: Form,
+  power: Rational,
+  budget: Budget,
+  meter: Meter,
+): Form | undefined => {
   if (base.num.size === 0) {
     return power.n > 0n ? base : undefined;
   }
@@ -1241,6 +1505,8 @@ const formToRational = (base: Form, power: Rational): Form | undefined => {
   const raised = termTo(
     { ...term, atoms: { ...term.atoms, pi: 0n } },
     new Map([["", { coefficient: power, monomial: new Map() }]]),
+    budget,
+    meter,
   );
 
   return raised === undefined
@@ -1260,14 +1526,15 @@ const formToRational = (base: Form, power: Rational): Form | undefined => {
  * @param base - The base.
  * @param power - The power.
  * @param budget - The budget.
+ * @param meter - The meter.
  * @returns The power, none outside the class.
  */
-const formTo = (base: Form, power: Form, budget: Budget): Form | undefined => {
+const formTo = (base: Form, power: Form, budget: Budget, meter: Meter): Form | undefined => {
   const constant = rationalOf(power);
   if (constant !== undefined) {
     return isInteger(constant)
-      ? formToInteger(base, constant.n, budget)
-      : formToRational(base, constant);
+      ? formToInteger(base, constant.n, budget, meter)
+      : formToRational(base, constant, budget, meter);
   }
 
   const exponent = polynomialOf(power);
@@ -1275,7 +1542,7 @@ const formTo = (base: Form, power: Form, budget: Budget): Form | undefined => {
   const raised =
     exponent === undefined || term === undefined || base.num.size === 0
       ? undefined
-      : termTo(term, exponent);
+      : termTo(term, exponent, budget, meter);
 
   return raised === undefined ? undefined : formOf(sumOf(raised), unit);
 };
@@ -1440,7 +1707,7 @@ const mixedOf = (whole: string, numerator: string, denominator: string): Form | 
  * A head's form over its arguments' forms, each in the class: none where its arity is not the
  * head's or its result is outside the class or past the budget.
  */
-type HeadForm = (forms: readonly Form[], budget: Budget) => Form | undefined;
+type HeadForm = (forms: readonly Form[], budget: Budget, meter: Meter) => Form | undefined;
 
 /**
  * A head of one argument.
@@ -1449,11 +1716,11 @@ type HeadForm = (forms: readonly Form[], budget: Budget) => Form | undefined;
  * @returns The head.
  */
 const unaryHead =
-  (form: (a: Form, budget: Budget) => Form | undefined): HeadForm =>
-  (forms, budget) => {
+  (form: (a: Form, budget: Budget, meter: Meter) => Form | undefined): HeadForm =>
+  (forms, budget, meter) => {
     const [a] = forms;
 
-    return forms.length === 1 && a !== undefined ? form(a, budget) : undefined;
+    return forms.length === 1 && a !== undefined ? form(a, budget, meter) : undefined;
   };
 
 /**
@@ -1463,27 +1730,31 @@ const unaryHead =
  * @returns The head.
  */
 const binaryHead =
-  (form: (a: Form, b: Form, budget: Budget) => Form | undefined): HeadForm =>
-  (forms, budget) => {
+  (form: (a: Form, b: Form, budget: Budget, meter: Meter) => Form | undefined): HeadForm =>
+  (forms, budget, meter) => {
     const [a, b] = forms;
 
     return forms.length === 2 && a !== undefined && b !== undefined
-      ? form(a, b, budget)
+      ? form(a, b, budget, meter)
       : undefined;
   };
 
 /**
- * A head of any number of arguments, at least one, folded left.
+ * A head of any number of arguments, at least one, folded left: none once a step is.
  *
  * @param form - Its form of two.
  * @returns The head.
  */
 const foldedHead =
-  (form: (a: Form, b: Form) => Form): HeadForm =>
-  (forms) => {
+  (form: (a: Form, b: Form, meter: Meter) => Form | undefined): HeadForm =>
+  (forms, _budget, meter) => {
     const [first, ...rest] = forms;
+    let folded = first;
+    for (const next of rest) {
+      folded = folded === undefined ? undefined : form(folded, next, meter);
+    }
 
-    return first === undefined ? undefined : rest.reduce(form, first);
+    return folded;
   };
 
 /**
@@ -1491,13 +1762,15 @@ const foldedHead =
  *
  * @param index - The index.
  * @param radicand - The radicand.
+ * @param budget - The budget.
+ * @param meter - The meter.
  * @returns The root.
  */
-const rootOf = (index: Form, radicand: Form): Form | undefined => {
+const rootOf = (index: Form, radicand: Form, budget: Budget, meter: Meter): Form | undefined => {
   const value = rationalOf(index);
 
   return value !== undefined && isInteger(value) && value.n >= 2n
-    ? formToRational(radicand, rational(1n, value.n))
+    ? formToRational(radicand, rational(1n, value.n), budget, meter)
     : undefined;
 };
 
@@ -1508,26 +1781,28 @@ const rootOf = (index: Form, radicand: Form): Form | undefined => {
 const heads: ReadonlyMap<string, HeadForm> = new Map<string, HeadForm>([
   ["+", foldedHead(formPlus)],
   ["*", foldedHead(formTimes)],
-  ["-", unaryHead((a) => formTimes(constantForm(negated(one)), a))],
-  ["÷", binaryHead(formOver)],
-  ["/", binaryHead(formOver)],
-  ["q", binaryHead(formOver)],
+  ["-", unaryHead((a, _budget, meter) => formTimes(constantForm(negated(one)), a, meter))],
+  ["÷", binaryHead((a, b, _budget, meter) => formOver(a, b, meter))],
+  ["/", binaryHead((a, b, _budget, meter) => formOver(a, b, meter))],
+  ["q", binaryHead((a, b, _budget, meter) => formOver(a, b, meter))],
   ["^", binaryHead(formTo)],
   [
     "√",
-    (forms) => {
+    (forms, budget, meter) => {
       const [a, b] = forms;
       if (forms.length === 1 && a !== undefined) {
-        return formToRational(a, rational(1n, 2n));
+        return formToRational(a, rational(1n, 2n), budget, meter);
       }
 
-      return forms.length === 2 && a !== undefined && b !== undefined ? rootOf(a, b) : undefined;
+      return forms.length === 2 && a !== undefined && b !== undefined
+        ? rootOf(a, b, budget, meter)
+        : undefined;
     },
   ],
-  ["%", unaryHead((a) => formTimes(a, constantForm(rational(1n, 100n))))],
-  ["!", unaryHead(factorialOf)],
-  ["|", unaryHead(absoluteOf)],
-  ["exp", unaryHead(expOf)],
+  ["%", unaryHead((a, _budget, meter) => formTimes(a, constantForm(rational(1n, 100n)), meter))],
+  ["!", unaryHead((a, budget) => factorialOf(a, budget))],
+  ["|", unaryHead((a) => absoluteOf(a))],
+  ["exp", unaryHead((a) => expOf(a))],
 ]);
 
 /**
@@ -1575,6 +1850,7 @@ export interface Reading {
  * @param tree - The tree.
  * @param budget - The budget.
  * @param reading - What the letter `e` names.
+ * @param meter - The work the reading may still do.
  * @yields {Request} Each argument's descent.
  * @returns Its form, none outside the class.
  */
@@ -1582,6 +1858,7 @@ const formDescent = function* formDescent(
   tree: MathTree,
   budget: Budget,
   reading: Reading,
+  meter: Meter,
 ): Descent<Form | undefined> {
   switch (tree.kind) {
     case "number": {
@@ -1626,7 +1903,7 @@ const formDescent = function* formDescent(
         power !== undefined &&
         tree.args.length === 2
       ) {
-        const exponent = yield* descend(formDescent(power, budget, reading));
+        const exponent = yield* descend(formDescent(power, budget, reading, meter));
 
         return exponent === undefined ? undefined : expOf(exponent);
       }
@@ -1658,7 +1935,7 @@ const formDescent = function* formDescent(
 
       const forms: Form[] = [];
       for (const arg of tree.args) {
-        const form = yield* descend(formDescent(arg, budget, reading));
+        const form = yield* descend(formDescent(arg, budget, reading, meter));
         if (form === undefined) {
           return undefined;
         }
@@ -1666,28 +1943,59 @@ const formDescent = function* formDescent(
         forms.push(form);
       }
 
-      return heads.get(tree.head)?.(forms, budget);
+      return heads.get(tree.head)?.(forms, budget, meter);
     }
   }
 };
 
 /**
- * A tree's canonical form.
+ * A tree's canonical form, and the term operations its reading did ({@link Meter}), at most the
+ * budget's work.
  *
  * @param tree - The tree.
- * @param budget - What a power or factorial may cost, {@link unbounded} for a key's own form.
+ * @param budget - What a power or factorial may cost and the work the reading may do,
+ *   {@link unbounded} for a key's own form.
+ * @param reading - What the letter `e` names, as the arm declares it.
+ * @returns Its form, none where it is outside the class or past the budget, and the work done.
+ */
+export const formWorked = (
+  tree: MathTree,
+  budget: Budget,
+  reading: Reading,
+): { readonly form: Form | undefined; readonly work: number } => {
+  const meter: Meter = { left: budget.work };
+  const form = settled(formDescent(tree, budget, reading, meter));
+
+  return meter.left < 0
+    ? { form: undefined, work: budget.work }
+    : { form, work: budget.work - meter.left };
+};
+
+/**
+ * A tree's canonical form ({@link formWorked}).
+ *
+ * @param tree - The tree.
+ * @param budget - What a power or factorial may cost and the work the reading may do,
+ *   {@link unbounded} for a key's own form.
  * @param reading - What the letter `e` names, as the arm declares it.
  * @returns Its form, none where it is outside the class or past the budget.
  */
 export const formOfTree = (tree: MathTree, budget: Budget, reading: Reading): Form | undefined =>
-  settled(formDescent(tree, budget, reading));
+  formWorked(tree, budget, reading).form;
 
 /**
- * Whether two forms are equal as functions, wherever both are defined.
+ * Whether two forms are equal as functions, wherever both are defined. Its products cost the
+ * product of the two forms' terms, each form already read within its own budget, so it charges no
+ * meter of its own.
  *
  * @param a - One.
  * @param b - The other.
  * @returns Whether they are.
  */
-export const sameForm = (a: Form, b: Form): boolean =>
-  sumPlus(sumTimes(a.num, b.den), sumScaled(sumTimes(b.num, a.den), negated(one))).size === 0;
+export const sameForm = (a: Form, b: Form): boolean => {
+  const unmetered: Meter = { left: Number.POSITIVE_INFINITY };
+  const left = sumTimes(a.num, b.den, unmetered) ?? new Map();
+  const right = sumTimes(b.num, a.den, unmetered) ?? new Map();
+
+  return sumPlus(left, sumScaled(right, negated(one))).size === 0;
+};

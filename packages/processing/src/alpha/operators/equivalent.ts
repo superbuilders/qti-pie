@@ -19,6 +19,7 @@
 import { regex } from "arkregex";
 import {
   atMost,
+  answerBudget,
   budgetOf,
   decimalOf,
   distance,
@@ -312,10 +313,11 @@ const solutionsEquivalent = (answer: string, length: number, key: string): boole
     names.length !== 1 ||
     names[0] !== keyed.variable
       ? undefined
-      : solutionSetOf(answerTree, keyed.variable, {
-          bits: bitsOf(keyed) + length,
-          degree: length,
-        });
+      : solutionSetOf(
+          answerTree,
+          keyed.variable,
+          answerBudget({ bits: bitsOf(keyed), degree: 0, terms: 1 }, length),
+        );
 
   return keyed !== undefined && answered !== undefined && sameSolutions(answered, keyed);
 };
