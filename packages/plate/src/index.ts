@@ -7,32 +7,32 @@
  * from its verdict. `configure` decodes the host's settings. `shuffleSeed` derives a served item's
  * shuffle seed from its decision's one seed, and `stageOrder` the order a stage's items show in;
  * `choiceSequences` gives the order each shuffled interaction presents its choices in under that
- * seed, which a CAT 1.0 report sends as `choiceSequence`.
- * Plate grades nothing: the QTI database runs template processing at the take, and response
- * processing, openness and credit in the statement that records an attempt, and the host hands
- * plate the values that statement returns, as an {@link ItemRecord} and a review's `graded`.
- * `redact` copies the item into the form a page may know, `shownResponses` names the responses its
- * page's interactions write, and `startingResponses` gives the responses an attempt starts from,
- * which a host's `<Responses>` holds. A host posts them typed, as `PostedResponses` in
- * `@qti-pie/plate/codec` encodes them, and its server decodes them once with the same Schema. A
- * value is `@qti-pie/processing`'s `Value`, read and written by its lexical reader and writer;
- * plate adds a response's declaration typing (`Declared`, `RecordDeclared`), `Responses`, and
- * `fromSingles`, `singlesIn` and `writable`, which build and read a value by its declared type. The
- * QTI database admits or refuses the answers in the statement that grades them, and
- * `refusalMessages` words a refused answer's reasons for its page. `textOfXhtml` reads an `xhtml`
- * Extended Text's value back as the text its box shows, the text the QTI database matches its
- * `pattern-mask` against (reading `xhtml-pattern-mask-text`). `typedResponseOf` reads a typed
- * response from its boxes' texts as a Text Entry's and an Extended Text's islands do, by
- * `readTyped` and `readRecord`, one box's reading, so server code reads typed text as a page does,
- * a Text Entry's `base` read once by `radixOf` into the `Radix` its integers are typed in, and
- * `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among what
- * decides it, as a page's boxes refuse the rest. `restore` reads a record's shown values back, and
- * `solution` gives the item's correct responses as its interactions show them. `assetPaths` names
- * the package files a URL attribute names, of an element by its expanded name (`qtiNamespace`,
- * `mathmlNamespace`), from the item's location read once by `isPackagePath` into a `PackagePath`,
- * the form `openAdmitted` reads a location in. `<Item>`'s `supports` is `@qti-pie/afa-pnp`'s
- * `Supports`, the accessibility supports a host enables for one candidate
- * (`@qti-pie/afa-pnp/supports.ts`).
+ * seed, which a CAT 1.0 report sends as `choiceSequence`. Plate grades nothing: the QTI database
+ * runs template processing at the take, and response processing, openness and credit in the
+ * statement that records an attempt, and the host hands plate the values that statement returns, as
+ * an {@link ItemRecord} and a review's `graded`. `redact` copies the item into the form a page may
+ * know, `shownResponses` names the responses its page's interactions write, and `startingResponses`
+ * gives the responses an attempt starts from, which a host's `<Responses>` holds. A host posts them
+ * typed, as `PostedResponses` in `@qti-pie/plate/codec` encodes them, and its server decodes them
+ * once with the same Schema. A value is `@qti-pie/processing`'s `Value`, read and written by its
+ * lexical reader and writer; plate adds a response's declaration typing (`Declared`,
+ * `RecordDeclared`), `Responses`, and `fromSingles`, `singlesIn` and `writable`, which build and
+ * read a value by its declared type. The QTI database admits or refuses the answers in the
+ * statement that grades them, and `refusalMessages` words a refused answer's reasons for its page.
+ * `textOfXhtml` reads an `xhtml` Extended Text's value back as the text its box shows, the text the
+ * QTI database matches its `pattern-mask` against (reading `xhtml-pattern-mask-text`).
+ * `typedResponseOf` reads a typed response from its boxes' texts as a Text Entry's and an Extended
+ * Text's islands do, by `readTyped` and `readRecord`, one box's reading, so server code reads typed
+ * text as a page does, a Text Entry's `base` read once by `radixOf` into the `Radix` its integers
+ * are typed in, and `typedEntry` and `takesTyped` say which texts a box takes at all, its
+ * `pattern-mask` among what decides it, as a page's boxes refuse the rest. `restore` reads a
+ * record's shown values back, and `solution` gives the item's correct responses as its interactions
+ * show them, and `writtenCorrectOf` one response's, typed only when asked, as processing's compile
+ * types it. `assetPaths` names the package files a URL attribute names, of an element by its
+ * expanded name (`qtiNamespace`, `mathmlNamespace`), from the item's location read once by
+ * `isPackagePath` into a `PackagePath`, the form `openAdmitted` reads a location in. `<Item>`'s
+ * `supports` is `@qti-pie/afa-pnp`'s `Supports`, the accessibility supports a host enables for one
+ * candidate (`@qti-pie/afa-pnp/supports.ts`).
  *
  * A Portable Custom Interaction runs where the host says: `pciModulesIn` gives each PCI of an item
  * with its module facts as written, `resolvePciModules` resolves them against the package's files
@@ -155,7 +155,7 @@ export type { ItemIdentity, ShuffleSeed } from "#plate/seed.ts";
 
 export { previewSeed, shuffleSeed, stageOrder } from "#plate/seed.ts";
 
-export { solution } from "#plate/solution.ts";
+export { solution, writtenCorrectOf } from "#plate/solution.ts";
 
 export { LocationNotInPackage } from "#plate/document/read.ts";
 

@@ -25,16 +25,16 @@ import {
   xsBooleans,
 } from "#plate/model/item.dictionary.ts";
 import type { FileDeclarer } from "#plate/model/item.dictionary.ts";
+import { writtenCorrectOf } from "#plate/solution.ts";
 import { admittedItem } from "#plate/test/admitted.ts";
 import type {
-  AreaMapping,
   BodyNode,
   Item,
   SimpleChoice,
   TemplateDeclaration,
   TemplateVisibility,
 } from "#plate/model/item.ts";
-import { container, isText, single, textValue } from "@qti-pie/processing/value.ts";
+import { container, isText, single } from "@qti-pie/processing/value.ts";
 import type { Text } from "@qti-pie/processing/value.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { float, integer } from "#plate/test/fixtures.ts";
@@ -79,35 +79,6 @@ const values = (local: string, ...texts: readonly string[]): SourceElement =>
     [],
     texts.map((value) => el("qti-value", [], [text(value)])),
   );
-
-/**
- * Construct a `qti-area-map-entry`.
- *
- * @param shape The `shape` value.
- * @param coords The `coords` value, as written.
- * @param mappedValue The `mapped-value` value.
- * @returns The entry element.
- */
-const areaEntry = (shape: string, coords: string, mappedValue: string): SourceElement =>
-  el(
-    "qti-area-map-entry",
-    [attr("coords", coords), attr("mapped-value", mappedValue), attr("shape", shape)],
-    [],
-  );
-
-/**
- * Construct a `qti-area-mapping` of the circle `102,113,16`, mapped to 1, and then a rect whose
- * third coordinate is written as given, mapped to 0.5.
- *
- * @param attributes The mapping's attributes.
- * @param rectRight The rect's third coordinate, as written.
- * @returns The mapping element.
- */
-const areaMapping = (attributes: readonly SourceAttribute[], rectRight: string): SourceElement =>
-  el("qti-area-mapping", attributes, [
-    areaEntry("circle", "102,113,16", "1"),
-    areaEntry("rect", `0,0,${rectRight},40`, "0.5"),
-  ]);
 
 /**
  * Construct a `qti-simple-choice` holding only text.
@@ -561,128 +532,11 @@ describe("buildItem", () => {
     assert.strictEqual(interaction.minChoices, 0n);
     assert.strictEqual(interaction.shuffle, false);
     assert.strictEqual(interaction.path, `${body}/qti-choice-interaction`);
-    assert.deepStrictEqual(
-      built.responses.get("RESPONSE")?.correct,
-      Option.some(textValue("identifier", "true")),
-    );
+    assert.deepStrictEqual(built.responses.get("RESPONSE")?.correct, Option.some(["true"]));
     assert.deepStrictEqual(built.outcomes.get("SCORE")?.defaultValue, Option.some(float(1)));
     assert.deepStrictEqual(inline.body, built.body);
     assert.deepStrictEqual(built.unsupported, []);
     assert.deepStrictEqual(inline.unsupported, []);
-  });
-
-  it("reads a padded xs:double mapped-value with its whitespace collapsed, as the XSD does (reading `typed-value-whitespace`)", () => {
-    /**
-     * XML Schema 1.0 Part 2 §4.3.6: xs:double's whiteSpace facet is collapse, fixed.
-     */
-    const built = admittedItem(
-      item({
-        body: [paragraph],
-        declarations: [
-          declaration("qti-response-declaration", "WORD", "string", "single", [
-            el(
-              "qti-mapping",
-              [],
-              [el("qti-map-entry", [attr("map-key", "York"), attr("mapped-value", " 1 ")], [])],
-            ),
-          ]),
-          declaration("qti-response-declaration", "POINT", "point", "single", [
-            el("qti-area-mapping", [], [areaEntry("circle", "102,113,16", "\t0.5\n")]),
-          ]),
-          declaration("qti-outcome-declaration", "BAND", "identifier", "single", [
-            el(
-              "qti-interpolation-table",
-              [],
-              [
-                el(
-                  "qti-interpolation-table-entry",
-                  [attr("source-value", " 2.5 "), attr("target-value", "HIGH")],
-                  [],
-                ),
-              ],
-            ),
-          ]),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.responses
-        .get("WORD")
-        ?.mapping.pipe(Option.map((mapping) => mapping.entries.map((entry) => entry.value))),
-      Option.some([1]),
-    );
-    assert.deepStrictEqual(
-      built.responses
-        .get("POINT")
-        ?.areaMapping.pipe(
-          Option.map((mapping) => mapping.entries.map((entry) => entry.mappedValue)),
-        ),
-      Option.some([0.5]),
-    );
-  });
-
-  it("holds a point declaration's qti-area-mapping, its entries in document order", () => {
-    const built = admittedItem(
-      item({
-        after: [template("map_response_point")],
-        body: [paragraph],
-        declarations: [
-          declaration("qti-response-declaration", "RESPONSE", "point", "single", [
-            areaMapping([], "50"),
-          ]),
-          declaration("qti-response-declaration", "OTHER", "identifier", "single", []),
-          declaration("qti-outcome-declaration", "SCORE", "float", "single", []),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.responses.get("RESPONSE")?.areaMapping,
-      Option.some<AreaMapping>({
-        defaultValue: 0,
-        entries: [
-          { coords: [102, 113, 16], mappedValue: 1, shape: "circle" },
-          { coords: [0, 0, 50, 40], mappedValue: 0.5, shape: "rect" },
-        ],
-        lowerBound: Option.none(),
-        percent: false,
-        upperBound: Option.none(),
-      }),
-    );
-    assert.deepStrictEqual(built.responses.get("OTHER")?.areaMapping, Option.none());
-    assert.deepStrictEqual(built.unsupported, []);
-  });
-
-  it("holds an area mapping's bounds and default, and percent for a coordinate 50%", () => {
-    const built = admittedItem(
-      item({
-        body: [paragraph],
-        declarations: [
-          declaration("qti-response-declaration", "RESPONSE", "point", "multiple", [
-            areaMapping(
-              [attr("default-value", "-1"), attr("lower-bound", "0"), attr("upper-bound", "2")],
-              "50%",
-            ),
-          ]),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.responses.get("RESPONSE")?.areaMapping,
-      Option.some<AreaMapping>({
-        defaultValue: -1,
-        entries: [
-          { coords: [102, 113, 16], mappedValue: 1, shape: "circle" },
-          { coords: [0, 0, 50, 40], mappedValue: 0.5, shape: "rect" },
-        ],
-        lowerBound: Option.some(0),
-        percent: true,
-        upperBound: Option.some(2),
-      }),
-    );
-    assert.deepStrictEqual(built.unsupported, []);
   });
 
   it.effect(
@@ -1836,7 +1690,7 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.responses.get("WITHOUT")?.defaultValue, Option.none());
   });
 
-  it("reads an integer correct response beyond 2^53 exactly", () => {
+  it("types an integer correct response beyond 2^53 exactly on the scoring path", () => {
     const built = admittedItem(
       item({
         body: [paragraph],
@@ -1849,47 +1703,10 @@ describe("buildItem", () => {
     );
 
     assert.deepStrictEqual(
-      built.responses.get("RESPONSE")?.correct,
+      Option.map(Option.fromUndefinedOr(built.responses.get("RESPONSE")), (declared) =>
+        writtenCorrectOf(built.identifier, declared),
+      ),
       Option.some(integer(2n ** 53n + 1n)),
-    );
-  });
-
-  it("reads an integer map-key of 31 digits exactly", () => {
-    const built = admittedItem(
-      item({
-        body: [paragraph],
-        declarations: [
-          declaration("qti-response-declaration", "RESPONSE", "integer", "single", [
-            el(
-              "qti-mapping",
-              [],
-              [
-                el(
-                  "qti-map-entry",
-                  [attr("map-key", "-1000000000000000000000000000000"), attr("mapped-value", "1")],
-                  [],
-                ),
-              ],
-            ),
-          ]),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.responses.get("RESPONSE")?.mapping,
-      Option.some({
-        defaultValue: 0,
-        entries: [
-          {
-            caseSensitive: false,
-            key: single("integer", -(10n ** 30n)),
-            value: 1,
-          },
-        ],
-        lowerBound: Option.none(),
-        upperBound: Option.none(),
-      }),
     );
   });
 

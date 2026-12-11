@@ -12,9 +12,14 @@ import type {
   TemplateVisibility,
 } from "#plate/model/item.ts";
 import type { ItemRecord } from "#plate/model/record.ts";
-import { readValue, writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Writable } from "@qti-pie/processing/lexical.ts";
-import { deliveredBaseTypes, singlesIn, writable } from "#plate/model/values.ts";
+import {
+  readTypedAttribute,
+  readTypedText,
+  readValue,
+  writeValue,
+} from "@qti-pie/processing/lexical.ts";
+import type { LexicalRead, Writable } from "@qti-pie/processing/lexical.ts";
+import { deliveredBaseTypes, writable } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
 import type { RedactedFields } from "#plate/redact/walk.ts";
 import { showingOf, shownToCandidate } from "#plate/test/page.ts";
@@ -27,13 +32,11 @@ import type { Accepted } from "#plate/validate/verdict.ts";
 
 /**
  * The fields of a response declaration that hold what the page must not know: its correct
- * response, its mapping, its area mapping and its default value.
+ * response, as written, and its default value.
  */
 const hiddenResponseFields = [
-  "areaMapping",
   "correct",
   "defaultValue",
-  "mapping",
 ] as const satisfies readonly (keyof ResponseDeclaration)[];
 
 /**
@@ -100,6 +103,15 @@ interface Secret {
 }
 
 /**
+ * A value a response declaration writes that gives the answer away: a correct response's value or a
+ * mapping key, typed in the declaration's base type as processing's reader types it, or an
+ * area-map entry's `coords`.
+ */
+type KeyLiteral =
+  | { readonly origin: "correct response" | "mapping key"; readonly single: Writable }
+  | { readonly origin: "area-map entry"; readonly text: string };
+
+/**
  * One accepted item as the sweep checks it: what the page receives, and what the item's source
  * shows of itself.
  */
@@ -110,6 +122,12 @@ interface Subject {
    */
   readonly bodySource: string;
   readonly item: Item;
+  /**
+   * The values the item's response declarations write that give the answer away
+   * ({@link keyLiteralsOf}), read from its source, since plate models no correct response or
+   * mapping at open.
+   */
+  readonly keys: readonly KeyLiteral[];
   /**
    * The attribute literals the item's `qti-response-processing` writes that may give the answer
    * away ({@link processingLiteralsOf}), read from its source, since plate models no processing.
@@ -315,6 +333,99 @@ const processingLiteralsOf = (member: Member): readonly Secret[] =>
   });
 
 /**
+ * Give an element's QTI element children of one local name, in order.
+ *
+ * @param element The element.
+ * @param local The local name.
+ * @returns The children.
+ */
+const qtiChildren = (element: SourceElement, local: string): readonly SourceElement[] =>
+  element.children.filter(
+    (child): child is SourceElement => child.kind === "element" && child.local === local,
+  );
+
+/**
+ * An element's text: its text children joined.
+ *
+ * @param element The element.
+ * @returns The text.
+ */
+const textIn = (element: SourceElement): string =>
+  element.children.flatMap((child) => (child.kind === "text" ? [child.text] : [])).join("");
+
+/**
+ * Collect the values every response declaration of a member writes that give the answer away
+ * ({@link KeyLiteral}), from its source: each value of a declaration's `qti-correct-response` and
+ * each `map-key` of its `qti-mapping`, read in its base type by processing's readers (one its base
+ * type cannot read is no value, and gives nothing away as one), and each `coords` of a point
+ * declaration's `qti-area-mapping`, joined as numbers.
+ *
+ * @param member The opened member.
+ * @returns The literals, in document order.
+ */
+const keyLiteralsOf = (member: Member): readonly KeyLiteral[] =>
+  Exit.match(Effect.runSyncExit(readSource(member.location, member.bytes)), {
+    onFailure: () => [],
+    onSuccess: (source) =>
+      [...walkSource(source)].flatMap(({ element }): readonly KeyLiteral[] => {
+        const base = deliveredBaseTypes.find(
+          (name) =>
+            name === element.attributes.find((written) => written.local === "base-type")?.value,
+        );
+        if (element.local !== "qti-response-declaration" || base === undefined) {
+          return [];
+        }
+
+        const typed = (origin: "correct response" | "mapping key", read: LexicalRead) =>
+          read.kind === "read" && read.value.kind === "single"
+            ? writable(read.value).map((single): KeyLiteral => ({ origin, single }))
+            : [];
+
+        return [
+          ...qtiChildren(element, "qti-correct-response").flatMap((correct) =>
+            qtiChildren(correct, "qti-value").flatMap((value) =>
+              typed("correct response", readTypedText(base, textIn(value))),
+            ),
+          ),
+          ...qtiChildren(element, "qti-mapping").flatMap((mapping) =>
+            qtiChildren(mapping, "qti-map-entry").flatMap((entry) =>
+              Option.match(
+                Option.fromUndefinedOr(
+                  entry.attributes.find((written) => written.local === "map-key")?.value,
+                ),
+                {
+                  onNone: () => [],
+                  onSome: (key) => typed("mapping key", readTypedAttribute(base, key)),
+                },
+              ),
+            ),
+          ),
+          ...(base === "point" ? qtiChildren(element, "qti-area-mapping") : []).flatMap((mapping) =>
+            qtiChildren(mapping, "qti-area-map-entry").flatMap((entry): readonly KeyLiteral[] =>
+              Option.match(
+                Option.fromUndefinedOr(
+                  entry.attributes.find((written) => written.local === "coords")?.value,
+                ),
+                {
+                  onNone: () => [],
+                  onSome: (coords) => [
+                    {
+                      origin: "area-map entry",
+                      text: coords
+                        .split(",")
+                        .map((coordinate) => String(Number(coordinate.trim().replace("%", ""))))
+                        .join(","),
+                    },
+                  ],
+                },
+              ),
+            ),
+          ),
+        ];
+      }),
+  });
+
+/**
  * List the values an item holds that its page must not see, before any is judged a secret: the
  * lexical form of each correct response value, mapping key and processing base value, each
  * area-map entry's and processing `qti-inside`'s `coords`, and each processing
@@ -324,37 +435,14 @@ const processingLiteralsOf = (member: Member): readonly Secret[] =>
  * @returns Each candidate, with where the item holds it.
  */
 const candidatesOf = ({
-  item,
+  keys,
   processing,
-}: Pick<Subject, "item" | "processing">): readonly Secret[] => [
-  ...[...item.responses.values()].flatMap((declaration): readonly Secret[] => [
-    ...Option.match(declaration.correct, {
-      onNone: () => [],
-      onSome: (value) =>
-        singlesIn(value).map((single) => ({
-          origin: "correct response" as const,
-          text: writeValue(single),
-        })),
-    }),
-    ...Option.match(declaration.mapping, {
-      onNone: () => [],
-      onSome: (mapping) =>
-        mapping.entries.flatMap((entry) =>
-          (entry.key.kind === "single" ? writable(entry.key) : []).map((key) => ({
-            origin: "mapping key" as const,
-            text: writeValue(key),
-          })),
-        ),
-    }),
-    ...Option.match(declaration.areaMapping, {
-      onNone: () => [],
-      onSome: (areaMapping) =>
-        areaMapping.entries.map((entry) => ({
-          origin: "area-map entry" as const,
-          text: entry.coords.join(","),
-        })),
-    }),
-  ]),
+}: Pick<Subject, "keys" | "processing">): readonly Secret[] => [
+  ...keys.map((key): Secret =>
+    key.origin === "area-map entry"
+      ? { origin: key.origin, text: key.text }
+      : { origin: key.origin, text: writeValue(key.single) },
+  ),
   ...processing,
 ];
 
@@ -383,17 +471,8 @@ const pairNames = (single: Writable): readonly string[] => {
  */
 const publicPairsOf = (subject: Subject): ReadonlySet<string> =>
   new Set(
-    [...subject.item.responses.values()]
-      .flatMap((declaration) => [
-        ...Option.match(declaration.correct, { onNone: () => [], onSome: singlesIn }),
-        ...Option.match(declaration.mapping, {
-          onNone: () => [],
-          onSome: (mapping) =>
-            mapping.entries.flatMap((entry) =>
-              entry.key.kind === "single" ? writable(entry.key) : [],
-            ),
-        }),
-      ])
+    subject.keys
+      .flatMap((key) => (key.origin === "area-map entry" ? [] : [key.single]))
       .flatMap((single) => {
         const names = pairNames(single);
 
@@ -536,6 +615,7 @@ const subjectOf = (member: Member, state: Option.Option<RecordState>): Option.Op
   return Option.map(acceptedOf(member), (accepted: Accepted) => ({
     bodySource: bodySourceOf(member.bytes),
     item: accepted.item,
+    keys: keyLiteralsOf(member),
     location,
     normalised: normalisedTexts(member),
     processing: processingLiteralsOf(member),

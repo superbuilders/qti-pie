@@ -30,7 +30,8 @@ import { recordOf } from "#plate/test/records.ts";
 import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { own, singlesIn, writable } from "#plate/model/values.ts";
+import { own, singlesIn } from "#plate/model/values.ts";
+import { writtenCorrectOf } from "#plate/solution.ts";
 import type { Responses } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
@@ -131,9 +132,10 @@ const declaredStart = (accepted: Accepted, response: string, holds: Value): Star
 };
 
 /**
- * Give the secrets of an item a page must not hold: each correct value and mapping key of a base
- * type other than identifier and directed pair, in its lexical form, that no default of the item
- * holds. Identifiers alone are no secret, as every choice shows its own.
+ * Give the secrets of an item a page must not hold: each correct value, typed as the scoring path
+ * types it (`writtenCorrectOf`), of a base type other than identifier and directed pair, in its
+ * lexical form, that no default of the item holds. Identifiers alone are no secret, as every choice
+ * shows its own.
  *
  * @param accepted The item.
  * @returns The secrets.
@@ -147,16 +149,7 @@ const secretsOf = (accepted: Accepted): readonly string[] => {
   );
 
   return declarations
-    .flatMap((declaration) => [
-      ...Option.toArray(declaration.correct).flatMap(singlesIn),
-      ...Option.match(declaration.mapping, {
-        onNone: () => [],
-        onSome: (mapping) =>
-          mapping.entries.flatMap((entry) =>
-            entry.key.kind === "single" ? writable(entry.key) : [],
-          ),
-      }),
-    ])
+    .flatMap((declaration) => singlesIn(writtenCorrectOf(accepted.item.identifier, declaration)))
     .filter((member) => member.base !== "identifier" && member.base !== "directedPair")
     .map(writeValue)
     .filter((secret) => !defaults.has(secret));

@@ -24,13 +24,7 @@
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import type {
-  ContainerCardinality,
-  Null,
-  RecordValue,
-  Single,
-  Value,
-} from "@qti-pie/processing/value.ts";
+import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
 import type { ContentNode, ItemNodesHeld } from "#plate/content/modules.ts";
 import { candidateSees } from "#plate/content/rubric.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
@@ -75,7 +69,7 @@ import type { ModuleModel } from "#plate/model/interactions.ts";
 import type { Layout } from "#plate/model/print-format.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { AdmittedDocument } from "#plate/validate/verdict.ts";
-import type { AreaGeometry, ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
+import type { ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
 
 /**
  * A feature the item holds and plate does not render, where it is, and how it is shown: a
@@ -95,82 +89,40 @@ export interface UnsupportedFeature {
 }
 
 /**
- * One `qti-map-entry`: the key in its response's base type, the value it maps to, and whether a
- * string key compares case-sensitively (`case-sensitive`, false by default).
+ * A correct response as its document writes it: the text of each `qti-value` of its
+ * `qti-correct-response`, in document order, none of them read. Rendering reads no correct response
+ * (the redaction withholds it from every island), so the model types none at open, and an item
+ * whose key its base type cannot read still opens and renders: the key is read and typed only on
+ * the scoring path, by processing's reader (`readTypedText`), where it refuses as processing's
+ * compile refuses the item (`writtenCorrectOf` in `#plate/solution.ts`).
  */
-export interface MapEntry {
-  readonly caseSensitive: boolean;
-  readonly key: Null | Single;
-  readonly value: number;
-}
+export type WrittenCorrect = readonly string[];
 
 /**
- * A response's `qti-mapping`, in document order.
+ * A field a record's `qti-correct-response` writes, as written: its `field-identifier`, the
+ * `base-type` it writes and its `qti-value`'s text, not read.
  */
-export interface Mapping {
-  /**
-   * The value of a response value no entry maps; 0 when `default-value` is absent.
-   */
-  readonly defaultValue: number;
-  readonly entries: readonly MapEntry[];
-  readonly lowerBound: Option.Option<number>;
-  readonly upperBound: Option.Option<number>;
-}
-
-/**
- * One `qti-area-map-entry`: an area of the coordinate space and the value a point inside it maps
- * to.
- */
-export interface AreaMapEntry {
-  /**
-   * The `coords`, in written order. A coordinate written with `%` holds its number without the
-   * sign; the mapping's `percent` records that one was.
-   */
-  readonly coords: readonly number[];
-  readonly mappedValue: number;
-  readonly shape: AreaGeometry;
-}
-
-/**
- * A point response's `qti-area-mapping`, its entries in document order.
- */
-export interface AreaMapping {
-  /**
-   * The value of a point no area maps; 0 when `default-value` is absent.
-   */
-  readonly defaultValue: number;
-  readonly entries: readonly AreaMapEntry[];
-  readonly lowerBound: Option.Option<number>;
-  /**
-   * Whether any coordinate of any entry is written with `%`. The information model does not say
-   * what a percentage means in scoring, and the corpus has none, so response processing that reads
-   * such a mapping is marked `area-coords-percent` and does not run.
-   */
-  readonly percent: boolean;
-  readonly upperBound: Option.Option<number>;
+export interface WrittenField {
+  readonly baseType: DeliveredBaseType;
+  readonly name: string;
+  readonly text: string;
 }
 
 /**
  * A `qti-response-declaration` of a modelled base type and cardinality (I-1).
  */
 export interface ResponseDeclaration {
-  /**
-   * The `qti-area-mapping` of a `point` declaration, when it has one; none for every other base
-   * type.
-   */
-  readonly areaMapping: Option.Option<AreaMapping>;
   readonly baseType: DeliveredBaseType;
   readonly cardinality: "single" | ContainerCardinality;
   /**
-   * The `qti-correct-response`, when the declaration has one.
+   * The `qti-correct-response` as written ({@link WrittenCorrect}), when the declaration has one.
    */
-  readonly correct: Option.Option<Value>;
+  readonly correct: Option.Option<WrittenCorrect>;
   /**
    * The `qti-default-value`, when the declaration has one.
    */
   readonly defaultValue: Option.Option<Value>;
   readonly identifier: string;
-  readonly mapping: Option.Option<Mapping>;
 }
 
 /**
@@ -643,12 +595,12 @@ export type RedactedNode = BodyNode<RedactedLevel>;
 export type Nodes<L extends Level = ModelLevel> = readonly BodyNode<L>[];
 
 /**
- * A `qti-response-declaration` of cardinality `record` the item model holds: its identifier, and
- * the record its `qti-correct-response` and its `qti-default-value` write, each none when the
- * declaration has none.
+ * A `qti-response-declaration` of cardinality `record` the item model holds: its identifier, the
+ * fields its `qti-correct-response` writes as written ({@link WrittenField}), and the record its
+ * `qti-default-value` writes, each none when the declaration has none.
  */
 export interface RecordDeclaration {
-  readonly correct: Option.Option<Null | RecordValue>;
+  readonly correct: Option.Option<readonly WrittenField[]>;
   readonly defaultValue: Option.Option<Null | RecordValue>;
   readonly identifier: string;
 }

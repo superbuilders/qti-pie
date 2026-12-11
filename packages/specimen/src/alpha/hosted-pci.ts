@@ -26,10 +26,12 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
 import { readFile } from "node:fs/promises";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { Scope } from "effect";
 import type { Frame } from "playwright-core";
+import { writtenCorrectOf } from "@qti-pie/plate";
 import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
+import type { Value } from "@qti-pie/processing/value.ts";
 import {
   focusInto,
   keyInto,
@@ -255,6 +257,23 @@ const runningIn = (host: PciPage, frame: Frame): HostedRunning => ({
 });
 
 /**
+ * The integers a correct response holds, in order: its one integer, or a container's, none for any
+ * other value or NULL.
+ *
+ * @param correct The correct response, as processing's reader types it.
+ * @returns Its integers.
+ */
+const integersOf = (correct: Value): readonly number[] => {
+  if (correct.kind === "single") {
+    return correct.base === "integer" ? [Number(correct.value)] : [];
+  }
+
+  return correct.kind === "multiple" || correct.kind === "ordered"
+    ? correct.values.flatMap((value) => (correct.base === "integer" ? [Number(value)] : []))
+    : [];
+};
+
+/**
  * Open a page of the harness in Chrome, serving a module's file with the text given: its own
  * file's, or that text with a slip planted in it, as a suite's kill runs it.
  *
@@ -290,20 +309,7 @@ export const hostedPageServing = (
           return {
             ...hosted,
             cardinality: declared.cardinality,
-            correct: Option.match(declared.correct, {
-              onNone: () => [],
-              onSome: (correct) => {
-                if (correct.kind === "single") {
-                  return correct.base === "integer" ? [Number(correct.value)] : [];
-                }
-
-                return correct.kind === "multiple" || correct.kind === "ordered"
-                  ? correct.values.flatMap((value) =>
-                      correct.base === "integer" ? [Number(value)] : [],
-                    )
-                  : [];
-              },
-            }),
+            correct: integersOf(writtenCorrectOf(item.accepted.item.identifier, declared)),
           } satisfies HostedItem;
         }),
       start: (item, start) =>

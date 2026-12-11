@@ -7,7 +7,7 @@
  * @module
  */
 import { recordOf } from "@qti-pie/processing/value.ts";
-import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.ts";
+import { readTypedText } from "@qti-pie/processing/lexical.ts";
 import type {
   ContainerCardinality,
   Null,
@@ -22,10 +22,8 @@ import type { SourceElement } from "#plate/document/source.ts";
 import {
   attributeOf,
   childrenNamed,
-  coordsOf,
   enumerated,
   floatAttribute,
-  floatOf,
   identifierAttribute,
   listed,
   pathOf,
@@ -41,26 +39,18 @@ import { collapsed } from "@qti-pie/crust/text.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { Build } from "#plate/model/build.ts";
 import type {
-  AreaMapEntry,
-  AreaMapping,
   ContextDeclaration,
-  MapEntry,
-  Mapping,
   OutcomeDeclaration,
   OutcomeReporting,
   RecordDeclaration,
+  WrittenField as ItemWrittenField,
   ResponseDeclaration,
   TemplateDeclaration,
   UnheldDeclaration,
 } from "#plate/model/item.ts";
 import { deliveredBaseTypes, fromSingles, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
-import {
-  areaGeometries,
-  cardinalities,
-  externalScorings,
-  outcomeViews,
-} from "#plate/vocabulary.ts";
+import { cardinalities, externalScorings, outcomeViews } from "#plate/vocabulary.ts";
 import type { Cardinality, OutcomeView } from "#plate/vocabulary.ts";
 
 /**
@@ -186,98 +176,6 @@ export const unheldDeclaration = (
   );
 
 /**
- * Read a `qti-mapping` under its response's base type.
- *
- * @param build The build.
- * @param mapping The mapping element.
- * @param baseType The response's base type, which each `map-key` is read in (reading
- *   `typed-value-whitespace`).
- * @returns The mapping.
- */
-const mappingOf = (build: Build, mapping: SourceElement, baseType: DeliveredBaseType): Mapping => {
-  const defaultValue = floatAttribute(build, mapping, "default-value");
-  const lowerBound = floatAttribute(build, mapping, "lower-bound");
-  const upperBound = floatAttribute(build, mapping, "upper-bound");
-  const entries: MapEntry[] = [];
-  for (const entry of childrenNamed(mapping, "qti-map-entry")) {
-    entries.push(
-      (() => {
-        const key = requiredAttribute(build, entry, "map-key");
-        const value = requiredAttribute(build, entry, "mapped-value");
-        const path = pathOf(build, entry);
-
-        return {
-          caseSensitive: xsBoolean(build, entry, "case-sensitive", false),
-          key: typed(build, attributePath(path, key), readTypedAttribute(baseType, key.value)),
-          value: floatOf(build, attributePath(path, value), value.value),
-        };
-      })(),
-    );
-  }
-
-  return {
-    defaultValue: Option.getOrElse(defaultValue, () => 0),
-    entries,
-    lowerBound,
-    upperBound,
-  };
-};
-
-/**
- * Read a `qti-area-map-entry`.
- *
- * @param build The build.
- * @param entry The entry.
- * @returns The entry and whether a coordinate of it is written with `%`.
- */
-const areaEntryOf = (build: Build, entry: SourceElement) => {
-  const shape = listed(
-    build,
-    entry,
-    "shape",
-    requiredAttribute(build, entry, "shape"),
-    areaGeometries,
-  );
-  const coords = coordsOf(build, entry);
-  const value = requiredAttribute(build, entry, "mapped-value");
-  const path = attributePath(pathOf(build, entry), value);
-
-  return {
-    entry: {
-      coords: coords.map(([number]) => number),
-      mappedValue: floatOf(build, path, value.value),
-      shape,
-    } satisfies AreaMapEntry,
-    percent: coords.some(([, percent]) => percent),
-  };
-};
-
-/**
- * Read a point response's `qti-area-mapping`.
- *
- * @param build The build.
- * @param mapping The mapping element.
- * @returns The mapping.
- */
-const areaMappingOf = (build: Build, mapping: SourceElement): AreaMapping => {
-  const defaultValue = floatAttribute(build, mapping, "default-value");
-  const lowerBound = floatAttribute(build, mapping, "lower-bound");
-  const upperBound = floatAttribute(build, mapping, "upper-bound");
-  const read: { readonly entry: AreaMapEntry; readonly percent: boolean }[] = [];
-  for (const entry of childrenNamed(mapping, "qti-area-map-entry")) {
-    read.push(areaEntryOf(build, entry));
-  }
-
-  return {
-    defaultValue: Option.getOrElse(defaultValue, () => 0),
-    entries: read.map(({ entry }) => entry),
-    lowerBound,
-    percent: read.some(({ percent }) => percent),
-    upperBound,
-  };
-};
-
-/**
  * A field one `qti-value` of a record declaration's value writes: its name and its value, NULL
  * for an empty string.
  */
@@ -305,6 +203,23 @@ const writtenField = (build: ModelWalk, value: SourceElement): WrittenField => {
 
   return { name, value: single };
 };
+
+/**
+ * Read a field a record's `qti-correct-response` writes as written ({@link ItemWrittenField}): its
+ * `field-identifier` and its `base-type`, read as {@link writtenField} reads them, and its text,
+ * not read: the correct response is typed only on the scoring path.
+ *
+ * @param build The build.
+ * @param value The `qti-value`.
+ * @returns The field as written.
+ */
+const writtenKey = (build: ModelWalk, value: SourceElement): ItemWrittenField => ({
+  baseType: pipe(requiredAttribute(build, value, "base-type"), (attribute) =>
+    listed(build, value, "base-type", attribute, deliveredBaseTypes),
+  ),
+  name: identifierAttribute(build, value, "field-identifier"),
+  text: textOf(value),
+});
 
 /**
  * Read the fields a record declaration's `qti-correct-response` or `qti-default-value` writes, one
@@ -370,11 +285,14 @@ export const recordResponse = (build: ModelWalk, declaration: SourceElement): Re
     return other;
   }
 
-  const correct = writtenFields(build, declaration, "qti-correct-response");
+  const correct = Option.map(
+    Arr.head(childrenNamed(declaration, "qti-correct-response")),
+    (container) => childrenNamed(container, "qti-value").map((value) => writtenKey(build, value)),
+  );
   const defaultValue = writtenFields(build, declaration, "qti-default-value");
   const held: RecordResponse = {
     declaration: {
-      correct: correct.pipe(Option.map(writtenRecord)),
+      correct,
       defaultValue: defaultValue.pipe(Option.map(writtenRecord)),
       identifier,
     },
@@ -400,18 +318,13 @@ export const responseDeclaration = (
     return Option.none();
   }
 
-  const correct = optionalValue(build, declaration, "qti-correct-response", read.value);
+  const correct = Option.map(
+    Arr.head(childrenNamed(declaration, "qti-correct-response")),
+    (container) => childrenNamed(container, "qti-value").map(textOf),
+  );
   const defaultValue = optionalValue(build, declaration, "qti-default-value", read.value);
-  const mapping = Option.map(Arr.head(childrenNamed(declaration, "qti-mapping")), (element) =>
-    mappingOf(build, element, read.value.baseType),
-  );
-  const areaMapping = pipe(
-    Arr.head(childrenNamed(declaration, "qti-area-mapping")),
-    Option.filter(() => read.value.baseType === "point"),
-    Option.map((element) => areaMappingOf(build, element)),
-  );
 
-  return Option.some({ ...read.value, areaMapping, correct, defaultValue, mapping });
+  return Option.some({ ...read.value, correct, defaultValue });
 };
 
 /**

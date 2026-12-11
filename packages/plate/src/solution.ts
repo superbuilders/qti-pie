@@ -5,37 +5,111 @@
  *
  * @module
  */
-import { Option, Record as Rec } from "effect";
+import { Data, Option, Record as Rec } from "effect";
+import { readTypedText } from "@qti-pie/processing/lexical.ts";
+import { nullOf, recordOf } from "@qti-pie/processing/value.ts";
+import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
 import { interactionsIn, moduleSteps } from "#plate/model/interactions.ts";
 import type { Item, RecordDeclaration, ResponseDeclaration } from "#plate/model/item.ts";
 import type { SolutionRecord } from "#plate/model/record.ts";
-import { nullOf } from "@qti-pie/processing/value.ts";
-import type { Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
-import type { Responses } from "#plate/model/values.ts";
+import { fromSingles, writable } from "#plate/model/values.ts";
+import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
 
 /**
- * Give a response declaration's correct response.
+ * A correct response an item writes that its base type cannot read: processing's compile refuses
+ * the item (`typed-copy`, 422), so no grade and no solution exists for it. Admission keeps such an
+ * item and plate renders it, reading no correct response to render; asking it for its solution
+ * is the host's defect, since only an item compile admitted is graded.
+ */
+export class UnreadableKey extends Data.TaggedError("UnreadableKey")<{
+  readonly baseType: string;
+  readonly item: string;
+  readonly response: string;
+  readonly text: string;
+}> {
+  /**
+   * What failed, and the repair.
+   */
+  override get message(): string {
+    return `Item ${JSON.stringify(this.item)} writes its response ${JSON.stringify(this.response)}'s correct response ${JSON.stringify(this.text)}, which is no ${this.baseType} value, so processing's compile refuses the item (422) and it has no solution. Correct the key in the item's source or its conversion, and ask for a solution only of an item compile admitted.`;
+  }
+}
+
+/**
+ * Type one written value of a correct response through processing's reader (`readTypedText`), the
+ * one compile reads it by.
  *
+ * @param item The item's identifier.
+ * @param response The response's identifier.
+ * @param baseType The value's base type.
+ * @param text The `qti-value`'s text, as written.
+ * @returns The value, NULL for an empty string.
+ * @throws {UnreadableKey} When the base type cannot read the text.
+ */
+const keyOf = (
+  item: string,
+  response: string,
+  baseType: DeliveredBaseType,
+  text: string,
+): Null | Single => {
+  const read = readTypedText(baseType, text);
+  if (read.kind === "refused") {
+    throw new UnreadableKey({ baseType, item, response, text });
+  }
+
+  return read.value;
+};
+
+/**
+ * Read and type a response declaration's correct response, as written in the model
+ * (`WrittenCorrect`), on the scoring path: each `qti-value` through processing's reader,
+ * as compile reads it.
+ *
+ * @param item The item's identifier.
  * @param declaration The response declaration.
  * @returns Its `qti-correct-response`, or NULL of its base type and cardinality when it declares
  *   none.
+ * @throws {UnreadableKey} When a value is none of its base type, which compile refuses.
  */
-const correctOf = (declaration: ResponseDeclaration): Value =>
-  Option.getOrElse(declaration.correct, () =>
-    nullOf({ base: declaration.baseType, cardinality: declaration.cardinality }),
-  );
+export const writtenCorrectOf = (item: string, declaration: ResponseDeclaration): Value =>
+  Option.match(declaration.correct, {
+    onNone: () => nullOf({ base: declaration.baseType, cardinality: declaration.cardinality }),
+    onSome: (texts) =>
+      fromSingles(
+        declaration.baseType,
+        declaration.cardinality,
+        texts.flatMap((text) => {
+          const read = keyOf(item, declaration.identifier, declaration.baseType, text);
+
+          return read.kind === "single" ? writable(read) : [];
+        }),
+      ),
+  });
 
 /**
- * Give a record response declaration's correct response.
+ * Read and type a record response declaration's correct response, as written, on the scoring path:
+ * each field's text in the base type it writes, through processing's reader. A NULL field is no
+ * field, and of the fields that name one identifier the last written is kept, as processing reads
+ * the same declaration.
  *
+ * @param item The item's identifier.
  * @param declaration The record response declaration.
  * @returns Its `qti-correct-response`, or the NULL record when it declares none.
+ * @throws {UnreadableKey} When a field's text is none of its base type.
  */
-const recordCorrectOf = (declaration: RecordDeclaration): Null | RecordValue =>
-  Option.getOrElse(declaration.correct, (): Null | RecordValue =>
-    nullOf({ cardinality: "record" }),
-  );
+const recordCorrectOf = (item: string, declaration: RecordDeclaration): Null | RecordValue =>
+  Option.match(declaration.correct, {
+    onNone: (): Null | RecordValue => nullOf({ cardinality: "record" }),
+    onSome: (fields) =>
+      recordOf(
+        fields.flatMap(({ baseType, name, text }): RecordField[] => {
+          const value = keyOf(item, declaration.identifier, baseType, text);
+
+          return value.kind === "single" ? [{ name, value }] : [];
+        }),
+      ),
+  });
 
 /**
  * Give the values an item's interactions show for values by response: each response an interaction
@@ -85,6 +159,9 @@ export const shownThrough = (item: Item, values: Responses): Responses => ({
  *   processing set.
  * @returns A value for every response the item declares, a record response's a record, each value
  *   of base type integer an exact `bigint`.
+ * @throws {UnreadableKey} When a correct response the item writes, and template processing did not
+ *   set, is none of its base type: processing's compile refuses such an item (422), so it has no
+ *   solution, and the item model reads no correct response at open ({@link writtenCorrectOf}).
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Data_CorrectResponse
  */
 export const solution = (document: Accepted, record: SolutionRecord): Responses => {
@@ -94,14 +171,16 @@ export const solution = (document: Accepted, record: SolutionRecord): Responses 
     ...Object.fromEntries(
       [...item.responses].map(([identifier, declaration]) => [
         identifier,
-        Option.getOrElse(Rec.get(record.correct, identifier), () => correctOf(declaration)),
+        Option.getOrElse(Rec.get(record.correct, identifier), () =>
+          writtenCorrectOf(item.identifier, declaration),
+        ),
       ]),
     ),
     ...Object.fromEntries(
       Array.from(item.records.values(), (declaration) => [
         declaration.identifier,
         Option.getOrElse(Rec.get(record.correct, declaration.identifier), () =>
-          recordCorrectOf(declaration),
+          recordCorrectOf(item.identifier, declaration),
         ),
       ]),
     ),

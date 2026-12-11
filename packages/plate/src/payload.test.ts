@@ -50,10 +50,10 @@ import {
   textValue,
   valueTypeOf,
 } from "@qti-pie/processing/value.ts";
-import { solution } from "#plate/solution.ts";
+import { solution, writtenCorrectOf } from "#plate/solution.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { BaseType, Text, Value } from "@qti-pie/processing/value.ts";
-import { singlesIn, writable } from "#plate/model/values.ts";
+import { singlesIn } from "#plate/model/values.ts";
 import type { DeliveredBaseType, Declared } from "#plate/model/values.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";
@@ -79,25 +79,19 @@ import type { Accepted } from "#plate/validate/verdict.ts";
 import { previewSeed } from "#plate/seed.ts";
 
 /**
- * The values a page must never hold of an item, read from its declarations: each response's
- * correct values and mapping keys and each outcome's default, which belong to the response
- * processing the QTI database runs, each in its lexical form. A response's own default is no
- * secret: the response starts at it (spec reading `response-default`).
+ * The values a page must never hold of an item, read from its declarations: each response's correct
+ * values, typed as the scoring path types them (`writtenCorrectOf`), and each outcome's default
+ * (the model holds no mapping; the corpus sweep holds mapping keys from each source), which belong
+ * to the response processing the QTI database runs, each in its lexical form. A response's own
+ * default is no secret: the response starts at it (spec reading `response-default`).
  *
  * @param subject The item.
  * @returns The secrets, in declaration order.
  */
 const secretsOf = (subject: Item): readonly string[] => [
-  ...[...subject.responses.values()].flatMap((declaration) => [
-    ...Option.toArray(declaration.correct).flatMap((value) => singlesIn(value).map(writeValue)),
-    ...Option.match(declaration.mapping, {
-      onNone: () => [],
-      onSome: (mapping) =>
-        mapping.entries.flatMap((entry) =>
-          entry.key.kind === "null" ? [] : writable(entry.key).map(writeValue),
-        ),
-    }),
-  ]),
+  ...[...subject.responses.values()].flatMap((declaration) =>
+    singlesIn(writtenCorrectOf(subject.identifier, declaration)).map(writeValue),
+  ),
   ...[...subject.outcomes.values()].flatMap((declaration) =>
     Option.toArray(declaration.defaultValue).flatMap((value) => singlesIn(value).map(writeValue)),
   ),
@@ -343,36 +337,21 @@ const item: Item = {
     [
       "CAPITAL",
       {
-        areaMapping: Option.none(),
         baseType: "identifier",
         cardinality: "single",
-        correct: Option.some(textValue("identifier", "MarkerCorrectChoice")),
+        correct: Option.some(["MarkerCorrectChoice"]),
         defaultValue: Option.none(),
         identifier: "CAPITAL",
-        mapping: Option.some({
-          defaultValue: 0,
-          entries: [
-            {
-              caseSensitive: false,
-              key: textValue("identifier", "MarkerMapKey"),
-              value: 1,
-            },
-          ],
-          lowerBound: Option.none(),
-          upperBound: Option.none(),
-        }),
       },
     ],
     [
       "FIRST",
       {
-        areaMapping: Option.none(),
         baseType: "string",
         cardinality: "single",
-        correct: Option.some(textValue("string", "MarkerCorrectText")),
+        correct: Option.some(["MarkerCorrectText"]),
         defaultValue: Option.none(),
         identifier: "FIRST",
-        mapping: Option.none(),
       },
     ],
     ...["SECOND", "NAMED", "ESSAY"].map(
@@ -380,7 +359,6 @@ const item: Item = {
         [
           identifier,
           {
-            areaMapping: Option.none(),
             baseType: "string",
             cardinality: "single",
             correct: Option.none(),
@@ -389,7 +367,6 @@ const item: Item = {
                 ? Option.some(textValue("string", "MarkerResponseDefault"))
                 : Option.none(),
             identifier,
-            mapping: Option.none(),
           },
         ] as const,
     ),
@@ -723,13 +700,11 @@ const riverItem: Item = {
     [
       "RIVER",
       {
-        areaMapping: Option.none(),
         baseType: "identifier",
         cardinality: "single",
         correct: Option.none(),
         defaultValue: Option.none(),
         identifier: "RIVER",
-        mapping: Option.none(),
       },
     ],
   ]),
@@ -788,13 +763,11 @@ const listOf = (maxStrings: Option.Option<bigint>, minStrings: bigint): Redacted
           [
             "LIST",
             {
-              areaMapping: Option.none(),
               baseType: "string",
               cardinality: "ordered",
               correct: Option.none(),
               defaultValue: Option.none(),
               identifier: "LIST",
-              mapping: Option.none(),
             },
           ],
         ]),
@@ -2227,13 +2200,11 @@ const inlineAnswers: SourceDocument = doc(
  * @returns The declaration.
  */
 const declaredString = (identifier: string): ResponseDeclaration => ({
-  areaMapping: Option.none(),
   baseType: "string",
   cardinality: "single",
   correct: Option.none(),
   defaultValue: Option.none(),
   identifier,
-  mapping: Option.none(),
 });
 
 /**
@@ -2847,13 +2818,11 @@ describe("payload", () => {
         [
           "HEX",
           {
-            areaMapping: Option.none(),
             baseType: "integer",
             cardinality: "single",
             correct: Option.none(),
             defaultValue: Option.none(),
             identifier: "HEX",
-            mapping: Option.none(),
           },
         ],
       ]),
@@ -3010,13 +2979,11 @@ const planetsRedacted = Result.getOrThrow(
         [
           "PLANET",
           {
-            areaMapping: Option.none(),
             baseType: "identifier",
             cardinality: "single",
             correct: Option.none(),
             defaultValue: Option.none(),
             identifier: "PLANET",
-            mapping: Option.none(),
           },
         ],
       ]),
@@ -3168,13 +3135,11 @@ const entriesItem = (count: number): Accepted => {
       identifiers.map((identifier) => [
         identifier,
         {
-          areaMapping: Option.none(),
           baseType: "string",
           cardinality: "single",
           correct: Option.none(),
           defaultValue: Option.none(),
           identifier,
-          mapping: Option.none(),
         },
       ]),
     ),
@@ -3214,13 +3179,11 @@ const booleanResponse = (identifier: string, defaultValue: Option.Option<Value>)
   [
     identifier,
     {
-      areaMapping: Option.none(),
       baseType: "boolean" as const,
       cardinality: "single" as const,
       correct: Option.none(),
       defaultValue,
       identifier,
-      mapping: Option.none(),
     },
   ] as const;
 
@@ -3251,13 +3214,11 @@ describe("startingResponses", () => {
         [
           "POINT",
           {
-            areaMapping: Option.none(),
             baseType: "point",
             cardinality: "single",
             correct: Option.none(),
             defaultValue: Option.none(),
             identifier: "POINT",
-            mapping: Option.none(),
           },
         ],
       ]),

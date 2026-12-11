@@ -104,7 +104,7 @@ import { FrameRoute, hostedRouteOf, watchedChromeFor } from "#specimen/ui/chrome
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
-import { previewSeed } from "@qti-pie/plate";
+import { previewSeed, writtenCorrectOf } from "@qti-pie/plate";
 
 /**
  * The digest of the frame page this build writes, as `framePage` computes it, which the host's
@@ -439,16 +439,10 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
   const markup = parseHTML(
     `<!doctype html><html><body>${html}</body></html>`,
   ).document.querySelector('[data-slot="plate-portable-custom-markup"]');
-  const correct = Option.match(
-    Option.flatMap(
-      Option.fromUndefinedOr(accepted.item.responses.get(pci.response)),
-      (declared) => declared.correct,
-    ),
-    {
-      onNone: () => [],
-      onSome: integersIn,
-    },
-  );
+  const correct = Option.match(Option.fromUndefinedOr(accepted.item.responses.get(pci.response)), {
+    onNone: () => [],
+    onSome: (declared) => integersIn(writtenCorrectOf(accepted.item.identifier, declared)),
+  });
 
   if (markup === null || correct.length === 0) {
     return yield* unhosted(`read ${item.location}'s markup and correct response`, {
