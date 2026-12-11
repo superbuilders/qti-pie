@@ -96,7 +96,7 @@ export const repairedItemOver = (
   const compiled = compileItemOver(root, digest, operatorTable, operators, noRubrics);
   const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
 
-  return enterable.ok ? earningKey(operatorTable, enterable.value) : enterable;
+  return enterable.ok ? { ok: true, value: earningKey(operatorTable, enterable.value) } : enterable;
 };
 
 /**

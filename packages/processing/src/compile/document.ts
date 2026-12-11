@@ -1461,13 +1461,15 @@ export const compileItemOver = <K extends ExpressionKind>(
         responseProcessing: responses.value,
         rubrics: new Map(applied),
         templateProcessing: templates.value,
+        warnings: [],
       });
 };
 
 /**
  * Compile an item against the registry, its choice identifiers first held to QTI 3.0.1's law
- * ({@link repeatedChoice}), and its key held to what a candidate can enter and to earning the
- * item's maximum (`enterableKey`, `earningKey`, `#processing/compile/key.ts`): the core's verdict,
+ * ({@link repeatedChoice}), its key held to what a candidate can enter (`enterableKey`), and a key
+ * that does not earn the item's maximum reported as a warning beside its program (`earningKey`,
+ * `#processing/compile/key.ts`), never a refusal: the core's verdict,
  * and the one compile of an item every export reaches, TimeBack's repaired content's among them.
  *
  * @param root - The item's `qti-assessment-item`.
@@ -1493,7 +1495,7 @@ export const compileItemWith = <K extends ExpressionKind>(
 
   const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
 
-  return enterable.ok ? earningKey(table, enterable.value) : enterable;
+  return enterable.ok ? checked(earningKey(table, enterable.value)) : enterable;
 };
 
 /**

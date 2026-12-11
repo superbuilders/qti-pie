@@ -115,6 +115,7 @@ export type {
   CompiledItem,
   CompiledItemRef,
   CompiledTest,
+  CompileWarning,
   Declaration,
   DeclarationOf,
   LookupTable,

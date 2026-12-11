@@ -203,8 +203,8 @@ describe("the grading proof", () => {
   });
 
   it("refuses an item that declares e wrongly: its own key earns nothing", () => {
-    assert.include(lawsOf(armedItem("Pe^{rt}", "expression e-variable")), "uncompiled");
-    assert.include(lawsOf(armedItem("2e+1", "expression e-euler")), "uncompiled");
+    assert.include(lawsOf(armedItem("Pe^{rt}", "expression e-variable")), "key-short");
+    assert.include(lawsOf(armedItem("2e+1", "expression e-euler")), "key-short");
   });
 
   it("probes an arm reading e as Euler's number with e's other spelling, and with e read as a variable", () => {
@@ -222,7 +222,7 @@ describe("the grading proof", () => {
   it("refuses an equation item whose key is no equation of its dependent variable", () => {
     assert.include(
       lawsOf(armedItem("100(2)^{t/30}", "equation B|b either optional e-variable")),
-      "uncompiled",
+      "key-short",
     );
   });
 });

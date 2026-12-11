@@ -1,0 +1,57 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="_2e61a0ed-6ffa-463d-8992-143daff015c9" title="Number Line" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
+    <qti-correct-response>
+      <qti-value base-type="directedPair">_answer-point-A _hotspot_1.5</qti-value>
+      <qti-value base-type="directedPair">_answer-point-B _hotspot_2.5</qti-value>
+      <qti-value base-type="directedPair">_answer-point-C _hotspot_3.5</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-item-body>
+    <qti-graphic-gap-match-interaction response-identifier="RESPONSE" data-graph-type="axisLabels" data-numberline="true" data-x-min="0" data-x-max="10" data-y-min="0" data-y-max="1" data-ticks-distance="1" data-minor-ticks="1" data-snap-to-ticks="true" data-show-labels="true" data-point-labels="true" data-point-ids="A,B,C" data-max-points="3" data-scoring-type="partialMatch" data-layout-width="640" data-layout-height="200">
+      <qti-prompt><p>The number line below has three points to place, labeled <span class="input__math" data-latex="\sqrt{2}"></span>, <span class="input__math" data-latex="\sqrt{7}"></span>, and <span class="input__math" data-latex="\sqrt{15}"></span>. Click a label, then click the spot. Click a placed point to remove it.</p><p>Place each point at the <strong>midpoint between the two whole numbers</strong> the value falls between.</p></qti-prompt>
+      <object data="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMTQwIiB2aWV3Qm94PSIwIDAgNjQwIDE0MCI+PHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSIxNDAiIGZpbGw9IndoaXRlIi8+PGxpbmUgeDE9IjI4IiB5MT0iNzciIHgyPSI2MTIiIHkyPSI3NyIgc3Ryb2tlPSIjMjEyNjJlIiBzdHJva2Utd2lkdGg9IjIiLz48cG9seWdvbiBwb2ludHM9IjI4LDc3IDM4LDcyIDM4LDgyIiBmaWxsPSIjMjEyNjJlIi8+PHBvbHlnb24gcG9pbnRzPSI2MTIsNzcgNjAyLDcyIDYwMiw4MiIgZmlsbD0iIzIxMjYyZSIvPjxsaW5lIHgxPSI0MC4wMCIgeTE9IjY3IiB4Mj0iNDAuMDAiIHkyPSI4NyIgc3Ryb2tlPSIjMjEyNjJlIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0MC4wMCIgeT0iMTA1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZmlsbD0iIzIxMjYyZSI+MDwvdGV4dD48bGluZSB4MT0iOTYuMDAiIHkxPSI2NyIgeDI9Ijk2LjAwIiB5Mj0iODciIHN0cm9rZT0iIzIxMjYyZSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iOTYuMDAiIHk9IjEwNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZpbGw9IiMyMTI2MmUiPjE8L3RleHQ+PGxpbmUgeDE9IjE1Mi4wMCIgeTE9IjY3IiB4Mj0iMTUyLjAwIiB5Mj0iODciIHN0cm9rZT0iIzIxMjYyZSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMTUyLjAwIiB5PSIxMDUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmaWxsPSIjMjEyNjJlIj4yPC90ZXh0PjxsaW5lIHgxPSIyMDguMDAiIHkxPSI2NyIgeDI9IjIwOC4wMCIgeTI9Ijg3IiBzdHJva2U9IiMyMTI2MmUiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjIwOC4wMCIgeT0iMTA1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZmlsbD0iIzIxMjYyZSI+MzwvdGV4dD48bGluZSB4MT0iMjY0LjAwIiB5MT0iNjciIHgyPSIyNjQuMDAiIHkyPSI4NyIgc3Ryb2tlPSIjMjEyNjJlIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIyNjQuMDAiIHk9IjEwNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZpbGw9IiMyMTI2MmUiPjQ8L3RleHQ+PGxpbmUgeDE9IjMyMC4wMCIgeTE9IjY3IiB4Mj0iMzIwLjAwIiB5Mj0iODciIHN0cm9rZT0iIzIxMjYyZSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzIwLjAwIiB5PSIxMDUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmaWxsPSIjMjEyNjJlIj41PC90ZXh0PjxsaW5lIHgxPSIzNzYuMDAiIHkxPSI2NyIgeDI9IjM3Ni4wMCIgeTI9Ijg3IiBzdHJva2U9IiMyMTI2MmUiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjM3Ni4wMCIgeT0iMTA1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZmlsbD0iIzIxMjYyZSI+NjwvdGV4dD48bGluZSB4MT0iNDMyLjAwIiB5MT0iNjciIHgyPSI0MzIuMDAiIHkyPSI4NyIgc3Ryb2tlPSIjMjEyNjJlIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0MzIuMDAiIHk9IjEwNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZpbGw9IiMyMTI2MmUiPjc8L3RleHQ+PGxpbmUgeDE9IjQ4OC4wMCIgeTE9IjY3IiB4Mj0iNDg4LjAwIiB5Mj0iODciIHN0cm9rZT0iIzIxMjYyZSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNDg4LjAwIiB5PSIxMDUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmaWxsPSIjMjEyNjJlIj44PC90ZXh0PjxsaW5lIHgxPSI1NDQuMDAiIHkxPSI2NyIgeDI9IjU0NC4wMCIgeTI9Ijg3IiBzdHJva2U9IiMyMTI2MmUiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjU0NC4wMCIgeT0iMTA1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEzIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZmlsbD0iIzIxMjYyZSI+OTwvdGV4dD48bGluZSB4MT0iNjAwLjAwIiB5MT0iNjciIHgyPSI2MDAuMDAiIHkyPSI4NyIgc3Ryb2tlPSIjMjEyNjJlIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI2MDAuMDAiIHk9IjEwNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMyIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZpbGw9IiMyMTI2MmUiPjEwPC90ZXh0Pjwvc3ZnPg==" type="image/svg+xml" width="640" height="140"/>
+      <qti-gap-text identifier="_answer-point-A" match-max="1">√2</qti-gap-text>
+      <qti-gap-text identifier="_answer-point-B" match-max="1">√7</qti-gap-text>
+      <qti-gap-text identifier="_answer-point-C" match-max="1">√15</qti-gap-text>
+      <qti-associable-hotspot identifier="_hotspot_0" shape="circle" coords="40,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_0.5" shape="circle" coords="68,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_1" shape="circle" coords="96,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_1.5" shape="circle" coords="124,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_2" shape="circle" coords="152,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_2.5" shape="circle" coords="180,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_3" shape="circle" coords="208,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_3.5" shape="circle" coords="236,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_4" shape="circle" coords="264,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_4.5" shape="circle" coords="292,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_5" shape="circle" coords="320,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_5.5" shape="circle" coords="348,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_6" shape="circle" coords="376,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_6.5" shape="circle" coords="404,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_7" shape="circle" coords="432,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_7.5" shape="circle" coords="460,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_8" shape="circle" coords="488,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_8.5" shape="circle" coords="516,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_9" shape="circle" coords="544,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_9.5" shape="circle" coords="572,77,10" match-max="1"/>
+      <qti-associable-hotspot identifier="_hotspot_10" shape="circle" coords="600,77,10" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>
+    <qti-response-condition><qti-response-if>
+        <qti-member><qti-base-value base-type="directedPair">_answer-point-A _hotspot_1.5</qti-base-value><qti-variable identifier="RESPONSE"/></qti-member>
+        <qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">0.3333</qti-base-value></qti-sum></qti-set-outcome-value>
+      </qti-response-if></qti-response-condition>
+    <qti-response-condition><qti-response-if>
+        <qti-member><qti-base-value base-type="directedPair">_answer-point-B _hotspot_2.5</qti-base-value><qti-variable identifier="RESPONSE"/></qti-member>
+        <qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">0.3333</qti-base-value></qti-sum></qti-set-outcome-value>
+      </qti-response-if></qti-response-condition>
+    <qti-response-condition><qti-response-if>
+        <qti-member><qti-base-value base-type="directedPair">_answer-point-C _hotspot_3.5</qti-base-value><qti-variable identifier="RESPONSE"/></qti-member>
+        <qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">0.3333</qti-base-value></qti-sum></qti-set-outcome-value>
+      </qti-response-if></qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

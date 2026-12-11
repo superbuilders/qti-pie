@@ -338,6 +338,25 @@ export type OutcomeRule =
   | SetRule<"set-outcome">;
 
 /**
+ * An authoring defect the compile reports beside an item's program, never a refusal: the item is
+ * compiled and grades as written.
+ *
+ * - `key-short`: the item's own key, its correct response or its mapping's best answer, earns
+ *   `earned` where the item's maximum is `maximum`, so no candidate earns full credit
+ *   (`earningKey`, `#processing/compile/key.ts`). QTI-service's ruling of 2026-12-12: TimeBack
+ *   graded such items, and a child's answer is graded as it was; the authors are told.
+ */
+export interface CompileWarning {
+  readonly code: "key-short";
+  /**
+   * What the warning says, to an author.
+   */
+  readonly detail: string;
+  readonly earned: number;
+  readonly maximum: number;
+}
+
+/**
  * A compiled item.
  */
 export interface CompiledItem {
@@ -385,6 +404,11 @@ export interface CompiledItem {
    */
   readonly rubrics: Rubrics;
   readonly templateProcessing: readonly TemplateRule[];
+  /**
+   * The authoring defects its compile found that refuse nothing ({@link CompileWarning}), in the
+   * order found; none for an item without one.
+   */
+  readonly warnings: readonly CompileWarning[];
 }
 
 /**

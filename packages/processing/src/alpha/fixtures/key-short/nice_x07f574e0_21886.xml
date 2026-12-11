@@ -1,0 +1,73 @@
+<qti-assessment-item
+    xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd http://www.w3.org/1998/Math/MathML https://purl.imsglobal.org/spec/mathml/v3p0/schema/xsd/mathml3.xsd"
+    identifier="nice_x07f574e0_21886"
+    title="Write an inequality and check the number of packages"
+    time-dependent="false"
+    xml:lang="en-US">
+    <qti-response-declaration identifier="RESP_INEQ" cardinality="single" base-type="string">
+        <qti-correct-response>
+            <qti-value>6p+4&gt;=34</qti-value>
+            <qti-value>6p + 4&gt; = 34</qti-value>
+            <qti-value>6p+4≥34</qti-value>
+            <qti-value>34&lt;=6p+4</qti-value>
+            <qti-value>34≤6p+4</qti-value>
+            <qti-value>34 &lt;= 6p+4</qti-value>
+            <qti-value>34 ≤ 6p+4</qti-value>
+        </qti-correct-response>
+        <qti-mapping default-value="0">
+            <qti-map-entry map-key="6p+4&gt;=34" mapped-value="1"/>
+            <qti-map-entry map-key="6p + 4&gt; = 34" mapped-value="1"/>
+            <qti-map-entry map-key="6p+4≥34" mapped-value="1"/>
+            <qti-map-entry map-key="34&lt;=6p+4" mapped-value="1"/>
+            <qti-map-entry map-key="34≤6p+4" mapped-value="1"/>
+            <qti-map-entry map-key="34 &lt;= 6p+4" mapped-value="1"/>
+            <qti-map-entry map-key="34 ≤ 6p+4" mapped-value="1"/>
+        </qti-mapping>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="RESP_CHOICE" cardinality="single" base-type="identifier">
+        <qti-correct-response>
+            <qti-value>B</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+    <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+        <qti-default-value><qti-value>0</qti-value></qti-default-value>
+    </qti-outcome-declaration>
+    <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+    <qti-outcome-declaration identifier="FEEDBACK-INLINE" cardinality="multiple" base-type="identifier"/>
+    <qti-item-body>
+        <p>Lena wants to give art sets to her <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>34</mn></math> club members. She already has <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>4</mn></math> sets, and she can buy more sets in packages of <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>6</mn></math>.</p>
+        <p>Write an inequality to determine the number of packages, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math>, Lena could buy to have enough sets.</p>
+        <p><qti-text-entry-interaction response-identifier="RESP_INEQ"/></p>
+        <p>Will Lena have enough sets if she buys <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>4</mn></math> packages?</p>
+        <div><div><qti-choice-interaction response-identifier="RESP_CHOICE" shuffle="true" min-choices="1" max-choices="1">
+            <qti-prompt>Select your answer.</qti-prompt>
+            <qti-simple-choice identifier="A"><p>Yes</p></qti-simple-choice>
+            <qti-simple-choice identifier="B"><p>No</p></qti-simple-choice>
+        </qti-choice-interaction></div></div>
+        <qti-feedback-block outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show">
+            <qti-content-body><p>Great job! A correct inequality is <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>6</mn><mi>p</mi><mo>+</mo><mn>4</mn><mo>≥</mo><mn>34</mn></math>.</p>
+        <p>Checking <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi><mo>=</mo><mn>4</mn></math> gives <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>4</mn><mo>+</mo><mn>6</mn><mo>(</mo><mn>4</mn><mo>)</mo><mo>=</mo><mn>28</mn><mo>&lt;</mo><mn>34</mn></math>, so the correct choice is No.</p></qti-content-body>
+        </qti-feedback-block>
+        <qti-feedback-block outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show">
+            <qti-content-body><p>Not quite. The total number of sets is the <math xmlns="http://www.w3.org/1998/Math/MathML"><mtext>initial</mtext><mo>+</mo><mtext>packages</mtext><mo>×</mo><mtext>sets per package</mtext></math> and must be at least the group size: <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>6</mn><mi>p</mi><mo>+</mo><mn>4</mn><mo>≥</mo><mn>34</mn></math>. For <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi><mo>=</mo><mn>4</mn></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>28</mn><mo>≥</mo><mn>34</mn></math> is false, so the correct choice is No.</p></qti-content-body>
+        </qti-feedback-block>
+    </qti-item-body>
+    <qti-response-processing>
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-and>
+                    <qti-gt><qti-map-response identifier="RESP_INEQ"/><qti-base-value base-type="float">0</qti-base-value></qti-gt>
+                    <qti-match><qti-variable identifier="RESP_CHOICE"/><qti-correct identifier="RESP_CHOICE"/></qti-match>
+                </qti-and>
+                <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>
+                <qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">CORRECT</qti-base-value></qti-set-outcome-value>
+            </qti-response-if>
+            <qti-response-else>
+                <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>
+                <qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">INCORRECT</qti-base-value></qti-set-outcome-value>
+            </qti-response-else>
+        </qti-response-condition>
+    </qti-response-processing>
+</qti-assessment-item>

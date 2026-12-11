@@ -339,10 +339,11 @@ const gatedOf = (gated: boolean): string => {
  * both are declared, `normal-maximum` governs, whatever MAXSCORE says; a partial-capable item
  * declares one; an all-or-nothing item's maximum is the constant it awards, which MAXSCORE neither
  * bounds nor refuses. The two-part item the space compiles earns 2 at its key, so a declared
- * maximum above 2 is one no candidate can earn, refused `key-short` (METIS-CARRY's G17).
+ * maximum above 2 is one no candidate can earn, warned `key-short` (METIS-CARRY's G17), never
+ * refused.
  */
 const maxScoreOracle =
-  "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (MAXSCORE, a float, declares an item's maximum score) and §5.108 (normal-maximum), reading `declared-maximum`; G17, a maximum the key does not earn is key-short";
+  "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (MAXSCORE, a float, declares an item's maximum score) and §5.108 (normal-maximum), reading `declared-maximum`; G17, a maximum the key does not earn is warned key-short";
 
 /**
  * MAXSCORE as an item may declare it: its cardinality, base type and default, none where it
@@ -415,7 +416,9 @@ const twoPartMaximum = (
     [entry("A"), entry("B")],
   );
 
-  return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
+  return compiled.ok
+    ? (compiled.value.warnings[0]?.code ?? compiled.value.maximum ?? "none")
+    : compiled.refusal.code;
 };
 
 /**
@@ -423,7 +426,7 @@ const twoPartMaximum = (
  * `normal-maximum` and MAXSCORE declaring 1.
  *
  * @param value - The mapped value.
- * @returns The compiled maximum, or the refusal code.
+ * @returns The compiled warning code where it warns, else its maximum; or the refusal code.
  */
 const mappedUnderMaxScore = (value: string): number | string => {
   const compiled = itemOf(
@@ -440,7 +443,9 @@ const mappedUnderMaxScore = (value: string): number | string => {
     [entry("RESPONSE")],
   );
 
-  return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
+  return compiled.ok
+    ? (compiled.value.warnings[0]?.code ?? compiled.value.maximum ?? "none")
+    : compiled.refusal.code;
 };
 
 /**
@@ -453,7 +458,7 @@ const mappedUnderMaxScore = (value: string): number | string => {
  * its rules compute MAXSCORE or the numbers differ, which an item whose credit can be partial and
  * that declares no `normal-maximum` is refused for (`undeclared-scoring`); SCORE's
  * `normal-maximum`, where declared, governs whatever MAXSCORE is. The two-part item the space
- * compiles earns 2 at its key, so a stated maximum above 2 is refused `key-short` (G17).
+ * compiles earns 2 at its key, so a stated maximum above 2 is warned `key-short` (G17).
  */
 const setMaxScoreOracle =
   "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (declaring the MAXSCORE variable: its default or the constant its response processing sets) and §5.108 (normal-maximum), reading `declared-maximum`; G17";
@@ -561,7 +566,9 @@ const setMaximum = (
     [entry("A"), entry("B")],
   );
 
-  return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
+  return compiled.ok
+    ? (compiled.value.warnings[0]?.code ?? compiled.value.maximum ?? "none")
+    : compiled.refusal.code;
 };
 
 /**

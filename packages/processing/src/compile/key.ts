@@ -187,26 +187,26 @@ const keyScoreOf = <K extends ExpressionKind>(
 };
 
 /**
- * An item whose own key earns its maximum, or the refusal `key-short` (METIS-CARRY's G17): each
- * response put at its key, its correct response or its mapping's best answer, both ways tried, and
- * the item's own compiled processing run once over them, as a candidate's answer would be. Where
- * neither way gives SCORE its maximum, no candidate can earn full credit, so the item is stored and
- * never served. Valid QTI 3.0.1, so never refused at admission. Not judged: an item that declares
- * no key (no correct response and no mapping crediting a value), which credits by its rules alone;
- * an adaptive item, whose score builds over its attempts (§5.7), so one attempt at its key says
- * nothing of its maximum; an item with template processing, whose key and processing depend on its
- * take; one whose
- * processing waits on an input (an essay's verdict), whose score its document does not hold; and
- * one whose run fails on its key, a failure the grade reports for every such answer.
+ * An item with its `key-short` warning where its own key does not earn its maximum (METIS-CARRY's
+ * G17, a warning since QTI-service's ruling of 2026-12-12: TimeBack graded such items, so a child's
+ * answer is graded as it was, and the authors are told): each response put at its key, its correct
+ * response or its mapping's best answer, both ways tried, and the item's own compiled processing
+ * run once over them, as a candidate's answer would be. Where neither way gives SCORE its maximum,
+ * no candidate can earn full credit. Not judged: an item that declares no key (no correct response
+ * and no mapping crediting a value), which credits by its rules alone; an adaptive item, whose
+ * score builds over its attempts (§5.7), so one attempt at its key says nothing of its maximum; an
+ * item with template processing, whose key and processing depend on its take; one whose processing
+ * waits on an input (an essay's verdict), whose score its document does not hold; and one whose run
+ * fails on its key, a failure the grade reports for every such answer.
  *
  * @param table - The standard operators.
  * @param item - The compiled item.
- * @returns The item, or `key-short`.
+ * @returns The item, a `key-short` warning added where its key falls short.
  */
 export const earningKey = <K extends ExpressionKind>(
   table: OperatorTable<K>,
   item: CompiledItem,
-): Checked<CompiledItem> => {
+): CompiledItem => {
   const { maximum } = item;
   const keyed = declaredAs(item.declarations, "response").some(
     (declaration) =>
@@ -214,13 +214,13 @@ export const earningKey = <K extends ExpressionKind>(
       (declaration.mapping?.entries ?? []).some((entry) => entry.value > 0),
   );
   if (maximum === undefined || !keyed || item.adaptive || item.templateProcessing.length > 0) {
-    return checked(item);
+    return item;
   }
 
   const scores = keyReadings.map((reading) => keyScoreOf(table, item, reading));
   const earned = scores.flatMap((score) => (score.kind === "score" ? [score.value] : []));
   if (earned.length < scores.length || earned.some((score) => score >= maximum)) {
-    return checked(item);
+    return item;
   }
 
   let most = 0;
@@ -228,9 +228,16 @@ export const earningKey = <K extends ExpressionKind>(
     most = Math.max(most, score);
   }
 
-  return refused(
-    "key-short",
-    0,
-    `the item's own key earns at most ${String(most)} of its maximum ${String(maximum)}: declare a key, or credit, that earns the maximum`,
-  );
+  return {
+    ...item,
+    warnings: [
+      ...item.warnings,
+      {
+        code: "key-short",
+        detail: `the item's own key earns at most ${String(most)} of its maximum ${String(maximum)}: declare a key, or credit, that earns the maximum`,
+        earned: most,
+        maximum,
+      },
+    ],
+  };
 };

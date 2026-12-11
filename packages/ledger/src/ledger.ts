@@ -146,7 +146,6 @@ export const refusalCodes = [
   "undeclared-scoring",
   "unenterable-key",
   "unmodelled-interaction",
-  "key-short",
 ] as const satisfies readonly RefusalCode[];
 
 /**

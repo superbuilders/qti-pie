@@ -290,7 +290,8 @@ describe("an item's key", () => {
  * @param maximum - SCORE's normal-maximum.
  * @param processing - The response processing.
  * @param adaptive - Whether the item is adaptive.
- * @returns The compile's refusal code, or `undefined` where it compiles.
+ * @returns The compile's warning code where it compiles with one, `undefined` where it compiles
+ *   with none; a refusal fails the test, since a key that falls short refuses nothing.
  */
 const scoredBy = (
   correct: readonly string[],
@@ -349,7 +350,9 @@ const scoredBy = (
     noRubrics,
   );
 
-  return compiled.ok ? undefined : compiled.refusal.code;
+  return compiled.ok
+    ? compiled.value.warnings.map(({ code }) => code).join(",") || undefined
+    : assert.fail(`${compiled.refusal.code}: ${compiled.refusal.detail}`);
 };
 
 /**
@@ -390,7 +393,7 @@ const onlyB = element("qti-response-processing", {}, [
 ]);
 
 describe("an item's key earning its maximum", () => {
-  it("is refused key-short exactly where the item's own processing gives its key less than its maximum (G17)", () => {
+  it("is warned key-short, never refused, exactly where the item's own processing gives its key less than its maximum (G17)", () => {
     assert.deepStrictEqual(
       [
         scoredBy(

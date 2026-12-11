@@ -11,6 +11,8 @@
  * - `math-string-list`: a math arm with a string list beside it;
  * - `grading-proof`: the item's own processing does not credit its key and its generated equivalents
  *   with full marks, or credits a generated wrong form so;
+ * - `key-short`: the item's own key does not earn its maximum, which the core reports as a warning
+ *   (TimeBack's content grades so) and new content is refused for;
  * - `uncompiled`: an item the compiler refuses, which no proof can run on.
  *
  * The one other law, `non-qti-attribute`, needs the ASI XSD's declarations, which plate holds
@@ -89,6 +91,7 @@ export type AuthoredRefusal =
       readonly response: string;
       readonly why: ProofBreak;
     }
+  | { readonly detail: string; readonly law: "key-short" }
   | { readonly law: "legacy-equivalence"; readonly operator: string; readonly place: number }
   | {
       readonly law: "math-string-list";
@@ -1283,7 +1286,10 @@ export const authoredRefusalsOf = (
   const unarmed = unarmedRefusals(root, new Set(responseDomainsOf(root).keys()));
   const compiled = compileItem(root, digest, rubrics);
   const proof = compiled.ok
-    ? gradingProofOf(compiled.value, arms)
+    ? [
+        ...compiled.value.warnings.map(({ detail }) => ({ detail, law: "key-short" }) as const),
+        ...gradingProofOf(compiled.value, arms),
+      ]
     : [
         {
           code: compiled.refusal.code,
@@ -1306,6 +1312,9 @@ export const authoredRefusalText = (refusal: AuthoredRefusal): string => {
   switch (refusal.law) {
     case "uncompiled": {
       return `The item does not compile (${refusal.code} at element ${String(refusal.place)}: ${refusal.detail}), so no grading proof can run; fix it as the refusal says.`;
+    }
+    case "key-short": {
+      return `The item's own key does not earn its maximum (${refusal.detail}); new content earns its maximum at its key.`;
     }
     case "legacy-equivalence": {
       return `Element ${String(refusal.place)} calls ${refusal.operator}, which new content may not call; grade the entry with equivalent and its declared response domain.`;
