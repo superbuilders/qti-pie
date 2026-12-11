@@ -46,9 +46,9 @@
  *   identifier, seq)`: closed, a row exactly where that change says it set the fact present ("Fact
  *   of a change", mirrored both ways); each change names the change whose fact holds and whether it
  *   is present, so a fact read at a change is immutable and no later write adds one to a change.
- * - **{@link ChoiceRename}** `(kind, identifier, number, response, old) → fresh`: the conversion's
- *   renamed choice identifiers of one kept item version, injective within the version, and
- *   {@link VersionRepair}, each repair by its {@link RepairId}: families the version's document
+ * - **{@link ChoiceRename}** `(kind, identifier, number, fresh) → response, set, old, forward`: the
+ *   conversion's renamed choice identifiers of one kept item version, injective within the version,
+ *   and {@link VersionRepair}, each repair by its {@link RepairId}: families the version's document
  *   counts, fixed when it is inserted.
  * - **{@link ReferenceTarget}** `(package, path, start, name) → refKind, scope, kind, identifier`:
  *   the key each external reference of a bundled document names, one of pantry's
@@ -127,7 +127,7 @@ export const documentLaws = {
   },
   "Choice rename": {
     source:
-      "timeback-qti-merge plan §2 (choice identifiers that are not identifiers), Neon round (c) 11 and timeback-layer-review B7: one rename per (item, version, response, old), injective within the version, never the identity",
+      "timeback-qti-merge plan §2, Neon round (c) 11, timeback-layer-review B7 and QTI-service's ruling of 2026-12-11: renames per interaction and set, each new identifier one source identifier's, one rename forward per (response, set, old), never the identity",
   },
   "Content JSON": {
     source:
@@ -299,14 +299,27 @@ export const DocumentTime = g.domain(documentTimeKey, "DocumentTime", g.int8, (t
  * code units, no insignificant whitespace, numbers in ECMAScript's shortest form), UTF-8: the text
  * leads with a JSON value's first character and holds no control character, which JCS escapes. The
  * writer canonicalizes; equal values are equal texts. A number is the double TimeBack's own reply
- * served (its driver reads `jsonb` with `JSON.parse`), so JCS loses nothing a caller saw. The paths
- * a list filters or sorts on are each a typed relation beside it, written by the same change, as
- * the census finds them (Decision 10). DRAFT bound, set from the census.
+ * served (its driver reads `jsonb` with `JSON.parse`), so JCS loses nothing a caller saw. A list
+ * filters on its strings, every one of them stored beside it ({@link MetadataString}), so a path a
+ * write adds is filterable at once. DRAFT bound, set from the census.
  */
 export const MetadataJson = g.str.and(
   g.str.bytes(1_048_576),
   g.str.regex('^["\\-0-9\\[ftn{][^\\u{1}-\\u{1F}]*$', "u"),
 );
+
+/**
+ * A metadata path as a list filter names it: its object keys from the root, joined by `.`, the
+ * filter field's own separator (TimeBack's `list-predicates.ts` splits `metadata.a.b` at each
+ * `.`), so no key of a stored path holds a `.`; with its depth, the number of keys, since the root
+ * (no key) and a key `""` both join to the empty text. DRAFT bound, set from the census.
+ */
+export const MetadataPath = g.str.and(g.str.bytes(1024), g.str.regex("^.*$", "su"));
+
+/**
+ * A string a metadata value holds: any text within the bytes PostgreSQL's regex engine reads.
+ */
+export const MetadataText = g.str.bytes(g.regexTextMaxBytes);
 
 /**
  * A tool a test's `toolsEnabled` names, any text as TimeBack's `z.record(z.string(), …)` admits.
@@ -428,11 +441,36 @@ export const DocumentOwner = named(
  */
 export const DocumentMetadata = named(
   "Fact of a change",
-  g.relation("DocumentMetadata", { ...keyed, seq: g.natural, value: MetadataJson }, [
-    "identifier",
-    "kind",
-    "seq",
-  ]),
+  g.relation(
+    "DocumentMetadata",
+    { ...keyed, seq: g.natural, strings: g.drawn(g.natural), value: MetadataJson },
+    ["identifier", "kind", "seq"],
+  ),
+);
+
+/**
+ * Each string a change's metadata value holds where a list filter finds it, by its path: what
+ * TimeBack's list filter reads, every path included, so a path a write adds is filterable the
+ * moment it commits, with no schema change (QTI-service's ruling, 2026-12-11). TimeBack's filter
+ * (`list-predicates.ts`, `jsonPredicate`) is a lax-mode jsonpath, `$."k1"…."kn" ? (@ op "v")`,
+ * whose bound is always a string: it finds a string reached through the keys `k1…kn`, lax mode
+ * unwrapping arrays on the way and at the end, and never a number, a boolean or `null`. So the rows
+ * of a value are exactly the (path, string) pairs that jsonpath finds, which its writer computes
+ * from the canonical JSON at write time, PostgreSQL's own `jsonb_path_exists` its oracle; a key
+ * holding a `.` is on no path a filter can name, so no row stands under it. `=`, `<`, `<=`, `>`,
+ * `>=` and `~` hold where some row of the path does, `!=` where none equals the bound, so a path no
+ * row has matches nothing but `!=`, which matches every document, as TimeBack's does. A family its
+ * metadata row counts, fixed when that row is inserted. Keyed by the string's digest, since a
+ * string may be longer than a key holds.
+ */
+export const MetadataString = named(
+  "Fact of a change",
+  g.relation.generated(
+    "MetadataString",
+    { ...keyed, depth: g.natural, path: MetadataPath, seq: g.natural, value: MetadataText },
+    ["identifier", "kind", "seq", "depth", "path", "valueDigest"],
+    (m) => ({ valueDigest: g.generated(g.sha256, g.Crypto.sha256(m.value)) }),
+  ),
 );
 
 /**
@@ -463,18 +501,38 @@ export const TestTool = named(
   ]),
 );
 
+/**
+ * Which of an interaction's choice sets a choice is in: its one set, or the first or second set of
+ * a two-set interaction (a match interaction's two `qti-simple-match-set`s, a gap match's gap texts
+ * and gaps), whose `directedPair` answer names one choice of each by its position in the pair.
+ */
+export const ChoiceSet = g.closed.unordered("ChoiceSet", ["first", "only", "second"]);
+
+/**
+ * Each choice identifier the conversion renamed in one kept item version, per interaction (by its
+ * `response`) and deterministic, keyed by the new identifier, which is unique in the version, so a
+ * reply's choice maps back to the one source identifier it was. A source identifier the two sets
+ * of a two-set interaction both use is two renames, told apart by `set`, which a stored answer's
+ * pair position names. A source identifier duplicated within one set is one rename for each
+ * duplicate the conversion renamed, and `forward` marks the one choice a stored answer naming that
+ * identifier means: the choice production's grader resolves it to, proven by replay
+ * (QTI-service's ruling, 2026-12-11). Where that choice kept its identifier, no rename is forward
+ * and a stored answer's identifier stands as it is.
+ */
 export const ChoiceRename = named(
   "Choice rename",
   g.relation(
     "ChoiceRename",
     {
       ...keyed,
+      forward: g.bool,
       fresh: DocumentName,
       number: g.natural,
       old: SourceChoice,
       response: DocumentName,
+      set: g.closedId(ChoiceSet),
     },
-    ["identifier", "kind", "number", "response", "old"],
+    ["identifier", "kind", "number", "fresh"],
   ),
 );
 
@@ -778,8 +836,10 @@ export const TimebackStored = g.schema.extend(
     VersionDocument,
     DocumentOwner,
     DocumentMetadata,
+    MetadataString,
     TestTools,
     TestTool,
+    ChoiceSet,
     ChoiceRename,
     RepairId,
     VersionRepair,
@@ -972,6 +1032,13 @@ export const TimebackStored = g.schema.extend(
       g.counted(g.on(TestTool, "identifier", "kind", "seq"), g.fin(TestTools, "tools")),
     ),
     named(
+      "Fact of a change",
+      g.counted(
+        g.on(MetadataString, "identifier", "kind", "seq"),
+        g.fin(DocumentMetadata, "strings"),
+      ),
+    ),
+    named(
       "Choice rename",
       g.counted(
         g.on(ChoiceRename, "identifier", "kind", "number"),
@@ -990,7 +1057,20 @@ export const TimebackStored = g.schema.extend(
         ),
       ),
     ),
-    named("Choice rename", g.key(g.on(ChoiceRename, "kind", "identifier", "number", "fresh"))),
+    named(
+      "Choice rename",
+      g.key(
+        g.on(
+          g.select(ChoiceRename, (c) => c.forward),
+          "kind",
+          "identifier",
+          "number",
+          "response",
+          "set",
+          "old",
+        ),
+      ),
+    ),
     named(
       "Choice rename",
       g.check("Choice_rename_renames", ChoiceRename, (c) => c.ne(c.old, c.fresh)),

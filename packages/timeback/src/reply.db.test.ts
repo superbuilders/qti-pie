@@ -6,9 +6,10 @@
  * stored, a GET read the document's shredded tree (a 69-node item: 1.7 ms warm, 1,964 buffers),
  * then the host wrote its XML and its JSON.
  *
- * The oracle is the read's own relations: it names thirteen (the key, its latest change, the
+ * The oracle is the read's own relations: it names fifteen (the key, its latest change, the
  * version's document, the stored text and its JSON, the version's body pointer and the body, the
- * slots of the text, of the JSON and of the body, the package's media, the owner and the metadata),
+ * slots of the text, of the JSON and of the body, the package's media, the owner, the metadata, and
+ * a test's tools and each tool),
  * each read at one key, so a call descends at most one index of each from its root, whatever the
  * store holds, but for the package's media, which it probes once a slot. grizzle's `measure` counts
  * what PostgreSQL did, in a transaction rolled back. The store is filled first with `keys` keys,
@@ -24,9 +25,10 @@ import { availableParallelism } from "node:os";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { awaitFact } from "@bjornpagen/testing/fact";
 import { assert, describe, it } from "@effect/vitest";
-import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Config, Console, Effect } from "effect";
+import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
+import { Config, Console, Effect, Fiber, Option } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
@@ -198,6 +200,7 @@ const createdItem = (name: string, pkg: string) => {
         JsonSlot: [{ ...slotOf(content, "jsonString"), extractor: "t1", xml: xmlDigest }],
         Media: [{ mediaDigest: pngDigest, mediaType: "image/png", package: pkg, path: imagePath }],
         MediaReference: [{ package: pkg, path: itemPath, target: imagePath }],
+        MetadataString: [],
         NormalMaximum: [],
         OperandLiteral: [],
         OperandVariable: [],
@@ -357,5 +360,138 @@ describe("a TimeBack GET", () => {
           { local: true },
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
+/**
+ * The heavyweight locks a bulk metadata write holds, measured where it holds the most: blocked at
+ * COMMIT on its deferred foreign-key check of the revision floor, which a session of the owner
+ * holds `FOR UPDATE`, after every statement has run. Counted from `pg_locks` for its backend, by
+ * lock type, at two batch sizes, so the count a key adds and the count every call holds apart from
+ * its keys are read off the difference: what PostgreSQL's lock table (`max_locks_per_transaction`
+ * times its connections) must hold for TimeBack's 850,000 keys in one call. Measured (2026-12-11,
+ * PostgreSQL 19, batches of 1 and 64): one advisory lock per item, its key's unit borrowed
+ * exclusively, and one more, the revision floor's place borrowed shared; beside them, the
+ * transaction's own id, the tuple it waits on here, and 31 to 48 relation locks, every one taken by
+ * fast path, whatever the batch's size. The oracle is PostgreSQL's own `pg_locks`.
+ */
+const lockBatchSizes = [1, 64] as const;
+
+describe("a bulk metadata write", () => {
+  it.live("holds a fixed count of heavyweight locks and one more per item", () =>
+    Effect.gen(function* metadataLocks() {
+      const { connection, database } = yield* fileConnections("metadata_locks");
+      const run = randomBytes(4).toString("hex");
+      const sizes = lockBatchSizes;
+      const names = Array.from({ length: sizes[0] + sizes[1] }, (_, k) => `bulk-${run}-${k}`);
+      const writer = gRuntime.DbLayer.make({
+        ...connection,
+        login: writerLogin,
+        pool: { kind: "kept", max: 1 },
+      });
+      const loader = gRuntime.DbLayer.make({
+        ...connection,
+        login: loaderLogin,
+        pool: { kind: "kept", max: 1 },
+      });
+
+      yield* Effect.provide(
+        Effect.gen(function* freeze() {
+          const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+          yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
+        }),
+        loader,
+        { local: true },
+      );
+
+      const counts = yield* Effect.provide(
+        Effect.gen(function* bulk() {
+          const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+
+          yield* Effect.forEach(
+            names,
+            (identifier, k) =>
+              db.workload.createItemPublished.once(createdItem(identifier, packageNameOf(k))),
+            { discard: true },
+          );
+
+          return yield* Effect.forEach(sizes, (size, index) =>
+            Effect.gen(function* measured() {
+              const batch = names.slice(
+                index === 0 ? 0 : sizes[0],
+                index === 0 ? sizes[0] : names.length,
+              );
+              const blocker = yield* migrationClientOf(database);
+              const observer = yield* migrationClientOf(database);
+              yield* Effect.promise(() => blocker.connect());
+              yield* Effect.promise(() => observer.connect());
+              yield* Effect.promise(() => blocker.query("BEGIN"));
+              yield* Effect.promise(() =>
+                blocker.query('SELECT * FROM "timeback_stored"."revision_floor" FOR UPDATE'),
+              );
+
+              const call = yield* Effect.forkChild(
+                db.workload.itemsMetadataWrite.once({
+                  facts: {
+                    insert: {
+                      DocumentMetadata: batch.map((identifier) => ({
+                        identifier,
+                        kind: "item",
+                        seq: 1n,
+                        value: '{"level":"x"}',
+                      })),
+                      MetadataString: batch.map((identifier) => ({
+                        depth: 1n,
+                        identifier,
+                        kind: "item",
+                        path: "level",
+                        seq: 1n,
+                        value: "x",
+                      })),
+                    },
+                  },
+                  params: { edits: batch.map((identifier) => ({ identifier, read: 0n })) },
+                }),
+              );
+
+              const waiting = `SELECT l.locktype, l.fastpath, count(*)::int AS n FROM pg_locks l
+                WHERE l.granted AND l.pid = (SELECT pid FROM pg_stat_activity
+                  WHERE datname = $1 AND wait_event_type = 'Lock' LIMIT 1)
+                GROUP BY l.locktype, l.fastpath ORDER BY 1, 2`;
+              const rows = yield* awaitFact(
+                Effect.map(
+                  Effect.promise(() =>
+                    observer.query<{ fastpath: boolean; locktype: string; n: number }>(waiting, [
+                      database,
+                    ]),
+                  ),
+                  (result) => (result.rows.length > 0 ? Option.some(result.rows) : Option.none()),
+                ),
+              );
+
+              yield* Effect.promise(() => blocker.query("COMMIT"));
+              const outcome = yield* Fiber.join(call);
+              assert.strictEqual(outcome._tag, "accepted", `a batch of ${String(size)}: written`);
+              yield* Effect.promise(() => blocker.end());
+              yield* Effect.promise(() => observer.end());
+
+              return { rows, size };
+            }),
+          );
+        }),
+        writer,
+        { local: true },
+      );
+
+      for (const { rows, size } of counts) {
+        const advisory = rows.find((row) => row.locktype === "advisory")?.n ?? 0;
+        assert.strictEqual(
+          advisory,
+          size + 1,
+          `a batch of ${String(size)}: a lock per item and the floor's`,
+        );
+      }
+      yield* Console.log(JSON.stringify(counts));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

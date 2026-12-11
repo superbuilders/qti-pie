@@ -518,19 +518,22 @@ CREATE TABLE "timeback_stored"."body_slot" (
 CREATE TABLE "timeback_stored"."choice_rename" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
+  "forward" boolean NOT NULL,
   "fresh" "qti"."__text_223td4tbse" NOT NULL,
   "number" "qti"."__domain_4rhue24ldm" NOT NULL,
   "old" "qti"."__text_rxh6ocower" NOT NULL,
   "response" "qti"."__text_223td4tbse" NOT NULL,
+  "set" "timeback_stored"."choice_set" NOT NULL,
   "__index_renames_xw2dlislji" bigint NOT NULL,
   "__next_renames_fqfga6izt2" bigint NOT NULL,
   "__predecessor_renames_qgzfzfpdbd" bigint GENERATED ALWAYS AS (CASE WHEN "__index_renames_xw2dlislji" > 0::bigint THEN "__index_renames_xw2dlislji"::numeric - (1::bigint)::numeric END) STORED,
-  CONSTRAINT "__choice_rename_pk_psondekmmx" PRIMARY KEY ("identifier", "kind", "number", "response", "old"),
-  CONSTRAINT "__choice_rename_key_kind_identifier_number_fresh_nzb6p5ovaj" UNIQUE NULLS DISTINCT ("kind", "identifier", "number", "fresh"),
+  "__identifier_ikhoxo7ckw" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "forward" = true THEN "identifier" END) STORED,
+  CONSTRAINT "__choice_rename_pk_psondekmmx" PRIMARY KEY ("identifier", "kind", "number", "fresh"),
   CONSTRAINT "choice_rename_renames" CHECK (("fresh" <> "old") IS TRUE),
   CONSTRAINT "__choice_rename_key_identifier_kind_number_index_qkqqcnvfjm" UNIQUE NULLS DISTINCT ("identifier", "kind", "number", "__index_renames_xw2dlislji"),
   CONSTRAINT "__choice_rename_key_identifier_kind_number_index_unpbunj5wt" UNIQUE NULLS DISTINCT ("identifier", "kind", "number", "__index_renames_xw2dlislji", "__next_renames_fqfga6izt2"),
   CONSTRAINT "__choice_rename_key_identifier_kind_number_uy4ewxzrdc" UNIQUE NULLS DISTINCT ("identifier", "kind", "number", "__predecessor_renames_qgzfzfpdbd"),
+  CONSTRAINT "__choice_rename_key_kind_identifier_number_response_7vozjzl6nu" UNIQUE NULLS DISTINCT ("kind", "__identifier_ikhoxo7ckw", "number", "response", "set", "old"),
   CONSTRAINT "__choice_rename_check_choice_rename_counted_version_v6uuyisb5a" CHECK (("__index_renames_xw2dlislji" >= 0::bigint) IS TRUE)
 );
 
@@ -588,8 +591,12 @@ CREATE TABLE "timeback_stored"."document_metadata" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
   "seq" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "strings" "qti"."__domain_4rhue24ldm" NOT NULL,
   "value" "qti"."__text_3shm2emosd" NOT NULL,
-  CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" PRIMARY KEY ("identifier", "kind", "seq")
+  "__identifier_ebc53g5epm" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "strings" > 0::bigint THEN "identifier" END) STORED,
+  "__pred_strings_joaa4tqfod" bigint GENERATED ALWAYS AS (CASE WHEN "strings" > 0::bigint THEN "strings"::numeric - (1::bigint)::numeric END) STORED,
+  CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" PRIMARY KEY ("identifier", "kind", "seq"),
+  CONSTRAINT "__document_metadata_key_identifier_kind_seq_43i3clz6nj" UNIQUE NULLS DISTINCT ("__identifier_ebc53g5epm", "kind", "seq")
 );
 
 CREATE TABLE "timeback_stored"."document_owner" (
@@ -626,6 +633,25 @@ CREATE TABLE "timeback_stored"."json_slot" (
   CONSTRAINT "__json_slot_pk_cu56iznqpk" PRIMARY KEY ("xml", "extractor", "place"),
   CONSTRAINT "__json_slot_key_xml_extractor_place_to_ewjfbj5udz" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
   CONSTRAINT "json_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "units") IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."metadata_string" (
+  "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
+  "kind" "qti"."document_root" NOT NULL,
+  "depth" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "path" "qti"."__text_my2el2mew7" NOT NULL,
+  "seq" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "value" "qti"."__text_rq2ysxttxs" NOT NULL,
+  "value_digest" "qti"."__sha256" NOT NULL,
+  "__index_strings_axgcr22lz4" bigint NOT NULL,
+  "__next_strings_c7mjxfxouh" bigint NOT NULL,
+  "__predecessor_strings_dvd7mt5n24" bigint GENERATED ALWAYS AS (CASE WHEN "__index_strings_axgcr22lz4" > 0::bigint THEN "__index_strings_axgcr22lz4"::numeric - (1::bigint)::numeric END) STORED,
+  CONSTRAINT "__metadata_string_pk_asauju4aeo" PRIMARY KEY ("identifier", "kind", "seq", "depth", "path", "value_digest"),
+  CONSTRAINT "__metadata_string_check_metadata_string_pk_atdwb2binn" CHECK (("value_digest" = "qti"."__text_digest_t4dd2q37je"("value")) IS TRUE),
+  CONSTRAINT "__metadata_string_key_identifier_kind_seq_index_fj3b23dhsq" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "__index_strings_axgcr22lz4"),
+  CONSTRAINT "__metadata_string_key_identifier_kind_seq_index_sxigbh7yha" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "__index_strings_axgcr22lz4", "__next_strings_c7mjxfxouh"),
+  CONSTRAINT "__metadata_string_key_identifier_kind_seq_mnknt2yw7m" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "__predecessor_strings_dvd7mt5n24"),
+  CONSTRAINT "__metadata_string_check_metadata_string_counted_j2y2n37xvy" CHECK (("__index_strings_axgcr22lz4" >= 0::bigint) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."package_bundle" (
@@ -1097,6 +1123,8 @@ ALTER TABLE "timeback_stored"."document_change"
   ADD CONSTRAINT "__document_change_fk_kind_identifier_pred_seq_psp6wpipj2" FOREIGN KEY ("kind", "identifier", "__pred_seq_jrs27cqvku") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__document_change_fk_source_l53zm5ziqn" FOREIGN KEY ("__source_bofs2gckm7") REFERENCES "timeback_stored"."revision_floor" ("source") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
+ALTER TABLE "timeback_stored"."document_metadata" ADD CONSTRAINT "__document_metadata_fk_identifier_kind_seq_pred_ib2wofinnu" FOREIGN KEY ("identifier", "kind", "seq", "__pred_strings_joaa4tqfod", "__pred_strings_joaa4tqfod") REFERENCES "timeback_stored"."metadata_string" ("identifier", "kind", "seq", "__index_strings_axgcr22lz4", "__next_strings_c7mjxfxouh") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
 ALTER TABLE "timeback_stored"."document_version"
   ADD CONSTRAINT "__document_version_fk_kind_identifier_swzgqbjztu" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__document_version_fk_kind_identifier_seq_hbzelt6w7r" FOREIGN KEY ("kind", "identifier", "seq") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
@@ -1105,6 +1133,10 @@ ALTER TABLE "timeback_stored"."document_version"
 ALTER TABLE "timeback_stored"."json_slot"
   ADD CONSTRAINT "__json_slot_fk_xml_extractor_units_slots_jcjlitiqdd" FOREIGN KEY ("xml", "extractor", "units", "slots") REFERENCES "timeback_stored"."content_json" ("xml", "extractor", "units", "slots") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__json_slot_fk_xml_extractor_pred_place_after_o4rsxhtd6x" FOREIGN KEY ("xml", "extractor", "__pred_place_py3ks2odc7", "after") REFERENCES "timeback_stored"."json_slot" ("xml", "extractor", "place", "to") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."metadata_string"
+  ADD CONSTRAINT "__metadata_string_fk_identifier_kind_seq_2xko2ymzy4" FOREIGN KEY ("identifier", "kind", "seq") REFERENCES "timeback_stored"."document_metadata" ("__identifier_ebc53g5epm", "kind", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__metadata_string_fk_identifier_kind_seq_cypejlivk5" FOREIGN KEY ("identifier", "kind", "seq", "__predecessor_strings_dvd7mt5n24", "__index_strings_axgcr22lz4") REFERENCES "timeback_stored"."metadata_string" ("identifier", "kind", "seq", "__index_strings_axgcr22lz4", "__next_strings_c7mjxfxouh") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."package_bundle" ADD CONSTRAINT "__package_bundle_fk_package_ufdwieh7e7" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
 
@@ -1339,8 +1371,6 @@ COMMENT ON CONSTRAINT "__body_slot_key_body_digest_place_to_6vxezeamwk" ON "time
 
 COMMENT ON CONSTRAINT "__choice_rename_pk_psondekmmx" ON "timeback_stored"."choice_rename" IS 'primary key of ChoiceRename';
 
-COMMENT ON CONSTRAINT "__choice_rename_key_kind_identifier_number_fresh_nzb6p5ovaj" ON "timeback_stored"."choice_rename" IS 'key ChoiceRename(kind, identifier, number, fresh)';
-
 COMMENT ON CONSTRAINT "__content_json_pk_igyixd5cac" ON "timeback_stored"."content_json" IS 'primary key of ContentJson';
 
 COMMENT ON CONSTRAINT "__content_json_key_xml_extractor_units_slots_4h4k6c6du5" ON "timeback_stored"."content_json" IS 'key ContentJson(xml, extractor, units, slots)';
@@ -1366,6 +1396,10 @@ COMMENT ON CONSTRAINT "__document_version_pk_7rubs2chdj" ON "timeback_stored"."d
 COMMENT ON CONSTRAINT "__json_slot_pk_cu56iznqpk" ON "timeback_stored"."json_slot" IS 'primary key of JsonSlot';
 
 COMMENT ON CONSTRAINT "__json_slot_key_xml_extractor_place_to_ewjfbj5udz" ON "timeback_stored"."json_slot" IS 'key JsonSlot(xml, extractor, place, to)';
+
+COMMENT ON CONSTRAINT "__metadata_string_pk_asauju4aeo" ON "timeback_stored"."metadata_string" IS 'primary key of MetadataString';
+
+COMMENT ON CONSTRAINT "__metadata_string_check_metadata_string_pk_atdwb2binn" ON "timeback_stored"."metadata_string" IS 'check of MetadataString for law primary key MetadataString(identifier, kind, seq, depth, path, valueDigest)';
 
 COMMENT ON CONSTRAINT "__package_bundle_pk_75re54g7o6" ON "timeback_stored"."package_bundle" IS 'primary key of PackageBundle';
 
@@ -1419,6 +1453,8 @@ COMMENT ON COLUMN "timeback_stored"."choice_rename"."__next_renames_fqfga6izt2" 
 
 COMMENT ON COLUMN "timeback_stored"."choice_rename"."__predecessor_renames_qgzfzfpdbd" IS 'the predecessor of the index of the family VersionDocument.renames';
 
+COMMENT ON COLUMN "timeback_stored"."choice_rename"."__identifier_ikhoxo7ckw" IS 'identifier where forward';
+
 COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_slots_hbejr7dmuf" IS 'pred(slots)';
 
 COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_xml_slots_gfxzgcev5s" IS 'pred(xmlSlots)';
@@ -1427,9 +1463,19 @@ COMMENT ON COLUMN "timeback_stored"."document_change"."__source_bofs2gckm7" IS '
 
 COMMENT ON COLUMN "timeback_stored"."document_change"."__pred_seq_jrs27cqvku" IS 'pred(seq)';
 
+COMMENT ON COLUMN "timeback_stored"."document_metadata"."__identifier_ebc53g5epm" IS 'identifier where Logic.gt(strings, 0n)';
+
+COMMENT ON COLUMN "timeback_stored"."document_metadata"."__pred_strings_joaa4tqfod" IS 'pred(strings)';
+
 COMMENT ON COLUMN "timeback_stored"."document_version"."__pred_number_paviinjjsj" IS 'pred(number)';
 
 COMMENT ON COLUMN "timeback_stored"."json_slot"."__pred_place_py3ks2odc7" IS 'pred(place)';
+
+COMMENT ON COLUMN "timeback_stored"."metadata_string"."__index_strings_axgcr22lz4" IS 'the index of the family DocumentMetadata.strings';
+
+COMMENT ON COLUMN "timeback_stored"."metadata_string"."__next_strings_c7mjxfxouh" IS 'the successor of the family DocumentMetadata.strings';
+
+COMMENT ON COLUMN "timeback_stored"."metadata_string"."__predecessor_strings_dvd7mt5n24" IS 'the predecessor of the index of the family DocumentMetadata.strings';
 
 COMMENT ON COLUMN "timeback_stored"."test_tool"."__index_tools_bteol4cbju" IS 'the index of the family TestTools.tools';
 
@@ -1463,6 +1509,16 @@ COMMENT ON CONSTRAINT "__choice_rename_key_identifier_kind_number_index_unpbunj5
 
 COMMENT ON CONSTRAINT "__choice_rename_key_identifier_kind_number_uy4ewxzrdc" ON "timeback_stored"."choice_rename" IS 'key ChoiceRename(identifier, kind, number, the predecessor of the index of the family VersionDocument.renames)';
 
+COMMENT ON CONSTRAINT "__choice_rename_key_kind_identifier_number_response_7vozjzl6nu" ON "timeback_stored"."choice_rename" IS 'key ChoiceRename(kind, identifier where forward, number, response, set, old)';
+
+COMMENT ON CONSTRAINT "__document_metadata_key_identifier_kind_seq_43i3clz6nj" ON "timeback_stored"."document_metadata" IS 'key DocumentMetadata(identifier where Logic.gt(strings, 0n), kind, seq)';
+
+COMMENT ON CONSTRAINT "__metadata_string_key_identifier_kind_seq_index_fj3b23dhsq" ON "timeback_stored"."metadata_string" IS 'key MetadataString(identifier, kind, seq, the index of the family DocumentMetadata.strings)';
+
+COMMENT ON CONSTRAINT "__metadata_string_key_identifier_kind_seq_index_sxigbh7yha" ON "timeback_stored"."metadata_string" IS 'key MetadataString(identifier, kind, seq, the index of the family DocumentMetadata.strings, the successor of the family DocumentMetadata.strings)';
+
+COMMENT ON CONSTRAINT "__metadata_string_key_identifier_kind_seq_mnknt2yw7m" ON "timeback_stored"."metadata_string" IS 'key MetadataString(identifier, kind, seq, the predecessor of the index of the family DocumentMetadata.strings)';
+
 COMMENT ON CONSTRAINT "__test_tool_key_identifier_kind_seq_index_tools_ehxx4khnjt" ON "timeback_stored"."test_tool" IS 'key TestTool(identifier, kind, seq, the index of the family TestTools.tools)';
 
 COMMENT ON CONSTRAINT "__test_tool_key_identifier_kind_seq_index_tools_44lyihj4jk" ON "timeback_stored"."test_tool" IS 'key TestTool(identifier, kind, seq, the index of the family TestTools.tools, the successor of the family TestTools.tools)';
@@ -1482,6 +1538,8 @@ COMMENT ON CONSTRAINT "__version_repair_key_identifier_kind_number_index_tooxmah
 COMMENT ON CONSTRAINT "__version_repair_key_identifier_kind_number_hk4ewtjmsy" ON "timeback_stored"."version_repair" IS 'key VersionRepair(identifier, kind, number, the predecessor of the index of the family VersionDocument.repairs)';
 
 COMMENT ON CONSTRAINT "__choice_rename_check_choice_rename_counted_version_v6uuyisb5a" ON "timeback_stored"."choice_rename" IS 'check of ChoiceRename for law counted ChoiceRename(identifier, kind, number) in fin(VersionDocument, renames)';
+
+COMMENT ON CONSTRAINT "__metadata_string_check_metadata_string_counted_j2y2n37xvy" ON "timeback_stored"."metadata_string" IS 'check of MetadataString for law counted MetadataString(identifier, kind, seq) in fin(DocumentMetadata, strings)';
 
 COMMENT ON CONSTRAINT "__test_tool_check_test_tool_counted_test_tools_ivebjbxefp" ON "timeback_stored"."test_tool" IS 'check of TestTool for law counted TestTool(identifier, kind, seq) in fin(TestTools, tools)';
 
@@ -1633,6 +1691,8 @@ COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_pred_seq_psp6wpipj2"
 
 COMMENT ON CONSTRAINT "__document_change_fk_source_l53zm5ziqn" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(source where Logic.eq(source, "store")) to RevisionFloor(source)';
 
+COMMENT ON CONSTRAINT "__document_metadata_fk_identifier_kind_seq_pred_ib2wofinnu" ON "timeback_stored"."document_metadata" IS 'foreign key DocumentMetadata(identifier, kind, seq, pred(strings), pred(strings)) to MetadataString(identifier, kind, seq, the index of the family DocumentMetadata.strings, the successor of the family DocumentMetadata.strings)';
+
 COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_swzgqbjztu" ON "timeback_stored"."document_version" IS 'foreign key DocumentVersion(kind, identifier) to DocumentKey(kind, identifier)';
 
 COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_seq_hbzelt6w7r" ON "timeback_stored"."document_version" IS 'foreign key DocumentVersion(kind, identifier, seq) to DocumentChange(kind, identifier, seq)';
@@ -1642,6 +1702,10 @@ COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_pred_number_ls73sbk
 COMMENT ON CONSTRAINT "__json_slot_fk_xml_extractor_units_slots_jcjlitiqdd" ON "timeback_stored"."json_slot" IS 'foreign key JsonSlot(xml, extractor, units, slots) to ContentJson(xml, extractor, units, slots)';
 
 COMMENT ON CONSTRAINT "__json_slot_fk_xml_extractor_pred_place_after_o4rsxhtd6x" ON "timeback_stored"."json_slot" IS 'foreign key JsonSlot(xml, extractor, pred(place), after) to JsonSlot(xml, extractor, place, to)';
+
+COMMENT ON CONSTRAINT "__metadata_string_fk_identifier_kind_seq_2xko2ymzy4" ON "timeback_stored"."metadata_string" IS 'foreign key MetadataString(identifier, kind, seq) to DocumentMetadata(identifier where Logic.gt(strings, 0n), kind, seq)';
+
+COMMENT ON CONSTRAINT "__metadata_string_fk_identifier_kind_seq_cypejlivk5" ON "timeback_stored"."metadata_string" IS 'foreign key MetadataString(identifier, kind, seq, the predecessor of the index of the family DocumentMetadata.strings, the index of the family DocumentMetadata.strings) to MetadataString(identifier, kind, seq, the index of the family DocumentMetadata.strings, the successor of the family DocumentMetadata.strings)';
 
 COMMENT ON CONSTRAINT "__package_bundle_fk_package_ufdwieh7e7" ON "timeback_stored"."package_bundle" IS 'foreign key PackageBundle(package) to Package(package)';
 

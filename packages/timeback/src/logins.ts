@@ -61,7 +61,9 @@ import {
   DocumentTime,
   DocumentVersion,
   JsonSlot,
-  MetadataJson,
+  MetadataPath,
+  MetadataString,
+  MetadataText,
   PackageBundle,
   ReferenceTarget,
   RevisionFloor,
@@ -597,11 +599,11 @@ export const choiceRenamesOf = g.answered(
     const kind = r.param("kind", g.closedId(DocumentRoot));
     const identifier = r.param("identifier", DocumentIdentifier);
     const number = r.param("number", g.natural);
-    const { fresh, old, response } = g.v(ChoiceRename, "rename");
+    const { forward, fresh, old, response, set } = g.v(ChoiceRename, "rename");
 
     return r
-      .match(ChoiceRename, { fresh, identifier, kind, number, old, response })
-      .find({ fresh, old, response });
+      .match(ChoiceRename, { forward, fresh, identifier, kind, number, old, response, set })
+      .find({ forward, fresh, old, response, set });
   }),
 );
 
@@ -632,9 +634,10 @@ const keyReads = {
 /**
  * The facts a change states beside its change row, each an array: the versions a change adds with
  * each kept one's document, body, source, choice renames and repairs, and the owner, metadata value
- * and a test's tools the change sets. A body already stored is an exact repeat, which inserts
- * nothing. Every fact names its change's key and seq, and the laws of `#timeback/schema.ts` hold
- * each to the change that writes it: a fact no change of this call names is refused.
+ * with its strings, and a test's tools the change sets. A body already stored is an exact repeat,
+ * which inserts nothing. Every fact names its change's key and seq, and the laws of
+ * `#timeback/schema.ts` hold each to the change that writes it: a fact no change of this call names
+ * is refused.
  */
 const changeFacts = {
   BodyContent: [],
@@ -643,6 +646,7 @@ const changeFacts = {
   DocumentMetadata: [],
   DocumentOwner: [],
   DocumentVersion: [],
+  MetadataString: [],
   TestTool: [],
   TestTools: [],
   VersionBody: [],
@@ -908,19 +912,19 @@ export const floorWrite = g.ChangeSet.empty(Timeback).insert(
 export const itemsMetadataMax = 850_000;
 
 /**
- * An edit of {@link itemsMetadataWrite}: an item, the change the API read of it, and its new
- * metadata value, which the API patched from the one it read.
+ * An edit of {@link itemsMetadataWrite}: an item and the change the API read of it.
  */
-const itemEdit = { identifier: DocumentIdentifier, read: g.natural, value: MetadataJson } as const;
+const itemEdit = { identifier: DocumentIdentifier, read: g.natural } as const;
 
 /**
  * `POST /api/assessment-items/metadata`: one change of each of many live items, atomically, each
- * setting the item's metadata and keeping every other fact of the change it follows. Each change
- * follows the change its edit names only where that change is live; each edit's metadata row is
- * inserted whatever it follows, at the seq after it, so an edit whose item is missing, withdrawn or
- * not at the change it names leaves a metadata row no change of its own names, which "Fact of a
- * change" refuses, and a stale edit meets its item's next change: either refuses the whole call.
- * Its caller holds it to {@link itemsMetadataMax} items.
+ * setting the item's metadata and keeping every other fact of the change it follows (`edits`: each
+ * item and the change the API read of it). Each change follows the change its edit names only where
+ * that change is live. Each item's new metadata value, which the API patched from the one it read,
+ * and its strings are facts the call states at the seq after its edit's, so an edit whose item is
+ * missing, withdrawn or not at the change it names leaves a metadata row no change of its own
+ * names, which "Fact of a change" refuses, and a stale edit meets its item's next change: either
+ * refuses the whole call. Its caller holds it to {@link itemsMetadataMax} items.
  */
 export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
   .insert(
@@ -981,24 +985,7 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
         });
     }),
   )
-  .insert(
-    DocumentMetadata,
-    g.query(Timeback).rule((r) => {
-      const edits = r.relation("edits", itemEdit);
-      const { identifier, read: edited, value } = g.v(edits, "valueEdit");
-
-      return r.match(edits, { identifier, read: edited, value }).find({
-        identifier,
-        kind: DocumentRoot.handle("item"),
-        seq: g.Logic.when(
-          g.Num.within(g.Num.add(g.Type.base(edited), 1n), 0n, naturalTop),
-          (y) => g.Type.cast(y, g.natural),
-          edited,
-        ),
-        value,
-      });
-    }),
-  );
+  .insertAll({ DocumentMetadata: [], MetadataString: [] });
 
 /**
  * The facts a publish states beside pantry's package: the package's bundle, its text's JSON, the
@@ -1154,6 +1141,33 @@ export const documentsOf = g.answered(
     })
     .attach("owner", (key) => ownerOf(key), "array")
     .attach("metadata", (key) => metadataOf(key), "array"),
+);
+
+/**
+ * The keys of a kind whose current metadata holds a string at a path, the equality a list filter
+ * `metadata.<path>='<value>'` asks: any path, the moment a write adds it. One probe of the strings
+ * by path and digest, then one of each key's latest change, which keeps the key only where that
+ * change names the metadata the string belongs to.
+ */
+export const keysWithMetadata = g.answered(
+  g.query(Timeback).rule((r) => {
+    const kind = r.param("kind", g.closedId(DocumentRoot));
+    const depth = r.param("depth", g.natural);
+    const path = r.param("path", MetadataPath);
+    const { identifier, seq } = g.v(MetadataString, "held");
+
+    return r
+      .match(MetadataString, {
+        depth,
+        identifier,
+        kind,
+        path,
+        seq,
+        valueDigest: g.Crypto.sha256(r.param("value", MetadataText)),
+      })
+      .match(CurrentChange, { identifier, kind, metadataSeq: seq })
+      .find({ identifier });
+  }),
 );
 
 /**
@@ -1353,6 +1367,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
     workload: [
       g.workload(Reader, {
         choiceRenamesOf,
+        keysWithMetadata,
         replyAt,
         replyOf,
         standingsOf,
