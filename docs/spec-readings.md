@@ -437,6 +437,19 @@ list holds.
   they are replaced. Amended 2026-11-20 by the lead's ruling, lane PANTRY-CONFORM: a typed value padded in such an attribute was
   refused as written; the base type's simple type collapses it, so it is admitted and read collapsed.)
 
+- [`typed-value-one-reader`] **Admission and plate read a typed value through one reader, so no value admission
+  keeps is one plate refuses.** A `qti-value` of a declaration's `qti-correct-response` or `qti-default-value` is
+  a value of the declaration's base type (§7.46, Value; §8.14, BaseTypeEnum), or, in a record, of the base type
+  the value writes; a `qti-map-entry`'s `map-key` is a value of its response's. processing's `readTypedText` and
+  `readTypedAttribute` (`@qti-pie/processing/lexical.ts`) are that law, under reading `typed-value-whitespace`:
+  pantry's admission refuses a document whose value either refuses ("Typed value", `typed-copy`; "Typed
+  attribute value", `attribute-lexical`), and plate's model reads every such value through them. An empty
+  `qti-value` is NULL of a string (§2.2.2) and no value of any other base type, so an empty `qti-value` in an
+  identifier's correct response is refused at admission, where plate refused it before (606 of 96,642 converted
+  TimeBack items). A file has no lexical form, so no `qti-value` of a file declaration is admitted. A
+  declaration that writes no base type, or one outside the list, types none of its values: the grammar judges its
+  `base-type`. (Lane PLATE-ADMIT-AGREE, 2026-12-11.)
+
 ## Where QTI's own documents conflict
 
 Where QTI's own documents conflict, the information model wins over the XSD, with the implementation guide's examples

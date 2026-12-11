@@ -10,4 +10,11 @@
  */
 export type { LexicalRead, Writable } from "#processing/lexical.ts";
 
-export { readDouble, readInteger, readValue, writeValue } from "#processing/lexical.ts";
+export {
+  readDouble,
+  readInteger,
+  readTypedAttribute,
+  readTypedText,
+  readValue,
+  writeValue,
+} from "#processing/lexical.ts";

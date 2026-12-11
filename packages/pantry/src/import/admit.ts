@@ -24,7 +24,11 @@ import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Attribute, Child, Element, Misc, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
-import { attributeValueOf, judgeDocument, walk } from "#pantry/grammar/judge.ts";
+import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.ts";
+import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
+import { baseTypes } from "@qti-pie/processing/value.ts";
+import type { BaseType } from "@qti-pie/processing/value.ts";
+import { attributeValueOf, judgeDocument, ownTextOf, walk } from "#pantry/grammar/judge.ts";
 import type { LawName } from "#pantry/grammar/judge.ts";
 import type { Breach } from "#pantry/grammar/judge.ts";
 import { breachLine, noBound, textExplained } from "#pantry/grammar/explained.ts";
@@ -609,6 +613,7 @@ const rootIdentifierOf = (tree: XdmDocument<Composed>): string =>
  * - "File exists" (`file-exists`): a `cp:file` whose href resolves in the package names an entry, and
  *   so does each reference a stored document resolves in the package (`fileReferencesOf`);
  * - The strict subset ({@link strictSubset});
+ * - The typed values ({@link typedValuesOf});
  * - The media policy ({@link mediaOf}).
  *
  * Every entry that is neither the manifest nor a stored document is a media entry, of the type the
@@ -756,6 +761,10 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     for (const problem of strictSubset(document, byPath)) {
       problems.push(problem);
     }
+
+    for (const problem of typedValuesOf(document)) {
+      problems.push(problem);
+    }
   }
 
   const media = mediaOf(entries, named, documents);
@@ -783,6 +792,168 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
 
   return { documents, manifest, media: media.entries, name, usageDataRoots };
 });
+
+/**
+ * The declarations whose values a `qti-value` writes: a response's correct and default value, and
+ * an outcome's, a template's and a context's default value.
+ */
+const declarationKinds: ReadonlySet<string> = new Set([
+  "qti-context-declaration",
+  "qti-outcome-declaration",
+  "qti-response-declaration",
+  "qti-template-declaration",
+]);
+
+/**
+ * The containers of a declaration's `qti-value`s.
+ */
+const valueContainers: ReadonlySet<string> = new Set(["qti-correct-response", "qti-default-value"]);
+
+/**
+ * An element's attribute as written, none when absent.
+ *
+ * @param element - The element.
+ * @param name - The attribute's handle.
+ * @returns Its lexical form.
+ */
+const writtenAttribute = (element: XdmElement<Composed>, name: string): Option.Option<string> =>
+  Option.fromUndefinedOr(
+    element.attributes.find((held) => held.name._tag === "closed" && held.name.handle === name)
+      ?.lexical,
+  );
+
+/**
+ * An element's element children of one kind, in order.
+ *
+ * @param element - The element.
+ * @param kind - The kind.
+ * @returns Them.
+ */
+const childrenOfKind = (
+  element: XdmElement<Composed>,
+  kind: string,
+): readonly XdmElement<Composed>[] =>
+  element.children.filter(
+    (child): child is XdmElement<Composed> => child._tag === "element" && child.kind === kind,
+  );
+
+/**
+ * A base type's name as a declaration writes it, collapsed, none where it names no base type (its
+ * value domain's breach, the grammar's).
+ *
+ * @param element - The element that writes `base-type`.
+ * @returns The base type.
+ */
+const baseTypeOf = (element: XdmElement<Composed>): Option.Option<BaseType> =>
+  Option.flatMap(writtenAttribute(element, "base-type"), (written) =>
+    Option.fromUndefinedOr(baseTypes.find((base) => base === collapsed(written))),
+  );
+
+/**
+ * Hold a stored document's typed values to processing's lexical readers, the one law of what a
+ * value of a base type is, which plate reads every value through (`readTypedText`,
+ * `readTypedAttribute` of `@qti-pie/processing/lexical.ts`), so admission keeps no value plate
+ * refuses:
+ *
+ * - "Typed value" (`typed-copy`): each `qti-value` of a declaration's `qti-correct-response` or
+ *   `qti-default-value` is a value of the declaration's base type, or, in a record, of the base
+ *   type the value writes. An empty `qti-value` of an identifier is no identifier (606 of 96,642
+ *   converted TimeBack items held one in a correct response, which plate refused), and a file has
+ *   no lexical form, so no `qti-value` of a file declaration is admitted.
+ * - "Typed attribute value" (`attribute-lexical`): each `qti-map-entry`'s `map-key` in a response's
+ *   `qti-mapping` is a value of the response's base type.
+ * - "Value cardinality" (`value-cardinality`): each `qti-value` of a record's correct or default
+ *   value is a field, writing its `field-identifier` and its `base-type` (§8.17, §7.46), which
+ *   plate reads each field by.
+ *
+ * A declaration other than a record's that writes no base type, or one outside the list, types
+ * none of its values here: the grammar judges its `base-type`, and plate reads no value of it.
+ *
+ * @param document - The stored document's path and tree.
+ * @param document.path - Its path.
+ * @param document.tree - Its tree.
+ * @returns Its breaches, in document order.
+ */
+const typedValuesOf = (document: {
+  readonly path: string;
+  readonly tree: XdmDocument<Composed>;
+}): readonly Problem[] => {
+  const problems: Problem[] = [];
+  const judged = (
+    read: LexicalRead,
+    law: "Typed attribute value" | "Typed value",
+    where: string,
+    base: BaseType,
+    text: string,
+  ): void => {
+    if (read.kind === "refused") {
+      problems.push({
+        detail: `${where} breaks "${law}": ${JSON.stringify(text)} is no value of base type ${base}${read.reason === "no-lexical-form" ? ", which a document writes no value of" : ""}. Write a value of the base type, or remove it`,
+        entry: document.path,
+        law: Option.some(law),
+        rule: lawTable[law].rule,
+      });
+    }
+  };
+  walk(document.tree, ({ element, kind, path }) => {
+    if (!declarationKinds.has(kind)) {
+      return;
+    }
+
+    const record = Option.exists(
+      writtenAttribute(element, "cardinality"),
+      (cardinality) => collapsed(cardinality) === "record",
+    );
+    const declared = record ? Option.none<BaseType>() : baseTypeOf(element);
+    for (const container of element.children) {
+      if (container._tag !== "element" || !valueContainers.has(container.kind)) {
+        continue;
+      }
+
+      for (const [index, value] of childrenOfKind(container, "qti-value").entries()) {
+        const where = `${path}/${container.kind}/qti-value[${String(index)}]`;
+        if (
+          record &&
+          (Option.isNone(writtenAttribute(value, "base-type")) ||
+            Option.isNone(writtenAttribute(value, "field-identifier")))
+        ) {
+          problems.push({
+            detail: `${where} breaks "Value cardinality": a record's value is a field, which writes its field-identifier and its base-type. Write both`,
+            entry: document.path,
+            law: Option.some("Value cardinality"),
+            rule: lawTable["Value cardinality"].rule,
+          });
+        }
+
+        const base = record ? baseTypeOf(value) : declared;
+        if (Option.isSome(base)) {
+          const text = ownTextOf(value);
+          judged(readTypedText(base.value, text), "Typed value", where, base.value, text);
+        }
+      }
+    }
+
+    if (kind !== "qti-response-declaration" || Option.isNone(declared)) {
+      return;
+    }
+
+    for (const mapping of childrenOfKind(element, "qti-mapping")) {
+      for (const [index, entry] of childrenOfKind(mapping, "qti-map-entry").entries()) {
+        for (const key of Option.toArray(writtenAttribute(entry, "map-key"))) {
+          judged(
+            readTypedAttribute(declared.value, key),
+            "Typed attribute value",
+            `${path}/qti-mapping/qti-map-entry[${String(index)}]/@map-key`,
+            declared.value,
+            key,
+          );
+        }
+      }
+    }
+  });
+
+  return problems;
+};
 
 /**
  * The elements of a test whose identifiers share one namespace (QTI 3.0.1 §4.2.1: "The identifier
@@ -1197,11 +1368,11 @@ export type TextVerdict =
 
 /**
  * Judge one document's text alone, with no database and no package: the reader, the HTML5 entity
- * rewrite, NFC and Canonical XML, the grammar, and the strict subset's rules over the document
- * itself (`xi-include`, `digital-material-mime-type`, a PCI's entry module), every file it names
- * taken as held. What QTI-service's converter census reads, document by document: the verdict and
- * its causes. A package law (an entry, a resource's type, the media policy) needs the package and
- * is `admitEntries`'s.
+ * rewrite, NFC and Canonical XML, the grammar, the typed values ({@link typedValuesOf}), and the
+ * strict subset's rules over the document itself (`xi-include`, `digital-material-mime-type`, a
+ * PCI's entry module), every file it names taken as held. What QTI-service's converter census
+ * reads, document by document: the verdict and its causes. A package law (an entry, a resource's
+ * type, the media policy) needs the package and is `admitEntries`'s.
  *
  * @param text - The document's text, as written.
  * @param root - The root it is admitted as (`item` for an item), which decides whether its PCIs
@@ -1222,6 +1393,7 @@ export const judgeText = (text: string, root: DocumentRoot): Effect.Effect<TextV
         ).filter(
           ({ rule }) => rule !== "pci-module-location" && rule !== "pci-configuration-location",
         ),
+        ...typedValuesOf(document),
       ];
       if (!Arr.isReadonlyArrayNonEmpty(problems)) {
         return { _tag: "Admitted", text: document.text };

@@ -7,7 +7,7 @@
  * @module
  */
 import { recordOf } from "@qti-pie/processing/value.ts";
-import { readValue } from "@qti-pie/processing/lexical.ts";
+import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.ts";
 import type {
   ContainerCardinality,
   Null,
@@ -37,7 +37,7 @@ import {
   xmlWhitespaceRun,
   xsBoolean,
 } from "#plate/model/attributes.ts";
-import { collapsed, replaced } from "@qti-pie/crust/text.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { Build } from "#plate/model/build.ts";
 import type {
@@ -80,7 +80,7 @@ const valueIn = (
 ): Value => {
   const parsed: (Null | Single)[] = [];
   for (const value of childrenNamed(container, "qti-value")) {
-    parsed.push(typed(build, pathOf(build, value), readValue(baseType, replaced(textOf(value)))));
+    parsed.push(typed(build, pathOf(build, value), readTypedText(baseType, textOf(value))));
   }
 
   return fromSingles(
@@ -186,20 +186,6 @@ export const unheldDeclaration = (
   );
 
 /**
- * A typed attribute value as its base type reads it (reading `typed-value-whitespace`): a
- * `map-key`, a lookup table entry's `target-value` or a table's `default-value`, as written for
- * `string`, and for every other base type after XML Schema's `collapse`, the whitespace facet each
- * typed simple type fixes (XML Schema 1.0 Part 2 §4.3.6), so `" 3 "` is the integer 3, as pantry's
- * "Typed attribute value" reads it.
- *
- * @param baseType The value's base type.
- * @param value The attribute's value.
- * @returns The text its base type's lexical space is read over.
- */
-const typedLexicalOf = (baseType: DeliveredBaseType, value: string): string =>
-  baseType === "string" ? value : collapsed(value);
-
-/**
  * Read a `qti-mapping` under its response's base type.
  *
  * @param build The build.
@@ -222,11 +208,7 @@ const mappingOf = (build: Build, mapping: SourceElement, baseType: DeliveredBase
 
         return {
           caseSensitive: xsBoolean(build, entry, "case-sensitive", false),
-          key: typed(
-            build,
-            attributePath(path, key),
-            readValue(baseType, typedLexicalOf(baseType, key.value)),
-          ),
+          key: typed(build, attributePath(path, key), readTypedAttribute(baseType, key.value)),
           value: floatOf(build, attributePath(path, value), value.value),
         };
       })(),
@@ -319,7 +301,7 @@ const writtenField = (build: ModelWalk, value: SourceElement): WrittenField => {
   const baseType = pipe(requiredAttribute(build, value, "base-type"), (attribute) =>
     listed(build, value, "base-type", attribute, deliveredBaseTypes),
   );
-  const single = typed(build, pathOf(build, value), readValue(baseType, replaced(textOf(value))));
+  const single = typed(build, pathOf(build, value), readTypedText(baseType, textOf(value)));
 
   return { name, value: single };
 };

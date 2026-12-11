@@ -1703,6 +1703,11 @@ const readingEntries = {
       "`@qti-pie/processing`'s exact class: circular atoms in the normal form modulo sin² v + cos² v − 1 (`reducedOf`, `src/alpha/exact-math.ts`) and the `solutions` arm's canonical interval unions (`src/alpha/solution-set.ts`), held by `src/alpha/operators/equivalent.test.ts` and `src/alpha/solution-set.test.ts`; pantry stores every such item as written",
     status: "G",
   },
+  "typed-value-one-reader": {
+    owner:
+      "admission's \"Typed value\", \"Typed attribute value\" and \"Value cardinality\" (`typedValuesOf`, `src/import/admit.ts`) over processing's `readTypedText` and `readTypedAttribute` (`@qti-pie/processing/lexical.ts`), the readers plate's declarations read every value by (`#plate/model/declarations.ts`); held by `src/import/admit.test.ts`'s box against plate's `openAdmitted`",
+    status: "G",
+  },
   "typed-value-whitespace": {
     owner:
       "Q5.08's `Typed_value`, a typed value in element text read through its base type's domain with whitespace collapsed and a string's kept (`domainValues`, `src/qti/expression-types.ts`; `src/qti/mapping.ts`); the string-typed typed-value attributes exact (`specReadings`' `on(7, …, \"exact\")` rows for `map-key`, an interpolation entry's `target-value` and the two tables' `default-value`, `src/grammar/attributes.ts`), and the `xs:double` ones (`mapped-value`, the mappings' `lower-bound`, `upper-bound` and `default-value`, `source-value`, the `ud:` four) read collapsed, as the XSD reads them; plate refuses padding on the same string-typed attributes (`#plate/validate/structure.ts`) and reads the `xs:double` ones trimmed (`#plate/model/item.ts`, `#plate/model/attributes.ts`)",

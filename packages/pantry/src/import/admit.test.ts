@@ -8,9 +8,16 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it, layer } from "@effect/vitest";
-import { Effect, Exit } from "effect";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
+import { element as oneOf } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect, Exit } from "effect";
 
 import { readXml } from "@qti-pie/crust/read.ts";
+import { openAdmitted } from "@qti-pie/plate";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { elementOfText } from "#pantry/export/text.ts";
 import type { RowElement } from "#pantry/export/text.ts";
@@ -27,6 +34,8 @@ import {
 } from "#pantry/test/fixtures.ts";
 import { base, item, itemResource, manifestOf, packageOf, test } from "#pantry/test/probe.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
+import { boxHolds } from "#pantry/test/box.ts";
+import { searchWidth } from "#pantry/test/settings.ts";
 
 /**
  * The name every package here is admitted under.
@@ -496,6 +505,171 @@ describe("import/admit.ts, media-external", () => {
           [],
         );
       }),
+  );
+});
+
+/**
+ * Where a typed value stands in the box: RESPONSE's correct response, a map key of RESPONSE's
+ * mapping (both identifiers, as the choice it binds needs), the default value of an outcome of any
+ * base type, or a field of a record response's default value, of any base type.
+ */
+interface TypedCase {
+  readonly baseType: string;
+  readonly place: "correct" | "default" | "map-key" | "record";
+  readonly text: string;
+}
+
+/**
+ * The texts the value readers branch on: empty, blank, padded, a word, an integer, a float, a
+ * boolean, two tokens and an inner tab.
+ */
+const typedTexts = dictionary(["", " ", "A", " A ", "7", "-1.5e3", "true", "1 2", "a\tb"]);
+
+/**
+ * Every base type a document writes a value of: processing's, but `file`, which has no lexical
+ * form.
+ */
+const writtenBaseTypes = [
+  "boolean",
+  "directedPair",
+  "duration",
+  "float",
+  "identifier",
+  "integer",
+  "pair",
+  "point",
+  "string",
+  "uri",
+] as const;
+
+/**
+ * Draw a typed case: a place, its base type (an identifier, but at an outcome's default value)
+ * and a text.
+ */
+const typedCase: Gen<TypedCase> = (source) => {
+  const place = source.draw(oneOf(["correct", "default", "map-key", "record"] as const));
+
+  return {
+    baseType:
+      place === "default" || place === "record"
+        ? source.draw(oneOf(writtenBaseTypes))
+        : "identifier",
+    place,
+    text: source.draw(word(typedTexts)),
+  };
+};
+
+/**
+ * How many cases {@link typedCase} draws: 9 texts at each identifier place, and at each base type's
+ * default value and record field.
+ */
+const TYPED_CASES = 9 * (2 + 2 * writtenBaseTypes.length);
+
+/**
+ * The item a typed case writes.
+ *
+ * @param typed - The case.
+ * @returns Its text.
+ */
+const typedItem = ({ baseType, place, text }: TypedCase): string => {
+  const correct = "<qti-correct-response><qti-value>A</qti-value></qti-correct-response>";
+  const outcome =
+    '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>';
+  switch (place) {
+    case "correct": {
+      return itemWith(
+        correct,
+        `<qti-correct-response><qti-value>${text}</qti-value></qti-correct-response>`,
+      );
+    }
+    case "map-key": {
+      return itemWith(
+        correct,
+        `${correct}<qti-mapping default-value="0"><qti-map-entry map-key="${text}" mapped-value="1"/></qti-mapping>`,
+      );
+    }
+    case "record": {
+      return itemWith(
+        outcome,
+        `<qti-response-declaration identifier="R" cardinality="record"><qti-default-value><qti-value field-identifier="f" base-type="${baseType}">${text}</qti-value></qti-default-value></qti-response-declaration>${outcome}`,
+      );
+    }
+    case "default": {
+      return itemWith(
+        outcome,
+        `${outcome}<qti-outcome-declaration identifier="D" cardinality="single" base-type="${baseType}"><qti-default-value><qti-value>${text}</qti-value></qti-default-value></qti-outcome-declaration>`,
+      );
+    }
+  }
+};
+
+describe("import/admit.ts, Typed value", () => {
+  it.effect(
+    "refuses an empty qti-value of an identifier's correct response (§8.14: IdentifierDType)",
+    () =>
+      Effect.gen(function* emptyIdentifier() {
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted({
+              ...base,
+              "item.xml": typedItem({ baseType: "identifier", place: "correct", text: "" }),
+            }),
+          ),
+          ["typed-copy"],
+        );
+      }),
+  );
+
+  it.effect("refuses a record's field that writes no base-type (§8.17, §7.46)", () =>
+    Effect.gen(function* untypedField() {
+      const text = typedItem({ baseType: "string", place: "record", text: "a" }).replace(
+        ' base-type="string">a',
+        ">a",
+      );
+      assert.deepStrictEqual(rulesOf(yield* admitted({ ...base, "item.xml": text })), [
+        "value-cardinality",
+      ]);
+      assert.strictEqual(
+        (yield* Effect.exit(openAdmitted("item.xml", new TextEncoder().encode(text))))._tag,
+        "Failure",
+        "plate's model refuses a record field with no base-type",
+      );
+    }),
+  );
+
+  it.effect("admits exactly the typed values plate opens", (ctx) =>
+    Effect.gen(function* agreesWithPlate() {
+      const generator = typedCase;
+      yield* boxHolds(generator, TYPED_CASES);
+      yield* searched(
+        ctx,
+        exhaust(
+          {
+            box: "a qti-value of RESPONSE's correct response and a map key of its mapping, identifiers both, and an outcome's default value and a record response's field of each base type but file, each holding an empty, blank, padded, word, numeric, boolean, two-token or tabbed text",
+            caseHang: Duration.seconds(10),
+            concurrency: searchWidth,
+            coverage: requiredInSpace<"admitted" | "refused">(["admitted", "refused"]),
+            generator,
+            literal: (typed) => JSON.stringify(typed),
+            oracle: {
+              kind: "second-implementation",
+              name: "plate's openAdmitted, the judge every admitted item is rendered by: it opens an item exactly when admission keeps it (reading `typed-value-one-reader`)",
+            },
+            suite: "import/admit/typed-values",
+          },
+          (typed, c) =>
+            Effect.gen(function* agreement() {
+              const text = typedItem(typed);
+              const kept = rulesOf(yield* admitted({ ...base, "item.xml": text })).length === 0;
+              const opened = yield* Effect.exit(
+                openAdmitted("item.xml", new TextEncoder().encode(text)),
+              );
+              c.note(kept ? "admitted" : "refused");
+              assert.strictEqual(Exit.isSuccess(opened), kept, JSON.stringify(typed));
+            }),
+        ),
+      );
+    }),
   );
 });
 

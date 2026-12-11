@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { collapsed, trimmed } from "@bjornpagen/grizzle-text/text";
+import { collapsed, replaced, trimmed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
 
 import { single, textOf, textValue } from "#processing/value.ts";
@@ -208,6 +208,41 @@ export const readValue = (base: BaseType, text: string): LexicalRead => {
     ? { base, kind: "refused", reason: "outside-lexical-space", text }
     : { kind: "read", value };
 };
+
+/**
+ * Read a value an element's text writes, a declaration's `qti-value`: its text with each tab, line
+ * feed and carriage return a space (XML Schema's `replace`), read by {@link readValue}, which reads
+ * a string as it then stands and trims every other base type's text (reading
+ * `typed-value-whitespace`). It is the one law of what a `qti-value` of a base type holds: pantry's
+ * admission refuses a document whose value it refuses ("Typed value"), and plate reads each value
+ * through it, so no value admission keeps is one plate refuses. An empty text is NULL of a string
+ * and no value of any other base type: an empty `qti-value` of an identifier is refused.
+ *
+ * @example
+ *   readTypedText("identifier", " A ").kind; // "read"
+ *   readTypedText("identifier", "").kind; // "refused"
+ *
+ * @param base - The value's base type.
+ * @param text - The element's text, as written.
+ * @returns The value, or the refusal with its reason.
+ */
+export const readTypedText = (base: BaseType, text: string): LexicalRead =>
+  readValue(base, replaced(text));
+
+/**
+ * Read a value an attribute writes of a base type, a `qti-map-entry`'s `map-key`: as written for a
+ * string, and for every other base type after XML Schema's `collapse`, the whitespace facet each
+ * typed simple type fixes (XML Schema 1.0 Part 2 §4.3.6; reading `typed-value-whitespace`), so
+ * `" 3 "` is the integer 3. It is the one law of what such an attribute holds: pantry's admission
+ * refuses a document whose value it refuses ("Typed attribute value"), and plate reads each through
+ * it.
+ *
+ * @param base - The value's base type.
+ * @param value - The attribute's value, as written.
+ * @returns The value, or the refusal with its reason.
+ */
+export const readTypedAttribute = (base: BaseType, value: string): LexicalRead =>
+  readValue(base, base === "string" ? value : collapsed(value));
 
 /**
  * A single value that has a lexical form: any but a file.
