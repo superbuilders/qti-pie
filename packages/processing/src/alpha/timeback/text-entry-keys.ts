@@ -35,7 +35,7 @@
  */
 import { regex } from "arkregex";
 import { textEntryNormal } from "#processing/alpha/timeback-responses.ts";
-import { mapped } from "#processing/alpha/timeback/tree.ts";
+import { mapped, withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -146,12 +146,15 @@ const withReadText = (element: XmlElement): XmlElement => {
  * @param value - Its value.
  * @returns The element.
  */
-const withAttribute = (element: XmlElement, name: string, value: string): XmlElement => ({
-  ...element,
-  attributes: element.attributes.map((each): XmlAttribute =>
-    each.namespace === "" && each.local === name ? { ...each, value } : each,
-  ),
-});
+const withAttribute = (element: XmlElement, name: string, value: string): XmlElement =>
+  attributeOf(element, name) === value
+    ? element
+    : {
+        ...element,
+        attributes: element.attributes.map((each): XmlAttribute =>
+          each.namespace === "" && each.local === name ? { ...each, value } : each,
+        ),
+      };
 
 /**
  * Whether an `xs:boolean` is true: `true` or `1` once collapsed.
@@ -234,7 +237,7 @@ const readMapping = (mapping: XmlElement): XmlElement => {
   const entries = read.filter(isEntry);
   const last = new Map(entries.map((entry) => [lookupKey(entry), entry]));
   if (last.size === entries.length) {
-    return { ...mapping, children: read };
+    return withChildren(mapping, read);
   }
 
   const kept = new Set(last.values());
@@ -257,25 +260,26 @@ const readMapping = (mapping: XmlElement): XmlElement => {
  * @param declaration - The declaration.
  * @returns It, read.
  */
-const readDeclaration = (declaration: XmlElement): XmlElement => ({
-  ...declaration,
-  children: declaration.children.map((child): XmlNode => {
-    if (child.kind !== "element" || child.namespace !== qtiNamespace) {
-      return child;
-    }
+const readDeclaration = (declaration: XmlElement): XmlElement =>
+  withChildren(
+    declaration,
+    declaration.children.map((child): XmlNode => {
+      if (child.kind !== "element" || child.namespace !== qtiNamespace) {
+        return child;
+      }
 
-    if (child.local === "qti-correct-response") {
-      return {
-        ...child,
-        children: child.children.map((value): XmlNode =>
-          value.kind === "element" && isQti(value, correctValue) ? withReadText(value) : value,
-        ),
-      };
-    }
+      if (child.local === "qti-correct-response") {
+        return withChildren(
+          child,
+          child.children.map((value): XmlNode =>
+            value.kind === "element" && isQti(value, correctValue) ? withReadText(value) : value,
+          ),
+        );
+      }
 
-    return child.local === "qti-mapping" ? readMapping(child) : child;
-  }),
-});
+      return child.local === "qti-mapping" ? readMapping(child) : child;
+    }),
+  );
 
 /**
  * Whether an operand reads one of some responses: a `qti-variable` or `qti-correct` naming it.
@@ -300,12 +304,12 @@ const readLiteral = (operand: XmlElement): XmlElement => {
   }
 
   return isQti(operand, literalContainers)
-    ? {
-        ...operand,
-        children: operand.children.map((member): XmlNode =>
+    ? withChildren(
+        operand,
+        operand.children.map((member): XmlNode =>
           member.kind === "element" ? readLiteral(member) : member,
         ),
-      }
+      )
     : operand;
 };
 
@@ -339,9 +343,9 @@ export const textEntryKeys = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  const declared = {
-    ...root,
-    children: root.children.map((child): XmlNode =>
+  const declared = withChildren(
+    root,
+    root.children.map((child): XmlNode =>
       child.kind === "element" &&
       child.namespace === qtiNamespace &&
       child.local === "qti-response-declaration" &&
@@ -349,18 +353,18 @@ export const textEntryKeys = (root: XmlElement): XmlElement => {
         ? readDeclaration(child)
         : child,
     ),
-  };
+  );
 
   return mapped(declared, (element) =>
     isQti(element, comparisons) &&
     !writesTrue(attributeOf(element, "substring")) &&
     qtiChildren(element).some((operand) => readsResponse(operand, responses))
-      ? {
-          ...element,
-          children: element.children.map((operand): XmlNode =>
+      ? withChildren(
+          element,
+          element.children.map((operand): XmlNode =>
             operand.kind === "element" ? readLiteral(operand) : operand,
           ),
-        }
+        )
       : element,
   );
 };

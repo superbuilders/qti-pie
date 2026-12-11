@@ -76,6 +76,20 @@ export const mapped = (
 };
 
 /**
+ * An element with children in place of its own: the element itself, the same object, where each
+ * child is its own, so a fallback that rewrites nothing returns what it was given.
+ *
+ * @param element - The element.
+ * @param children - Its children, each its own or rewritten.
+ * @returns The element with them.
+ */
+export const withChildren = (element: XmlElement, children: readonly XmlNode[]): XmlElement =>
+  children.length === element.children.length &&
+  children.every((child, at) => child === element.children[at])
+    ? element
+    : { ...element, children };
+
+/**
  * Whether an element is a QTI `qti-custom-operator` of one of some classes.
  *
  * @param element - The element.

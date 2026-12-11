@@ -1,9 +1,10 @@
 /**
  * An item's tree as TimeBack's entry (`#processing/alpha/timeback.ts`) compiles it: the TimeBack
  * fallbacks of the tree (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`), each
- * by its id and its census row (`#processing/alpha/timeback/census.ts`), in the order applied. Not
- * in the package's exports map: a host reaches the tree only through `compileTimeBackItem`, which
- * refuses a hand-off to a grader the service does not know.
+ * by its id and its census row (`#processing/alpha/timeback/census.ts`), in the order applied. A
+ * grading host reaches the tree only through `compileTimeBackItem`, which refuses a hand-off to a
+ * grader the service does not know; a converter reaches the fallbacks, to write them into the
+ * content, through `#processing/alpha/timeback-repairs.ts`.
  *
  * @module
  */
@@ -66,7 +67,8 @@ const outsideGraderOperands = (root: XmlElement): XmlElement =>
  */
 export interface TreeFallback {
   /**
-   * Its reading of an item's tree.
+   * Its reading of an item's tree: the tree itself, the same object, where it changes nothing, so
+   * a fallback changed an item exactly where its result is another object.
    */
   readonly apply: (root: XmlElement) => XmlElement;
   /**
@@ -78,7 +80,7 @@ export interface TreeFallback {
 /**
  * Every TimeBack fallback of the tree, in the order applied.
  */
-export const treeFallbacks: readonly TreeFallback[] = [
+export const treeFallbacks = [
   { apply: valueLiterals, id: "value-literal" },
   { apply: laterResponseIf, id: "later-response-if" },
   { apply: fractionalPoint, id: "fractional-point" },
@@ -95,7 +97,12 @@ export const treeFallbacks: readonly TreeFallback[] = [
   { apply: stringNumberComparison, id: "string-number-comparison" },
   { apply: textEntryKeys, id: "text-entry-keys" },
   { apply: gapCapacity, id: "gap-capacity" },
-];
+] as const satisfies readonly TreeFallback[];
+
+/**
+ * The id of a fallback of the tree.
+ */
+export type TreeFallbackId = (typeof treeFallbacks)[number]["id"];
 
 /**
  * An item's tree as TimeBack's entry compiles it, from the text its store holds: the readings of

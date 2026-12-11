@@ -1,11 +1,12 @@
 /**
- * The TimeBack fallbacks reach TimeBack's entry alone (docs/spec-readings.md, reading
+ * The TimeBack fallbacks reach TimeBack's exports alone (docs/spec-readings.md, reading
  * `census-retired-timeback-fallbacks`): no module that states itself one of them is in the static
- * import closure of any export of this package but `./alpha/timeback.ts`. So the core, and every
- * host that compiles through it (AlphaTest's graders, pantry's admission), reads none of them,
- * whatever a document writes, and removing one, once a census shows no item needs it, removes
- * modules only TimeBack's entry imports. A module states itself a TimeBack fallback by citing the
- * reading's id, as each one's documentation does.
+ * import closure of any export of this package but TimeBack's two, `./alpha/timeback.ts`, its
+ * entry, and `./alpha/timeback-repairs.ts`, the same fallbacks as repairs a converter writes into
+ * the content. So the core, and every host that compiles through it (AlphaTest's graders, pantry's
+ * admission), reads none of them, whatever a document writes, and removing one, once a census shows
+ * no item needs it, removes modules only TimeBack's exports import. A module states itself a
+ * TimeBack fallback by citing the reading's id, as each one's documentation does.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -74,7 +75,15 @@ const closureOf = (entries: readonly string[]): ReadonlyMap<string, string> => {
 };
 
 /**
- * The files of every export of this package but TimeBack's entry.
+ * TimeBack's exports: its entry, and its fallbacks as repairs of the content.
+ */
+const timeBackExports: ReadonlySet<string> = new Set([
+  "./alpha/timeback-repairs.ts",
+  "./alpha/timeback.ts",
+]);
+
+/**
+ * The files of every export of this package but TimeBack's.
  */
 const coreEntries = (): readonly string[] => {
   const { exports } = Schema.decodeUnknownSync(
@@ -82,12 +91,12 @@ const coreEntries = (): readonly string[] => {
   )(JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8")));
 
   return Object.entries(exports).flatMap(([name, file]) =>
-    name === "./alpha/timeback.ts" ? [] : [path.join(packageRoot, file)],
+    timeBackExports.has(name) ? [] : [path.join(packageRoot, file)],
   );
 };
 
 describe("the TimeBack fallbacks", () => {
-  it("are reached from TimeBack's entry alone, never from the core's exports", () => {
+  it("are reached from TimeBack's exports alone, never from the core's", () => {
     const entries = coreEntries();
     assert.isAbove(entries.length, 1, "the core's exports");
 

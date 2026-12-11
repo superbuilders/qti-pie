@@ -28,7 +28,7 @@
  * @module
  */
 import { externalApiScoreClass } from "#processing/alpha/operators/outside-graders.ts";
-import { isOperatorOf, lastPlace } from "#processing/alpha/timeback/tree.ts";
+import { isOperatorOf, lastPlace, withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -176,25 +176,25 @@ export const outsideGraderUnreadDefault = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  return {
-    ...root,
-    children: root.children.map((child): XmlNode =>
+  return withChildren(
+    root,
+    root.children.map((child): XmlNode =>
       child.kind === "element" &&
       child.namespace === qtiNamespace &&
       child.local === "qti-outcome-declaration" &&
       targets.has(attributeOf(child, "identifier") ?? "")
-        ? {
-            ...child,
-            children: child.children.filter(
+        ? withChildren(
+            child,
+            child.children.filter(
               (node) =>
                 node.kind !== "element" ||
                 node.namespace !== qtiNamespace ||
                 node.local !== "qti-default-value",
             ),
-          }
+          )
         : child,
     ),
-  };
+  );
 };
 
 /**
@@ -425,26 +425,26 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
       };
     }
 
-    return {
-      ...element,
-      children: element.children.map((child): XmlNode =>
+    return withChildren(
+      element,
+      element.children.map((child): XmlNode =>
         child.kind === "element" ? read(child, from) : child,
       ),
-    };
+    );
   };
 
   const rules = qtiChildren(processing);
-  const rewritten: XmlElement = {
-    ...processing,
-    children: processing.children.map((child): XmlNode =>
+  const rewritten = withChildren(
+    processing,
+    processing.children.map((child): XmlNode =>
       child.kind === "element"
         ? read(child, rules.slice(Math.max(0, rules.indexOf(child))))
         : child,
     ),
-  };
+  );
 
-  return {
-    ...root,
-    children: root.children.map((child): XmlNode => (child === processing ? rewritten : child)),
-  };
+  return withChildren(
+    root,
+    root.children.map((child): XmlNode => (child === processing ? rewritten : child)),
+  );
 };

@@ -12,6 +12,7 @@
     ".": "./src/index.ts",
     "./alpha/operators.ts": "./src/alpha/operators-entry.ts",
     "./alpha/response-domain.ts": "./src/alpha/response-domain-entry.ts",
+    "./alpha/timeback-repairs.ts": "./src/alpha/timeback-repairs.ts",
     "./alpha/timeback.ts": "./src/alpha/timeback.ts",
     "./alpha/vocabulary.ts": "./src/alpha/vocabulary-entry.ts",
     "./completion.ts": "./src/completion.ts",
