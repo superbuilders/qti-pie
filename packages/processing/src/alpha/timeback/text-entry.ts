@@ -50,8 +50,9 @@ import {
 } from "#processing/alpha/timeback/response-reads.ts";
 import type { MapEntryRead } from "#processing/alpha/timeback/response-reads.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
+import { withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
-import type { XmlElement } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * The cardinalities the binding read a typed string response in.
@@ -104,6 +105,48 @@ const correctLiteral = (places: Places, declaration: XmlElement): XmlElement => 
 };
 
 /**
+ * Whether a declaration's correct response declares no key: it holds values, and every one is a
+ * text `normalize-text` reads as no answer (empty, white space, zero-width characters, empty math
+ * boxes), which no child's answer is ever read as, so no answer was ever credited by it.
+ *
+ * @param declaration - The response declaration.
+ * @returns Whether it does.
+ */
+const keyless = (declaration: XmlElement): boolean => {
+  const values = correctValues(declaration);
+
+  return values.length > 0 && values.every((value) => normalizeText(value) === undefined);
+};
+
+/**
+ * An item with each keyless correct response ({@link keyless}) of some typed responses dropped: a
+ * value no answer is read as is no key, and the core's key gate would hold the item to it. Every
+ * `qti-correct` of such a response still reads the NULL literal it read before
+ * ({@link correctLiteral}), so no child is credited, as before.
+ *
+ * @param root - The item.
+ * @param responses - The typed responses.
+ * @returns The item.
+ */
+const keylessDropped = (root: XmlElement, responses: ReadonlySet<string>): XmlElement =>
+  withChildren(
+    root,
+    root.children.map((child): XmlNode =>
+      child.kind === "element" &&
+      isQtiNamed(child, "qti-response-declaration") &&
+      responses.has(attributeOf(child, "identifier") ?? "") &&
+      keyless(child)
+        ? withChildren(
+            child,
+            child.children.filter(
+              (node) => node.kind !== "element" || !isQtiNamed(node, "qti-correct-response"),
+            ),
+          )
+        : child,
+    ),
+  );
+
+/**
  * The test that a read text is a map entry's key: `qti-match` where the entry is case-sensitive,
  * `qti-string-match` without case where it is not, the core's two comparisons of a string key
  * (`#processing/operators/mapping.ts`, `keysString`).
@@ -149,7 +192,10 @@ export const textEntryNormalise = (root: XmlElement): XmlElement => {
   }
 
   const places = placesPast(root);
-  const keyed = keysRead(templateWritten(root, responses, places), responses, false);
+  const keyed = keylessDropped(
+    keysRead(templateWritten(root, responses, places), responses, false),
+    responses,
+  );
   const processing = processingOf(keyed);
   if (processing === undefined) {
     return keyed;

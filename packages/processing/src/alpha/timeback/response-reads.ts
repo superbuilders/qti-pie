@@ -391,7 +391,8 @@ export const mappingRules = (
  * sets, that rule is replaced by them; anywhere else, they set a new single float outcome at the
  * head of the processing (the response, and so its mapped value, never changes while it runs), and
  * the `qti-map-response` reads that outcome. The new outcomes' declarations are returned for the
- * caller to declare.
+ * caller to declare, each `view="author"`, a working outcome no candidate is shown
+ * (`candidateOutcomes`), so the reply's outcomes are the item's own.
  *
  * @param processing - The processing.
  * @param mapped - Each response whose `qti-map-response` is written out: its mapping, and how its
@@ -466,7 +467,7 @@ export const mapResponsesWritten = (
       qtiElement(
         places,
         "qti-outcome-declaration",
-        { "base-type": "float", cardinality: "single", identifier: outcome },
+        { "base-type": "float", cardinality: "single", identifier: outcome, view: "author" },
         [],
       ),
     ),

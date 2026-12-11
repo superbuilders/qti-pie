@@ -22,6 +22,7 @@ import { operatorTable } from "#processing/operators/table.ts";
 import { customOperatorOf } from "#processing/registry.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { noRubrics } from "#processing/rubric.ts";
+import { candidateOutcomes } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import { container, isText, nullOf, textValue } from "#processing/value.ts";
@@ -168,6 +169,11 @@ const singleItems: Readonly<Record<string, string>> = {
  * never was.
  */
 const noAnswerKeys: Readonly<Record<string, string>> = {
+  "a key of a no-break space, match_correct": singleOf(
+    correct("\u00A0"),
+    template("match_correct"),
+    "1",
+  ),
   "a key of an empty math box": singleOf(
     correct("\u25A2"),
     scoredIf(
@@ -175,6 +181,7 @@ const noAnswerKeys: Readonly<Record<string, string>> = {
     ),
     "1",
   ),
+  "a key of the empty text, match_correct": singleOf(correct(""), template("match_correct"), "1"),
 };
 
 /**
@@ -515,6 +522,46 @@ describe("the converter text-entry-normalise", () => {
           noRubrics,
         );
         assert.strictEqual(item.ok ? "compiles" : item.refusal.code, "operand-type", declared);
+      },
+    ),
+  );
+
+  it("shows the candidate exactly the outcomes the item showed, a mapping's working outcome none", () => {
+    const root = rootOf(singleItems["a mapping inside a sum"] ?? assert.fail("the item"));
+    const shown = (item: CompiledItem, value: Value): readonly string[] => {
+      const grade = gradedOnce(item, new Map([["RESPONSE", value]]), new Map());
+
+      return "failure" in grade || grade.result.kind !== "done"
+        ? assert.fail("graded")
+        : [...candidateOutcomes(item, grade.result).keys()].toSorted();
+    };
+    assert.deepStrictEqual(
+      shown(compiled(textEntryNormalise(root)), plainBinding("single", ["2 + 2"])),
+      shown(compiled(textEntryKeys(root)), oldBinding("single", ["2 + 2"])),
+    );
+  });
+
+  it.effect("drops a key no answer is read as, so the core's gates admit the item", (ctx) =>
+    everyMember(
+      ctx,
+      {
+        box: "the store's keyless shapes: a key of the empty text, of a no-break space, of an empty math box",
+        members: nonEmpty([
+          noAnswerKeys["a key of the empty text, match_correct"] ?? assert.fail("item"),
+          noAnswerKeys["a key of a no-break space, match_correct"] ?? assert.fail("item"),
+          noAnswerKeys["a key of an empty math box"] ?? assert.fail("item"),
+        ]),
+        oracle:
+          "QTI-service's ruling of 2026-12-11 on keyless items: the converter drops the key no answer is read as, the item declares none and loads, and no child is credited (the replay above holds the grade)",
+        suite: "processing/alpha/text-entry-normalise-keyless",
+      },
+      (xml) => {
+        const converted = textEntryNormalise(rootOf(xml));
+        assert.strictEqual(gated(converted), "compiles");
+        assert.isFalse(
+          JSON.stringify(converted).includes("qti-correct-response"),
+          "the keyless correct response is dropped",
+        );
       },
     ),
   );

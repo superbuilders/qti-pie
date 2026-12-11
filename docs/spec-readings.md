@@ -5973,13 +5973,16 @@ against it. A reading that is not an information-model-over-XSD case says which 
     beside it in match, string-match (not a substring's), member, contains and delete; its correct response is left
     as written, the answer key a child is shown, and read through `normalize-text` instead (where a correct value
     is one `normalize-text` reads as no answer, an empty math box, each `qti-correct` is replaced by a literal of
-    the correct response as the fallback read it, since `normalize-text` would make that value NULL). The
+    the correct response as the fallback read it, since `normalize-text` would make that value NULL; a correct
+    response every value of which reads as no answer, 669 store items' empty `<qti-value/>` among them, declares no
+    key, no answer having ever been credited by it, and is dropped, so the core's key gate admits the item:
+    QTI-service's ruling of 2026-12-11). The
     operator's operand is a string, single or container (`single-or-container`, a `TypeSpec` of
     `src/operator.ts`): the compile refuses it over any other type. A single response's
     `qti-map-response`, which reads the response by identifier alone, is written as the rules that compute it from
     the read text, entry by entry (`qti-match` for a case-sensitive key, `qti-string-match` without case for the
     others, NULL 0, else the default, as the core maps a single); inside an expression it sets a new float outcome
-    `<response>_MAPPED` at the head of the processing. A container's mapping is left as written. The binding reads
+    `<response>_MAPPED`, `view="author"` so no candidate is shown it, at the head of the processing. A container's mapping is left as written. The binding reads
     no text (`timeBackResponses`): a converted item grades the posted text as the old binding graded it, held by a
     replay of every answer class against `text-entry-keys` and the binding's reading
     (`src/alpha/timeback/text-entry.test.ts`).
