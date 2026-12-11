@@ -122,10 +122,11 @@ const documentBindings: Bindings = new Map([
  */
 interface Kept {
   /**
-   * Each attribute crust read that holds a reference, to its value and references as read: kept
-   * where the value is still the one read.
+   * The references of each attribute crust read that holds one, by the identity of crust's array
+   * of them (which a fallback's copy of the attribute carries, spread), to the attribute's value
+   * and references as read: kept where the value is still the one read.
    */
-  readonly attributes: ReadonlyMap<object, Pick<Attribute, "references" | "value">>;
+  readonly attributes: ReadonlyMap<unknown, Pick<Attribute, "references" | "value">>;
   /**
    * Each node of the view that crust read as other than plain text, to crust's node.
    */
@@ -153,14 +154,14 @@ interface Viewed {
  */
 const viewed = (root: Element): Viewed => {
   const nodes = new Map<object, Child>();
-  const attributes = new Map<object, Pick<Attribute, "references" | "value">>();
+  const attributes = new Map<unknown, Pick<Attribute, "references" | "value">>();
   let next = 1;
   const view = (element: Element): XmlElement => {
     const start = next;
     next += 1;
     for (const attribute of element.attributes) {
       if (attribute.references.length > 0) {
-        attributes.set(attribute, attribute);
+        attributes.set(attribute.references, attribute);
       }
     }
 
@@ -354,7 +355,7 @@ const crustOf = (kept: Kept) => {
         }
       }
 
-      const read = kept.attributes.get(attribute);
+      const read = kept.attributes.get(Reflect.get(attribute, "references"));
       attributes.push({
         local: attribute.local,
         namespace: attribute.namespace,
