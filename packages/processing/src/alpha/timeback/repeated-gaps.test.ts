@@ -166,4 +166,9 @@ describe("repeatedGaps: TimeBack's repeated gap identifiers written apart", () =
     assert.strictEqual(listed.root, mapped);
     assert.strictEqual(listed.listed.length, 1);
   });
+
+  it("leaves gaps that write no identifier to the core, renaming and recording none", () => {
+    const unnamed = rootOf(energy.replaceAll(`<qti-gap identifier="id"/>`, "<qti-gap/>"));
+    assert.deepStrictEqual(repeatedGaps(unnamed), { listed: [], renames: [], root: unnamed });
+  });
 });

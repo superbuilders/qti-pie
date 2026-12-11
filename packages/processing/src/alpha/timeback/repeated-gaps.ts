@@ -152,7 +152,9 @@ export const repeatedGaps = (root: XmlElement): RepeatedGaps => {
     const byIdentifier = new Map<string, XmlElement[]>();
     for (const gap of gaps) {
       const identifier = collapsed(attributeOf(gap, "identifier") ?? "");
-      byIdentifier.set(identifier, [...(byIdentifier.get(identifier) ?? []), gap]);
+      if (identifier !== "") {
+        byIdentifier.set(identifier, [...(byIdentifier.get(identifier) ?? []), gap]);
+      }
     }
 
     const repeated = [...byIdentifier].filter(([, held]) => held.length > 1);
