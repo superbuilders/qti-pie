@@ -380,7 +380,6 @@ export interface Published {
       readonly slots: bigint;
       readonly text: string;
       readonly xml: g.Sha256;
-      readonly xmlPlace: bigint;
       readonly xmlSlots: bigint;
     }[];
     readonly DocumentMetadata: readonly never[];
@@ -541,7 +540,6 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             slots: 1n,
             text: json.text,
             xml: digest,
-            xmlPlace: 0n,
             xmlSlots: BigInt(xmlFound.length),
           },
         ],

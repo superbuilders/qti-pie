@@ -435,7 +435,7 @@ const jsonMediaOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .where(g.Logic.gt(at.jsonSlotCount, 1n))
+      .where(g.Logic.gt(at.jsonSlotCount, 0n))
       .find({ place, target });
   });
 
@@ -452,7 +452,7 @@ const jsonReferencesOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .where(g.Logic.gt(at.jsonSlotCount, 1n))
+      .where(g.Logic.gt(at.jsonSlotCount, 0n))
       .find({ name, place, start });
   });
 
@@ -475,8 +475,7 @@ const bodySlotsOf = (at: ReplyTerms) =>
 
 /**
  * Build the media files of the version's package, each by its path with its digest: one range of
- * pantry's `Media` at the package, read only where some text of the reply holds a media or
- * reference slot (a JSON's beyond its `rawXml` slot, "Content JSON"). Every file
+ * pantry's `Media` at the package, read only where some text of the reply holds a slot. Every file
  * of a TimeBack package is one its document references, so the range holds exactly the files the
  * slots name; the host addresses each slot's by its target and never serves this list itself.
  *
@@ -492,7 +491,7 @@ const packageMediaOf = (at: ReplyTerms) =>
       .where(
         g.Logic.or([
           g.Logic.gt(at.xmlSlotCount, 0n),
-          g.Logic.gt(at.jsonSlotCount, 1n),
+          g.Logic.gt(at.jsonSlotCount, 0n),
           g.Logic.gt(at.bodySlotCount, 0n),
         ]),
       )
@@ -502,7 +501,7 @@ const packageMediaOf = (at: ReplyTerms) =>
 /**
  * Build the reference targets of the version's document, each by its element's position and
  * attribute with the href it serves: one range of `ReferenceTarget` at the document's package and
- * path, read only where a text of the reply holds a media or reference slot.
+ * path, read only where a text of the reply holds a slot.
  *
  * @param at - The reply's row.
  * @returns Each reference's start, name and served href.
@@ -513,7 +512,7 @@ const documentTargetsOf = (at: ReplyTerms) =>
 
     return r
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(g.Logic.or([g.Logic.gt(at.xmlSlotCount, 0n), g.Logic.gt(at.jsonSlotCount, 1n)]))
+      .where(g.Logic.or([g.Logic.gt(at.xmlSlotCount, 0n), g.Logic.gt(at.jsonSlotCount, 0n)]))
       .find({ name, served, start });
   });
 
@@ -533,17 +532,50 @@ const documentTargetsOf = (at: ReplyTerms) =>
  * (`Content` and {@link ContentJson}, by the digest and extractor the version carries) and the
  * version's body.
  */
-export const replyOf = g.answered(
-  g
-    .query(Timeback)
-    .rule((r) => {
-      const kind = g.param("kind", g.closedId(DocumentRoot));
-      const identifier = g.param("identifier", DocumentIdentifier);
-      const {
+export const replyRead = g
+  .query(Timeback)
+  .rule((r) => {
+    const kind = g.param("kind", g.closedId(DocumentRoot));
+    const identifier = g.param("identifier", DocumentIdentifier);
+    const {
+      createdAt,
+      hasMetadata,
+      hasOwner,
+      hasTools,
+      metadataSeq,
+      ownerSeq,
+      revision,
+      seq,
+      standing,
+      toolsSeq,
+      updatedAt,
+      version,
+    } = g.v(CurrentChange, "replyLatest");
+    const {
+      bodyDigest,
+      digest,
+      extractor,
+      name,
+      package: pkg,
+      path,
+      source,
+    } = g.v(VersionDocument, "replyDocument");
+    const { text: xml } = g.v(Content, "replyText");
+    const {
+      slots: jsonSlotCount,
+      text: content,
+      xmlSlots: xmlSlotCount,
+    } = g.v(ContentJson, "replyJson");
+    const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
+
+    return r
+      .match(CurrentChange, {
         createdAt,
         hasMetadata,
         hasOwner,
         hasTools,
+        identifier,
+        kind,
         metadataSeq,
         ownerSeq,
         revision,
@@ -552,103 +584,76 @@ export const replyOf = g.answered(
         toolsSeq,
         updatedAt,
         version,
-      } = g.v(CurrentChange, "replyLatest");
-      const {
+      })
+      .match(VersionDocument, {
         bodyDigest,
         digest,
         extractor,
+        identifier,
+        kind,
         name,
+        number: version,
         package: pkg,
         path,
-      } = g.v(VersionDocument, "replyDocument");
-      const { text: xml } = g.v(Content, "replyText");
-      const {
+        source,
+      })
+      .where(g.Logic.eq(standing, "live"))
+      .match(Content, { digest, text: xml })
+      .match(ContentJson, {
+        extractor,
         slots: jsonSlotCount,
         text: content,
+        xml: digest,
         xmlSlots: xmlSlotCount,
-      } = g.v(ContentJson, "replyJson");
-      const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
+      })
+      .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+      .find({
+        body,
+        bodyDigest,
+        bodySlotCount,
+        content,
+        createdAt,
+        digest,
+        extractor,
+        hasMetadata,
+        hasOwner,
+        hasTools,
+        identifier,
+        jsonSlotCount,
+        kind,
+        metadataSeq,
+        name,
+        number: version,
+        ownerSeq,
+        package: pkg,
+        path,
+        revision,
+        seq,
+        source,
+        standing,
+        toolsSeq,
+        updatedAt,
+        xml,
+        xmlSlotCount,
+      });
+  })
+  .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
+  .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
+  .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
+  .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+  .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
+  .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
+  .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+  .attach("media", (row) => packageMediaOf(row), "array")
+  .attach("targets", (row) => documentTargetsOf(row), "array")
+  .attach("owner", (row) => ownerOf(row), "array")
+  .attach("metadata", (row) => metadataOf(row), "array")
+  .attach("tools", (row) => toolsOf(row), "array");
 
-      return r
-        .match(CurrentChange, {
-          createdAt,
-          hasMetadata,
-          hasOwner,
-          hasTools,
-          identifier,
-          kind,
-          metadataSeq,
-          ownerSeq,
-          revision,
-          seq,
-          standing,
-          toolsSeq,
-          updatedAt,
-          version,
-        })
-        .match(VersionDocument, {
-          bodyDigest,
-          digest,
-          extractor,
-          identifier,
-          kind,
-          name,
-          number: version,
-          package: pkg,
-          path,
-        })
-        .where(g.Logic.eq(standing, "live"))
-        .match(Content, { digest, text: xml })
-        .match(ContentJson, {
-          extractor,
-          slots: jsonSlotCount,
-          text: content,
-          xml: digest,
-          xmlSlots: xmlSlotCount,
-        })
-        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
-        .find({
-          body,
-          bodyDigest,
-          bodySlotCount,
-          content,
-          createdAt,
-          digest,
-          extractor,
-          hasMetadata,
-          hasOwner,
-          hasTools,
-          identifier,
-          jsonSlotCount,
-          kind,
-          metadataSeq,
-          name,
-          number: version,
-          ownerSeq,
-          package: pkg,
-          path,
-          revision,
-          seq,
-          standing,
-          toolsSeq,
-          updatedAt,
-          xml,
-          xmlSlotCount,
-        });
-    })
-    .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
-    .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
-    .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
-    .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
-    .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
-    .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
-    .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-    .attach("media", (row) => packageMediaOf(row), "array")
-    .attach("targets", (row) => documentTargetsOf(row), "array")
-    .attach("owner", (row) => ownerOf(row), "array")
-    .attach("metadata", (row) => metadataOf(row), "array")
-    .attach("tools", (row) => toolsOf(row), "array"),
-);
+/**
+ * A GET of a key's current document: {@link replyRead}, answered at its call's instant.
+ */
+export const replyOf = g.answered(replyRead);
 
 /**
  * `?version=N`, one statement: {@link replyOf}'s row with version `N`'s reply in place of the
@@ -1238,7 +1243,7 @@ const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
 export const createItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, createWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A create that publishes a new stimulus package.
@@ -1246,7 +1251,7 @@ export const createItemPublished = g.ChangeSet.union(
 export const createStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, createWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A create that publishes a new test package.
@@ -1254,7 +1259,7 @@ export const createStimulusPublished = g.ChangeSet.union(
 export const createTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, createWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A change of a live key that publishes a new item package.
@@ -1262,7 +1267,7 @@ export const createTestPublished = g.ChangeSet.union(
 export const continueItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, continueWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A change of a live key that publishes a new stimulus package.
@@ -1270,7 +1275,7 @@ export const continueItemPublished = g.ChangeSet.union(
 export const continueStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, continueWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A change of a live key that publishes a new test package.
@@ -1278,7 +1283,7 @@ export const continueStimulusPublished = g.ChangeSet.union(
 export const continueTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, continueWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A revival that publishes a new item package.
@@ -1286,7 +1291,7 @@ export const continueTestPublished = g.ChangeSet.union(
 export const reviveItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, reviveWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A revival that publishes a new stimulus package.
@@ -1294,7 +1299,7 @@ export const reviveItemPublished = g.ChangeSet.union(
 export const reviveStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, reviveWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A revival that publishes a new test package.
@@ -1302,7 +1307,7 @@ export const reviveStimulusPublished = g.ChangeSet.union(
 export const reviveTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, reviveWrite),
   publishFacts,
-);
+).read("reply", () => replyRead);
 
 /**
  * A batch of loaded changes that publishes new item packages: {@link loadWrite} with pantry's item
@@ -1698,9 +1703,10 @@ export const timebackReaderOf = (limit: LoginLimit) =>
 export const timebackWriterSla = { millis: 44326 } as const;
 
 /**
- * The writer's login: every live write, and the reads a write decides by, at the connection limit
- * its installation states. Every write it serves takes its times from the database's clock and
- * names this store: it states no time, no revision and no source.
+ * The writer's login: every live write, and the reads a write decides by, the current reply of a
+ * key among them (`replyOf`, the XML a section edit or a partial update starts from), at the
+ * connection limit its installation states. Every write it serves takes its times from the
+ * database's clock and names this store: it states no time, no revision and no source.
  *
  * @param limit - The installation's connection limit for the login.
  * @returns The login.
@@ -1716,20 +1722,30 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         continueItemPublished: g.clocked(continueItemPublished, clock),
         continueStimulusPublished: g.clocked(continueStimulusPublished, clock),
         continueTestPublished: g.clocked(continueTestPublished, clock),
-        continueWrite: g.clocked(continueWrite, clock),
+        continueWrite: g.clocked(
+          continueWrite.read("reply", () => replyRead),
+          clock,
+        ),
         createItemPublished: g.clocked(createItemPublished, clock),
         createStimulusPublished: g.clocked(createStimulusPublished, clock),
         createTestPublished: g.clocked(createTestPublished, clock),
-        createWrite: g.clocked(createWrite, clock),
+        createWrite: g.clocked(
+          createWrite.read("reply", () => replyRead),
+          clock,
+        ),
         documentOf,
         documentsOf,
         keyOfName,
         lastPackage,
+        replyOf,
         revisionFloor,
         reviveItemPublished: g.clocked(reviveItemPublished, clock),
         reviveStimulusPublished: g.clocked(reviveStimulusPublished, clock),
         reviveTestPublished: g.clocked(reviveTestPublished, clock),
-        reviveWrite: g.clocked(reviveWrite, clock),
+        reviveWrite: g.clocked(
+          reviveWrite.read("reply", () => replyRead),
+          clock,
+        ),
         sourceOf,
         standingsOf,
         ...keyReads,

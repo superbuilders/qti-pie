@@ -239,7 +239,6 @@ const textSlotsOf = (
         : [],
     ),
     slots,
-    xmlPlace: BigInt(ordered.findIndex((slot) => slot.fill === "xml")),
   } as const;
 };
 
@@ -316,7 +315,6 @@ const createdItem = (name: string, pkg: string) => {
             slots: BigInt(jsonSlots.slots.length),
             text: content,
             xml: xmlDigest,
-            xmlPlace: jsonSlots.xmlPlace,
             xmlSlots: BigInt(xmlSlots.slots.length),
           },
         ],
@@ -425,9 +423,10 @@ const createdItem = (name: string, pkg: string) => {
 };
 
 /**
- * The parameters and facts of a create that publishes an item of no slot but its JSON's `rawXml`:
- * no media, no stimulus ref, a body of no media, so a GET of it reads no slot, media or reference
- * relation but the JSON's slots, its one.
+ * The parameters and facts of a create that publishes an item of no slot: no media, no stimulus
+ * ref, a body of no media, and a JSON of no `rawXml` (QTI-service's content tree of an XML write),
+ * so each of its texts' slot counts is 0 and a GET of it reads no slot, media or reference
+ * relation at all.
  *
  * @param name - The key's identifier and name.
  * @param pkg - The package's name.
@@ -439,7 +438,6 @@ const plainItem = (name: string, pkg: string) => {
   const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
   const body = `{"title":"${name}"}`;
   const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
-  const json = storedJsonOf({ identifier: name, rawXml: xml }, xml);
   const { insert } = created.facts;
 
   return {
@@ -452,29 +450,15 @@ const plainItem = (name: string, pkg: string) => {
         ContentJson: [
           {
             extractor: "t1",
-            slots: 1n,
-            text: json.text,
+            slots: 0n,
+            text: `{"identifier":"${name}"}`,
             xml: xmlDigest,
-            xmlPlace: 0n,
             xmlSlots: 0n,
           },
         ],
         Document: [{ ...insert.Document[0], digest: xmlDigest }],
         DocumentReference: [],
-        JsonSlot: [
-          {
-            after: 0n,
-            encoding: "jsonValue",
-            extractor: "t1",
-            fill: "xml",
-            from: BigInt(json.from),
-            octets: BigInt(Buffer.byteLength(json.text, "utf8")),
-            place: 0n,
-            slots: 1n,
-            to: BigInt(json.to),
-            xml: xmlDigest,
-          },
-        ],
+        JsonSlot: [],
         JsonSlotMedia: [],
         JsonSlotReference: [],
         Media: [],
@@ -553,11 +537,11 @@ const gradedItem = (name: string, pkg: string, kept: boolean) => {
 };
 
 /**
- * The slot, media and reference relations a GET reads only where a text holds a media or reference
- * slot: every relation of a text's slots but the JSON's own, which always holds its `rawXml` slot.
+ * The slot, media and reference relations a GET reads only where a text holds a slot.
  */
 const slotRelations = [
   "body_slot",
+  "json_slot",
   "json_slot_media",
   "json_slot_reference",
   "media",
@@ -620,7 +604,7 @@ describe("a TimeBack GET", () => {
           { local: true },
         );
 
-        yield* Effect.provide(
+        const writtenPlain = yield* Effect.provide(
           Effect.gen(function* fill() {
             const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
             const names = [name, ...Array.from({ length: keys }, (_, k) => `key-${run}-${k}`)];
@@ -691,6 +675,8 @@ describe("a TimeBack GET", () => {
               },
             });
             assert.strictEqual(withdrawn._tag, "accepted", "a key is withdrawn");
+
+            return plain._tag === "accepted" ? plain.reads.reply : [];
           }),
           writer,
           { local: true },
@@ -775,12 +761,17 @@ describe("a TimeBack GET", () => {
               facts: {},
               params: { identifier: plainName, kind: "item" },
             } as const;
+            assert.deepStrictEqual(
+              writtenPlain,
+              [...(yield* db.workload.replyOf.once(plainInput))],
+              "a create answers the reply a GET of its key answers, read in its own transaction",
+            );
             const plainRead = yield* db.workload.replyOf.measure(plainInput);
             for (const table of plainRead.tables) {
               const read = table.scans > 0 || table.indexes.some((index) => index.searches > 0);
               assert.isFalse(
                 read && slotRelations.some((relation) => table.table.endsWith(relation)),
-                `${table.table}: a GET of a text of no media or reference slot reads no fill`,
+                `${table.table}: a GET of a text of no slot reads no slot relation`,
               );
             }
 

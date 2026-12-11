@@ -759,12 +759,12 @@ const timebackText = g.unit.sealed(
  * and how many its XML holds (`xmlSlots`), so each text's slots are exactly `0` to that count less
  * one, written with it.
  *
- * The JSON carries the XML whole as its `rawXml` member, but stores it as `""`: those two bytes are
- * its slot at `xmlPlace`, filled `xml` and written `jsonValue`, which a reply fills with the served
- * XML (`Content.text` with its own slots filled) as `JSON.stringify` writes it, so the reply is the
- * JSON QTI-service made, byte for byte, and each text is sent and stored once, as `Content`'s
- * (T-ADMIT, 2026-12-11: every load call sent and stored each text twice). `storedJsonOf` of
- * `#timeback/splice.ts` makes the stored form of a JSON value.
+ * A JSON that carries the XML whole as its `rawXml` member stores it as `""`: those two bytes are
+ * its one slot filled `xml` and written `jsonValue`, which a reply fills with the served XML
+ * (`Content.text` with its own slots filled) as `JSON.stringify` writes it, so the reply is the
+ * JSON its writer made, byte for byte, and the text is sent and stored once (T-ADMIT, 2026-12-11).
+ * QTI-service's content tree of an XML write carries no `rawXml` (S1, 2026-12-11), so the slot is
+ * optional: at most one a JSON. `storedJsonOf` of `#timeback/splice.ts` makes the stored form.
  */
 export const ContentJson = named(
   "Content JSON",
@@ -775,7 +775,6 @@ export const ContentJson = named(
       slots: g.natural,
       text: ReplyText,
       xml: g.sha256,
-      xmlPlace: g.natural,
       xmlSlots: g.natural,
     },
     ["xml", "extractor"],
@@ -1426,26 +1425,12 @@ export const TimebackStored = g.schema.extend(
     named("Text slot", g.key(g.on(JsonSlotReference, "xml", "extractor", "start", "name"))),
     named(
       "Content JSON",
-      g.contained(
-        g.on(ContentJson, "xml", "extractor", "xmlPlace"),
+      g.key(
         g.on(
           g.select(JsonSlot, (s) => g.Logic.eq(s.fill, "xml")),
           "xml",
           "extractor",
-          "place",
         ),
-      ),
-    ),
-    named(
-      "Content JSON",
-      g.contained(
-        g.on(
-          g.select(JsonSlot, (s) => g.Logic.eq(s.fill, "xml")),
-          "xml",
-          "extractor",
-          "place",
-        ),
-        g.on(ContentJson, "xml", "extractor", "xmlPlace"),
       ),
     ),
     named(
