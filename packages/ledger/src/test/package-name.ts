@@ -1,10 +1,9 @@
 /**
  * A test fixture's package name, computed as the publisher computes it: the package's files
- * admitted in memory (pantry's `admitHeldEntries`, every entry but the manifest and the documents put
- * in a store held in memory) and named by their content (`packageNameOf`), so a
- * case can state the name its rows key before anything is published. A package's name is its
- * content's digest, never a name the case chooses; a fixture's manifest therefore states no name of
- * its own.
+ * admitted in memory (pantry's `admitHeldEntries`, every entry but the manifest and the documents
+ * put in a store held in memory) and named by their content (`packageNameOf`), so a case can state
+ * the name its rows key before anything is published. A package's name is its content's digest,
+ * never a name the case chooses; a fixture's manifest therefore states no name of its own.
  *
  * @module
  */
