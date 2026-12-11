@@ -20,6 +20,7 @@
     "./grammar/kinds.ts": "./src/grammar/kinds.ts",
     "./grammar/production.ts": "./src/grammar/production.ts",
     "./import/admit.ts": "./src/import/admit.ts",
+    "./import/bulk.ts": "./src/import/bulk.ts",
     "./import/extract.ts": "./src/import/extract.ts",
     "./import/package.ts": "./src/import/package.ts",
     "./import/program.ts": "./src/import/program.ts",

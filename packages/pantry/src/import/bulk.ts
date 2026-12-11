@@ -12,32 +12,36 @@
  *   PostgreSQL plans the phase's reads over a table's empty statistics, which can stick at 0, and
  *   PlanetScale plans without advice (grizzle, e03-6). A refresh is the caller's argument until
  *   grizzle's typed `analyze` reaches the pin.
- * - **Names.** Every package is stored under the name its caller gives it (`QtiPackage.name`, the
+ * - **Names.** Every package is stored under the name its caller gives it (`Loaded.name`, the
  *   converter's manifest's): the driver mints none, so a load re-run after a crash names each
  *   document as before, and each package it stored already is `unchanged`.
  * - **Split.** A batch grizzle's transport refuses as past its bound is written in halves
- *   (`importPackagesThrough`), never restating the bound.
+ *   (`importAdmittedThrough`), never restating the bound.
+ * - **Admission.** On a pool of worker threads (`#pantry/import/pool.ts`), one per CPU the loader's
+ *   process may run on, a lane's next batch while its current one is written: a loader on this host
+ *   is bound by its own CPU, not by the database (BULK-LOAD).
  *
  * @module
  */
 import type { Array as Arr } from "effect";
-import { Effect, Ref } from "effect";
-import type { QtiPackage } from "#pantry/import/admit.ts";
-import { importPackagesThrough } from "#pantry/import/package.ts";
-import type { ImportCalls, Imported } from "#pantry/import/package.ts";
+import { Effect, Fiber, Ref } from "effect";
+import { importAdmittedThrough } from "#pantry/import/package.ts";
+import type { Admitted, ImportCalls, Imported, PackagesRefused } from "#pantry/import/package.ts";
+import { admissionPool } from "#pantry/import/pool.ts";
+import type { AdmissionPool, Loaded } from "#pantry/import/pool.ts";
 
 /**
  * One phase of a load: its writers' lanes, each lane its batches in ascending order of names over
  * a range no other lane holds, each batch at most one call.
  */
-export type LoadPhase<P extends QtiPackage = QtiPackage> =
+export type LoadPhase<P extends Loaded = Loaded> =
   readonly (readonly Arr.NonEmptyReadonlyArray<P>[])[];
 
 /**
  * The phases of a load, in the order they run: the stimuli and the items, which name no other
  * package, then the tests, whose `qti-package:` members name items stored before them.
  */
-export interface LoadPhases<P extends QtiPackage = QtiPackage> {
+export interface LoadPhases<P extends Loaded = Loaded> {
   readonly items: LoadPhase<P>;
   readonly stimuli: LoadPhase<P>;
   readonly tests: LoadPhase<P>;
@@ -54,55 +58,92 @@ export interface LoadStatistics<E, R> {
 }
 
 /**
- * Load packages in phases ({@link LoadPhases}) through a published write's calls: in each phase,
- * its lanes at once and each lane's batches one after another (`importPackagesThrough`); the
- * statistics refreshed once early, in the lane whose batch brings the phase's committed packages
- * to `statistics.earlyAfter`, and again once every lane has joined, whether the phase's batches all
- * committed or one was refused, so no committed row is left to plans over empty statistics; then
- * the next phase, only where this one committed whole. A phase with no batch refreshes nothing.
+ * Write a lane's batches one after another, admitting each next batch on the pool while the one
+ * before it is written, and refreshing the statistics once when the phase's committed packages
+ * reach `statistics.earlyAfter` (`early`, the phase's own count and flag).
+ *
+ * @param pool - The admission pool.
+ * @param calls - The write's calls.
+ * @param lane - The lane's batches, in order.
+ * @param early - Refresh the statistics once the phase has committed enough packages.
+ * @returns What each batch did.
+ */
+const laneOf = <P extends Loaded, E, R>(
+  pool: AdmissionPool,
+  calls: ImportCalls<P>,
+  lane: readonly Arr.NonEmptyReadonlyArray<P>[],
+  early: (done: readonly Imported[]) => Effect.Effect<void, E, R>,
+) =>
+  Effect.gen(function* writeLane() {
+    const done: (readonly Imported[])[] = [];
+    const first = lane[0];
+    let next: Fiber.Fiber<Arr.NonEmptyReadonlyArray<Admitted<P>>, PackagesRefused> | undefined =
+      first === undefined ? undefined : yield* Effect.forkChild(pool.admit(first));
+    for (let at = 0; next !== undefined; at += 1) {
+      const admitted: Arr.NonEmptyReadonlyArray<Admitted<P>> = yield* Fiber.join(next);
+      const following = lane[at + 1];
+      next = following === undefined ? undefined : yield* Effect.forkChild(pool.admit(following));
+      const written = yield* importAdmittedThrough(calls, admitted);
+      yield* early(written);
+      done.push(written);
+    }
+
+    return done;
+  });
+
+/**
+ * Load documents in phases ({@link LoadPhases}) through a published write's calls: every document
+ * admitted on a pool of worker threads, one per CPU the process may run on, a lane's next batch
+ * while its current one is written; in each phase, its lanes at once and each lane's batches one
+ * after another; the statistics refreshed once early, in the lane whose batch brings the phase's
+ * committed packages to `statistics.earlyAfter`, and again once every lane has joined, whether the
+ * phase's batches all committed or one was refused, so no committed row is left to plans over
+ * empty statistics; then the next phase, only where this one committed whole. A phase with no
+ * batch refreshes nothing.
  *
  * @param calls - The calls of the write the load drives: pantry's insert writes
  *   (`importCallsOf`), or a level's that unions its own rows with the batch's.
- * @param phases - The load's phases, every package under its caller's name.
+ * @param phases - The load's phases, every document's entries under its caller's name.
  * @param statistics - How the load refreshes the planner's statistics.
  * @returns What each batch did, phase by phase, lane by lane. Fails with the first refused batch's
- *   error once its phase's statistics are refreshed, every phase before it committed and
- *   refreshed, or with the refresh's own error.
+ *   error, admission's or the write's, once its phase's statistics are refreshed, every phase
+ *   before it committed and refreshed, or with the refresh's own error.
  */
-export const bulkLoad = <P extends QtiPackage, E, R>(
+export const bulkLoad = <P extends Loaded, E, R>(
   calls: ImportCalls<P>,
   phases: LoadPhases<P>,
   statistics: LoadStatistics<E, R>,
 ) =>
-  Effect.forEach(["stimuli", "items", "tests"] as const, (phase) =>
-    Effect.gen(function* loadPhase() {
-      const lanes = phases[phase];
-      if (lanes.every((lane) => lane.length === 0)) {
-        return [];
-      }
+  Effect.scoped(
+    Effect.flatMap(admissionPool, (pool) =>
+      Effect.forEach(["stimuli", "items", "tests"] as const, (phase) =>
+        Effect.gen(function* loadPhase() {
+          const lanes = phases[phase];
+          if (lanes.every((lane) => lane.length === 0)) {
+            return [];
+          }
 
-      const committed = yield* Ref.make(0);
-      const early = yield* Ref.make(false);
-      const batchOf = (batch: Arr.NonEmptyReadonlyArray<P>) =>
-        Effect.tap(importPackagesThrough(calls, batch), (done: readonly Imported[]) =>
-          Effect.gen(function* earlyRefresh() {
-            const total = yield* Ref.updateAndGet(committed, (sum) => sum + done.length);
-            const first = total >= statistics.earlyAfter && !(yield* Ref.getAndSet(early, true));
-            if (first) {
-              yield* statistics.refresh(phase);
-            }
-          }),
-        );
+          const committed = yield* Ref.make(0);
+          const refreshed = yield* Ref.make(false);
+          const early = (done: readonly Imported[]) =>
+            Effect.gen(function* earlyRefresh() {
+              const total = yield* Ref.updateAndGet(committed, (sum) => sum + done.length);
+              if (total >= statistics.earlyAfter && !(yield* Ref.getAndSet(refreshed, true))) {
+                yield* statistics.refresh(phase);
+              }
+            });
 
-      return yield* Effect.forEach(lanes, (lane) => Effect.forEach(lane, batchOf), {
-        concurrency: Math.max(1, lanes.length),
-      }).pipe(
-        Effect.matchCauseEffect({
-          onFailure: (cause) =>
-            Effect.andThen(Effect.ignore(statistics.refresh(phase)), Effect.failCause(cause)),
-          onSuccess: (done) => Effect.as(statistics.refresh(phase), done),
+          return yield* Effect.forEach(lanes, (lane) => laneOf(pool, calls, lane, early), {
+            concurrency: Math.max(1, lanes.length),
+          }).pipe(
+            Effect.matchCauseEffect({
+              onFailure: (cause) =>
+                Effect.andThen(Effect.ignore(statistics.refresh(phase)), Effect.failCause(cause)),
+              onSuccess: (done) => Effect.as(statistics.refresh(phase), done),
+            }),
+            Effect.withSpan("import.bulkLoad.phase", { attributes: { phase } }),
+          );
         }),
-        Effect.withSpan("import.bulkLoad.phase", { attributes: { phase } }),
-      );
-    }),
+      ),
+    ),
   );

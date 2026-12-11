@@ -123,7 +123,7 @@ export interface ImportWorkload {
  * the packages it is handed, its own documents `P`, a split half handed only its own; and a test of
  * the batch's split drives it with calls of its own.
  */
-export interface ImportCalls<P extends QtiPackage = QtiPackage> {
+export interface ImportCalls<P extends Named = QtiPackage> {
   readonly itemTraits: (itemPackages: readonly StoredName[]) => Effect.Effect<
     readonly {
       readonly package: string;
@@ -381,7 +381,7 @@ const writeRelations = {
 /**
  * A program with its texts by digest, each text hashed once for the batch's every use.
  */
-interface Written<P extends QtiPackage = QtiPackage> extends PackageProgram {
+interface Written<P extends Named = QtiPackage> extends PackageProgram {
   readonly source: P;
   readonly texts: ReadonlyMap<string, Insert["Content"][number]>;
 }
@@ -404,8 +404,8 @@ const factRelations = writtenRelations.filter(
  * @param stored - The digests, as hex, of the batch's texts the database stores.
  * @returns The batch's rows.
  */
-const batchInsertOf = (
-  programs: Arr.NonEmptyReadonlyArray<Written>,
+const batchInsertOf = <P extends Named>(
+  programs: Arr.NonEmptyReadonlyArray<Written<P>>,
   stored: ReadonlySet<string>,
 ): Insert => {
   const into = emptyInsert();
@@ -435,9 +435,9 @@ const batchInsertOf = (
  * @param programs - The batch's programs.
  * @returns The stored digests.
  */
-const storedDigestsOf = <P extends QtiPackage>(
+const storedDigestsOf = <P extends Named>(
   calls: ImportCalls<P>,
-  programs: readonly Written[],
+  programs: readonly Written<P>[],
 ): Effect.Effect<ReadonlySet<string>, gRuntime.CallError> => {
   const digests = new Map(
     programs.flatMap((program) =>
@@ -473,7 +473,7 @@ interface WriteOutcome {
  * @param stored - The digests, as hex, of the texts the database holds before the batch.
  * @returns The packages the writes founded.
  */
-const writeSplit = <P extends QtiPackage>(
+const writeSplit = <P extends Named>(
   calls: ImportCalls<P>,
   programs: Arr.NonEmptyReadonlyArray<Written<P>>,
   stored: ReadonlySet<string>,
@@ -522,7 +522,7 @@ const storedNameOf = Schema.decodeUnknownOption(StoredName);
  * @param programs - The batch's programs.
  * @returns Them, ordered.
  */
-const orderedOf = <P extends QtiPackage>(
+const orderedOf = <P extends Named>(
   programs: Arr.NonEmptyReadonlyArray<Written<P>>,
 ): Arr.NonEmptyReadonlyArray<Written<P>> => {
   const named = new Set(
@@ -588,7 +588,47 @@ const importBatch = <P extends QtiPackage>(
   calls: ImportCalls<P>,
   packages: Arr.NonEmptyReadonlyArray<P>,
 ) =>
+  Effect.flatMap(
+    Effect.forEach(packages, (pkg) =>
+      admitPackage(pkg).pipe(
+        Effect.map((program): Admitted<P> => ({ program, source: pkg })),
+        Effect.mapError((refusal) => new PackagesRefused({ packages: [pkg.name], refusal })),
+      ),
+    ),
+    (admitted) => importAdmittedThrough(calls, admitted),
+  );
+
+/**
+ * One package of a batch as its write takes it: its program (`admitPackage` of
+ * `#pantry/import/program.ts`, in this thread or an admission worker's) and the caller's document
+ * it is of, which the write is handed.
+ */
+export interface Admitted<P extends Named> {
+  readonly program: PackageProgram;
+  readonly source: P;
+}
+
+/**
+ * A document a write is handed: whatever the caller loads, under the name it gives it.
+ */
+export interface Named {
+  readonly name: StoredName;
+}
+
+/**
+ * Write a batch of admitted packages through a write's calls: {@link importPackagesThrough} past
+ * admission, for a caller that built the programs itself, as `bulkLoad`'s admission workers do.
+ *
+ * @param calls - The write's calls.
+ * @param admitted - The batch's programs, each with the caller's document, no two of one name.
+ * @returns What the import did with each package, in the batch's order.
+ */
+export const importAdmittedThrough = <P extends Named>(
+  calls: ImportCalls<P>,
+  admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>,
+) =>
   Effect.gen(function* importPackages() {
+    const packages = Arr.map(admitted, ({ source }) => source);
     const repeated = Arr.dedupe(
       packages.flatMap(({ name }, at) =>
         packages.findIndex((other) => other.name === name) === at ? [] : [name],
@@ -599,14 +639,10 @@ const importBatch = <P extends QtiPackage>(
     }
 
     const store = yield* MediaStore;
-    const programs = yield* Effect.forEach(packages, (pkg) =>
-      admitPackage(pkg).pipe(
-        Effect.mapError((refusal) => new PackagesRefused({ packages: [pkg.name], refusal })),
-      ),
-    );
-    const written = Arr.map(programs, (program, at): Written<P> => ({
+    const programs = Arr.map(admitted, ({ program }) => program);
+    const written = Arr.map(admitted, ({ program, source }): Written<P> => ({
       ...program,
-      source: packages[at] ?? packages[0],
+      source,
       texts: new Map(
         program.insert.Content.map((row) => [textDigestOf(row.text).toHex(), row] as const),
       ),
