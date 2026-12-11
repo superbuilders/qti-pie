@@ -2,8 +2,9 @@
  * A package's entries and its program as they cross a thread (`#pantry/import/pool.ts`): the
  * structured clone keeps plain rows, `bigint`s and bytes but no class, so each grizzle `Sha256`
  * crosses as its hex and each `Option` as its value or `null` ({@link wireOf}), read back by
- * grizzle's own parse and `Option`'s ({@link entriesOf}, {@link programOf}); and what a worker
- * answers for one package ({@link WorkerAnswer}).
+ * grizzle's own parse and `Option`'s ({@link entriesOf}, {@link programOf}); what a worker answers
+ * for one package ({@link WorkerAnswer}); and the request and reply each carry, under one id
+ * ({@link WorkerRequest}, {@link WorkerReply}).
  *
  * @module
  */
@@ -54,6 +55,24 @@ export type WorkerAnswer =
       };
     }
   | { readonly _tag: "Defect"; readonly message: string };
+
+/**
+ * A job the pool posts to a worker: one package's entries on the wire, under the request's id,
+ * which no other request of the pool holds.
+ */
+export interface WorkerRequest {
+  readonly entries: unknown;
+  readonly id: number;
+}
+
+/**
+ * A worker's reply to one request: its answer, under the id of the request it answers, so the pool
+ * pairs an answer only with its own request and a reply to any other is a defect, never a pairing.
+ */
+export interface WorkerReply {
+  readonly answer: WorkerAnswer;
+  readonly id: number;
+}
 
 /**
  * Whether a value is a grizzle digest: the one class a program's rows hold. Bytes are none, though

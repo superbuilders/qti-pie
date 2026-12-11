@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: bulkLoad pairs every admission with its own document and records each refusal as the document's own
+
+- `import/pool.ts`: `AdmissionPool.admit` answers each document with an `Admission` (a new export), its program or its
+  `PackagesRefused`, and never fails for a refusal. Every request carries an id each reply echoes, one listener per
+  worker hands each reply to the job it owes, and a worker returns to the idle ones only once it has delivered the
+  reply it owes; one that errors, exits or replies out of turn is terminated. It paired answers by arrival, so an
+  interrupted batch left busy workers idle and later jobs took their predecessors' answers.
+- `import/bulk.ts`: `bulkLoad` records each document admission or the database refuses as a `DocumentRefusal` (a new
+  export: its name and its cause, a `PackagesRefused` or a `DocumentRejected`, a new export for a call's `input`,
+  `paramRejected` or `outsideWorld` error on one document), writes every other document of its phase, and fails with
+  `PhaseRefused` (a new export: the phase and every refusal) before the next phase. It failed with the first refused
+  batch's error and wrote none of that batch.
+- `import/package.ts`: `importCallsOf` is generic in the documents it is handed, which it never reads.
+- `import/wire.ts` exports `WorkerRequest` and `WorkerReply`.
+
 ## Unreleased: one admission run admits any number of documents in one heap
 
 - `test/admission.ts` `admitPackage` reserves each package's memory before it reads it: `heapPerXmlByte` (128, a new

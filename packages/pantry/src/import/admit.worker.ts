@@ -1,7 +1,8 @@
 /**
- * An admission worker of the pool (`#pantry/import/pool.ts`): each message one package's entries,
- * named by its content ({@link packageNameOf}); each answer its program on the wire (`wireOf`),
- * admission's refusal of it, or the defect that ended its admission.
+ * An admission worker of the pool (`#pantry/import/pool.ts`): each message one package's entries
+ * under its request's id; each reply that id with its answer, the package named by its content
+ * ({@link packageNameOf}): its program on the wire (`wireOf`), admission's refusal of it, or the
+ * defect that ended its admission.
  *
  * @module
  */
@@ -9,7 +10,7 @@ import { parentPort } from "node:worker_threads";
 import { Cause, Effect, Exit } from "effect";
 import { admitEntries } from "#pantry/import/admit.ts";
 import { entriesOf, wireOf } from "#pantry/import/wire.ts";
-import type { WorkerAnswer } from "#pantry/import/wire.ts";
+import type { WorkerAnswer, WorkerReply, WorkerRequest } from "#pantry/import/wire.ts";
 import { admitPackage } from "#pantry/import/program.ts";
 import { packageNameOf } from "#pantry/import/extract.ts";
 
@@ -41,6 +42,9 @@ const answerOf = (entries: unknown): Promise<WorkerAnswer> =>
     return { _tag: "Defect", message: Cause.pretty(exit.cause) };
   });
 
-parentPort?.on("message", (entries: unknown) => {
-  void answerOf(entries).then((answer) => parentPort?.postMessage(answer, []));
+parentPort?.on("message", (job: WorkerRequest) => {
+  void answerOf(job.entries).then((answer) => {
+    const reply: WorkerReply = { answer, id: job.id };
+    parentPort?.postMessage(reply, []);
+  });
 });

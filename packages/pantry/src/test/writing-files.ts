@@ -34,6 +34,7 @@ export type WritingFile =
   | "item_ref_target"
   | "cli_refusal"
   | "budget"
+  | "bulk"
   | "member_reads"
   | "test_parts";
 

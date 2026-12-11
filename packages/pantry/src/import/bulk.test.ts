@@ -2,8 +2,9 @@
  * `loadRefreshing` (`#pantry/import/bulk.ts`), `bulkLoad`'s driver with its refresh given, the one
  * driver of a load's published writes, over calls of its own (`ImportCalls`, the import's seam):
  * the oracle is the runbook's order, stated by hand. A phase's batches are all admitted on the
- * worker pool and written before the next phase's first; a package admission refuses is named by
- * the refusal; each phase refreshes the statistics once early, when its committed packages reach
+ * worker pool and written before the next phase's first; a package admission refuses is recorded
+ * as its own refusal under its label, the rest of its phase written and the next phase never
+ * started; each phase refreshes the statistics once early, when its committed packages reach
  * the caller's number, and once at its end; every package is written under the name its content
  * gives it, which the caller's label for it names in the outcome; and a load run again finds every
  * package stored, `unchanged`.
@@ -12,9 +13,9 @@ import { nameHexOf } from "#pantry/qti/limits.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
-import { loadRefreshing } from "#pantry/import/bulk.ts";
+import { loadRefreshing, PhaseRefused } from "#pantry/import/bulk.ts";
+import type { LoadPhases } from "#pantry/import/bulk.ts";
 import type { ImportCalls } from "#pantry/import/package.ts";
-import { PackagesRefused } from "#pantry/import/package.ts";
 import type { Loaded } from "#pantry/import/pool.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { base, item, packageOf } from "#pantry/test/probe.ts";
@@ -140,25 +141,119 @@ describe("import/bulk.ts", () => {
       }),
   );
 
-  it.effect("names a package admission refuses on a worker, writing none of its batch", () =>
-    Effect.gen(function* refused() {
-      const events: string[] = [];
-      const broken: Loaded = {
-        entries: packageOf({ ...base, "item.xml": item.replace("</qti-item-body>", "") }),
-        label: "b0000001",
-      };
-      const error = yield* Effect.flip(
-        loadRefreshing(
-          callsOf(events, new Map()),
-          { items: [[[packageNamed("a0000001"), broken]]], stimuli: [], tests: [] },
-          1,
-          { early: () => Effect.void, end: () => Effect.void },
-        ).pipe(Effect.provide(memoryMediaStore)),
-      );
-      assert.instanceOf(error, PackagesRefused);
-      assert.deepStrictEqual(error.packages, ["b0000001"]);
-      assert.deepStrictEqual(events, []);
-    }),
+  it.effect(
+    "records a document admission refuses as its own refusal, writes every other document of its phase, its batch's among them, and stops before the next phase",
+    () =>
+      Effect.gen(function* refused() {
+        const events: string[] = [];
+        const broken: Loaded = {
+          entries: packageOf({ ...base, "item.xml": item.replace("</qti-item-body>", "") }),
+          label: "b0000001",
+        };
+        const error = yield* Effect.flip(
+          loadRefreshing(
+            callsOf(events, new Map()),
+            {
+              items: [[[packageNamed("a0000001"), broken]], [[packageNamed("c0000001")]]],
+              stimuli: [],
+              tests: [[[packageNamed("t0000001")]]],
+            },
+            1,
+            {
+              early: (phase) => Effect.sync(() => events.push(`early ${phase}`)),
+              end: (phase) => Effect.sync(() => events.push(`end ${phase}`)),
+            },
+          ).pipe(Effect.provide(memoryMediaStore)),
+        );
+        assert.instanceOf(error, PhaseRefused);
+        assert.strictEqual(error.phase, "items");
+        assert.deepStrictEqual(
+          error.refused.map(({ cause, package: label }) => [
+            label,
+            cause._tag === "PackagesRefused" ? cause.packages : [],
+          ]),
+          [["b0000001", ["b0000001"]]],
+        );
+        assertThat(
+          events.filter((event) => event.startsWith("write")),
+          multisetOf(["write a0000001", "write c0000001"]),
+        );
+        assert.strictEqual(
+          events.at(-1),
+          "end items",
+          "the refused phase refreshes at its end, and the tests phase never starts",
+        );
+      }),
+  );
+
+  it.effect(
+    "records a write the database rejects for a fact of one document as that document's outcome, writing the rest of its batch, and ends the load on an error of the run",
+    () =>
+      Effect.gen(function* rejected() {
+        const events: string[] = [];
+        const writes = callsOf(events, new Map());
+        const rejecting = (failing: string): ImportCalls<Loaded, never> => ({
+          ...writes,
+          write: (insert, batch) =>
+            batch.some(({ label }) => label === failing)
+              ? Effect.fail(
+                  failing === "f0000001"
+                    ? { _tag: "failed", message: "the server failed", retry: "never" }
+                    : {
+                        _tag: "outsideWorld",
+                        message: `${failing} lies outside the world`,
+                        relation: "package",
+                        retry: "never",
+                      },
+                )
+              : writes.write(insert, batch),
+        });
+        const phases = (labels: readonly string[]): LoadPhases => ({
+          items: [
+            [
+              batchOf(
+                new Map(labels.map((label) => [label, packageNamed(label)] as const)),
+                labels,
+              ),
+            ],
+          ],
+          stimuli: [],
+          tests: [],
+        });
+        const noRefresh = { early: () => Effect.void, end: () => Effect.void };
+
+        const error = yield* Effect.flip(
+          loadRefreshing(
+            rejecting("r0000002"),
+            phases(["r0000001", "r0000002", "r0000003"]),
+            1,
+            noRefresh,
+          ).pipe(Effect.provide(memoryMediaStore)),
+        );
+        assert.instanceOf(error, PhaseRefused);
+        assert.deepStrictEqual(
+          error.refused.map(({ cause, package: label }) => [label, cause._tag]),
+          [["r0000002", "DocumentRejected"]],
+        );
+        assertThat(
+          events.filter((event) => event.startsWith("write")),
+          multisetOf(["write r0000003", "write r0000001"]),
+        );
+
+        const failed = yield* Effect.flip(
+          loadRefreshing(
+            rejecting("f0000001"),
+            phases(["f0000001", "f0000002"]),
+            1,
+            noRefresh,
+          ).pipe(Effect.provide(memoryMediaStore)),
+        );
+        assert.deepStrictEqual(
+          failed,
+          { _tag: "failed", message: "the server failed", retry: "never" },
+          "an error of the run ends the load as it is",
+        );
+      }),
   );
 
   it.effect(

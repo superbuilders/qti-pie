@@ -180,11 +180,13 @@ const writeRowsOf = (
 /**
  * The import's calls through an uploader workload: each write by the narrowest write program that
  * names every relation the batch fills ({@link writeRowsOf}), `storedContentOf` and `itemTraitsOf`.
+ * They write the rows alone and read nothing of the documents they are handed, so they serve any
+ * caller's documents `P`, `bulkLoad`'s among them.
  *
  * @param workload - The uploader workload.
  * @returns The calls.
  */
-export const importCallsOf = (workload: ImportWorkload): ImportCalls => ({
+export const importCallsOf = <P = QtiPackage>(workload: ImportWorkload): ImportCalls<P> => ({
   itemTraits: (itemPackages) =>
     Effect.map(
       workload.itemTraitsOf.once({
