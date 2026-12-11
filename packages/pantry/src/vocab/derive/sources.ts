@@ -14,11 +14,10 @@
  * decodes it as any other file.
  */
 import { Array as Arr, Config, Effect, FileSystem, Option, Result, Schema } from "effect";
-import { SaxesParser } from "saxes";
 import type { PlatformError } from "effect";
 import { Digest } from "effect/crypto";
 import { inCache } from "@qti-pie/inputs/cache.ts";
-import { readXml } from "@qti-pie/crust/read.ts";
+import { readXml, startTagLines } from "@qti-pie/crust/read.ts";
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import type { Source } from "#pantry/vocab/inventory/types.ts";
@@ -305,26 +304,6 @@ const inDocumentOrder = (node: Element): readonly Element[] => [
 ];
 
 /**
- * Count the line each start tag of a document begins on, in document order: saxes' line at the
- * start of each tag, before its attributes, which may run over further lines. The text is decoded
- * as crust decoded it, by the charset it records, so a file in UTF-16 is read as one.
- *
- * @param text - The document's text.
- * @returns The lines, one per element.
- */
-const startLinesOf = (text: string): readonly number[] => {
-  const parser = new SaxesParser();
-  const lines: number[] = [];
-
-  parser.on("opentagstart", () => {
-    lines.push(parser.line);
-  });
-  parser.write(text).close();
-
-  return lines;
-};
-
-/**
  * Join a tree's elements to its file's start-tag lines, by document order.
  *
  * @param path - The file.
@@ -401,10 +380,7 @@ export const readPlaced = Effect.fn("vocab.readPlaced")(function* readPlaced(
 
   const verified = yield* verifySource(path, bytes);
   const document = yield* readXml(verified);
-  const lines = yield* Effect.try({
-    catch: (cause) => new XsdLinesUnread({ path, reason: String(cause) }),
-    try: () => startLinesOf(new TextDecoder(document.charset).decode(verified)),
-  });
+  const lines = yield* startTagLines(verified);
 
   return yield* Effect.fromResult(placedOf(path, document, lines));
 });

@@ -70,8 +70,7 @@
     "@qti-pie/processing": "workspace:*",
     "arkregex": "catalog:",
     "effect": "catalog:",
-    "pg": "catalog:",
-    "saxes": "catalog:"
+    "pg": "catalog:"
   },
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",

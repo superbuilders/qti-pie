@@ -50,7 +50,6 @@ catalog:
   quill-delta: ">=5.1.0"
   react: ">=19.3.1"
   react-dom: ">=19.3.1"
-  saxes: ">=6.0.0"
   tsrs: 7.1.0-rc.2
   typescript: ">=7.1.1-rc"
   vitest: ">=5.1.2"
