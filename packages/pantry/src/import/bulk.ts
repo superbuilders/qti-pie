@@ -62,6 +62,18 @@ export interface LoadStatistics {
 }
 
 /**
+ * A load's two statistics refreshes, by phase: `early`, while the phase's lanes still insert, which
+ * corrects the planner's counts and must leave pages still being filled alone; and `end`, once
+ * every lane has joined (the last of them the load's final refresh), which may also vacuum and
+ * freeze the phase's settled tables. Two hooks, so each takes the grizzle call its moment needs:
+ * both grizzle's `analyze` today; `end` becomes `vacuumAnalyze` when it lands.
+ */
+export interface Refreshes<E, R> {
+  readonly early: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>;
+  readonly end: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>;
+}
+
+/**
  * The statistics refresh a load runs, by phase: grizzle's `analyze` over the load's deployment.
  *
  * @param statistics - How the load refreshes the statistics.
@@ -136,7 +148,11 @@ export const bulkLoad = <P extends Loaded>(
   calls: ImportCalls<P>,
   phases: LoadPhases<P>,
   statistics: LoadStatistics,
-) => loadRefreshing(calls, phases, statistics.earlyAfter, analyzeOf(statistics));
+) =>
+  loadRefreshing(calls, phases, statistics.earlyAfter, {
+    early: analyzeOf(statistics),
+    end: analyzeOf(statistics),
+  });
 
 /**
  * {@link bulkLoad} with its refresh given: the driver itself, which a test of its order drives with
@@ -145,14 +161,14 @@ export const bulkLoad = <P extends Loaded>(
  * @param calls - The write's calls.
  * @param phases - The load's phases.
  * @param earlyAfter - The packages a phase commits before its early refresh.
- * @param refresh - Refresh the statistics, by phase.
+ * @param refresh - The early and the end refresh, by phase.
  * @returns What each batch did, as {@link bulkLoad}.
  */
 export const loadRefreshing = <P extends Loaded, E, R>(
   calls: ImportCalls<P>,
   phases: LoadPhases<P>,
   earlyAfter: number,
-  refresh: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>,
+  refresh: Refreshes<E, R>,
 ) =>
   Effect.scoped(
     Effect.flatMap(admissionPool, (pool) =>
@@ -169,7 +185,7 @@ export const loadRefreshing = <P extends Loaded, E, R>(
             Effect.gen(function* earlyRefresh() {
               const total = yield* Ref.updateAndGet(committed, (sum) => sum + done.length);
               if (total >= earlyAfter && !(yield* Ref.getAndSet(refreshed, true))) {
-                yield* refresh(phase);
+                yield* refresh.early(phase);
               }
             });
 
@@ -178,8 +194,8 @@ export const loadRefreshing = <P extends Loaded, E, R>(
           }).pipe(
             Effect.matchCauseEffect({
               onFailure: (cause) =>
-                Effect.andThen(Effect.ignore(refresh(phase)), Effect.failCause(cause)),
-              onSuccess: (done) => Effect.as(refresh(phase), done),
+                Effect.andThen(Effect.ignore(refresh.end(phase)), Effect.failCause(cause)),
+              onSuccess: (done) => Effect.as(refresh.end(phase), done),
             }),
             Effect.withSpan("import.bulkLoad.phase", { attributes: { phase } }),
           );

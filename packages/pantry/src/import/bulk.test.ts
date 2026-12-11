@@ -87,7 +87,10 @@ describe("import/bulk.ts", () => {
           stimuli: [[batchOf(packages, ["s0000001"])], [batchOf(packages, ["s0000002"])]],
           tests: [[batchOf(packages, ["t0000001"])]],
         };
-        const refresh = (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`));
+        const refresh = {
+          early: (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`)),
+          end: (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`)),
+        };
 
         const first = yield* loadRefreshing(calls, phases, 2, refresh).pipe(
           Effect.provide(memoryMediaStore),
@@ -139,7 +142,7 @@ describe("import/bulk.ts", () => {
           callsOf(events),
           { items: [[[packageNamed("a0000001"), broken]]], stimuli: [], tests: [] },
           1,
-          () => Effect.void,
+          { early: () => Effect.void, end: () => Effect.void },
         ).pipe(Effect.provide(memoryMediaStore)),
       );
       assert.instanceOf(error, PackagesRefused);
@@ -185,16 +188,21 @@ describe("import/bulk.ts", () => {
             tests: [],
           },
           2,
-          (phase) => Effect.sync(() => events.push(`refresh ${phase}`)),
+          {
+            early: (phase) => Effect.sync(() => events.push(`early ${phase}`)),
+            end: (phase) => Effect.sync(() => events.push(`end ${phase}`)),
+          },
         ).pipe(Effect.provide(memoryMediaStore));
 
         const at = (event: string) => events.indexOf(event);
-        const refreshes = (phase: string) =>
-          events.flatMap((event, index) => (event === `refresh ${phase}` ? [index] : []));
         const holdsOrder = (phase: string, first: string, second: string) => {
-          const phaseRefreshes = refreshes(phase);
-          assert.strictEqual(phaseRefreshes.length, 2, events.join(" | "));
-          const [early = -1, end = -1] = phaseRefreshes;
+          const early = at(`early ${phase}`);
+          const end = at(`end ${phase}`);
+          assert.strictEqual(
+            events.filter((event) => event === `early ${phase}` || event === `end ${phase}`).length,
+            2,
+            events.join(" | "),
+          );
           const lastCommit = Math.max(at(`commit ${first}`), at(`commit ${second}`));
           assert.isAbove(
             early,
@@ -206,16 +214,15 @@ describe("import/bulk.ts", () => {
         holdsOrder("stimuli", "s0000001", "s0000002");
         holdsOrder("items", "i0000001", "i0000002");
 
-        const [, stimuliEnd = Number.POSITIVE_INFINITY] = refreshes("stimuli");
         assert.isBelow(
-          stimuliEnd,
+          at("end stimuli"),
           Math.min(at("begin i0000001"), at("begin i0000002")),
           "the next phase starts only after the last phase's end refresh",
         );
         assert.strictEqual(
           events.at(-1),
-          "refresh items",
-          "the last event is the refresh after the last phase that wrote; the empty tests phase refreshes nothing",
+          "end items",
+          "the last event is the end refresh of the last phase that wrote, the load's final refresh; the empty tests phase refreshes nothing",
         );
       }),
   );
