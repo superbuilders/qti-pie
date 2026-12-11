@@ -68,20 +68,24 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
  * caller reads them before it (`itemTraitsOf` of the uploader workload, the item's package sealed,
  * so they stand as read), and "Every trait stated" and "Trait of its item" hold what it states
  * equal to the item's traits at the write's COMMIT: a trait read wrongly refuses the write, never
- * stands. Each package is read once, however many item refs name its items.
+ * stands. Every package the refs name is read in one call, however many item refs name its items.
  *
  * @param pkg - The package the item refs are of.
  * @param refs - The package's foreign item refs.
- * @param traitsOf - Read the traits of one package's items, by the package's name: each item's
- *   path and trait.
+ * @param traitsOf - Read the traits of some packages' items, by the packages' names, in one call:
+ *   each item's package, path and trait.
  * @returns Each item ref's traits, at its element, as `ItemRefTrait` rows.
  */
 export const foreignTraitsOf = <Trait, E, R>(
   pkg: string,
   refs: Iterable<ForeignItemRef>,
   traitsOf: (
-    itemPackage: string,
-  ) => Effect.Effect<Iterable<{ readonly path: string; readonly trait: Trait }>, E, R>,
+    itemPackages: readonly string[],
+  ) => Effect.Effect<
+    Iterable<{ readonly package: string; readonly path: string; readonly trait: Trait }>,
+    E,
+    R
+  >,
 ): Effect.Effect<
   readonly {
     readonly package: string;
@@ -91,21 +95,25 @@ export const foreignTraitsOf = <Trait, E, R>(
   }[],
   E,
   R
-> =>
-  Effect.map(
-    Effect.forEach(
-      Map.groupBy(refs, ({ itemPackage }) => itemPackage),
-      ([itemPackage, named]) =>
-        Effect.map(traitsOf(itemPackage), (traits) => {
-          const byItem = Map.groupBy(traits, ({ path }) => path);
+> => {
+  const named = [...refs];
+  const itemPackages = [...new Set(named.map(({ itemPackage }) => itemPackage))];
 
-          return named.flatMap(({ itemPath, path, start }) =>
-            (byItem.get(itemPath) ?? []).map(({ trait }) => ({ package: pkg, path, start, trait })),
-          );
-        }),
-    ),
-    (each) => each.flat(),
-  );
+  return itemPackages.length === 0
+    ? Effect.succeed([])
+    : Effect.map(traitsOf(itemPackages), (traits) => {
+        const byItem = Map.groupBy(traits, (row) => `${row.package}/${row.path}`);
+
+        return named.flatMap(({ itemPackage, itemPath, path, start }) =>
+          (byItem.get(`${itemPackage}/${itemPath}`) ?? []).map(({ trait }) => ({
+            package: pkg,
+            path,
+            start,
+            trait,
+          })),
+        );
+      });
+};
 
 /**
  * The traits of the items of a batch's own packages, by package, as `itemTraitsOf` reads a stored

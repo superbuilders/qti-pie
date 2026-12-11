@@ -121,10 +121,12 @@ export interface ImportWorkload {
  * of the batch's split drives it with calls of its own.
  */
 export interface ImportCalls {
-  readonly itemTraits: (
-    itemPackage: StoredName,
-  ) => Effect.Effect<
-    readonly { readonly path: string; readonly trait: Insert["ItemRefTrait"][number]["trait"] }[],
+  readonly itemTraits: (itemPackages: readonly StoredName[]) => Effect.Effect<
+    readonly {
+      readonly package: string;
+      readonly path: string;
+      readonly trait: Insert["ItemRefTrait"][number]["trait"];
+    }[],
     gRuntime.CallError
   >;
   readonly storedContent: (
@@ -193,9 +195,12 @@ const writeRowsOf = (
  * @returns The calls.
  */
 export const importCallsOf = (workload: ImportWorkload): ImportCalls => ({
-  itemTraits: (itemPackage) =>
+  itemTraits: (itemPackages) =>
     Effect.map(
-      workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+      workload.itemTraitsOf.once({
+        facts: {},
+        params: { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
+      }),
       (rows) => [...rows],
     ),
   storedContent: (digests) =>
@@ -530,7 +535,7 @@ const orderedOf = (
  *
  * Builds every package's rows, puts every media file's bytes of the batch in the store, once per
  * digest across the batch, reads the traits of each item of a package outside the batch that an
- * item ref names, once per such package across the batch (`itemTraitsOf`), states the traits of
+ * item ref names, all of them in one read across the batch (`itemTraitsOf`), states the traits of
  * the batch's own items for the batch's tests (`batchTraitsOf`), reads once which of its texts the
  * database stores, then writes the batch in one call ({@link writeSplit}), every package before a
  * test that names it and then by name. Each package is judged by the same laws as alone: a package
@@ -597,26 +602,31 @@ export const importPackagesThrough = Effect.fn("import.importPackages")(function
     ({ itemPackage }) => itemPackage,
   );
   const names = Arr.map(programs, ({ package: name }) => name);
-  const read = new Map(
-    yield* Effect.forEach(
-      [...outside].flatMap(([itemPackage, referrers]) =>
-        Option.toArray(
-          Option.map(storedNameOf(itemPackage), (stored) => ({ itemPackage, referrers, stored })),
-        ),
-      ),
-      ({ itemPackage, referrers, stored }) => {
-        const naming = Arr.dedupe(referrers.map(({ referrer }) => referrer));
-
-        return calls.itemTraits(stored).pipe(
-          Effect.map((rows) => [itemPackage, rows] as const),
-          Effect.catch(refusedAs(Arr.isReadonlyArrayNonEmpty(naming) ? naming : names)),
-        );
-      },
-    ),
+  const outsideNames = [...outside].flatMap(([itemPackage]) =>
+    Option.toArray(storedNameOf(itemPackage)),
+  );
+  const naming = Arr.dedupe(
+    [...outside].flatMap(([, referrers]) => referrers.map(({ referrer }) => referrer)),
+  );
+  const read = Map.groupBy(
+    outsideNames.length === 0
+      ? []
+      : yield* calls
+          .itemTraits(outsideNames)
+          .pipe(Effect.catch(refusedAs(Arr.isReadonlyArrayNonEmpty(naming) ? naming : names))),
+    ({ package: itemPackage }) => itemPackage,
   );
   const traits = yield* Effect.forEach(written, (program) =>
-    foreignTraitsOf(program.package, program.foreign, (itemPackage) =>
-      Effect.succeed(batched.get(itemPackage) ?? read.get(itemPackage) ?? []),
+    foreignTraitsOf(program.package, program.foreign, (itemPackages) =>
+      Effect.succeed(
+        itemPackages.flatMap((itemPackage) =>
+          (batched.get(itemPackage) ?? read.get(itemPackage) ?? []).map(({ path, trait }) => ({
+            package: itemPackage,
+            path,
+            trait,
+          })),
+        ),
+      ),
     ),
   );
   const withTraits = Arr.map(written, (program, at): Written => ({
