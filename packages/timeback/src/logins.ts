@@ -62,8 +62,9 @@ import {
   DocumentOwner,
   DocumentTime,
   DocumentVersion,
-  JsonRefSlot,
   JsonSlot,
+  JsonSlotMedia,
+  JsonSlotReference,
   MetadataPath,
   MetadataString,
   MetadataText,
@@ -73,11 +74,10 @@ import {
   Standing,
   TestTool,
   Timeback,
-  VersionBody,
   VersionDocument,
-  VersionSource,
-  XmlRefSlot,
   XmlSlot,
+  XmlSlotMedia,
+  XmlSlotReference,
   documentTimeKey,
 } from "#timeback/schema.ts";
 
@@ -152,9 +152,7 @@ interface KeyTerms extends MetadataTerms {
  */
 interface ReplyTerms extends MetadataTerms {
   readonly bodySlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
-  readonly jsonRefSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly jsonSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
-  readonly xmlRefSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly xmlSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly bodyDigest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
   readonly digest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
@@ -237,16 +235,16 @@ const sourceOf = (at: {
   readonly version: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
 }) =>
   g.query(Timeback).rule((r) => {
-    const { digest } = g.v(VersionSource, "source");
+    const { source } = g.v(VersionDocument, "source");
 
     return r
-      .match(VersionSource, {
-        digest,
+      .match(VersionDocument, {
         identifier: at.identifier,
         kind: at.kind,
         number: at.version,
+        source,
       })
-      .find({ digest });
+      .find({ digest: source });
   });
 
 /**
@@ -347,19 +345,21 @@ export const documentOf = g.answered(
  */
 const xmlSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { encoding, from, place, target, to } = g.v(XmlSlot, "xmlSlot");
+    const { encoding, from, place, to } = g.v(XmlSlot, "xmlSlot");
+    const { target } = g.v(XmlSlotMedia, "xmlSlotMedia");
     const { mediaDigest } = g.v(Media, "xmlMedia");
 
     return r
       .match(XmlSlot, {
         encoding,
         extractor: at.extractor,
+        fill: "media",
         from,
         place,
-        target,
         to,
         xml: at.digest,
       })
+      .match(XmlSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
       .match(Media, { mediaDigest, package: at.package, path: target })
       .where(r.gt(at.xmlSlotCount, 0n))
       .find({ encoding, from, mediaDigest, place, to });
@@ -374,19 +374,21 @@ const xmlSlotsOf = (at: ReplyTerms) =>
  */
 const jsonSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { encoding, from, place, target, to } = g.v(JsonSlot, "jsonSlot");
+    const { encoding, from, place, to } = g.v(JsonSlot, "jsonSlot");
+    const { target } = g.v(JsonSlotMedia, "jsonSlotMedia");
     const { mediaDigest } = g.v(Media, "jsonMedia");
 
     return r
       .match(JsonSlot, {
         encoding,
         extractor: at.extractor,
+        fill: "media",
         from,
         place,
-        target,
         to,
         xml: at.digest,
       })
+      .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
       .match(Media, { mediaDigest, package: at.package, path: target })
       .where(r.gt(at.jsonSlotCount, 0n))
       .find({ encoding, from, mediaDigest, place, to });
@@ -403,22 +405,23 @@ const jsonSlotsOf = (at: ReplyTerms) =>
  */
 const xmlRefSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { encoding, from, name, place, start, to } = g.v(XmlRefSlot, "xmlRefSlot");
+    const { encoding, from, place, to } = g.v(XmlSlot, "xmlRefSlot");
+    const { name, start } = g.v(XmlSlotReference, "xmlSlotReference");
     const { served } = g.v(ReferenceTarget, "xmlRefTarget");
 
     return r
-      .match(XmlRefSlot, {
+      .match(XmlSlot, {
         encoding,
         extractor: at.extractor,
+        fill: "reference",
         from,
-        name,
         place,
-        start,
         to,
         xml: at.digest,
       })
+      .match(XmlSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.gt(at.xmlRefSlotCount, 0n))
+      .where(r.gt(at.xmlSlotCount, 0n))
       .find({ encoding, from, place, served, to });
   });
 
@@ -430,22 +433,23 @@ const xmlRefSlotsOf = (at: ReplyTerms) =>
  */
 const jsonRefSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { encoding, from, name, place, start, to } = g.v(JsonRefSlot, "jsonRefSlot");
+    const { encoding, from, place, to } = g.v(JsonSlot, "jsonRefSlot");
+    const { name, start } = g.v(JsonSlotReference, "jsonSlotReference");
     const { served } = g.v(ReferenceTarget, "jsonRefTarget");
 
     return r
-      .match(JsonRefSlot, {
+      .match(JsonSlot, {
         encoding,
         extractor: at.extractor,
+        fill: "reference",
         from,
-        name,
         place,
-        start,
         to,
         xml: at.digest,
       })
+      .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.gt(at.jsonRefSlotCount, 0n))
+      .where(r.gt(at.jsonSlotCount, 0n))
       .find({ encoding, from, place, served, to });
   });
 
@@ -500,16 +504,20 @@ export const replyOf = g.answered(
         updatedAt,
         version,
       } = g.v(CurrentChange, "replyLatest");
-      const { digest, extractor, name, package: pkg, path } = g.v(VersionDocument, "replyDocument");
+      const {
+        bodyDigest,
+        digest,
+        extractor,
+        name,
+        package: pkg,
+        path,
+      } = g.v(VersionDocument, "replyDocument");
       const { text: xml } = g.v(Content, "replyText");
       const {
-        refSlots: jsonRefSlotCount,
         slots: jsonSlotCount,
         text: content,
-        xmlRefSlots: xmlRefSlotCount,
         xmlSlots: xmlSlotCount,
       } = g.v(ContentJson, "replyJson");
-      const { bodyDigest } = g.v(VersionBody, "replyBody");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
 
       return r
@@ -530,6 +538,7 @@ export const replyOf = g.answered(
           version,
         })
         .match(VersionDocument, {
+          bodyDigest,
           digest,
           extractor,
           identifier,
@@ -543,14 +552,11 @@ export const replyOf = g.answered(
         .match(Content, { digest, text: xml })
         .match(ContentJson, {
           extractor,
-          refSlots: jsonRefSlotCount,
           slots: jsonSlotCount,
           text: content,
           xml: digest,
-          xmlRefSlots: xmlRefSlotCount,
           xmlSlots: xmlSlotCount,
         })
-        .match(VersionBody, { bodyDigest, identifier, kind, number: version })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
@@ -564,7 +570,6 @@ export const replyOf = g.answered(
           hasOwner,
           hasTools,
           identifier,
-          jsonRefSlotCount,
           jsonSlotCount,
           kind,
           metadataSeq,
@@ -579,7 +584,6 @@ export const replyOf = g.answered(
           toolsSeq,
           updatedAt,
           xml,
-          xmlRefSlotCount,
           xmlSlotCount,
         });
     })
@@ -618,20 +622,25 @@ export const replyAt = g.answered(
         version,
       } = g.v(CurrentChange, "replyLatest");
       const number = r.param("number", g.natural);
-      const { digest, extractor, name, package: pkg, path } = g.v(VersionDocument, "replyDocument");
+      const {
+        bodyDigest,
+        digest,
+        extractor,
+        name,
+        package: pkg,
+        path,
+      } = g.v(VersionDocument, "replyDocument");
       const { text: xml } = g.v(Content, "replyText");
       const {
-        refSlots: jsonRefSlotCount,
         slots: jsonSlotCount,
         text: content,
-        xmlRefSlots: xmlRefSlotCount,
         xmlSlots: xmlSlotCount,
       } = g.v(ContentJson, "replyJson");
-      const { bodyDigest } = g.v(VersionBody, "replyBody");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
 
       return r
         .match(VersionDocument, {
+          bodyDigest,
           digest,
           extractor,
           identifier,
@@ -660,14 +669,11 @@ export const replyAt = g.answered(
         .match(Content, { digest, text: xml })
         .match(ContentJson, {
           extractor,
-          refSlots: jsonRefSlotCount,
           slots: jsonSlotCount,
           text: content,
           xml: digest,
-          xmlRefSlots: xmlRefSlotCount,
           xmlSlots: xmlSlotCount,
         })
-        .match(VersionBody, { bodyDigest, identifier, kind, number })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
@@ -681,7 +687,6 @@ export const replyAt = g.answered(
           hasOwner,
           hasTools,
           identifier,
-          jsonRefSlotCount,
           jsonSlotCount,
           kind,
           metadataSeq,
@@ -696,7 +701,6 @@ export const replyAt = g.answered(
           toolsSeq,
           updatedAt,
           xml,
-          xmlRefSlotCount,
           xmlSlotCount,
         });
     })
@@ -784,10 +788,8 @@ const changeFacts = {
   MetadataString: [],
   TestTool: [],
   TestTools: [],
-  VersionBody: [],
   VersionDocument: [],
   VersionRepair: [],
-  VersionSource: [],
 } as const;
 
 /**
@@ -1121,12 +1123,14 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
  */
 const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
   ContentJson: [],
-  JsonRefSlot: [],
   JsonSlot: [],
+  JsonSlotMedia: [],
+  JsonSlotReference: [],
   PackageBundle: [],
   ReferenceTarget: [],
-  XmlRefSlot: [],
   XmlSlot: [],
+  XmlSlotMedia: [],
+  XmlSlotReference: [],
 });
 
 /**
@@ -1354,16 +1358,19 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
         updatedAt,
         version,
       } = g.v(CurrentChange, "itemLatest");
-      const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "itemDocument");
+      const {
+        bodyDigest,
+        digest,
+        extractor,
+        package: pkg,
+        path,
+      } = g.v(VersionDocument, "itemDocument");
       const { text: xml } = g.v(Content, "itemText");
       const {
-        refSlots: jsonRefSlotCount,
         slots: jsonSlotCount,
         text: content,
-        xmlRefSlots: xmlRefSlotCount,
         xmlSlots: xmlSlotCount,
       } = g.v(ContentJson, "itemJson");
-      const { bodyDigest } = g.v(VersionBody, "itemBody");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
 
       return r
@@ -1382,6 +1389,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
         })
         .where(r.and([r.eq(identifier, item), r.eq(kind, "item")]))
         .match(VersionDocument, {
+          bodyDigest,
           digest,
           extractor,
           identifier,
@@ -1393,14 +1401,11 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
         .match(Content, { digest, text: xml })
         .match(ContentJson, {
           extractor,
-          refSlots: jsonRefSlotCount,
           slots: jsonSlotCount,
           text: content,
           xml: digest,
-          xmlRefSlots: xmlRefSlotCount,
           xmlSlots: xmlSlotCount,
         })
-        .match(VersionBody, { bodyDigest, identifier, kind, number: version })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
@@ -1412,7 +1417,6 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
           extractor,
           hasMetadata,
           identifier,
-          jsonRefSlotCount,
           jsonSlotCount,
           kind,
           metadataSeq,
@@ -1424,7 +1428,6 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
           toolsSeq,
           updatedAt,
           xml,
-          xmlRefSlotCount,
           xmlSlotCount,
         });
     })

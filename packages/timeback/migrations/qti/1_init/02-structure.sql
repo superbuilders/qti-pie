@@ -528,10 +528,10 @@ CREATE TABLE "timeback_stored"."body_slot" (
   "from" "qti"."__domain_4rhue24ldm" NOT NULL,
   "place" "qti"."__domain_4rhue24ldm" NOT NULL,
   "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "target" "qti"."__text_viybvx6n34" NOT NULL,
   "to" "qti"."__domain_4rhue24ldm" NOT NULL,
   "units" "qti"."__domain_4rhue24ldm" NOT NULL,
   "body_digest" "qti"."__sha256" NOT NULL,
+  "target" "qti"."__text_viybvx6n34" NOT NULL,
   "__pred_place_py3ks2odc7" bigint GENERATED ALWAYS AS (CASE WHEN "place" > 0::bigint THEN "place"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__body_slot_pk_udzgtjjsly" PRIMARY KEY ("body_digest", "place"),
   CONSTRAINT "__body_slot_key_body_digest_place_to_6vxezeamwk" UNIQUE NULLS DISTINCT ("body_digest", "place", "to"),
@@ -562,20 +562,14 @@ CREATE TABLE "timeback_stored"."choice_rename" (
 
 CREATE TABLE "timeback_stored"."content_json" (
   "extractor" "qti"."extractor_version" NOT NULL,
-  "ref_slots" "qti"."__domain_4rhue24ldm" NOT NULL,
   "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
   "text" "qti"."__text_rq2ysxttxs" NOT NULL,
   "xml" "qti"."__sha256" NOT NULL,
-  "xml_ref_slots" "qti"."__domain_4rhue24ldm" NOT NULL,
   "xml_slots" "qti"."__domain_4rhue24ldm" NOT NULL,
   "units" "qti"."__domain_4rhue24ldm" GENERATED ALWAYS AS ("qti"."__row_qo6vj7prpr"("text")) STORED NOT NULL,
-  "__pred_ref_slots_4zsz3qhkm5" bigint GENERATED ALWAYS AS (CASE WHEN "ref_slots" > 0::bigint THEN "ref_slots"::numeric - (1::bigint)::numeric END) STORED,
   "__pred_slots_hbejr7dmuf" bigint GENERATED ALWAYS AS (CASE WHEN "slots" > 0::bigint THEN "slots"::numeric - (1::bigint)::numeric END) STORED,
-  "__pred_xml_ref_slots_hac72yfl5q" bigint GENERATED ALWAYS AS (CASE WHEN "xml_ref_slots" > 0::bigint THEN "xml_ref_slots"::numeric - (1::bigint)::numeric END) STORED,
   "__pred_xml_slots_gfxzgcev5s" bigint GENERATED ALWAYS AS (CASE WHEN "xml_slots" > 0::bigint THEN "xml_slots"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__content_json_pk_igyixd5cac" PRIMARY KEY ("xml", "extractor"),
-  CONSTRAINT "__content_json_key_xml_extractor_units_ref_slots_neuydwdmvy" UNIQUE NULLS DISTINCT ("xml", "extractor", "units", "ref_slots"),
-  CONSTRAINT "__content_json_key_xml_extractor_xml_ref_slots_zjmrkvwqv4" UNIQUE NULLS DISTINCT ("xml", "extractor", "xml_ref_slots"),
   CONSTRAINT "__content_json_key_xml_extractor_units_slots_4h4k6c6du5" UNIQUE NULLS DISTINCT ("xml", "extractor", "units", "slots"),
   CONSTRAINT "__content_json_key_xml_extractor_xml_slots_qe5ayv5czi" UNIQUE NULLS DISTINCT ("xml", "extractor", "xml_slots")
 );
@@ -649,40 +643,44 @@ CREATE TABLE "timeback_stored"."document_version" (
   CONSTRAINT "__document_version_pk_7rubs2chdj" PRIMARY KEY ("identifier", "kind", "number")
 );
 
-CREATE TABLE "timeback_stored"."json_ref_slot" (
-  "after" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "encoding" "timeback_stored"."slot_encoding" NOT NULL,
-  "from" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "name" "qti"."reference_attribute" NOT NULL,
-  "place" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "to" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "units" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "extractor" "qti"."extractor_version" NOT NULL,
-  "xml" "qti"."__sha256" NOT NULL,
-  "__pred_place_py3ks2odc7" bigint GENERATED ALWAYS AS (CASE WHEN "place" > 0::bigint THEN "place"::numeric - (1::bigint)::numeric END) STORED,
-  CONSTRAINT "__json_ref_slot_pk_insbeqlpce" PRIMARY KEY ("xml", "extractor", "place"),
-  CONSTRAINT "__json_ref_slot_key_xml_extractor_place_to_5ak5vqplsv" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
-  CONSTRAINT "__json_ref_slot_key_xml_extractor_start_name_ku4xtfq72m" UNIQUE NULLS DISTINCT ("xml", "extractor", "start", "name"),
-  CONSTRAINT "json_ref_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "units") IS TRUE)
-);
-
 CREATE TABLE "timeback_stored"."json_slot" (
   "after" "qti"."__domain_4rhue24ldm" NOT NULL,
   "encoding" "timeback_stored"."slot_encoding" NOT NULL,
   "from" "qti"."__domain_4rhue24ldm" NOT NULL,
   "place" "qti"."__domain_4rhue24ldm" NOT NULL,
   "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "target" "qti"."__text_viybvx6n34" NOT NULL,
   "to" "qti"."__domain_4rhue24ldm" NOT NULL,
   "units" "qti"."__domain_4rhue24ldm" NOT NULL,
   "extractor" "qti"."extractor_version" NOT NULL,
+  "fill" "timeback_stored"."slot_fill" NOT NULL,
   "xml" "qti"."__sha256" NOT NULL,
   "__pred_place_py3ks2odc7" bigint GENERATED ALWAYS AS (CASE WHEN "place" > 0::bigint THEN "place"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__json_slot_pk_cu56iznqpk" PRIMARY KEY ("xml", "extractor", "place"),
   CONSTRAINT "__json_slot_key_xml_extractor_place_to_ewjfbj5udz" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
+  CONSTRAINT "__json_slot_key_xml_extractor_place_fill_qot4ldaetk" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "fill"),
   CONSTRAINT "json_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "units") IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."json_slot_media" (
+  "extractor" "qti"."extractor_version" NOT NULL,
+  "fill" "timeback_stored"."slot_fill" NOT NULL,
+  "place" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "target" "qti"."__text_viybvx6n34" NOT NULL,
+  "xml" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__json_slot_media_pk_yntfp5n6a2" PRIMARY KEY ("xml", "extractor", "place"),
+  CONSTRAINT "__json_slot_media_subset_fill_clybmbsnpg" CHECK (("fill" = 0::smallint) IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."json_slot_reference" (
+  "extractor" "qti"."extractor_version" NOT NULL,
+  "fill" "timeback_stored"."slot_fill" NOT NULL,
+  "name" "qti"."reference_attribute" NOT NULL,
+  "place" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "xml" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__json_slot_reference_pk_4vu73lucz4" PRIMARY KEY ("xml", "extractor", "place"),
+  CONSTRAINT "__json_slot_reference_key_xml_extractor_start_name_crq6kc6tpp" UNIQUE NULLS DISTINCT ("xml", "extractor", "start", "name"),
+  CONSTRAINT "__json_slot_reference_subset_fill_bpv7ifec3c" CHECK (("fill" = 1::smallint) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."metadata_string" (
@@ -763,17 +761,10 @@ CREATE TABLE "timeback_stored"."test_tools" (
   CONSTRAINT "__test_tools_key_identifier_kind_seq_p2mudce6fo" UNIQUE NULLS DISTINCT ("__identifier_viqbpd6b4b", "kind", "seq")
 );
 
-CREATE TABLE "timeback_stored"."version_body" (
-  "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
-  "kind" "qti"."document_root" NOT NULL,
-  "body_digest" "qti"."__sha256" NOT NULL,
-  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
-  CONSTRAINT "__version_body_pk_5iusrxdkqn" PRIMARY KEY ("identifier", "kind", "number")
-);
-
 CREATE TABLE "timeback_stored"."version_document" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
+  "body_digest" "qti"."__sha256" NOT NULL,
   "digest" "qti"."__sha256" NOT NULL,
   "extractor" "qti"."extractor_version" NOT NULL,
   "name" "qti"."__text_m67ef6lq5w" NOT NULL,
@@ -783,6 +774,7 @@ CREATE TABLE "timeback_stored"."version_document" (
   "renames" "qti"."__domain_4rhue24ldm" NOT NULL,
   "repairs" "qti"."__domain_4rhue24ldm" NOT NULL,
   "seq" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "source" "qti"."__sha256" NOT NULL,
   "__identifier_kqi4bee4u6" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "renames" > 0::bigint THEN "identifier" END) STORED,
   "__identifier_fljrklssik" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "repairs" > 0::bigint THEN "identifier" END) STORED,
   "__pred_renames_bzecpjujl3" bigint GENERATED ALWAYS AS (CASE WHEN "renames" > 0::bigint THEN "renames"::numeric - (1::bigint)::numeric END) STORED,
@@ -807,48 +799,44 @@ CREATE TABLE "timeback_stored"."version_repair" (
   CONSTRAINT "__version_repair_check_version_repair_counted_2igixu26vq" CHECK (("__index_repairs_kwcqvnhtps" >= 0::bigint) IS TRUE)
 );
 
-CREATE TABLE "timeback_stored"."version_source" (
-  "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
-  "kind" "qti"."document_root" NOT NULL,
-  "digest" "qti"."__sha256" NOT NULL,
-  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
-  CONSTRAINT "__version_source_pk_to6yg3yuyw" PRIMARY KEY ("identifier", "kind", "number")
-);
-
-CREATE TABLE "timeback_stored"."xml_ref_slot" (
-  "after" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "encoding" "timeback_stored"."slot_encoding" NOT NULL,
-  "from" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "name" "qti"."reference_attribute" NOT NULL,
-  "place" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "to" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "units" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "extractor" "qti"."extractor_version" NOT NULL,
-  "xml" "qti"."__sha256" NOT NULL,
-  "__pred_place_py3ks2odc7" bigint GENERATED ALWAYS AS (CASE WHEN "place" > 0::bigint THEN "place"::numeric - (1::bigint)::numeric END) STORED,
-  CONSTRAINT "__xml_ref_slot_pk_xju7ofn3qz" PRIMARY KEY ("xml", "extractor", "place"),
-  CONSTRAINT "__xml_ref_slot_key_xml_extractor_place_to_jnzt6w6lrp" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
-  CONSTRAINT "__xml_ref_slot_key_xml_extractor_start_name_fc2pcq6dct" UNIQUE NULLS DISTINCT ("xml", "extractor", "start", "name"),
-  CONSTRAINT "xml_ref_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "units") IS TRUE)
-);
-
 CREATE TABLE "timeback_stored"."xml_slot" (
   "after" "qti"."__domain_4rhue24ldm" NOT NULL,
   "encoding" "timeback_stored"."slot_encoding" NOT NULL,
   "from" "qti"."__domain_4rhue24ldm" NOT NULL,
   "place" "qti"."__domain_4rhue24ldm" NOT NULL,
   "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "target" "qti"."__text_viybvx6n34" NOT NULL,
   "to" "qti"."__domain_4rhue24ldm" NOT NULL,
   "units" "qti"."__domain_4rhue24ldm" NOT NULL,
   "extractor" "qti"."extractor_version" NOT NULL,
+  "fill" "timeback_stored"."slot_fill" NOT NULL,
   "xml" "qti"."__sha256" NOT NULL,
   "__pred_place_py3ks2odc7" bigint GENERATED ALWAYS AS (CASE WHEN "place" > 0::bigint THEN "place"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__xml_slot_pk_mdat3gfz4h" PRIMARY KEY ("xml", "extractor", "place"),
   CONSTRAINT "__xml_slot_key_xml_extractor_place_to_km67vrsyb6" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
-  CONSTRAINT "xml_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "units") IS TRUE)
+  CONSTRAINT "xml_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "units") IS TRUE),
+  CONSTRAINT "__xml_slot_key_xml_extractor_place_fill_xo7gmhaiga" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "fill")
+);
+
+CREATE TABLE "timeback_stored"."xml_slot_media" (
+  "extractor" "qti"."extractor_version" NOT NULL,
+  "fill" "timeback_stored"."slot_fill" NOT NULL,
+  "place" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "target" "qti"."__text_viybvx6n34" NOT NULL,
+  "xml" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__xml_slot_media_pk_hcoyai6fej" PRIMARY KEY ("xml", "extractor", "place"),
+  CONSTRAINT "__xml_slot_media_subset_fill_rghx4lxqjc" CHECK (("fill" = 0::smallint) IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."xml_slot_reference" (
+  "extractor" "qti"."extractor_version" NOT NULL,
+  "fill" "timeback_stored"."slot_fill" NOT NULL,
+  "name" "qti"."reference_attribute" NOT NULL,
+  "place" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "xml" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__xml_slot_reference_pk_vnzb244x45" PRIMARY KEY ("xml", "extractor", "place"),
+  CONSTRAINT "__xml_slot_reference_key_xml_extractor_start_name_vvvisd5ais" UNIQUE NULLS DISTINCT ("xml", "extractor", "start", "name"),
+  CONSTRAINT "__xml_slot_reference_subset_fill_4ggjn7stnp" CHECK (("fill" = 1::smallint) IS TRUE)
 );
 
 CREATE TABLE "qti"."__sessions" (
@@ -1195,9 +1183,7 @@ ALTER TABLE "timeback_stored"."choice_rename"
 
 ALTER TABLE "timeback_stored"."content_json"
   ADD CONSTRAINT "__content_json_fk_xml_dhyzby6q55" FOREIGN KEY ("xml") REFERENCES "qti"."content" ("digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__content_json_fk_xml_extractor_pred_ref_slots_jgrxupll2e" FOREIGN KEY ("xml", "extractor", "__pred_ref_slots_4zsz3qhkm5") REFERENCES "timeback_stored"."json_ref_slot" ("xml", "extractor", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__content_json_fk_xml_extractor_pred_slots_qp6fc5olno" FOREIGN KEY ("xml", "extractor", "__pred_slots_hbejr7dmuf") REFERENCES "timeback_stored"."json_slot" ("xml", "extractor", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__content_json_fk_xml_extractor_pred_xml_ref_slots_mcf6mbanfr" FOREIGN KEY ("xml", "extractor", "__pred_xml_ref_slots_hac72yfl5q") REFERENCES "timeback_stored"."xml_ref_slot" ("xml", "extractor", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__content_json_fk_xml_extractor_pred_xml_slots_yn4zn7r6nx" FOREIGN KEY ("xml", "extractor", "__pred_xml_slots_gfxzgcev5s") REFERENCES "timeback_stored"."xml_slot" ("xml", "extractor", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."document_change"
@@ -1213,13 +1199,13 @@ ALTER TABLE "timeback_stored"."document_version"
   ADD CONSTRAINT "__document_version_fk_kind_identifier_seq_hbzelt6w7r" FOREIGN KEY ("kind", "identifier", "seq") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__document_version_fk_kind_identifier_pred_number_ls73sbk7es" FOREIGN KEY ("kind", "identifier", "__pred_number_paviinjjsj") REFERENCES "timeback_stored"."document_version" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."json_ref_slot"
-  ADD CONSTRAINT "__json_ref_slot_fk_xml_extractor_units_slots_ifxolz2klc" FOREIGN KEY ("xml", "extractor", "units", "slots") REFERENCES "timeback_stored"."content_json" ("xml", "extractor", "units", "ref_slots") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__json_ref_slot_fk_xml_extractor_pred_place_after_dqmgzrhadu" FOREIGN KEY ("xml", "extractor", "__pred_place_py3ks2odc7", "after") REFERENCES "timeback_stored"."json_ref_slot" ("xml", "extractor", "place", "to") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
 ALTER TABLE "timeback_stored"."json_slot"
   ADD CONSTRAINT "__json_slot_fk_xml_extractor_units_slots_jcjlitiqdd" FOREIGN KEY ("xml", "extractor", "units", "slots") REFERENCES "timeback_stored"."content_json" ("xml", "extractor", "units", "slots") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__json_slot_fk_xml_extractor_pred_place_after_o4rsxhtd6x" FOREIGN KEY ("xml", "extractor", "__pred_place_py3ks2odc7", "after") REFERENCES "timeback_stored"."json_slot" ("xml", "extractor", "place", "to") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."json_slot_media" ADD CONSTRAINT "__json_slot_media_fk_xml_extractor_place_fill_exd5bakmvy" FOREIGN KEY ("xml", "extractor", "place", "fill") REFERENCES "timeback_stored"."json_slot" ("xml", "extractor", "place", "fill") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."json_slot_reference" ADD CONSTRAINT "__json_slot_reference_fk_xml_extractor_place_fill_gj7whve5mw" FOREIGN KEY ("xml", "extractor", "place", "fill") REFERENCES "timeback_stored"."json_slot" ("xml", "extractor", "place", "fill") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."metadata_string"
   ADD CONSTRAINT "__metadata_string_fk_identifier_kind_seq_2xko2ymzy4" FOREIGN KEY ("identifier", "kind", "seq") REFERENCES "timeback_stored"."document_metadata" ("__identifier_ebc53g5epm", "kind", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
@@ -1237,17 +1223,12 @@ ALTER TABLE "timeback_stored"."test_tool"
 
 ALTER TABLE "timeback_stored"."test_tools" ADD CONSTRAINT "__test_tools_fk_identifier_kind_seq_pred_tools_pred_ciwzaudtiw" FOREIGN KEY ("identifier", "kind", "seq", "__pred_tools_c2n5zr3pzc", "__pred_tools_c2n5zr3pzc") REFERENCES "timeback_stored"."test_tool" ("identifier", "kind", "seq", "__index_tools_bteol4cbju", "__next_tools_iwl72nvoj2") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."version_body"
-  ADD CONSTRAINT "__version_body_fk_body_digest_thnmdf2mvg" FOREIGN KEY ("body_digest") REFERENCES "timeback_stored"."body_content" ("body_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__version_body_fk_kind_identifier_number_zur73iig57" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
 ALTER TABLE "timeback_stored"."version_document"
+  ADD CONSTRAINT "__version_document_fk_body_digest_grtdmjpl4x" FOREIGN KEY ("body_digest") REFERENCES "timeback_stored"."body_content" ("body_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_digest_extractor_ktd25bpbxg" FOREIGN KEY ("digest", "extractor") REFERENCES "timeback_stored"."content_json" ("xml", "extractor") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_identifier_kind_number_pred_mnbklli5cx" FOREIGN KEY ("identifier", "kind", "number", "__pred_renames_bzecpjujl3", "__pred_renames_bzecpjujl3") REFERENCES "timeback_stored"."choice_rename" ("identifier", "kind", "number", "__index_renames_xw2dlislji", "__next_renames_fqfga6izt2") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_identifier_kind_number_pred_mmh3ypu7qc" FOREIGN KEY ("identifier", "kind", "number", "__pred_repairs_sr6vxc25vs", "__pred_repairs_sr6vxc25vs") REFERENCES "timeback_stored"."version_repair" ("identifier", "kind", "number", "__index_repairs_kwcqvnhtps", "__next_repairs_kwozk3tupx") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_kind_identifier_name_guyudwagzf" FOREIGN KEY ("kind", "identifier", "name") REFERENCES "timeback_stored"."document_key" ("kind", "identifier", "name") MATCH SIMPLE,
-  ADD CONSTRAINT "__version_document_fk_kind_identifier_number_bedo2vm4qa" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_body" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__version_document_fk_kind_identifier_number_xggkqhqzss" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_source" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_package_nrxbps7ixo" FOREIGN KEY ("package") REFERENCES "timeback_stored"."package_bundle" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_package_path_kind_name_digest_hklt4qyzaf" FOREIGN KEY ("package", "path", "kind", "name", "digest", "extractor") REFERENCES "qti"."document" ("package", "path", "root", "identifier", "digest", "extractor") MATCH SIMPLE;
 
@@ -1255,17 +1236,14 @@ ALTER TABLE "timeback_stored"."version_repair"
   ADD CONSTRAINT "__version_repair_fk_identifier_kind_number_yt63ep2zju" FOREIGN KEY ("identifier", "kind", "number") REFERENCES "timeback_stored"."version_document" ("__identifier_fljrklssik", "kind", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_repair_fk_identifier_kind_number_tvqyqx2alt" FOREIGN KEY ("identifier", "kind", "number", "__predecessor_repairs_is7bqjwlzb", "__index_repairs_kwcqvnhtps") REFERENCES "timeback_stored"."version_repair" ("identifier", "kind", "number", "__index_repairs_kwcqvnhtps", "__next_repairs_kwozk3tupx") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."version_source" ADD CONSTRAINT "__version_source_fk_kind_identifier_number_ef64o5obs6" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "timeback_stored"."xml_ref_slot"
-  ADD CONSTRAINT "__xml_ref_slot_fk_xml_extractor_slots_coqnghtqsc" FOREIGN KEY ("xml", "extractor", "slots") REFERENCES "timeback_stored"."content_json" ("xml", "extractor", "xml_ref_slots") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__xml_ref_slot_fk_xml_extractor_pred_place_after_ezepmomlg7" FOREIGN KEY ("xml", "extractor", "__pred_place_py3ks2odc7", "after") REFERENCES "timeback_stored"."xml_ref_slot" ("xml", "extractor", "place", "to") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__xml_ref_slot_fk_xml_units_eug2sb7bmm" FOREIGN KEY ("xml", "units") REFERENCES "qti"."content" ("digest", "units") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
 ALTER TABLE "timeback_stored"."xml_slot"
   ADD CONSTRAINT "__xml_slot_fk_xml_extractor_slots_7l3i66d2v3" FOREIGN KEY ("xml", "extractor", "slots") REFERENCES "timeback_stored"."content_json" ("xml", "extractor", "xml_slots") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__xml_slot_fk_xml_extractor_pred_place_after_v6ginw6bvc" FOREIGN KEY ("xml", "extractor", "__pred_place_py3ks2odc7", "after") REFERENCES "timeback_stored"."xml_slot" ("xml", "extractor", "place", "to") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__xml_slot_fk_xml_units_qddy27yjnh" FOREIGN KEY ("xml", "units") REFERENCES "qti"."content" ("digest", "units") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."xml_slot_media" ADD CONSTRAINT "__xml_slot_media_fk_xml_extractor_place_fill_i7k7qow3fv" FOREIGN KEY ("xml", "extractor", "place", "fill") REFERENCES "timeback_stored"."xml_slot" ("xml", "extractor", "place", "fill") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."xml_slot_reference" ADD CONSTRAINT "__xml_slot_reference_fk_xml_extractor_place_fill_n5pqlqltwo" FOREIGN KEY ("xml", "extractor", "place", "fill") REFERENCES "timeback_stored"."xml_slot" ("xml", "extractor", "place", "fill") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 COMMENT ON CONSTRAINT "__adaptive_pool_item_pk_7p5v5txdfc" ON "qti"."adaptive_pool_item" IS 'primary key of AdaptivePoolItem';
 
@@ -1471,10 +1449,6 @@ COMMENT ON CONSTRAINT "__choice_rename_pk_psondekmmx" ON "timeback_stored"."choi
 
 COMMENT ON CONSTRAINT "__content_json_pk_igyixd5cac" ON "timeback_stored"."content_json" IS 'primary key of ContentJson';
 
-COMMENT ON CONSTRAINT "__content_json_key_xml_extractor_units_ref_slots_neuydwdmvy" ON "timeback_stored"."content_json" IS 'key ContentJson(xml, extractor, units, refSlots)';
-
-COMMENT ON CONSTRAINT "__content_json_key_xml_extractor_xml_ref_slots_zjmrkvwqv4" ON "timeback_stored"."content_json" IS 'key ContentJson(xml, extractor, xmlRefSlots)';
-
 COMMENT ON CONSTRAINT "__content_json_key_xml_extractor_units_slots_4h4k6c6du5" ON "timeback_stored"."content_json" IS 'key ContentJson(xml, extractor, units, slots)';
 
 COMMENT ON CONSTRAINT "__content_json_key_xml_extractor_xml_slots_qe5ayv5czi" ON "timeback_stored"."content_json" IS 'key ContentJson(xml, extractor, xmlSlots)';
@@ -1495,15 +1469,21 @@ COMMENT ON CONSTRAINT "__document_owner_pk_z7vugvv2qr" ON "timeback_stored"."doc
 
 COMMENT ON CONSTRAINT "__document_version_pk_7rubs2chdj" ON "timeback_stored"."document_version" IS 'primary key of DocumentVersion';
 
-COMMENT ON CONSTRAINT "__json_ref_slot_pk_insbeqlpce" ON "timeback_stored"."json_ref_slot" IS 'primary key of JsonRefSlot';
-
-COMMENT ON CONSTRAINT "__json_ref_slot_key_xml_extractor_place_to_5ak5vqplsv" ON "timeback_stored"."json_ref_slot" IS 'key JsonRefSlot(xml, extractor, place, to)';
-
-COMMENT ON CONSTRAINT "__json_ref_slot_key_xml_extractor_start_name_ku4xtfq72m" ON "timeback_stored"."json_ref_slot" IS 'key JsonRefSlot(xml, extractor, start, name)';
-
 COMMENT ON CONSTRAINT "__json_slot_pk_cu56iznqpk" ON "timeback_stored"."json_slot" IS 'primary key of JsonSlot';
 
 COMMENT ON CONSTRAINT "__json_slot_key_xml_extractor_place_to_ewjfbj5udz" ON "timeback_stored"."json_slot" IS 'key JsonSlot(xml, extractor, place, to)';
+
+COMMENT ON CONSTRAINT "__json_slot_key_xml_extractor_place_fill_qot4ldaetk" ON "timeback_stored"."json_slot" IS 'key JsonSlot(xml, extractor, place, fill)';
+
+COMMENT ON CONSTRAINT "__json_slot_media_pk_yntfp5n6a2" ON "timeback_stored"."json_slot_media" IS 'primary key of JsonSlotMedia';
+
+COMMENT ON CONSTRAINT "__json_slot_media_subset_fill_clybmbsnpg" ON "timeback_stored"."json_slot_media" IS 'closed id subset check of JsonSlotMedia.fill';
+
+COMMENT ON CONSTRAINT "__json_slot_reference_pk_4vu73lucz4" ON "timeback_stored"."json_slot_reference" IS 'primary key of JsonSlotReference';
+
+COMMENT ON CONSTRAINT "__json_slot_reference_key_xml_extractor_start_name_crq6kc6tpp" ON "timeback_stored"."json_slot_reference" IS 'key JsonSlotReference(xml, extractor, start, name)';
+
+COMMENT ON CONSTRAINT "__json_slot_reference_subset_fill_bpv7ifec3c" ON "timeback_stored"."json_slot_reference" IS 'closed id subset check of JsonSlotReference.fill';
 
 COMMENT ON CONSTRAINT "__metadata_string_pk_asauju4aeo" ON "timeback_stored"."metadata_string" IS 'primary key of MetadataString';
 
@@ -1527,23 +1507,25 @@ COMMENT ON CONSTRAINT "__test_tool_pk_i676jd6jya" ON "timeback_stored"."test_too
 
 COMMENT ON CONSTRAINT "__test_tools_pk_wc6y7766u7" ON "timeback_stored"."test_tools" IS 'primary key of TestTools';
 
-COMMENT ON CONSTRAINT "__version_body_pk_5iusrxdkqn" ON "timeback_stored"."version_body" IS 'primary key of VersionBody';
-
 COMMENT ON CONSTRAINT "__version_document_pk_4uybhwznhe" ON "timeback_stored"."version_document" IS 'primary key of VersionDocument';
 
 COMMENT ON CONSTRAINT "__version_repair_pk_kw4lz7t7jy" ON "timeback_stored"."version_repair" IS 'primary key of VersionRepair';
 
-COMMENT ON CONSTRAINT "__version_source_pk_to6yg3yuyw" ON "timeback_stored"."version_source" IS 'primary key of VersionSource';
-
-COMMENT ON CONSTRAINT "__xml_ref_slot_pk_xju7ofn3qz" ON "timeback_stored"."xml_ref_slot" IS 'primary key of XmlRefSlot';
-
-COMMENT ON CONSTRAINT "__xml_ref_slot_key_xml_extractor_place_to_jnzt6w6lrp" ON "timeback_stored"."xml_ref_slot" IS 'key XmlRefSlot(xml, extractor, place, to)';
-
-COMMENT ON CONSTRAINT "__xml_ref_slot_key_xml_extractor_start_name_fc2pcq6dct" ON "timeback_stored"."xml_ref_slot" IS 'key XmlRefSlot(xml, extractor, start, name)';
-
 COMMENT ON CONSTRAINT "__xml_slot_pk_mdat3gfz4h" ON "timeback_stored"."xml_slot" IS 'primary key of XmlSlot';
 
 COMMENT ON CONSTRAINT "__xml_slot_key_xml_extractor_place_to_km67vrsyb6" ON "timeback_stored"."xml_slot" IS 'key XmlSlot(xml, extractor, place, to)';
+
+COMMENT ON CONSTRAINT "__xml_slot_key_xml_extractor_place_fill_xo7gmhaiga" ON "timeback_stored"."xml_slot" IS 'key XmlSlot(xml, extractor, place, fill)';
+
+COMMENT ON CONSTRAINT "__xml_slot_media_pk_hcoyai6fej" ON "timeback_stored"."xml_slot_media" IS 'primary key of XmlSlotMedia';
+
+COMMENT ON CONSTRAINT "__xml_slot_media_subset_fill_rghx4lxqjc" ON "timeback_stored"."xml_slot_media" IS 'closed id subset check of XmlSlotMedia.fill';
+
+COMMENT ON CONSTRAINT "__xml_slot_reference_pk_vnzb244x45" ON "timeback_stored"."xml_slot_reference" IS 'primary key of XmlSlotReference';
+
+COMMENT ON CONSTRAINT "__xml_slot_reference_key_xml_extractor_start_name_vvvisd5ais" ON "timeback_stored"."xml_slot_reference" IS 'key XmlSlotReference(xml, extractor, start, name)';
+
+COMMENT ON CONSTRAINT "__xml_slot_reference_subset_fill_4ggjn7stnp" ON "timeback_stored"."xml_slot_reference" IS 'closed id subset check of XmlSlotReference.fill';
 
 COMMENT ON COLUMN "qti"."custom_operator_operand"."__package_mfjfdqwktg" IS 'package where Logic.gt(rank, 1n)';
 
@@ -1571,11 +1553,7 @@ COMMENT ON COLUMN "timeback_stored"."choice_rename"."__predecessor_renames_qgzfz
 
 COMMENT ON COLUMN "timeback_stored"."choice_rename"."__identifier_ikhoxo7ckw" IS 'identifier where forward';
 
-COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_ref_slots_4zsz3qhkm5" IS 'pred(refSlots)';
-
 COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_slots_hbejr7dmuf" IS 'pred(slots)';
-
-COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_xml_ref_slots_hac72yfl5q" IS 'pred(xmlRefSlots)';
 
 COMMENT ON COLUMN "timeback_stored"."content_json"."__pred_xml_slots_gfxzgcev5s" IS 'pred(xmlSlots)';
 
@@ -1588,8 +1566,6 @@ COMMENT ON COLUMN "timeback_stored"."document_metadata"."__identifier_ebc53g5epm
 COMMENT ON COLUMN "timeback_stored"."document_metadata"."__pred_strings_joaa4tqfod" IS 'pred(strings)';
 
 COMMENT ON COLUMN "timeback_stored"."document_version"."__pred_number_paviinjjsj" IS 'pred(number)';
-
-COMMENT ON COLUMN "timeback_stored"."json_ref_slot"."__pred_place_py3ks2odc7" IS 'pred(place)';
 
 COMMENT ON COLUMN "timeback_stored"."json_slot"."__pred_place_py3ks2odc7" IS 'pred(place)';
 
@@ -1622,8 +1598,6 @@ COMMENT ON COLUMN "timeback_stored"."version_repair"."__index_repairs_kwcqvnhtps
 COMMENT ON COLUMN "timeback_stored"."version_repair"."__next_repairs_kwozk3tupx" IS 'the successor of the family VersionDocument.repairs';
 
 COMMENT ON COLUMN "timeback_stored"."version_repair"."__predecessor_repairs_is7bqjwlzb" IS 'the predecessor of the index of the family VersionDocument.repairs';
-
-COMMENT ON COLUMN "timeback_stored"."xml_ref_slot"."__pred_place_py3ks2odc7" IS 'pred(place)';
 
 COMMENT ON COLUMN "timeback_stored"."xml_slot"."__pred_place_py3ks2odc7" IS 'pred(place)';
 
@@ -1809,11 +1783,7 @@ COMMENT ON CONSTRAINT "__choice_rename_fk_identifier_kind_number_vyezt6wgqq" ON 
 
 COMMENT ON CONSTRAINT "__content_json_fk_xml_dhyzby6q55" ON "timeback_stored"."content_json" IS 'foreign key ContentJson(xml) to Content(digest)';
 
-COMMENT ON CONSTRAINT "__content_json_fk_xml_extractor_pred_ref_slots_jgrxupll2e" ON "timeback_stored"."content_json" IS 'foreign key ContentJson(xml, extractor, pred(refSlots)) to JsonRefSlot(xml, extractor, place)';
-
 COMMENT ON CONSTRAINT "__content_json_fk_xml_extractor_pred_slots_qp6fc5olno" ON "timeback_stored"."content_json" IS 'foreign key ContentJson(xml, extractor, pred(slots)) to JsonSlot(xml, extractor, place)';
-
-COMMENT ON CONSTRAINT "__content_json_fk_xml_extractor_pred_xml_ref_slots_mcf6mbanfr" ON "timeback_stored"."content_json" IS 'foreign key ContentJson(xml, extractor, pred(xmlRefSlots)) to XmlRefSlot(xml, extractor, place)';
 
 COMMENT ON CONSTRAINT "__content_json_fk_xml_extractor_pred_xml_slots_yn4zn7r6nx" ON "timeback_stored"."content_json" IS 'foreign key ContentJson(xml, extractor, pred(xmlSlots)) to XmlSlot(xml, extractor, place)';
 
@@ -1833,13 +1803,13 @@ COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_seq_hbzelt6w7r" ON 
 
 COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_pred_number_ls73sbk7es" ON "timeback_stored"."document_version" IS 'foreign key DocumentVersion(kind, identifier, pred(number)) to DocumentVersion(kind, identifier, number)';
 
-COMMENT ON CONSTRAINT "__json_ref_slot_fk_xml_extractor_units_slots_ifxolz2klc" ON "timeback_stored"."json_ref_slot" IS 'foreign key JsonRefSlot(xml, extractor, units, slots) to ContentJson(xml, extractor, units, refSlots)';
-
-COMMENT ON CONSTRAINT "__json_ref_slot_fk_xml_extractor_pred_place_after_dqmgzrhadu" ON "timeback_stored"."json_ref_slot" IS 'foreign key JsonRefSlot(xml, extractor, pred(place), after) to JsonRefSlot(xml, extractor, place, to)';
-
 COMMENT ON CONSTRAINT "__json_slot_fk_xml_extractor_units_slots_jcjlitiqdd" ON "timeback_stored"."json_slot" IS 'foreign key JsonSlot(xml, extractor, units, slots) to ContentJson(xml, extractor, units, slots)';
 
 COMMENT ON CONSTRAINT "__json_slot_fk_xml_extractor_pred_place_after_o4rsxhtd6x" ON "timeback_stored"."json_slot" IS 'foreign key JsonSlot(xml, extractor, pred(place), after) to JsonSlot(xml, extractor, place, to)';
+
+COMMENT ON CONSTRAINT "__json_slot_media_fk_xml_extractor_place_fill_exd5bakmvy" ON "timeback_stored"."json_slot_media" IS 'foreign key JsonSlotMedia(xml, extractor, place, fill) to JsonSlot(xml, extractor, place, fill)';
+
+COMMENT ON CONSTRAINT "__json_slot_reference_fk_xml_extractor_place_fill_gj7whve5mw" ON "timeback_stored"."json_slot_reference" IS 'foreign key JsonSlotReference(xml, extractor, place, fill) to JsonSlot(xml, extractor, place, fill)';
 
 COMMENT ON CONSTRAINT "__metadata_string_fk_identifier_kind_seq_2xko2ymzy4" ON "timeback_stored"."metadata_string" IS 'foreign key MetadataString(identifier, kind, seq) to DocumentMetadata(identifier where Logic.gt(strings, 0n), kind, seq)';
 
@@ -1857,9 +1827,7 @@ COMMENT ON CONSTRAINT "__test_tool_fk_identifier_kind_seq_predecessor_lawlgyumzr
 
 COMMENT ON CONSTRAINT "__test_tools_fk_identifier_kind_seq_pred_tools_pred_ciwzaudtiw" ON "timeback_stored"."test_tools" IS 'foreign key TestTools(identifier, kind, seq, pred(tools), pred(tools)) to TestTool(identifier, kind, seq, the index of the family TestTools.tools, the successor of the family TestTools.tools)';
 
-COMMENT ON CONSTRAINT "__version_body_fk_body_digest_thnmdf2mvg" ON "timeback_stored"."version_body" IS 'foreign key VersionBody(bodyDigest) to BodyContent(bodyDigest)';
-
-COMMENT ON CONSTRAINT "__version_body_fk_kind_identifier_number_zur73iig57" ON "timeback_stored"."version_body" IS 'foreign key VersionBody(kind, identifier, number) to VersionDocument(kind, identifier, number)';
+COMMENT ON CONSTRAINT "__version_document_fk_body_digest_grtdmjpl4x" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(bodyDigest) to BodyContent(bodyDigest)';
 
 COMMENT ON CONSTRAINT "__version_document_fk_digest_extractor_ktd25bpbxg" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(digest, extractor) to ContentJson(xml, extractor)';
 
@@ -1869,10 +1837,6 @@ COMMENT ON CONSTRAINT "__version_document_fk_identifier_kind_number_pred_mmh3ypu
 
 COMMENT ON CONSTRAINT "__version_document_fk_kind_identifier_name_guyudwagzf" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(kind, identifier, name) to DocumentKey(kind, identifier, name)';
 
-COMMENT ON CONSTRAINT "__version_document_fk_kind_identifier_number_bedo2vm4qa" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(kind, identifier, number) to VersionBody(kind, identifier, number)';
-
-COMMENT ON CONSTRAINT "__version_document_fk_kind_identifier_number_xggkqhqzss" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(kind, identifier, number) to VersionSource(kind, identifier, number)';
-
 COMMENT ON CONSTRAINT "__version_document_fk_package_nrxbps7ixo" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package) to PackageBundle(package)';
 
 COMMENT ON CONSTRAINT "__version_document_fk_package_path_kind_name_digest_hklt4qyzaf" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package, path, kind, name, digest, extractor) to Document(package, path, root, identifier, digest, extractor)';
@@ -1881,19 +1845,15 @@ COMMENT ON CONSTRAINT "__version_repair_fk_identifier_kind_number_yt63ep2zju" ON
 
 COMMENT ON CONSTRAINT "__version_repair_fk_identifier_kind_number_tvqyqx2alt" ON "timeback_stored"."version_repair" IS 'foreign key VersionRepair(identifier, kind, number, the predecessor of the index of the family VersionDocument.repairs, the index of the family VersionDocument.repairs) to VersionRepair(identifier, kind, number, the index of the family VersionDocument.repairs, the successor of the family VersionDocument.repairs)';
 
-COMMENT ON CONSTRAINT "__version_source_fk_kind_identifier_number_ef64o5obs6" ON "timeback_stored"."version_source" IS 'foreign key VersionSource(kind, identifier, number) to VersionDocument(kind, identifier, number)';
-
-COMMENT ON CONSTRAINT "__xml_ref_slot_fk_xml_extractor_slots_coqnghtqsc" ON "timeback_stored"."xml_ref_slot" IS 'foreign key XmlRefSlot(xml, extractor, slots) to ContentJson(xml, extractor, xmlRefSlots)';
-
-COMMENT ON CONSTRAINT "__xml_ref_slot_fk_xml_extractor_pred_place_after_ezepmomlg7" ON "timeback_stored"."xml_ref_slot" IS 'foreign key XmlRefSlot(xml, extractor, pred(place), after) to XmlRefSlot(xml, extractor, place, to)';
-
-COMMENT ON CONSTRAINT "__xml_ref_slot_fk_xml_units_eug2sb7bmm" ON "timeback_stored"."xml_ref_slot" IS 'foreign key XmlRefSlot(xml, units) to Content(digest, units)';
-
 COMMENT ON CONSTRAINT "__xml_slot_fk_xml_extractor_slots_7l3i66d2v3" ON "timeback_stored"."xml_slot" IS 'foreign key XmlSlot(xml, extractor, slots) to ContentJson(xml, extractor, xmlSlots)';
 
 COMMENT ON CONSTRAINT "__xml_slot_fk_xml_extractor_pred_place_after_v6ginw6bvc" ON "timeback_stored"."xml_slot" IS 'foreign key XmlSlot(xml, extractor, pred(place), after) to XmlSlot(xml, extractor, place, to)';
 
 COMMENT ON CONSTRAINT "__xml_slot_fk_xml_units_qddy27yjnh" ON "timeback_stored"."xml_slot" IS 'foreign key XmlSlot(xml, units) to Content(digest, units)';
+
+COMMENT ON CONSTRAINT "__xml_slot_media_fk_xml_extractor_place_fill_i7k7qow3fv" ON "timeback_stored"."xml_slot_media" IS 'foreign key XmlSlotMedia(xml, extractor, place, fill) to XmlSlot(xml, extractor, place, fill)';
+
+COMMENT ON CONSTRAINT "__xml_slot_reference_fk_xml_extractor_place_fill_n5pqlqltwo" ON "timeback_stored"."xml_slot_reference" IS 'foreign key XmlSlotReference(xml, extractor, place, fill) to XmlSlot(xml, extractor, place, fill)';
 
 COMMENT ON TABLE "qti"."__timeback_key_head_2rcllqvhhn" IS 'head table of unit TimebackKey';
 

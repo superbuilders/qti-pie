@@ -145,25 +145,45 @@ const contentOf = (name: string, src: string, href: string) =>
   `{"body":{"img":{"src":"${src}"}},"identifier":"${name}","stimulus":{"href":"${href}"}}`;
 
 /**
- * The reference slot of `text` at its stimulus ref's urn: its UTF-16 range, the first and only
- * reference slot of its text.
+ * The slots of a stored text, media and reference alike, as one sequence in text order: each slot's
+ * row, and its fill's row, the image's path for the media slot and the stimulus ref for the
+ * reference slot, with the text's digest and extractor.
  *
  * @param text - The text.
- * @param encoding - How the served href is written there.
- * @returns The slot.
+ * @param xml - The XML's digest the text is keyed by.
+ * @param encoding - How a value is written there.
+ * @returns The slots, the media fills and the reference fills.
  */
-const refSlotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
-  const from = text.indexOf(stimulusUrn);
+const textSlotsOf = (text: string, xml: g.Sha256, encoding: "jsonString" | "xmlAttribute") => {
+  const found = [
+    { fill: "media", from: text.indexOf(imagePath), length: imagePath.length },
+    { fill: "reference", from: text.indexOf(stimulusUrn), length: stimulusUrn.length },
+  ] as const;
+  const ordered = found.toSorted((a, b) => a.from - b.from);
+  const slots = ordered.map((slot, place) => ({
+    after:
+      place === 0
+        ? 0n
+        : BigInt((ordered[place - 1]?.from ?? 0) + (ordered[place - 1]?.length ?? 0)),
+    encoding,
+    extractor: "t1" as const,
+    fill: slot.fill,
+    from: BigInt(slot.from),
+    place: BigInt(place),
+    slots: BigInt(ordered.length),
+    to: BigInt(slot.from + slot.length),
+    units: BigInt(text.length),
+    xml,
+  }));
+  const placeOf = (fill: "media" | "reference") =>
+    BigInt(ordered.findIndex((slot) => slot.fill === fill));
 
   return {
-    ...stimulusRef,
-    after: 0n,
-    encoding,
-    from: BigInt(from),
-    place: 0n,
-    slots: 1n,
-    to: BigInt(from + stimulusUrn.length),
-    units: BigInt(text.length),
+    media: [{ extractor: "t1", fill: "media", place: placeOf("media"), target: imagePath, xml }],
+    references: [
+      { ...stimulusRef, extractor: "t1", fill: "reference", place: placeOf("reference"), xml },
+    ],
+    slots,
   } as const;
 };
 
@@ -179,25 +199,34 @@ const readRelations = [
   "document_metadata",
   "document_owner",
   "json_slot",
-  "json_ref_slot",
+  "json_slot_media",
+  "json_slot_reference",
   "media",
   "reference_target",
   "test_tool",
-  "version_body",
   "version_document",
-  "xml_ref_slot",
   "xml_slot",
+  "xml_slot_media",
+  "xml_slot_reference",
 ] as const;
 
 /**
- * The slots one reply reads, each one probe of the package's media.
+ * The index descents a reply may make of a relation it reads more than once: a stored text's slots,
+ * one range for its media slots and one for its reference slots, since a slot's fill is a row of
+ * its kind's relation and grizzle has no outer join; the package's media, one probe a media slot;
+ * the reference targets, one probe a reference slot; and each media and reference fill, one probe
+ * a slot of its kind.
  */
-const slotsRead = 3;
-
-/**
- * The reference slots one reply reads, each one probe of the version's reference targets.
- */
-const refSlotsRead = 2;
+const descentsOf: Readonly<Record<string, number>> = {
+  json_slot: 2,
+  json_slot_media: 1,
+  json_slot_reference: 1,
+  media: 3,
+  reference_target: 2,
+  xml_slot: 2,
+  xml_slot_media: 1,
+  xml_slot_reference: 1,
+};
 
 /**
  * The parameters and facts of a create that publishes a new item package: the key `name`, its
@@ -228,6 +257,8 @@ const createdItem = (name: string, pkg: string) => {
   );
   const key = { identifier: name, kind: "item" } as const;
   const version = { ...key, number: 0n } as const;
+  const xmlSlots = textSlotsOf(xml, xmlDigest, "xmlAttribute");
+  const jsonSlots = textSlotsOf(content, xmlDigest, "jsonString");
 
   return {
     facts: {
@@ -240,12 +271,10 @@ const createdItem = (name: string, pkg: string) => {
         ContentJson: [
           {
             extractor: "t1",
-            refSlots: 1n,
-            slots: 1n,
+            slots: 2n,
             text: content,
             xml: xmlDigest,
-            xmlRefSlots: 1n,
-            xmlSlots: 1n,
+            xmlSlots: 2n,
           },
         ],
         CustomOperatorCall: [],
@@ -284,8 +313,9 @@ const createdItem = (name: string, pkg: string) => {
             timeDependent: false,
           },
         ],
-        JsonRefSlot: [{ ...refSlotOf(content, "jsonString"), extractor: "t1", xml: xmlDigest }],
-        JsonSlot: [{ ...slotOf(content, "jsonString"), extractor: "t1", xml: xmlDigest }],
+        JsonSlot: jsonSlots.slots,
+        JsonSlotMedia: jsonSlots.media,
+        JsonSlotReference: jsonSlots.references,
         Media: [{ mediaDigest: pngDigest, mediaType: "image/png", package: pkg, path: imagePath }],
         MediaReference: [{ package: pkg, path: itemPath, target: imagePath }],
         MetadataString: [],
@@ -315,22 +345,23 @@ const createdItem = (name: string, pkg: string) => {
         TestTools: [],
         TypedDeclarationName: [],
         UncountingEndAttempt: [],
-        VersionBody: [{ ...version, bodyDigest }],
         VersionDocument: [
           {
             ...version,
+            bodyDigest,
             digest: xmlDigest,
             extractor: "t1",
             name,
             package: pkg,
             path: itemPath,
             seq: 0n,
+            source: xmlDigest,
           },
         ],
         VersionRepair: [],
-        VersionSource: [{ ...version, digest: xmlDigest }],
-        XmlRefSlot: [{ ...refSlotOf(xml, "xmlAttribute"), extractor: "t1", xml: xmlDigest }],
-        XmlSlot: [{ ...slotOf(xml, "xmlAttribute"), extractor: "t1", xml: xmlDigest }],
+        XmlSlot: xmlSlots.slots,
+        XmlSlotMedia: xmlSlots.media,
+        XmlSlotReference: xmlSlots.references,
       },
     },
     params: {
@@ -359,8 +390,6 @@ const plainItem = (name: string, pkg: string) => {
   const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
   const body = `{"title":"${name}"}`;
   const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
-  const key = { identifier: name, kind: "item" } as const;
-  const version = { ...key, number: 0n } as const;
   const { insert } = created.facts;
 
   return {
@@ -373,18 +402,17 @@ const plainItem = (name: string, pkg: string) => {
         ContentJson: [
           {
             extractor: "t1",
-            refSlots: 0n,
             slots: 0n,
             text: `{"identifier":"${name}"}`,
             xml: xmlDigest,
-            xmlRefSlots: 0n,
             xmlSlots: 0n,
           },
         ],
         Document: [{ ...insert.Document[0], digest: xmlDigest }],
         DocumentReference: [],
-        JsonRefSlot: [],
         JsonSlot: [],
+        JsonSlotMedia: [],
+        JsonSlotReference: [],
         Media: [],
         MediaReference: [],
         Package: [
@@ -402,11 +430,12 @@ const plainItem = (name: string, pkg: string) => {
           },
         ],
         ReferenceTarget: [],
-        VersionBody: [{ ...version, bodyDigest }],
-        VersionDocument: [{ ...insert.VersionDocument[0], digest: xmlDigest }],
-        VersionSource: [{ ...version, digest: xmlDigest }],
-        XmlRefSlot: [],
+        VersionDocument: [
+          { ...insert.VersionDocument[0], bodyDigest, digest: xmlDigest, source: xmlDigest },
+        ],
         XmlSlot: [],
+        XmlSlotMedia: [],
+        XmlSlotReference: [],
       },
     },
     params: created.params,
@@ -418,12 +447,14 @@ const plainItem = (name: string, pkg: string) => {
  */
 const slotRelations = [
   "body_slot",
-  "json_ref_slot",
   "json_slot",
+  "json_slot_media",
+  "json_slot_reference",
   "media",
   "reference_target",
-  "xml_ref_slot",
   "xml_slot",
+  "xml_slot_media",
+  "xml_slot_reference",
 ] as const;
 
 /**
@@ -513,10 +544,8 @@ describe("a TimeBack GET", () => {
                   MetadataString: [],
                   TestTool: [],
                   TestTools: [],
-                  VersionBody: [],
                   VersionDocument: [],
                   VersionRepair: [],
-                  VersionSource: [],
                 },
               },
               params: {
@@ -584,11 +613,8 @@ describe("a TimeBack GET", () => {
             for (const table of touched) {
               assert.strictEqual(table.scans, 0, `${table.table}: no sequential scan`);
               const searches = table.indexes.reduce((sum, index) => sum + index.searches, 0);
-              const bound = table.table.endsWith("media")
-                ? slotsRead
-                : table.table.endsWith("reference_target")
-                  ? refSlotsRead
-                  : 1;
+              const relation = table.table.split(".").at(-1) ?? table.table;
+              const bound = descentsOf[relation] ?? 1;
               assert.isAtMost(searches, bound, `${table.table}: ${bound} index descent(s)`);
             }
 
@@ -711,6 +737,11 @@ describe("a bulk metadata write", () => {
               yield* Effect.promise(() => blocker.connect());
               yield* Effect.promise(() => observer.connect());
               yield* Effect.promise(() => blocker.query("BEGIN"));
+              const blockerPid = yield* Effect.promise(() =>
+                blocker
+                  .query<{ pid: number }>("SELECT pg_catalog.pg_backend_pid() AS pid")
+                  .then((result) => result.rows[0]?.pid ?? 0),
+              );
               yield* Effect.promise(() =>
                 blocker.query('SELECT * FROM "timeback_stored"."revision_floor" FOR UPDATE'),
               );
@@ -741,13 +772,14 @@ describe("a bulk metadata write", () => {
 
               const waiting = `SELECT l.locktype, l.fastpath, count(*)::int AS n FROM pg_locks l
                 WHERE l.granted AND l.pid = (SELECT pid FROM pg_stat_activity
-                  WHERE datname = $1 AND wait_event_type = 'Lock' LIMIT 1)
+                  WHERE datname = $1 AND $2::int = ANY (pg_catalog.pg_blocking_pids(pid)) LIMIT 1)
                 GROUP BY l.locktype, l.fastpath ORDER BY 1, 2`;
               const rows = yield* awaitFact(
                 Effect.map(
                   Effect.promise(() =>
                     observer.query<{ fastpath: boolean; locktype: string; n: number }>(waiting, [
                       database,
+                      blockerPid,
                     ]),
                   ),
                   (result) => (result.rows.length > 0 ? Option.some(result.rows) : Option.none()),

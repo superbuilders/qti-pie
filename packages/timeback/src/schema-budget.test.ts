@@ -48,7 +48,7 @@ const tableBudget = 27;
 /**
  * The indexes the level installs at grizzle 79943d0c, primary keys included.
  */
-const indexBudget = 89;
+const indexBudget = 82;
 
 describe("timeback/schema-budget", () => {
   it("installs no more tables and indexes than this pin's budget", () => {
