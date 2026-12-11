@@ -59,7 +59,8 @@ export type ResultFile =
   | "nfc_response"
   | "rubric_read"
   | "file_response"
-  | "sla";
+  | "sla"
+  | "sla_cat";
 
 /**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's
