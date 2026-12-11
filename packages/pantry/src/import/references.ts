@@ -48,6 +48,11 @@ export interface FileReference {
    */
   readonly served: boolean;
   readonly start: bigint;
+  /**
+   * The reference as the document writes it, before resolution: the attribute's value, one
+   * `srcset` candidate's URL, or a text-reference element's text.
+   */
+  readonly written: string;
 }
 
 /**
@@ -210,8 +215,11 @@ export const fileReferencesOf = (document: {
       kind === "source" || kind === "object" ? attributeValueOf(element, "type") : Option.none(),
     );
     const served = !engineRefKinds.has(kind);
-    const push = (name: Option.Option<string>, resolution: FileReference["resolution"]) =>
-      references.push({ declared, kind, name, parentKind, resolution, served, start });
+    const push = (
+      name: Option.Option<string>,
+      resolution: FileReference["resolution"],
+      written: string,
+    ) => references.push({ declared, kind, name, parentKind, resolution, served, start, written });
 
     for (const attribute of element.attributes) {
       if (attribute.name._tag !== "closed") {
@@ -227,7 +235,7 @@ export const fileReferencesOf = (document: {
       const value = Option.getOrElse(attributeValueOf(element, name), () => attribute.lexical);
       if (form === "srcset") {
         for (const url of srcsetUrlsOf(value)) {
-          push(Option.some(name), resolveIn(url, base));
+          push(Option.some(name), resolveIn(url, base), url);
         }
 
         continue;
@@ -243,15 +251,14 @@ export const fileReferencesOf = (document: {
             ? resolveFromRoot(form, href)
             : resolveIn(href, base),
         ),
+        value,
       );
     }
 
     const whiteSpace = textWhiteSpaces.get(kind);
     if (whiteSpace !== undefined) {
-      push(
-        Option.none(),
-        resolveIn(hrefTextOf(normalizedIn(ownTextOf(element), whiteSpace)), base),
-      );
+      const text = normalizedIn(ownTextOf(element), whiteSpace);
+      push(Option.none(), resolveIn(hrefTextOf(text), base), text);
     }
   });
 
