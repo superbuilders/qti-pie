@@ -14,6 +14,23 @@
  * live. When PIN5's final pin carries those changes, regenerate and lower each budget to what it
  * produces.
  *
+ * Marginal bytes per TimeBack item of the five widest fact tables, measured by T-ADMIT on 1,287
+ * items (heap and every index, `work/bytes/result.tsv`), and the value expected once INDEX-BYTES
+ * piece 1 drops the superkey UNIQUEs and reverse indexes, estimated by each dropped index's leaf
+ * tuples at the rows an item holds:
+ *
+ * | Table                             | Now   | After piece 1 | Dropped                                                      |
+ * | --------------------------------- | ----- | ------------- | ------------------------------------------------------------ |
+ * | `declaration_name` (3 rows)       | 1,147 | about 680     | three superkey UNIQUEs                                       |
+ * | `choice` (about 4 rows)           | 756   | about 560     | the reverse index on `interaction`                           |
+ * | `typed_declaration_name` (3 rows) | 494   | 494           | none: its `baseType` index is `ItemTrait`'s upkeep (G1)      |
+ * | `document`                        | 365   | about 220     | the reverse index on `digest`, two superkey UNIQUEs          |
+ * | `interaction`                     | 348   | about 240     | two superkey UNIQUEs; its `kind` index is `ItemTrait`'s (G1) |
+ *
+ * No declared key repeats the primary key's prefix: each leads `(package, path)` with a name
+ * (`identifier`, `responseIdentifier`), which an interaction's response, a reference and Timeback's
+ * choice renames read by.
+ *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
