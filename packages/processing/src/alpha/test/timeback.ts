@@ -30,6 +30,7 @@ import {
 import { repeatedChoice } from "#processing/compile/body.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { earningKey, enterableKey } from "#processing/compile/key.ts";
+import { scoreWithinMaximum } from "#processing/compile/score-laws.ts";
 import type { Digest } from "#processing/value.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
@@ -108,8 +109,9 @@ export const repairedItemOver = (
 
   const compiled = compileItemOver(root, digest, operatorTable, operators, noRubrics);
   const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
+  const bounded = enterable.ok ? scoreWithinMaximum(enterable.value) : enterable;
 
-  return enterable.ok ? { ok: true, value: earningKey(operatorTable, enterable.value) } : enterable;
+  return bounded.ok ? { ok: true, value: earningKey(operatorTable, bounded.value) } : bounded;
 };
 
 /**

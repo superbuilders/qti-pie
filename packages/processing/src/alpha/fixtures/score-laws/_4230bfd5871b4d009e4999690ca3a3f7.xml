@@ -1,0 +1,58 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" adaptive="false" identifier="_4230bfd5871b4d009e4999690ca3a3f7" time-dependent="false" title="Biology Question" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en">
+  
+  <qti-response-declaration base-type="string" cardinality="single" identifier="RESPONSE_BLANK_1">
+    <qti-correct-response>
+      <qti-value>Land iguanas</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration base-type="string" cardinality="single" identifier="RESPONSE_BLANK_2">
+    <qti-correct-response>
+      <qti-value>Goats compete with land iguanas for food</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration base-type="integer" cardinality="single" identifier="SCORE" normal-maximum="1">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+
+  <qti-item-body>
+    <p>Would the introduction of goats have a greater effect on the population of the marine iguanas or the land iguanas? Support your answer. Population of iguana: (left-aligned)</p>
+    <p><qti-text-entry-interaction expected-length="15" response-identifier="RESPONSE_BLANK_1"></qti-text-entry-interaction>
+    <qti-text-entry-interaction expected-length="15" response-identifier="RESPONSE_BLANK_2"></qti-text-entry-interaction></p>
+  </qti-item-body>
+  
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="RESPONSE_BLANK_1"></qti-variable></qti-custom-operator>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-correct identifier="RESPONSE_BLANK_1"></qti-correct></qti-custom-operator>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="integer">1</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="integer">0</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="RESPONSE_BLANK_2"></qti-variable></qti-custom-operator>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-correct identifier="RESPONSE_BLANK_2"></qti-correct></qti-custom-operator>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"></qti-variable>
+            <qti-base-value base-type="integer">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+
+</qti-assessment-item>

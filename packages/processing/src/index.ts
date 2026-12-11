@@ -126,6 +126,8 @@ export type {
 
 export { declaredAs, orDeclared, views } from "#processing/program.ts";
 
+export { keyGradedUnderRepair } from "#processing/compile/score-laws.ts";
+
 export type { DeclaredOutcome, Over } from "#processing/declared-outcomes.ts";
 
 export { declaredOutcomes } from "#processing/declared-outcomes.ts";

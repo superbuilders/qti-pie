@@ -1,0 +1,56 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" adaptive="false" identifier="_00254a6cb1d44f69a591c78b3fd8f4c7" time-dependent="false" title="Algebra I: Expression Simplification" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en">
+    <qti-response-declaration base-type="identifier" cardinality="single" identifier="RESPONSE">
+        <qti-correct-response>
+            <qti-value>A</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+    <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1"></qti-outcome-declaration>
+    <qti-outcome-declaration base-type="float" cardinality="single" identifier="MAXSCORE"></qti-outcome-declaration>
+    <qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK-INLINE"></qti-outcome-declaration>
+    <qti-item-body>
+        <p>The expression:</p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo>(</mo><mrow><mo>-</mo><mn>3</mn><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>9</mn></mrow><mo>)</mo></mrow><mo>-</mo><mrow><mo>(</mo><mrow><mn>7</mn><msup><mi>x</mi><mn>2</mn></msup><mo>-</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>4</mn></mrow><mo>)</mo></mrow></mrow><annotation encoding="application/x-tex">(-3x^2 + 9) - (7x^2 - 5x + 4)</annotation></semantics></math></p>
+        <qti-choice-interaction max-choices="1" response-identifier="RESPONSE" shuffle="false"><qti-prompt>
+                <p>is equivalent to</p>
+            </qti-prompt>
+            
+            <qti-simple-choice identifier="A">
+                <p><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>-</mo><mn>10</mn><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">-10x^2 + 5x + 5</annotation></semantics></math></p>
+                <qti-feedback-inline identifier="A" outcome-identifier="FEEDBACK-INLINE" show-hide="show"></qti-feedback-inline>
+            </qti-simple-choice>
+            <qti-simple-choice identifier="B">
+                <p><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>-</mo><mn>10</mn><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>13</mn></mrow><annotation encoding="application/x-tex">-10x^2 + 5x + 13</annotation></semantics></math></p>
+                <qti-feedback-inline identifier="B" outcome-identifier="FEEDBACK-INLINE" show-hide="show"></qti-feedback-inline>
+            </qti-simple-choice>
+            <qti-simple-choice identifier="C">
+                <p><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>-</mo><mn>10</mn><msup><mi>x</mi><mn>2</mn></msup><mo>-</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">-10x^2 - 5x + 5</annotation></semantics></math></p>
+                <qti-feedback-inline identifier="C" outcome-identifier="FEEDBACK-INLINE" show-hide="show"></qti-feedback-inline>
+            </qti-simple-choice>
+            <qti-simple-choice identifier="D">
+                <p><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>-</mo><mn>10</mn><msup><mi>x</mi><mn>2</mn></msup><mo>-</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>13</mn></mrow><annotation encoding="application/x-tex">-10x^2 - 5x + 13</annotation></semantics></math></p>
+                <qti-feedback-inline identifier="D" outcome-identifier="FEEDBACK-INLINE" show-hide="show"></qti-feedback-inline>
+            </qti-simple-choice>
+        </qti-choice-interaction>
+    </qti-item-body>
+    <qti-response-processing>
+        <qti-set-outcome-value identifier="MAXSCORE">
+            <qti-base-value base-type="float">1.0</qti-base-value>
+        </qti-set-outcome-value>
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-correct identifier="RESPONSE"></qti-correct>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">1.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-if>
+            <qti-response-else>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">0.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-else>
+        </qti-response-condition>
+        <qti-set-outcome-value identifier="FEEDBACK-INLINE">
+            <qti-variable identifier="RESPONSE"></qti-variable>
+        </qti-set-outcome-value>
+    </qti-response-processing>
+</qti-assessment-item>

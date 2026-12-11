@@ -581,6 +581,24 @@ against it. A reading that is not an information-model-over-XSD case says which 
   XSD's type allows zero. This follows the information model and sets the XSD aside, because a normal maximum of zero
   cannot normalize a score, and where two normative sources differ the stricter one is the rule a valid document must
   meet. (2026-11-04.)
+- [`score-above-maximum`] **No run of an item's response processing sets SCORE above its maximum, decided in exact
+  arithmetic.** SCORE's `normal-maximum` bounds the item's credit (§5.108), and a grade already refuses a SCORE past it.
+  The compile bounds SCORE over every path of the processing, each branch taken or not (one whose test is the literal
+  `true` always, one whose test is `false` never), each exit joining the bound,
+  in exact rational arithmetic: a number literal names the double it reads as and may mean any real that rounds to
+  that double, so SCORE's bound sums the least such reals, `qti-sum` of SCORE and literals adds them, and anything
+  else (a mapping, another outcome) leaves SCORE unbounded and the law silent. An item whose bound exceeds the most
+  its maximum may mean is refused `undeclared-scoring`. Nine ninths written `0.1111111111111111` (which float
+  addition takes to 1.0000000000000002), five fifths written `0.2` and thirteen thirteenths written
+  `0.07692307692307693` each stay within 1, as TimeBack graded them; three ones do not. (QTI-service's ruling for LOAD; lane HC-READINGS, 2026-12-11.)
+- [`key-short-under-repair`] **An item whose processing a repair of its shape wrote, and whose own key earns less
+  than full credit, is refused.** Upstream's reader could not read such a processing (`qti-response-rule`, a
+  `qti-response-then` or `qti-response-if` out of place, a bare response rule, a `qti-correct` with no identifier)
+  and refused the item, so a key graded short there is no grade upstream gave, and a child's correct key graded 0
+  would be worse than none. Whether a shape repair wrote the processing is a fact of the version's record, not of
+  its tree, so the caller holding the record decides it with the compile's own `key-short` warning
+  (`keyGradedUnderRepair`, `undeclared-scoring`); an item with no such repair, or whose key earns full credit,
+  compiles as it does. (QTI-service's ruling for LOAD, amended; lane HC-READINGS, 2026-12-11.)
 - [`rubric-view-list`] **A rubric block's `view` list has at least one view; an outcome declaration's may have none.** The information
   model
   gives an item's rubric block's `view` (section 5.120.2) and a test's (section 5.160.1) the multiplicity [1], "A list

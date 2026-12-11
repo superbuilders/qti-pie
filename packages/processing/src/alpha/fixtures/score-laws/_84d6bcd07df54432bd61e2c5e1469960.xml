@@ -1,0 +1,38 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" adaptive="false" identifier="_84d6bcd07df54432bd61e2c5e1469960" time-dependent="false" title="Title: Title Q71" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en">
+    <qti-response-declaration base-type="string" cardinality="single" identifier="RESPONSE_BLANK_1">
+        <qti-correct-response>
+            <qti-value>Increased malaria</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+    <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1"></qti-outcome-declaration>
+    <qti-outcome-declaration base-type="float" cardinality="single" identifier="MAXSCORE"></qti-outcome-declaration>
+    <qti-outcome-declaration base-type="string" cardinality="single" identifier="FEEDBACK-INLINE"></qti-outcome-declaration>
+  <qti-item-body>
+    <p>Base your answers to questions 70 and 71 on the information below and on your knowledge of biology.</p>
+    <p>Plasmodium, the world's most lethal parasite, causes malaria. The parasite enters the bloodstream through a mosquito bite, hiding in the human liver before invading red blood cells. Ultimately, millions of infected blood cells explode at once, causing fever and death in 3 million people a year worldwide.</p>
+    <p>Source: Zimmer, February 12, 2001, "Animal Parasites – As Gross As It Gets," "Science World," pg 11.</p>
+    <p>State one negative impact on humans when the use of pesticides for mosquitoes is decreased.</p>
+    <p><qti-text-entry-interaction response-identifier="RESPONSE_BLANK_1"></qti-text-entry-interaction></p>
+  </qti-item-body>
+    <qti-response-processing>
+        <qti-set-outcome-value identifier="MAXSCORE">
+            <qti-base-value base-type="float">1.0</qti-base-value>
+        </qti-set-outcome-value>
+        <qti-set-outcome-value identifier="SCORE">
+             <qti-base-value base-type="float">0.0</qti-base-value>
+        </qti-set-outcome-value>
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-correct identifier="RESPONSE_BLANK_1"></qti-correct></qti-custom-operator>
+            
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">1.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-if>
+            
+        </qti-response-condition>
+        <qti-set-outcome-value identifier="FEEDBACK-INLINE">
+            <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="RESPONSE_BLANK_1"></qti-variable></qti-custom-operator>
+        </qti-set-outcome-value>
+    </qti-response-processing>
+</qti-assessment-item>

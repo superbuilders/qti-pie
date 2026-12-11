@@ -18,6 +18,7 @@ import { childNamed, childrenNamed, declarationsOf } from "#processing/compile/d
 import { mappedRangeOf } from "#processing/compile/mapped-range.ts";
 import { expressionCompiler } from "#processing/compile/expression.ts";
 import { earningKey, enterableKey } from "#processing/compile/key.ts";
+import { scoreWithinMaximum } from "#processing/compile/score-laws.ts";
 import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/compile/rules.ts";
 import { testLawsOf } from "#processing/compile/test-laws.ts";
 import { scoreReadMappings } from "#processing/compile/score-reads.ts";
@@ -1467,7 +1468,9 @@ export const compileItemOver = <K extends ExpressionKind>(
 
 /**
  * Compile an item against the registry, its choice identifiers first held to QTI 3.0.1's law
- * ({@link repeatedChoice}), its key held to what a candidate can enter (`enterableKey`), and a key
+ * ({@link repeatedChoice}), its key held to what a candidate can enter (`enterableKey`), its
+ * processing held to the scoring law `score-above-maximum`
+ * (`#processing/compile/score-laws.ts`), and a key
  * that does not earn the item's maximum reported as a warning beside its program (`earningKey`,
  * `#processing/compile/key.ts`), never a refusal: the core's verdict,
  * and the one compile of an item every export reaches, TimeBack's repaired content's among them.
@@ -1494,8 +1497,9 @@ export const compileItemWith = <K extends ExpressionKind>(
   const compiled = compileItemOver(root, digest, table, customOperatorOf, rubrics);
 
   const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
+  const bounded = enterable.ok ? scoreWithinMaximum(enterable.value) : enterable;
 
-  return enterable.ok ? checked(earningKey(table, enterable.value)) : enterable;
+  return bounded.ok ? checked(earningKey(table, bounded.value)) : bounded;
 };
 
 /**

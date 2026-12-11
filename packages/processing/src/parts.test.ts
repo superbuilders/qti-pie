@@ -895,6 +895,21 @@ const threeSixItem = (identifier: string, processing: string): CompiledItem =>
   );
 
 /**
+ * OVER, an outcome holding 5 by its default: a SCORE set from it passes the maximum only at run
+ * time, which the compile's `score-above-maximum` law, reading literals alone, leaves to the run.
+ */
+const overXml = `<qti-outcome-declaration identifier="OVER" cardinality="single" base-type="float"><qti-default-value><qti-value>5</qti-value></qti-default-value></qti-outcome-declaration>`;
+
+/**
+ * SCORE set to OVER (5) where a condition holds.
+ *
+ * @param condition - The condition.
+ * @returns The rule's text.
+ */
+const overWhereXml = (condition: string): string =>
+  `<qti-response-condition><qti-response-if>${condition}<qti-set-outcome-value identifier="SCORE"><qti-variable identifier="OVER"/></qti-set-outcome-value></qti-response-if></qti-response-condition>`;
+
+/**
  * A rule setting SCORE to a value where a condition holds.
  *
  * @param condition - The condition's text.
@@ -1198,9 +1213,9 @@ describe("a part is judged where it matters, the other parts at the key or NULL:
         "over",
         textDeclarationXml("R1", "a", "") + textDeclarationXml("R2", "b", ""),
         textEntriesXml(["R1", "R2"]),
-        `${addOneXml(matchTextXml("R1", "a"))}${addOneXml(matchTextXml("R2", "b"))}${scoreWhereXml(pairXml("x", "b"), 5)}`,
+        `${addOneXml(matchTextXml("R1", "a"))}${addOneXml(matchTextXml("R2", "b"))}${overWhereXml(pairXml("x", "b"))}`,
         2,
-        "",
+        overXml,
         "",
       ),
     );
@@ -1217,9 +1232,9 @@ describe("a part is judged where it matters, the other parts at the key or NULL:
         "over-capped",
         threeXml.declarations,
         threeXml.body,
-        `${threeCappedXml}${scoreWhereXml(`<qti-and>${matchTextXml("R1", "a")}<qti-is-null><qti-variable identifier="R3"/></qti-is-null></qti-and>`, 5)}`,
+        `${threeCappedXml}${overWhereXml(`<qti-and>${matchTextXml("R1", "a")}<qti-is-null><qti-variable identifier="R3"/></qti-is-null></qti-and>`)}`,
         2,
-        "",
+        overXml,
         "",
       ),
     );
@@ -1236,9 +1251,9 @@ describe("a part is judged where it matters, the other parts at the key or NULL:
         "over-later",
         textDeclarationXml("R1", "a", "") + textDeclarationXml("R2", "b", ""),
         textEntriesXml(["R1", "R2"]),
-        `${scoreWhereXml(`<qti-or>${matchTextXml("R1", "a")}${matchTextXml("R2", "b")}</qti-or>`, 1)}${scoreWhereXml(`<qti-and>${matchTextXml("R1", "a")}<qti-is-null><qti-variable identifier="R2"/></qti-is-null></qti-and>`, 5)}`,
+        `${scoreWhereXml(`<qti-or>${matchTextXml("R1", "a")}${matchTextXml("R2", "b")}</qti-or>`, 1)}${overWhereXml(`<qti-and>${matchTextXml("R1", "a")}<qti-is-null><qti-variable identifier="R2"/></qti-is-null></qti-and>`)}`,
         1,
-        "",
+        overXml,
         "",
       ),
     );
@@ -2808,9 +2823,9 @@ describe("a part is right only where proved and wrong only where a context shows
         "over-at-key",
         threeXml.declarations,
         threeXml.body,
-        `${addOneXml(`<qti-or>${matchTextXml("R1", "a")}${matchTextXml("R1", "alt")}</qti-or>`)}${addOneXml(matchTextXml("R2", "b"))}${addOneXml(matchTextXml("R3", "c"))}<qti-response-condition><qti-response-if><qti-and>${matchTextXml("R1", "a")}${matchTextXml("R2", "x")}${matchTextXml("R3", "z")}</qti-and><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">5</qti-base-value></qti-sum></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+        `${addOneXml(`<qti-or>${matchTextXml("R1", "a")}${matchTextXml("R1", "alt")}</qti-or>`)}${addOneXml(matchTextXml("R2", "b"))}${addOneXml(matchTextXml("R3", "c"))}<qti-response-condition><qti-response-if><qti-and>${matchTextXml("R1", "a")}${matchTextXml("R2", "x")}${matchTextXml("R3", "z")}</qti-and><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-variable identifier="OVER"/></qti-sum></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
         3,
-        "",
+        overXml,
         "",
       ),
     );

@@ -72,6 +72,41 @@ const score = (maximum: string): XmlElement =>
   );
 
 /**
+ * STEP, an outcome holding 1 by its default.
+ */
+const step: XmlElement = element(
+  "qti-outcome-declaration",
+  { "base-type": "float", cardinality: "single", identifier: "STEP" },
+  [element("qti-default-value", {}, [element("qti-value", {}, [text("1")])])],
+);
+
+/**
+ * SCORE raised by STEP for each part whose response matches its key: a sum the compile's
+ * `score-above-maximum` law, reading literals alone, leaves to the run.
+ */
+const stepSumOf = (parts: readonly string[]): XmlElement =>
+  element(
+    "qti-response-processing",
+    {},
+    parts.map((part) =>
+      element("qti-response-condition", {}, [
+        element("qti-response-if", {}, [
+          element("qti-match", {}, [
+            element("qti-variable", { identifier: part }, []),
+            element("qti-correct", { identifier: part }, []),
+          ]),
+          element("qti-set-outcome-value", { identifier: "SCORE" }, [
+            element("qti-sum", {}, [
+              element("qti-variable", { identifier: "SCORE" }, []),
+              element("qti-variable", { identifier: "STEP" }, []),
+            ]),
+          ]),
+        ]),
+      ]),
+    ),
+  );
+
+/**
  * SCORE raised by 1 for each part whose response matches its key.
  */
 const sumOf = (parts: readonly string[]): XmlElement =>
@@ -461,7 +496,7 @@ const mappedUnderMaxScore = (value: string): number | string => {
  * compiles earns 2 at its key, so a stated maximum above 2 is warned `key-short` (G17).
  */
 const setMaxScoreOracle =
-  "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (declaring the MAXSCORE variable: its default or the constant its response processing sets) and §5.108 (normal-maximum), reading `declared-maximum`; G17";
+  "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (declaring the MAXSCORE variable: its default or the constant its response processing sets) and §5.108 (normal-maximum), reading `declared-maximum`; G17; and the law `score-above-maximum`: both parts at their keys reach 2, so a maximum below 2 is refused";
 
 /**
  * A set of MAXSCORE to a constant of a base type.
@@ -1101,7 +1136,10 @@ describe("the scoring law", () => {
         when(hit, [set("SCORE", one)]),
         set(
           "SCORE",
-          element("qti-sum", {}, [element("qti-variable", { identifier: "SCORE" }, []), one]),
+          element("qti-sum", {}, [
+            element("qti-variable", { identifier: "SCORE" }, []),
+            element("qti-base-value", { "base-type": "float" }, [text("0")]),
+          ]),
         ),
       ]),
       "ok",
@@ -1132,9 +1170,18 @@ describe("the scoring law", () => {
     assert.strictEqual(codeOf(itemOf([...declared, sumOf(["A", "B"])], body)), "ok");
   });
 
-  it("fails a score its scoring reaches outside [0, normal-maximum], clamping none", () => {
+  it("refuses at compile a score its literals reach above normal-maximum, and fails at run time one only the run reaches, clamping none", () => {
+    assert.strictEqual(
+      codeOf(
+        itemOf(
+          [response("A", "a", []), response("B", "b", []), score("1"), sumOf(["A", "B"])],
+          [entry("A"), entry("B")],
+        ),
+      ),
+      "undeclared-scoring",
+    );
     const compiled = itemOf(
-      [response("A", "a", []), response("B", "b", []), score("1"), sumOf(["A", "B"])],
+      [response("A", "a", []), response("B", "b", []), score("1"), step, stepSumOf(["A", "B"])],
       [entry("A"), entry("B")],
     );
     const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -1304,7 +1351,11 @@ describe("the scoring law", () => {
                 : one
               : Number(normalMaximum);
           const expected =
-            maximum === undefined ? "undeclared-scoring" : maximum > 2 ? "key-short" : maximum;
+            maximum === undefined || maximum < 2
+              ? "undeclared-scoring"
+              : maximum > 2
+                ? "key-short"
+                : maximum;
           assert.strictEqual(
             setMaximum(normalMaximum, written, setting),
             expected,
