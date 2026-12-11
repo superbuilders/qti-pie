@@ -27,22 +27,26 @@
 # file and every login's: grizzle migrate signs each login in by the command's password for it. This script runs
 # it before psql or grizzle starts, with no bound; grizzle runs it with QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT's.
 # QTI_PIE_GRIZZLE_CONFIG names the grizzle config every grizzle command runs (grizzle.config.ts by default).
+# QTI_PIE_GRIZZLE_DIR, required like the server's settings, is the absolute path of the grizzle checkout whose pinned
+# PostgreSQL build every psql here is: qti-pie's vendor/grizzle, or the one grizzle of a repository that folds qti-pie
+# in. The script never guesses it from where it stands.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-# psql is grizzle's pinned build's, the build the shared server runs: <prefix>/bin of scripts/pg/pin.env in the
-# vendor/grizzle submodule. The pin assigns without checking, so a caller's GRIZZLE_PG_BIN is kept before it is read,
-# and wins.
-caller_bin="${GRIZZLE_PG_BIN:-}"
-source ../../vendor/grizzle/scripts/pg/pin.env
-GRIZZLE_PG_BIN="${caller_bin:-$GRIZZLE_PG_PREFIX/bin}"
 
 # Usage: required <setting>. Stops the script with exit 2, naming the setting, where it is unset or empty.
 required() {
 	[[ -n "${!1:-}" ]] && return 0
-	echo "$1 is unset: scripts/db.sh reaches the shared PostgreSQL server only through the QTI_PIE_PG_* settings, every one of them set (packages/qti-pie/AGENTS.md, \"Local database\")." >&2
+	echo "$1 is unset: scripts/db.sh reaches the shared PostgreSQL server only through the QTI_PIE_PG_* settings and grizzle's pin only through QTI_PIE_GRIZZLE_DIR, every one of them set (packages/qti-pie/AGENTS.md, \"Local database\")." >&2
 	exit 2
 }
+
+# psql is grizzle's pinned build's, the build the shared server runs: <prefix>/bin of scripts/pg/pin.env in the grizzle
+# checkout QTI_PIE_GRIZZLE_DIR names. The pin assigns without checking, so a caller's GRIZZLE_PG_BIN is kept before it is
+# read, and wins.
+required QTI_PIE_GRIZZLE_DIR
+caller_bin="${GRIZZLE_PG_BIN:-}"
+source "$QTI_PIE_GRIZZLE_DIR/scripts/pg/pin.env"
+GRIZZLE_PG_BIN="${caller_bin:-$GRIZZLE_PG_PREFIX/bin}"
 
 required QTI_PIE_PG_HOST
 required QTI_PIE_PG_PORT
