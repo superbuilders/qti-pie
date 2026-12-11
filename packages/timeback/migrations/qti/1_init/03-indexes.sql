@@ -40,7 +40,7 @@ CREATE INDEX "__test_part_ix_path_package_d_76_bdvvcwx_pred_wawwmr6nbr" ON "qti"
 
 CREATE INDEX "__typed_declaration_name_ix_package_path_base_type_raayld66ck" ON "qti"."typed_declaration_name" USING btree ("package", "path", "base_type");
 
-CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_777g3rfdw5" USING btree ("document", "item_package", "trait");
+CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_4nlw2ykxps" USING btree ("document", "item_package", "trait");
 
 CREATE INDEX "__body_slot_ix_after_body_digest_pred_place_py_3_ks_xltimif3um" ON "timeback_stored"."body_slot" USING btree ("after", "body_digest", "__pred_place_py3ks2odc7");
 

@@ -185,6 +185,8 @@ CREATE TABLE "qti"."interaction_expected_lines" (
 
 CREATE TABLE "qti"."item_mode" (
   "adaptive" boolean NOT NULL,
+  "has_autoplay" boolean NOT NULL,
+  "has_partial_credit" boolean NOT NULL,
   "has_template_processing" boolean NOT NULL,
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
@@ -822,26 +824,26 @@ ALTER TABLE "qti"."__stored_wyciv4xk6w" ADD CONSTRAINT "__canonical_232_fa_50_ba
 
 REVOKE ALL ON TABLE "qti"."__stored_wyciv4xk6w" FROM PUBLIC;
 
-CREATE TABLE "qti_traits"."__stored_777g3rfdw5" ("document", "item_package", "package", "path", "start", "trait") AS
+CREATE TABLE "qti_traits"."__stored_o6yobz577k" ("package", "path", "trait") AS
+SELECT "r34"."c68" AS "package", "r34"."c69" AS "path", "r34"."c70"::"qti"."item_trait_kind" AS "trait"
+FROM ((SELECT "r1"."package" AS "c68", "r1"."path" AS "c69", 0::smallint AS "c70" FROM "qti"."item_mode" AS "r1" WHERE "r1"."adaptive" = true UNION SELECT "r5"."package" AS "c68", "r5"."path" AS "c69", 4::smallint AS "c70" FROM "qti"."item_mode" AS "r5" WHERE "r5"."has_template_processing" = true UNION SELECT "r9"."package" AS "c68", "r9"."path" AS "c69", 3::smallint AS "c70" FROM "qti"."item_mode" AS "r9" WHERE "r9"."has_partial_credit" = true UNION SELECT "r13"."package" AS "c68", "r13"."path" AS "c69", 1::smallint AS "c70" FROM "qti"."item_mode" AS "r13" WHERE "r13"."has_autoplay" = true UNION SELECT "r17"."package" AS "c68", "r17"."path" AS "c69", 6::smallint AS "c70" FROM "qti"."interaction" AS "r17" WHERE "r17"."kind" = 21::smallint UNION SELECT "r21"."package" AS "c68", "r21"."path" AS "c69", 2::smallint AS "c70" FROM "qti"."typed_declaration_name" AS "r21" WHERE "r21"."base_type" = 10::smallint UNION SELECT "r25"."package" AS "c68", "r25"."path" AS "c69", 5::smallint AS "c70" FROM "qti"."document" AS "r25" WHERE "r25"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r29"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r29" WHERE "r29"."package" = "r25"."package" AND "r29"."path" = "r25"."path" OFFSET 0) AS "r32"("c63")))) AS "r34"("c68", "c69", "c70")
+WITH NO DATA;
+
+ALTER TABLE "qti_traits"."__stored_o6yobz577k" ADD CONSTRAINT "__item_trait_key_package_path_trait_vqxgvwcvsy" PRIMARY KEY ("package", "path", "trait");
+
+REVOKE ALL ON TABLE "qti_traits"."__stored_o6yobz577k" FROM PUBLIC;
+
+CREATE TABLE "qti_traits"."__stored_4nlw2ykxps" ("document", "item_package", "package", "path", "start", "trait") AS
 SELECT "r4"."c5" AS "document", "r4"."c6" AS "itemPackage", "r1"."package" AS "package", "r1"."path" AS "path", "r1"."start" AS "start", "r1"."trait" AS "trait"
 FROM "qti"."item_ref_trait" AS "r1", LATERAL (SELECT "r3"."document", "r3"."item_package" FROM "qti"."test_member" AS "r3" WHERE "r1"."package" = "r3"."package" AND "r1"."path" = "r3"."path" AND "r1"."start" = "r3"."start" OFFSET 0) AS "r4"("c5", "c6")
 WITH NO DATA;
 
-ALTER TABLE "qti_traits"."__stored_777g3rfdw5"
-  ADD CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_sgwb7if5zc" PRIMARY KEY ("package", "path", "start", "trait"),
+ALTER TABLE "qti_traits"."__stored_4nlw2ykxps"
+  ADD CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_3ri6w4hvdy" PRIMARY KEY ("package", "path", "start", "trait"),
   ALTER COLUMN "document" SET NOT NULL,
   ALTER COLUMN "item_package" SET NOT NULL;
 
-REVOKE ALL ON TABLE "qti_traits"."__stored_777g3rfdw5" FROM PUBLIC;
-
-CREATE TABLE "qti_traits"."__stored_tptoirumbk" ("package", "path", "trait") AS
-SELECT "r26"."c52" AS "package", "r26"."c53" AS "path", "r26"."c54"::"qti"."item_trait_kind" AS "trait"
-FROM ((SELECT "r1"."package" AS "c52", "r1"."path" AS "c53", 0::smallint AS "c54" FROM "qti"."item_mode" AS "r1" WHERE "r1"."adaptive" = true UNION SELECT "r5"."package" AS "c52", "r5"."path" AS "c53", 2::smallint AS "c54" FROM "qti"."item_mode" AS "r5" WHERE "r5"."has_template_processing" = true UNION SELECT "r9"."package" AS "c52", "r9"."path" AS "c53", 4::smallint AS "c54" FROM "qti"."interaction" AS "r9" WHERE "r9"."kind" = 21::smallint UNION SELECT "r13"."package" AS "c52", "r13"."path" AS "c53", 1::smallint AS "c54" FROM "qti"."typed_declaration_name" AS "r13" WHERE "r13"."base_type" = 10::smallint UNION SELECT "r17"."package" AS "c52", "r17"."path" AS "c53", 3::smallint AS "c54" FROM "qti"."document" AS "r17" WHERE "r17"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r21"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r21" WHERE "r21"."package" = "r17"."package" AND "r21"."path" = "r17"."path" OFFSET 0) AS "r24"("c47")))) AS "r26"("c52", "c53", "c54")
-WITH NO DATA;
-
-ALTER TABLE "qti_traits"."__stored_tptoirumbk" ADD CONSTRAINT "__item_trait_key_package_path_trait_yw2zdrcbbq" PRIMARY KEY ("package", "path", "trait");
-
-REVOKE ALL ON TABLE "qti_traits"."__stored_tptoirumbk" FROM PUBLIC;
+REVOKE ALL ON TABLE "qti_traits"."__stored_4nlw2ykxps" FROM PUBLIC;
 
 CREATE TABLE "timeback"."__stored_b4t5hllert" ("identifier", "kind", "number", "prior_version", "seq") AS
 SELECT "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."number" AS "number", "r5"."version" AS "priorVersion", "r1"."seq" AS "seq"
@@ -937,34 +939,34 @@ INSERT INTO "qti"."__stored_wyciv4xk6w" ("package", "path")
 SELECT "r1"."c23" AS "package", "r1"."c24" AS "path"
 FROM (SELECT DISTINCT "r2"."package", "r2"."path" FROM "qti"."typed_declaration_name" AS "r2" WHERE "r2"."base_type" = 2::smallint AND EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti"."declaration_name" AS "r4" WHERE "r4"."cardinality" = 0::smallint AND "r4"."declaration_kind" = 3::smallint AND "r4"."identifier" = 'SCORE'::"pg_catalog"."text" AND "r4"."package" = "r2"."package" AND "r4"."path" = "r2"."path" AND "r4"."start" = "r2"."start" OFFSET 0) AS "r3"("c17"))) AS "r1"("c23", "c24");
 
-INSERT INTO "qti_traits"."__stored_777g3rfdw5" ("document", "item_package", "package", "path", "start", "trait")
-SELECT "r6"."c5" AS "document", "r6"."c6" AS "itemPackage", "r5"."package" AS "package", "r5"."path" AS "path", "r5"."start" AS "start", "r5"."trait" AS "trait"
-FROM "qti"."item_ref_trait" AS "r5" CROSS JOIN LATERAL (SELECT "r7"."document", "r7"."item_package" FROM "qti"."test_member" AS "r7" WHERE "r5"."package" = "r7"."package" AND "r5"."path" = "r7"."path" AND "r5"."start" = "r7"."start" OFFSET 0) AS "r6"("c5", "c6");
+INSERT INTO "qti_traits"."__stored_o6yobz577k" ("package", "path", "trait")
+SELECT "r5"."c68" AS "package", "r5"."c69" AS "path", "r5"."c70"::"qti"."item_trait_kind" AS "trait"
+FROM ((SELECT "r6"."c68", "r6"."c69", "r6"."c70" FROM (SELECT "r7"."package", "r7"."path", 0::smallint FROM "qti"."item_mode" AS "r7" WHERE "r7"."adaptive" = true OFFSET 0) AS "r6"("c68", "c69", "c70") UNION SELECT "r8"."c68", "r8"."c69", "r8"."c70" FROM (SELECT "r9"."package", "r9"."path", 4::smallint FROM "qti"."item_mode" AS "r9" WHERE "r9"."has_template_processing" = true OFFSET 0) AS "r8"("c68", "c69", "c70") UNION SELECT "r10"."c68", "r10"."c69", "r10"."c70" FROM (SELECT "r11"."package", "r11"."path", 3::smallint FROM "qti"."item_mode" AS "r11" WHERE "r11"."has_partial_credit" = true OFFSET 0) AS "r10"("c68", "c69", "c70") UNION SELECT "r12"."c68", "r12"."c69", "r12"."c70" FROM (SELECT "r13"."package", "r13"."path", 1::smallint FROM "qti"."item_mode" AS "r13" WHERE "r13"."has_autoplay" = true OFFSET 0) AS "r12"("c68", "c69", "c70") UNION SELECT "r14"."c68", "r14"."c69", "r14"."c70" FROM (SELECT "r15"."package", "r15"."path", 6::smallint FROM "qti"."interaction" AS "r15" WHERE "r15"."kind" = 21::smallint OFFSET 0) AS "r14"("c68", "c69", "c70") UNION SELECT "r16"."c68", "r16"."c69", "r16"."c70" FROM (SELECT "r17"."package", "r17"."path", 2::smallint FROM "qti"."typed_declaration_name" AS "r17" WHERE "r17"."base_type" = 10::smallint OFFSET 0) AS "r16"("c68", "c69", "c70") UNION SELECT "r18"."c68", "r18"."c69", "r18"."c70" FROM (SELECT "r19"."package", "r19"."path", 5::smallint FROM "qti"."document" AS "r19" WHERE "r19"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r21"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r21" WHERE "r21"."package" = "r19"."package" AND "r21"."path" = "r19"."path" OFFSET 0) AS "r20"("c63")) OFFSET 0) AS "r18"("c68", "c69", "c70"))) AS "r5"("c68", "c69", "c70");
 
-INSERT INTO "qti_traits"."__stored_tptoirumbk" ("package", "path", "trait")
-SELECT "r8"."c52" AS "package", "r8"."c53" AS "path", "r8"."c54"::"qti"."item_trait_kind" AS "trait"
-FROM ((SELECT "r9"."c52", "r9"."c53", "r9"."c54" FROM (SELECT "r10"."package", "r10"."path", 0::smallint FROM "qti"."item_mode" AS "r10" WHERE "r10"."adaptive" = true OFFSET 0) AS "r9"("c52", "c53", "c54") UNION SELECT "r11"."c52", "r11"."c53", "r11"."c54" FROM (SELECT "r12"."package", "r12"."path", 2::smallint FROM "qti"."item_mode" AS "r12" WHERE "r12"."has_template_processing" = true OFFSET 0) AS "r11"("c52", "c53", "c54") UNION SELECT "r13"."c52", "r13"."c53", "r13"."c54" FROM (SELECT "r14"."package", "r14"."path", 4::smallint FROM "qti"."interaction" AS "r14" WHERE "r14"."kind" = 21::smallint OFFSET 0) AS "r13"("c52", "c53", "c54") UNION SELECT "r15"."c52", "r15"."c53", "r15"."c54" FROM (SELECT "r16"."package", "r16"."path", 1::smallint FROM "qti"."typed_declaration_name" AS "r16" WHERE "r16"."base_type" = 10::smallint OFFSET 0) AS "r15"("c52", "c53", "c54") UNION SELECT "r17"."c52", "r17"."c53", "r17"."c54" FROM (SELECT "r18"."package", "r18"."path", 3::smallint FROM "qti"."document" AS "r18" WHERE "r18"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r20"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r20" WHERE "r20"."package" = "r18"."package" AND "r20"."path" = "r18"."path" OFFSET 0) AS "r19"("c47")) OFFSET 0) AS "r17"("c52", "c53", "c54"))) AS "r8"("c52", "c53", "c54");
+INSERT INTO "qti_traits"."__stored_4nlw2ykxps" ("document", "item_package", "package", "path", "start", "trait")
+SELECT "r23"."c5" AS "document", "r23"."c6" AS "itemPackage", "r22"."package" AS "package", "r22"."path" AS "path", "r22"."start" AS "start", "r22"."trait" AS "trait"
+FROM "qti"."item_ref_trait" AS "r22" CROSS JOIN LATERAL (SELECT "r24"."document", "r24"."item_package" FROM "qti"."test_member" AS "r24" WHERE "r22"."package" = "r24"."package" AND "r22"."path" = "r24"."path" AND "r22"."start" = "r24"."start" OFFSET 0) AS "r23"("c5", "c6");
 
 INSERT INTO "timeback"."__stored_b4t5hllert" ("identifier", "kind", "number", "prior_version", "seq")
-SELECT "r21"."identifier" AS "identifier", "r21"."kind" AS "kind", "r21"."number" AS "number", "r23"."version" AS "priorVersion", "r21"."seq" AS "seq"
-FROM "timeback_stored"."document_version" AS "r21" CROSS JOIN "timeback_stored"."document_change" AS "r22" CROSS JOIN "timeback_stored"."document_change" AS "r23"
-WHERE "r21"."identifier" = "r22"."identifier" AND "r21"."kind" = "r22"."kind" AND "r21"."seq" = "r22"."seq" AND "r21"."identifier" = "r23"."identifier" AND "r21"."kind" = "r23"."kind" AND "r22"."prior" = "r23"."seq";
+SELECT "r25"."identifier" AS "identifier", "r25"."kind" AS "kind", "r25"."number" AS "number", "r27"."version" AS "priorVersion", "r25"."seq" AS "seq"
+FROM "timeback_stored"."document_version" AS "r25" CROSS JOIN "timeback_stored"."document_change" AS "r26" CROSS JOIN "timeback_stored"."document_change" AS "r27"
+WHERE "r25"."identifier" = "r26"."identifier" AND "r25"."kind" = "r26"."kind" AND "r25"."seq" = "r26"."seq" AND "r25"."identifier" = "r27"."identifier" AND "r25"."kind" = "r27"."kind" AND "r26"."prior" = "r27"."seq";
 
 INSERT INTO "timeback"."__stored_qntnajf34x" ("identifier", "kind", "number", "seq", "version")
-SELECT "r24"."identifier" AS "identifier", "r24"."kind" AS "kind", "r24"."number" AS "number", "r24"."seq" AS "seq", "r25"."c9" AS "version"
-FROM "timeback_stored"."document_version" AS "r24" CROSS JOIN LATERAL (SELECT "r26"."version" FROM "timeback_stored"."document_change" AS "r26" WHERE "r24"."identifier" = "r26"."identifier" AND "r24"."kind" = "r26"."kind" AND "r24"."seq" = "r26"."seq" OFFSET 0) AS "r25"("c9");
+SELECT "r28"."identifier" AS "identifier", "r28"."kind" AS "kind", "r28"."number" AS "number", "r28"."seq" AS "seq", "r29"."c9" AS "version"
+FROM "timeback_stored"."document_version" AS "r28" CROSS JOIN LATERAL (SELECT "r30"."version" FROM "timeback_stored"."document_change" AS "r30" WHERE "r28"."identifier" = "r30"."identifier" AND "r28"."kind" = "r30"."kind" AND "r28"."seq" = "r30"."seq" OFFSET 0) AS "r29"("c9");
 
 CREATE INDEX "__document_change_ix_identifier_kind_prior_5e23kd4khf" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "prior");
 
 INSERT INTO "timeback"."__stored_2t5q6mixyv" ("at", "created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "revision", "seq", "standing", "tools_seq", "updated_at", "version")
-SELECT "r27"."at" AS "at", "r27"."created_at" AS "createdAt", "r27"."has_metadata" AS "hasMetadata", "r27"."has_owner" AS "hasOwner", "r27"."has_tools" AS "hasTools", "r27"."identifier" AS "identifier", "r27"."kind" AS "kind", "r27"."metadata_seq" AS "metadataSeq", "r27"."owner_seq" AS "ownerSeq", "r27"."revision" AS "revision", "r27"."seq" AS "seq", "r27"."standing" AS "standing", "r27"."tools_seq" AS "toolsSeq", "r27"."updated_at" AS "updatedAt", "r27"."version" AS "version"
-FROM "timeback_stored"."document_change" AS "r27"
-WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r29"."identifier" FROM "timeback_stored"."document_change" AS "r29" WHERE "r29"."prior" = "r27"."seq" AND "r29"."identifier" = "r27"."identifier" AND "r29"."kind" = "r27"."kind" OFFSET 0) AS "r28"("c40"));
+SELECT "r31"."at" AS "at", "r31"."created_at" AS "createdAt", "r31"."has_metadata" AS "hasMetadata", "r31"."has_owner" AS "hasOwner", "r31"."has_tools" AS "hasTools", "r31"."identifier" AS "identifier", "r31"."kind" AS "kind", "r31"."metadata_seq" AS "metadataSeq", "r31"."owner_seq" AS "ownerSeq", "r31"."revision" AS "revision", "r31"."seq" AS "seq", "r31"."standing" AS "standing", "r31"."tools_seq" AS "toolsSeq", "r31"."updated_at" AS "updatedAt", "r31"."version" AS "version"
+FROM "timeback_stored"."document_change" AS "r31"
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r33"."identifier" FROM "timeback_stored"."document_change" AS "r33" WHERE "r33"."prior" = "r31"."seq" AND "r33"."identifier" = "r31"."identifier" AND "r33"."kind" = "r31"."kind" OFFSET 0) AS "r32"("c40"));
 
 INSERT INTO "timeback"."__stored_2vqq5vrebc" ("created_at", "has_metadata", "has_owner", "has_tools", "identifier", "kind", "metadata_seq", "owner_seq", "prior_created_at", "prior_has_metadata", "prior_has_owner", "prior_has_tools", "prior_metadata_seq", "prior_owner_seq", "prior_revision", "prior_source", "prior_standing", "prior_tools_seq", "prior_updated_at", "prior_version", "revision", "seq", "source", "standing", "tools_seq", "updated_at", "version")
-SELECT "r30"."created_at" AS "createdAt", "r30"."has_metadata" AS "hasMetadata", "r30"."has_owner" AS "hasOwner", "r30"."has_tools" AS "hasTools", "r30"."identifier" AS "identifier", "r30"."kind" AS "kind", "r30"."metadata_seq" AS "metadataSeq", "r30"."owner_seq" AS "ownerSeq", "r31"."created_at" AS "priorCreatedAt", "r31"."has_metadata" AS "priorHasMetadata", "r31"."has_owner" AS "priorHasOwner", "r31"."has_tools" AS "priorHasTools", "r31"."metadata_seq" AS "priorMetadataSeq", "r31"."owner_seq" AS "priorOwnerSeq", "r31"."revision" AS "priorRevision", "r31"."source" AS "priorSource", "r31"."standing" AS "priorStanding", "r31"."tools_seq" AS "priorToolsSeq", "r31"."updated_at" AS "priorUpdatedAt", "r31"."version" AS "priorVersion", "r30"."revision" AS "revision", "r30"."seq" AS "seq", "r30"."source" AS "source", "r30"."standing" AS "standing", "r30"."tools_seq" AS "toolsSeq", "r30"."updated_at" AS "updatedAt", "r30"."version" AS "version"
-FROM "timeback_stored"."document_change" AS "r30" CROSS JOIN "timeback_stored"."document_change" AS "r31"
-WHERE "r30"."identifier" = "r31"."identifier" AND "r30"."kind" = "r31"."kind" AND "r30"."prior" = "r31"."seq";
+SELECT "r34"."created_at" AS "createdAt", "r34"."has_metadata" AS "hasMetadata", "r34"."has_owner" AS "hasOwner", "r34"."has_tools" AS "hasTools", "r34"."identifier" AS "identifier", "r34"."kind" AS "kind", "r34"."metadata_seq" AS "metadataSeq", "r34"."owner_seq" AS "ownerSeq", "r35"."created_at" AS "priorCreatedAt", "r35"."has_metadata" AS "priorHasMetadata", "r35"."has_owner" AS "priorHasOwner", "r35"."has_tools" AS "priorHasTools", "r35"."metadata_seq" AS "priorMetadataSeq", "r35"."owner_seq" AS "priorOwnerSeq", "r35"."revision" AS "priorRevision", "r35"."source" AS "priorSource", "r35"."standing" AS "priorStanding", "r35"."tools_seq" AS "priorToolsSeq", "r35"."updated_at" AS "priorUpdatedAt", "r35"."version" AS "priorVersion", "r34"."revision" AS "revision", "r34"."seq" AS "seq", "r34"."source" AS "source", "r34"."standing" AS "standing", "r34"."tools_seq" AS "toolsSeq", "r34"."updated_at" AS "updatedAt", "r34"."version" AS "version"
+FROM "timeback_stored"."document_change" AS "r34" CROSS JOIN "timeback_stored"."document_change" AS "r35"
+WHERE "r34"."identifier" = "r35"."identifier" AND "r34"."kind" = "r35"."kind" AND "r34"."prior" = "r35"."seq";
 
 CREATE TABLE "qti"."__timeback_key_head_2rcllqvhhn" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
@@ -1809,13 +1811,13 @@ COMMENT ON TABLE "qti"."__stored_wyciv4xk6w" IS 'stored canonical relation 232fa
 
 COMMENT ON CONSTRAINT "__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n" ON "qti"."__stored_wyciv4xk6w" IS 'key __canonical_232fa50baa3182ee(package, path)';
 
-COMMENT ON TABLE "qti_traits"."__stored_777g3rfdw5" IS 'stored canonical relation a4302c89ff2eacd9482d48b169bce98c7b3c3b233127e0943635bd846daafd73';
+COMMENT ON TABLE "qti_traits"."__stored_o6yobz577k" IS 'stored canonical relation 1531ce0f1eeb54a158eff48e8ea3761536981588bbf9526a298a0f4b3d6aeebb';
 
-COMMENT ON CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_sgwb7if5zc" ON "qti_traits"."__stored_777g3rfdw5" IS 'key ItemRefTraitItem(package, path, start, trait)';
+COMMENT ON CONSTRAINT "__item_trait_key_package_path_trait_vqxgvwcvsy" ON "qti_traits"."__stored_o6yobz577k" IS 'key ItemTrait(package, path, trait)';
 
-COMMENT ON TABLE "qti_traits"."__stored_tptoirumbk" IS 'stored canonical relation e2e8bce2a4d5808844f9473865a4a75f19f2cb1c8dd72172217cd6af92a6b65d';
+COMMENT ON TABLE "qti_traits"."__stored_4nlw2ykxps" IS 'stored canonical relation a823e83a028617ef0fcc005e42688ce8b996861217a6b1783e76c06c259b4e36';
 
-COMMENT ON CONSTRAINT "__item_trait_key_package_path_trait_yw2zdrcbbq" ON "qti_traits"."__stored_tptoirumbk" IS 'key ItemTrait(package, path, trait)';
+COMMENT ON CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_3ri6w4hvdy" ON "qti_traits"."__stored_4nlw2ykxps" IS 'key ItemRefTraitItem(package, path, start, trait)';
 
 COMMENT ON TABLE "timeback"."__stored_b4t5hllert" IS 'stored canonical relation 4bbecc7093ec4a593287e60fe421ac80b8c5c2b4c8d58046e0f6785ff7167058';
 

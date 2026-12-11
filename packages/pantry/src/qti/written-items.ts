@@ -125,6 +125,8 @@ export const itemFacts = (pkg: string, text: string) => {
       {
         ...place,
         adaptive: false,
+        hasAutoplay: false,
+        hasPartialCredit: false,
         hasTemplateProcessing: false,
         root: "item",
         timeDependent: false,
