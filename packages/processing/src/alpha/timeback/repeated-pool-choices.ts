@@ -76,20 +76,27 @@ export interface RepeatedPoolChoices {
 }
 
 /**
- * Each interaction whose choices a response names, to its choices' classes.
+ * Each interaction whose choices a response names, to how its choices are pooled: by class, a
+ * directed pair's source classes and target classes on their sides, and a match interaction's two
+ * sets on theirs.
  */
-const pools: Readonly<Record<string, readonly string[]>> = {
-  "qti-associate-interaction": ["qti-simple-associable-choice"],
-  "qti-choice-interaction": ["qti-simple-choice"],
-  "qti-gap-match-interaction": ["qti-gap", "qti-gap-text", "qti-gap-img"],
-  "qti-graphic-associate-interaction": ["qti-associable-hotspot"],
-  "qti-graphic-gap-match-interaction": ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text"],
-  "qti-graphic-order-interaction": ["qti-hotspot-choice"],
-  "qti-hotspot-interaction": ["qti-hotspot-choice"],
-  "qti-hottext-interaction": ["qti-hottext"],
-  "qti-inline-choice-interaction": ["qti-inline-choice"],
-  "qti-match-interaction": ["qti-simple-associable-choice"],
-  "qti-order-interaction": ["qti-simple-choice"],
+const sides: Readonly<
+  Record<string, { readonly source: readonly string[]; readonly target: readonly string[] }>
+> = {
+  "qti-associate-interaction": { source: ["qti-simple-associable-choice"], target: [] },
+  "qti-choice-interaction": { source: ["qti-simple-choice"], target: [] },
+  "qti-gap-match-interaction": { source: ["qti-gap-img", "qti-gap-text"], target: ["qti-gap"] },
+  "qti-graphic-associate-interaction": { source: ["qti-associable-hotspot"], target: [] },
+  "qti-graphic-gap-match-interaction": {
+    source: ["qti-gap-img", "qti-gap-text"],
+    target: ["qti-associable-hotspot"],
+  },
+  "qti-graphic-order-interaction": { source: ["qti-hotspot-choice"], target: [] },
+  "qti-hotspot-interaction": { source: ["qti-hotspot-choice"], target: [] },
+  "qti-hottext-interaction": { source: ["qti-hottext"], target: [] },
+  "qti-inline-choice-interaction": { source: ["qti-inline-choice"], target: [] },
+  "qti-match-interaction": { source: ["qti-simple-associable-choice"], target: [] },
+  "qti-order-interaction": { source: ["qti-simple-choice"], target: [] },
 };
 
 /**
@@ -103,16 +110,6 @@ const shownBy: ReadonlySet<string> = new Set([
   "qti-modal-feedback",
   "qti-template-block",
   "qti-template-inline",
-]);
-
-/**
- * The interactions whose response is one identifier, by their choices.
- */
-const identifierPools: ReadonlySet<string> = new Set([
-  "qti-choice-interaction",
-  "qti-hotspot-interaction",
-  "qti-hottext-interaction",
-  "qti-inline-choice-interaction",
 ]);
 
 /**
@@ -204,8 +201,98 @@ const namesIn = (element: XmlElement): readonly string[] => {
 };
 
 /**
+ * One identifier repeated within one pool of an interaction.
+ */
+interface Repeat {
+  readonly copies: readonly XmlElement[];
+  readonly identifier: string;
+  readonly response: string;
+  readonly side: "source" | "target";
+  readonly to: readonly string[];
+}
+
+/**
+ * Each pool of an interaction: its side and its choices, in document order.
+ *
+ * @param interaction - The interaction.
+ * @returns Its pools.
+ */
+const poolsOf = (
+  interaction: XmlElement,
+): readonly { readonly choices: readonly XmlElement[]; readonly side: "source" | "target" }[] => {
+  const pooled = sides[interaction.local];
+  if (pooled === undefined) {
+    return [];
+  }
+
+  if (interaction.local === "qti-match-interaction") {
+    return qtiChildren(interaction)
+      .filter((child) => child.local === "qti-simple-match-set")
+      .slice(0, 2)
+      .map((set, index) => ({
+        choices: qtiDescendants(set).filter(
+          (each) => each.local === "qti-simple-associable-choice",
+        ),
+        side: index === 0 ? "source" : "target",
+      }));
+  }
+
+  return [
+    ...pooled.source.map((local) => ({
+      choices: qtiDescendants(interaction).filter((each) => each.local === local),
+      side: "source" as const,
+    })),
+    ...pooled.target.map((local) => ({
+      choices: qtiDescendants(interaction).filter((each) => each.local === local),
+      side: "target" as const,
+    })),
+  ];
+};
+
+/**
+ * The template a response processing names, by its name, where it writes no rules of its own.
+ *
+ * @param processing - The response processing.
+ * @returns The template's name, `match_correct` say; `undefined` where it names none or writes
+ *   rules.
+ */
+const templateOf = (processing: XmlElement | undefined): string | undefined => {
+  const template = processing === undefined ? undefined : attributeOf(processing, "template");
+  if (processing === undefined || template === undefined || qtiChildren(processing).length > 0) {
+    return undefined;
+  }
+
+  return collapsed(template).replace(regex("\\.xml$"), "").split("/").at(-1);
+};
+
+/**
+ * Whether an element is a match of a response with its key: `qti-match` of `qti-variable` and
+ * `qti-correct` of the response, in either order.
+ *
+ * @param element - The element.
+ * @param response - The response.
+ * @returns Whether it is.
+ */
+const isKeyMatch = (element: XmlElement, response: string): boolean => {
+  const operands = qtiChildren(element);
+
+  return (
+    element.local === "qti-match" &&
+    operands.length === 2 &&
+    operands.some((operand) => operand.local === "qti-variable") &&
+    operands.some((operand) => operand.local === "qti-correct") &&
+    operands.every((operand) => collapsed(attributeOf(operand, "identifier") ?? "") === response)
+  );
+};
+
+/**
+ * The reads of a response that see no identifier of its value.
+ */
+const blind: ReadonlySet<string> = new Set(["qti-container-size", "qti-is-null"]);
+
+/**
  * An item with each identifier repeated within one interaction's choices written apart, where an
- * exact rename exists, and the record.
+ * exact rewrite exists, and the record.
  *
  * @param root - The item.
  * @returns The item, what was written apart, and what was listed.
@@ -219,145 +306,278 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
       return identifier === undefined ? [] : [collapsed(identifier)];
     }),
   );
-  const declarations = new Map(
-    qtiChildren(root)
-      .filter((child) => child.local === "qti-response-declaration")
-      .map((child) => [collapsed(attributeOf(child, "identifier") ?? ""), child] as const),
-  );
-  const processing = qtiChildren(root).find((child) => child.local === "qti-response-processing");
-  const renamed = new Map<XmlElement, string>();
-  const keys = new Map<XmlElement, string>();
-  const entries = new Map<XmlElement, readonly string[]>();
-  const memberships = new Map<string, Map<string, readonly string[]>>();
-  const apart: ChoicesApart[] = [];
-  const listed: ChoicesListed[] = [];
-  let writeTemplate = false;
-
-  for (const interaction of everything) {
-    const classes = pools[interaction.local];
-    if (classes === undefined) {
-      continue;
+  const mint = (identifier: string, index: number): string => {
+    let minted = `${plainName(identifier)}_${index + 1}`;
+    for (let suffix = 2; reserved.has(minted); suffix += 1) {
+      minted = `${plainName(identifier)}_${index + 1}_${suffix}`;
     }
 
+    reserved.add(minted);
+
+    return minted;
+  };
+  const processing = qtiChildren(root).find((child) => child.local === "qti-response-processing");
+  const rules = processing === undefined ? [] : qtiDescendants(processing);
+  const template = templateOf(processing);
+
+  const repeats: Repeat[] = [];
+  for (const interaction of everything) {
     const response = collapsed(attributeOf(interaction, "response-identifier") ?? "");
-    for (const local of classes) {
+    for (const { choices, side } of poolsOf(interaction)) {
       const byIdentifier = new Map<string, XmlElement[]>();
-      for (const choice of qtiDescendants(interaction).filter((each) => each.local === local)) {
+      for (const choice of choices) {
         const identifier = collapsed(attributeOf(choice, "identifier") ?? "");
         byIdentifier.set(identifier, [...(byIdentifier.get(identifier) ?? []), choice]);
       }
 
       for (const [identifier, copies] of byIdentifier) {
-        const [first] = copies;
-        if (copies.length < 2 || first === undefined) {
-          continue;
+        if (copies.length > 1) {
+          repeats.push({
+            copies,
+            identifier,
+            response,
+            side,
+            to: copies.map((_, index) => mint(identifier, index)),
+          });
         }
-
-        const copySet = new Set<XmlElement>(copies);
-        const carriers = new Set(
-          everything
-            .filter(
-              (element) =>
-                element.local === "qti-set-outcome-value" &&
-                qtiDescendants(element).some(
-                  (read) =>
-                    read.local === "qti-variable" &&
-                    collapsed(attributeOf(read, "identifier") ?? "") === response,
-                ),
-            )
-            .map((element) => collapsed(attributeOf(element, "identifier") ?? "")),
-        );
-        const naming = everything.filter(
-          (element) =>
-            !copySet.has(element) &&
-            (namesIn(element).includes(identifier) ||
-              (shownBy.has(element.local) &&
-                carriers.has(collapsed(attributeOf(element, "outcome-identifier") ?? "")) &&
-                collapsed(attributeOf(element, "identifier") ?? "") === identifier)),
-        );
-        const declaration = declarations.get(response);
-        const list = (detail: string): void => {
-          listed.push({ detail, identifier, place: first.start, response });
-        };
-
-        const to = copies.map((_, index) => {
-          let minted = `${plainName(identifier)}_${index + 1}`;
-          for (let suffix = 2; reserved.has(minted); suffix += 1) {
-            minted = `${plainName(identifier)}_${index + 1}_${suffix}`;
-          }
-
-          reserved.add(minted);
-
-          return minted;
-        });
-
-        if (naming.length > 0) {
-          const single =
-            declaration !== undefined &&
-            identifierPools.has(interaction.local) &&
-            collapsed(attributeOf(declaration, "cardinality") ?? "") === "single" &&
-            collapsed(attributeOf(declaration, "base-type") ?? "") === "identifier";
-          const inDeclaration =
-            declaration !== undefined &&
-            naming.every((element) => qtiDescendants(declaration).includes(element));
-          const template =
-            processing === undefined ? undefined : attributeOf(processing, "template");
-          const templateName =
-            template === undefined ? "" : collapsed(template).replace(regex("\\.xml$"), "");
-          const byTemplate =
-            processing !== undefined &&
-            qtiChildren(processing).length === 0 &&
-            (templateName.endsWith("/match_correct") || templateName.endsWith("/map_response")) &&
-            response === "RESPONSE";
-          if (!single) {
-            list(
-              `${identifier} is borne by ${copies.length} choices of a response that is not one identifier: its copies would count apart where the old identifier counted once`,
-            );
-            continue;
-          }
-
-          if (!inDeclaration || !byTemplate) {
-            list(
-              `${identifier} is named outside ${response}'s key and mapping, or ${response} is graded by rules: no membership rewrite is checked exact there`,
-            );
-            continue;
-          }
-
-          for (const element of naming) {
-            if (element.local === "qti-value") {
-              keys.set(element, to[0] ?? identifier);
-            } else if (element.local === "qti-map-entry") {
-              entries.set(element, to);
-            }
-          }
-
-          const keyed = naming.some(
-            (element) =>
-              element.local === "qti-value" &&
-              qtiDescendants(declaration).some(
-                (part) =>
-                  part.local === "qti-correct-response" && qtiChildren(part).includes(element),
-              ),
-          );
-          if (templateName.endsWith("/match_correct") && keyed) {
-            writeTemplate = true;
-            const own = memberships.get(response) ?? new Map<string, readonly string[]>();
-            own.set(to[0] ?? identifier, to);
-            memberships.set(response, own);
-          }
-        }
-
-        copies.forEach((copy, index) => {
-          renamed.set(copy, to[index] ?? identifier);
-        });
-        apart.push({
-          equivalence: naming.length > 0 ? "keyed" : "unnamed",
-          from: identifier,
-          response,
-          to,
-        });
       }
     }
+  }
+
+  if (repeats.length === 0) {
+    return { apart: [], listed: [], root };
+  }
+
+  const renamed = new Map<XmlElement, string>();
+  const keys = new Map<XmlElement, string>();
+  const entries = new Map<XmlElement, readonly string[]>();
+  const keyMatches = new Map<string, (variable: XmlElement, places: Places) => XmlElement>();
+  const apart: ChoicesApart[] = [];
+  const listed: ChoicesListed[] = [];
+  let writeTemplate = false;
+
+  for (const response of new Set(repeats.map((repeat) => repeat.response))) {
+    const own = repeats.filter((repeat) => repeat.response === response);
+    const declaration = everything.find(
+      (element) =>
+        element.local === "qti-response-declaration" &&
+        collapsed(attributeOf(element, "identifier") ?? "") === response,
+    );
+    const carriers = new Set(
+      everything
+        .filter(
+          (element) =>
+            element.local === "qti-set-outcome-value" &&
+            qtiDescendants(element).some(
+              (read) =>
+                read.local === "qti-variable" &&
+                collapsed(attributeOf(read, "identifier") ?? "") === response,
+            ),
+        )
+        .map((element) => collapsed(attributeOf(element, "identifier") ?? "")),
+    );
+    const copiesOf = new Set(own.flatMap((repeat) => repeat.copies));
+    const namingOf = (identifier: string): readonly XmlElement[] =>
+      everything.filter(
+        (element) =>
+          !copiesOf.has(element) &&
+          (namesIn(element).includes(identifier) ||
+            (shownBy.has(element.local) &&
+              carriers.has(collapsed(attributeOf(element, "outcome-identifier") ?? "")) &&
+              collapsed(attributeOf(element, "identifier") ?? "") === identifier)),
+      );
+    const naming = own.flatMap((repeat) => namingOf(repeat.identifier));
+    const record = (equivalence: "keyed" | "unnamed"): void => {
+      for (const repeat of own) {
+        repeat.copies.forEach((copy, index) => {
+          renamed.set(copy, repeat.to[index] ?? repeat.identifier);
+        });
+        apart.push({ equivalence, from: repeat.identifier, response, to: repeat.to });
+      }
+    };
+    const list = (detail: string): void => {
+      for (const repeat of own) {
+        listed.push({
+          detail,
+          identifier: repeat.identifier,
+          place: repeat.copies[0]?.start ?? root.start,
+          response,
+        });
+      }
+    };
+
+    if (naming.length === 0) {
+      record("unnamed");
+      continue;
+    }
+
+    const cardinality = collapsed(
+      (declaration === undefined ? undefined : attributeOf(declaration, "cardinality")) ?? "",
+    );
+    const base = collapsed(
+      (declaration === undefined ? undefined : attributeOf(declaration, "base-type")) ?? "",
+    );
+    const reads = rules.filter(
+      (element) =>
+        collapsed(attributeOf(element, "identifier") ?? "") === response &&
+        element.local !== "qti-set-outcome-value",
+    );
+    const byRules =
+      reads.length > 0 &&
+      reads.every((read) =>
+        rules.some(
+          (parent) =>
+            qtiChildren(parent).includes(read) &&
+            (isKeyMatch(parent, response) ||
+              (blind.has(parent.local) && read.local === "qti-variable")),
+        ),
+      );
+    const byTemplate =
+      response === "RESPONSE" &&
+      (template === "match_correct" || (template === "map_response" && cardinality === "single"));
+    const correct =
+      declaration === undefined
+        ? []
+        : qtiChildren(declaration)
+            .filter((part) => part.local === "qti-correct-response")
+            .flatMap((part) => qtiChildren(part).filter((value) => value.local === "qti-value"));
+    const inKey = new Set(correct);
+    const mapped = naming.some((element) => element.local === "qti-map-entry");
+    if (
+      declaration === undefined ||
+      !naming.every((element) =>
+        element.local === "qti-map-entry"
+          ? qtiDescendants(declaration).includes(element)
+          : inKey.has(element),
+      ) ||
+      !(byTemplate || byRules)
+    ) {
+      list(
+        `${own.map((repeat) => repeat.identifier).join(", ")} of ${response} named outside its key and mapping, or ${response} read other than by a match with its key: no rewrite is checked exact there`,
+      );
+      continue;
+    }
+
+    /**
+     * Each form a key token takes, on a side: its copies where it is repeated there, else itself.
+     *
+     * @param token - The token.
+     * @param side - Its side.
+     * @returns Its forms.
+     */
+    const formsOf = (token: string, side: "source" | "target"): readonly string[] =>
+      own.find((repeat) => repeat.identifier === token && repeat.side === side)?.to ?? [token];
+    const pairSide = (index: number): "source" | "target" =>
+      base === "directedPair" && index === 1 ? "target" : "source";
+    const valueForms = (text: string): readonly string[] => {
+      const tokens = collapsed(text).split(" ");
+      if (base === "identifier") {
+        return formsOf(collapsed(text), "source");
+      }
+
+      const [left, right] = tokens;
+      if (tokens.length !== 2 || left === undefined || right === undefined) {
+        return [collapsed(text)];
+      }
+
+      return formsOf(left, pairSide(0)).flatMap((one) =>
+        formsOf(right, pairSide(1)).map((other) => `${one} ${other}`),
+      );
+    };
+
+    if (cardinality === "single" && base === "identifier") {
+      for (const element of naming) {
+        const forms = valueForms(
+          element.local === "qti-map-entry"
+            ? (attributeOf(element, "map-key") ?? "")
+            : textOf(element),
+        );
+        if (element.local === "qti-map-entry") {
+          entries.set(element, forms);
+        } else {
+          keys.set(element, forms[0] ?? textOf(element));
+        }
+      }
+
+      const [key] = correct;
+      const keyForms = key === undefined ? [] : valueForms(textOf(key));
+      keyMatches.set(response, (variable, places) =>
+        made(places, "qti-member", {}, [
+          variable,
+          made(
+            places,
+            "qti-multiple",
+            {},
+            keyForms.map((form) =>
+              made(places, "qti-base-value", { "base-type": "identifier" }, [
+                { kind: "text", value: form },
+              ]),
+            ),
+          ),
+        ]),
+      );
+    } else if (
+      (cardinality === "multiple" || cardinality === "ordered") &&
+      ["directedPair", "identifier", "pair"].includes(base) &&
+      !mapped &&
+      new Set(correct.map((value) => collapsed(textOf(value)))).size === correct.length
+    ) {
+      const keyForms = correct.map((value) => valueForms(textOf(value)));
+      for (const value of correct) {
+        keys.set(value, valueForms(textOf(value))[0] ?? textOf(value));
+      }
+
+      if (cardinality === "ordered" && keyForms.some((forms) => forms.length > 1)) {
+        list(`${response} is ordered: its key's order over copies is not written`);
+        continue;
+      }
+
+      keyMatches.set(response, (variable, places) => {
+        const member = (form: string): XmlElement =>
+          made(places, "qti-member", {}, [
+            made(places, "qti-base-value", { "base-type": base }, [{ kind: "text", value: form }]),
+            copiedAt(variable, places),
+          ]);
+        const exactlyOne = (forms: readonly string[]): XmlElement => {
+          if (forms.length === 1) {
+            return member(forms[0] ?? "");
+          }
+
+          const apartPairs = forms.flatMap((one, at) =>
+            forms
+              .slice(at + 1)
+              .map((other) =>
+                made(places, "qti-not", {}, [
+                  made(places, "qti-and", {}, [member(one), member(other)]),
+                ]),
+              ),
+          );
+
+          return made(places, "qti-and", {}, [
+            made(places, "qti-or", {}, forms.map(member)),
+            ...apartPairs,
+          ]);
+        };
+
+        return made(places, "qti-and", {}, [
+          made(places, "qti-equal", { "tolerance-mode": "exact" }, [
+            made(places, "qti-container-size", {}, [variable]),
+            made(places, "qti-base-value", { "base-type": "integer" }, [
+              { kind: "text", value: String(correct.length) },
+            ]),
+          ]),
+          ...keyForms.map(exactlyOne),
+        ]);
+      });
+    } else {
+      list(
+        `${response} is ${cardinality} ${base}${mapped ? " with a mapping" : ""}: its copies would count apart where the identifier counted once, and no rewrite of its key is exact`,
+      );
+      continue;
+    }
+
+    writeTemplate ||= byTemplate && template === "match_correct";
+    record("keyed");
   }
 
   if (renamed.size === 0) {
@@ -367,44 +587,23 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
   const places: Places = { next: placePast(root) };
 
   /**
-   * A match of a response with its key, written as membership in its key's copies.
+   * A match of a response with its key, written as its copies' equivalent.
    *
    * @param element - The element.
    * @returns It, rewritten where it is such a match.
    */
-  const asMembership = (element: XmlElement): XmlElement => {
-    const [variable, correct] = qtiChildren(element);
+  const keyMatched = (element: XmlElement): XmlElement => {
+    const variable = qtiChildren(element).find((operand) => operand.local === "qti-variable");
     const response = collapsed(attributeOf(variable ?? element, "identifier") ?? "");
-    const own = memberships.get(response);
-    if (
-      element.local !== "qti-match" ||
-      variable?.local !== "qti-variable" ||
-      correct?.local !== "qti-correct" ||
-      own === undefined ||
-      collapsed(attributeOf(correct, "identifier") ?? "") !== response
-    ) {
-      return element;
-    }
+    const written = keyMatches.get(response);
 
-    const [copies] = own.values();
-
-    return made(places, "qti-member", {}, [
-      copiedAt(variable, places),
-      made(
-        places,
-        "qti-multiple",
-        {},
-        (copies ?? []).map((copy) =>
-          made(places, "qti-base-value", { "base-type": "identifier" }, [
-            { kind: "text", value: copy },
-          ]),
-        ),
-      ),
-    ]);
+    return variable === undefined || written === undefined || !isKeyMatch(element, response)
+      ? element
+      : written(variable, places);
   };
 
   /**
-   * A tree with every rename, key, entry and membership written.
+   * A tree with every rename, key, entry and match written.
    *
    * @param element - The tree.
    * @returns It.
@@ -437,7 +636,7 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
         next = { ...next, children: [{ kind: "text", value: key }] };
       }
 
-      children.push(asMembership(next));
+      children.push(keyMatched(next));
     }
 
     return withChildren(element, children);
@@ -445,11 +644,11 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
 
   let repaired = written(root);
   if (writeTemplate && processing !== undefined) {
-    const template = publishedTemplate(attributeOf(processing, "template") ?? "");
-    const rules =
-      template === undefined
+    const expanded = publishedTemplate(attributeOf(processing, "template") ?? "");
+    const rulesOf =
+      expanded === undefined
         ? []
-        : qtiChildren(template).map((rule) => written(copiedAt(rule, places)));
+        : qtiChildren(expanded).map((rule) => written(copiedAt(rule, places)));
     repaired = withChildren(
       repaired,
       repaired.children.map((child): XmlNode =>
@@ -459,7 +658,7 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
               attributes: child.attributes.filter(
                 (attribute) => attribute.namespace !== "" || attribute.local !== "template",
               ),
-              children: rules,
+              children: rulesOf,
             }
           : child,
       ),

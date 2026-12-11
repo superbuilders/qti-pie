@@ -1,0 +1,127 @@
+/**
+ * TimeBack's responses several interactions are bound to, bound apart
+ * (`#processing/alpha/timeback/shared-responses.ts`), on synthetic look-alikes of the store's two
+ * shapes. The oracle is QTI-service's ruling, stated by hand for every answer: a text entry beside
+ * the choice it shares a response with is scored by nothing, so the choice alone decides; two boxes
+ * of one response with one key are credited when both are correct (their repeated choices then
+ * written apart by `choiceIdentity`, as the converter runs it next). The core refuses each item as
+ * stored and compiles it repaired.
+ */
+import { assert, describe, it } from "@effect/vitest";
+import { choiceIdentity } from "#processing/alpha/timeback/choice-identity.ts";
+import { sharedResponses } from "#processing/alpha/timeback/shared-responses.ts";
+import { compileItem } from "#processing/entries.ts";
+import type { CompiledItem } from "#processing/program.ts";
+import { noRubrics } from "#processing/rubric.ts";
+import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { textValue } from "#processing/value.ts";
+import type { XmlElement } from "#processing/xml.ts";
+
+/**
+ * QTI 3.0.1's namespace.
+ */
+const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+
+/**
+ * An item: R a single identifier keyed `o0`, the body given, SCORE 1 where R matches its key.
+ *
+ * @param body - The item body.
+ * @returns The item's text.
+ */
+const item = (body: string): string =>
+  `<qti-assessment-item xmlns="${ns}" identifier="s" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="R" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>o0</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body>${body}</qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="R"/><qti-correct identifier="R"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`;
+
+/**
+ * An inline choice bound to a response, offering `o0` and `o1`.
+ *
+ * @param response - The response.
+ * @returns The interaction.
+ */
+const box = (response: string): string =>
+  `<qti-inline-choice-interaction response-identifier="${response}"><qti-inline-choice identifier="o0">4</qti-inline-choice><qti-inline-choice identifier="o1">2</qti-inline-choice></qti-inline-choice-interaction>`;
+
+/**
+ * An item compiled on the core's entry, the test failing on a refusal.
+ *
+ * @param root - The item.
+ * @returns It compiled.
+ */
+const core = (root: XmlElement): CompiledItem => {
+  const compiled = compileItem(root, { sha256: "6".repeat(64) }, noRubrics);
+
+  return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+};
+
+/**
+ * The SCORE an answer leaves.
+ *
+ * @param compiled - The item.
+ * @param posted - Each response's text, by identifier.
+ * @returns The score.
+ */
+const scoreOf = (compiled: CompiledItem, posted: Readonly<Record<string, string>>): number => {
+  const values = new Map(
+    [...compiled.declarations.values()]
+      .filter((declaration) => declaration.role === "response")
+      .map((declaration) => {
+        const text = posted[declaration.identifier] ?? "";
+        const base = declaration.identifier === "R_typed" ? "string" : "identifier";
+
+        return [declaration.identifier, textValue(base, text)] as const;
+      }),
+  );
+  const grade = gradedOnce(compiled, values, new Map());
+  if ("failure" in grade || grade.result.kind !== "done") {
+    return assert.fail("graded");
+  }
+
+  const score = grade.result.outcomes.get("SCORE");
+
+  return score?.kind === "single" && score.base === "float" ? score.value : Number.NaN;
+};
+
+describe("sharedResponses", () => {
+  it("credits two boxes of one response with one key when both are correct", () => {
+    const stored = item(`<p>Has ${box("R")} angles, so ${box("R")} pairs.</p>`);
+    assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
+    const done = sharedResponses(rootOf(stored));
+    assert.deepStrictEqual(done.apart, [{ kind: "split", response: "R", to: ["R_2"] }]);
+    const renamed = choiceIdentity(done.root);
+    const compiled = core(renamed.kind === "renamed" ? renamed.root : assert.fail(renamed.detail));
+    assert.deepStrictEqual(
+      [
+        { R: "o0", R_2: "tb_c_2_o0" },
+        { R: "o0", R_2: "tb_c_2_o1" },
+        { R: "o1", R_2: "tb_c_2_o0" },
+        { R: "o1", R_2: "tb_c_2_o1" },
+      ].map((answer) => scoreOf(compiled, answer)),
+      [1, 0, 0, 0],
+    );
+  });
+
+  it("binds a text entry beside the choice it shares a response with to a response nothing scores", () => {
+    const stored = item(
+      `<p>The left side is <qti-text-entry-interaction response-identifier="R"/> reactions.</p>${box("R")}`,
+    );
+    assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
+    const done = sharedResponses(rootOf(stored));
+    assert.deepStrictEqual(done.apart, [{ kind: "unscored-text", response: "R", to: ["R_typed"] }]);
+    const compiled = core(done.root);
+    assert.deepStrictEqual(
+      [
+        { R: "o0", R_typed: "light" },
+        { R: "o1", R_typed: "o0" },
+        { R: "o0", R_typed: "" },
+      ].map((answer) => scoreOf(compiled, answer)),
+      [1, 0, 1],
+      "the choice alone decides",
+    );
+  });
+
+  it("returns an item no response of which is bound twice itself", () => {
+    const root = rootOf(item(`<p>${box("R")}</p>`));
+    const done = sharedResponses(root);
+    assert.strictEqual(done.root, root);
+    assert.deepStrictEqual([done.apart, done.listed], [[], []]);
+  });
+});

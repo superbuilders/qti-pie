@@ -61,6 +61,12 @@ export { binsSvg, gapBins } from "#processing/alpha/timeback/gap-bins.ts";
 export { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
 export { strayChoices } from "#processing/alpha/timeback/stray-choices.ts";
 export { repeatedPoolChoices } from "#processing/alpha/timeback/repeated-pool-choices.ts";
+export { sharedResponses } from "#processing/alpha/timeback/shared-responses.ts";
+export type {
+  ResponseApart,
+  ResponseListed,
+  SharedResponses,
+} from "#processing/alpha/timeback/shared-responses.ts";
 export type {
   ChoicesApart,
   ChoicesListed,

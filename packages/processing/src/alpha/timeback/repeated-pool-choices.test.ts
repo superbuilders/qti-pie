@@ -2,17 +2,20 @@
  * TimeBack's choices repeated within one interaction, written apart
  * (`#processing/alpha/timeback/repeated-pool-choices.ts`), on synthetic look-alikes of the store's
  * shapes. The oracle is the old service's grade, stated by hand for every answer: an identifier
- * the item names nowhere else credited no answer and credits none; a keyed identifier credited
- * every copy and credits every copy; and the core compiles each repaired item, where it refuses it
- * as stored. A multiple response's repeat is listed and left.
+ * the item names nowhere else credited no answer and credits none; a keyed identifier credited an
+ * answer naming it once, whichever copy the child chose, and none naming it twice; and the core
+ * compiles each repaired item, where it refuses it as stored.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { repeatedPoolChoices } from "#processing/alpha/timeback/repeated-pool-choices.ts";
+import { containerOfSingles } from "#processing/compile/declarations.ts";
 import { compileItem } from "#processing/entries.ts";
+import { readValue } from "#processing/lexical.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { noRubrics } from "#processing/rubric.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
-import { textValue } from "#processing/value.ts";
+import { nullOf } from "#processing/value.ts";
+import type { Single, Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
@@ -21,26 +24,36 @@ import type { XmlElement } from "#processing/xml.ts";
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
- * A hottext item: words bearing the identifiers given, keyed and graded as given.
+ * The published match_correct template.
+ */
+const matchCorrect = `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>`;
+
+/**
+ * An item: RESPONSE declared, keyed, an interaction bound to it, graded as given.
  *
- * @param cardinality - RESPONSE's cardinality.
- * @param key - Its correct value.
- * @param ids - Each word's identifier.
+ * @param declared - RESPONSE's cardinality and base type, as attributes.
+ * @param key - Its correct values.
+ * @param interaction - The interaction.
  * @param processing - The response processing.
  * @returns The item's text.
  */
 const item = (
-  cardinality: string,
-  key: string,
-  ids: readonly string[],
+  declared: string,
+  key: readonly string[],
+  interaction: string,
   processing: string,
 ): string =>
-  `<qti-assessment-item xmlns="${ns}" identifier="h" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="identifier"><qti-correct-response><qti-value>${key}</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-hottext-interaction response-identifier="RESPONSE" max-choices="1"><p>${ids.map((id, at) => `<qti-hottext identifier="${id}">w${at}</qti-hottext>`).join(" ")}</p></qti-hottext-interaction></qti-item-body>${processing}</qti-assessment-item>`;
+  `<qti-assessment-item xmlns="${ns}" identifier="h" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" ${declared}><qti-correct-response>${key.map((value) => `<qti-value>${value}</qti-value>`).join("")}</qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body>${interaction}</qti-item-body>${processing}</qti-assessment-item>`;
 
 /**
- * The published match_correct template.
+ * A hottext interaction whose words bear the identifiers given.
+ *
+ * @param ids - Each word's identifier.
+ * @param most - Its max-choices.
+ * @returns The interaction.
  */
-const matchCorrect = `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>`;
+const hottexts = (ids: readonly string[], most: number): string =>
+  `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="${most}"><p>${ids.map((id, at) => `<qti-hottext identifier="${id}">w${at}</qti-hottext>`).join(" ")}</p></qti-hottext-interaction>`;
 
 /**
  * An item compiled on the core's entry, the test failing on a refusal.
@@ -55,18 +68,29 @@ const core = (root: XmlElement): CompiledItem => {
 };
 
 /**
- * The SCORE an answer of one identifier leaves.
+ * The SCORE an answer leaves: RESPONSE's texts bound by its declared type.
  *
  * @param compiled - The item.
- * @param answer - The identifier posted.
+ * @param posted - RESPONSE's text or texts.
  * @returns The score.
  */
-const scoreOf = (compiled: CompiledItem, answer: string): number => {
-  const grade = gradedOnce(
-    compiled,
-    new Map([["RESPONSE", textValue("identifier", answer)]]),
-    new Map(),
-  );
+const scoreOf = (compiled: CompiledItem, posted: string | readonly string[]): number => {
+  const declaration = compiled.declarations.get("RESPONSE");
+  if (declaration === undefined || declaration.type.cardinality === "record") {
+    return assert.fail("RESPONSE declared");
+  }
+
+  const { base, cardinality } = declaration.type;
+  const read = [posted].flat().flatMap((text): readonly Single[] => {
+    const value = readValue(base, text);
+
+    return value.kind === "read" && value.value.kind === "single" ? [value.value] : [];
+  });
+  const value: Value =
+    cardinality === "single"
+      ? (read[0] ?? nullOf(declaration.type))
+      : containerOfSingles(cardinality, base, read);
+  const grade = gradedOnce(compiled, new Map([["RESPONSE", value]]), new Map());
   if ("failure" in grade || grade.result.kind !== "done") {
     return assert.fail("graded");
   }
@@ -78,7 +102,12 @@ const scoreOf = (compiled: CompiledItem, answer: string): number => {
 
 describe("repeatedPoolChoices", () => {
   it("renames apart an identifier the item names nowhere else, and changes nothing else", () => {
-    const stored = item("single", "B", ["A", "B", "A"], matchCorrect);
+    const stored = item(
+      `cardinality="single" base-type="identifier"`,
+      ["B"],
+      hottexts(["A", "B", "A"], 1),
+      matchCorrect,
+    );
     assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
     const done = repeatedPoolChoices(rootOf(stored));
     assert.deepStrictEqual(done.apart, [
@@ -92,8 +121,13 @@ describe("repeatedPoolChoices", () => {
     );
   });
 
-  it("credits every copy of a keyed identifier, as the old service credited the identifier", () => {
-    const stored = item("single", "A", ["A", "B", "A"], matchCorrect);
+  it("credits every copy of a single response's keyed identifier", () => {
+    const stored = item(
+      `cardinality="single" base-type="identifier"`,
+      ["A"],
+      hottexts(["A", "B", "A"], 1),
+      matchCorrect,
+    );
     assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
     const done = repeatedPoolChoices(rootOf(stored));
     assert.deepStrictEqual(done.apart, [
@@ -107,8 +141,61 @@ describe("repeatedPoolChoices", () => {
     );
   });
 
-  it("lists a keyed repeat of a multiple response and leaves the item", () => {
-    const stored = item("multiple", "A", ["A", "B", "A"], matchCorrect);
+  it("counts a multiple response's copy class once, as the identifier counted once", () => {
+    const stored = item(
+      `cardinality="multiple" base-type="identifier"`,
+      ["A", "B"],
+      hottexts(["A", "B", "A", "C"], 4),
+      matchCorrect,
+    );
+    assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
+    const done = repeatedPoolChoices(rootOf(stored));
+    const compiled = core(done.root);
+    assert.deepStrictEqual(
+      [["A_1", "B"], ["B", "A_2"], ["A_1", "A_2", "B"], ["A_1", "B", "C"], ["B"], ["A_2"], []].map(
+        (answer) => scoreOf(compiled, answer),
+      ),
+      [1, 1, 0, 0, 0, 0, 0],
+      "old: A and B credited, as A once whichever copy; A twice, an extra, or a missing one not",
+    );
+  });
+
+  it("counts a directed pair with a repeated gap once, whichever gap it fills", () => {
+    const stored = item(
+      `cardinality="multiple" base-type="directedPair"`,
+      ["W1 G", "W2 H"],
+      `<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="3"><qti-gap-text identifier="W1" match-max="2">a</qti-gap-text><qti-gap-text identifier="W2" match-max="1">b</qti-gap-text><p><qti-gap identifier="G"/> <qti-gap identifier="H"/> <qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+      matchCorrect,
+    );
+    assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
+    const done = repeatedPoolChoices(rootOf(stored));
+    assert.deepStrictEqual(done.apart, [
+      { equivalence: "keyed", from: "G", response: "RESPONSE", to: ["G_1", "G_2"] },
+    ]);
+    const compiled = core(done.root);
+    assert.deepStrictEqual(
+      [
+        ["W1 G_1", "W2 H"],
+        ["W1 G_2", "W2 H"],
+        ["W1 G_1", "W2 H", "W1 G_2"],
+        ["W2 G_1", "W1 H"],
+        ["W1 G_1"],
+      ].map((answer) => scoreOf(compiled, answer)),
+      [1, 1, 0, 0, 0],
+      "old: W1 in G and W2 in H credited, whichever G; W1 in both Gs, a swap, or a missing pair not",
+    );
+  });
+
+  it("lists a multiple response's mapping and leaves the item", () => {
+    const stored = item(
+      `cardinality="multiple" base-type="identifier"`,
+      ["A"],
+      hottexts(["A", "B", "A"], 3),
+      matchCorrect,
+    ).replace(
+      `</qti-correct-response>`,
+      `</qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>`,
+    );
     const root = rootOf(stored);
     const done = repeatedPoolChoices(root);
     assert.strictEqual(done.root, root);
@@ -119,7 +206,14 @@ describe("repeatedPoolChoices", () => {
   });
 
   it("returns an item no choice of which repeats in its interaction itself", () => {
-    const root = rootOf(item("single", "A", ["A", "B"], matchCorrect));
+    const root = rootOf(
+      item(
+        `cardinality="single" base-type="identifier"`,
+        ["A"],
+        hottexts(["A", "B"], 1),
+        matchCorrect,
+      ),
+    );
     const done = repeatedPoolChoices(root);
     assert.strictEqual(done.root, root);
     assert.deepStrictEqual([done.apart, done.listed], [[], []]);

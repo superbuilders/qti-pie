@@ -543,6 +543,7 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
       assert.deepStrictEqual(done.feedback, [
         {
           copies: [],
+          kept: [],
           outcome: "FEEDBACK",
           renames: [
             { from: "option_0", to: "tb_c_2_option_0" },
@@ -579,7 +580,7 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
         )
         .replace(
           `<qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">option_0</qti-base-value></qti-set-outcome-value>`,
-          `<qti-set-outcome-value identifier="FEEDBACK"><qti-multiple><qti-base-value base-type="identifier">CORRECT</qti-base-value></qti-multiple></qti-set-outcome-value>`,
+          `<qti-set-outcome-value identifier="FEEDBACK"><qti-multiple><qti-base-value base-type="identifier">option_0</qti-base-value></qti-multiple></qti-set-outcome-value>`,
         )
         .replace(
           `identifier="FEEDBACK" cardinality="single"`,
@@ -593,6 +594,7 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
             { from: "option_2", to: "tb_c_2_option_2" },
             { from: "option_0", to: "tb_c_2_option_0" },
           ],
+          kept: ["option_0"],
           outcome: "FEEDBACK",
           renames: [],
         },

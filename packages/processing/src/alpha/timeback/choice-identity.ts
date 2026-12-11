@@ -99,6 +99,12 @@ export interface FeedbackRenames {
    * one keeps it: the copy has the original's content and `show-hide`.
    */
   readonly copies: readonly ChoiceRename[];
+  /**
+   * The literals set into it that name a choice a response keeps while another renames it apart:
+   * each kept as written, so it names the keeping response's choice, and shows its feedback once
+   * as before (QTI-service's ruling, 2026-12-11).
+   */
+  readonly kept: readonly string[];
   readonly outcome: string;
   /**
    * The identifiers its feedback elements, its default and the literals set into it were renamed
@@ -807,10 +813,14 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
 
     const renames = new Map<string, string>();
     const copies: ChoiceRename[] = [];
+    const kept: string[] = [];
     for (const literal of setTo) {
-      const forms = formsOf(collapsed(textIn(literal)));
+      const written = collapsed(textIn(literal));
+      const forms = formsOf(written);
       const [only] = forms;
-      if (forms.length > 1 || only === undefined) {
+      if (forms.length > 1 && only === written) {
+        kept.push(written);
+      } else if (forms.length > 1 || only === undefined) {
         refusals.push({
           detail: `set ${outcome} to ${textIn(literal)} only where one response's choice is meant: the responses carried into it rename that choice apart, so the literal names no one of them`,
           place: literal.start,
@@ -838,7 +848,7 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
       }
     }
 
-    feedback.push({ copies, outcome, renames: rows(renames) });
+    feedback.push({ copies, kept, outcome, renames: rows(renames) });
   }
 
   const [refused] = refusals.toSorted((left, right) => left.place - right.place);
