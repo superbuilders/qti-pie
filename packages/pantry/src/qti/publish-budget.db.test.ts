@@ -6,8 +6,8 @@
  *   publish's transaction holds, index locks included, unfiltered, read from `pg_locks` at its
  *   COMMIT by a deferred constraint trigger this file installs on every table of `Qti` (each row
  *   inserted queues one, and the last to fire sees every lock the statements took). The gate is
- *   that none is outside PostgreSQL's fast path (`fastpath = false`), on a session's first call,
- *   whose planning execution locks every index of each written table, and on a warm one. PG19 holds
+ *   that every one may take PostgreSQL's fast path, on a session's first call, whose planning
+ *   execution locks every index of each written table, and on a warm one. PG19 holds
  *   `max_locks_per_transaction` fast-path slots a backend, in groups of 16 by relation; the count
  *   itself is held to this pin's ratchet, which INDEX-BYTES piece 1 and F-LOCKS lower.
  * - **Index searches a `documentTextOf` makes**: the index scans PostgreSQL counts on every index of
@@ -62,6 +62,11 @@ const firstLockBudget = 96;
 const defaultFastPathSlots = 128;
 
 /**
+ * The slots of one fast-path group: PostgreSQL's `FP_LOCK_SLOTS_PER_GROUP`.
+ */
+const fastPathGroupSlots = 16;
+
+/**
  * The index searches one `documentTextOf` makes: `Document`'s key, `Content`'s key, and the TOAST
  * index's search for a text stored out of line (design.md §(e) step 1).
  */
@@ -108,12 +113,25 @@ const asOwner = <Row extends object>(statement: string, values: readonly unknown
 
 /**
  * The probe: a table of what each firing saw, a function that records the relation locks its
- * backend holds in the file's database (every one, its own table's aside) and how many of them
- * are outside the fast path, and a deferred constraint trigger running it after each row inserted
- * into any table of `Qti`. Every table of `Qti` in the file's copy is also kept from autovacuum,
- * so no background analyze invalidates the publish's cached plans between its first call and its
- * warm one: the warm call is measured warm by construction, whatever else the server runs, and a
- * count of its locks is a fact of the program, never of the moment.
+ * backend holds in the file's database (every one, its own table's aside), and a deferred
+ * constraint trigger running it after each row inserted into any table of `Qti`.
+ *
+ * Whether a lock may take the fast path is read off the locks themselves, never off
+ * `pg_locks.fastpath`. PostgreSQL's lock.c grants a relation lock in the fast path when three
+ * things hold: its mode is weak (below ShareUpdateExclusiveLock, `EligibleForRelationFastPath`),
+ * its group holds fewer than 16 of the backend's fast-path locks (`FAST_PATH_REL_GROUP(rel)` is
+ * `rel * 49157` masked to the backend's groups, `pg_nextpower2_32(max_locks_per_transaction) / 16`
+ * of them, `InitializeFastPathLocks`), and no backend anywhere on the server holds or awaits a
+ * strong lock whose hash falls in the lock's one of 1,024 partitions
+ * (`FastPathStrongRelationLocks`, shared by every database). The first two are facts of the
+ * publish's program, which the probe counts: its strong locks, and its most crowded group at the
+ * server's groups and at the default `max_locks_per_transaction`'s 8. The third is a fact of the
+ * moment, what any other session of the shared server is doing (DDL in another lane's database
+ * moves it), so `fastpath = false` can show a lock the program would hold in the fast path on a
+ * quiet server, and the gate never reads it. Every table of `Qti` in the file's copy is also kept
+ * from autovacuum, so no background analyze invalidates the publish's cached plans between its
+ * first call and its warm one: the warm call is measured warm by construction, whatever else the
+ * server runs, and a count of its locks is a fact of the program, never of the moment.
  */
 const probeInstalled = asOwner(
   `
@@ -121,12 +139,23 @@ const probeInstalled = asOwner(
   DECLARE t regclass;
   BEGIN
     CREATE SCHEMA budget_probe;
-    CREATE TABLE budget_probe.seen (held int NOT NULL, slow int NOT NULL);
+    CREATE TABLE budget_probe.seen (
+      held int NOT NULL, strong int NOT NULL, crowded int NOT NULL, crowded_at_default int NOT NULL
+    );
     CREATE FUNCTION budget_probe.seen() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
       SET search_path = pg_catalog AS $f$
+      DECLARE
+        groups bigint := greatest(least(
+          (1::bigint << ceil(log(2, current_setting('max_locks_per_transaction')::numeric))::int) / 16,
+          1024), 1);
       BEGIN
         INSERT INTO budget_probe.seen
-          SELECT count(*), count(*) FILTER (WHERE NOT l.fastpath)
+          SELECT count(*),
+            count(*) FILTER (WHERE l.mode NOT IN ('AccessShareLock', 'RowShareLock', 'RowExclusiveLock')),
+            coalesce((SELECT max(n) FROM (SELECT count(*) AS n FROM unnest(array_agg(l.relation)) AS r(oid)
+              GROUP BY (r.oid::bigint * 49157) & (groups - 1)) AS g), 0),
+            coalesce((SELECT max(n) FROM (SELECT count(*) AS n FROM unnest(array_agg(l.relation)) AS r(oid)
+              GROUP BY (r.oid::bigint * 49157) & 7) AS g), 0)
           FROM pg_locks AS l
           WHERE l.pid = pg_backend_pid() AND l.locktype = 'relation'
             AND l.relation <> 'budget_probe.seen'::regclass
@@ -144,17 +173,31 @@ const probeInstalled = asOwner(
 );
 
 /**
- * The most relation locks one firing of the probe saw since the last read, and the most outside
- * the fast path; the probe's rows are emptied for the next publish.
+ * The most relation locks one firing of the probe saw since the last read, the most of them in a
+ * strong mode, and the most crowded fast-path group, at the server's groups and at the default's;
+ * the probe's rows are emptied for the next publish.
  */
 const probeRead = Effect.gen(function* probeReadOf() {
-  const [seen] = yield* asOwner<{ firings: string; held: number | null; slow: number | null }>(
-    "SELECT count(*) AS firings, max(held) AS held, max(slow) AS slow FROM budget_probe.seen",
+  const [seen] = yield* asOwner<{
+    crowded: number | null;
+    crowdedAtDefault: number | null;
+    firings: string;
+    held: number | null;
+    strong: number | null;
+  }>(
+    `SELECT count(*) AS firings, max(held) AS held, max(strong) AS strong, max(crowded) AS crowded,
+       max(crowded_at_default) AS "crowdedAtDefault" FROM budget_probe.seen`,
     [],
   );
   yield* asOwner("TRUNCATE budget_probe.seen", []);
 
-  return { firings: Number(seen?.firings ?? 0), held: seen?.held ?? 0, slow: seen?.slow ?? 0 };
+  return {
+    crowded: seen?.crowded ?? 0,
+    crowdedAtDefault: seen?.crowdedAtDefault ?? 0,
+    firings: Number(seen?.firings ?? 0),
+    held: seen?.held ?? 0,
+    strong: seen?.strong ?? 0,
+  };
 });
 
 /**
@@ -265,9 +308,14 @@ describe("qti/publish-budget.db.test.ts, on a copy of the run's database", () =>
 
           assert.isAbove(published.firstLocks.firings, 0, "the probe saw the first publish");
           assert.strictEqual(
-            published.firstLocks.slow,
+            published.firstLocks.strong,
             0,
-            `a session's first publish holds ${String(published.firstLocks.held)} relation locks, every one in the fast path`,
+            `a session's first publish holds ${String(published.firstLocks.held)} relation locks, none in a mode the fast path refuses`,
+          );
+          assert.isAtMost(
+            published.firstLocks.crowded,
+            fastPathGroupSlots,
+            `a session's first publish's locks fit each fast-path group of the server's max_locks_per_transaction`,
           );
           assert.isAtMost(published.firstLocks.held, firstLockBudget, "a first publish's locks");
           assert.isAtMost(
@@ -277,9 +325,14 @@ describe("qti/publish-budget.db.test.ts, on a copy of the run's database", () =>
           );
           assert.isAbove(published.warmLocks.firings, 0, "the probe saw the warm publish");
           assert.strictEqual(
-            published.warmLocks.slow,
+            published.warmLocks.strong,
             0,
-            `a warm publish holds ${String(published.warmLocks.held)} relation locks, every one in the fast path`,
+            `a warm publish holds ${String(published.warmLocks.held)} relation locks, none in a mode the fast path refuses`,
+          );
+          assert.isAtMost(
+            published.warmLocks.crowded,
+            fastPathGroupSlots,
+            `a warm publish's locks fit each fast-path group of the server's max_locks_per_transaction`,
           );
           assert.isAtMost(published.warmLocks.held, warmLockBudget, "a warm publish's locks");
           yield* Effect.logInfo("publish locks", published.firstLocks, published.warmLocks);
