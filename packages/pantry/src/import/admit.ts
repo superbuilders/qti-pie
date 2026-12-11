@@ -769,8 +769,8 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
         continue;
       }
 
-      for (const read of Option.toArray(yield* Effect.option(readXml(entry.bytes)))) {
-        usageDataRoots.set(entry.path, `{${read.root.namespace}}${read.root.local}`);
+      for (const xml of Option.toArray(yield* Effect.option(readXml(entry.bytes)))) {
+        usageDataRoots.set(entry.path, `{${xml.root.namespace}}${xml.root.local}`);
       }
     }
   }
