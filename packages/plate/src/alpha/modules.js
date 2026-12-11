@@ -22,6 +22,7 @@ import * as entry10 from "@qti-pie/plate/alpha/checks";
 import * as entry11 from "@qti-pie/plate/alpha/mastery-gate";
 import * as entry12 from "@qti-pie/plate/alpha/record-keys";
 import * as entry13 from "@qti-pie/plate/alpha/test-part-modes";
+import * as entry14 from "@qti-pie/plate/alpha/timeback-repairs";
 
 /**
  * The table's script entries, each subpath with its module's exports, in the map's order.
@@ -41,6 +42,7 @@ export const entries = Object.freeze([
   ["./alpha/mastery-gate", Object.entries(entry11)],
   ["./alpha/record-keys", Object.entries(entry12)],
   ["./alpha/test-part-modes", Object.entries(entry13)],
+  ["./alpha/timeback-repairs", Object.entries(entry14)],
 ]);
 
 /**
