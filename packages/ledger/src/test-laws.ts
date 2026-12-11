@@ -152,7 +152,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .match(TestMember, { package: pkg, path: test, start })
       .match(AdaptiveSection, { package: pkg, part, path: test, section })
       .where(
-        r.lt(section, start),
+        g.Logic.lt(section, start),
         r.not(CatSessionEnd, { child, section, stage }),
         r.not(PartEnd, { child, part, stage }),
       )
@@ -450,8 +450,8 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         path: later.path,
         stage,
       })
-      .where(r.lt(at, later.at))
-      .where(r.or([r.ne(pkg, later.package), r.ne(path, later.path)]))
+      .where(g.Logic.lt(at, later.at))
+      .where(g.Logic.or([g.Logic.ne(pkg, later.package), g.Logic.ne(path, later.path)]))
       .match(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
       .match(TestPart, {
         navigation: NavigationMode.handle("linear"),
@@ -494,7 +494,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         place: before.place,
         stage,
       })
-      .where(r.eq(g.Type.base(before.place), prior))
+      .where(g.Logic.eq(g.Type.base(before.place), prior))
       .match(TestMember, {
         document: path,
         itemPackage: pkg,
@@ -551,7 +551,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         section: earlier.section,
         stage,
       })
-      .where(r.eq(g.Type.base(earlier.place), later.prior))
+      .where(g.Logic.eq(g.Type.base(earlier.place), later.prior))
       .find({
         child,
         earlier: earlier.path,
@@ -601,7 +601,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
             testPackage,
             to,
           })
-          .where(r.ne(section, next))
+          .where(g.Logic.ne(section, next))
           .find({ child, from, later, laterPackage, stage, to });
       })
       .rule((r) => {
@@ -828,7 +828,9 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const closedNeverRewritten = named(
     "Closed answer never rewritten",
-    g.check("Closed_answer_never_rewritten", ClosedSnapshot, (s) => s.le(s.saved, s.attempted)),
+    g.check("Closed_answer_never_rewritten", ClosedSnapshot, (s) =>
+      g.Logic.le(s.saved, s.attempted),
+    ),
   );
 
   /**
@@ -891,11 +893,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const placedByRef = named(
     "Placed in order",
-    g.check("Placed_by_ref", RefSteps, (p) => p.lt(p.from, p.to)),
+    g.check("Placed_by_ref", RefSteps, (p) => g.Logic.lt(p.from, p.to)),
   );
   const placedByRank = named(
     "Placed in order",
-    g.check("Placed_by_rank", RankSteps, (p) => p.lt(p.from, p.to)),
+    g.check("Placed_by_rank", RankSteps, (p) => g.Logic.lt(p.from, p.to)),
   );
 
   /**

@@ -33,7 +33,7 @@ import {
 } from "#ledger/test/result-database.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 import {
-  onePool,
+  workerPool,
   onPublisherSession,
   runDatabase,
   suiteLayerOf,
@@ -395,7 +395,7 @@ describe("the publisher's login, the one door", () => {
                 }),
               ).pipe(
                 Effect.provide(
-                  gRuntime.DbLayer.make({ ...connection, login: uploader, pool: onePool }),
+                  gRuntime.DbLayer.make({ ...connection, login: uploader, pool: workerPool }),
                   { local: true },
                 ),
               ),

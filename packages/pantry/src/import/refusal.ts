@@ -19,7 +19,7 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Formatter, Option, pipe, Predicate } from "effect";
-import type { RefusedLaw, RefusalDecision } from "#pantry/package/refusal-origin.ts";
+import type { LawRefusal, RefusedLaw, RefusalDecision } from "#pantry/package/refusal-origin.ts";
 import { ruleOrder, ImportRefused } from "#pantry/import/rules.ts";
 import type { Rule } from "#pantry/import/rules.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
@@ -59,15 +59,16 @@ export interface RefusalLaw {
 type RefusalLawsOf<Laws> = { readonly [At in keyof Laws]: RefusalLaw };
 
 /**
- * A refusal of laws, as the importer reads one: each shape of grizzle's `BrokenLaws`, its kind, its
- * `own` where it is `above`, and its laws in their positions, read as {@link RefusalLaw}s, so every
- * shape grizzle states is one here and no other is, each with as many laws: `every` and `first`
- * one or more in `laws`, `some` two or more; `above` one or more in `above`, every law of the
- * levels above the login's that the object PostgreSQL named serves, in code point order of their
- * identities, and, where its `own` is `every` and only there, one or more in `laws`, each own law
- * the first stated row breaks. `every`, `first` and `some` hold the login's own laws.
+ * A refusal of laws, as the importer reads one: each shape of grizzle's `BrokenLaws` that names
+ * laws ({@link LawRefusal}), its kind, its `own` where it is `above`, and its laws in their
+ * positions, read as {@link RefusalLaw}s, so every shape grizzle states is one here and no other is,
+ * each with as many laws: `every` and `first` one or more in `laws`, `some` two or more; `above`
+ * one or more in `above`, every law of the levels above the login's that the object PostgreSQL
+ * named serves, in code point order of their identities, and, where its `own` is `every` and only
+ * there, one or more in `laws`, each own law the first stated row breaks. `every`, `first` and
+ * `some` hold the login's own laws.
  */
-export type RefusalOf = g.BrokenLaws extends infer Decided
+export type RefusalOf = LawRefusal extends infer Decided
   ? Decided extends unknown
     ? {
         readonly [Field in keyof Decided]: Field extends "above" | "laws"

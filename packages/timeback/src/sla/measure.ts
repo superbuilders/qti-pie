@@ -408,17 +408,17 @@ const measureSlas = Effect.gen(function* measureSlas() {
   const loaderLayer = gRuntime.DbLayer.make({
     ...loaderConnection,
     login: loaderLogin,
-    pool: { kind: "kept", max: 1 },
+    pool: { instances: 2, kind: "kept" },
   });
   const fillLayer = gRuntime.DbLayer.make({
     ...loaderConnection,
     login: loaderLogin,
-    pool: { kind: "kept", max: width },
+    pool: { instances: 2, kind: "kept" },
   });
   const writerLayer = gRuntime.DbLayer.make({
     ...writerConnection,
     login: writerLogin,
-    pool: { kind: "kept", max: 1 },
+    pool: { instances: 1, kind: "kept" },
   });
   const probeWriterLayer = gRuntime.DbLayer.make({
     ...writerConnection,
@@ -428,17 +428,17 @@ const measureSlas = Effect.gen(function* measureSlas() {
   const metadataLayer = gRuntime.DbLayer.make({
     ...metadataConnection,
     login: metadataLogin,
-    pool: { kind: "kept", max: 1 },
+    pool: { instances: 1, kind: "kept" },
   });
   const probeMetadataLayer = gRuntime.DbLayer.make({
     ...metadataConnection,
     login: metadataLogin,
-    pool: { kind: "kept", max: 1 },
+    pool: { instances: 1, kind: "kept" },
   });
   const readerLayer = gRuntime.DbLayer.make({
     ...readerConnection,
     login: readerLogin,
-    pool: { kind: "kept", max: 1 },
+    pool: { instances: 1, kind: "kept" },
   });
   const scenarios: Scenario[] = [];
   const calls = new Set(config.calls.split(","));

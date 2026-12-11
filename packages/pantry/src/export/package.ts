@@ -185,7 +185,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
           return { bytes: encoder.encode(row.text), path: storedPathOf(path) };
         },
       ),
-    { concurrency: pool.max },
+    { concurrency: pool.sessions },
   );
   const files = yield* Effect.forEach(
     media,
@@ -194,7 +194,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
         bytes,
         path: storedPathOf(path),
       })),
-    { concurrency: pool.max },
+    { concurrency: pool.sessions },
   );
   const [only, ...more] = documents;
   const manifest =

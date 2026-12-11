@@ -262,18 +262,18 @@ const Stored = g.schema(
     ),
     g.contained(g.on(RefusedRecord, "store", "source"), g.on(Pull, "store", "source")),
     g.check("RefusedRecordIsRefused", RefusedRecord, (r) =>
-      r.or([
-        r.eq(r.identifier, ""),
+      g.Logic.or([
+        g.Logic.eq(r.identifier, ""),
         g.Logic.not(g.Text.matches(r.identifier, admittedIdentifier)),
-        r.gt(g.Text.octetLength(r.identifier), identifierMaxBytes),
+        g.Logic.gt(g.Text.octetLength(r.identifier), identifierMaxBytes),
       ]),
     ),
     g.contained(g.on(SubjectGate, "digest"), g.on(Subject, "digest")),
     g.contained(g.on(Ran, "digest"), g.on(Subject, "digest")),
     g.contained(g.on(Refusal, "digest", "check"), g.on(Ran, "digest", "check")),
     g.contained(g.on(Refusal, "check", "code"), g.on(CheckCode, "check", "code")),
-    g.unit("PullUnit", { source: g.natural, store: Store }),
-    g.unit("SubjectUnit", { digest: g.sha256 }),
+    g.unit("PullUnit", { source: g.natural, store: Store }, "keyed"),
+    g.unit("SubjectUnit", { digest: g.sha256 }, "keyed"),
   ],
 );
 
@@ -504,7 +504,7 @@ const subsetNewer = g.query(Reader).rule((r) => {
     .match(ReadPull, { kind: "subset-reading", source: subset, store })
     .match(ReadDone, { source: subset, store })
     .match(ReadPull, { source, store })
-    .where(r.gt(subset, source))
+    .where(g.Logic.gt(subset, source))
     .find({ source, store, test });
 });
 
@@ -521,7 +521,7 @@ const subsetNewerApart = g.query(Reader).rule((r) => {
     .match(ReadPull, { kind: "subset-reading", source: subset, store })
     .match(ReadDone, { source: subset, store })
     .match(ReadPull, { source, store })
-    .where(r.gt(subset, source))
+    .where(g.Logic.gt(subset, source))
     .find({ digest, source, store });
 });
 
@@ -536,7 +536,7 @@ const wholeNewer = g.query(Reader).rule((r) => {
     .match(ReadPull, { kind: "whole-reading", source: whole, store })
     .match(ReadDone, { source: whole, store })
     .match(ReadPull, { source, store })
-    .where(r.gt(whole, source))
+    .where(g.Logic.gt(whole, source))
     .find({ source, store });
 });
 
@@ -776,6 +776,35 @@ const refusedRecords = g.query(Reader).rule((r) => {
 });
 
 /**
+ * The most one call of `check_loader` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: a login a load from another network (the ETL) uses: twice the measured local worst server
+ * time, plus the time to send the largest batch's bytes at a network floor of 100 Mbit/s, since the
+ * server's clock includes receiving the parameters and the load runs from another network.
+ * Arithmetic: loadPullPage of a page of 20,000 real TimeBack test records, every subject new, first
+ * load 16,052.057 ms (repeats 2,147.794 and 2,275.546); 2 x 16,052.057 = 32,104.114; the page's
+ * 114,102,036 bytes of input at 12,500 bytes/ms = 9,128.163 ms; 41,232.277, rounded up. A page is
+ * the host's choice: a larger page takes proportionally longer, so the host sizes its pages within
+ * this.
+ *
+ * @limitKind provisional
+ * @owner checks' check_loader (`#checks/schema.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm, and its page's bytes
+ * @evidence ~/.cache/qti-pie/sla-measure/pantry/checks-worst.json matched to pantry/cspans.jsonl (packages/checks/src/sla-worst.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 300-530 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const checkLoaderSla = { millis: 41233 } as const;
+
+/**
  * The ETL's login: a pull opened, its pages loaded, and closed, at the connection limit its
  * installation states (pantry's `LoginLimit`).
  *
@@ -785,8 +814,34 @@ const refusedRecords = g.query(Reader).rule((r) => {
 export const checkLoaderOf = (limit: LoginLimit) =>
   g.login(Checks, "check_loader", [Loader], {
     connections: limit.connections,
+    sla: checkLoaderSla,
     workload: [g.workload(Loader, { closePull, loadPullPage, openPull })],
   });
+
+/**
+ * The most one call of `check_reader` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: currentPassCounts over the
+ * loaded store (about 21,000 tests over 6 pulls), cold 3,731.739 ms; currentRefusedCounts warm
+ * 3,569.276; worst 3,731.739; 2 x 3,731.739 = 7,463.478, rounded up. It grows with the store.
+ *
+ * @limitKind provisional
+ * @owner checks' check_reader (`#checks/schema.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/pantry/checks-worst.json matched to pantry/cspans.jsonl (packages/checks/src/sla-worst.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 300-530 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const checkReaderSla = { millis: 7464 } as const;
 
 /**
  * The readers' login: the current state, each pull as itself, and every pull, each read answered
@@ -799,6 +854,7 @@ export const checkLoaderOf = (limit: LoginLimit) =>
 export const checkReaderOf = (limit: LoginLimit) =>
   g.login(Checks, "check_reader", [Reader], {
     connections: limit.connections,
+    sla: checkReaderSla,
     workload: [
       g.workload(Reader, {
         currentPassCounts: g.answered(currentPassCounts),

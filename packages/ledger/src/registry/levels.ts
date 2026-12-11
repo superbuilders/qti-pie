@@ -645,13 +645,13 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
         rank,
       })
       .where(
-        r.or([
-          r.and([r.ne(baseType, "any"), g.Logic.not(FitBase.has(baseType, valueBase))]),
-          r.and([
-            r.ne(cardinality, "any"),
+        g.Logic.or([
+          g.Logic.and([g.Logic.ne(baseType, "any"), g.Logic.not(FitBase.has(baseType, valueBase))]),
+          g.Logic.and([
+            g.Logic.ne(cardinality, "any"),
             g.Logic.not(FitCardinality.has(cardinality, valueCardinality)),
           ]),
-          r.and([r.ne(form, "any"), g.Logic.not(FormKind.has(form, kind))]),
+          g.Logic.and([g.Logic.ne(form, "any"), g.Logic.not(FormKind.has(form, kind))]),
         ]),
       )
       .find({ operator: start, package: pkg, path, rank });
@@ -692,9 +692,12 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
         start: operand,
       })
       .where(
-        r.or([r.eq(baseType, "any"), FitBase.has(baseType, valueBase)]),
-        r.or([r.eq(cardinality, "any"), FitCardinality.has(cardinality, valueCardinality)]),
-        r.or([r.eq(form, "any"), FormKind.has(form, kind)]),
+        g.Logic.or([g.Logic.eq(baseType, "any"), FitBase.has(baseType, valueBase)]),
+        g.Logic.or([
+          g.Logic.eq(cardinality, "any"),
+          FitCardinality.has(cardinality, valueCardinality),
+        ]),
+        g.Logic.or([g.Logic.eq(form, "any"), FormKind.has(form, kind)]),
       )
       .find({ form, operand, operator: start, package: pkg, path, rank });
   });
@@ -840,7 +843,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
             path,
             start,
           })
-          .where(r.ne(elementChildren, CustomOperator.at("arity", operatorClass)))
+          .where(g.Logic.ne(elementChildren, CustomOperator.at("arity", operatorClass)))
           .find({ package: pkg, path, reason: ProfileReason.handle("operatorArity"), start });
       })
       .rule((r) => {
@@ -913,7 +916,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
             path,
             rank,
           })
-          .where(r.in(kind, containerKinds))
+          .where(g.Logic.in(kind, containerKinds))
           .find({
             package: pkg,
             path,
@@ -926,7 +929,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
 
         return r
           .match(boundOperators, { language, package: pkg, path, source: "recorded", start })
-          .where(r.ne(language, "response"))
+          .where(g.Logic.ne(language, "response"))
           .find({ package: pkg, path, reason: ProfileReason.handle("recordedPlacement"), start });
       }),
   );

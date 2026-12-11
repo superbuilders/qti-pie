@@ -10,9 +10,10 @@
  * @module
  */
 import { noRubrics } from "@qti-pie/processing";
+import type { Source } from "@bjornpagen/testing/source";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { boolean, finite, subset } from "@bjornpagen/testing/gen";
+import { boolean, subset } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -130,10 +131,10 @@ const extentOf = (given: readonly string[]): Situation => {
 /**
  * Every case: every subset of the responses given, at a first attempt and at a later one.
  */
-const cases = finite((draw): Given => ({
+const cases = (draw: Source): Given => ({
   given: subset(responses, { max: responses.length, min: 0 })(draw),
   later: boolean(draw),
-}));
+});
 
 /**
  * The oracle's map: each response given its given value, else its current value.

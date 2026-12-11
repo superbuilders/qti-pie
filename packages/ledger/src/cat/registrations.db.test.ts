@@ -25,7 +25,6 @@ import * as g from "@bjornpagen/grizzle";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { finite } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
@@ -377,7 +376,8 @@ type Recorded = Effect.Success<ReturnType<typeof recordOf>>;
 const refusedLawsOf = (outcome: Recorded): readonly string[] =>
   Result.isFailure(outcome) &&
   outcome.failure._tag === "refused" &&
-  outcome.failure.refused.kind !== "above"
+  outcome.failure.refused.kind !== "above" &&
+  outcome.failure.refused.kind !== "missing"
     ? outcome.failure.refused.laws.map(({ law }) => law.entry.name)
     : [];
 
@@ -497,14 +497,14 @@ const resentCalls = dictionary(["verifySection", "retireSection"] as const);
 /**
  * Every resent case: each settings, usage data, metadata and call.
  */
-const resentCases: Gen<ResentCase> = finite((source): ResentCase => {
+const resentCases: Gen<ResentCase> = (source): ResentCase => {
   const settingsMade = source.draw(word(resentSettings));
   const usagedata = source.draw(word(resentUsagedata));
   const metadata = source.draw(word(resentMetadata));
   const call = source.draw(word(resentCalls));
 
   return { call, metadata, settings: settingsMade, usagedata };
-});
+};
 
 /**
  * A metadata record stating its `toolName` alone.

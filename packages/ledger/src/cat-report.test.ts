@@ -18,6 +18,7 @@
  *
  * @module
  */
+import type { Source } from "@bjornpagen/testing/source";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
@@ -26,7 +27,6 @@ import {
   boolean,
   characterOf,
   element,
-  finite,
   int,
   map,
   oneOf,
@@ -128,12 +128,12 @@ const instants: Gen<bigint> = (source): bigint => {
 /**
  * The grid's cases, each instant against each.
  */
-const instantPairs = finite((source): { readonly a: bigint; readonly b: bigint } => {
+const instantPairs = (source: Source): { readonly a: bigint; readonly b: bigint } => {
   const a = source.draw(instants);
   const b = source.draw(instants);
 
   return { a, b };
-});
+};
 
 /**
  * Digits less their trailing zeros.

@@ -11,7 +11,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { finite, int, map } from "@bjornpagen/testing/gen";
+import { int, map } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Effect } from "effect";
@@ -94,7 +94,7 @@ const grammarOf = (code: number): AlphaPciGrammar => {
 /**
  * Every grammar of the box ({@link grammarOf}).
  */
-const grammars = finite(map(int(0, 44), grammarOf));
+const grammars = map(int(0, 44), grammarOf);
 
 describe("a module's property contract", () => {
   it.effect("PC1: steps outside every grammar, whatever its least or values: 45 grammars", (ctx) =>

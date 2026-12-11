@@ -12,9 +12,10 @@
  * @module
  */
 import { noRubrics } from "@qti-pie/processing";
+import type { Source } from "@bjornpagen/testing/source";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { finite, subset } from "@bjornpagen/testing/gen";
+import { subset } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -112,7 +113,7 @@ const extentOf = (bound: readonly string[]): Situation => {
 /**
  * Every case: every subset of the contexts bound.
  */
-const cases = finite((draw) => subset(contexts, { max: contexts.length, min: 0 })(draw));
+const cases = (draw: Source) => subset(contexts, { max: contexts.length, min: 0 })(draw);
 
 describe("a context the sitting binds no value for holds its declared default", () => {
   it.effect(

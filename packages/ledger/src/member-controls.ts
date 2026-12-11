@@ -311,7 +311,7 @@ export const memberControlsOf = (qti: RegistryLevel) => {
     return r
       .match(individualRefs, { item, package: pkg, path, start })
       .match(attemptsInForce, { maxAttempts, package: pkg, path, start })
-      .where(r.eq(maxAttempts, 0n))
+      .where(g.Logic.eq(maxAttempts, 0n))
       .find({ item, package: pkg, path, start });
   });
 

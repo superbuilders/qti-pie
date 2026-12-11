@@ -20,7 +20,6 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
@@ -198,7 +197,7 @@ describe("the files an item's read serves", () => {
                     "named by both",
                     "named by neither",
                   ]),
-                  generator: finite(word(assignments)),
+                  generator: word<readonly Namer[]>(assignments),
                   literal: (assignment) => assignment.join(","),
                   oracle: {
                     kind: "specification",

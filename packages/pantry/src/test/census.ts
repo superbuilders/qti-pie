@@ -314,11 +314,12 @@ const outsideBodies = (sql: string): string =>
   sql.replaceAll(dollarQuoted, "$$$$").replaceAll(quotedBody, "AS ''");
 
 /**
- * A stored derived relation's table as grizzle creates it, `AS` its definition `WITH NO DATA`, by
- * its schema-qualified name.
+ * A stored derived relation's fill as grizzle prints it since its typed stored tables (6f012b62):
+ * its table created with its typed columns, then one `INSERT INTO` it of its columns, the next line
+ * a `SELECT` of its definition, never `VALUES`, by its schema-qualified name.
  */
-const storedTablePattern = regex(
-  '^CREATE TABLE (?<table>"[a-z0-9_]+"\\."[a-z0-9_]+") \\([^)]*\\) AS$',
+const storedFillPattern = regex(
+  '^INSERT INTO (?<table>"[a-z0-9_]+"\\."[a-z0-9_]+") \\([^)]*\\)\nSELECT ',
   "gmu",
 );
 
@@ -338,7 +339,7 @@ const insertIntoPattern = regex(
  */
 const dataInserts = (sql: string): number => {
   const run = outsideBodies(sql);
-  const stored = new Set(run.matchAll(storedTablePattern).map(({ groups }) => groups?.["table"]));
+  const stored = new Set(run.matchAll(storedFillPattern).map(({ groups }) => groups?.["table"]));
   const fills = run
     .matchAll(insertIntoPattern)
     .filter(({ groups }) => stored.has(groups?.["table"]))

@@ -46,6 +46,7 @@ const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("./installations.ts"),
   migrations: "migrations",
+  planAdvice: "pinned",
   rolePrefixBytes: ${String(leaseNameBytes + suffix.length)},
 });
 

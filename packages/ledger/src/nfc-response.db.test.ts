@@ -23,7 +23,6 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
-import { finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
@@ -202,7 +201,7 @@ describe("a learner's text, in NFC", () => {
                   box: "café posted composed, decomposed, and cafe unaccented, to a match_correct text entry staged alone",
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<Situation>(["composed", "decomposed", "unaccented"]),
-                  generator: finite(word(spellings)),
+                  generator: word<Spelling>(spellings),
                   literal: (spelling) => JSON.stringify(spelling),
                   oracle: {
                     kind: "specification",

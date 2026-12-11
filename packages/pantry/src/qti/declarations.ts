@@ -162,12 +162,12 @@ export const declarationRelations = [
 /**
  * The item documents, the side every item's mode is held complete over.
  */
-const itemDocuments = g.select(Document, (d) => d.eq(d.root, "item"));
+const itemDocuments = g.select(Document, (d) => g.Logic.eq(d.root, "item"));
 
 /**
  * The declarations that are not a record's, the side every typed declaration is held complete over.
  */
-const typedDeclarations = g.select(DeclarationName, (d) => d.ne(d.cardinality, "record"));
+const typedDeclarations = g.select(DeclarationName, (d) => g.Logic.ne(d.cardinality, "record"));
 
 /**
  * Every law of this module.
@@ -204,7 +204,7 @@ export const declarationLaws = declared("Declaration facts", [
     g.on(DeclarationName, "package", "path", "start", "declarationKind"),
   ),
   g.check("Normal_maximum_positive", NormalMaximum, (m) =>
-    m.and([m.gt(m.value, 0), m.le(m.value, Number.MAX_VALUE)]),
+    g.Logic.and([g.Logic.gt(m.value, 0), g.Logic.le(m.value, Number.MAX_VALUE)]),
   ),
   g.contained(
     g.on(OutcomeExternalScored, "package", "path", "start", "declarationKind"),

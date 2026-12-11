@@ -264,7 +264,7 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
           return r
             .match(LatestAttempt, { at, child, package: pkg, path, stage })
             .match(processing, { at, child, package: pkg, path, stage, state })
-            .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
             .find({ at, child, package: pkg, path, processing: state, stage });
         })
         .attach("unscored", attempt.unscored, "array")
@@ -282,10 +282,10 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
             .match(LatestAttempt, { at, child, package: pkg, path, stage })
             .match(processing, { at, child, package: pkg, path, stage, state })
             .where(
-              r.eq(child, session.child),
-              r.eq(stage, session.stage),
-              r.eq(pkg, session.package),
-              r.eq(path, session.path),
+              g.Logic.eq(child, session.child),
+              g.Logic.eq(stage, session.stage),
+              g.Logic.eq(pkg, session.package),
+              g.Logic.eq(path, session.path),
             )
             .find({ at, child, package: pkg, path, processing: state, stage });
         })
@@ -305,7 +305,7 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
           return r
             .match(LatestAttempt, { at, child, package: pkg, path, stage })
             .match(processing, { at, child, package: pkg, path, stage, state })
-            .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
             .find({ at, child, package: pkg, path, processing: state, stage });
         })
         .attach("single", attempt.single, "array")

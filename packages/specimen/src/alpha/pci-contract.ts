@@ -22,8 +22,8 @@
  */
 import { assert } from "@effect/vitest";
 import { regex } from "arkregex";
-import { finite, int, map } from "@bjornpagen/testing/gen";
-import type { FiniteSpace } from "@bjornpagen/testing/gen";
+import { int, map } from "@bjornpagen/testing/gen";
+import type { Space } from "@bjornpagen/testing/gen";
 import { alphaPciModules } from "@qti-pie/plate/alpha/pci-modules";
 import type {
   AlphaPciGrammar,
@@ -56,7 +56,7 @@ type ContractCase =
  * its property, by the form's deciding value and the property (`whole=set: parts=8`).
  */
 interface Contract {
-  readonly cases: FiniteSpace<ContractCase>;
+  readonly cases: Space<ContractCase>;
   readonly count: number;
   readonly unwritten: readonly string[];
 }
@@ -427,9 +427,7 @@ export const contractOf = (
   ];
 
   return {
-    cases: finite(
-      map(int(0, cases.length - 1), (at) => cases[at] ?? assert.fail(`no case ${String(at)}`)),
-    ),
+    cases: map(int(0, cases.length - 1), (at) => cases[at] ?? assert.fail(`no case ${String(at)}`)),
     count: cases.length,
     unwritten,
   };

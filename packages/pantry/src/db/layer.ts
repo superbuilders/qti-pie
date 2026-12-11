@@ -19,7 +19,7 @@ import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
  *
  * It provides the login's `DbLayer`, for the uploader role, {@link UploaderLogin}, the served login
  * itself, whose `roles.uploader` every import's `Db.open` takes, and {@link UploaderPool}, the pool
- * it is built over, whose `max` a loader's writers count. The login serves no read,
+ * it is built over, whose `sessions` a loader's writers count. The login serves no read,
  * its one workload member the import's write, so its `DbLayer` needs no live source and connects
  * nothing until an import runs.
  *
@@ -37,7 +37,7 @@ export const UploaderAppLayer = Layer.unwrap(
     const pool = yield* loginPoolOf({ connections: uploaderConnections, name: uploaderLogin.name });
 
     return Layer.mergeAll(
-      gRuntime.DbLayer.make({ ...connection, login: uploaderLogin, pool }),
+      gRuntime.DbLayer.make({ ...connection, login: uploaderLogin, pool: pool.pool }),
       Layer.succeed(UploaderLogin, uploaderLogin),
       Layer.succeed(UploaderPool, pool),
     );
@@ -66,7 +66,9 @@ export const AuthorAppLayer = Layer.unwrap(
     const live = gRuntime.LiveSource.layer({ ...connection, login: authorLogin });
 
     return Layer.mergeAll(
-      gRuntime.DbLayer.make({ ...connection, login: authorLogin, pool }).pipe(Layer.provide(live)),
+      gRuntime.DbLayer.make({ ...connection, login: authorLogin, pool: pool.pool }).pipe(
+        Layer.provide(live),
+      ),
       Layer.succeed(AuthorLogin, authorLogin),
       Layer.succeed(AuthorPool, pool),
     );
@@ -129,7 +131,7 @@ export const uploaderDb = Effect.gen(function* uploaderDb() {
  * it, never pass the login. `scripts/admit.ts`'s import counts its writers by it alone.
  */
 export const loaderWriters = Effect.gen(function* loaderWriters() {
-  return (yield* UploaderPool).max;
+  return (yield* UploaderPool).sessions;
 });
 
 /**

@@ -30,7 +30,6 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
-import { finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
@@ -255,7 +254,7 @@ describe("one program of a document, published and graded", () => {
                   box: "every item and test of each of pantry's named fixtures the result composition publishes",
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<Compiled>(["item", "test"]),
-                  generator: finite(word(fixtures)),
+                  generator: word<FixtureName>(fixtures),
                   literal: (name) => name,
                   oracle: {
                     kind: "second-implementation",

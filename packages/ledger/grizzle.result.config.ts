@@ -18,6 +18,11 @@ const config = g.defineConfig({
   installations: () => import("#ledger/test/result-installations.ts"),
   migrations: resultMigrations,
   /**
+   * The database loads pg_plan_advice, as the machine's PostgreSQL 19 does for every database
+   * `scripts/db.sh create` makes: every statement is planned as grizzle proved it.
+   */
+  planAdvice: "pinned",
+  /**
    * The longest role prefix an installation of this config runs under: a result database, its
    * run's database's name (pantry's `leaseNameBytes`) and the suffix after it.
    */

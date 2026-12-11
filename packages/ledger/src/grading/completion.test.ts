@@ -13,7 +13,7 @@
  */
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { finite, subset } from "@bjornpagen/testing/gen";
+import { subset } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect } from "effect";
@@ -183,7 +183,7 @@ const extentOf = (recorded: readonly Reply[]): Situation => {
  * Every split of the replies between the recorded and the call's: each subset of them recorded,
  * the rest passed.
  */
-const splits = finite(subset(replies, { max: replies.length, min: 0 }));
+const splits = subset(replies, { max: replies.length, min: 0 });
 
 describe("a completion's replies", () => {
   it.effect(

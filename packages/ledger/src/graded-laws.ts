@@ -98,7 +98,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
             path,
             stage,
           })
-          .where(r.gt(between, prior), r.lt(between, at))
+          .where(g.Logic.gt(between, prior), g.Logic.lt(between, at))
           .find({ at, between, child, package: pkg, path, stage });
       })
       .rule((r) => {
@@ -115,7 +115,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
             path,
             stage,
           })
-          .where(r.lt(between, at))
+          .where(g.Logic.lt(between, at))
           .find({ at, between, child, package: pkg, path, stage });
       }),
   );
@@ -133,7 +133,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
       return r
         .match(SubmittedSave, { at, child, package: pkg, path, saved, stage })
         .match(ResponseSnapshot, { at: later, child, kind: "save", package: pkg, path, stage })
-        .where(r.gt(later, saved))
+        .where(g.Logic.gt(later, saved))
         .find({ at, child, later, package: pkg, path, saved, stage });
     }),
   );
@@ -179,7 +179,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
         return r
           .match(GradedOn, { at, child, package: pkg, path, prior, stage })
           .match(ProcessedAttempt, { at: between, child, package: pkg, path, stage })
-          .where(r.gt(between, prior), r.lt(between, at))
+          .where(g.Logic.gt(between, prior), g.Logic.lt(between, at))
           .find({ at, between, child, package: pkg, path, stage });
       })
       .rule((r) => {
@@ -189,7 +189,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
         return r
           .match(GradedFirst, { at, child, package: pkg, path, stage })
           .match(ProcessedAttempt, { at: between, child, package: pkg, path, stage })
-          .where(r.lt(between, at))
+          .where(g.Logic.lt(between, at))
           .find({ at, between, child, package: pkg, path, stage });
       }),
   );
@@ -209,7 +209,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
         .match(ApplicationDemand, { at, child, package: pkg, path, stage })
         .match(ApplicationDemand, { at: earlier, child, package: pkg, path, stage })
         .where(
-          r.lt(earlier, at),
+          g.Logic.lt(earlier, at),
           r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }),
           r.not(ProcessedAttempt, { at: earlier, child, package: pkg, path, stage }),
         )
@@ -221,7 +221,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
     laws: [
       named(
         "Graded its latest save",
-        g.check("Graded_latest_save", LaterSave, (l) => l.le(l.later, l.saved)),
+        g.check("Graded_latest_save", LaterSave, (l) => g.Logic.le(l.later, l.saved)),
       ),
       named(
         "Graded with its attempt",
@@ -229,11 +229,11 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
       ),
       named(
         "One pending attempt a session",
-        g.check("One_pending_attempt", PendingTwice, (p) => p.ge(p.earlier, p.at)),
+        g.check("One_pending_attempt", PendingTwice, (p) => g.Logic.ge(p.earlier, p.at)),
       ),
       named(
         "Graded on its predecessor",
-        g.check("Graded_on_predecessor", SkippedPredecessor, (s) => s.ge(s.between, s.at)),
+        g.check("Graded_on_predecessor", SkippedPredecessor, (s) => g.Logic.ge(s.between, s.at)),
       ),
       named(
         "Saved with its admission",
@@ -241,7 +241,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
       ),
       named(
         "Saved on its session's latest attempt",
-        g.check("Saved_on_latest_attempt", MovedUnderSave, (m) => m.ge(m.between, m.at)),
+        g.check("Saved_on_latest_attempt", MovedUnderSave, (m) => g.Logic.ge(m.between, m.at)),
       ),
     ],
     relations: [

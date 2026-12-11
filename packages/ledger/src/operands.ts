@@ -339,7 +339,7 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
     laws: [
       named(
         "Level within its top",
-        g.check("Level_within_its_top", LevelBound, (b) => b.le(b.level, b.top)),
+        g.check("Level_within_its_top", LevelBound, (b) => g.Logic.le(b.level, b.top)),
       ),
       named(
         "Level of a criterion",

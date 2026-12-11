@@ -243,7 +243,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
     return r
       .match(PartStop, { at, child, part, stage })
       .match(PartRunOut, { at: ranOut, child, part, stage })
-      .where(r.le(ranOut, g.Type.cast(at, g.numeric)))
+      .where(g.Logic.le(ranOut, g.Type.cast(at, g.numeric)))
       .find({ child, part, stage });
   });
 
@@ -674,7 +674,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(sittingParts, row)
-          .where(r.eq(row.child, sitting.child), r.eq(row.stage, sitting.stage))
+          .where(g.Logic.eq(row.child, sitting.child), g.Logic.eq(row.stage, sitting.stage))
           .match(standings, { ...key, counted, standing })
           .match(titles, { package: row.package, part: row.part, path: row.path, title })
           .match(placements, { package: row.package, part: row.part, path: row.path, questions })

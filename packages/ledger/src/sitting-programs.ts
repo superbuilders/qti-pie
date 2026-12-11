@@ -247,7 +247,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(f.TestSession, { child, package: pkg, path: test, stage })
       .match(f.TestMember, {
         document,
-        item: r.param("item", ItemRef),
+        item: g.param("item", ItemRef),
         itemPackage,
         package: pkg,
         path: test,
@@ -262,7 +262,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const memberTarget = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const open = openVisit.bind({ sittings });
-    const member = sittingMember.bind({ item: r.param("item", ItemRef), sittings });
+    const member = sittingMember.bind({ item: g.param("item", ItemRef), sittings });
     const { child, stage, k } = g.v(open, "memberOpen");
     const { package: pkg, path } = g.v(member, "memberShown");
 
@@ -285,7 +285,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const crossedParts = g.query(delivery).rule((r) => {
     const member = memberTarget.bind({
-      item: r.param("item", ItemRef),
+      item: g.param("item", ItemRef),
       sittings: r.relation("sittings", sittingHeading),
     });
     const { child, stage, k, package: pkg, path } = g.v(member, "crossingTo");
@@ -304,7 +304,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         path: test,
       })
       .match(f.TestPart, { package: testPackage, path: test, start: before })
-      .where(r.lt(before, part), r.not(f.PartEnd, { child, part: before, stage }))
+      .where(g.Logic.lt(before, part), r.not(f.PartEnd, { child, part: before, stage }))
       .find({ child, k, part: before, stage });
   });
 
@@ -400,7 +400,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .query(delivery)
     .rule((r) => {
       const member = sittingMember.bind({
-        item: r.param("item", ItemRef),
+        item: g.param("item", ItemRef),
         sittings: r.relation("sittings", sittingHeading),
       });
       const { child, stage, package: pkg, path } = g.v(member, "response");
@@ -411,7 +411,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
-      const item = r.param("item", ItemRef);
+      const item = g.param("item", ItemRef);
       const member = sittingMember.bind({
         item,
         sittings: r.relation("sittings", sittingHeading),
@@ -462,7 +462,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(f.TestMember, { package: pkg, path, start })
       .match(f.AdaptiveSection, { package: pkg, path, section })
-      .where(r.lt(section, start))
+      .where(g.Logic.lt(section, start))
       .find({ package: pkg, path, start });
   });
 
@@ -552,7 +552,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           start: before.start,
         })
         .where(
-          r.lt(before.start, section),
+          g.Logic.lt(before.start, section),
           r.not(pastAdaptive, { package: pkg, path: test, start: ref }),
         )
         .find({
@@ -581,7 +581,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           section,
           stage,
         })
-        .where(r.le(lower.rank, rank))
+        .where(g.Logic.le(lower.rank, rank))
         .find({
           child,
           package: pkg,
@@ -638,7 +638,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .where(
           r.not(f.SectionShuffle, { package: pkg, path: test, section: placed.section }),
           r.not(pastAdaptive, { package: pkg, path: test, start: placed.start }),
-          r.le(earlier.start, placed.start),
+          g.Logic.le(earlier.start, placed.start),
         )
         .find({
           child,
@@ -831,7 +831,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           place: before.place,
           stage,
         })
-        .where(r.eq(g.Type.base(before.place), first.prior))
+        .where(g.Logic.eq(g.Type.base(before.place), first.prior))
         .match(f.TestMember, {
           document: before.path,
           itemPackage: before.package,
@@ -859,7 +859,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(f.TestSession, { child, package: pkg, path: test, stage })
       .match(f.TestMember, {
         document,
-        item: r.param("item", ItemRef),
+        item: g.param("item", ItemRef),
         itemPackage,
         package: pkg,
         path: test,
@@ -1121,7 +1121,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.TestMoment,
       g.query(delivery).rule((r) => {
         const member = memberTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, stage } = g.v(member, "moving");
@@ -1133,7 +1133,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.TestPresented,
       g.query(delivery).rule((r) => {
         const member = memberTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, stage, k, package: pkg, path } = g.v(member, "moved");
@@ -1147,7 +1147,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.PartEnd,
       g.query(delivery).rule((r) => {
         const crossed = crossedParts.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
@@ -1226,7 +1226,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     const { child, stage, part, start } = g.v(open, "signedPart");
     const { k } = g.v(visit, "signedVisit");
     const { at: began } = g.v(f.TestVisit, "signedVisitStart");
-    const now = r.param("now", Reading);
+    const now = g.param("now", Reading);
 
     return r
       .match(open, { child, part, stage, start })
@@ -1258,7 +1258,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const staleReadings = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const signed = signReadings.bind({ now: r.param("now", Reading), sittings });
+    const signed = signReadings.bind({ now: g.param("now", Reading), sittings });
     const latest = latestWindows.bind({ sittings });
     const { child, stage, reading } = g.v(signed, "staleReading");
     const { during } = g.v(latest, "reachedWindow");
@@ -1266,14 +1266,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(signed, { child, reading, stage })
       .match(latest, { child, during, stage })
-      .where(r.gt(g.Type.base(g.Range.upper(during)), g.Type.base(reading)))
+      .where(g.Logic.gt(g.Type.base(g.Range.upper(during)), g.Type.base(reading)))
       .find({ child, stage });
   });
 
   const presenceReadings = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const signed = signReadings.bind({ now: r.param("now", Reading), sittings });
-    const stale = staleReadings.bind({ now: r.param("now", Reading), sittings });
+    const signed = signReadings.bind({ now: g.param("now", Reading), sittings });
+    const stale = staleReadings.bind({ now: g.param("now", Reading), sittings });
     const { child, stage, k, part, reading, start } = g.v(signed, "freshReading");
 
     return r
@@ -1296,7 +1296,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const readings = presenceReadings.bind({ now: r.param("now", Reading), sittings });
+      const readings = presenceReadings.bind({ now: g.param("now", Reading), sittings });
       const latest = latestWindows.bind({ sittings });
       const { child, stage, k, reading } = g.v(readings, "grownReading");
       const { during, n, priorEnd, priorK } = g.v(latest, "grownWindow");
@@ -1307,7 +1307,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(latest, { child, during, k, n, priorEnd, priorK, stage })
         .match(f.TestVisit, { at: began, child, k, stage })
         .where(
-          r.gt(
+          g.Logic.gt(
             g.Num.add(g.Type.base(g.Range.upper(during)), presenceGraceMicros),
             g.Type.base(reading),
           ),
@@ -1326,7 +1326,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const readings = presenceReadings.bind({ now: r.param("now", Reading), sittings });
+      const readings = presenceReadings.bind({ now: g.param("now", Reading), sittings });
       const latest = latestWindows.bind({ sittings });
       const { child, stage, k, reading } = g.v(readings, "nextReading");
       const { during, k: latestK, n } = g.v(latest, "nextAfter");
@@ -1337,9 +1337,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(latest, { child, during, k: latestK, n, stage })
         .match(f.TestVisit, { at: began, child, k, stage })
         .where(
-          r.or([
-            r.ne(latestK, k),
-            r.le(
+          g.Logic.or([
+            g.Logic.ne(latestK, k),
+            g.Logic.le(
               g.Num.add(g.Type.base(g.Range.upper(during)), presenceGraceMicros),
               g.Type.base(reading),
             ),
@@ -1363,7 +1363,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const readings = presenceReadings.bind({ now: r.param("now", Reading), sittings });
+      const readings = presenceReadings.bind({ now: g.param("now", Reading), sittings });
       const { child, stage, k, reading } = g.v(readings, "firstReading");
       const { at: began } = g.v(f.TestVisit, "firstVisit");
 
@@ -1409,7 +1409,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const now = r.param("now", Reading);
+      const now = g.param("now", Reading);
       const windows = signWindows.bind({ now, sittings });
       const readings = presenceReadings.bind({ now, sittings });
       const { child, stage, n, start, end } = g.v(windows, "openedWindow");
@@ -1438,7 +1438,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const now = r.param("now", Reading);
+      const now = g.param("now", Reading);
       const windows = signWindows.bind({ now, sittings });
       const readings = presenceReadings.bind({ now, sittings });
       const { child, stage, n: window, end } = g.v(windows, "extendedWindow");
@@ -1449,7 +1449,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(windows, { child, end, n: window, stage })
         .match(readings, { child, part, stage })
         .match(f.PartClock, { banked, child, during, n, part, stage, window })
-        .where(r.gt(g.Type.base(end), g.Type.base(g.Range.upper(during))))
+        .where(g.Logic.gt(g.Type.base(end), g.Type.base(g.Range.upper(during))))
         .find({
           banked,
           child,
@@ -1462,7 +1462,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const now = r.param("now", Reading);
+      const now = g.param("now", Reading);
       const windows = signWindows.bind({ now, sittings });
       const readings = presenceReadings.bind({ now, sittings });
       const { child, stage, n: window, start, end } = g.v(windows, "rolledWindow");
@@ -1473,7 +1473,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(windows, { child, end, n: window, stage, start })
         .match(readings, { child, part, stage })
         .match(f.PartClock, { banked, child, during, n, part, stage, window: was })
-        .where(r.ne(was, window), r.not(f.PartRunOut, { child, part, stage }))
+        .where(g.Logic.ne(was, window), r.not(f.PartRunOut, { child, part, stage }))
         .find({
           banked: asMicros(
             g.Num.add(
@@ -1501,7 +1501,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const windows = signWindows.bind({ now: r.param("now", Reading), sittings });
+      const windows = signWindows.bind({ now: g.param("now", Reading), sittings });
       const { child, stage, n: window, end } = g.v(windows, "closingWindow");
       const { part, banked, during, n } = g.v(f.PartClock, "closedClock");
       const { at: stop } = g.v(f.PartStop, "closedPartStop");
@@ -1518,7 +1518,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(windows, { child, end, n: window, stage })
         .match(f.PartClock, { banked, child, during, n, part, stage, window })
         .match(f.PartStop, { at: stop, child, part, stage })
-        .where(r.lt(g.Type.base(g.Range.upper(during)), to))
+        .where(g.Logic.lt(g.Type.base(g.Range.upper(during)), to))
         .find({
           banked,
           child,
@@ -1538,7 +1538,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const windows = signWindows.bind({ now: r.param("now", Reading), sittings });
+      const windows = signWindows.bind({ now: g.param("now", Reading), sittings });
       const { child, stage, n: window, start, end } = g.v(windows, "closedNewWindow");
       const { part, at: partStart } = g.v(f.PartStart, "closedNewStart");
       const { at: stop } = g.v(f.PartStop, "closedNewStop");
@@ -1556,7 +1556,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(windows, { child, end, n: window, stage, start })
         .match(f.PartStart, { at: partStart, child, part, stage })
         .match(f.PartStop, { at: stop, child, part, stage })
-        .where(r.not(f.PartClock, { child, part, stage }), r.lt(g.Num.add(from, 1n), to))
+        .where(r.not(f.PartClock, { child, part, stage }), g.Logic.lt(g.Num.add(from, 1n), to))
         .find({
           banked: g.Type.literal(f.PartClock.fields.banked, toMicros(0n)),
           child,
@@ -1585,7 +1585,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const presenceStretches = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const now = r.param("now", Reading);
+    const now = g.param("now", Reading);
     const windows = signWindows.bind({ now, sittings });
     const readings = presenceReadings.bind({ now, sittings });
     const { child, stage, n: window } = g.v(windows, "bankedWindow");
@@ -1596,7 +1596,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(windows, { child, n: window, stage })
       .match(readings, { child, part, stage })
       .match(f.PartClock, { banked, child, during, n, part, stage, window: was })
-      .where(r.ne(was, window), r.not(f.PartRunOut, { child, part, stage }))
+      .where(g.Logic.ne(was, window), r.not(f.PartRunOut, { child, part, stage }))
       .find({ before: banked, child, during, n, part, stage, window: was });
   });
 
@@ -1617,7 +1617,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.Presence,
       g.query(delivery).rule((r) => {
         const windows = signWindows.bind({
-          now: r.param("now", Reading),
+          now: g.param("now", Reading),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { began, child, stage, k, n, priorEnd, priorK, start, end } = g.v(
@@ -1634,7 +1634,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.PresenceLatest,
       g.query(delivery).rule((r) => {
         const windows = signWindows.bind({
-          now: r.param("now", Reading),
+          now: g.param("now", Reading),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, stage, k, n } = g.v(windows, "signLatest");
@@ -1646,7 +1646,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.PresenceSessionLast,
       g.query(delivery).rule((r) => {
         const windows = signWindows.bind({
-          now: r.param("now", Reading),
+          now: g.param("now", Reading),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, stage, k, n } = g.v(windows, "signSessionLast");
@@ -1697,12 +1697,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(f.TestSession, { child, package: pkg, path: test, stage })
       .match(f.TestPart, {
         package: pkg,
-        part: r.param("part", PartRef),
+        part: g.param("part", PartRef),
         path: test,
         start: through,
       })
       .match(f.TestPart, { package: pkg, path: test, start: part })
-      .where(r.le(part, through), r.not(f.PartEnd, { child, part, stage }))
+      .where(g.Logic.le(part, through), r.not(f.PartEnd, { child, part, stage }))
       .find({ child, k, part, stage });
   });
 
@@ -1720,7 +1720,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.TestMoment,
       g.query(delivery).rule((r) => {
         const ending = endingParts.bind({
-          part: r.param("part", PartRef),
+          part: g.param("part", PartRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, stage } = g.v(ending, "ending");
@@ -1732,7 +1732,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.PartEnd,
       g.query(delivery).rule((r) => {
         const ending = endingParts.bind({
-          part: r.param("part", PartRef),
+          part: g.param("part", PartRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
@@ -1742,7 +1742,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .match(ending, { child, k, part, stage })
           .match(reaches, { child, reach, stage, window })
-          .find({ by: r.param("by", f.PartEnd.fields.by), child, k, part, reach, stage, window });
+          .find({ by: g.param("by", f.PartEnd.fields.by), child, k, part, reach, stage, window });
       }),
     )
     .read("ended", (delta) =>
@@ -1767,7 +1767,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SnapshotSingle,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "valued");
@@ -1787,7 +1787,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SnapshotMultiple,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "valued");
@@ -1808,7 +1808,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SnapshotOrdered,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "valued");
@@ -1829,7 +1829,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SnapshotRecord,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "valued");
@@ -1856,7 +1856,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.ResponseSnapshot,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "snapshot");
@@ -1870,21 +1870,21 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SnapshotGiven,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "given");
 
         return r
           .match(response, { child, package: pkg, path, stage })
-          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
+          .find({ child, given: g.param("given", BrowserReading), package: pkg, path, stage });
       }),
     )
     .insert(
       f.SavedOn,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const admitted = r.relation("savedOn", { prior: g.int8 });
@@ -1903,7 +1903,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             path,
             stage,
           })
-          .where(r.eq(g.Type.base(prior), read))
+          .where(g.Logic.eq(g.Type.base(prior), read))
           .find({ child, package: pkg, path, prior, stage });
       }),
     )
@@ -1911,7 +1911,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SavedFirst,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const admitted = r.relation("savedFirst", { first: g.bool });
@@ -1949,7 +1949,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.ResponseSnapshot,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "snapshot");
@@ -1963,14 +1963,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.SnapshotGiven,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path, stage } = g.v(response, "given");
 
         return r
           .match(response, { child, package: pkg, path, stage })
-          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
+          .find({ child, given: g.param("given", BrowserReading), package: pkg, path, stage });
       }),
     )
     .read("snapshot", (delta) =>
@@ -2019,7 +2019,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.TestMoment,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child } = g.v(response, "movingOn");
@@ -2042,7 +2042,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.TestPresented,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child } = g.v(response, "movedOn");
@@ -2065,7 +2065,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       f.PartEnd,
       g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
+          item: g.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
         const { child, package: pkg, path } = g.v(response, "movedAcross");

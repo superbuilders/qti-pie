@@ -46,6 +46,7 @@ export const maintenanceDatabase = "postgres";
 export const deploymentOf = (config: g.GrizzleConfig, directory: string): gDeploy.Deployment => ({
   connection: config.connection,
   migrations: path.resolve(directory, config.migrations),
+  planAdvice: config.planAdvice,
   rolePrefixBytes: config.rolePrefixBytes,
 });
 

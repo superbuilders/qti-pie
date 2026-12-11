@@ -81,7 +81,7 @@ export const stimuliOf = (item: DocumentInput) =>
           path: item.path,
           target,
         })
-        .where(r.eq(pkg, item.package))
+        .where(g.Logic.eq(pkg, item.package))
         .find({ package: pkg, path: target });
     })
     .attach("files", (stimulus) => filesOf(stimulus), "array")
@@ -106,7 +106,7 @@ export const itemRowsOf = (item: DocumentInput) =>
 
       return r
         .match(Document, { identifier, package: pkg, path, root: "item" })
-        .where(r.eq(pkg, item.package), r.eq(path, item.path))
+        .where(g.Logic.eq(pkg, item.package), g.Logic.eq(path, item.path))
         .find({ identifier, package: pkg, path });
     })
     .attach("files", (found) => filesOf(found), "array")
@@ -167,7 +167,7 @@ export const testRowsOf = (test: DocumentInput) =>
 
       return r
         .match(candidateTestRubrics, { package: pkg, path })
-        .where(r.eq(pkg, test.package), r.eq(path, test.path))
+        .where(g.Logic.eq(pkg, test.package), g.Logic.eq(path, test.path))
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -175,7 +175,7 @@ export const testRowsOf = (test: DocumentInput) =>
 
       return r
         .match(candidatePartRubrics, { package: pkg, path })
-        .where(r.eq(pkg, test.package), r.eq(path, test.path))
+        .where(g.Logic.eq(pkg, test.package), g.Logic.eq(path, test.path))
         .find({ package: pkg, path });
     })
     .attach("files", (found) => filesOf(found), "array")

@@ -65,7 +65,7 @@ export const QtiValue = g.variant(
      * are one value (§8.14, BaseTypeEnum: "pair - The association is undirected so (A,B) and (B,A)
      * are equivalent"), judged by the cell's own CHECK wherever a cell stands.
      */
-    pair: (a) => a.le(a.least, a.greatest),
+    pair: (a) => g.Logic.le(a.least, a.greatest),
   },
 );
 

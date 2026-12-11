@@ -1289,8 +1289,8 @@ const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
  * @returns The laws it names.
  */
 const refusedLawsOf = (refused: g.BrokenLaws) =>
-  refused.kind === "above"
-    ? assert.fail(`a refusal by a level above the suite's: ${Formatter.format(refused)}`)
+  refused.kind === "above" || refused.kind === "missing"
+    ? assert.fail(`a refusal that names none of the suite's laws: ${Formatter.format(refused)}`)
     : refused.laws;
 
 /**

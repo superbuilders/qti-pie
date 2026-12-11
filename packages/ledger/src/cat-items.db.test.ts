@@ -439,7 +439,8 @@ const sittingOf = (name: string, path: TestPath, engine: CatEngine) =>
 const refusedLawsOf = (outcome: Result.Result<unknown, gRuntime.CallError>): readonly string[] =>
   Result.isFailure(outcome) &&
   outcome.failure._tag === "refused" &&
-  outcome.failure.refused.kind !== "above"
+  outcome.failure.refused.kind !== "above" &&
+  outcome.failure.refused.kind !== "missing"
     ? Arr.dedupe(outcome.failure.refused.laws.map(({ law }) => law.entry.name))
     : [];
 

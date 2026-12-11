@@ -48,6 +48,7 @@ const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("#pantry/installations.ts"),
   migrations: ${JSON.stringify(path.join(packageRoot, "migrations"))},
+  planAdvice: "pinned",
   rolePrefixBytes: 23,
 });
 

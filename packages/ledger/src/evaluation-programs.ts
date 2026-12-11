@@ -196,7 +196,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       })
       .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .match(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .where(r.eq(g.Type.base(at), named))
+      .where(g.Logic.eq(g.Type.base(at), named))
       .find({
         at,
         child,
@@ -245,7 +245,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       })
       .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .match(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .where(r.eq(g.Type.base(at), named))
+      .where(g.Logic.eq(g.Type.base(at), named))
       .find({
         at,
         child,
@@ -333,7 +333,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             stage,
           })
           .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .where(r.eq(g.Type.base(at), named))
+          .where(g.Logic.eq(g.Type.base(at), named))
           .find({ at, child, criterion, level, operator, package: pkg, path, stage });
       }),
     )
@@ -355,7 +355,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .match(feedbacks, { at: named, child, feedback, operator, package: pkg, path, stage })
           .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .where(r.eq(g.Type.base(at), named))
+          .where(g.Logic.eq(g.Type.base(at), named))
           .find({ at, child, feedback, operator, package: pkg, path, stage });
       }),
     )

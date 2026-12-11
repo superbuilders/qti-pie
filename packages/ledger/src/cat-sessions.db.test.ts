@@ -63,9 +63,10 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import type { Source } from "@bjornpagen/testing/source";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { element, finite } from "@bjornpagen/testing/gen";
+import { element } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
@@ -972,9 +973,8 @@ type NotLive = "abandoned" | "engine" | "lost" | "section" | "unavailable";
 /**
  * Every way a session is not live at an administration's end.
  */
-const notLive = finite((source) =>
-  source.draw(element<NotLive>(["abandoned", "engine", "lost", "section", "unavailable"])),
-);
+const notLive = (source: Source) =>
+  source.draw(element<NotLive>(["abandoned", "engine", "lost", "section", "unavailable"]));
 
 /**
  * A way's sitting, as the oracle states it: the test it sits, its engine's answers, what it does
@@ -2086,7 +2086,8 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.deepStrictEqual(
               Result.isFailure(refused) &&
                 refused.failure._tag === "refused" &&
-                refused.failure.refused.kind !== "above"
+                refused.failure.refused.kind !== "above" &&
+                refused.failure.refused.kind !== "missing"
                 ? Arr.dedupe(refused.failure.refused.laws.map(({ law }) => law.entry.name))
                 : refused,
               ["Test ends with its last section"],
@@ -2318,7 +2319,8 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.deepStrictEqual(
               Result.isFailure(take) &&
                 take.failure._tag === "refused" &&
-                take.failure.refused.kind !== "above"
+                take.failure.refused.kind !== "above" &&
+                take.failure.refused.kind !== "missing"
                 ? Arr.dedupe(take.failure.refused.laws.map(({ law }) => law.entry.name))
                 : take,
               ["Delivered shape"],

@@ -503,17 +503,77 @@ CREATE DOMAIN "qti"."__domain_n5ybp26a7w" AS bigint CONSTRAINT "check" CHECK (VA
 
 CREATE DOMAIN "qti"."__text_tyirqatj7j" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 128 AND VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_klin5ldi6k"("p1" "qti"."__text_tyirqatj7j") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_tyirqatj7j") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_tyirqatj7j") = "pg_catalog"."char_length"($1::"qti"."__text_tyirqatj7j") ELSE NOT $1::"qti"."__text_tyirqatj7j" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_tyirqatj7j", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_klin5ldi6k"("qti"."__text_tyirqatj7j") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_r56z55hzo2" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255 AND VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
+
+CREATE FUNCTION "qti"."__row_xa7j7w2ppi"("p1" "qti"."__text_r56z55hzo2") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_r56z55hzo2") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_r56z55hzo2") = "pg_catalog"."char_length"($1::"qti"."__text_r56z55hzo2") ELSE NOT $1::"qti"."__text_r56z55hzo2" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_r56z55hzo2", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_xa7j7w2ppi"("qti"."__text_r56z55hzo2") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__text_75isarcvl6" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 2048 AND VALUE ~ '\A[ -\~\u0080-\U0010FFFF]+\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_pydhxqrj5x"("p1" "qti"."__text_75isarcvl6") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_75isarcvl6") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_75isarcvl6") = "pg_catalog"."char_length"($1::"qti"."__text_75isarcvl6") ELSE NOT $1::"qti"."__text_75isarcvl6" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_75isarcvl6", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_pydhxqrj5x"("qti"."__text_75isarcvl6") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_m67ef6lq5w" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 503 AND VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
+
+CREATE FUNCTION "qti"."__row_zjpbck6bdo"("p1" "qti"."__text_m67ef6lq5w") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_m67ef6lq5w") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_m67ef6lq5w") = "pg_catalog"."char_length"($1::"qti"."__text_m67ef6lq5w") ELSE NOT $1::"qti"."__text_m67ef6lq5w" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_m67ef6lq5w", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_zjpbck6bdo"("qti"."__text_m67ef6lq5w") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__param_name_7e7yfys22u" AS "qti"."__text_m67ef6lq5w";
 
 CREATE DOMAIN "qti"."__text_bjfxs3mdq2" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 16777216) IS TRUE);
 
+CREATE FUNCTION "qti"."__row_527usi4hoi"("p1" "qti"."__text_bjfxs3mdq2") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_bjfxs3mdq2") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_bjfxs3mdq2") = "pg_catalog"."char_length"($1::"qti"."__text_bjfxs3mdq2") ELSE NOT $1::"qti"."__text_bjfxs3mdq2" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_bjfxs3mdq2", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_527usi4hoi"("qti"."__text_bjfxs3mdq2") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_lnwt7qfxxr" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 512 AND VALUE ~ '\A[ -\~\u0080-\U0010FFFF]+\Z'::"pg_catalog"."text") IS TRUE);
+
+CREATE FUNCTION "qti"."__row_27ymjuxbxk"("p1" "qti"."__text_lnwt7qfxxr") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_lnwt7qfxxr") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_lnwt7qfxxr") = "pg_catalog"."char_length"($1::"qti"."__text_lnwt7qfxxr") ELSE NOT $1::"qti"."__text_lnwt7qfxxr" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_lnwt7qfxxr", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_27ymjuxbxk"("qti"."__text_lnwt7qfxxr") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__param_edits_identifier_cpb4paegsa" AS "qti"."__text_lnwt7qfxxr";
 
@@ -523,31 +583,131 @@ CREATE DOMAIN "qti"."__param_identifier_dthpwtwmrz" AS "qti"."__text_lnwt7qfxxr"
 
 CREATE DOMAIN "qti"."__text_r4xjke3ypi" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 512 AND VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_k6nr22ncbz"("p1" "qti"."__text_r4xjke3ypi") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_r4xjke3ypi") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_r4xjke3ypi") = "pg_catalog"."char_length"($1::"qti"."__text_r4xjke3ypi") ELSE NOT $1::"qti"."__text_r4xjke3ypi" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_r4xjke3ypi", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_k6nr22ncbz"("qti"."__text_r4xjke3ypi") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_my2el2mew7" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 1024) IS TRUE);
+
+CREATE FUNCTION "qti"."__row_kyvufww7gf"("p1" "qti"."__text_my2el2mew7") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_my2el2mew7") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_my2el2mew7") = "pg_catalog"."char_length"($1::"qti"."__text_my2el2mew7") ELSE NOT $1::"qti"."__text_my2el2mew7" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_my2el2mew7", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_kyvufww7gf"("qti"."__text_my2el2mew7") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__param_path_4s4jbldsvw" AS "qti"."__text_my2el2mew7";
 
 CREATE DOMAIN "qti"."__text_viybvx6n34" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 790 AND VALUE ~ '\A(?:[\u0001-\-0-\@\[\]-\`\{-\U0010FFFF][\u0001-\.0-\[\]-\U0010FFFF]*|\.[\u0001-\-0-\[\]-\U0010FFFF][\u0001-\.0-\[\]-\U0010FFFF]*|\.\.[\u0001-\.0-\[\]-\U0010FFFF]+|[A-Za-z](?:[\u0001-\.0-9\;-\[\]-\U0010FFFF][\u0001-\.0-\[\]-\U0010FFFF]*)?)(?:\/(?:[\u0001-\-0-\[\]-\U0010FFFF][\u0001-\.0-\[\]-\U0010FFFF]*|\.[\u0001-\-0-\[\]-\U0010FFFF][\u0001-\.0-\[\]-\U0010FFFF]*|\.\.[\u0001-\.0-\[\]-\U0010FFFF]+))*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_yn4nmfezbc"("p1" "qti"."__text_viybvx6n34") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_viybvx6n34") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_viybvx6n34") = "pg_catalog"."char_length"($1::"qti"."__text_viybvx6n34") ELSE NOT $1::"qti"."__text_viybvx6n34" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_viybvx6n34", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_yn4nmfezbc"("qti"."__text_viybvx6n34") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_7jjymam5jm" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE ~ '\Ap[0-9a-z]{7}\Z'::"pg_catalog"."text") IS TRUE);
 
 CREATE DOMAIN "qti"."__text_wbzfh3hlph" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 2048 AND VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_umdufzhro6"("p1" "qti"."__text_wbzfh3hlph") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_wbzfh3hlph") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_wbzfh3hlph") = "pg_catalog"."char_length"($1::"qti"."__text_wbzfh3hlph") ELSE NOT $1::"qti"."__text_wbzfh3hlph" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_wbzfh3hlph", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_umdufzhro6"("qti"."__text_wbzfh3hlph") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_lrmd2myv2u" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255) IS TRUE);
+
+CREATE FUNCTION "qti"."__row_lsejgdgypl"("p1" "qti"."__text_lrmd2myv2u") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_lrmd2myv2u") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_lrmd2myv2u") = "pg_catalog"."char_length"($1::"qti"."__text_lrmd2myv2u") ELSE NOT $1::"qti"."__text_lrmd2myv2u" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_lrmd2myv2u", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_lsejgdgypl"("qti"."__text_lrmd2myv2u") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__text_3shm2emosd" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 1048576 AND VALUE ~ '\A[\"\-0-9\[fnt\{][ -\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_6ljqd7nhlr"("p1" "qti"."__text_3shm2emosd") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_3shm2emosd") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_3shm2emosd") = "pg_catalog"."char_length"($1::"qti"."__text_3shm2emosd") ELSE NOT $1::"qti"."__text_3shm2emosd" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_3shm2emosd", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_6ljqd7nhlr"("qti"."__text_3shm2emosd") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_223td4tbse" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255 AND VALUE ~ '\A[A-Z\_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\U00010000-\U000EFFFF][\-\.0-9A-Z\_a-z\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u037D\u037F-\u1FFF\u200C\u200D\u203F\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\U00010000-\U000EFFFF]*\Z'::"pg_catalog"."text") IS TRUE);
+
+CREATE FUNCTION "qti"."__row_ff7tcfxrf7"("p1" "qti"."__text_223td4tbse") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_223td4tbse") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_223td4tbse") = "pg_catalog"."char_length"($1::"qti"."__text_223td4tbse") ELSE NOT $1::"qti"."__text_223td4tbse" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_223td4tbse", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_ff7tcfxrf7"("qti"."__text_223td4tbse") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__param_packages_package_7wuhnwttlx" AS "qti"."__text_223td4tbse";
 
 CREATE DOMAIN "qti"."__text_rxh6ocower" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255 AND VALUE ~ '\A[ -\~\u0080-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_4br4qpfq2v"("p1" "qti"."__text_rxh6ocower") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_rxh6ocower") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_rxh6ocower") = "pg_catalog"."char_length"($1::"qti"."__text_rxh6ocower") ELSE NOT $1::"qti"."__text_rxh6ocower" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_rxh6ocower", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_4br4qpfq2v"("qti"."__text_rxh6ocower") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__text_jxk56jn7en" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
+
+CREATE FUNCTION "qti"."__row_vvcq7hbmas"("p1" "qti"."__text_jxk56jn7en") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_jxk56jn7en") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_jxk56jn7en") = "pg_catalog"."char_length"($1::"qti"."__text_jxk56jn7en") ELSE NOT $1::"qti"."__text_jxk56jn7en" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_jxk56jn7en", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_vvcq7hbmas"("qti"."__text_jxk56jn7en") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__text_mcueyxbyk2" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\!-\~]+\Z'::"pg_catalog"."text") IS TRUE);
 
 CREATE DOMAIN "qti"."__text_rq2ysxttxs" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 268435454) IS TRUE);
+
+CREATE FUNCTION "qti"."__row_yrg6mxx4xk"("p1" "qti"."__text_rq2ysxttxs") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_rq2ysxttxs") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_rq2ysxttxs") = "pg_catalog"."char_length"($1::"qti"."__text_rq2ysxttxs") ELSE NOT $1::"qti"."__text_rq2ysxttxs" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_rq2ysxttxs", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_yrg6mxx4xk"("qti"."__text_rq2ysxttxs") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__param_value_62vtoenbmj" AS "qti"."__text_rq2ysxttxs";
 
@@ -565,244 +725,248 @@ CREATE DOMAIN "timeback_stored"."standing" AS smallint CONSTRAINT "check" CHECK 
 
 CREATE DOMAIN "timeback_stored"."version_content" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__version_content_live_6udry6z5l6"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE TYPE "qti"."__delta_news_body_slot_qljup54ybs" AS ("after" bigint, "body_digest" "pg_catalog"."bytea", "encoding" smallint, "from" bigint, "octets" bigint, "place" bigint, "slots" bigint, "target" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "to" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_body_slot_xpajrotgiy" AS ("after" bigint, "body_digest" "pg_catalog"."bytea", "encoding" smallint, "from" bigint, "octets" bigint, "place" bigint, "slots" bigint, "target" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "to" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_body_slot_qljup54ybs" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_body_slot_xpajrotgiy" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_bdhr3g7fae" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_bdhr3g7fae" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_choice_rename_zov5gjf4ig" AS ("forward" boolean, "fresh" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "number" bigint, "old" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "response" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "set" smallint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_choice_rename_o55ipjxnik" AS ("forward" boolean, "fresh" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "number" bigint, "old" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "response" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "set" smallint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_choice_rename_zov5gjf4ig" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_choice_rename_o55ipjxnik" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_content_json_csdtyzwd7r" AS ("extractor" smallint, "octets" bigint, "slots" bigint, "text" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "xml" "pg_catalog"."bytea", "xml_place" bigint, "xml_slots" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_content_json_t33i2353k3" AS ("extractor" smallint, "octets" bigint, "slots" bigint, "text" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "xml" "pg_catalog"."bytea", "xml_place" bigint, "xml_slots" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_content_json_csdtyzwd7r" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_content_json_t33i2353k3" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_olds_current_change_kt4ev7xzw3" AS ("at" bigint, "created_at" bigint, "has_metadata" boolean, "has_owner" boolean, "has_tools" boolean, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "metadata_seq" bigint, "owner_seq" bigint, "revision" bigint, "seq" bigint, "standing" smallint, "tools_seq" bigint, "updated_at" bigint, "version" bigint);
+CREATE TYPE "qti"."__delta_olds_current_change_jk73epjwdx" AS ("at" bigint, "created_at" bigint, "has_metadata" boolean, "has_owner" boolean, "has_tools" boolean, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "metadata_seq" bigint, "owner_seq" bigint, "revision" bigint, "seq" bigint, "standing" smallint, "tools_seq" bigint, "updated_at" bigint, "version" bigint);
 
-REVOKE ALL ON TYPE "qti"."__delta_olds_current_change_kt4ev7xzw3" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_olds_current_change_jk73epjwdx" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_custom_operator_call_zvlfa5xbfk" AS ("class_name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "element_children" bigint, "has_open_attribute" boolean, "language" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_custom_operator_call_5mxxqd4iav" AS ("class_name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "element_children" bigint, "has_open_attribute" boolean, "language" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_custom_operator_call_zvlfa5xbfk" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_custom_operator_call_5mxxqd4iav" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_declaration_name_invtnjqemm" AS ("cardinality" smallint, "declaration_kind" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_declaration_name_jq2ivm2j4r" AS ("cardinality" smallint, "declaration_kind" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_declaration_name_invtnjqemm" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_declaration_name_jq2ivm2j4r" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_42lob7emwg" AS ("digest" "pg_catalog"."bytea", "extractor" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "root" smallint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_cndvxcubhg" AS ("digest" "pg_catalog"."bytea", "extractor" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "root" smallint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_42lob7emwg" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_cndvxcubhg" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_change_guvgj65sng" AS ("at" bigint, "created_at" bigint, "floor" bigint, "has_metadata" boolean, "has_owner" boolean, "has_tools" boolean, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "metadata_seq" bigint, "owner_seq" bigint, "prior" bigint, "revision" bigint, "seq" bigint, "source" smallint, "standing" smallint, "tools_seq" bigint, "updated_at" bigint, "version" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_change_cc5jooit32" AS ("at" bigint, "created_at" bigint, "floor" bigint, "has_metadata" boolean, "has_owner" boolean, "has_tools" boolean, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "metadata_seq" bigint, "owner_seq" bigint, "prior" bigint, "revision" bigint, "seq" bigint, "source" smallint, "standing" smallint, "tools_seq" bigint, "updated_at" bigint, "version" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_change_guvgj65sng" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_change_cc5jooit32" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_key_a5kisvjlci" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_key_fee5x2m262" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_key_a5kisvjlci" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_key_fee5x2m262" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_metadata_vbhef7z33i" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "seq" bigint, "strings" bigint, "value" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_metadata_7axn3q37wp" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "seq" bigint, "strings" bigint, "value" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_metadata_vbhef7z33i" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_metadata_7axn3q37wp" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_owner_5yumfehemg" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "owner" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "seq" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_owner_4r6abw5oxx" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "owner" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "seq" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_owner_5yumfehemg" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_owner_4r6abw5oxx" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_reference_yss2pxebe5" AS ("kind" smallint, "name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "scope" smallint, "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_reference_ulah2f6xci" AS ("kind" smallint, "name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "scope" smallint, "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_reference_yss2pxebe5" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_reference_ulah2f6xci" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_document_version_mofiatodhy" AS ("content" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "number" bigint, "prior" bigint, "seq" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_document_version_5nnadv22my" AS ("content" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "number" bigint, "prior" bigint, "seq" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_document_version_mofiatodhy" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_document_version_5nnadv22my" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_interaction_bp63u7ovwb" AS ("declaration_kind" smallint, "kind" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "response_identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_interaction_4dt4vp2fr6" AS ("declaration_kind" smallint, "kind" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "response_identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_interaction_bp63u7ovwb" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_interaction_4dt4vp2fr6" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_item_mode_r3z7qfiml6" AS ("adaptive" boolean, "has_autoplay" boolean, "has_partial_credit" boolean, "has_template_processing" boolean, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "root" smallint, "time_dependent" boolean, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_item_mode_dtcuxxlboa" AS ("adaptive" boolean, "has_autoplay" boolean, "has_partial_credit" boolean, "has_template_processing" boolean, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "root" smallint, "time_dependent" boolean, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_item_mode_r3z7qfiml6" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_item_mode_dtcuxxlboa" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_item_ref_trait_6tkjuswqfh" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "trait" smallint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_item_ref_trait_utb3xi4r2x" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "trait" smallint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_item_ref_trait_6tkjuswqfh" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_item_ref_trait_utb3xi4r2x" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_item_ref_trait_item_wrht6dvezr" AS ("document" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "item_package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "trait" smallint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_item_ref_trait_item_ym6sfu2vmp" AS ("document" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "item_package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "trait" smallint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_item_ref_trait_item_wrht6dvezr" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_item_ref_trait_item_ym6sfu2vmp" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_item_trait_56g4xjo4b4" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "trait" smallint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_item_trait_xyfnau2x4s" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "trait" smallint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_item_trait_56g4xjo4b4" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_item_trait_xyfnau2x4s" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_olds_item_trait_2i3rkyitnn" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "trait" smallint);
+CREATE TYPE "qti"."__delta_olds_item_trait_ilrxtdubl3" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "trait" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_olds_item_trait_2i3rkyitnn" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_olds_item_trait_ilrxtdubl3" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_json_slot_b3v7imsixd" AS ("after" bigint, "encoding" smallint, "extractor" smallint, "fill" smallint, "from" bigint, "octets" bigint, "place" bigint, "slots" bigint, "to" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_json_slot_4flbxuf4jl" AS ("after" bigint, "encoding" smallint, "extractor" smallint, "fill" smallint, "from" bigint, "octets" bigint, "place" bigint, "slots" bigint, "to" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_json_slot_b3v7imsixd" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_json_slot_4flbxuf4jl" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_json_slot_media_vfxhc3wwp3" AS ("extractor" smallint, "fill" smallint, "place" bigint, "target" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "xml" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_json_slot_media_x4habsop3b" AS ("extractor" smallint, "fill" smallint, "place" bigint, "target" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "xml" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_json_slot_media_vfxhc3wwp3" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_json_slot_media_x4habsop3b" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_json_slot_reference_4enpsjdjzs" AS ("extractor" smallint, "fill" smallint, "name" smallint, "place" bigint, "start" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_json_slot_reference_clhtcvsqvd" AS ("extractor" smallint, "fill" smallint, "name" smallint, "place" bigint, "start" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_json_slot_reference_4enpsjdjzs" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_json_slot_reference_clhtcvsqvd" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_package_bundle_iymkkn5qgb" AS ("bundle" "pg_catalog"."bytea", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_package_bundle_ojx2pbqbns" AS ("bundle" "pg_catalog"."bytea", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_package_bundle_iymkkn5qgb" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_package_bundle_ojx2pbqbns" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_reference_target_tslpsk3og5" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "ref_kind" smallint, "scope" smallint, "served" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_reference_target_l22tgropod" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "ref_kind" smallint, "scope" smallint, "served" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_reference_target_tslpsk3og5" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_reference_target_l22tgropod" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_test_member_eiedodkalk" AS ("document" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "item" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "item_package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "k" bigint, "kind" smallint, "name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "part" bigint, "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "root" smallint, "scope_kind" smallint, "section" bigint, "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_test_member_jjgf3giy7m" AS ("document" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "item" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "item_package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "k" bigint, "kind" smallint, "name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "part" bigint, "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "root" smallint, "scope_kind" smallint, "section" bigint, "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_test_member_eiedodkalk" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_test_member_jjgf3giy7m" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_test_tools_kxyy5733gv" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "seq" bigint, "tools" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_test_tools_heymrqnsll" AS ("identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "seq" bigint, "tools" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_test_tools_kxyy5733gv" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_test_tools_heymrqnsll" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_typed_declaration_name_pfcbmlfi5x" AS ("base_type" smallint, "cardinality" smallint, "declaration_kind" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+CREATE TYPE "qti"."__delta_news_typed_declaration_name_uyblmi6kz7" AS ("base_type" smallint, "cardinality" smallint, "declaration_kind" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_typed_declaration_name_pfcbmlfi5x" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_typed_declaration_name_uyblmi6kz7" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_version_document_hwz6i4yhkx" AS ("body_digest" "pg_catalog"."bytea", "digest" "pg_catalog"."bytea", "extractor" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "number" bigint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "renames" bigint, "repairs" bigint, "seq" bigint, "source" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_version_document_g7vg2bciuc" AS ("body_digest" "pg_catalog"."bytea", "digest" "pg_catalog"."bytea", "extractor" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "name" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "number" bigint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "renames" bigint, "repairs" bigint, "seq" bigint, "source" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_version_document_hwz6i4yhkx" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_version_document_g7vg2bciuc" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_xml_slot_t52fcn72tn" AS ("after" bigint, "encoding" smallint, "extractor" smallint, "fill" smallint, "from" bigint, "octets" bigint, "place" bigint, "slots" bigint, "to" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_xml_slot_og5tptdwrd" AS ("after" bigint, "encoding" smallint, "extractor" smallint, "fill" smallint, "from" bigint, "octets" bigint, "place" bigint, "slots" bigint, "to" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_xml_slot_t52fcn72tn" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_xml_slot_og5tptdwrd" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_xml_slot_media_of433w2lnq" AS ("extractor" smallint, "fill" smallint, "place" bigint, "target" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "xml" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_xml_slot_media_k4eldi564x" AS ("extractor" smallint, "fill" smallint, "place" bigint, "target" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "xml" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_xml_slot_media_of433w2lnq" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_xml_slot_media_k4eldi564x" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_xml_slot_reference_hxyxjdvtre" AS ("extractor" smallint, "fill" smallint, "name" smallint, "place" bigint, "start" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
+CREATE TYPE "qti"."__delta_news_xml_slot_reference_bdgnjjooia" AS ("extractor" smallint, "fill" smallint, "name" smallint, "place" bigint, "start" bigint, "xml" "pg_catalog"."bytea", "__count" smallint);
 
-REVOKE ALL ON TYPE "qti"."__delta_news_xml_slot_reference_hxyxjdvtre" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__delta_news_xml_slot_reference_bdgnjjooia" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_body_slot_l4pnvx5grz" AS ("__delta_news_body_slot_qljup54ybs" "qti"."__delta_news_body_slot_qljup54ybs"[]);
+CREATE TYPE "qti"."__judge_netted_body_slot_nwoyntpbt3" AS ("__delta_news_body_slot_xpajrotgiy" "qti"."__delta_news_body_slot_xpajrotgiy"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_body_slot_l4pnvx5grz" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_body_slot_nwoyntpbt3" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_canonical_232_fa_50_baa_3182_ee_pkljyxfxq3" AS ("__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma" "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma"[], "__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7" "qti"."__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7"[]);
+CREATE TYPE "qti"."__judge_netted_canonical_232_fa_50_baa_3182_ee_3ycsu7rquv" AS ("__delta_news_canonical_232_fa_50_baa_3182_ee_bdhr3g7fae" "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_bdhr3g7fae"[], "__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7" "qti"."__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_canonical_232_fa_50_baa_3182_ee_pkljyxfxq3" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_canonical_232_fa_50_baa_3182_ee_3ycsu7rquv" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_choice_rename_smvgksfmat" AS ("__delta_news_choice_rename_zov5gjf4ig" "qti"."__delta_news_choice_rename_zov5gjf4ig"[]);
+CREATE TYPE "qti"."__judge_netted_choice_rename_q2hqltib5p" AS ("__delta_news_choice_rename_o55ipjxnik" "qti"."__delta_news_choice_rename_o55ipjxnik"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_choice_rename_smvgksfmat" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_choice_rename_q2hqltib5p" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_content_json_7sj2w5x33n" AS ("__delta_news_content_json_csdtyzwd7r" "qti"."__delta_news_content_json_csdtyzwd7r"[]);
+CREATE TYPE "qti"."__judge_netted_content_json_s347pb7cq6" AS ("__delta_news_content_json_t33i2353k3" "qti"."__delta_news_content_json_t33i2353k3"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_content_json_7sj2w5x33n" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_content_json_s347pb7cq6" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_current_change_h77h4oscbt" AS ("__delta_olds_current_change_kt4ev7xzw3" "qti"."__delta_olds_current_change_kt4ev7xzw3"[]);
+CREATE TYPE "qti"."__judge_netted_current_change_ocnrehopj3" AS ("__delta_olds_current_change_jk73epjwdx" "qti"."__delta_olds_current_change_jk73epjwdx"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_current_change_h77h4oscbt" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_current_change_ocnrehopj3" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_custom_operator_call_s6pnhg3fxz" AS ("__delta_news_custom_operator_call_zvlfa5xbfk" "qti"."__delta_news_custom_operator_call_zvlfa5xbfk"[]);
+CREATE TYPE "qti"."__judge_netted_custom_operator_call_dgqrs3su6n" AS ("__delta_news_custom_operator_call_5mxxqd4iav" "qti"."__delta_news_custom_operator_call_5mxxqd4iav"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_custom_operator_call_s6pnhg3fxz" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_custom_operator_call_dgqrs3su6n" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_declaration_name_6wwan65gmm" AS ("__delta_news_declaration_name_invtnjqemm" "qti"."__delta_news_declaration_name_invtnjqemm"[]);
+CREATE TYPE "qti"."__judge_netted_declaration_name_oa7pnmnzfw" AS ("__delta_news_declaration_name_jq2ivm2j4r" "qti"."__delta_news_declaration_name_jq2ivm2j4r"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_declaration_name_6wwan65gmm" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_declaration_name_oa7pnmnzfw" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_document_key_e23klmvzel" AS ("__delta_news_document_key_a5kisvjlci" "qti"."__delta_news_document_key_a5kisvjlci"[]);
+CREATE TYPE "qti"."__judge_netted_document_key_uccixrlp2l" AS ("__delta_news_document_key_fee5x2m262" "qti"."__delta_news_document_key_fee5x2m262"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_document_key_e23klmvzel" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_document_key_uccixrlp2l" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_document_metadata_lnacilfhdo" AS ("__delta_news_document_metadata_vbhef7z33i" "qti"."__delta_news_document_metadata_vbhef7z33i"[]);
+CREATE TYPE "qti"."__judge_netted_document_metadata_xjzlblqjku" AS ("__delta_news_document_metadata_7axn3q37wp" "qti"."__delta_news_document_metadata_7axn3q37wp"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_document_metadata_lnacilfhdo" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_document_metadata_xjzlblqjku" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_document_owner_cnlrk6p7or" AS ("__delta_news_document_owner_5yumfehemg" "qti"."__delta_news_document_owner_5yumfehemg"[]);
+CREATE TYPE "qti"."__judge_netted_document_owner_64gnf6yzyl" AS ("__delta_news_document_owner_4r6abw5oxx" "qti"."__delta_news_document_owner_4r6abw5oxx"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_document_owner_cnlrk6p7or" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_document_owner_64gnf6yzyl" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_document_reference_ve32yrml7j" AS ("__delta_news_document_reference_yss2pxebe5" "qti"."__delta_news_document_reference_yss2pxebe5"[]);
+CREATE TYPE "qti"."__judge_netted_document_reference_r7qkxezmtk" AS ("__delta_news_document_reference_ulah2f6xci" "qti"."__delta_news_document_reference_ulah2f6xci"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_document_reference_ve32yrml7j" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_document_reference_r7qkxezmtk" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_interaction_menxvephjv" AS ("__delta_news_interaction_bp63u7ovwb" "qti"."__delta_news_interaction_bp63u7ovwb"[]);
+CREATE TYPE "qti"."__judge_netted_document_version_7clg3hgmvq" AS ("__delta_news_document_version_5nnadv22my" "qti"."__delta_news_document_version_5nnadv22my"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_interaction_menxvephjv" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_document_version_7clg3hgmvq" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_item_mode_3bxkxpat3l" AS ("__delta_news_item_mode_r3z7qfiml6" "qti"."__delta_news_item_mode_r3z7qfiml6"[]);
+CREATE TYPE "qti"."__judge_netted_interaction_6fijznbqnj" AS ("__delta_news_interaction_4dt4vp2fr6" "qti"."__delta_news_interaction_4dt4vp2fr6"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_item_mode_3bxkxpat3l" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_interaction_6fijznbqnj" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_item_ref_trait_lmej5pekc4" AS ("__delta_news_item_ref_trait_6tkjuswqfh" "qti"."__delta_news_item_ref_trait_6tkjuswqfh"[]);
+CREATE TYPE "qti"."__judge_netted_item_mode_ivaeo7hfdr" AS ("__delta_news_item_mode_dtcuxxlboa" "qti"."__delta_news_item_mode_dtcuxxlboa"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_item_ref_trait_lmej5pekc4" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_item_mode_ivaeo7hfdr" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_item_ref_trait_item_4lvymiepxi" AS ("__delta_news_item_ref_trait_item_wrht6dvezr" "qti"."__delta_news_item_ref_trait_item_wrht6dvezr"[]);
+CREATE TYPE "qti"."__judge_netted_item_ref_trait_em7zgwnzn7" AS ("__delta_news_item_ref_trait_utb3xi4r2x" "qti"."__delta_news_item_ref_trait_utb3xi4r2x"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_item_ref_trait_item_4lvymiepxi" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_item_ref_trait_em7zgwnzn7" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_json_slot_fdlzmeij4j" AS ("__delta_news_json_slot_b3v7imsixd" "qti"."__delta_news_json_slot_b3v7imsixd"[]);
+CREATE TYPE "qti"."__judge_netted_item_ref_trait_item_xxquz3oefn" AS ("__delta_news_item_ref_trait_item_ym6sfu2vmp" "qti"."__delta_news_item_ref_trait_item_ym6sfu2vmp"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_json_slot_fdlzmeij4j" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_item_ref_trait_item_xxquz3oefn" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_json_slot_media_oeeatjxreq" AS ("__delta_news_json_slot_media_vfxhc3wwp3" "qti"."__delta_news_json_slot_media_vfxhc3wwp3"[]);
+CREATE TYPE "qti"."__judge_netted_json_slot_vyoctsswee" AS ("__delta_news_json_slot_4flbxuf4jl" "qti"."__delta_news_json_slot_4flbxuf4jl"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_json_slot_media_oeeatjxreq" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_json_slot_vyoctsswee" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_json_slot_reference_tj36mcks3f" AS ("__delta_news_json_slot_reference_4enpsjdjzs" "qti"."__delta_news_json_slot_reference_4enpsjdjzs"[]);
+CREATE TYPE "qti"."__judge_netted_json_slot_media_3ldr5lnwxu" AS ("__delta_news_json_slot_media_x4habsop3b" "qti"."__delta_news_json_slot_media_x4habsop3b"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_json_slot_reference_tj36mcks3f" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_json_slot_media_3ldr5lnwxu" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_package_bundle_5uvio3uunu" AS ("__delta_news_package_bundle_iymkkn5qgb" "qti"."__delta_news_package_bundle_iymkkn5qgb"[]);
+CREATE TYPE "qti"."__judge_netted_json_slot_reference_pgdmseqfxr" AS ("__delta_news_json_slot_reference_clhtcvsqvd" "qti"."__delta_news_json_slot_reference_clhtcvsqvd"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_package_bundle_5uvio3uunu" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_json_slot_reference_pgdmseqfxr" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_reference_target_tgxxum747u" AS ("__delta_news_reference_target_tslpsk3og5" "qti"."__delta_news_reference_target_tslpsk3og5"[]);
+CREATE TYPE "qti"."__judge_netted_package_bundle_ifruzqdltm" AS ("__delta_news_package_bundle_ojx2pbqbns" "qti"."__delta_news_package_bundle_ojx2pbqbns"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_reference_target_tgxxum747u" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_package_bundle_ifruzqdltm" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_test_member_2baqbgnpag" AS ("__delta_news_test_member_eiedodkalk" "qti"."__delta_news_test_member_eiedodkalk"[]);
+CREATE TYPE "qti"."__judge_netted_reference_target_oql7fsngx6" AS ("__delta_news_reference_target_l22tgropod" "qti"."__delta_news_reference_target_l22tgropod"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_test_member_2baqbgnpag" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_reference_target_oql7fsngx6" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_test_tools_qijdqyu5o4" AS ("__delta_news_test_tools_kxyy5733gv" "qti"."__delta_news_test_tools_kxyy5733gv"[]);
+CREATE TYPE "qti"."__judge_netted_test_member_emg4eaqjip" AS ("__delta_news_test_member_jjgf3giy7m" "qti"."__delta_news_test_member_jjgf3giy7m"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_test_tools_qijdqyu5o4" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_test_member_emg4eaqjip" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_version_document_jbhpjnuwv3" AS ("__delta_news_version_document_hwz6i4yhkx" "qti"."__delta_news_version_document_hwz6i4yhkx"[]);
+CREATE TYPE "qti"."__judge_netted_test_tools_y2xdkwj5h6" AS ("__delta_news_test_tools_heymrqnsll" "qti"."__delta_news_test_tools_heymrqnsll"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_version_document_jbhpjnuwv3" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_test_tools_y2xdkwj5h6" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_xml_slot_m2o4ra7ntk" AS ("__delta_news_xml_slot_t52fcn72tn" "qti"."__delta_news_xml_slot_t52fcn72tn"[]);
+CREATE TYPE "qti"."__judge_netted_version_document_czmbzyiin2" AS ("__delta_news_version_document_g7vg2bciuc" "qti"."__delta_news_version_document_g7vg2bciuc"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_xml_slot_m2o4ra7ntk" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_version_document_czmbzyiin2" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_xml_slot_media_wavbdmrxvm" AS ("__delta_news_xml_slot_media_of433w2lnq" "qti"."__delta_news_xml_slot_media_of433w2lnq"[]);
+CREATE TYPE "qti"."__judge_netted_xml_slot_lo5ay62o5b" AS ("__delta_news_xml_slot_og5tptdwrd" "qti"."__delta_news_xml_slot_og5tptdwrd"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_xml_slot_media_wavbdmrxvm" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_xml_slot_lo5ay62o5b" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_xml_slot_reference_u52dyirhvy" AS ("__delta_news_xml_slot_reference_hxyxjdvtre" "qti"."__delta_news_xml_slot_reference_hxyxjdvtre"[]);
+CREATE TYPE "qti"."__judge_netted_xml_slot_media_xkdygt55d3" AS ("__delta_news_xml_slot_media_k4eldi564x" "qti"."__delta_news_xml_slot_media_k4eldi564x"[]);
 
-REVOKE ALL ON TYPE "qti"."__judge_netted_xml_slot_reference_u52dyirhvy" FROM PUBLIC;
+REVOKE ALL ON TYPE "qti"."__judge_netted_xml_slot_media_xkdygt55d3" FROM PUBLIC;
+
+CREATE TYPE "qti"."__judge_netted_xml_slot_reference_lh5qb3tmnp" AS ("__delta_news_xml_slot_reference_bdgnjjooia" "qti"."__delta_news_xml_slot_reference_bdgnjjooia"[]);
+
+REVOKE ALL ON TYPE "qti"."__judge_netted_xml_slot_reference_lh5qb3tmnp" FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__refuse"("state" "pg_catalog"."text", "constraint_name" "pg_catalog"."text", "detail" "pg_catalog"."text") RETURNS boolean
-LANGUAGE plpgsql VOLATILE PARALLEL SAFE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+LANGUAGE plpgsql VOLATILE PARALLEL SAFE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
   RAISE EXCEPTION 'grizzle refused the statement' USING ERRCODE = "state", CONSTRAINT = "constraint_name", DETAIL = "detail";
@@ -812,25 +976,60 @@ $$;
 REVOKE EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__borrow"("ids" bigint[], "exclusive" boolean[]) RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
 AS $$
 DECLARE
-  "at" integer;
+  "taken" "pg_catalog"."text";
 BEGIN
-  FOR "at" IN SELECT DISTINCT "r1"."c1" FROM "pg_catalog"."generate_subscripts"("ids", 1) AS "r1"("c1") ORDER BY "r1"."c1" LOOP PERFORM CASE WHEN ("exclusive")["at"] THEN "pg_catalog"."pg_advisory_xact_lock"(("ids")["at"]) ELSE "pg_catalog"."pg_advisory_xact_lock_shared"(("ids")["at"]) END; END LOOP;
+  FOR "at" IN 1 .. "pg_catalog"."cardinality"("ids") LOOP "taken" := CASE WHEN ("exclusive")["at"] THEN "pg_catalog"."pg_advisory_xact_lock"(("ids")["at"]) ELSE "pg_catalog"."pg_advisory_xact_lock_shared"(("ids")["at"]) END::"pg_catalog"."text"; END LOOP;
 END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) FROM PUBLIC;
 
+CREATE OR REPLACE FUNCTION "qti"."__borrow_escalating"("ids" bigint[], "exclusive" boolean[], "reserve" bigint, "bulk" bigint[]) RETURNS "pg_catalog"."void"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
+AS $$
+DECLARE
+  "taken_id" bigint;
+  "taken_exclusive" boolean;
+  "taken_ids" bigint[];
+  "taken_modes" boolean[];
+  "taken_place" bigint;
+BEGIN
+  "taken_ids" := '{}'::bigint[];
+  "taken_modes" := '{}'::boolean[];
+  FOR "taken_id", "taken_exclusive", "taken_place" IN WITH "r1"("c1", "c2", "c3", "c4") AS (SELECT ("ids")["r3"."c3"], ("exclusive")["r3"."c3"], "r3"."c3", ("ids")["r3"."c3"] & (-281474976710656)::bigint FROM "pg_catalog"."generate_subscripts"("ids", 1) AS "r3"("c3")), "r2"("c4", "c6", "c7", "c8") AS (SELECT "r4"."c4", "r4"."c6", "r4"."c7", ("r4"."c5" + 1::bigint) * "pg_catalog"."sum"(CASE WHEN "r4"."c7" THEN 1::bigint ELSE 0::bigint END) OVER () <= "pg_catalog"."current_setting"('max_locks_per_transaction'::"pg_catalog"."text")::integer - "reserve" - COALESCE(NULLIF("pg_catalog"."current_setting"('grizzle.__borrow_held'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), '0'::"pg_catalog"."text")::integer - "pg_catalog"."sum"(CASE WHEN "r4"."c7" THEN 0::bigint ELSE "r4"."c5" END) OVER () FROM (SELECT "r5"."c4", "pg_catalog"."count"(*), "pg_catalog"."min"("r5"."c3"), "r5"."c4" = ANY ("bulk") AND NOT "r5"."c4" = ANY (COALESCE(NULLIF("pg_catalog"."current_setting"('grizzle.__borrow_shared_kinds'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), '{}'::"pg_catalog"."text")::bigint[]) FROM "r1" AS "r5" GROUP BY "r5"."c4") AS "r4"("c4", "c5", "c6", "c7")) SELECT DISTINCT "r6"."c1", "r6"."c2", "r6"."c3" FROM (SELECT "r7"."c1", "r7"."c2", "r7"."c3" FROM (SELECT "r8"."c1", "r8"."c2", "r8"."c3" FROM "r1" AS "r8" JOIN "r2" AS "r9" ON "r9"."c4" = "r8"."c4" WHERE NOT "r9"."c7" OR "r9"."c8" OFFSET 0) AS "r7"("c1", "c2", "c3") UNION ALL SELECT "r10"."c1", "r10"."c2", "r10"."c3" FROM (SELECT "r11"."c4", NOT "r11"."c8", "r11"."c6" FROM "r2" AS "r11" WHERE "r11"."c7" OFFSET 0) AS "r10"("c1", "c2", "c3")) AS "r6"("c1", "c2", "c3") ORDER BY "r6"."c3", "r6"."c1" LOOP PERFORM CASE WHEN "taken_exclusive" THEN "pg_catalog"."pg_advisory_xact_lock"("taken_id") ELSE "pg_catalog"."pg_advisory_xact_lock_shared"("taken_id") END; "taken_ids" := "taken_ids" || "taken_id"; "taken_modes" := "taken_modes" || "taken_exclusive"; END LOOP;
+  PERFORM "pg_catalog"."set_config"('grizzle.__borrow_held'::"pg_catalog"."text", (COALESCE(NULLIF("pg_catalog"."current_setting"('grizzle.__borrow_held'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), '0'::"pg_catalog"."text")::integer + "pg_catalog"."cardinality"("taken_ids"))::"pg_catalog"."text", true), "pg_catalog"."set_config"('grizzle.__borrow_shared_kinds'::"pg_catalog"."text", (COALESCE(NULLIF("pg_catalog"."current_setting"('grizzle.__borrow_shared_kinds'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), '{}'::"pg_catalog"."text")::bigint[] || ARRAY(SELECT ("taken_ids")["r12"."c1"] FROM "pg_catalog"."generate_subscripts"("taken_ids", 1) AS "r12"("c1") WHERE NOT ("taken_modes")["r12"."c1"] AND ("taken_ids")["r12"."c1"] = ("taken_ids")["r12"."c1"] & (-281474976710656)::bigint ORDER BY "r12"."c1"))::"pg_catalog"."text", true);
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__borrow_escalating"(bigint[], boolean[], bigint, bigint[]) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "qti"."__now_moved"() RETURNS bigint
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  IF "pg_catalog"."has_function_privilege"("pg_catalog"."current_setting"('session_authorization'::"pg_catalog"."text"), '"qti"."__now"()'::"pg_catalog"."text", 'EXECUTE'::"pg_catalog"."text") AND "pg_catalog"."current_setting"('grizzle.clock'::"pg_catalog"."text", true) <> ''::"pg_catalog"."text" THEN IF NOT "pg_catalog"."current_setting"('grizzle.clock'::"pg_catalog"."text")::bigint BETWEEN (-211813488000000000)::bigint AND 9222425352054775806::bigint THEN RAISE EXCEPTION 'the moved clock''s instant grizzle.clock is outside the instants a clock holds' USING ERRCODE = '22008'::"pg_catalog"."text"; END IF; RETURN (("pg_catalog"."current_setting"('grizzle.clock'::"pg_catalog"."text")::bigint::"pg_catalog"."numeric" + 946684800000000::numeric))::bigint; END IF;
+  RETURN ("pg_catalog"."extract"('epoch'::"pg_catalog"."text", "pg_catalog"."transaction_timestamp"()) * 1000000::numeric)::bigint;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__now_moved"() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "qti"."__now"() RETURNS bigint
+LANGUAGE sql VOLATILE SECURITY INVOKER
+RETURN CASE WHEN "pg_catalog"."current_setting"('grizzle.clock'::"pg_catalog"."text", true) <> ''::"pg_catalog"."text" THEN "qti"."__now_moved"() ELSE ("pg_catalog"."extract"('epoch'::"pg_catalog"."text", "pg_catalog"."transaction_timestamp"()) * 1000000::numeric)::bigint END;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__now"() FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "qti"."__snapshot_guard"("fingerprint" "pg_catalog"."text") RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'SEQ_SCAN(r3@r2) NO_GATHER(r3@r2)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
 AS $$
 DECLARE
   "verdict" "pg_catalog"."text";
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM "pg_catalog"."pg_get_loaded_modules"() AS "r1"("c1", "c2", "c3") WHERE "r1"."c1" = 'pg_plan_advice'::"pg_catalog"."text") THEN RAISE EXCEPTION 'pg_plan_advice is not loaded in this session: a superuser loads it for the database (ALTER DATABASE ... SET session_preload_libraries = ''pg_plan_advice'') or for the server (shared_preload_libraries = ''pg_plan_advice'')' USING ERRCODE = '55Z04'::"pg_catalog"."text"; END IF;
-  "verdict" := COALESCE((SELECT "r2"."c1" FROM (SELECT CASE WHEN NOT "r3"."complete" THEN 'migrating'::"pg_catalog"."text" WHEN "r3"."target" = "pg_catalog"."decode"("fingerprint", 'hex'::"pg_catalog"."text") THEN 'admitted'::"pg_catalog"."text" ELSE 'migrated'::"pg_catalog"."text" END FROM "qti"."__ledger_head" AS "r3" OFFSET 0) AS "r2"("c1")), 'migrated'::"pg_catalog"."text");
+  "verdict" := COALESCE((SELECT "r1"."c1" FROM (SELECT CASE WHEN NOT "r2"."complete" THEN 'migrating'::"pg_catalog"."text" WHEN "r2"."target" = "pg_catalog"."decode"("fingerprint", 'hex'::"pg_catalog"."text") THEN 'admitted'::"pg_catalog"."text" ELSE 'migrated'::"pg_catalog"."text" END FROM "qti"."__ledger_head" AS "r2" OFFSET 0) AS "r1"("c1")), 'migrated'::"pg_catalog"."text");
   IF "verdict" = 'migrating'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a grizzle migration of this schema is running or stopped part-way' USING ERRCODE = '55Z02'::"pg_catalog"."text"; ELSIF "verdict" <> 'admitted'::"pg_catalog"."text" THEN RAISE EXCEPTION 'the latest grizzle migration of this schema is not the snapshot of this Db' USING ERRCODE = '55Z01'::"pg_catalog"."text"; END IF;
 END
 $$;
@@ -838,7 +1037,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text") FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__claims"() RETURNS "pg_catalog"."text"
-LANGUAGE plpgsql VOLATILE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r2@r1 qti.__sessions_pk) NO_GATHER(r2@r1)'
+LANGUAGE plpgsql VOLATILE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
   RETURN (SELECT "r1"."c1" FROM (SELECT CASE WHEN "pg_catalog"."left"(COALESCE("pg_catalog"."current_setting"('grizzle.claims'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), 64) = "pg_catalog"."encode"("pg_catalog"."sha256"("pg_catalog"."uuid_send"("r2"."__secret") || "pg_catalog"."sha256"("pg_catalog"."convert_to"((("pg_catalog"."extract"('epoch'::"pg_catalog"."text", "pg_catalog"."transaction_timestamp"()) * 1000000::numeric)::bigint)::"pg_catalog"."text" || ':'::"pg_catalog"."text" || "pg_catalog"."substring"(COALESCE("pg_catalog"."current_setting"('grizzle.claims'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), 65), 'UTF8'::"pg_catalog"."text"))), 'hex'::"pg_catalog"."text") THEN "pg_catalog"."substring"(COALESCE("pg_catalog"."current_setting"('grizzle.claims'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), 65) ELSE ''::"pg_catalog"."text" END FROM "qti"."__sessions" AS "r2" WHERE "r2"."__pid" = "pg_catalog"."pg_backend_pid"() OFFSET 0) AS "r1"("c1"));
@@ -848,7 +1047,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION "qti"."__claims"() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__enter_claims"("key" "pg_catalog"."uuid", "document" "pg_catalog"."text") RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r2@r1 qti.__sessions_pk) NO_GATHER(r2@r1)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
   IF NOT COALESCE((SELECT "r1"."c1" FROM (SELECT "r2"."__secret" = "key" FROM "qti"."__sessions" AS "r2" WHERE "r2"."__pid" = "pg_catalog"."pg_backend_pid"() OFFSET 0) AS "r1"("c1")), false) THEN RAISE EXCEPTION 'these claims are refused: the key is not this session''s secret, or no seal sealed it' USING ERRCODE = '28Z01'::"pg_catalog"."text"; END IF;
@@ -859,7 +1058,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text") FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__seal_session"() RETURNS "pg_catalog"."uuid"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
 AS $$
 DECLARE
   "begun" bigint;
@@ -873,6 +1072,17 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__seal_session"() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "qti"."__truncate_guard"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RAISE EXCEPTION 'a TRUNCATE of a table removes its rows past every law and stored relation over them' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", CONSTRAINT = '__truncate'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'delete its rows: a DELETE is judged'::"pg_catalog"."text";
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__truncate_guard"() FROM PUBLIC;
 
 COMMENT ON FUNCTION "qti"."__constant_623ogtd5je"() IS 'closed constant 3d1c88ec3dda3024428643ced8b6493c345c96b866bc9dadd18f88da0e7324bd';
 
@@ -1010,17 +1220,29 @@ COMMENT ON DOMAIN "qti"."__domain_n5ybp26a7w" IS 'domain of definition e42267b25
 
 COMMENT ON DOMAIN "qti"."__text_tyirqatj7j" IS 'text domain of definition 101c4d80f14580e59c405d23d4e0ae4a77cd5f75f3068fbdc9c4c73add44dd22';
 
+COMMENT ON FUNCTION "qti"."__row_klin5ldi6k"("qti"."__text_tyirqatj7j") IS 'row function 8c234c7efc0823a91351b90176afdc2df11250f37d19d4c212b66e18dcf1702b';
+
 COMMENT ON DOMAIN "qti"."__text_r56z55hzo2" IS 'text domain of definition 1930fa46f0b33be8747ece3458ea57bd8e942b52cdc02c585f46320c8ba996d1';
+
+COMMENT ON FUNCTION "qti"."__row_xa7j7w2ppi"("qti"."__text_r56z55hzo2") IS 'row function 96082baa55eeb2c39a8e3b301f1541862eb97a1426ebfc127054d78cb130dbdc';
 
 COMMENT ON DOMAIN "qti"."__text_75isarcvl6" IS 'text domain of definition 32d66eebd23ecadf6111f81dfe6ae145942e391cffb5954c27b09843c3870632';
 
+COMMENT ON FUNCTION "qti"."__row_pydhxqrj5x"("qti"."__text_75isarcvl6") IS 'row function 438a557f09caa39fe77a7e39852df76a374c46b008ac7c7b7413217c0554d3c0';
+
 COMMENT ON DOMAIN "qti"."__text_m67ef6lq5w" IS 'text domain of definition 3ad0d53e2b229c1b880180d0dacae036bac833494030e8f6c19336f6bb6a33c2';
+
+COMMENT ON FUNCTION "qti"."__row_zjpbck6bdo"("qti"."__text_m67ef6lq5w") IS 'row function efc3702c45d5a691cc66cc3c7ab2916259821346b605218aefa2fc79f635150a';
 
 COMMENT ON DOMAIN "qti"."__param_name_7e7yfys22u" IS 'pattern domain of parameter name of definition fd01334011f2c8bcf8e0e4ffb311231be9d4ba0ca2db5ff8c93d38a6c8e60e14';
 
 COMMENT ON DOMAIN "qti"."__text_bjfxs3mdq2" IS 'text domain of definition 5725a90b36431cd2138a38041d05f9aa7a49a19d68c4a9e94eb450596887fbee';
 
+COMMENT ON FUNCTION "qti"."__row_527usi4hoi"("qti"."__text_bjfxs3mdq2") IS 'row function 93ba0e1887421f772f78517795527cc0ec22c3e725891db14f250c3eee6544bc';
+
 COMMENT ON DOMAIN "qti"."__text_lnwt7qfxxr" IS 'text domain of definition 579a60363ab63f656642a00655154f6cb99e3dc7ebb059faaf0797c9072151f5';
+
+COMMENT ON FUNCTION "qti"."__row_27ymjuxbxk"("qti"."__text_lnwt7qfxxr") IS 'row function 197dddb8dbd2e6a10684e355167c98c72cf84d2185c7b17715bf309051acd354';
 
 COMMENT ON DOMAIN "qti"."__param_edits_identifier_cpb4paegsa" IS 'pattern domain of parameter edits.identifier of definition b62798aa2b2d5aaa933d41652860d352e0892017c7a086ed8a4df6427d251194';
 
@@ -1030,148 +1252,170 @@ COMMENT ON DOMAIN "qti"."__param_identifier_dthpwtwmrz" IS 'pattern domain of pa
 
 COMMENT ON DOMAIN "qti"."__text_r4xjke3ypi" IS 'text domain of definition 64cde2aa4685334663f8e0d794c81308d3dfb4b3b9836c2ce09556a19f7e4b9a';
 
+COMMENT ON FUNCTION "qti"."__row_k6nr22ncbz"("qti"."__text_r4xjke3ypi") IS 'row function 00d266be609bc65214688dd5f3681720d149900fd608e7d0de81dd6071186cee';
+
 COMMENT ON DOMAIN "qti"."__text_my2el2mew7" IS 'text domain of definition 65d885eac1c6b18f0badacf9eeafeb9073df166d724dd906099f41090aa4f2b5';
+
+COMMENT ON FUNCTION "qti"."__row_kyvufww7gf"("qti"."__text_my2el2mew7") IS 'row function fda5f635ed2a9e31dbb256ae87f2ef4cd21d02b970e5ff8daaee641be1aee2bf';
 
 COMMENT ON DOMAIN "qti"."__param_path_4s4jbldsvw" IS 'pattern domain of parameter path of definition 1b7510d66c41c62673b8dbcbf0b6ddcbb895ca6f4c5fe4a604459bf18fb936b5';
 
 COMMENT ON DOMAIN "qti"."__text_viybvx6n34" IS 'text domain of definition 77c817d9c8223763d309b0620e8d1a3852de3917b6e8aa2abc621f60e2a4bbd8';
 
+COMMENT ON FUNCTION "qti"."__row_yn4nmfezbc"("qti"."__text_viybvx6n34") IS 'row function 4102158a4492a8225da0fdc9b8295d596cf0d040bd02a3c30f51c92853c6742a';
+
 COMMENT ON DOMAIN "qti"."__text_7jjymam5jm" IS 'text domain of definition 7c0a6244fc7f1f2aee107f72b13845ac002578cfa8e0eee6c252e539ebc60892';
 
 COMMENT ON DOMAIN "qti"."__text_wbzfh3hlph" IS 'text domain of definition 7c335243d4ecf7ef0ed52e91a4c8ee9cfc9805d065854b922f3adfb1e961306f';
 
+COMMENT ON FUNCTION "qti"."__row_umdufzhro6"("qti"."__text_wbzfh3hlph") IS 'row function 209f803c234c0d5727b8ba330312bdba6fee46ff1772498c63949a057826e083';
+
 COMMENT ON DOMAIN "qti"."__text_lrmd2myv2u" IS 'text domain of definition 7e3e1f1c7950ac7f23acb33583db97f2e8dae8d4f4fe654b9654946448d0d261';
+
+COMMENT ON FUNCTION "qti"."__row_lsejgdgypl"("qti"."__text_lrmd2myv2u") IS 'row function 114e47eae7d8ac6124552ed8bda585de78d193c4d7ad1a588a824ac58920b8ef';
 
 COMMENT ON DOMAIN "qti"."__text_3shm2emosd" IS 'text domain of definition 8ab3331f1d4d5034723db9cb11a91f7860512624b91640f1e47cb9b0b8eb67b6';
 
+COMMENT ON FUNCTION "qti"."__row_6ljqd7nhlr"("qti"."__text_3shm2emosd") IS 'row function 69da8f41c204df3c64dc70e6dda4b3cc211b1b3ab78c87eeea69b37feb5ae8ea';
+
 COMMENT ON DOMAIN "qti"."__text_223td4tbse" IS 'text domain of definition ba04f095da1df4db7cd25e9d769ee58812327c7b80e2e46dab38d1125bfb0aef';
+
+COMMENT ON FUNCTION "qti"."__row_ff7tcfxrf7"("qti"."__text_223td4tbse") IS 'row function f50670af5bb34f5c0e3b38915725ec6fc4ae9ce0faf47f8ac3f86ed14d5265a8';
 
 COMMENT ON DOMAIN "qti"."__param_packages_package_7wuhnwttlx" IS 'pattern domain of parameter packages.package of definition 3c233056251bbb99f7d216c76194ed13b0b21816013896d02a9eb4cf71152900';
 
 COMMENT ON DOMAIN "qti"."__text_rxh6ocower" IS 'text domain of definition cf173c761a0df3cb3f5509421e003437bfec8be6e7e41c377f02e1ad3ef22dc3';
 
+COMMENT ON FUNCTION "qti"."__row_4br4qpfq2v"("qti"."__text_rxh6ocower") IS 'row function 6daf1868cb847576df6f67da74c173a10e13e7c3825e03145928f6be9a4cdbbb';
+
 COMMENT ON DOMAIN "qti"."__text_jxk56jn7en" IS 'text domain of definition d5643b17ac08374ac8d2bfabb081d07c2dc77cf8a0c5fcad426a2cf0adf44347';
+
+COMMENT ON FUNCTION "qti"."__row_vvcq7hbmas"("qti"."__text_jxk56jn7en") IS 'row function dc3a2a1678235ee1c2f177cde24197e4c1a63132bb07d8581da83411d35c6df4';
 
 COMMENT ON DOMAIN "qti"."__text_mcueyxbyk2" IS 'text domain of definition e41122b7169a0d23a0e0588fc700a19e7ae36ec8b916d91b711a9fd4770de2a2';
 
 COMMENT ON DOMAIN "qti"."__text_rq2ysxttxs" IS 'text domain of definition f66f200010c3b5897aad6661edc0e2eba59c66f4e7f76dbc90e8881518dc6a6f';
 
+COMMENT ON FUNCTION "qti"."__row_yrg6mxx4xk"("qti"."__text_rq2ysxttxs") IS 'row function 386951a3f49e262c4de41f345bee6b96dfd1723c2e6f7c1361d5e811a6d31ade';
+
 COMMENT ON DOMAIN "qti"."__param_value_62vtoenbmj" IS 'pattern domain of parameter value of definition 271193ee79fd9fbe94c4b9dd7917ec2ab81c4917470445deb885de139e5fc4a0';
 
-COMMENT ON TYPE "qti"."__delta_news_body_slot_qljup54ybs" IS 'delta of news of BodySlot';
+COMMENT ON TYPE "qti"."__delta_news_body_slot_xpajrotgiy" IS 'delta of news of BodySlot';
 
-COMMENT ON TYPE "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma" IS 'delta of news of __canonical_232fa50baa3182ee';
+COMMENT ON TYPE "qti"."__delta_news_canonical_232_fa_50_baa_3182_ee_bdhr3g7fae" IS 'delta of news of __canonical_232fa50baa3182ee';
 
 COMMENT ON TYPE "qti"."__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7" IS 'delta of olds of __canonical_232fa50baa3182ee';
 
-COMMENT ON TYPE "qti"."__delta_news_choice_rename_zov5gjf4ig" IS 'delta of news of ChoiceRename';
+COMMENT ON TYPE "qti"."__delta_news_choice_rename_o55ipjxnik" IS 'delta of news of ChoiceRename';
 
-COMMENT ON TYPE "qti"."__delta_news_content_json_csdtyzwd7r" IS 'delta of news of ContentJson';
+COMMENT ON TYPE "qti"."__delta_news_content_json_t33i2353k3" IS 'delta of news of ContentJson';
 
-COMMENT ON TYPE "qti"."__delta_olds_current_change_kt4ev7xzw3" IS 'delta of olds of CurrentChange';
+COMMENT ON TYPE "qti"."__delta_olds_current_change_jk73epjwdx" IS 'delta of olds of CurrentChange';
 
-COMMENT ON TYPE "qti"."__delta_news_custom_operator_call_zvlfa5xbfk" IS 'delta of news of CustomOperatorCall';
+COMMENT ON TYPE "qti"."__delta_news_custom_operator_call_5mxxqd4iav" IS 'delta of news of CustomOperatorCall';
 
-COMMENT ON TYPE "qti"."__delta_news_declaration_name_invtnjqemm" IS 'delta of news of DeclarationName';
+COMMENT ON TYPE "qti"."__delta_news_declaration_name_jq2ivm2j4r" IS 'delta of news of DeclarationName';
 
-COMMENT ON TYPE "qti"."__delta_news_document_42lob7emwg" IS 'delta of news of Document';
+COMMENT ON TYPE "qti"."__delta_news_document_cndvxcubhg" IS 'delta of news of Document';
 
-COMMENT ON TYPE "qti"."__delta_news_document_change_guvgj65sng" IS 'delta of news of DocumentChange';
+COMMENT ON TYPE "qti"."__delta_news_document_change_cc5jooit32" IS 'delta of news of DocumentChange';
 
-COMMENT ON TYPE "qti"."__delta_news_document_key_a5kisvjlci" IS 'delta of news of DocumentKey';
+COMMENT ON TYPE "qti"."__delta_news_document_key_fee5x2m262" IS 'delta of news of DocumentKey';
 
-COMMENT ON TYPE "qti"."__delta_news_document_metadata_vbhef7z33i" IS 'delta of news of DocumentMetadata';
+COMMENT ON TYPE "qti"."__delta_news_document_metadata_7axn3q37wp" IS 'delta of news of DocumentMetadata';
 
-COMMENT ON TYPE "qti"."__delta_news_document_owner_5yumfehemg" IS 'delta of news of DocumentOwner';
+COMMENT ON TYPE "qti"."__delta_news_document_owner_4r6abw5oxx" IS 'delta of news of DocumentOwner';
 
-COMMENT ON TYPE "qti"."__delta_news_document_reference_yss2pxebe5" IS 'delta of news of DocumentReference';
+COMMENT ON TYPE "qti"."__delta_news_document_reference_ulah2f6xci" IS 'delta of news of DocumentReference';
 
-COMMENT ON TYPE "qti"."__delta_news_document_version_mofiatodhy" IS 'delta of news of DocumentVersion';
+COMMENT ON TYPE "qti"."__delta_news_document_version_5nnadv22my" IS 'delta of news of DocumentVersion';
 
-COMMENT ON TYPE "qti"."__delta_news_interaction_bp63u7ovwb" IS 'delta of news of Interaction';
+COMMENT ON TYPE "qti"."__delta_news_interaction_4dt4vp2fr6" IS 'delta of news of Interaction';
 
-COMMENT ON TYPE "qti"."__delta_news_item_mode_r3z7qfiml6" IS 'delta of news of ItemMode';
+COMMENT ON TYPE "qti"."__delta_news_item_mode_dtcuxxlboa" IS 'delta of news of ItemMode';
 
-COMMENT ON TYPE "qti"."__delta_news_item_ref_trait_6tkjuswqfh" IS 'delta of news of ItemRefTrait';
+COMMENT ON TYPE "qti"."__delta_news_item_ref_trait_utb3xi4r2x" IS 'delta of news of ItemRefTrait';
 
-COMMENT ON TYPE "qti"."__delta_news_item_ref_trait_item_wrht6dvezr" IS 'delta of news of ItemRefTraitItem';
+COMMENT ON TYPE "qti"."__delta_news_item_ref_trait_item_ym6sfu2vmp" IS 'delta of news of ItemRefTraitItem';
 
-COMMENT ON TYPE "qti"."__delta_news_item_trait_56g4xjo4b4" IS 'delta of news of ItemTrait';
+COMMENT ON TYPE "qti"."__delta_news_item_trait_xyfnau2x4s" IS 'delta of news of ItemTrait';
 
-COMMENT ON TYPE "qti"."__delta_olds_item_trait_2i3rkyitnn" IS 'delta of olds of ItemTrait';
+COMMENT ON TYPE "qti"."__delta_olds_item_trait_ilrxtdubl3" IS 'delta of olds of ItemTrait';
 
-COMMENT ON TYPE "qti"."__delta_news_json_slot_b3v7imsixd" IS 'delta of news of JsonSlot';
+COMMENT ON TYPE "qti"."__delta_news_json_slot_4flbxuf4jl" IS 'delta of news of JsonSlot';
 
-COMMENT ON TYPE "qti"."__delta_news_json_slot_media_vfxhc3wwp3" IS 'delta of news of JsonSlotMedia';
+COMMENT ON TYPE "qti"."__delta_news_json_slot_media_x4habsop3b" IS 'delta of news of JsonSlotMedia';
 
-COMMENT ON TYPE "qti"."__delta_news_json_slot_reference_4enpsjdjzs" IS 'delta of news of JsonSlotReference';
+COMMENT ON TYPE "qti"."__delta_news_json_slot_reference_clhtcvsqvd" IS 'delta of news of JsonSlotReference';
 
-COMMENT ON TYPE "qti"."__delta_news_package_bundle_iymkkn5qgb" IS 'delta of news of PackageBundle';
+COMMENT ON TYPE "qti"."__delta_news_package_bundle_ojx2pbqbns" IS 'delta of news of PackageBundle';
 
-COMMENT ON TYPE "qti"."__delta_news_reference_target_tslpsk3og5" IS 'delta of news of ReferenceTarget';
+COMMENT ON TYPE "qti"."__delta_news_reference_target_l22tgropod" IS 'delta of news of ReferenceTarget';
 
-COMMENT ON TYPE "qti"."__delta_news_test_member_eiedodkalk" IS 'delta of news of TestMember';
+COMMENT ON TYPE "qti"."__delta_news_test_member_jjgf3giy7m" IS 'delta of news of TestMember';
 
-COMMENT ON TYPE "qti"."__delta_news_test_tools_kxyy5733gv" IS 'delta of news of TestTools';
+COMMENT ON TYPE "qti"."__delta_news_test_tools_heymrqnsll" IS 'delta of news of TestTools';
 
-COMMENT ON TYPE "qti"."__delta_news_typed_declaration_name_pfcbmlfi5x" IS 'delta of news of TypedDeclarationName';
+COMMENT ON TYPE "qti"."__delta_news_typed_declaration_name_uyblmi6kz7" IS 'delta of news of TypedDeclarationName';
 
-COMMENT ON TYPE "qti"."__delta_news_version_document_hwz6i4yhkx" IS 'delta of news of VersionDocument';
+COMMENT ON TYPE "qti"."__delta_news_version_document_g7vg2bciuc" IS 'delta of news of VersionDocument';
 
-COMMENT ON TYPE "qti"."__delta_news_xml_slot_t52fcn72tn" IS 'delta of news of XmlSlot';
+COMMENT ON TYPE "qti"."__delta_news_xml_slot_og5tptdwrd" IS 'delta of news of XmlSlot';
 
-COMMENT ON TYPE "qti"."__delta_news_xml_slot_media_of433w2lnq" IS 'delta of news of XmlSlotMedia';
+COMMENT ON TYPE "qti"."__delta_news_xml_slot_media_k4eldi564x" IS 'delta of news of XmlSlotMedia';
 
-COMMENT ON TYPE "qti"."__delta_news_xml_slot_reference_hxyxjdvtre" IS 'delta of news of XmlSlotReference';
+COMMENT ON TYPE "qti"."__delta_news_xml_slot_reference_bdgnjjooia" IS 'delta of news of XmlSlotReference';
 
-COMMENT ON TYPE "qti"."__judge_netted_body_slot_l4pnvx5grz" IS 'the netted deltas of BodySlot its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_body_slot_nwoyntpbt3" IS 'the netted deltas of BodySlot its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_canonical_232_fa_50_baa_3182_ee_pkljyxfxq3" IS 'the netted deltas of __canonical_232fa50baa3182ee its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_canonical_232_fa_50_baa_3182_ee_3ycsu7rquv" IS 'the netted deltas of __canonical_232fa50baa3182ee its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_choice_rename_smvgksfmat" IS 'the netted deltas of ChoiceRename its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_choice_rename_q2hqltib5p" IS 'the netted deltas of ChoiceRename its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_content_json_7sj2w5x33n" IS 'the netted deltas of ContentJson its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_content_json_s347pb7cq6" IS 'the netted deltas of ContentJson its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_current_change_h77h4oscbt" IS 'the netted deltas of CurrentChange its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_current_change_ocnrehopj3" IS 'the netted deltas of CurrentChange its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_custom_operator_call_s6pnhg3fxz" IS 'the netted deltas of CustomOperatorCall its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_custom_operator_call_dgqrs3su6n" IS 'the netted deltas of CustomOperatorCall its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_declaration_name_6wwan65gmm" IS 'the netted deltas of DeclarationName its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_declaration_name_oa7pnmnzfw" IS 'the netted deltas of DeclarationName its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_document_key_e23klmvzel" IS 'the netted deltas of DocumentKey its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_document_key_uccixrlp2l" IS 'the netted deltas of DocumentKey its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_document_metadata_lnacilfhdo" IS 'the netted deltas of DocumentMetadata its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_document_metadata_xjzlblqjku" IS 'the netted deltas of DocumentMetadata its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_document_owner_cnlrk6p7or" IS 'the netted deltas of DocumentOwner its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_document_owner_64gnf6yzyl" IS 'the netted deltas of DocumentOwner its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_document_reference_ve32yrml7j" IS 'the netted deltas of DocumentReference its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_document_reference_r7qkxezmtk" IS 'the netted deltas of DocumentReference its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_interaction_menxvephjv" IS 'the netted deltas of Interaction its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_document_version_7clg3hgmvq" IS 'the netted deltas of DocumentVersion its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_item_mode_3bxkxpat3l" IS 'the netted deltas of ItemMode its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_interaction_6fijznbqnj" IS 'the netted deltas of Interaction its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_item_ref_trait_lmej5pekc4" IS 'the netted deltas of ItemRefTrait its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_item_mode_ivaeo7hfdr" IS 'the netted deltas of ItemMode its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_item_ref_trait_item_4lvymiepxi" IS 'the netted deltas of ItemRefTraitItem its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_item_ref_trait_em7zgwnzn7" IS 'the netted deltas of ItemRefTrait its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_json_slot_fdlzmeij4j" IS 'the netted deltas of JsonSlot its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_item_ref_trait_item_xxquz3oefn" IS 'the netted deltas of ItemRefTraitItem its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_json_slot_media_oeeatjxreq" IS 'the netted deltas of JsonSlotMedia its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_json_slot_vyoctsswee" IS 'the netted deltas of JsonSlot its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_json_slot_reference_tj36mcks3f" IS 'the netted deltas of JsonSlotReference its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_json_slot_media_3ldr5lnwxu" IS 'the netted deltas of JsonSlotMedia its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_package_bundle_5uvio3uunu" IS 'the netted deltas of PackageBundle its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_json_slot_reference_pgdmseqfxr" IS 'the netted deltas of JsonSlotReference its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_reference_target_tgxxum747u" IS 'the netted deltas of ReferenceTarget its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_package_bundle_ifruzqdltm" IS 'the netted deltas of PackageBundle its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_test_member_2baqbgnpag" IS 'the netted deltas of TestMember its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_reference_target_oql7fsngx6" IS 'the netted deltas of ReferenceTarget its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_test_tools_qijdqyu5o4" IS 'the netted deltas of TestTools its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_test_member_emg4eaqjip" IS 'the netted deltas of TestMember its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_version_document_jbhpjnuwv3" IS 'the netted deltas of VersionDocument its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_test_tools_y2xdkwj5h6" IS 'the netted deltas of TestTools its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_xml_slot_m2o4ra7ntk" IS 'the netted deltas of XmlSlot its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_version_document_czmbzyiin2" IS 'the netted deltas of VersionDocument its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_xml_slot_media_wavbdmrxvm" IS 'the netted deltas of XmlSlotMedia its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_xml_slot_lo5ay62o5b" IS 'the netted deltas of XmlSlot its netting returns to the one rule judge part that reads them';
 
-COMMENT ON TYPE "qti"."__judge_netted_xml_slot_reference_u52dyirhvy" IS 'the netted deltas of XmlSlotReference its netting returns to the one rule judge part that reads them';
+COMMENT ON TYPE "qti"."__judge_netted_xml_slot_media_xkdygt55d3" IS 'the netted deltas of XmlSlotMedia its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "qti"."__judge_netted_xml_slot_reference_lh5qb3tmnp" IS 'the netted deltas of XmlSlotReference its netting returns to the one rule judge part that reads them';

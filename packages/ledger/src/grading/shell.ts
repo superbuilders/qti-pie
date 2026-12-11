@@ -116,7 +116,7 @@ export const foundFirst = <Rows>(rows: Iterable<Rows>): Found<Rows> => {
  * @returns Each stale law it names, none where it names none.
  */
 const staleLawsOf = (refused: g.BrokenLaws): readonly StaleLaw[] =>
-  refused.kind === "above"
+  refused.kind === "above" || refused.kind === "missing"
     ? []
     : staleLaws.filter((name) => refused.laws.some(({ law }) => law.entry.name === name));
 
@@ -144,7 +144,7 @@ const keyRelationOf = (law: g.OwnLaw): readonly string[] => {
  * @returns Each claimed relation one of whose keys it names, none where it names none.
  */
 const staleKeysOf = (refused: g.BrokenLaws): readonly ClaimedRelation[] =>
-  refused.kind === "above"
+  refused.kind === "above" || refused.kind === "missing"
     ? []
     : claimed.filter((relation) =>
         refused.laws.some(({ law }) => keyRelationOf(law).includes(relation)),

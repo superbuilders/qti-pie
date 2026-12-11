@@ -15,11 +15,12 @@
  *
  * @module
  */
+import type { Source } from "@bjornpagen/testing/source";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import type { Oracle } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { element, finite } from "@bjornpagen/testing/gen";
+import { element } from "@bjornpagen/testing/gen";
 import type { CaseList } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
@@ -729,7 +730,7 @@ const endStates = dictionary<"omitted" | null | "">(["omitted", null, ""]);
 /**
  * Every end spelling: each `nextItems` spelling with each `sessionState` spelling.
  */
-const endSpellings = finite((source) => {
+const endSpellings = (source: Source) => {
   const nextItems = source.draw(word(endListings));
   const sessionState = source.draw(word(endStates));
 
@@ -737,7 +738,7 @@ const endSpellings = finite((source) => {
     ...(nextItems === "omitted" ? {} : { nextItems }),
     ...(sessionState === "omitted" ? {} : { sessionState }),
   };
-});
+};
 
 describe("the IG's other spellings", () => {
   it.effect(

@@ -1,8 +1,8 @@
 CREATE TABLE "checks"."pull" (
   "kind" "checks"."pull_kind" NOT NULL,
-  "registry" "checks"."__sha256" NOT NULL,
+  "registry" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
   "source" "checks"."__domain_4rhue24ldm" NOT NULL,
-  "store" "checks"."__text_xj2abuvygr" NOT NULL,
+  "store" "checks"."__text_xj2abuvygr" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__pull_pk_n7ucsbbm5f" PRIMARY KEY ("store", "source"),
   CONSTRAINT "__pull_key_store_source_registry_blpzykkl7o" UNIQUE NULLS DISTINCT ("store", "source", "registry")
 );
@@ -10,63 +10,71 @@ CREATE TABLE "checks"."pull" (
 CREATE TABLE "checks"."pull_done" (
   "refused" "checks"."__domain_4rhue24ldm" NOT NULL,
   "source" "checks"."__domain_4rhue24ldm" NOT NULL,
-  "store" "checks"."__text_xj2abuvygr" NOT NULL,
+  "store" "checks"."__text_xj2abuvygr" COMPRESSION lz4 NOT NULL,
   "tests" "checks"."__domain_4rhue24ldm" NOT NULL,
   CONSTRAINT "__pull_done_pk_kqgpgnkvvk" PRIMARY KEY ("store", "source")
 );
 
 CREATE TABLE "checks"."pull_test" (
-  "digest" "checks"."__sha256" NOT NULL,
-  "registry" "checks"."__sha256" NOT NULL,
+  "digest" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
+  "registry" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
   "source" "checks"."__domain_4rhue24ldm" NOT NULL,
-  "store" "checks"."__text_xj2abuvygr" NOT NULL,
-  "test" "checks"."__text_lkuubpsre4" NOT NULL,
+  "store" "checks"."__text_xj2abuvygr" COMPRESSION lz4 NOT NULL,
+  "test" "checks"."__text_lkuubpsre4" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__pull_test_pk_y46ake5hmw" PRIMARY KEY ("store", "source", "test")
 );
 
 CREATE TABLE "checks"."ran" (
   "check" "checks"."check" NOT NULL,
-  "digest" "checks"."__sha256" NOT NULL,
+  "digest" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__ran_pk_gnb3r5gpku" PRIMARY KEY ("digest", "check")
 );
 
 CREATE TABLE "checks"."refusal" (
   "check" "checks"."check" NOT NULL,
   "code" "checks"."code" NOT NULL,
-  "digest" "checks"."__sha256" NOT NULL,
-  "path" "checks"."__text_kdbckepoph" NOT NULL,
-  "why" "checks"."__text_ugniunhv2k" NOT NULL,
+  "digest" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
+  "path" "checks"."__text_kdbckepoph" COMPRESSION lz4 NOT NULL,
+  "why" "checks"."__text_ugniunhv2k" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__refusal_pk_y3oullttyc" PRIMARY KEY ("digest", "check", "code", "path"),
-  CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" CHECK (("checks"."__row_w2wghk2wf5"("check", "code")) IS TRUE)
+  CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" CHECK (("checks"."__row_w2wghk2wf5"("check", "code")) IS TRUE),
+  CONSTRAINT "__refusal_nfc_why_yey3egp75o" CHECK (("pg_catalog"."octet_length"("why") = "pg_catalog"."char_length"("why") OR "checks"."__row_z45r5hy3ug"("why")) IS TRUE)
 );
 
 CREATE TABLE "checks"."refused_record" (
-  "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "identifier" "pg_catalog"."text" COMPRESSION lz4 COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
   "line" "checks"."__domain_4rhue24ldm" NOT NULL,
   "source" "checks"."__domain_4rhue24ldm" NOT NULL,
-  "store" "checks"."__text_xj2abuvygr" NOT NULL,
-  "digest" "checks"."__sha256" GENERATED ALWAYS AS ("checks"."__text_digest_t4dd2q37je"("identifier")) STORED NOT NULL,
+  "store" "checks"."__text_xj2abuvygr" COMPRESSION lz4 NOT NULL,
+  "digest" "checks"."__sha256" COMPRESSION lz4 GENERATED ALWAYS AS ("checks"."__text_digest_t4dd2q37je"("identifier")) STORED NOT NULL,
   "reason" "checks"."record_refusal" GENERATED ALWAYS AS ("checks"."__row_2s4rcf7ifg"("identifier")) STORED NOT NULL,
   CONSTRAINT "__refused_record_pk_hed257w7od" PRIMARY KEY ("store", "source", "line"),
-  CONSTRAINT "refused_record_is_refused" CHECK (("identifier" = ''::"pg_catalog"."text" OR "checks"."__row_ejux5no6ku"("identifier")) IS TRUE)
+  CONSTRAINT "refused_record_is_refused" CHECK (("identifier" = ''::"pg_catalog"."text" OR "checks"."__row_ejux5no6ku"("identifier")) IS TRUE),
+  CONSTRAINT "__refused_record_nfc_identifier_hdzsaa7uxs" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "checks"."__row_satmyic4tj"("identifier")) IS TRUE)
 );
 
 CREATE TABLE "checks"."subject" (
-  "digest" "checks"."__sha256" NOT NULL,
+  "digest" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
   "gated" "checks"."__domain_4rhue24ldm" NOT NULL,
   "ran" "checks"."__domain_4rhue24ldm" NOT NULL,
   "refusals" "checks"."__domain_4rhue24ldm" NOT NULL,
-  "registry" "checks"."__sha256" NOT NULL,
-  "test" "checks"."__text_lkuubpsre4" NOT NULL,
+  "registry" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
+  "test" "checks"."__text_lkuubpsre4" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__subject_pk_ky5niqlnyw" PRIMARY KEY ("digest"),
   CONSTRAINT "__subject_key_digest_test_registry_zitwda4gff" UNIQUE NULLS DISTINCT ("digest", "test", "registry")
 );
 
 CREATE TABLE "checks"."subject_gate" (
-  "digest" "checks"."__sha256" NOT NULL,
+  "digest" "checks"."__sha256" COMPRESSION lz4 NOT NULL,
   "grade" "checks"."gate_grade" NOT NULL,
   CONSTRAINT "__subject_gate_pk_vknfkykevr" PRIMARY KEY ("digest")
 );
+
+CREATE TABLE "checks"."__judge_secret" ("secret") AS SELECT "pg_catalog"."sha256"("pg_catalog"."uuid_send"("pg_catalog"."gen_random_uuid"()) || "pg_catalog"."uuid_send"("pg_catalog"."gen_random_uuid"()));
+
+ALTER TABLE "checks"."__judge_secret" ALTER COLUMN "secret" SET COMPRESSION lz4;
+
+REVOKE ALL ON TABLE "checks"."__judge_secret" FROM PUBLIC;
 
 CREATE TABLE "checks"."__sessions" (
   "__pid" integer NOT NULL,
@@ -77,10 +85,60 @@ CREATE TABLE "checks"."__sessions" (
 
 REVOKE ALL ON TABLE "checks"."__sessions" FROM PUBLIC;
 
-CREATE TABLE "check_pulls"."__stored_s5a2oxz5d2" ("digest", "n") AS
-SELECT "r14"."c15" AS "digest", "r14"."c16"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r4"."c5" AS "c15", "r4"."c6"::bigint AS "c16" FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."subject_gate" AS "r1" GROUP BY "r1"."digest") AS "r4"("c5", "c6") UNION SELECT "r5"."digest" AS "c15", (0::bigint)::bigint AS "c16" FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."digest" FROM "checks"."subject_gate" AS "r8" WHERE "r8"."digest" = "r5"."digest" OFFSET 0) AS "r11"("c11")))) AS "r14"("c15", "c16")
-WITH NO DATA;
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."pull"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."pull_done"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."pull_test"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."ran"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."refusal"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."refused_record"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."subject"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."subject_gate"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+ALTER TABLE "checks"."pull" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."pull_done" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."pull_test" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."ran" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."refusal" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."refused_record" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."subject" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "checks"."subject_gate" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+CREATE TABLE "check_pulls"."__stored_s5a2oxz5d2" (
+  "digest" "checks"."__sha256",
+  "n" "checks"."__domain_4rhue24ldm"
+);
+
+ALTER TABLE "check_pulls"."__stored_s5a2oxz5d2" ALTER COLUMN "digest" SET COMPRESSION lz4;
 
 ALTER TABLE "check_pulls"."__stored_s5a2oxz5d2"
   ADD CONSTRAINT "__subject_gate_tally_key_digest_nipma3ij67" PRIMARY KEY ("digest"),
@@ -88,10 +146,12 @@ ALTER TABLE "check_pulls"."__stored_s5a2oxz5d2"
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_s5a2oxz5d2" FROM PUBLIC;
 
-CREATE TABLE "check_pulls"."__stored_rdvee62xwf" ("digest", "n") AS
-SELECT "r14"."c22" AS "digest", "r14"."c23"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r4"."c9" AS "c22", "r4"."c10"::bigint AS "c23" FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refusal" AS "r1" GROUP BY "r1"."digest") AS "r4"("c9", "c10") UNION SELECT "r5"."digest" AS "c22", (0::bigint)::bigint AS "c23" FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."digest" FROM "checks"."refusal" AS "r8" WHERE "r8"."digest" = "r5"."digest" OFFSET 0) AS "r11"("c18")))) AS "r14"("c22", "c23")
-WITH NO DATA;
+CREATE TABLE "check_pulls"."__stored_rdvee62xwf" (
+  "digest" "checks"."__sha256",
+  "n" "checks"."__domain_4rhue24ldm"
+);
+
+ALTER TABLE "check_pulls"."__stored_rdvee62xwf" ALTER COLUMN "digest" SET COMPRESSION lz4;
 
 ALTER TABLE "check_pulls"."__stored_rdvee62xwf"
   ADD CONSTRAINT "__subject_refusal_tally_key_digest_ilvg7onjtz" PRIMARY KEY ("digest"),
@@ -99,10 +159,13 @@ ALTER TABLE "check_pulls"."__stored_rdvee62xwf"
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_rdvee62xwf" FROM PUBLIC;
 
-CREATE TABLE "check_pulls"."__stored_wbziovqxhw" ("source", "store", "n") AS
-SELECT "r14"."c26" AS "source", "r14"."c27" AS "store", "r14"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r4"."c7" AS "c26", "r4"."c8" AS "c27", "r4"."c9"::bigint AS "c28" FROM (SELECT "r1"."source", "r1"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."pull_test" AS "r1" GROUP BY "r1"."source", "r1"."store") AS "r4"("c7", "c8", "c9") UNION SELECT "r5"."source" AS "c26", "r5"."store" AS "c27", (0::bigint)::bigint AS "c28" FROM "checks"."pull" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."source" FROM "checks"."pull_test" AS "r8" WHERE "r8"."source" = "r5"."source" AND "r8"."store" = "r5"."store" OFFSET 0) AS "r11"("c19")))) AS "r14"("c26", "c27", "c28")
-WITH NO DATA;
+CREATE TABLE "check_pulls"."__stored_wbziovqxhw" (
+  "source" "checks"."__domain_4rhue24ldm",
+  "store" "checks"."__text_xj2abuvygr",
+  "n" "checks"."__domain_4rhue24ldm"
+);
+
+ALTER TABLE "check_pulls"."__stored_wbziovqxhw" ALTER COLUMN "store" SET COMPRESSION lz4;
 
 ALTER TABLE "check_pulls"."__stored_wbziovqxhw"
   ADD CONSTRAINT "__test_tally_key_source_store_i4jm47v7g7" PRIMARY KEY ("store", "source"),
@@ -110,10 +173,13 @@ ALTER TABLE "check_pulls"."__stored_wbziovqxhw"
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_wbziovqxhw" FROM PUBLIC;
 
-CREATE TABLE "check_pulls"."__stored_woa4twhhcv" ("source", "store", "n") AS
-SELECT "r14"."c26" AS "source", "r14"."c27" AS "store", "r14"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r4"."c7" AS "c26", "r4"."c8" AS "c27", "r4"."c9"::bigint AS "c28" FROM (SELECT "r1"."source", "r1"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refused_record" AS "r1" GROUP BY "r1"."source", "r1"."store") AS "r4"("c7", "c8", "c9") UNION SELECT "r5"."source" AS "c26", "r5"."store" AS "c27", (0::bigint)::bigint AS "c28" FROM "checks"."pull" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."source" FROM "checks"."refused_record" AS "r8" WHERE "r8"."source" = "r5"."source" AND "r8"."store" = "r5"."store" OFFSET 0) AS "r11"("c19")))) AS "r14"("c26", "c27", "c28")
-WITH NO DATA;
+CREATE TABLE "check_pulls"."__stored_woa4twhhcv" (
+  "source" "checks"."__domain_4rhue24ldm",
+  "store" "checks"."__text_xj2abuvygr",
+  "n" "checks"."__domain_4rhue24ldm"
+);
+
+ALTER TABLE "check_pulls"."__stored_woa4twhhcv" ALTER COLUMN "store" SET COMPRESSION lz4;
 
 ALTER TABLE "check_pulls"."__stored_woa4twhhcv"
   ADD CONSTRAINT "__refusal_tally_key_source_store_staifhdokc" PRIMARY KEY ("store", "source"),
@@ -121,10 +187,12 @@ ALTER TABLE "check_pulls"."__stored_woa4twhhcv"
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_woa4twhhcv" FROM PUBLIC;
 
-CREATE TABLE "check_pulls"."__stored_orjelfr7bu" ("digest", "n") AS
-SELECT "r4"."c5" AS "digest", "r4"."c6" AS "n"
-FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."ran" AS "r1" GROUP BY "r1"."digest") AS "r4"("c5", "c6")
-WITH NO DATA;
+CREATE TABLE "check_pulls"."__stored_orjelfr7bu" (
+  "digest" "checks"."__sha256",
+  "n" "checks"."__domain_4rhue24ldm"
+);
+
+ALTER TABLE "check_pulls"."__stored_orjelfr7bu" ALTER COLUMN "digest" SET COMPRESSION lz4;
 
 ALTER TABLE "check_pulls"."__stored_orjelfr7bu"
   ADD CONSTRAINT "__subject_ran_tally_key_digest_xgsprncdsv" PRIMARY KEY ("digest"),
@@ -132,34 +200,70 @@ ALTER TABLE "check_pulls"."__stored_orjelfr7bu"
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_orjelfr7bu" FROM PUBLIC;
 
-CREATE TABLE "checks"."__stored_rhlvzxu36g" ("source", "store") AS
-SELECT "r17"."c27" AS "source", "r17"."c28" AS "store"
-FROM ((SELECT "r1"."source" AS "c27", "r1"."store" AS "c28" FROM "checks"."pull_done" AS "r1" WHERE EXISTS (SELECT 1 FROM (SELECT "r4"."source" FROM "checks"."pull" AS "r4" WHERE "r4"."kind" = 2::smallint AND "r4"."source" = "r1"."source" AND "r4"."store" = "r1"."store" OFFSET 0) AS "r7"("c10")) UNION SELECT "r9"."source" AS "c27", "r9"."store" AS "c28" FROM "checks"."pull_done" AS "r9" WHERE EXISTS (SELECT 1 FROM (SELECT "r12"."source" FROM "checks"."pull" AS "r12" WHERE "r12"."kind" = 1::smallint AND "r12"."source" = "r9"."source" AND "r12"."store" = "r9"."store" OFFSET 0) AS "r15"("c23")))) AS "r17"("c27", "c28")
-WITH NO DATA;
+CREATE TABLE "checks"."__stored_rhlvzxu36g" (
+  "source" "checks"."__domain_4rhue24ldm",
+  "store" "checks"."__text_xj2abuvygr"
+);
+
+ALTER TABLE "checks"."__stored_rhlvzxu36g" ALTER COLUMN "store" SET COMPRESSION lz4;
 
 ALTER TABLE "checks"."__stored_rhlvzxu36g" ADD CONSTRAINT "__canonical_0631_b_953083033_b_5_key_source_store_quvb4p7dd3" PRIMARY KEY ("store", "source");
 
 REVOKE ALL ON TABLE "checks"."__stored_rhlvzxu36g" FROM PUBLIC;
 
-CREATE TABLE "checks"."__stored_x62if4urh7" ("source", "store") AS
-SELECT "r1"."source" AS "source", "r1"."store" AS "store"
-FROM "checks"."pull" AS "r1"
-WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."source" FROM "checks"."__stored_rhlvzxu36g" AS "r4" WHERE "r4"."source" = "r1"."source" AND "r4"."store" = "r1"."store" OFFSET 0) AS "r7"("c9"))
-WITH NO DATA;
+CREATE TABLE "checks"."__stored_x62if4urh7" (
+  "source" "checks"."__domain_4rhue24ldm",
+  "store" "checks"."__text_xj2abuvygr"
+);
+
+ALTER TABLE "checks"."__stored_x62if4urh7" ALTER COLUMN "store" SET COMPRESSION lz4;
 
 ALTER TABLE "checks"."__stored_x62if4urh7" ADD CONSTRAINT "__canonical_13_dbdca_2_da_8_f_176_d_key_source_a3idbc5lay" PRIMARY KEY ("store", "source");
 
 REVOKE ALL ON TABLE "checks"."__stored_x62if4urh7" FROM PUBLIC;
 
-CREATE TABLE "checks"."__stored_4buqg2mj2c" ("check", "digest") AS
-SELECT "r1"."check" AS "check", "r1"."digest" AS "digest"
-FROM "checks"."ran" AS "r1"
-WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."check" FROM "checks"."refusal" AS "r4" WHERE "r4"."check" = "r1"."check" AND "r4"."digest" = "r1"."digest" OFFSET 0) AS "r7"("c11"))
-WITH NO DATA;
+CREATE TABLE "checks"."__stored_4buqg2mj2c" (
+  "check" "checks"."check",
+  "digest" "checks"."__sha256"
+);
+
+ALTER TABLE "checks"."__stored_4buqg2mj2c" ALTER COLUMN "digest" SET COMPRESSION lz4;
 
 ALTER TABLE "checks"."__stored_4buqg2mj2c" ADD CONSTRAINT "__canonical_dd_56_f_56889185591_key_check_digest_s63kh6gyp5" PRIMARY KEY ("digest", "check");
 
 REVOKE ALL ON TABLE "checks"."__stored_4buqg2mj2c" FROM PUBLIC;
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_s5a2oxz5d2"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_rdvee62xwf"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_wbziovqxhw"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_woa4twhhcv"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_orjelfr7bu"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."__stored_rhlvzxu36g"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."__stored_x62if4urh7"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."__stored_4buqg2mj2c"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 INSERT INTO "check_pulls"."__stored_s5a2oxz5d2" ("digest", "n")
 SELECT "r1"."c15" AS "digest", "r1"."c16"::"checks"."__domain_4rhue24ldm" AS "n"
@@ -223,7 +327,11 @@ COMMENT ON CONSTRAINT "__refusal_pk_y3oullttyc" ON "checks"."refusal" IS 'primar
 
 COMMENT ON CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" ON "checks"."refusal" IS 'check of Refusal for law Refusal(check, code) in CheckCode(check, code)';
 
+COMMENT ON CONSTRAINT "__refusal_nfc_why_yey3egp75o" ON "checks"."refusal" IS 'NFC check of Refusal.why';
+
 COMMENT ON CONSTRAINT "__refused_record_pk_hed257w7od" ON "checks"."refused_record" IS 'primary key of RefusedRecord';
+
+COMMENT ON CONSTRAINT "__refused_record_nfc_identifier_hdzsaa7uxs" ON "checks"."refused_record" IS 'NFC check of RefusedRecord.identifier';
 
 COMMENT ON CONSTRAINT "__subject_pk_ky5niqlnyw" ON "checks"."subject" IS 'primary key of Subject';
 

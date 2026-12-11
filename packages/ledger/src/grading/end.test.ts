@@ -17,10 +17,11 @@
  * @module
  */
 import { noRubrics } from "@qti-pie/processing";
+import type { Source } from "@bjornpagen/testing/source";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { boolean, element, finite } from "@bjornpagen/testing/gen";
+import { boolean, element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -130,11 +131,11 @@ type Situation = "part's end" | "sitting's end" | "right" | "wrong" | "unsaved";
 /**
  * Every case: every pair of what the members hold, under either end.
  */
-const cases = finite((source): Case => ({
+const cases = (source: Source): Case => ({
   forced: boolean(source),
   q1: element<Left>(["unsaved", "A", "B"])(source),
   q2: element<Left>(["unsaved", "A", "B"])(source),
-}));
+});
 
 /**
  * The parts by place: `p1` at 1, `p2` at 2.

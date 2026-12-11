@@ -593,17 +593,17 @@ describe("a TimeBack GET", () => {
         const writer = gRuntime.DbLayer.make({
           ...connection,
           login: writerLogin,
-          pool: { kind: "kept", max: writers },
+          pool: { instances: 1, kind: "kept" },
         });
         const reader = gRuntime.DbLayer.make({
           ...connection,
           login: readerLogin,
-          pool: { kind: "kept", max: 1 },
+          pool: { instances: 1, kind: "kept" },
         });
         const loader = gRuntime.DbLayer.make({
           ...connection,
           login: loaderLogin,
-          pool: { kind: "kept", max: 1 },
+          pool: { instances: 1, kind: "kept" },
         });
 
         yield* Effect.provide(
@@ -847,7 +847,9 @@ describe("a TimeBack GET", () => {
  * its keys are read off the difference: what PostgreSQL's lock table (`max_locks_per_transaction`
  * times its connections) must hold for TimeBack's 850,000 keys in one call. Measured (2026-12-11,
  * PostgreSQL 19, batches of 1 and 64): one advisory lock per item, its key's unit borrowed
- * exclusively, and one more, the revision floor's place borrowed shared; beside them, the
+ * exclusively; one for the bulk unit `TimebackKey` itself, which a call takes shared before its
+ * keys while they fit `bulkKeys` (`@bjornpagen/grizzle/locks`); and one more, the revision floor's
+ * place borrowed shared; beside them, the
  * transaction's own id, the tuple it waits on here, and 31 to 48 relation locks, every one taken by
  * fast path, whatever the batch's size. The oracle is PostgreSQL's own `pg_locks`.
  */
@@ -863,17 +865,17 @@ describe("a bulk metadata write", () => {
       const writer = gRuntime.DbLayer.make({
         ...connection,
         login: writerLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
       const loader = gRuntime.DbLayer.make({
         ...connection,
         login: loaderLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
       const metadata = gRuntime.DbLayer.make({
         ...connection,
         login: metadataLogin,
-        pool: { kind: "kept", max: 1 },
+        pool: { instances: 1, kind: "kept" },
       });
 
       yield* Effect.provide(
@@ -982,8 +984,8 @@ describe("a bulk metadata write", () => {
         const advisory = rows.find((row) => row.locktype === "advisory")?.n ?? 0;
         assert.strictEqual(
           advisory,
-          size + 1,
-          `a batch of ${String(size)}: a lock per item and the floor's`,
+          size + 2,
+          `a batch of ${String(size)}: a lock per item, the bulk unit's own and the floor's`,
         );
       }
       yield* Console.log(JSON.stringify(counts));

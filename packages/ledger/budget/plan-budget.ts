@@ -296,7 +296,7 @@ const layerOf = Effect.gen(function* layerOfSuite() {
     gRuntime.DbLayer.make({
       ...connection,
       login: suite,
-      pool: { kind: "kept", max: 1 },
+      pool: { instances: 1, kind: "kept" },
     }).pipe(Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })));
 });
 
@@ -780,7 +780,11 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
     Effect.gen(function* publishPackage() {
       const connection = yield* installationConnection;
       const context = yield* Layer.build(
-        gRuntime.DbLayer.make({ ...connection, login: publisher, pool: { kind: "kept", max: 1 } }),
+        gRuntime.DbLayer.make({
+          ...connection,
+          login: publisher,
+          pool: { instances: 1, kind: "kept" },
+        }),
       );
 
       yield* opened(

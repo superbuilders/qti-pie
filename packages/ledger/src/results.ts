@@ -323,7 +323,7 @@ export const resultRelationsOf = (
     named("Unended sitting key", g.key(g.on(UnendedSitting, "child", "package", "path"))),
     named(
       "Final at its run",
-      g.check("Final_at_its_run", FinalRun, (f) => f.eq(f.run, f.final)),
+      g.check("Final_at_its_run", FinalRun, (f) => g.Logic.eq(f.run, f.final)),
     ),
   ] as const;
 

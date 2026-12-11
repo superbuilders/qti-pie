@@ -58,6 +58,20 @@ const work = fileURLToPath(new URL("../../work/", import.meta.url));
 const ProbeRoot = g.schema("ConnectionProbe", [g.relation("Probe", { id: g.natural }, ["id"])], []);
 
 /**
+ * The scratch login's SLA: it has no calls, so nothing to bound, and its SLA is the most grizzle
+ * admits.
+ *
+ * @limitKind derived
+ * @owner the scratch installation of this file
+ * @unit milliseconds
+ * @scope a call of the scratch login, which it never makes
+ * @derivation grizzle requires an SLA of every login and bounds it by mostSlaMillis, PostgreSQL's
+ *   INT_MAX for transaction_timeout less the one millisecond it stands past the SLA
+ * @from grizzle engine core/sla.ts mostSlaMillis (2,147,483,646)
+ */
+const noCallsSla = { millis: 2_147_483_646 } as const;
+
+/**
  * The scratch installation's login, whose connection the cases build.
  */
 const rootLogin = g.login(
@@ -70,7 +84,7 @@ const rootLogin = g.login(
       writes: {},
     }),
   ],
-  { connections: 1, workload: [] },
+  { connections: 1, sla: noCallsSla, workload: [] },
 );
 
 /**

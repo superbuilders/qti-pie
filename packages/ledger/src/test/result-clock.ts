@@ -23,7 +23,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { ResultSuite } from "#ledger/test/result-level.ts";
-import { onePool, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { workerPool, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The clocked login served from its file compiled for a moved clock.
@@ -37,7 +37,7 @@ type MovedLogin = gRuntime.ServedLogin<typeof ResultSuite, "moved">;
  * @param connection - The file's connection as the suite's login.
  */
 const movedLayerOf = (suite: MovedLogin, connection: gRuntime.DbConnection) =>
-  gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
+  gRuntime.DbLayer.make({ ...connection, login: suite, pool: workerPool }).pipe(
     Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
   );
 

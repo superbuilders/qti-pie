@@ -152,7 +152,7 @@ export const operatorLaws = declared("Operator facts", [
   ),
   g.contained(
     g.on(
-      g.select(CustomOperatorOperand, (o) => o.gt(o.rank, 1n)),
+      g.select(CustomOperatorOperand, (o) => g.Logic.gt(o.rank, 1n)),
       "package",
       "path",
       "operator",
@@ -160,7 +160,7 @@ export const operatorLaws = declared("Operator facts", [
     ),
     g.on(CustomOperatorOperand, "package", "path", "operator", "rank"),
   ),
-  g.check("Operand_rank_from_one", CustomOperatorOperand, (o) => o.ge(o.rank, 1n)),
+  g.check("Operand_rank_from_one", CustomOperatorOperand, (o) => g.Logic.ge(o.rank, 1n)),
   g.contained(
     g.on(OperandVariable, "package", "path", "operator", "rank", "kind"),
     g.on(CustomOperatorOperand, "package", "path", "operator", "rank", "kind"),

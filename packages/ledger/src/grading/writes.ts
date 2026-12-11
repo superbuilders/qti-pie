@@ -450,7 +450,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
           .match(attempt, { at, child, package: pkg, path: item, stage })
           .match(graded, { package: pkg, path: item, prior: read })
           .match(f.ProcessedAttempt, { at: prior, child, package: pkg, path: item, stage })
-          .where(r.eq(g.Type.base(prior), read))
+          .where(g.Logic.eq(g.Type.base(prior), read))
           .find({ at, child, package: pkg, path: item, prior, stage });
       }),
     )
@@ -729,7 +729,7 @@ const closeOf = (delivery: DeliveryLevel) => {
       .match(closingAt, { child, package: pkg, path, stage })
       .match(graded, { package: pkg, path, saved: read })
       .match(f.ResponseSnapshot, { at: saved, child, kind: "save", package: pkg, path, stage })
-      .where(r.eq(g.Type.base(saved), read))
+      .where(g.Logic.eq(g.Type.base(saved), read))
       .find({ child, package: pkg, path, saved, stage });
   });
 
@@ -807,7 +807,7 @@ const closeOf = (delivery: DeliveryLevel) => {
           .match(ends, { child, part, stage })
           .match(pending, { at: read, package: pkg, part, path: item })
           .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .where(r.eq(g.Type.base(at), read))
+          .where(g.Logic.eq(g.Type.base(at), read))
           .find({ at, child, package: pkg, part, path: item, stage });
       }),
     )
@@ -996,7 +996,7 @@ const finishEndOf = (delivery: DeliveryLevel) => {
             .match(ending, { child, package: pkg, part, stage })
             .match(pending, { at: read, package: pkg, part, path: item })
             .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-            .where(r.eq(g.Type.base(at), read))
+            .where(g.Logic.eq(g.Type.base(at), read))
             .find({ at, child, package: pkg, part, path: item, stage });
         })
         .rule((r) => {
@@ -1166,7 +1166,7 @@ const answerStrataOf = (delivery: DeliveryLevel) => {
     f.DefaultSubmission,
     g.query(delivery).rule((r) => {
       const response = responseTarget.bind({
-        item: r.param("item", QtiIdentifier),
+        item: g.param("item", QtiIdentifier),
         sittings: r.relation("sittings", sittingHeading),
       });
       const defaulted = r.relation("submittedDefaults", {
@@ -1348,8 +1348,8 @@ export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
   const target = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child, stage } = g.v(sittings, "itemSitting");
-    const pkg = r.param("package", f.ItemStage.fields.package);
-    const path = r.param("path", f.ItemStage.fields.path);
+    const pkg = g.param("package", f.ItemStage.fields.package);
+    const path = g.param("path", f.ItemStage.fields.path);
 
     return r
       .match(sittings, { child, stage })
@@ -1359,8 +1359,8 @@ export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
   });
   const targetIn = (r: g.Rule<DeliveryLevel>) =>
     target.bind({
-      package: r.param("package", f.ItemStage.fields.package),
-      path: r.param("path", f.ItemStage.fields.path),
+      package: g.param("package", f.ItemStage.fields.package),
+      path: g.param("path", f.ItemStage.fields.path),
       sittings: r.relation("sittings", sittingHeading),
     });
 

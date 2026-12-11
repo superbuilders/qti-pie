@@ -546,7 +546,7 @@ export const catSessionsOf = (
    */
   const incidentOf = (kind: CatIncidentKindTerm) =>
     g.on(
-      g.select(CatSessionIncident, (p) => p.eq(p.kind, kind)),
+      g.select(CatSessionIncident, (p) => g.Logic.eq(p.kind, kind)),
       "child",
       "stage",
       "section",
@@ -578,13 +578,13 @@ export const catSessionsOf = (
     ),
     named(
       "Prior data in turn",
-      g.check("Prior_data_from_one", CatPriorData, (p) => p.ge(p.k, 1n)),
+      g.check("Prior_data_from_one", CatPriorData, (p) => g.Logic.ge(p.k, 1n)),
     ),
     named(
       "Prior data in turn",
       g.contained(
         g.on(
-          g.select(CatPriorData, (p) => p.gt(p.k, 1n)),
+          g.select(CatPriorData, (p) => g.Logic.gt(p.k, 1n)),
           "child",
           "stage",
           "section",
@@ -605,7 +605,7 @@ export const catSessionsOf = (
       "First stage at creation",
       g.contained(
         g.on(
-          g.select(CatStage, (p) => p.eq(p.s, 0n)),
+          g.select(CatStage, (p) => g.Logic.eq(p.s, 0n)),
           "child",
           "stage",
           "section",
@@ -618,7 +618,7 @@ export const catSessionsOf = (
       g.contained(
         g.on(CatSession, "child", "stage", "section"),
         g.on(
-          g.select(CatStage, (p) => p.eq(p.s, 0n)),
+          g.select(CatStage, (p) => g.Logic.eq(p.s, 0n)),
           "child",
           "stage",
           "section",
@@ -629,7 +629,7 @@ export const catSessionsOf = (
       "Stage of an answer",
       g.contained(
         g.on(
-          g.select(CatStage, (p) => p.ge(p.s, 1n)),
+          g.select(CatStage, (p) => g.Logic.ge(p.s, 1n)),
           "child",
           "stage",
           "section",
@@ -661,13 +661,13 @@ export const catSessionsOf = (
     ),
     named(
       "Stage holds items",
-      g.check("Stage_item_from_one", CatStageItem, (p) => p.ge(p.i, 1n)),
+      g.check("Stage_item_from_one", CatStageItem, (p) => g.Logic.ge(p.i, 1n)),
     ),
     named(
       "Stage holds items",
       g.contained(
         g.on(
-          g.select(CatStageItem, (p) => p.gt(p.i, 1n)),
+          g.select(CatStageItem, (p) => g.Logic.gt(p.i, 1n)),
           "child",
           "stage",
           "section",
@@ -682,7 +682,7 @@ export const catSessionsOf = (
       g.contained(
         g.on(CatStage, "child", "stage", "section", "s"),
         g.on(
-          g.select(CatStageItem, (p) => p.eq(p.i, 1n)),
+          g.select(CatStageItem, (p) => g.Logic.eq(p.i, 1n)),
           "child",
           "stage",
           "section",
@@ -694,7 +694,7 @@ export const catSessionsOf = (
       "Stage length bound",
       g.contained(
         g.on(
-          g.select(CatStageLength, (p) => p.ge(p.length, 1n)),
+          g.select(CatStageLength, (p) => g.Logic.ge(p.length, 1n)),
           "child",
           "stage",
           "section",
@@ -706,13 +706,13 @@ export const catSessionsOf = (
     ),
     named(
       "Submissions in turn",
-      g.check("Submission_from_one", CatSubmission, (p) => p.ge(p.s, 1n)),
+      g.check("Submission_from_one", CatSubmission, (p) => g.Logic.ge(p.s, 1n)),
     ),
     named(
       "Submissions in turn",
       g.contained(
         g.on(
-          g.select(CatSubmission, (p) => p.eq(p.s, 1n)),
+          g.select(CatSubmission, (p) => g.Logic.eq(p.s, 1n)),
           "child",
           "stage",
           "section",
@@ -724,7 +724,7 @@ export const catSessionsOf = (
       "Submissions in turn",
       g.contained(
         g.on(
-          g.select(CatSubmission, (p) => p.gt(p.s, 1n)),
+          g.select(CatSubmission, (p) => g.Logic.gt(p.s, 1n)),
           "child",
           "stage",
           "section",
@@ -763,13 +763,13 @@ export const catSessionsOf = (
     ),
     named(
       "Outcome of an answer",
-      g.check("Outcome_from_one", CatOutcome, (p) => p.ge(p.o, 1n)),
+      g.check("Outcome_from_one", CatOutcome, (p) => g.Logic.ge(p.o, 1n)),
     ),
     named(
       "Outcome of an answer",
       g.contained(
         g.on(
-          g.select(CatOutcome, (p) => p.gt(p.o, 1n)),
+          g.select(CatOutcome, (p) => g.Logic.gt(p.o, 1n)),
           "child",
           "stage",
           "section",
@@ -851,13 +851,13 @@ export const catSessionsOf = (
     ),
     named(
       "Outcome of an answer",
-      g.check("Context_from_one", CatEngineContext, (p) => p.ge(p.j, 1n)),
+      g.check("Context_from_one", CatEngineContext, (p) => g.Logic.ge(p.j, 1n)),
     ),
     named(
       "Outcome of an answer",
       g.contained(
         g.on(
-          g.select(CatEngineContext, (p) => p.gt(p.j, 1n)),
+          g.select(CatEngineContext, (p) => g.Logic.gt(p.j, 1n)),
           "child",
           "stage",
           "section",
@@ -878,7 +878,7 @@ export const catSessionsOf = (
       "Values of an outcome",
       g.contained(
         g.on(
-          g.select(CatOutcomeValue, (p) => p.ge(p.v, 1n)),
+          g.select(CatOutcomeValue, (p) => g.Logic.ge(p.v, 1n)),
           "child",
           "stage",
           "section",
@@ -886,7 +886,7 @@ export const catSessionsOf = (
           "o",
         ),
         g.on(
-          g.select(CatOutcome, (p) => p.in(p.cardinality, ["multiple", "ordered", "record"])),
+          g.select(CatOutcome, (p) => g.Logic.in(p.cardinality, ["multiple", "ordered", "record"])),
           "child",
           "stage",
           "section",
@@ -907,7 +907,7 @@ export const catSessionsOf = (
       g.contained(
         g.on(CatOutcomeValueField, "child", "stage", "section", "s", "o"),
         g.on(
-          g.select(CatOutcome, (p) => p.eq(p.cardinality, "record")),
+          g.select(CatOutcome, (p) => g.Logic.eq(p.cardinality, "record")),
           "child",
           "stage",
           "section",
@@ -921,7 +921,7 @@ export const catSessionsOf = (
       g.contained(
         g.on(CatOutcomeBaseType, "child", "stage", "section", "s", "o"),
         g.on(
-          g.select(CatOutcome, (p) => p.in(p.cardinality, ["single", "multiple", "ordered"])),
+          g.select(CatOutcome, (p) => g.Logic.in(p.cardinality, ["single", "multiple", "ordered"])),
           "child",
           "stage",
           "section",
@@ -934,7 +934,7 @@ export const catSessionsOf = (
       "Values of an outcome",
       g.contained(
         g.on(
-          g.select(CatOutcome, (p) => p.in(p.cardinality, ["single", "multiple", "ordered"])),
+          g.select(CatOutcome, (p) => g.Logic.in(p.cardinality, ["single", "multiple", "ordered"])),
           "child",
           "stage",
           "section",
@@ -964,7 +964,7 @@ export const catSessionsOf = (
       "Session ended once",
       g.contained(
         g.on(
-          g.select(CatSessionEnd, (p) => p.ne(p.by, "unavailable")),
+          g.select(CatSessionEnd, (p) => g.Logic.ne(p.by, "unavailable")),
           "child",
           "stage",
           "section",
@@ -976,7 +976,7 @@ export const catSessionsOf = (
       "Session ended once",
       g.contained(
         g.on(
-          g.select(CatSessionEnd, (p) => p.ge(p.s, 1n)),
+          g.select(CatSessionEnd, (p) => g.Logic.ge(p.s, 1n)),
           "child",
           "stage",
           "section",
@@ -989,7 +989,7 @@ export const catSessionsOf = (
       "End by engine at an answer",
       g.contained(
         g.on(
-          g.select(CatSessionEnd, (p) => p.eq(p.by, "engine")),
+          g.select(CatSessionEnd, (p) => g.Logic.eq(p.by, "engine")),
           "child",
           "stage",
           "section",
@@ -1010,7 +1010,7 @@ export const catSessionsOf = (
       g.contained(
         g.on(CatSessionAbort, "child", "stage", "section"),
         g.on(
-          g.select(CatSessionEnd, (p) => p.in(p.by, ["platform", "abandoned", "withdrawn"])),
+          g.select(CatSessionEnd, (p) => g.Logic.in(p.by, ["platform", "abandoned", "withdrawn"])),
           "child",
           "stage",
           "section",
@@ -1035,7 +1035,7 @@ export const catSessionsOf = (
       "Nothing after a registration's end",
       g.contained(
         g.on(
-          g.select(CatSessionEnd, (p) => p.in(p.by, ["platform", "abandoned", "withdrawn"])),
+          g.select(CatSessionEnd, (p) => g.Logic.in(p.by, ["platform", "abandoned", "withdrawn"])),
           "child",
           "stage",
           "section",
@@ -1061,18 +1061,18 @@ export const catSessionsOf = (
     named(
       "Incident of a session",
       g.check("Incident_of_a_session_operation", CatSessionIncident, (p) =>
-        p.in(p.operation, [...catSessionOperationTerms]),
+        g.Logic.in(p.operation, [...catSessionOperationTerms]),
       ),
     ),
     named(
       "Incident of a session",
-      g.check("Incident_from_one", CatSessionIncident, (p) => p.ge(p.i, 1n)),
+      g.check("Incident_from_one", CatSessionIncident, (p) => g.Logic.ge(p.i, 1n)),
     ),
     named(
       "Incident of a session",
       g.contained(
         g.on(
-          g.select(CatSessionIncident, (p) => p.gt(p.i, 1n)),
+          g.select(CatSessionIncident, (p) => g.Logic.gt(p.i, 1n)),
           "child",
           "stage",
           "section",
@@ -1111,13 +1111,13 @@ export const catSessionsOf = (
     ),
     named(
       "Incident of a session",
-      g.check("Minor_from_one", CatSessionIncidentMinor, (p) => p.ge(p.m, 1n)),
+      g.check("Minor_from_one", CatSessionIncidentMinor, (p) => g.Logic.ge(p.m, 1n)),
     ),
     named(
       "Incident of a session",
       g.contained(
         g.on(
-          g.select(CatSessionIncidentMinor, (p) => p.gt(p.m, 1n)),
+          g.select(CatSessionIncidentMinor, (p) => g.Logic.gt(p.m, 1n)),
           "child",
           "stage",
           "section",
@@ -1145,7 +1145,7 @@ export const catSessionsOf = (
       "Status of its kind",
       g.contained(
         g.on(
-          g.select(CatSessionIncidentInvalid, (p) => p.ne(p.rule, "statusTerm")),
+          g.select(CatSessionIncidentInvalid, (p) => g.Logic.ne(p.rule, "statusTerm")),
           "child",
           "stage",
           "section",
@@ -1160,7 +1160,7 @@ export const catSessionsOf = (
         incidentOf("warning"),
         g.on(
           g.select(CatSessionIncidentStatus, (p) =>
-            p.and([p.eq(p.codeMajor, "success"), p.eq(p.severity, "warning")]),
+            g.Logic.and([g.Logic.eq(p.codeMajor, "success"), g.Logic.eq(p.severity, "warning")]),
           ),
           "child",
           "stage",
@@ -1175,9 +1175,9 @@ export const catSessionsOf = (
         incidentOf("failure"),
         g.on(
           g.select(CatSessionIncidentStatus, (p) =>
-            p.and([
-              p.in(p.codeMajor, ["failure", "unsupported"]),
-              p.in(p.severity, ["status", "error"]),
+            g.Logic.and([
+              g.Logic.in(p.codeMajor, ["failure", "unsupported"]),
+              g.Logic.in(p.severity, ["status", "error"]),
             ]),
           ),
           "child",

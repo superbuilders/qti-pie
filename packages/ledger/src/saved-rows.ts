@@ -101,7 +101,7 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
   const sittingAt = g
     .query(delivery)
     .rule((r) =>
-      r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }),
+      r.find({ child: g.param("child", LearnerId), stage: g.param("stage", SittingKey) }),
     );
 
   return (sitting: SittingTerms) =>

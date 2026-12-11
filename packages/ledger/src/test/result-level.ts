@@ -222,7 +222,7 @@ const sittingPrograms = sittingProgramsOf(ResultLevel);
  */
 const namedSitting = g
   .query(ResultLevel)
-  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }));
+  .rule((r) => r.find({ child: g.param("child", LearnerId), stage: g.param("stage", SittingKey) }));
 
 /**
  * A timed sitting's applied limits, as host rows: each timed part's `PartBudget` or
@@ -238,11 +238,11 @@ const budgetFacts = g.ChangeSet.empty(ResultLevel).insertAll({ PartBudget: [], P
  */
 const namedTaken = g.query(ResultLevel).rule((r) =>
   r.find({
-    child: r.param("child", takenHeading.child),
-    package: r.param("package", takenHeading.package),
-    path: r.param("path", takenHeading.path),
-    seed: r.param("seed", takenHeading.seed),
-    stage: r.param("stage", takenHeading.stage),
+    child: g.param("child", takenHeading.child),
+    package: g.param("package", takenHeading.package),
+    path: g.param("path", takenHeading.path),
+    seed: g.param("seed", takenHeading.seed),
+    stage: g.param("stage", takenHeading.stage),
   }),
 );
 
@@ -253,9 +253,9 @@ const namedTaken = g.query(ResultLevel).rule((r) =>
  * makes false.
  */
 const guardedTaken = g.query(ResultLevel).rule((r) => {
-  const child = r.param("child", takenHeading.child);
-  const pkg = r.param("package", takenHeading.package);
-  const path = r.param("path", takenHeading.path);
+  const child = g.param("child", takenHeading.child);
+  const pkg = g.param("package", takenHeading.package);
+  const path = g.param("path", takenHeading.path);
 
   return r
     .match(DeliveredTest, { package: pkg, path })
@@ -264,8 +264,8 @@ const guardedTaken = g.query(ResultLevel).rule((r) => {
       child,
       package: pkg,
       path,
-      seed: r.param("seed", takenHeading.seed),
-      stage: r.param("stage", takenHeading.stage),
+      seed: g.param("seed", takenHeading.seed),
+      stage: g.param("stage", takenHeading.stage),
     });
 });
 
@@ -278,7 +278,7 @@ const statusesOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(ItemSessionStatus, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       package: pkg,
       path,
       stage,
@@ -296,7 +296,7 @@ const applicationsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(PendingApplication, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       operator,
       package: pkg,
       path,
@@ -327,7 +327,7 @@ const operandsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(ApplicationOperands, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       family,
       grader: version,
       identifier,
@@ -372,7 +372,7 @@ const applicationRubricsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(ApplicationRubric, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       family,
       operator,
       package: pkg,
@@ -393,13 +393,13 @@ const creditsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(AttemptCredit, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       earned,
       kind,
       maximum,
-      package: r.param("package", ResponseSnapshot.fields.package),
-      path: r.param("path", ResponseSnapshot.fields.path),
-      stage: r.param("stage", ResponseSnapshot.fields.stage),
+      package: g.param("package", ResponseSnapshot.fields.package),
+      path: g.param("path", ResponseSnapshot.fields.path),
+      stage: g.param("stage", ResponseSnapshot.fields.stage),
     })
     .find({ at, earned, kind, maximum });
 });
@@ -413,7 +413,7 @@ const completionsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(ProcessedAttempt, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       completionStatus,
       package: pkg,
       path,
@@ -431,7 +431,7 @@ const snapshotSinglesOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(SnapshotSingle, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       package: pkg,
       path,
       stage,
@@ -451,7 +451,7 @@ const snapshotMultiplesOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(SnapshotMultiple, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       count,
       package: pkg,
       path,
@@ -472,7 +472,7 @@ const testOutcomeSinglesOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(TestOutcomeSingle, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       stage,
       value,
       variable,
@@ -490,7 +490,7 @@ const submittedSavesOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(SubmittedSave, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       package: pkg,
       path,
       saved,
@@ -508,7 +508,7 @@ const attemptsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(ResponseSnapshot, {
       at,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       kind: "attempt",
       package: pkg,
       path,
@@ -525,7 +525,7 @@ const durationsOf = g.query(ResultLevel).rule((r) => {
   const { stage, package: pkg, path, micros } = g.v(ItemDuration, "duration");
 
   return r
-    .match(ItemDuration, { child: r.param("child", LearnerId), micros, package: pkg, path, stage })
+    .match(ItemDuration, { child: g.param("child", LearnerId), micros, package: pkg, path, stage })
     .find({ micros, package: pkg, path, stage });
 });
 
@@ -540,7 +540,7 @@ const windowsOf = g.query(ResultLevel).rule((r) => {
   return r
     .match(Presence, {
       began,
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       during,
       k,
       n,
@@ -568,7 +568,7 @@ const presentTimesOf = g.query(ResultLevel).rule((r) => {
   const { stage, at, day, micros, path } = g.v(PresentTime, "presentTime");
 
   return r
-    .match(PresentTime, { at, child: r.param("child", LearnerId), day, micros, path, stage })
+    .match(PresentTime, { at, child: g.param("child", LearnerId), day, micros, path, stage })
     .find({ at: g.Type.base(at), day, micros, path, stage });
 });
 
@@ -579,7 +579,7 @@ const lastPresencesOf = g.query(ResultLevel).rule((r) => {
   const { stage, at } = g.v(LastPresence, "lastPresence");
 
   return r
-    .match(LastPresence, { at, child: r.param("child", LearnerId), stage })
+    .match(LastPresence, { at, child: g.param("child", LearnerId), stage })
     .find({ at, stage });
 });
 
@@ -631,8 +631,8 @@ const endFacts = g.ChangeSet.sequence(
     .insert(
       ResultLevel.relations.TestOutcomeRun,
       g.query(ResultLevel).rule((r) => {
-        const child = r.param("child", LearnerId);
-        const stage = r.param("stage", SittingKey);
+        const child = g.param("child", LearnerId);
+        const stage = g.param("stage", SittingKey);
 
         return r
           .match(SettledSitting, { child, stage })
@@ -643,8 +643,8 @@ const endFacts = g.ChangeSet.sequence(
     .insert(
       SittingFinal,
       g.query(ResultLevel).rule((r) => {
-        const child = r.param("child", LearnerId);
-        const stage = r.param("stage", SittingKey);
+        const child = g.param("child", LearnerId);
+        const stage = g.param("stage", SittingKey);
 
         return r
           .match(SettledSitting, { child, stage })
@@ -675,7 +675,7 @@ const itemAnswerInputs = g.clocked(itemAnswerInputsOf(ResultLevel), { readAt: "m
  */
 const partClocksOf = g
   .query(ResultLevel)
-  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
+  .rule((r) => r.find({ child: g.param("child", LearnerId), stage: g.param("stage", SittingKey) }))
   .attach("parts", partClockOf(ResultLevel), "array");
 
 /**
@@ -688,10 +688,10 @@ const partClocksOf = g
 const signOf = g.clocked(
   g.query(ResultLevel).rule((r) => {
     const clocks = sittingPrograms.presenceClocks.bind({
-      now: r.param("now", Reading),
+      now: g.param("now", Reading),
       sittings: namedSitting.bind({
-        child: r.param("child", LearnerId),
-        stage: r.param("stage", SittingKey),
+        child: g.param("child", LearnerId),
+        stage: g.param("stage", SittingKey),
       }),
     });
     const { banked, child, during, n, part, stage, window } = g.v(clocks, "signClock");
@@ -712,9 +712,9 @@ const testPartsOf = g.query(ResultLevel).rule((r) => {
 
   return r
     .match(TestPart, {
-      package: r.param("package", PackageName),
+      package: g.param("package", PackageName),
       part,
-      path: r.param("path", TestSession.fields.path),
+      path: g.param("path", TestSession.fields.path),
       start,
     })
     .find({ part, start });
@@ -728,7 +728,7 @@ const onScreenTimesOf = g.query(ResultLevel).rule((r) => {
   const { stage, part, micros } = g.v(OnScreenTime, "onScreen");
 
   return r
-    .match(OnScreenTime, { child: r.param("child", LearnerId), micros, part, stage })
+    .match(OnScreenTime, { child: g.param("child", LearnerId), micros, part, stage })
     .find({ micros, part, stage });
 });
 
@@ -739,7 +739,7 @@ const onScreenRunOutsOf = g.query(ResultLevel).rule((r) => {
   const { stage, part, at } = g.v(OnScreenRunOut, "onScreenRunOut");
 
   return r
-    .match(OnScreenRunOut, { at, child: r.param("child", LearnerId), part, stage })
+    .match(OnScreenRunOut, { at, child: g.param("child", LearnerId), part, stage })
     .find({ at, part, stage });
 });
 
@@ -753,8 +753,8 @@ const sessionsOf = g
     const { package: pkg, path, stage } = g.v(ItemSession, "served");
 
     return r
-      .match(ItemSession, { child: r.param("child", LearnerId), package: pkg, path, stage })
-      .find({ child: r.param("child", LearnerId), package: pkg, path, stage });
+      .match(ItemSession, { child: g.param("child", LearnerId), package: pkg, path, stage })
+      .find({ child: g.param("child", LearnerId), package: pkg, path, stage });
   })
   .attach("control", sessionControlOf(ResultLevel), "array");
 
@@ -768,8 +768,8 @@ const savesOf = g
     const { stage } = g.v(TestSession, "savedSitting");
 
     return r
-      .match(TestSession, { child: r.param("child", LearnerId), stage })
-      .find({ child: r.param("child", LearnerId), stage });
+      .match(TestSession, { child: g.param("child", LearnerId), stage })
+      .find({ child: g.param("child", LearnerId), stage });
   })
   .attach("saves", savedRowsOf(ResultLevel), "array");
 
@@ -780,7 +780,7 @@ const savesOf = g
  */
 const reviewOf = g
   .query(ResultLevel)
-  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
+  .rule((r) => r.find({ child: g.param("child", LearnerId), stage: g.param("stage", SittingKey) }))
   .attach("attempts", attemptRowsOf(ResultLevel).sitting, "array");
 
 /**
@@ -805,7 +805,7 @@ const presentationsOf = g.query(ResultLevel).rule((r) => {
   const { stage, at, k, path } = g.v(TestPresented, "presentation");
 
   return r
-    .match(TestPresented, { at, child: r.param("child", LearnerId), k, path, stage })
+    .match(TestPresented, { at, child: g.param("child", LearnerId), k, path, stage })
     .find({ at, k, path, stage });
 });
 
@@ -819,7 +819,7 @@ const placesOf = g
     const { stage, place, path } = g.v(MemberPlace, "placed");
 
     return r
-      .match(MemberPlace, { child: r.param("child", LearnerId), path, place, stage })
+      .match(MemberPlace, { child: g.param("child", LearnerId), path, place, stage })
       .find({ path, place, stage });
   })
   .orderBy(["stage", "asc"], ["place", "asc"]);
@@ -832,7 +832,7 @@ const testRunsOf = g.query(ResultLevel).rule((r) => {
   const { stage, at } = g.v(TestOutcomeRun, "run");
 
   return r
-    .match(TestOutcomeRun, { at, child: r.param("child", LearnerId), stage })
+    .match(TestOutcomeRun, { at, child: g.param("child", LearnerId), stage })
     .find({ at, stage });
 });
 
@@ -843,7 +843,7 @@ const testRunsOf = g.query(ResultLevel).rule((r) => {
 const finalsOf = g.query(ResultLevel).rule((r) => {
   const { stage } = g.v(SittingFinal, "final");
 
-  return r.match(SittingFinal, { child: r.param("child", LearnerId), stage }).find({ stage });
+  return r.match(SittingFinal, { child: g.param("child", LearnerId), stage }).find({ stage });
 });
 
 /**
@@ -856,9 +856,9 @@ const catAbortsOf = g.query(ResultLevel).rule((r) => {
 
   return r
     .match(CatSessionAbort, {
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       section,
-      stage: r.param("stage", SittingKey),
+      stage: g.param("stage", SittingKey),
     })
     .find({ section });
 });
@@ -872,10 +872,10 @@ const catPnpsOf = g.query(ResultLevel).rule((r) => {
 
   return r
     .match(CatSessionPnp, {
-      child: r.param("child", LearnerId),
+      child: g.param("child", LearnerId),
       digest,
       section,
-      stage: r.param("stage", SittingKey),
+      stage: g.param("stage", SittingKey),
     })
     .find({ digest, section });
 });
@@ -887,7 +887,7 @@ const catPnpsOf = g.query(ResultLevel).rule((r) => {
 const awaitingEvaluationsOf = g.query(ResultLevel).rule((r) => {
   const { stage } = g.v(AwaitingEvaluation, "awaiting");
 
-  return r.match(AwaitingEvaluation, { child: r.param("child", LearnerId), stage }).find({ stage });
+  return r.match(AwaitingEvaluation, { child: g.param("child", LearnerId), stage }).find({ stage });
 });
 
 /**
@@ -898,7 +898,7 @@ const awaitingEvaluationsOf = g.query(ResultLevel).rule((r) => {
 const settledSittingsOf = g.query(ResultLevel).rule((r) => {
   const { stage } = g.v(SettledSitting, "settled");
 
-  return r.match(SettledSitting, { child: r.param("child", LearnerId), stage }).find({ stage });
+  return r.match(SettledSitting, { child: g.param("child", LearnerId), stage }).find({ stage });
 });
 
 /**
@@ -909,7 +909,7 @@ const settledSittingsOf = g.query(ResultLevel).rule((r) => {
 const servedItemOf = g
   .query(ResultLevel)
   .rule((r) =>
-    r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
+    r.find({ package: g.param("package", PackageName), path: g.param("path", EntryPath) }),
   )
   .attach("item", (found) => itemRowsOf(found), "array");
 
@@ -921,7 +921,7 @@ const servedItemOf = g
 const servedTestOf = g
   .query(ResultLevel)
   .rule((r) =>
-    r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
+    r.find({ package: g.param("package", PackageName), path: g.param("path", EntryPath) }),
   )
   .attach("test", (found) => testRowsOf(found), "array");
 
@@ -935,7 +935,7 @@ const servedTestOf = g
 const storedDocumentOf = g
   .query(ResultLevel)
   .rule((r) =>
-    r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
+    r.find({ package: g.param("package", PackageName), path: g.param("path", EntryPath) }),
   )
   .attach("document", (found) => documentTextOf(found), "array")
   .attach("rubrics", (found) => rubricRowsOf(found), "array");
@@ -946,7 +946,7 @@ const storedDocumentOf = g
 const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
   const { path } = g.v(DeliveredTest, "delivered");
 
-  return r.match(DeliveredTest, { package: r.param("package", PackageName), path }).find({ path });
+  return r.match(DeliveredTest, { package: g.param("package", PackageName), path }).find({ path });
 });
 
 /**
@@ -1007,8 +1007,8 @@ const endPartUnfinal = endPartStrataOf(ResultLevel).bind({ sittings: namedSittin
 const runAfterFinal = g.ChangeSet.empty(ResultLevel).insert(
   ResultLevel.relations.TestOutcomeRun,
   g.query(ResultLevel).rule((r) => {
-    const child = r.param("child", LearnerId);
-    const stage = r.param("stage", SittingKey);
+    const child = g.param("child", LearnerId);
+    const stage = g.param("stage", SittingKey);
 
     return r.match(SittingFinal, { child, stage }).find({ child, stage });
   }),
@@ -1084,12 +1084,39 @@ export const presenceWorkload = g.workload(PresenceRunner, {
 });
 
 /**
+ * The most one call of `result_suite` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: the end's read of a sitting of
+ * that 5,208-member test, cold, every member presented and saved, 15,099.7 ms (takeSitting cold
+ * 12,577; a present or save about 22 median); 2 x 15,099.7 = 30,199.4, rounded up. A CAT step is
+ * not measured: no real CAT corpus exists locally.
+ *
+ * @limitKind provisional
+ * @owner the ledger result suite's result_suite (`#ledger/test/result-level.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/ledger/spans.jsonl (prefix qtitest_3575fdad87c2, field ms) and sla-ledger-5208.json (packages/ledger/src/sla.db.test.ts under QTI_PIE_SLA=1)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 250-400 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const resultSuiteSla = { millis: 30200 } as const;
+
+/**
  * The suite's login, `result_suite`, acting as two roles: `result_runner`, and `presence_runner`,
  * the beacons, a pause, a window and a part clock written as host rows, each a write of Presence,
  * and a sitting's latest window deleted.
  */
 export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
   connections: resultConnections,
+  sla: resultSuiteSla,
   workload: [
     g.workload(Suite, {
       answerEnding,
@@ -1213,7 +1240,7 @@ export const Seating = g.schema.extend(
   [ResultLevel],
   "Seating",
   [Seat],
-  [g.unit("Seat", { seat: SeatId }), g.mutable(Seat)],
+  [g.unit("Seat", { seat: SeatId }, "keyed"), g.mutable(Seat)],
 );
 
 /**
@@ -1224,8 +1251,8 @@ const seatedSitting = g.query(Seating).rule((r) => {
   const { child } = g.v(Seat, "seat");
 
   return r
-    .match(Seat, { child, seat: r.param("seat", SeatId) })
-    .find({ child, stage: r.param("stage", SittingKey) });
+    .match(Seat, { child, seat: g.param("seat", SeatId) })
+    .find({ child, stage: g.param("stage", SittingKey) });
 });
 
 /**
@@ -1245,7 +1272,7 @@ const SeatRunner = g.role(Seating, "seat_runner", g.wholeEntriesOf(Seating), {
 const seatOf = g.query(Seating).rule((r) => {
   const { child } = g.v(Seat, "seatOf");
 
-  return r.match(Seat, { child, seat: r.param("seat", SeatId) }).find({ child });
+  return r.match(Seat, { child, seat: g.param("seat", SeatId) }).find({ child });
 });
 
 /**
@@ -1260,12 +1287,38 @@ const seatOf = g.query(Seating).rule((r) => {
 const seatedSuspend = sittingPrograms.suspendTest.bind({ sittings: seatedSitting });
 
 /**
+ * The most one call of `seated` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: suspendTest of the 5,208-member
+ * sitting, cold first call, 688.0 ms (155 calls, median 138; seatOf under 1 ms); 2 x 688.0 =
+ * 1,376.
+ *
+ * @limitKind provisional
+ * @owner the ledger result suite's seated (`#ledger/test/result-level.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/ledger/spans.jsonl (prefix qtitest_3575fdad87c2, field ms) and sla-ledger-5208.json (packages/ledger/src/sla.db.test.ts under QTI_PIE_SLA=1)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 250-400 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const seatedSla = { millis: 1376 } as const;
+
+/**
  * The login of the learned child's test, `seated`: its role, its seat's read and its positive
  * control ({@link seatedSuspend}), so it generates; the start the test compiles in their place is
  * {@link seatedStartWorkload}.
  */
 export const SeatedLogin = g.login(Seating, "seated", [SeatRunner], {
   connections: resultConnections,
+  sla: seatedSla,
   workload: [g.workload(SeatRunner, { seatOf, suspendTest: seatedSuspend })],
 });
 

@@ -295,7 +295,7 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
       return r
         .match(AdaptiveSection, { package: pkg, path, section })
         .match(TestMember, { package: pkg, path, section: holder, start })
-        .where(r.lt(section, start), r.ne(holder, section))
+        .where(g.Logic.lt(section, start), g.Logic.ne(holder, section))
         .find({ package: pkg, path, section });
     })
     .rule((r) => {
@@ -305,7 +305,7 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
       return r
         .match(AdaptiveSection, { package: pkg, path, section })
         .match(TestPart, { package: pkg, path, start })
-        .where(r.lt(section, start))
+        .where(g.Logic.lt(section, start))
         .find({ package: pkg, path, section });
     });
 
@@ -713,34 +713,34 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     ),
     named(
       "Stage of an answer",
-      g.check("No_stage_of_a_closing_answer", ClosingStage, (c) => c.lt(c.s, c.s)),
+      g.check("No_stage_of_a_closing_answer", ClosingStage, (c) => g.Logic.lt(c.s, c.s)),
     ),
     named(
       "End by engine at an answer",
-      g.check("No_stage_at_the_engines_end", EngineEndStage, (c) => c.lt(c.s, c.s)),
+      g.check("No_stage_at_the_engines_end", EngineEndStage, (c) => g.Logic.lt(c.s, c.s)),
     ),
     named(
       "Session ended once",
-      g.check("Unavailable_never_requested", UnavailableRequest, (c) => c.lt(c.s, c.s)),
+      g.check("Unavailable_never_requested", UnavailableRequest, (c) => g.Logic.lt(c.s, c.s)),
     ),
     named(
       "Session ended once",
-      g.check("No_submission_past_the_end", SubmissionPastEnd, (c) => c.le(c.s, c.ended)),
+      g.check("No_submission_past_the_end", SubmissionPastEnd, (c) => g.Logic.le(c.s, c.ended)),
     ),
     named(
       "Nothing after a session's end",
-      g.check("No_pool_item_after_the_end", PresentedAfterEnd, (c) => c.le(c.at, c.ended)),
+      g.check("No_pool_item_after_the_end", PresentedAfterEnd, (c) => g.Logic.le(c.at, c.ended)),
     ),
     named(
       "No stage after part end",
-      g.check("No_stage_after_part_end", StageAtPartEnd, (c) => c.lt(c.at, c.ended)),
+      g.check("No_stage_after_part_end", StageAtPartEnd, (c) => g.Logic.lt(c.at, c.ended)),
     ),
     named(
       "Withdrawn at an administration's end",
       g.contained(
         g.on(WithdrawnPart, "child", "stage", "part"),
         g.on(
-          g.select(PartEnd, (p) => p.eq(p.by, "event")),
+          g.select(PartEnd, (p) => g.Logic.eq(p.by, "event")),
           "child",
           "stage",
           "part",
@@ -749,11 +749,15 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     ),
     named(
       "Withdrawn at an administration's end",
-      g.check("Withdrawn_at_or_after_its_part_end", WithdrawnAtPartEnd, (c) => c.le(c.ended, c.at)),
+      g.check("Withdrawn_at_or_after_its_part_end", WithdrawnAtPartEnd, (c) =>
+        g.Logic.le(c.ended, c.at),
+      ),
     ),
     named(
       "Withdrawn at an administration's end",
-      g.check("No_closing_at_an_administration_end", ClosingAtEventEnd, (c) => c.lt(c.s, c.s)),
+      g.check("No_closing_at_an_administration_end", ClosingAtEventEnd, (c) =>
+        g.Logic.lt(c.s, c.s),
+      ),
     ),
     named(
       "Test ends with its last section",
@@ -764,7 +768,7 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     ),
     named(
       "Reported attempt processed",
-      g.check("Reported_before_its_claim", ReportedClaim, (c) => c.le(c.at, c.claimed)),
+      g.check("Reported_before_its_claim", ReportedClaim, (c) => g.Logic.le(c.at, c.claimed)),
     ),
     named(
       "Reported attempt processed",
@@ -789,21 +793,21 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     ),
     named(
       "Final after the engines",
-      g.check("Final_after_the_engines", UnendedFinal, (c) => c.lt(c.n, c.n)),
+      g.check("Final_after_the_engines", UnendedFinal, (c) => g.Logic.lt(c.n, c.n)),
     ),
     named(
       "Status of its kind",
       g.check("Session_status_term_without_status", SessionStatusTermWithStatus, (c) =>
-        c.lt(c.i, c.i),
+        g.Logic.lt(c.i, c.i),
       ),
     ),
     named(
       "Feeds its scope",
-      g.check("Fed_or_ignored_not_both", FedAndIgnored, (c) => c.lt(c.o, c.o)),
+      g.check("Fed_or_ignored_not_both", FedAndIgnored, (c) => g.Logic.lt(c.o, c.o)),
     ),
     named(
       "Feeds its scope",
-      g.check("Every_outcome_merged", UnmergedOutcome, (c) => c.lt(c.o, c.o)),
+      g.check("Every_outcome_merged", UnmergedOutcome, (c) => g.Logic.lt(c.o, c.o)),
     ),
     named("One owner a test outcome", g.key(g.on(CatTestOutcomeOwner, "child", "stage", "target"))),
     named(
@@ -847,10 +851,14 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     named(
       "One latest engine value",
       g.check("No_feed_past_its_latest", FeedBesideLatest, (c) =>
-        c.or([
-          c.lt(c.section, c.latestSection),
-          c.and([c.eq(c.section, c.latestSection), c.lt(c.s, c.latestS)]),
-          c.and([c.eq(c.section, c.latestSection), c.eq(c.s, c.latestS), c.le(c.o, c.latestO)]),
+        g.Logic.or([
+          g.Logic.lt(c.section, c.latestSection),
+          g.Logic.and([g.Logic.eq(c.section, c.latestSection), g.Logic.lt(c.s, c.latestS)]),
+          g.Logic.and([
+            g.Logic.eq(c.section, c.latestSection),
+            g.Logic.eq(c.s, c.latestS),
+            g.Logic.le(c.o, c.latestO),
+          ]),
         ]),
       ),
     ),

@@ -33,7 +33,17 @@
  * are one write, committed together or not at all, so no claim stands unanswered, and a section
  * answered by `createSection` is read by `getSection` in the same write, at the same instant.
  *
- * The registrations sit in no unit (docs/cat/open-questions.md, the first, decided (a)), and the
+ * A registration is a bulk unit, `CatRegistration` `(testPackage, path, section, n)`, every
+ * relation keyed by it a member (docs/cat/open-questions.md, the first, decided (a), amended for
+ * grizzle's F-BORROW): a session's engine-calling write (`catOpen`, `catStart`, `catAnswerGraded`,
+ * `catEndPartGraded`) reads the end of each registration it calls under a negation, at keys its
+ * step's rows name, and one write may call several, since a session that ends enters the next
+ * adaptive section, and one whose entry fails moves past it to the one after (`#ledger/cat-step.ts`
+ * `enter`, `movePast`), so their number is the test's, not a constant. A bulk unit keeps a borrow
+ * at each of those keys, shared, and escalates to the whole unit only past grizzle's budget; the
+ * registration's own write (`catRecord`) borrows its keys exclusively, so a section's reads by
+ * `verifySection` and its end by `retireSection` wait for, and hold off, the claims on that
+ * registration alone. `CatSectionMoment`, keyed by the section and its instant, is no member. The
  * laws of their turns and their times are keys and containments, none a trigger's. Their writes are
  * serialized by their section's clock's head: `CatSectionMoment` sits in no unit, so its scope is
  * its child, the section, whose one head row every write of the section's registrations takes when
@@ -109,7 +119,8 @@ const registrationKey = [...sectionKey, "n"] as const;
 type CatFileRole = "metadata" | "usagedata";
 
 /**
- * CAT 1.0's registrations in the ledger: the stored relations, in no unit, and the laws over them
+ * CAT 1.0's registrations in the ledger: the stored relations, in the bulk unit `CatRegistration`,
+ * and the laws over them
  * and the levels below (docs/cat/laws.md, "Registrations").
  *
  * @param qti - The registry level the ledger is built over.
@@ -277,7 +288,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
    */
   const refOf = (role: CatFileRole) =>
     g.on(
-      g.select(AdaptiveRef, (a) => a.eq(a.role, role)),
+      g.select(AdaptiveRef, (a) => g.Logic.eq(a.role, role)),
       "package",
       "path",
       "section",
@@ -291,7 +302,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
    */
   const incidentOf = (kind: CatIncidentKindTerm) =>
     g.on(
-      g.select(CatSectionIncident, (c) => c.eq(c.kind, kind)),
+      g.select(CatSectionIncident, (c) => g.Logic.eq(c.kind, kind)),
       "testPackage",
       "path",
       "section",
@@ -307,7 +318,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
   /**
    * A section's writes that did not end their registration, by registration and moment.
    */
-  const livingWrites = g.select(CatSectionMoment, (m) => m.not(m.ends));
+  const livingWrites = g.select(CatSectionMoment, (m) => g.Logic.not(m.ends));
 
   /**
    * A section's requests that `createSection` answered with a section, by registration.
@@ -317,12 +328,12 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
   /**
    * A section's requests that `createSection` answered with none, by registration.
    */
-  const uncreatedRequests = g.select(CatSectionRequest, (q) => q.not(q.created));
+  const uncreatedRequests = g.select(CatSectionRequest, (q) => g.Logic.not(q.created));
 
   /**
    * A section's registrations that ended `failed`, by registration.
    */
-  const failedEnds = g.select(CatSectionEnd, (e) => e.eq(e.by, "failed"));
+  const failedEnds = g.select(CatSectionEnd, (e) => g.Logic.eq(e.by, "failed"));
 
   /**
    * A section's incidents that carry a status, by incident.
@@ -330,13 +341,14 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
   const statusIncidents = g.select(CatSectionIncident, (c) => c.status);
 
   const laws = [
+    g.unit("CatRegistration", registered, "bulk"),
     named(
       "Every moment the registration's",
       g.key(g.on(CatSectionMoment, "testPackage", "path", "section", "n", "w")),
     ),
     named(
       "Every moment the registration's",
-      g.check("Write_from_one", CatSectionMoment, (m) => m.ge(m.w, 1n)),
+      g.check("Write_from_one", CatSectionMoment, (m) => g.Logic.ge(m.w, 1n)),
     ),
     named(
       "Every moment the registration's",
@@ -350,7 +362,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       g.contained(
         g.on(CatSectionRequest, "testPackage", "path", "section", "n", "at"),
         g.on(
-          g.select(CatSectionMoment, (m) => m.eq(m.w, 1n)),
+          g.select(CatSectionMoment, (m) => g.Logic.eq(m.w, 1n)),
           "testPackage",
           "path",
           "section",
@@ -370,7 +382,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       "Nothing after a registration's end",
       g.contained(
         g.on(
-          g.select(CatSectionMoment, (m) => m.gt(m.w, 1n)),
+          g.select(CatSectionMoment, (m) => g.Logic.gt(m.w, 1n)),
           "testPackage",
           "path",
           "section",
@@ -403,13 +415,13 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
     ),
     named(
       "Registrations in turn",
-      g.check("Registration_from_one", CatSectionRequest, (q) => q.ge(q.n, 1n)),
+      g.check("Registration_from_one", CatSectionRequest, (q) => g.Logic.ge(q.n, 1n)),
     ),
     named(
       "Registrations in turn",
       g.contained(
         g.on(
-          g.select(CatSectionRequest, (q) => q.gt(q.n, 1n)),
+          g.select(CatSectionRequest, (q) => g.Logic.gt(q.n, 1n)),
           "testPackage",
           "path",
           "section",
@@ -484,13 +496,13 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
     ),
     named(
       "Read after registration",
-      g.check("Read_from_one", CatSectionRead, (r) => r.ge(r.r, 1n)),
+      g.check("Read_from_one", CatSectionRead, (r) => g.Logic.ge(r.r, 1n)),
     ),
     named(
       "Read after registration",
       g.contained(
         g.on(
-          g.select(CatSectionRead, (r) => r.gt(r.r, 1n)),
+          g.select(CatSectionRead, (r) => g.Logic.gt(r.r, 1n)),
           "testPackage",
           "path",
           "section",
@@ -546,7 +558,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       "Registration ended once",
       g.contained(
         g.on(
-          g.select(CatSectionEnd, (e) => e.in(e.by, ["retired", "unknown"])),
+          g.select(CatSectionEnd, (e) => g.Logic.in(e.by, ["retired", "unknown"])),
           "testPackage",
           "path",
           "section",
@@ -571,13 +583,13 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
     ),
     named(
       "Incident of a registration",
-      g.check("Incident_from_one", CatSectionIncident, (c) => c.ge(c.i, 1n)),
+      g.check("Incident_from_one", CatSectionIncident, (c) => g.Logic.ge(c.i, 1n)),
     ),
     named(
       "Incident of a registration",
       g.contained(
         g.on(
-          g.select(CatSectionIncident, (c) => c.gt(c.i, 1n)),
+          g.select(CatSectionIncident, (c) => g.Logic.gt(c.i, 1n)),
           "testPackage",
           "path",
           "section",
@@ -590,7 +602,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
     named(
       "Incident of a registration",
       g.check("Incident_of_a_section_operation", CatSectionIncident, (c) =>
-        c.in(c.operation, [...catSectionOperationTerms]),
+        g.Logic.in(c.operation, [...catSectionOperationTerms]),
       ),
     ),
     named(
@@ -602,13 +614,13 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
     ),
     named(
       "Incident of a registration",
-      g.check("Minor_from_one", CatSectionIncidentMinor, (c) => c.ge(c.m, 1n)),
+      g.check("Minor_from_one", CatSectionIncidentMinor, (c) => g.Logic.ge(c.m, 1n)),
     ),
     named(
       "Incident of a registration",
       g.contained(
         g.on(
-          g.select(CatSectionIncidentMinor, (c) => c.gt(c.m, 1n)),
+          g.select(CatSectionIncidentMinor, (c) => g.Logic.gt(c.m, 1n)),
           "testPackage",
           "path",
           "section",
@@ -637,7 +649,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       "Status of its kind",
       g.contained(
         g.on(
-          g.select(CatSectionIncidentInvalid, (v) => v.eq(v.rule, "statusTerm")),
+          g.select(CatSectionIncidentInvalid, (v) => g.Logic.eq(v.rule, "statusTerm")),
           "testPackage",
           "path",
           "section",
@@ -645,7 +657,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
           "i",
         ),
         g.on(
-          g.select(CatSectionIncident, (c) => c.not(c.status)),
+          g.select(CatSectionIncident, (c) => g.Logic.not(c.status)),
           "testPackage",
           "path",
           "section",
@@ -672,7 +684,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       "Status of its kind",
       g.contained(
         g.on(
-          g.select(CatSectionIncidentInvalid, (v) => v.ne(v.rule, "statusTerm")),
+          g.select(CatSectionIncidentInvalid, (v) => g.Logic.ne(v.rule, "statusTerm")),
           "testPackage",
           "path",
           "section",
@@ -688,7 +700,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
         incidentOf("warning"),
         g.on(
           g.select(CatSectionIncidentStatus, (s) =>
-            s.and([s.eq(s.codeMajor, "success"), s.eq(s.severity, "warning")]),
+            g.Logic.and([g.Logic.eq(s.codeMajor, "success"), g.Logic.eq(s.severity, "warning")]),
           ),
           "testPackage",
           "path",
@@ -704,9 +716,9 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
         incidentOf("failure"),
         g.on(
           g.select(CatSectionIncidentStatus, (s) =>
-            s.and([
-              s.in(s.codeMajor, ["failure", "unsupported"]),
-              s.in(s.severity, ["status", "error"]),
+            g.Logic.and([
+              g.Logic.in(s.codeMajor, ["failure", "unsupported"]),
+              g.Logic.in(s.severity, ["status", "error"]),
             ]),
           ),
           "testPackage",
@@ -881,7 +893,7 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
   const laws = [
     named(
       "Read after registration",
-      g.check("Read_holds_an_item", CatReadItemless, (a) => a.lt(a.n, a.n)),
+      g.check("Read_holds_an_item", CatReadItemless, (a) => g.Logic.lt(a.n, a.n)),
     ),
     named(
       "Usage data and metadata as referenced",
@@ -987,8 +999,8 @@ export const catSectionFilesOf = (level: DeliveryLevel) => {
 
     return r
       .match(AdaptiveRefTarget, {
-        package: r.param("testPackage", Package.fields.package),
-        path: r.param("path", Document.fields.path),
+        package: g.param("testPackage", Package.fields.package),
+        path: g.param("path", Document.fields.path),
         role,
         section,
         target,
@@ -1008,14 +1020,14 @@ export const catSectionMediaOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Document, Media, Package } = level.relations;
 
   return g.query(level).rule((r) => {
-    const testPackage = r.param("testPackage", Package.fields.package);
+    const testPackage = g.param("testPackage", Package.fields.package);
     const { role, section, target } = g.v(AdaptiveRefTarget, "mediaFile");
     const { mediaDigest } = g.v(Media, "media");
 
     return r
       .match(AdaptiveRefTarget, {
         package: testPackage,
-        path: r.param("path", Document.fields.path),
+        path: g.param("path", Document.fields.path),
         role,
         section,
         target,
@@ -1042,8 +1054,8 @@ export const catSectionEnginesOf = (level: DeliveryLevel) => {
     return r
       .match(CatSectionEngine, {
         engine,
-        package: r.param("testPackage", Package.fields.package),
-        path: r.param("path", Document.fields.path),
+        package: g.param("testPackage", Package.fields.package),
+        path: g.param("path", Document.fields.path),
         section,
       })
       .find({ engine, section });
@@ -1066,9 +1078,9 @@ export const catSectionsUsableOf = (level: DeliveryLevel) => {
     return r
       .match(CatSectionUsable, {
         n,
-        path: r.param("path", Document.fields.path),
+        path: g.param("path", Document.fields.path),
         section,
-        testPackage: r.param("testPackage", Package.fields.package),
+        testPackage: g.param("testPackage", Package.fields.package),
       })
       .find({ n, section });
   });
@@ -1101,64 +1113,63 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
   /**
    * One section's key, as parameters.
    *
-   * @param r - The rule.
    * @returns The parameters.
    */
-  const keyOf = (r: g.Rule<typeof level>) => ({
-    path: r.param("path", CatSectionRequest.fields.path),
-    section: r.param("section", CatSectionRequest.fields.section),
-    testPackage: r.param("testPackage", CatSectionRequest.fields.testPackage),
+  const keyOf = () => ({
+    path: g.param("path", CatSectionRequest.fields.path),
+    section: g.param("section", CatSectionRequest.fields.section),
+    testPackage: g.param("testPackage", CatSectionRequest.fields.testPackage),
   });
 
   const catSectionRequestsOf = g.query(level).rule((r) => {
     const { configuration, engine, n } = g.v(CatSectionRequest, "request");
 
     return r
-      .match(CatSectionRequest, { configuration, engine, n, ...keyOf(r) })
+      .match(CatSectionRequest, { configuration, engine, n, ...keyOf() })
       .find({ configuration, engine, n });
   });
   const catSectionRequestUsagedataOf = g.query(level).rule((r) => {
     const { digest, n } = g.v(CatSectionRequestUsagedata, "requestUsagedata");
 
-    return r.match(CatSectionRequestUsagedata, { digest, n, ...keyOf(r) }).find({ digest, n });
+    return r.match(CatSectionRequestUsagedata, { digest, n, ...keyOf() }).find({ digest, n });
   });
   const catSectionRequestMetadataOf = g.query(level).rule((r) => {
     const { digest, n } = g.v(CatSectionRequestMetadata, "requestMetadata");
 
-    return r.match(CatSectionRequestMetadata, { digest, n, ...keyOf(r) }).find({ digest, n });
+    return r.match(CatSectionRequestMetadata, { digest, n, ...keyOf() }).find({ digest, n });
   });
   const catSectionIdentifiersOf = g.query(level).rule((r) => {
     const { identifier, n } = g.v(CatSection, "answered");
 
-    return r.match(CatSection, { identifier, n, ...keyOf(r) }).find({ identifier, n });
+    return r.match(CatSection, { identifier, n, ...keyOf() }).find({ identifier, n });
   });
   const catSectionEndsOf = g.query(level).rule((r) => {
     const { by, n } = g.v(CatSectionEnd, "ended");
 
-    return r.match(CatSectionEnd, { by, n, ...keyOf(r) }).find({ by, n });
+    return r.match(CatSectionEnd, { by, n, ...keyOf() }).find({ by, n });
   });
   const catSectionReadsOf = g.query(level).rule((r) => {
     const { n, r: read } = g.v(CatSectionRead, "read");
 
-    return r.match(CatSectionRead, { n, r: read, ...keyOf(r) }).find({ n, r: r.max(read) });
+    return r.match(CatSectionRead, { n, r: read, ...keyOf() }).find({ n, r: r.max(read) });
   });
   const catSectionIncidentsOf = g.query(level).rule((r) => {
     const { i, n } = g.v(CatSectionIncident, "incident");
 
-    return r.match(CatSectionIncident, { i, n, ...keyOf(r) }).find({ i: r.max(i), n });
+    return r.match(CatSectionIncident, { i, n, ...keyOf() }).find({ i: r.max(i), n });
   });
   const catSectionWritesOf = g.query(level).rule((r) => {
     const { n, w } = g.v(CatSectionMoment, "write");
 
-    return r.match(CatSectionMoment, { n, w, ...keyOf(r) }).find({ n, w: r.max(w) });
+    return r.match(CatSectionMoment, { n, w, ...keyOf() }).find({ n, w: r.max(w) });
   });
   const catSectionLuidOf = g.query(level).rule((r) => {
     const { n, path, section, testPackage } = g.v(CatSection, "holder");
 
     return r
       .match(CatSection, {
-        engine: r.param("engine", g.closedId(CatEngine)),
-        identifier: r.param("identifier", catLuid),
+        engine: g.param("engine", g.closedId(CatEngine)),
+        identifier: g.param("identifier", catLuid),
         n,
         path,
         section,

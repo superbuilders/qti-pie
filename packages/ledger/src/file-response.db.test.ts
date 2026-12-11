@@ -24,7 +24,6 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { finite } from "@bjornpagen/testing/gen";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
@@ -351,7 +350,7 @@ describe("a candidate's uploaded files", () => {
                   box: "each way of giving (answered on a stage, saved in a simultaneous part and submitted by its end) × the second response the first's file again or the first's with its name, its content type or its digest changed",
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<Situation>(situations),
-                  generator: finite(word(situations)),
+                  generator: word(situations),
                   literal: (situation) => situation,
                   oracle: {
                     kind: "specification",

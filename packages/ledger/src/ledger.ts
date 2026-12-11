@@ -785,7 +785,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
 
       return r
         .match(Document, { package: pkg, path, root })
-        .where(r.in(root, compiledRoots))
+        .where(g.Logic.in(root, compiledRoots))
         .find({ package: pkg, path });
     }),
   );
@@ -875,7 +875,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const snapshotOf = (kind: (typeof SnapshotKind.handles)[number]) =>
     g.on(
-      g.select(ResponseSnapshot, (s) => s.eq(s.kind, kind)),
+      g.select(ResponseSnapshot, (s) => g.Logic.eq(s.kind, kind)),
       "child",
       "stage",
       "package",
@@ -1353,7 +1353,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const recordedOf = (cardinality: CardinalityName) =>
     g.on(
       g.select(ItemVariable, (i) =>
-        i.and([i.eq(i.cardinality, cardinality), i.in(i.declarationKind, recorded)]),
+        g.Logic.and([
+          g.Logic.eq(i.cardinality, cardinality),
+          g.Logic.in(i.declarationKind, recorded),
+        ]),
       ),
       "package",
       "path",
@@ -1373,7 +1376,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * or a row check of stored fields (`#ledger/sittings.ts`), each probed from the rows a write
    * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
    */
-  const learnerUnit = g.unit("Learner", { child: LearnerId });
+  const learnerUnit = g.unit("Learner", { child: LearnerId }, "keyed");
 
   return g.schema.extend(
     [qti],
@@ -1554,7 +1557,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Some attempt",
-        g.check("Some_attempt", StageControl, (c) => c.ge(c.maxAttempts, 1n)),
+        g.check("Some_attempt", StageControl, (c) => g.Logic.ge(c.maxAttempts, 1n)),
       ),
       named(
         "Item of the content",
@@ -1738,7 +1741,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Some occurrence",
-        g.check("SomeOccurrence", SnapshotMultiple, (m) => m.ge(m.count, 1n)),
+        g.check("SomeOccurrence", SnapshotMultiple, (m) => g.Logic.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
@@ -1782,7 +1785,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         g.contained(
           g.on(SnapshotRecord, "package", "path", "variable"),
           g.on(
-            g.select(ItemRecordVariable, (i) => i.in(i.declarationKind, recorded)),
+            g.select(ItemRecordVariable, (i) => g.Logic.in(i.declarationKind, recorded)),
             "package",
             "path",
             "identifier",
@@ -1837,13 +1840,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Decline grader",
         g.check("Decline_grader", OperatorDecline, (d) =>
-          d.eq(Grader.at("class", d.grader), d.class),
+          g.Logic.eq(Grader.at("class", d.grader), d.class),
         ),
       ),
       named(
         "Evaluation grader",
         g.check("Evaluation_grader", OperatorEvaluation, (e) =>
-          e.eq(Grader.at("class", e.grader), e.class),
+          g.Logic.eq(Grader.at("class", e.grader), e.class),
         ),
       ),
       named(
@@ -1897,7 +1900,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         g.contained(
           g.on(OperatorLevel, "child", "stage", "package", "path", "at", "operator", "evaluated"),
           g.on(
-            g.select(OperatorEvaluation, (e) => e.eq(e.kind, "levels")),
+            g.select(OperatorEvaluation, (e) => g.Logic.eq(e.kind, "levels")),
             "child",
             "stage",
             "package",
@@ -1945,7 +1948,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Some occurrence",
-        g.check("SomeOccurrence", TestOutcomeMultiple, (m) => m.ge(m.count, 1n)),
+        g.check("SomeOccurrence", TestOutcomeMultiple, (m) => g.Logic.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",

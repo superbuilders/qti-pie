@@ -573,7 +573,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     "Placed from the first",
     g.contained(
       g.on(
-        g.select(MemberPlace, (p) => p.gt(p.place, 1n)),
+        g.select(MemberPlace, (p) => g.Logic.gt(p.place, 1n)),
         "child",
         "stage",
         "prior",
@@ -630,7 +630,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       "Windows in turn",
       g.contained(
         g.on(
-          g.select(Presence, (p) => p.gt(p.n, 0n)),
+          g.select(Presence, (p) => g.Logic.gt(p.n, 0n)),
           "child",
           "stage",
           "prior",
@@ -643,16 +643,19 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     named(
       "Windows in turn",
       g.check("Window_after_window", Presence, (p) =>
-        p.and([
-          p.ge(g.Type.base(g.Range.lower(p.during)), g.Type.base(p.priorEnd)),
-          p.or([p.gt(p.n, 0n), p.eq(p.priorEnd, g.Range.lower(p.during))]),
+        g.Logic.and([
+          g.Logic.ge(g.Type.base(g.Range.lower(p.during)), g.Type.base(p.priorEnd)),
+          g.Logic.or([g.Logic.gt(p.n, 0n), g.Logic.eq(p.priorEnd, g.Range.lower(p.during))]),
         ]),
       ),
     ),
     named(
       "Windows in turn",
       g.check("Window_in_its_session_order", Presence, (p) =>
-        p.and([p.ge(p.k, p.priorK), p.or([p.gt(p.n, 0n), p.eq(p.priorK, p.k)])]),
+        g.Logic.and([
+          g.Logic.ge(p.k, p.priorK),
+          g.Logic.or([g.Logic.gt(p.n, 0n), g.Logic.eq(p.priorK, p.k)]),
+        ]),
       ),
     ),
     named(
@@ -665,7 +668,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     named(
       "Window in its session",
       g.check("Window_from_its_session", Presence, (p) =>
-        p.ge(g.Type.base(g.Range.lower(p.during)), g.Type.base(p.began)),
+        g.Logic.ge(g.Type.base(g.Range.lower(p.during)), g.Type.base(p.began)),
       ),
     ),
     named(
@@ -704,7 +707,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       "Latest window",
       g.contained(
         g.on(
-          g.select(Presence, (p) => p.lt(p.priorK, p.k)),
+          g.select(Presence, (p) => g.Logic.lt(p.priorK, p.k)),
           "child",
           "stage",
           "priorK",
@@ -735,7 +738,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       "Clock on screen",
       g.contained(
         g.on(
-          g.select(PartStretch, (p) => p.gt(p.n, 0n)),
+          g.select(PartStretch, (p) => g.Logic.gt(p.n, 0n)),
           "child",
           "stage",
           "window",
@@ -748,7 +751,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       "Stretches in turn",
       g.contained(
         g.on(
-          g.select(PartStretch, (p) => p.gt(p.n, 0n)),
+          g.select(PartStretch, (p) => g.Logic.gt(p.n, 0n)),
           "child",
           "stage",
           "part",
@@ -776,7 +779,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       "Banked time",
       g.contained(
         g.on(
-          g.select(PartStretch, (p) => p.gt(p.n, 0n)),
+          g.select(PartStretch, (p) => g.Logic.gt(p.n, 0n)),
           "child",
           "stage",
           "part",
@@ -789,13 +792,19 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     named(
       "Banked time",
       g.check("Stretch_from_nothing", PartStretch, (p) =>
-        p.or([p.gt(p.n, 0n), p.eq(p.before, g.Type.literal(Micros, toMicros(0n)))]),
+        g.Logic.or([
+          g.Logic.gt(p.n, 0n),
+          g.Logic.eq(p.before, g.Type.literal(Micros, toMicros(0n))),
+        ]),
       ),
     ),
     named(
       "Banked time",
       g.check("Clock_from_nothing", PartClock, (p) =>
-        p.or([p.gt(p.n, 0n), p.eq(p.banked, g.Type.literal(Micros, toMicros(0n)))]),
+        g.Logic.or([
+          g.Logic.gt(p.n, 0n),
+          g.Logic.eq(p.banked, g.Type.literal(Micros, toMicros(0n))),
+        ]),
       ),
     ),
     named("Final key", g.key(g.on(SittingFinal, "child", "stage"))),
@@ -824,7 +833,10 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     named(
       "Placed from the first",
       g.check("Placed_from_first", MemberPlace, (p) =>
-        p.and([p.ge(p.place, 1n), p.eq(g.Num.sub(g.Type.base(p.place), g.Type.base(p.prior)), 1n)]),
+        g.Logic.and([
+          g.Logic.ge(p.place, 1n),
+          g.Logic.eq(g.Num.sub(g.Type.base(p.place), g.Type.base(p.prior)), 1n),
+        ]),
       ),
     ),
     placedPriors,

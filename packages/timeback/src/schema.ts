@@ -257,10 +257,14 @@ export const DocumentIdentifier = g.str.and(
  * grizzle `79943d0c`'s clock guard pairs a unit's heading with a clocked relation's key by
  * position, not by name (docs/grizzle-findings.md, row 68), and the lint sorts the heading.
  */
-const timebackKey = g.unit("TimebackKey", {
-  identifier: DocumentIdentifier,
-  kind: g.closedId(DocumentRoot),
-});
+const timebackKey = g.unit(
+  "TimebackKey",
+  {
+    identifier: DocumentIdentifier,
+    kind: g.closedId(DocumentRoot),
+  },
+  "bulk",
+);
 
 /**
  * The NCName a key's documents carry as their `identifier`.
@@ -737,10 +741,14 @@ export const ReplyText = g.str.bytes(g.regexTextMaxBytes);
  * take in pantry's `Content` and seal every text to its first package (grizzle's DESIGN-T-REVIEW,
  * C-5).
  */
-const timebackText = g.unit.sealed("TimebackText", {
-  extractor: g.closedId(ExtractorVersion),
-  xml: g.sha256,
-});
+const timebackText = g.unit.sealed(
+  "TimebackText",
+  {
+    extractor: g.closedId(ExtractorVersion),
+    xml: g.sha256,
+  },
+  "keyed",
+);
 
 /**
  * QTI-service's JSON of a stored text's content tree, a function of the XML alone and of the
@@ -910,7 +918,7 @@ export const JsonSlotReference = named(
  * founding, as {@link timebackText} seals a text's projections, so a body's slots are written whole
  * with it and never appended to.
  */
-const timebackBody = g.unit.sealed("TimebackBody", { bodyDigest: g.sha256 });
+const timebackBody = g.unit.sealed("TimebackBody", { bodyDigest: g.sha256 }, "keyed");
 
 /**
  * A version body's text, stored once by its own SHA-256, which PostgreSQL computes: QTI-service's
@@ -1006,14 +1014,17 @@ export const TimebackStored = g.schema.extend(
     named(
       "Above the floor",
       g.check("Floor_of_the_store", RevisionFloor, (f) =>
-        f.and([f.eq(f.source, "store"), f.lt(f.floor, 9_223_372_036_854_775_807n)]),
+        g.Logic.and([
+          g.Logic.eq(f.source, "store"),
+          g.Logic.lt(f.floor, 9_223_372_036_854_775_807n),
+        ]),
       ),
     ),
     named(
       "Above the floor",
       g.contained(
         g.on(
-          g.select(DocumentChange, (c) => c.eq(c.source, "store")),
+          g.select(DocumentChange, (c) => g.Logic.eq(c.source, "store")),
           "source",
           "floor",
         ),
@@ -1023,27 +1034,30 @@ export const TimebackStored = g.schema.extend(
     named(
       "Above the floor",
       g.check("Revision_above_its_floor", DocumentChange, (c) =>
-        c.and([c.gt(c.revision, c.floor), c.or([c.eq(c.source, "store"), c.eq(c.floor, 0n)])]),
+        g.Logic.and([
+          g.Logic.gt(c.revision, c.floor),
+          g.Logic.or([g.Logic.eq(c.source, "store"), g.Logic.eq(c.floor, 0n)]),
+        ]),
       ),
     ),
     named(
       "Times",
       g.check("Created_before_updated", DocumentChange, (c) =>
-        c.or([c.eq(c.source, "timeback"), c.le(c.createdAt, c.updatedAt)]),
+        g.Logic.or([g.Logic.eq(c.source, "timeback"), g.Logic.le(c.createdAt, c.updatedAt)]),
       ),
     ),
     named(
       "Change step",
       g.check("First_change_creates", DocumentChange, (c) =>
-        c.or([
-          c.gt(c.seq, 0n),
-          c.and([
-            c.eq(c.metadataSeq, 0n),
-            c.eq(c.ownerSeq, 0n),
-            c.eq(c.toolsSeq, 0n),
-            c.or([
-              c.eq(c.source, "timeback"),
-              c.and([c.eq(c.standing, "live"), c.eq(c.createdAt, c.updatedAt)]),
+        g.Logic.or([
+          g.Logic.gt(c.seq, 0n),
+          g.Logic.and([
+            g.Logic.eq(c.metadataSeq, 0n),
+            g.Logic.eq(c.ownerSeq, 0n),
+            g.Logic.eq(c.toolsSeq, 0n),
+            g.Logic.or([
+              g.Logic.eq(c.source, "timeback"),
+              g.Logic.and([g.Logic.eq(c.standing, "live"), g.Logic.eq(c.createdAt, c.updatedAt)]),
             ]),
           ]),
         ]),
@@ -1052,7 +1066,10 @@ export const TimebackStored = g.schema.extend(
     named(
       "Fact of a change",
       g.check("Tools_of_a_test", DocumentChange, (c) =>
-        c.or([c.eq(c.kind, "test"), c.and([c.eq(c.toolsSeq, 0n), c.not(c.hasTools)])]),
+        g.Logic.or([
+          g.Logic.eq(c.kind, "test"),
+          g.Logic.and([g.Logic.eq(c.toolsSeq, 0n), g.Logic.not(c.hasTools)]),
+        ]),
       ),
     ),
     named(
@@ -1087,7 +1104,7 @@ export const TimebackStored = g.schema.extend(
       "Version kind",
       g.contained(
         g.on(
-          g.select(DocumentVersion, (v) => v.eq(v.content, "kept")),
+          g.select(DocumentVersion, (v) => g.Logic.eq(v.content, "kept")),
           "kind",
           "identifier",
           "number",
@@ -1101,7 +1118,7 @@ export const TimebackStored = g.schema.extend(
       g.contained(
         g.on(VersionDocument, "kind", "identifier", "number", "seq"),
         g.on(
-          g.select(DocumentVersion, (v) => v.eq(v.content, "kept")),
+          g.select(DocumentVersion, (v) => g.Logic.eq(v.content, "kept")),
           "kind",
           "identifier",
           "number",
@@ -1133,7 +1150,7 @@ export const TimebackStored = g.schema.extend(
       "Fact of a change",
       g.mirrors(
         g.on(
-          g.select(DocumentChange, (c) => c.and([c.hasOwner, c.eq(c.ownerSeq, c.seq)])),
+          g.select(DocumentChange, (c) => g.Logic.and([c.hasOwner, g.Logic.eq(c.ownerSeq, c.seq)])),
           "kind",
           "identifier",
           "seq",
@@ -1145,7 +1162,9 @@ export const TimebackStored = g.schema.extend(
       "Fact of a change",
       g.mirrors(
         g.on(
-          g.select(DocumentChange, (c) => c.and([c.hasMetadata, c.eq(c.metadataSeq, c.seq)])),
+          g.select(DocumentChange, (c) =>
+            g.Logic.and([c.hasMetadata, g.Logic.eq(c.metadataSeq, c.seq)]),
+          ),
           "kind",
           "identifier",
           "seq",
@@ -1157,7 +1176,7 @@ export const TimebackStored = g.schema.extend(
       "Fact of a change",
       g.mirrors(
         g.on(
-          g.select(DocumentChange, (c) => c.and([c.hasTools, c.eq(c.toolsSeq, c.seq)])),
+          g.select(DocumentChange, (c) => g.Logic.and([c.hasTools, g.Logic.eq(c.toolsSeq, c.seq)])),
           "kind",
           "identifier",
           "seq",
@@ -1171,12 +1190,12 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Fact of a change",
-      g.check("Tools_are_a_test_s", TestTools, (t) => t.eq(t.kind, "test")),
+      g.check("Tools_are_a_test_s", TestTools, (t) => g.Logic.eq(t.kind, "test")),
     ),
     named(
       "Fact of a change",
       g.check("Root_string_has_no_path", MetadataString, (m) =>
-        m.or([m.gt(m.depth, 0n), m.eq(m.path, "")]),
+        g.Logic.or([g.Logic.gt(m.depth, 0n), g.Logic.eq(m.path, "")]),
       ),
     ),
     named(
@@ -1198,7 +1217,7 @@ export const TimebackStored = g.schema.extend(
       g.contained(
         g.on(ChoiceRename, "kind", "identifier", "number"),
         g.on(
-          g.select(VersionDocument, (d) => d.eq(d.kind, "item")),
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "item")),
           "kind",
           "identifier",
           "number",
@@ -1221,7 +1240,7 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Choice rename",
-      g.check("Choice_rename_renames", ChoiceRename, (c) => c.ne(c.old, c.fresh)),
+      g.check("Choice_rename_renames", ChoiceRename, (c) => g.Logic.ne(c.old, c.fresh)),
     ),
     named(
       "Repair of a version",
@@ -1266,12 +1285,12 @@ export const TimebackStored = g.schema.extend(
     named(
       "Media slot",
       g.check("Xml_slot_within", XmlSlot, (s) =>
-        s.and([
-          s.le(s.after, s.from),
-          s.lt(s.from, s.to),
-          s.le(s.to, s.octets),
-          s.lt(s.place, s.slots),
-          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        g.Logic.and([
+          g.Logic.le(s.after, s.from),
+          g.Logic.lt(s.from, s.to),
+          g.Logic.le(s.to, s.octets),
+          g.Logic.lt(s.place, s.slots),
+          g.Logic.or([g.Logic.gt(s.place, 0n), g.Logic.eq(s.after, 0n)]),
         ]),
       ),
     ),
@@ -1286,12 +1305,12 @@ export const TimebackStored = g.schema.extend(
     named(
       "Media slot",
       g.check("Json_slot_within", JsonSlot, (s) =>
-        s.and([
-          s.le(s.after, s.from),
-          s.lt(s.from, s.to),
-          s.le(s.to, s.octets),
-          s.lt(s.place, s.slots),
-          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        g.Logic.and([
+          g.Logic.le(s.after, s.from),
+          g.Logic.lt(s.from, s.to),
+          g.Logic.le(s.to, s.octets),
+          g.Logic.lt(s.place, s.slots),
+          g.Logic.or([g.Logic.gt(s.place, 0n), g.Logic.eq(s.after, 0n)]),
         ]),
       ),
     ),
@@ -1338,7 +1357,7 @@ export const TimebackStored = g.schema.extend(
       "Text slot",
       g.contained(
         g.on(
-          g.select(XmlSlot, (s) => s.eq(s.fill, "media")),
+          g.select(XmlSlot, (s) => g.Logic.eq(s.fill, "media")),
           "xml",
           "extractor",
           "place",
@@ -1357,7 +1376,7 @@ export const TimebackStored = g.schema.extend(
       "Text slot",
       g.contained(
         g.on(
-          g.select(XmlSlot, (s) => s.eq(s.fill, "reference")),
+          g.select(XmlSlot, (s) => g.Logic.eq(s.fill, "reference")),
           "xml",
           "extractor",
           "place",
@@ -1377,7 +1396,7 @@ export const TimebackStored = g.schema.extend(
       "Text slot",
       g.contained(
         g.on(
-          g.select(JsonSlot, (s) => s.eq(s.fill, "media")),
+          g.select(JsonSlot, (s) => g.Logic.eq(s.fill, "media")),
           "xml",
           "extractor",
           "place",
@@ -1396,7 +1415,7 @@ export const TimebackStored = g.schema.extend(
       "Text slot",
       g.contained(
         g.on(
-          g.select(JsonSlot, (s) => s.eq(s.fill, "reference")),
+          g.select(JsonSlot, (s) => g.Logic.eq(s.fill, "reference")),
           "xml",
           "extractor",
           "place",
@@ -1410,7 +1429,7 @@ export const TimebackStored = g.schema.extend(
       g.contained(
         g.on(ContentJson, "xml", "extractor", "xmlPlace"),
         g.on(
-          g.select(JsonSlot, (s) => s.eq(s.fill, "xml")),
+          g.select(JsonSlot, (s) => g.Logic.eq(s.fill, "xml")),
           "xml",
           "extractor",
           "place",
@@ -1421,7 +1440,7 @@ export const TimebackStored = g.schema.extend(
       "Content JSON",
       g.contained(
         g.on(
-          g.select(JsonSlot, (s) => s.eq(s.fill, "xml")),
+          g.select(JsonSlot, (s) => g.Logic.eq(s.fill, "xml")),
           "xml",
           "extractor",
           "place",
@@ -1432,27 +1451,27 @@ export const TimebackStored = g.schema.extend(
     named(
       "Content JSON",
       g.check("Json_xml_slot_is_a_value", JsonSlot, (s) =>
-        s.and([
-          s.or([
-            s.ne(s.fill, "xml"),
-            s.and([
-              s.eq(s.encoding, "jsonValue"),
-              s.eq(g.Type.base(s.to), g.Num.add(g.Type.base(s.from), 2n)),
+        g.Logic.and([
+          g.Logic.or([
+            g.Logic.ne(s.fill, "xml"),
+            g.Logic.and([
+              g.Logic.eq(s.encoding, "jsonValue"),
+              g.Logic.eq(g.Type.base(s.to), g.Num.add(g.Type.base(s.from), 2n)),
             ]),
           ]),
-          s.or([s.ne(s.encoding, "jsonValue"), s.eq(s.fill, "xml")]),
+          g.Logic.or([g.Logic.ne(s.encoding, "jsonValue"), g.Logic.eq(s.fill, "xml")]),
         ]),
       ),
     ),
     named(
       "Content JSON",
       g.check("Xml_slot_holds_no_xml", XmlSlot, (s) =>
-        s.and([s.ne(s.fill, "xml"), s.ne(s.encoding, "jsonValue")]),
+        g.Logic.and([g.Logic.ne(s.fill, "xml"), g.Logic.ne(s.encoding, "jsonValue")]),
       ),
     ),
     named(
       "Content JSON",
-      g.check("Body_slot_holds_no_xml", BodySlot, (s) => s.ne(s.encoding, "jsonValue")),
+      g.check("Body_slot_holds_no_xml", BodySlot, (s) => g.Logic.ne(s.encoding, "jsonValue")),
     ),
     named("Media slot", g.key(g.on(BodySlot, "bodyDigest", "place", "to"))),
     named(
@@ -1465,12 +1484,12 @@ export const TimebackStored = g.schema.extend(
     named(
       "Media slot",
       g.check("Body_slot_within", BodySlot, (s) =>
-        s.and([
-          s.le(s.after, s.from),
-          s.lt(s.from, s.to),
-          s.le(s.to, s.octets),
-          s.lt(s.place, s.slots),
-          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        g.Logic.and([
+          g.Logic.le(s.after, s.from),
+          g.Logic.lt(s.from, s.to),
+          g.Logic.le(s.to, s.octets),
+          g.Logic.lt(s.place, s.slots),
+          g.Logic.or([g.Logic.gt(s.place, 0n), g.Logic.eq(s.after, 0n)]),
         ]),
       ),
     ),
@@ -1573,7 +1592,7 @@ export const OutsideGradedSource = g.derived(
     return r
       .match(VersionDocument, { package: pkg, path, source })
       .match(CustomOperatorCall, { className, package: pkg, path })
-      .where(r.in(className, [...outsideGraderClasses]))
+      .where(g.Logic.in(className, [...outsideGraderClasses]))
       .find({ source });
   }),
 );
@@ -1789,35 +1808,44 @@ export const Timeback = g.schema.extend(
   [
     named(
       "Revisions rise",
-      g.check("Revision_rises", ChangeStep, (s) => s.gt(s.revision, s.priorRevision)),
+      g.check("Revision_rises", ChangeStep, (s) => g.Logic.gt(s.revision, s.priorRevision)),
     ),
     named(
       "Loaded history first",
       g.check("Loaded_before_stored", ChangeStep, (s) =>
-        s.or([s.eq(s.source, "store"), s.eq(s.priorSource, "timeback")]),
+        g.Logic.or([g.Logic.eq(s.source, "store"), g.Logic.eq(s.priorSource, "timeback")]),
       ),
     ),
     named(
       "Change step",
       g.check("Step_after_live_continues", ChangeStep, (s) =>
-        s.or([
-          s.eq(s.priorStanding, "withdrawn"),
-          s.and([
-            s.or([s.eq(s.source, "timeback"), s.eq(s.createdAt, s.priorCreatedAt)]),
-            s.or([
-              s.eq(s.metadataSeq, s.seq),
-              s.and([
-                s.eq(s.metadataSeq, s.priorMetadataSeq),
-                s.eq(s.hasMetadata, s.priorHasMetadata),
+        g.Logic.or([
+          g.Logic.eq(s.priorStanding, "withdrawn"),
+          g.Logic.and([
+            g.Logic.or([
+              g.Logic.eq(s.source, "timeback"),
+              g.Logic.eq(s.createdAt, s.priorCreatedAt),
+            ]),
+            g.Logic.or([
+              g.Logic.eq(s.metadataSeq, s.seq),
+              g.Logic.and([
+                g.Logic.eq(s.metadataSeq, s.priorMetadataSeq),
+                g.Logic.eq(s.hasMetadata, s.priorHasMetadata),
               ]),
             ]),
-            s.or([
-              s.eq(s.ownerSeq, s.seq),
-              s.and([s.eq(s.ownerSeq, s.priorOwnerSeq), s.eq(s.hasOwner, s.priorHasOwner)]),
+            g.Logic.or([
+              g.Logic.eq(s.ownerSeq, s.seq),
+              g.Logic.and([
+                g.Logic.eq(s.ownerSeq, s.priorOwnerSeq),
+                g.Logic.eq(s.hasOwner, s.priorHasOwner),
+              ]),
             ]),
-            s.or([
-              s.eq(s.toolsSeq, s.seq),
-              s.and([s.eq(s.toolsSeq, s.priorToolsSeq), s.eq(s.hasTools, s.priorHasTools)]),
+            g.Logic.or([
+              g.Logic.eq(s.toolsSeq, s.seq),
+              g.Logic.and([
+                g.Logic.eq(s.toolsSeq, s.priorToolsSeq),
+                g.Logic.eq(s.hasTools, s.priorHasTools),
+              ]),
             ]),
           ]),
         ]),
@@ -1826,14 +1854,14 @@ export const Timeback = g.schema.extend(
     named(
       "Change step",
       g.check("Step_after_withdrawn_revives", ChangeStep, (s) =>
-        s.or([
-          s.eq(s.priorStanding, "live"),
-          s.and([
-            s.eq(s.standing, "live"),
-            s.eq(s.metadataSeq, s.seq),
-            s.eq(s.ownerSeq, s.seq),
-            s.or([s.ne(s.kind, "test"), s.eq(s.toolsSeq, s.seq)]),
-            s.or([s.eq(s.source, "timeback"), s.eq(s.createdAt, s.updatedAt)]),
+        g.Logic.or([
+          g.Logic.eq(s.priorStanding, "live"),
+          g.Logic.and([
+            g.Logic.eq(s.standing, "live"),
+            g.Logic.eq(s.metadataSeq, s.seq),
+            g.Logic.eq(s.ownerSeq, s.seq),
+            g.Logic.or([g.Logic.ne(s.kind, "test"), g.Logic.eq(s.toolsSeq, s.seq)]),
+            g.Logic.or([g.Logic.eq(s.source, "timeback"), g.Logic.eq(s.createdAt, s.updatedAt)]),
           ]),
         ]),
       ),
@@ -1841,20 +1869,22 @@ export const Timeback = g.schema.extend(
     named(
       "Times",
       g.check("Updated_never_falls", ChangeStep, (s) =>
-        s.or([s.eq(s.source, "timeback"), s.ge(s.updatedAt, s.priorUpdatedAt)]),
+        g.Logic.or([g.Logic.eq(s.source, "timeback"), g.Logic.ge(s.updatedAt, s.priorUpdatedAt)]),
       ),
     ),
     named(
       "Version of a change",
-      g.check("Version_never_falls", ChangeStep, (s) => s.ge(s.version, s.priorVersion)),
+      g.check("Version_never_falls", ChangeStep, (s) => g.Logic.ge(s.version, s.priorVersion)),
     ),
     named(
       "Version of a change",
-      g.check("Version_within_its_change", VersionAdded, (v) => v.le(v.number, v.version)),
+      g.check("Version_within_its_change", VersionAdded, (v) => g.Logic.le(v.number, v.version)),
     ),
     named(
       "Version of a change",
-      g.check("Version_after_its_predecessor", VersionAfter, (v) => v.gt(v.number, v.priorVersion)),
+      g.check("Version_after_its_predecessor", VersionAfter, (v) =>
+        g.Logic.gt(v.number, v.priorVersion),
+      ),
     ),
     named(
       "Current change",

@@ -29,8 +29,8 @@ describe("db/pool.ts, a process's share of a login's connection limit", () => {
           }
         } else if (
           !Exit.isSuccess(share) ||
-          share.value.max * processes > connections ||
-          (share.value.max + 1) * processes <= connections
+          share.value.sessions * processes > connections ||
+          (share.value.sessions + 1) * processes <= connections
         ) {
           wrong.push(
             `${String(processes)} of ${String(connections)}: not the largest share within it`,
@@ -47,7 +47,7 @@ describe("db/pool.ts, a process's share of a login's connection limit", () => {
     for (const login of logins) {
       const share = Effect.runSyncExit(poolShareOf(login, databaseProcesses));
       assert.isTrue(
-        Exit.isSuccess(share) && share.value.max * databaseProcesses <= login.connections,
+        Exit.isSuccess(share) && share.value.sessions * databaseProcesses <= login.connections,
         `${login.name}: ${String(databaseProcesses)} processes within ${String(login.connections)} sessions`,
       );
     }

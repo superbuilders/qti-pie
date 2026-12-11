@@ -84,7 +84,7 @@ The table's rows (FIXED 48, FIXED-PENDING-PIN 1, LIMIT 2, CLOSED 19, NOT-GRIZZLE
 | 72  | No law forces a `HeldType` row                                          | FIXED             | `7ff1afbf`     | deleted                                                                                                                                           |
 | 73  | A rule cannot read an anti-join over a join                             | FIXED             | `e39ff437`     | deleted                                                                                                                                           |
 
-The entries after the table, in file order, apart from the issue drafts, which are rows 6, 27, 31 and 50 (FIXED 54, FIXED-PENDING-PIN 1, OPEN 2, LIMIT 8, CLOSED 1, NOT-GRIZZLE 2):
+The entries after the table, in file order, apart from the issue drafts, which are rows 6, 27, 31 and 50 (FIXED 55, FIXED-PENDING-PIN 1, OPEN 1, LIMIT 8, CLOSED 1, NOT-GRIZZLE 2):
 
 | Entry | Finding                                                                           | Status            | grizzle commit | pantry workaround                                                                                     |
 | ----- | --------------------------------------------------------------------------------- | ----------------- | -------------- | ----------------------------------------------------------------------------------------------------- |
@@ -156,7 +156,7 @@ The entries after the table, in file order, apart from the issue drafts, which a
 | 66    | docs/schema.md says a primary key holds no generated field                        | LIMIT             | -              | none                                                                                                  |
 | 67    | A law over a sealed unit's base fact is refused at its founding write             | OPEN              | -              | kept until a pin holds the fix: `SittingMember`, `SittingPart`, `#ledger/ledger.ts`                   |
 | 68    | A clock guard pairs a unit's heading with a relation's key by position, not name  | OPEN              | -              | none: Timeback's keys lead with `identifier`, then `kind`, its unit's heading order                   |
-| 69    | A read orders by a lateral's copy of a joined key, so its plan sorts              | OPEN              | -              | none                                                                                                  |
+| 69    | A read orders by a lateral's copy of a joined key, so its plan sorts              | FIXED             | `290715f4`     | none                                                                                                  |
 | 70    | An attachment's chain leads with a prefix-bound sibling over a unit-bound one     | OPEN              | -              | none: timeback's slot reads are single-relation ranges (lane TIMEBACK-PERF, F1)                       |
 | 71    | A containment checks its target once per inserted row, not per distinct key       | OPEN              | -              | none                                                                                                  |
 | 72    | An attachment's child is always SELECT DISTINCT, rescanned once a parent row      | OPEN              | -              | none: testItemsOf's slot reads wait, joined (lane TIMEBACK-PERF)                                      |
@@ -4589,7 +4589,7 @@ them in; or the unit is refused when it compiles, naming the order it needs.
 and every relation under it leads its key with `identifier`, then `kind`, so the positions agree. The keys go back to
 `(kind, identifier)` once the fix is pinned.
 
-## A read orders by a lateral's copy of a joined key, so its plan sorts where the outer index gives the order (grizzle limit; at the pin `79943d0c`, lane T-SCHEMA, 2026-12-11)
+## A read orders by a lateral's copy of a joined key, so its plan sorts where the outer index gives the order (grizzle limit; at the pin `79943d0c`, fixed at the repin's pin by `290715f4` (ORDER-KEY): a read whose key is proved equal to an outer column orders by that column, lane T-SCHEMA, 2026-12-11)
 
 pantry's `filesOf` (`src/qti/logins.ts`) matches `MediaReference(package, path, target)` by its key prefix and then
 `Media(package, path: target)` by its key, and answers `{ mediaDigest, mediaType, target }`. The served statement

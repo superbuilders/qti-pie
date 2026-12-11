@@ -24,6 +24,7 @@ import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from "effect";
+import { resultWorkers } from "#ledger/test/result-connections.ts";
 import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
 import { publishInputOf } from "#ledger/publication.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
@@ -79,9 +80,11 @@ export class SuiteLogin extends Context.Service<SuiteLogin, Logins>()(
 ) {}
 
 /**
- * One session: the suite's calls run one after another.
+ * Each login's pool in a worker: one of the suite's workers, the processes that hold the login's
+ * sessions at once, so grizzle opens each its share, one session (`resultConnections`), and the
+ * suite's calls in a worker run one after another.
  */
-export const onePool = { kind: "kept", max: 1 } as const;
+export const workerPool = { instances: resultWorkers, kind: "kept" } as const;
 
 /**
  * A file's served logins, the suite's and the publisher's, and its connection on its own copy of
@@ -128,7 +131,7 @@ export const suiteLayerOf = (file: ResultFile) =>
     Effect.gen(function* sharedDb() {
       const { connection, suite } = yield* SuiteLogin;
 
-      return gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
+      return gRuntime.DbLayer.make({ ...connection, login: suite, pool: workerPool }).pipe(
         Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
       );
     }),
@@ -147,7 +150,7 @@ export const onPublisherSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
     return yield* Effect.provide(
       effect,
-      gRuntime.DbLayer.make({ ...connection, login: publisher, pool: onePool }),
+      gRuntime.DbLayer.make({ ...connection, login: publisher, pool: workerPool }),
       { local: true },
     );
   });

@@ -3,10 +3,13 @@
  *
  * A login's connection limit (grizzle's `connections`, its role's CONNECTION LIMIT) is its
  * installation's, the most sessions of it the server admits at once across every process that
- * signs in as it, and a session past it is refused (53300, `loginConnectionLimit`). So each process
- * holds a share of it: the limit divided by the processes that open the login at once,
- * `QTI_PIE_PG_PROCESSES`, rounded down. Their pools together never pass the limit, and a process
- * count the limit cannot give one session each is refused before any connects.
+ * signs in as it. So each process holds a share of it: the limit divided by the processes that
+ * open the login at once, `QTI_PIE_PG_PROCESSES`, rounded down. grizzle derives that share itself
+ * from the `instances` a kept pool states and the limit the login's served file carries
+ * (CONN-SERVED, `DbLayer.make`'s pool), so pantry states the processes and never a size; the share
+ * is read here only for what a process runs at once over its sessions (a loader's writers, an
+ * export's reads). Their pools together never pass the limit, and a process count the limit cannot
+ * give one session each is refused before any connects.
  *
  * @module
  */
@@ -109,15 +112,24 @@ export class PoolShareRefused extends Schema.TaggedError<PoolShareRefused>()("Po
 }
 
 /**
- * A pool of at most `max` sessions, each kept open once opened: grizzle's `PoolBounds` of kind
- * `kept`, whose `max` a process's own concurrency reads.
+ * A login's pool in this process: grizzle's kept `PoolBounds`, one of `instances` processes, and
+ * the sessions it opens at most, the share grizzle derives from them (⌊connections ÷ instances⌋),
+ * which a process's own concurrency reads.
  */
-export type KeptPool = Extract<gRuntime.PoolBounds, { readonly kind: "kept" }>;
+export interface LoginPool {
+  /**
+   * The pool grizzle's `DbLayer.make` takes.
+   */
+  readonly pool: Extract<gRuntime.PoolBounds, { readonly kind: "kept" }>;
+  /**
+   * The sessions it opens at most.
+   */
+  readonly sessions: number;
+}
 
 /**
- * The pool of a login in this process: the login's connection limit divided by the processes
- * that open it at once, rounded down, kept open once opened, since grizzle closes no session for
- * being idle.
+ * The pool of a login in this process: kept, one of the processes that open the login at once,
+ * its sessions the login's connection limit divided by them, rounded down, as grizzle divides it.
  *
  * @param login - The login, its name and its connection limit.
  * @param login.connections - Its connection limit.
@@ -128,11 +140,11 @@ export type KeptPool = Extract<gRuntime.PoolBounds, { readonly kind: "kept" }>;
 export const poolShareOf = (
   login: { readonly connections: number; readonly name: string },
   processes: Processes,
-): Effect.Effect<KeptPool, PoolShareRefused> => {
-  const max = Math.floor(login.connections / processes);
+): Effect.Effect<LoginPool, PoolShareRefused> => {
+  const sessions = Math.floor(login.connections / processes);
 
-  return max >= 1
-    ? Effect.succeed<KeptPool>({ kind: "kept", max })
+  return sessions >= 1
+    ? Effect.succeed<LoginPool>({ pool: { instances: processes, kind: "kept" }, sessions })
     : Effect.fail(
         new PoolShareRefused({ connections: login.connections, login: login.name, processes }),
       );

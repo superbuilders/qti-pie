@@ -405,6 +405,31 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
 });
 
 /**
+ * The most one call of `publisher_app` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: publish of a 5,209-document
+ * package (a 5,208-member test, the most item refs a real test holds, and its items), each on a
+ * fresh session, 4,399.4 ms; 2 x 4,399.4 = 8,798.8, rounded up.
+ *
+ * @limitKind provisional
+ * @owner the ledger's publisher_app (`#ledger/publication.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/ledger/spans.jsonl (prefix qtitest_3575fdad87c2, field ms) and sla-ledger-5208.json (packages/ledger/src/sla.db.test.ts under QTI_PIE_SLA=1)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 250-400 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const publisherSla = { millis: 8799 } as const;
+
+/**
  * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole, the compile's
  * verdicts, the item refs whose item holds an application of a recorded class (`RecordedItemRef`),
  * and only inserts, pantry's `qtiWrites` and those two; and its login, `PublisherApp`
@@ -467,7 +492,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
       const { path } = g.v(RecordedApplication, "recorded");
 
       return r
-        .match(RecordedApplication, { package: r.param("package", PackageName), path })
+        .match(RecordedApplication, { package: g.param("package", PackageName), path })
         .find({ path });
     }),
   );
@@ -483,7 +508,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
       const { digest, version } = g.v(RubricVersion, "versions");
 
       return r
-        .match(RubricVersion, { digest, family: r.param("family", QtiIdentifier), version })
+        .match(RubricVersion, { digest, family: g.param("family", QtiIdentifier), version })
         .find({ digest, version });
     }),
   );
@@ -509,7 +534,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
         .insert(
           delivery.relations.RecordedItemRef,
           g.query(Publisher).rule((r) => {
-            const pkg = r.param("package", PackageName);
+            const pkg = g.param("package", PackageName);
             const { document, path, start } = g.v(TestMember, "ownRecorded");
 
             return r
@@ -523,6 +548,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
   );
   const PublisherApp = g.login(delivery, "publisher_app", [Publisher], {
     connections: limit.connections,
+    sla: publisherSla,
     workload: [g.workload(Publisher, { itemTraitsOf, publish, recordedItemsOf, rubricFamilyOf })],
   });
 

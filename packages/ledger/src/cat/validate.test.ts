@@ -37,7 +37,6 @@ import {
   boolean,
   constant,
   element,
-  finite,
   int,
   map,
   oneOf,
@@ -1038,13 +1037,13 @@ const nonEmpty = <A>(cases: ReadonlyArray<A>): Arr.NonEmptyReadonlyArray<A> =>
  * write (an ending operation's plants write its status alone), and one plant of each slot chosen,
  * so every plant alone and every two of distinct slots.
  */
-const schemaCases: Gen<SchemaCase> = finite((source): SchemaCase => {
+const schemaCases: Gen<SchemaCase> = (source): SchemaCase => {
   const operation = source.draw(element(catOperationTerms));
   const groups = plantsBySlot(scripts[operation].plants);
   const slots = source.draw(subset(groups, { max: Math.min(2, groups.length), min: 0 }));
 
   return { operation, plants: slots.map((written) => source.draw(element(written))) };
-});
+};
 
 /**
  * What the oracle derives of a case: invalid under a rule, a failure, or a success (with a
@@ -1224,7 +1223,7 @@ interface StatusCase {
  * Every status case: each operation of the roster, code major, severity and code minor of the
  * box, with a description or none and out parameters valid or breaking a rule.
  */
-const statusCases: Gen<StatusCase> = finite((source): StatusCase => {
+const statusCases: Gen<StatusCase> = (source): StatusCase => {
   const operation = source.draw(element(catOperationTerms));
   const codeMajor = source.draw(word(codeMajors));
   const severity = source.draw(word(severities));
@@ -1233,7 +1232,7 @@ const statusCases: Gen<StatusCase> = finite((source): StatusCase => {
   const brokenOut = source.draw(boolean);
 
   return { brokenOut, codeMajor, description, minors: minor, operation, severity };
-});
+};
 
 /**
  * Each operation's out parameters breaking one rule, and the rule: an ending operation's are
@@ -1542,14 +1541,14 @@ const luidBytes = dictionary([0, 1, 503, 504] as const);
 /**
  * Every LUID case: each width, byte count, last character and place.
  */
-const luidCases: Gen<LuidCase> = finite((source): LuidCase => {
+const luidCases: Gen<LuidCase> = (source): LuidCase => {
   const character = source.draw(word(widths));
   const bytes = source.draw(word(luidBytes));
   const after = source.draw(word(lastCharacters));
   const place = source.draw(word(luidPlaces));
 
   return { after, bytes, character, place };
-});
+};
 
 /**
  * Whether a text is a run of XML `Char`s (XML 1.0 Â§2.2): the oracle's own statement, by UTF-16
@@ -1659,14 +1658,14 @@ const identifierPlaces = dictionary(["item", "variable"] as const);
 /**
  * Every identifier case: each first character, rest, length and place.
  */
-const identifierCases: Gen<IdentifierCase> = finite((source): IdentifierCase => {
+const identifierCases: Gen<IdentifierCase> = (source): IdentifierCase => {
   const first = source.draw(word(firstCharacters));
   const rest = source.draw(word(restOfIdentifier));
   const bytes = source.draw(word(identifierBytes));
   const place = source.draw(word(identifierPlaces));
 
   return { bytes, first, place, rest };
-});
+};
 
 /**
  * An identifier case's text.
@@ -1699,12 +1698,12 @@ const toolNamePoints = dictionary([0, 1, 256, 257] as const);
 /**
  * Every `String256` case: each width and count.
  */
-const toolNameCases: Gen<ToolNameCase> = finite((source): ToolNameCase => {
+const toolNameCases: Gen<ToolNameCase> = (source): ToolNameCase => {
   const character = source.draw(word(widths));
   const points = source.draw(word(toolNamePoints));
 
   return { character, points };
-});
+};
 
 /**
  * The texts a value's lexical reading branches on: signs, leading zeros, fractions, exponents, the
@@ -1774,11 +1773,11 @@ const stateCharacters = dictionary(["", "a", " ", "\t", "\n", "\r", "\u0000", "ï
  * Every state of the box: each character a `NormalizedString` branches on, alone or between two
  * letters.
  */
-const stateCases: Gen<string> = finite((source): string => {
+const stateCases: Gen<string> = (source): string => {
   const character = source.draw(word(stateCharacters));
 
   return source.draw(boolean) ? `x${character}y` : character;
-});
+};
 
 /**
  * The statuses of a draft's case: a success, a warning, a failure, a forbidden pair, a code major
@@ -1832,7 +1831,7 @@ const draftBytes = dictionary([0, 1, 504] as const);
  * Every draft case: each operation, status, out parameters an object or not and identifier
  * length, and a session's first stage in or outside the pool.
  */
-const draftCases: Gen<DraftCase> = finite((source): DraftCase => {
+const draftCases: Gen<DraftCase> = (source): DraftCase => {
   const operation = source.draw(word(draftOperations));
   const status = source.draw(word(draftStatusTerms));
   const object = source.draw(boolean);
@@ -1840,7 +1839,7 @@ const draftCases: Gen<DraftCase> = finite((source): DraftCase => {
   const outsidePool = operation === "createSession" && source.draw(boolean);
 
   return { bytes, object, operation, outsidePool, status };
-});
+};
 
 /**
  * A draft case's answer.
@@ -2213,7 +2212,7 @@ const zones = dictionary(["", "Z", "+14:00", "-14:00", "+05:30", "-00:00"] as co
  * Every date of the grid: each year, every month, and each day, hour, minute and second and
  * timezone.
  */
-const dateCases: Gen<DateCase> = finite((source): DateCase => {
+const dateCases: Gen<DateCase> = (source): DateCase => {
   const year = source.draw(word(years));
   const month = source.draw(int(1, 12));
   const day = source.draw(word(days));
@@ -2222,7 +2221,7 @@ const dateCases: Gen<DateCase> = finite((source): DateCase => {
   const zone = source.draw(word(zones));
 
   return { day, hour, minuteSecond, month, year, zone };
-});
+};
 
 /**
  * The offset of a timezone of the grid, in minutes east of UTC.
@@ -2397,12 +2396,12 @@ const stamps: Gen<Stamp> = (source): Stamp => {
 /**
  * Every pair of the grid's datestamps.
  */
-const stampPairs: Gen<{ readonly a: Stamp; readonly b: Stamp }> = finite((source) => {
+const stampPairs: Gen<{ readonly a: Stamp; readonly b: Stamp }> = (source) => {
   const a = source.draw(stamps);
   const b = source.draw(stamps);
 
   return { a, b };
-});
+};
 
 /**
  * A stamp's text.
@@ -2591,13 +2590,13 @@ type StageSituation =
  * the pool presented, and a `stageLength` absent (`whole`) or a count from 0 to the listing's
  * length plus one.
  */
-const stageCases: Gen<StageCase> = finite((source): StageCase => {
+const stageCases: Gen<StageCase> = (source): StageCase => {
   const listed = source.draw(array(word(stageItems), { max: 3, min: 1 }));
   const shown = source.draw(subarray(stageItems));
   const stageLength = source.draw(boolean) ? source.draw(int(0, listed.length + 1)) : undefined;
 
   return { listed, presented: shown, stageLength };
-});
+};
 
 /**
  * What a `submitResults` answer of no stage reaches (reading `cat-session-end`): the session's end;
@@ -2635,40 +2634,38 @@ const endStates = dictionary(["stateless", "", "x"] as const);
  * carried empty or not; a stage with a `nextItems` absent or null; a stage whose item identifiers
  * are absent, null or empty and whose `stageLength` is absent, null, `whole` or a count of 1.
  */
-const endCases: Gen<EndCase> = finite(
-  oneOf<EndCase>([
-    map(boolean, (isNull): EndCase => ({ expected: "outMissing", out: isNull ? null : absent })),
-    (source): EndCase => {
-      const state = source.draw(optional(word(endStates)));
-      const sessionState =
-        state === absent || state === null || state === "stateless"
-          ? state === "stateless"
-            ? { kind: "stateless" }
-            : state
-          : carried(state);
+const endCases: Gen<EndCase> = oneOf<EndCase>([
+  map(boolean, (isNull): EndCase => ({ expected: "outMissing", out: isNull ? null : absent })),
+  (source): EndCase => {
+    const state = source.draw(optional(word(endStates)));
+    const sessionState =
+      state === absent || state === null || state === "stateless"
+        ? state === "stateless"
+          ? { kind: "stateless" }
+          : state
+        : carried(state);
 
-      return {
-        expected: state === "x" ? "stateAtEnd" : "an end",
-        out: present({ kind: "end", sessionState }),
-      };
-    },
-    map(boolean, (isNull): EndCase => ({
-      expected: "outMissing",
-      out: { kind: "stage", ...(isNull ? { nextItems: null } : {}) },
-    })),
-    (source): EndCase => {
-      const itemIdentifiers = source.draw(optional(constant([])));
-      const stageLength = source.draw(
-        optional(oneOf<Raw>([constant({ kind: "whole" }), constant(countOf(1))])),
-      );
+    return {
+      expected: state === "x" ? "stateAtEnd" : "an end",
+      out: present({ kind: "end", sessionState }),
+    };
+  },
+  map(boolean, (isNull): EndCase => ({
+    expected: "outMissing",
+    out: { kind: "stage", ...(isNull ? { nextItems: null } : {}) },
+  })),
+  (source): EndCase => {
+    const itemIdentifiers = source.draw(optional(constant([])));
+    const stageLength = source.draw(
+      optional(oneOf<Raw>([constant({ kind: "whole" }), constant(countOf(1))])),
+    );
 
-      return {
-        expected: "stageLength",
-        out: { kind: "stage", nextItems: present({ itemIdentifiers, stageLength }) },
-      };
-    },
-  ]),
-);
+    return {
+      expected: "stageLength",
+      out: { kind: "stage", nextItems: present({ itemIdentifiers, stageLength }) },
+    };
+  },
+]);
 
 describe("a stage", () => {
   it.effect(

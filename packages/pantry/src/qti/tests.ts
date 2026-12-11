@@ -490,7 +490,7 @@ export const testLawsByName = {
     ),
     g.contained(
       g.on(
-        g.select(Document, (d) => d.eq(d.root, "test")),
+        g.select(Document, (d) => g.Logic.eq(d.root, "test")),
         "package",
         "path",
       ),
@@ -505,7 +505,7 @@ export const testLawsByName = {
     g.key(g.on(TestPart, "package", "path", "part")),
     g.contained(
       g.on(
-        g.select(TestPart, (p) => p.gt(p.ordinal, 0n)),
+        g.select(TestPart, (p) => g.Logic.gt(p.ordinal, 0n)),
         "package",
         "path",
         g.pred("ordinal"),
@@ -520,7 +520,7 @@ export const testLawsByName = {
       g.on(TestRoot, "package", "path", g.pred("parts")),
       g.on(TestPart, "package", "path", "ordinal"),
     ),
-    g.check("Test_parts_counted", TestRoot, (t) => t.ge(t.parts, 1n)),
+    g.check("Test_parts_counted", TestRoot, (t) => g.Logic.ge(t.parts, 1n)),
     g.contained(g.on(TestIdentifier, "package", "path"), g.on(TestRoot, "package", "path")),
     g.contained(
       g.on(TestPart, "package", "path", "part", "scopeKind", "start"),
@@ -538,7 +538,7 @@ export const testLawsByName = {
       g.on(TestPart, "package", "path", "parts"),
       g.on(TestRoot, "package", "path", "parts"),
     ),
-    g.check("Part_ordinal_below_parts", TestPart, (p) => p.lt(p.ordinal, p.parts)),
+    g.check("Part_ordinal_below_parts", TestPart, (p) => g.Logic.lt(p.ordinal, p.parts)),
     g.contained(
       g.on(Section, "package", "path", "start", "scopeKind"),
       g.on(Scope, "package", "path", "start", "scopeKind"),
@@ -556,7 +556,7 @@ export const testLawsByName = {
       g.on(Subsection, "package", "path", "parent"),
       g.on(Section, "package", "path", "start"),
     ),
-    g.check("Subsection_after_parent", Subsection, (s) => s.lt(s.parent, s.section)),
+    g.check("Subsection_after_parent", Subsection, (s) => g.Logic.lt(s.parent, s.section)),
     g.contained(
       g.on(SectionShuffle, "package", "path", "section"),
       g.on(Section, "package", "path", "start"),
@@ -581,7 +581,7 @@ export const testLawsByName = {
     g.key(g.on(TestMember, "package", "path", "item")),
     g.contained(
       g.on(
-        g.select(TestMember, (m) => m.gt(m.k, 0n)),
+        g.select(TestMember, (m) => g.Logic.gt(m.k, 0n)),
         "package",
         "path",
         g.pred("k"),
@@ -631,17 +631,17 @@ export const testLawsByName = {
     ),
     g.contained(g.on(MaxTime, "package", "path", "scope"), g.on(Scope, "package", "path", "start")),
     g.check("Max_time_finite", MaxTime, (t) =>
-      t.and([t.ge(t.seconds, 0), t.le(t.seconds, Number.MAX_VALUE)]),
+      g.Logic.and([g.Logic.ge(t.seconds, 0), g.Logic.le(t.seconds, Number.MAX_VALUE)]),
     ),
     g.contained(g.on(MinTime, "package", "path", "scope"), g.on(Scope, "package", "path", "start")),
     g.check("Min_time_finite", MinTime, (t) =>
-      t.and([t.ge(t.seconds, 0), t.le(t.seconds, Number.MAX_VALUE)]),
+      g.Logic.and([g.Logic.ge(t.seconds, 0), g.Logic.le(t.seconds, Number.MAX_VALUE)]),
     ),
     g.contained(
       g.on(MaxAttempts, "package", "path", "scope"),
       g.on(Scope, "package", "path", "start"),
     ),
-    g.check("Max_attempts_counted", MaxAttempts, (a) => a.ge(a.attempts, 1)),
+    g.check("Max_attempts_counted", MaxAttempts, (a) => g.Logic.ge(a.attempts, 1)),
     g.contained(
       g.on(UnlimitedAttempts, "package", "path", "scope"),
       g.on(Scope, "package", "path", "start"),

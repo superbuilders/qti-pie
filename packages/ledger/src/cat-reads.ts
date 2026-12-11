@@ -516,7 +516,7 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
               section,
               stage,
             })
-            .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
             .find({
               baseType,
               cardinality,
@@ -609,7 +609,7 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
               section,
               stage,
             })
-            .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
             .find({
               baseType,
               cardinality,
@@ -962,15 +962,15 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
   return g
     .query(delivery)
     .rule((r) => {
-      const child = r.param("child", LearnerId);
-      const stage = r.param("stage", SittingKey);
+      const child = g.param("child", LearnerId);
+      const stage = g.param("stage", SittingKey);
       const { package: pkg, path: test, seed } = g.v(f.TestSession, "catTest");
       const { section } = g.v(f.AdaptiveSection, "catTestAdaptive");
 
       return r
         .match(f.TestSession, { child, package: pkg, path: test, seed, stage })
         .match(f.AdaptiveSection, { package: pkg, path: test, section })
-        .find({ child, package: pkg, readAt: r.param("readAt", g.int8), seed, stage, test });
+        .find({ child, package: pkg, readAt: g.param("readAt", g.int8), seed, stage, test });
     })
     .attach("members", a.members, "array")
     .attach("parts", a.parts, "array")
@@ -1020,17 +1020,17 @@ export const catOpenInputsOf = (delivery: DeliveryLevel) => {
   return g
     .query(delivery)
     .rule((r) => {
-      const child = r.param("child", takenHeading.child);
-      const stage = r.param("stage", takenHeading.stage);
-      const pkg = r.param("package", takenHeading.package);
-      const test = r.param("path", takenHeading.path);
-      const seed = r.param("seed", takenHeading.seed);
+      const child = g.param("child", takenHeading.child);
+      const stage = g.param("stage", takenHeading.stage);
+      const pkg = g.param("package", takenHeading.package);
+      const test = g.param("path", takenHeading.path);
+      const seed = g.param("seed", takenHeading.seed);
       const { section } = g.v(f.AdaptiveSection, "catOpenAdaptive");
 
       return r
         .match(f.AdaptiveSection, { package: pkg, path: test, section })
         .where(r.not(f.TestSession, { child, stage }))
-        .find({ child, package: pkg, readAt: r.param("readAt", g.int8), seed, stage, test });
+        .find({ child, package: pkg, readAt: g.param("readAt", g.int8), seed, stage, test });
     })
     .attach("members", a.members, "array")
     .attach("parts", a.parts, "array")
@@ -1079,15 +1079,15 @@ export const catLuidOf = (delivery: DeliveryLevel) => {
   return g
     .query(delivery)
     .rule((r) => {
-      const engine = r.param("engine", CatSession.fields.engine);
-      const identifier = r.param("identifier", CatSession.fields.identifier);
+      const engine = g.param("engine", CatSession.fields.engine);
+      const identifier = g.param("identifier", CatSession.fields.identifier);
       const { child } = g.v(CatSession, "luidSession");
 
       return r.match(CatSession, { child, engine, identifier }).find({ identifier });
     })
     .rule((r) => {
-      const engine = r.param("engine", CatSession.fields.engine);
-      const identifier = r.param("identifier", CatSession.fields.identifier);
+      const engine = g.param("engine", CatSession.fields.engine);
+      const identifier = g.param("identifier", CatSession.fields.identifier);
       const { n } = g.v(CatSection, "luidSection");
 
       return r.match(CatSection, { engine, identifier, n }).find({ identifier });
@@ -1114,8 +1114,8 @@ export const catUnknownSectionsOf = (delivery: DeliveryLevel) => {
     delivery.relations;
 
   return g.query(delivery).rule((r) => {
-    const child = r.param("child", CatSessionEnd.fields.child);
-    const stage = r.param("stage", CatSessionEnd.fields.stage);
+    const child = g.param("child", CatSessionEnd.fields.child);
+    const stage = g.param("stage", CatSessionEnd.fields.stage);
     const { section } = g.v(CatSessionEnd, "unknownEnded");
     const { n } = g.v(CatSessionRequest, "unknownRequest");
     const { package: testPackage, path } = g.v(TestSession, "unknownTest");

@@ -212,7 +212,7 @@ const metadataOf = (at: MetadataTerms) =>
 
     return r
       .match(DocumentMetadata, { identifier: at.identifier, kind: at.kind, seq, value })
-      .where(r.and([at.hasMetadata, r.eq(seq, at.metadataSeq)]))
+      .where(g.Logic.and([at.hasMetadata, g.Logic.eq(seq, at.metadataSeq)]))
       .find({ seq, value });
   });
 
@@ -278,8 +278,8 @@ export const documentOf = g.answered(
   g
     .query(Timeback)
     .rule((r) => {
-      const kind = r.param("kind", g.closedId(DocumentRoot));
-      const identifier = r.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
       const {
         at,
         createdAt,
@@ -369,7 +369,7 @@ const xmlSlotsOf = (at: ReplyTerms) =>
 
     return r
       .match(XmlSlot, { encoding, extractor: at.extractor, fill, from, place, to, xml: at.digest })
-      .where(r.gt(at.xmlSlotCount, 0n))
+      .where(g.Logic.gt(at.xmlSlotCount, 0n))
       .find({ encoding, fill, from, place, to });
   });
 
@@ -386,7 +386,7 @@ const xmlMediaOf = (at: ReplyTerms) =>
 
     return r
       .match(XmlSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .where(r.gt(at.xmlSlotCount, 0n))
+      .where(g.Logic.gt(at.xmlSlotCount, 0n))
       .find({ place, target });
   });
 
@@ -403,7 +403,7 @@ const xmlReferencesOf = (at: ReplyTerms) =>
 
     return r
       .match(XmlSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .where(r.gt(at.xmlSlotCount, 0n))
+      .where(g.Logic.gt(at.xmlSlotCount, 0n))
       .find({ name, place, start });
   });
 
@@ -419,7 +419,7 @@ const jsonSlotsOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlot, { encoding, extractor: at.extractor, fill, from, place, to, xml: at.digest })
-      .where(r.gt(at.jsonSlotCount, 0n))
+      .where(g.Logic.gt(at.jsonSlotCount, 0n))
       .find({ encoding, fill, from, place, to });
   });
 
@@ -435,7 +435,7 @@ const jsonMediaOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .where(r.gt(at.jsonSlotCount, 1n))
+      .where(g.Logic.gt(at.jsonSlotCount, 1n))
       .find({ place, target });
   });
 
@@ -452,7 +452,7 @@ const jsonReferencesOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .where(r.gt(at.jsonSlotCount, 1n))
+      .where(g.Logic.gt(at.jsonSlotCount, 1n))
       .find({ name, place, start });
   });
 
@@ -469,7 +469,7 @@ const bodySlotsOf = (at: ReplyTerms) =>
 
     return r
       .match(BodySlot, { bodyDigest: at.bodyDigest, encoding, from, place, target, to })
-      .where(r.gt(at.bodySlotCount, 0n))
+      .where(g.Logic.gt(at.bodySlotCount, 0n))
       .find({ encoding, from, place, target, to });
   });
 
@@ -490,7 +490,11 @@ const packageMediaOf = (at: ReplyTerms) =>
     return r
       .match(Media, { mediaDigest, package: at.package, path })
       .where(
-        r.or([r.gt(at.xmlSlotCount, 0n), r.gt(at.jsonSlotCount, 1n), r.gt(at.bodySlotCount, 0n)]),
+        g.Logic.or([
+          g.Logic.gt(at.xmlSlotCount, 0n),
+          g.Logic.gt(at.jsonSlotCount, 1n),
+          g.Logic.gt(at.bodySlotCount, 0n),
+        ]),
       )
       .find({ mediaDigest, path });
   });
@@ -509,7 +513,7 @@ const documentTargetsOf = (at: ReplyTerms) =>
 
     return r
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.or([r.gt(at.xmlSlotCount, 0n), r.gt(at.jsonSlotCount, 1n)]))
+      .where(g.Logic.or([g.Logic.gt(at.xmlSlotCount, 0n), g.Logic.gt(at.jsonSlotCount, 1n)]))
       .find({ name, served, start });
   });
 
@@ -547,7 +551,7 @@ const joinedXmlSlotsOf = (at: ReplyTerms) =>
       })
       .match(XmlSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(r.gt(at.xmlSlotCount, 0n))
+      .where(g.Logic.gt(at.xmlSlotCount, 0n))
       .find({ encoding, from, mediaDigest, place, to });
   });
 
@@ -576,7 +580,7 @@ const joinedJsonSlotsOf = (at: ReplyTerms) =>
       })
       .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(r.gt(at.jsonSlotCount, 1n))
+      .where(g.Logic.gt(at.jsonSlotCount, 1n))
       .find({ encoding, from, mediaDigest, place, to });
   });
 
@@ -607,7 +611,7 @@ const joinedXmlRefSlotsOf = (at: ReplyTerms) =>
       })
       .match(XmlSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.gt(at.xmlSlotCount, 0n))
+      .where(g.Logic.gt(at.xmlSlotCount, 0n))
       .find({ encoding, from, place, served, to });
   });
 
@@ -636,7 +640,7 @@ const joinedJsonRefSlotsOf = (at: ReplyTerms) =>
       })
       .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.gt(at.jsonSlotCount, 1n))
+      .where(g.Logic.gt(at.jsonSlotCount, 1n))
       .find({ encoding, from, place, served, to });
   });
 
@@ -680,7 +684,7 @@ const joinedBodySlotsOf = (at: ReplyTerms) =>
     return r
       .match(BodySlot, { bodyDigest: at.bodyDigest, encoding, from, place, target, to })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(r.gt(at.bodySlotCount, 0n))
+      .where(g.Logic.gt(at.bodySlotCount, 0n))
       .find({ encoding, from, mediaDigest, place, to });
   });
 
@@ -704,8 +708,8 @@ export const replyOf = g.answered(
   g
     .query(Timeback)
     .rule((r) => {
-      const kind = r.param("kind", g.closedId(DocumentRoot));
-      const identifier = r.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
       const {
         createdAt,
         hasMetadata,
@@ -764,7 +768,7 @@ export const replyOf = g.answered(
           package: pkg,
           path,
         })
-        .where(r.eq(standing, "live"))
+        .where(g.Logic.eq(standing, "live"))
         .match(Content, { digest, text: xml })
         .match(ContentJson, {
           extractor,
@@ -825,8 +829,8 @@ export const replyAt = g.answered(
   g
     .query(Timeback)
     .rule((r) => {
-      const kind = r.param("kind", g.closedId(DocumentRoot));
-      const identifier = r.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
       const {
         createdAt,
         hasMetadata,
@@ -841,7 +845,7 @@ export const replyAt = g.answered(
         updatedAt,
         version,
       } = g.v(CurrentChange, "replyLatest");
-      const number = r.param("number", g.natural);
+      const number = g.param("number", g.natural);
       const {
         bodyDigest,
         digest,
@@ -952,9 +956,9 @@ export const sourceOf = g.answered(
 
     return r
       .match(VersionDocument, {
-        identifier: r.param("identifier", DocumentIdentifier),
-        kind: r.param("kind", g.closedId(DocumentRoot)),
-        number: r.param("number", g.natural),
+        identifier: g.param("identifier", DocumentIdentifier),
+        kind: g.param("kind", g.closedId(DocumentRoot)),
+        number: g.param("number", g.natural),
         source,
       })
       .match(SourceBytes, { bytes, digest: source })
@@ -968,8 +972,8 @@ export const sourceOf = g.answered(
  */
 export const versionsOf = g.answered(
   g.query(Timeback).rule((r) => {
-    const kind = r.param("kind", g.closedId(DocumentRoot));
-    const identifier = r.param("identifier", DocumentIdentifier);
+    const kind = g.param("kind", g.closedId(DocumentRoot));
+    const identifier = g.param("identifier", DocumentIdentifier);
     const { content, number } = g.v(DocumentVersion, "version");
 
     return r
@@ -983,9 +987,9 @@ export const versionsOf = g.answered(
  */
 export const choiceRenamesOf = g.answered(
   g.query(Timeback).rule((r) => {
-    const kind = r.param("kind", g.closedId(DocumentRoot));
-    const identifier = r.param("identifier", DocumentIdentifier);
-    const number = r.param("number", g.natural);
+    const kind = g.param("kind", g.closedId(DocumentRoot));
+    const identifier = g.param("identifier", DocumentIdentifier);
+    const number = g.param("number", g.natural);
     const { forward, fresh, old, response, set } = g.v(ChoiceRename, "rename");
 
     return r
@@ -1000,8 +1004,8 @@ export const choiceRenamesOf = g.answered(
  */
 export const keyOfName = g.answered(
   g.query(Timeback).rule((r) => {
-    const kind = r.param("kind", g.closedId(DocumentRoot));
-    const name = r.param("name", QtiIdentifier);
+    const kind = g.param("kind", g.closedId(DocumentRoot));
+    const name = g.param("name", QtiIdentifier);
     const { identifier } = g.v(DocumentKey, "named");
 
     return r.match(DocumentKey, { identifier, kind, name }).find({ identifier });
@@ -1067,9 +1071,9 @@ const first = g.Type.literal(g.natural, 0n);
  */
 const keyRow = g.query(Timeback).rule((r) =>
   r.find({
-    identifier: r.param("identifier", DocumentIdentifier),
-    kind: r.param("kind", g.closedId(DocumentRoot)),
-    name: r.param("name", QtiIdentifier),
+    identifier: g.param("identifier", DocumentIdentifier),
+    kind: g.param("kind", g.closedId(DocumentRoot)),
+    name: g.param("name", QtiIdentifier),
   }),
 );
 
@@ -1085,16 +1089,16 @@ export const createWrite = g.ChangeSet.empty(Timeback)
     DocumentChange,
     g.query(Timeback).rule((r) => {
       const { floor } = g.v(RevisionFloor, "createFloor");
-      const now = r.param("now", DocumentTime);
+      const now = g.param("now", DocumentTime);
 
       return r.match(RevisionFloor, { floor, source: "store" }).find({
         createdAt: now,
         floor,
-        hasMetadata: r.param("hasMetadata", g.bool),
-        hasOwner: r.param("hasOwner", g.bool),
-        hasTools: r.param("hasTools", g.bool),
-        identifier: r.param("identifier", DocumentIdentifier),
-        kind: r.param("kind", g.closedId(DocumentRoot)),
+        hasMetadata: g.param("hasMetadata", g.bool),
+        hasOwner: g.param("hasOwner", g.bool),
+        hasTools: g.param("hasTools", g.bool),
+        identifier: g.param("identifier", DocumentIdentifier),
+        kind: g.param("kind", g.closedId(DocumentRoot)),
         metadataSeq: first,
         ownerSeq: first,
         revision: g.Logic.when(
@@ -1107,7 +1111,7 @@ export const createWrite = g.ChangeSet.empty(Timeback)
         standing: Standing.handle("live"),
         toolsSeq: first,
         updatedAt: now,
-        version: r.param("version", g.natural),
+        version: g.param("version", g.natural),
       });
     }),
   )
@@ -1126,14 +1130,14 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
   .insert(
     DocumentChange,
     g.query(Timeback).rule((r) => {
-      const identifier = r.param("identifier", DocumentIdentifier);
-      const kind = r.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
       const before = g.v(DocumentChange, "continued");
       const { floor } = g.v(RevisionFloor, "continueFloor");
-      const now = r.param("now", DocumentTime);
-      const setsMetadata = r.param("setsMetadata", g.bool);
-      const setsOwner = r.param("setsOwner", g.bool);
-      const setsTools = r.param("setsTools", g.bool);
+      const now = g.param("now", DocumentTime);
+      const setsMetadata = g.param("setsMetadata", g.bool);
+      const setsOwner = g.param("setsOwner", g.bool);
+      const setsTools = g.param("setsTools", g.bool);
 
       return r
         .match(DocumentChange, {
@@ -1152,17 +1156,17 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
           updatedAt: before.updatedAt,
         })
         .match(RevisionFloor, { floor, source: "store" })
-        .where(r.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
+        .where(g.Logic.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
         .find({
           createdAt: before.createdAt,
           floor,
           hasMetadata: g.Logic.cond(
             setsMetadata,
-            r.param("hasMetadata", g.bool),
+            g.param("hasMetadata", g.bool),
             before.hasMetadata,
           ),
-          hasOwner: g.Logic.cond(setsOwner, r.param("hasOwner", g.bool), before.hasOwner),
-          hasTools: g.Logic.cond(setsTools, r.param("hasTools", g.bool), before.hasTools),
+          hasOwner: g.Logic.cond(setsOwner, g.param("hasOwner", g.bool), before.hasOwner),
+          hasTools: g.Logic.cond(setsTools, g.param("hasTools", g.bool), before.hasTools),
           identifier,
           kind,
           metadataSeq: g.Logic.cond(setsMetadata, next, before.metadataSeq),
@@ -1178,10 +1182,10 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
           ),
           seq: next,
           source: ChangeSource.handle("store"),
-          standing: r.param("standing", g.closedId(Standing)),
+          standing: g.param("standing", g.closedId(Standing)),
           toolsSeq: g.Logic.cond(setsTools, next, before.toolsSeq),
           updatedAt: g.Logic.greatest(now, before.updatedAt, before.createdAt),
-          version: r.param("version", g.natural),
+          version: g.param("version", g.natural),
         });
     }),
   )
@@ -1196,11 +1200,11 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
   .insert(
     DocumentChange,
     g.query(Timeback).rule((r) => {
-      const identifier = r.param("identifier", DocumentIdentifier);
-      const kind = r.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
       const before = g.v(DocumentChange, "revived");
       const { floor } = g.v(RevisionFloor, "reviveFloor");
-      const now = r.param("now", DocumentTime);
+      const now = g.param("now", DocumentTime);
       const stamp = g.Logic.greatest(now, before.updatedAt, before.createdAt);
 
       return r
@@ -1214,13 +1218,13 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
           updatedAt: before.updatedAt,
         })
         .match(RevisionFloor, { floor, source: "store" })
-        .where(r.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
+        .where(g.Logic.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
         .find({
           createdAt: stamp,
           floor,
-          hasMetadata: r.param("hasMetadata", g.bool),
-          hasOwner: r.param("hasOwner", g.bool),
-          hasTools: r.param("hasTools", g.bool),
+          hasMetadata: g.param("hasMetadata", g.bool),
+          hasOwner: g.param("hasOwner", g.bool),
+          hasTools: g.param("hasTools", g.bool),
           identifier,
           kind,
           metadataSeq: next,
@@ -1237,9 +1241,9 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
           seq: next,
           source: ChangeSource.handle("store"),
           standing: Standing.handle("live"),
-          toolsSeq: g.Logic.cond(r.eq(kind, "test"), next, first),
+          toolsSeq: g.Logic.cond(g.Logic.eq(kind, "test"), next, first),
           updatedAt: stamp,
-          version: r.param("version", g.natural),
+          version: g.param("version", g.natural),
         });
     }),
   )
@@ -1268,7 +1272,7 @@ export const floorWrite = g.ChangeSet.empty(Timeback).insert(
   g
     .query(Timeback)
     .rule((r) =>
-      r.find({ floor: r.param("floor", g.natural), source: ChangeSource.handle("store") }),
+      r.find({ floor: g.param("floor", g.natural), source: ChangeSource.handle("store") }),
     ),
 );
 
@@ -1310,7 +1314,7 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
       const { identifier, read: edited } = g.v(edits, "edit");
       const before = g.v(DocumentChange, "edited");
       const { floor } = g.v(RevisionFloor, "editFloor");
-      const now = r.param("now", DocumentTime);
+      const now = g.param("now", DocumentTime);
       const seq = g.Logic.when(
         g.Num.within(g.Num.add(g.Type.base(edited), 1n), 0n, naturalTop),
         (y) => g.Type.cast(y, g.natural),
@@ -1500,7 +1504,7 @@ export const documentsOf = g.answered(
   g
     .query(Timeback)
     .rule((r) => {
-      const kind = r.param("kind", g.closedId(DocumentRoot));
+      const kind = g.param("kind", g.closedId(DocumentRoot));
       const keys = r.relation("keys", { identifier: DocumentIdentifier });
       const { identifier } = g.v(keys, "batchKey");
       const { hasMetadata, hasOwner, metadataSeq, ownerSeq, revision, seq, standing, toolsSeq } =
@@ -1546,9 +1550,9 @@ export const documentsOf = g.answered(
  */
 export const keysWithMetadata = g.answered(
   g.query(Timeback).rule((r) => {
-    const kind = r.param("kind", g.closedId(DocumentRoot));
-    const depth = r.param("depth", g.natural);
-    const path = r.param("path", MetadataPath);
+    const kind = g.param("kind", g.closedId(DocumentRoot));
+    const depth = g.param("depth", g.natural);
+    const path = g.param("path", MetadataPath);
     const { identifier, seq } = g.v(MetadataString, "held");
 
     return r
@@ -1558,7 +1562,7 @@ export const keysWithMetadata = g.answered(
         kind,
         path,
         seq,
-        valueDigest: g.Crypto.sha256(r.param("value", MetadataText)),
+        valueDigest: g.Crypto.sha256(g.param("value", MetadataText)),
       })
       .match(CurrentChange, { identifier, kind, metadataSeq: seq })
       .find({ identifier });
@@ -1571,7 +1575,7 @@ export const keysWithMetadata = g.answered(
  */
 export const standingsOf = g.answered(
   g.query(Timeback).rule((r) => {
-    const kind = r.param("kind", g.closedId(DocumentRoot));
+    const kind = g.param("kind", g.closedId(DocumentRoot));
     const keys = r.relation("keys", { identifier: DocumentIdentifier });
     const { identifier } = g.v(keys, "askedKey");
     const { standing } = g.v(CurrentChange, "askedLatest");
@@ -1600,7 +1604,7 @@ export const testItemsOf = g.answered(
   g
     .query(Timeback)
     .rule((r) => {
-      const identifier = r.param("identifier", DocumentIdentifier);
+      const identifier = g.param("identifier", DocumentIdentifier);
       const { revision, version } = g.v(CurrentChange, "testLatest");
       const { package: pkg, path } = g.v(VersionDocument, "testDocument");
 
@@ -1730,7 +1734,7 @@ export const bundleOf = g.answered(
     const { digest, path } = g.v(Document, "bundledDocument");
 
     return r
-      .match(PackageBundle, { bundle: r.param("bundle", g.sha256), package: pkg })
+      .match(PackageBundle, { bundle: g.param("bundle", g.sha256), package: pkg })
       .match(Document, { digest, package: pkg, path })
       .find({ digest, package: pkg, path });
   }),
@@ -1761,6 +1765,33 @@ export const lastPackage = g.answered(
 const clock = { now: { keys: [documentTimeKey], unit: "micros" } } as const;
 
 /**
+ * The most one call of `timeback_reader_app` may take, its SLA: PostgreSQL ends a transaction of
+ * the login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it,
+ * transaction_timeout one millisecond past it), so a call longer than it is killed, never waited
+ * on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: testItemsOf over a test of
+ * 68,998 item refs (REQUEST_LIMITS.testEntries), at main 67ecf553 (F5), warm max 8,464.462 ms (cold
+ * 8,083); replyAt of that test 2,645.123 (5,846.516 under heavier load at 9bc2d6b9), of a 10 MiB
+ * item 496.764; worst 8,464.462; 2 x 8,464.462 = 16,928.924, rounded up.
+ *
+ * @limitKind provisional
+ * @owner Timeback's timeback_reader_app (`#timeback/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/local-testitems-f5.json and local-9bc2d6b9.json, runs[].span.transactionMs (packages/timeback/src/sla/measure.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 300-530 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const timebackReaderSla = { millis: 16929 } as const;
+
+/**
  * The reader's login: every GET's keyed reads, at the connection limit its installation states
  * (pantry's `LoginLimit`).
  *
@@ -1770,6 +1801,7 @@ const clock = { now: { keys: [documentTimeKey], unit: "micros" } } as const;
 export const timebackReaderOf = (limit: LoginLimit) =>
   g.login(Timeback, "timeback_reader_app", [Reader], {
     connections: limit.connections,
+    sla: timebackReaderSla,
     workload: [
       g.workload(Reader, {
         choiceRenamesOf,
@@ -1786,6 +1818,35 @@ export const timebackReaderOf = (limit: LoginLimit) =>
   });
 
 /**
+ * The most one call of `timeback_writer_app` may take, its SLA: PostgreSQL ends a transaction of
+ * the login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it,
+ * transaction_timeout one millisecond past it), so a call longer than it is killed, never waited
+ * on.
+ *
+ * Rule: a login the bulk load uses: twice the measured local worst server time, plus the time to
+ * send the largest batch's bytes at a network floor of 100 Mbit/s, since the server's clock
+ * includes receiving the parameters and the load runs from another network. Arithmetic:
+ * createTestPublished of a test of 68,998 item refs, worst 21,838.074 ms (at 9bc2d6b9 under load
+ * about 520; 16,751.446 at 67ecf553); createItemPublished of a 10 MiB item 901.958; 2 x 21,838.074
+ * = 43,676.148; the test's 8,119,887 bytes at 12,500 bytes/ms = 649.591 ms; 44,325.739, rounded up.
+ * itemsMetadataWrite is timeback_metadata_app's.
+ *
+ * @limitKind provisional
+ * @owner Timeback's timeback_writer_app (`#timeback/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm, and its call's bytes
+ * @evidence ~/.cache/qti-pie/sla-measure/local-9bc2d6b9.json and local-testitems-f5.json, runs[].span.transactionMs (packages/timeback/src/sla/measure.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 300-530 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const timebackWriterSla = { millis: 44326 } as const;
+
+/**
  * The writer's login: every live write, and the reads a write decides by, at the connection limit
  * its installation states. Every write it serves takes its times from the database's clock and
  * names this store: it states no time, no revision and no source.
@@ -1796,6 +1857,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
 export const timebackWriterOf = (limit: LoginLimit) =>
   g.login(Timeback, "timeback_writer_app", [Writer], {
     connections: limit.connections,
+    sla: timebackWriterSla,
     workload: [
       g.workload(Writer, {
         bundleOf,
@@ -1825,6 +1887,35 @@ export const timebackWriterOf = (limit: LoginLimit) =>
   });
 
 /**
+ * The most one call of `timeback_metadata_app` may take, its SLA: PostgreSQL ends a transaction of
+ * the login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it,
+ * transaction_timeout one millisecond past it), so a call longer than it is killed, never waited
+ * on.
+ *
+ * Rule: a login the bulk load uses: twice the measured local worst server time, plus the time to
+ * send the largest batch's bytes at a network floor of 100 Mbit/s, since the server's clock
+ * includes receiving the parameters and the load runs from another network. Arithmetic:
+ * itemsMetadataWrite of 100,000 keys under contention, bulkServerMax 93,446.289 ms, scaled by 8.5
+ * to TimeBack's 850,000 keys (QTI-service's ruling, until PS-1280 measures 850,000): 2 x 93,446.289
+ * x 8.5 = 1,588,586.913; its batch 850,000 x 421 bytes = 357,850,000 bytes at 12,500 bytes/ms =
+ * 28,628 ms; 1,617,214.913, rounded up.
+ *
+ * @limitKind provisional
+ * @owner Timeback's timeback_metadata_app (`#timeback/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst bulkServerMax of itemsMetadataWrite at 100,000 keys, and its batch's bytes
+ * @evidence ~/.cache/qti-pie/sla-measure/local-run.json, local-k1199.json, local-k4015.json, local-k100000.json (packages/timeback/src/sla/measure.ts, `node src/sla/measure.ts` under TIMEBACK_SLA_* as each file's settings record)
+ * @observed 2026-12-11 08:08-09:01 UTC
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const timebackMetadataSla = { millis: 1617215 } as const;
+
+/**
  * The bulk metadata login: `POST /api/assessment-items/metadata` alone ({@link
  * itemsMetadataWrite}), one atomic call of up to {@link itemsMetadataMax} keys, on a login of its
  * own, so the writer's `sla` is set by its own calls, each of one key, and a bulk call holds none
@@ -1836,12 +1927,45 @@ export const timebackWriterOf = (limit: LoginLimit) =>
 export const timebackMetadataOf = (limit: LoginLimit) =>
   g.login(Timeback, "timeback_metadata_app", [MetadataWriter], {
     connections: limit.connections,
+    sla: timebackMetadataSla,
     workload: [
       g.workload(MetadataWriter, {
         itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
       }),
     ],
   });
+
+/**
+ * The most one call of `timeback_loader_app` may take, its SLA: PostgreSQL ends a transaction of
+ * the login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it,
+ * transaction_timeout one millisecond past it), so a call longer than it is killed, never waited
+ * on.
+ *
+ * Rule: a login the bulk load uses: twice the measured local worst server time, plus the time to
+ * send the largest batch's bytes at a network floor of 100 Mbit/s, since the server's clock
+ * includes receiving the parameters and the load runs from another network. Arithmetic:
+ * loadItemPublished of 100 documents of 3,076,598 bytes each (81 media, 6 stimulus refs), at main
+ * 9bc2d6b9 (each text sent once): server time over 5 runs 5,165.979 / 5,036.896 / 6,454.003 /
+ * 9,444.43 / 11,849.779 ms, the worst 11,849.779; 2 x 11,849.779 = 23,699.558; the call sends
+ * 307,738,350 bytes at 12,500 bytes/ms = 24,619.068 ms; 48,318.626, rounded up. The sla is the
+ * given and a batch is derived from it (QTI-service's rule): it holds for every real batch of the
+ * census, since no census batch of 100 sends more than 307,738,350 bytes, until the admission's
+ * callBytes cap (T-ADMIT's pack) bounds each call by it.
+ *
+ * @limitKind provisional
+ * @owner Timeback's timeback_loader_app (`#timeback/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst serverMax of any call of the login, and its batch's bytes
+ * @evidence ~/.cache/qti-pie/sla-measure/local-9bc2d6b9.json, scenario loadItemPublished, runs[].span.transactionMs and runs[].inputBytes (packages/timeback/src/sla/measure.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's run on main 9bc2d6b9), host load 466-511 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const timebackLoaderSla = { millis: 48319 } as const;
 
 /**
  * The loader's login: TimeBack's history as it was, its times and revisions stated, and the floor
@@ -1854,6 +1978,7 @@ export const timebackMetadataOf = (limit: LoginLimit) =>
 export const timebackLoaderOf = (limit: LoginLimit) =>
   g.login(Timeback, "timeback_loader_app", [Loader], {
     connections: limit.connections,
+    sla: timebackLoaderSla,
     workload: [
       g.workload(Loader, {
         bundleOf,

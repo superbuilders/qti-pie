@@ -384,7 +384,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     return r
       .match(TestPresented, { at, child, k, package: pkg, path, stage })
       .match(TestMoment, { at: next, child, stage })
-      .where(r.gt(next, at))
+      .where(g.Logic.gt(next, at))
       .find({ at, child, end: r.min(next), k, package: pkg, path, stage });
   });
 
@@ -420,7 +420,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .where(
-          r.le(began, at),
+          g.Logic.le(began, at),
           r.not(TestSuspension, { child, k, stage }),
           r.not(sittingEnds, { child, stage }),
         )
@@ -435,7 +435,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestSuspension, { at: suspended, child, k, stage })
-        .where(r.le(began, at), r.le(at, suspended))
+        .where(g.Logic.le(began, at), g.Logic.le(at, suspended))
         .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
@@ -447,7 +447,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(sittingEnds, { at: end, child, k, stage })
-        .where(r.le(began, at), r.le(at, end))
+        .where(g.Logic.le(began, at), g.Logic.le(at, end))
         .find({ at, began, child, k, package: pkg, path, stage });
     });
 
@@ -752,7 +752,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(partStarts, { at: start, child, part, stage })
         .match(Presence, { child, during, stage })
-        .where(r.not(PartEnd, { child, part, stage }), r.lt(from, to))
+        .where(r.not(PartEnd, { child, part, stage }), g.Logic.lt(from, to))
         .find({ child, during, from, part, stage, to });
     })
     .rule((r) => {
@@ -769,7 +769,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(partStarts, { at: start, child, part, stage })
         .match(partStops, { at: ended, child, part, stage })
         .match(Presence, { child, during, stage })
-        .where(r.lt(from, to))
+        .where(g.Logic.lt(from, to))
         .find({ child, during, from, part, stage, to });
     });
 
@@ -793,7 +793,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           stage,
           to: earlier.to,
         })
-        .where(s.le(earlier.from, from))
+        .where(g.Logic.le(earlier.from, from))
         .find({
           child,
           during,
@@ -856,7 +856,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(piecesThrough, { before, child, from, part, stage, through })
         .match(PartBudget, { child, micros, part, stage })
-        .where(r.lt(before, g.Type.base(micros)), r.le(g.Type.base(micros), through))
+        .where(g.Logic.lt(before, g.Type.base(micros)), g.Logic.le(g.Type.base(micros), through))
         .find({
           at: g.Num.add(g.Type.cast(from, g.numeric), g.Num.sub(g.Type.base(micros), before)),
           child,
@@ -885,7 +885,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       .match(PartClock, { banked, child, during, part, stage })
       .match(PartBudget, { child, micros, part, stage })
       .where(
-        r.le(
+        g.Logic.le(
           g.Type.base(micros),
           g.Num.add(g.Type.base(banked), g.Type.cast(g.Num.sub(last, lower), g.numeric)),
         ),
@@ -919,7 +919,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(PresenceLatest, { child, n, stage })
         .match(Presence, { child, prior, stage })
-        .where(r.eq(g.Type.base(n), prior))
+        .where(g.Logic.eq(g.Type.base(n), prior))
         .find({ child, n, stage });
     }),
   );
@@ -1042,7 +1042,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           stage,
           window: prior.window,
         })
-        .where(r.gt(n, 0n))
+        .where(g.Logic.gt(n, 0n))
         .find({
           banked,
           child,
@@ -1319,7 +1319,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(PartClock, { child, part, stage, window })
         .match(partStops, { at: stop, child, part, stage })
         .match(Presence, { child, during, prior, stage })
-        .where(r.eq(g.Type.base(window), prior), r.not(clockRunOuts, { child, part, stage }))
+        .where(g.Logic.eq(g.Type.base(window), prior), r.not(clockRunOuts, { child, part, stage }))
         .find({ child, from: g.Type.base(g.Range.lower(during)), part, stage, stop });
     }),
   );
@@ -1404,7 +1404,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .match(partStops, { at: stop, child, part, stage })
           .match(partAnchors, { child, part, stage, window: anchor })
           .match(Presence, { child, during, n, prior, stage })
-          .where(r.not(PartClock, { child, part, stage }), r.eq(g.Type.base(anchor), prior))
+          .where(r.not(PartClock, { child, part, stage }), g.Logic.eq(g.Type.base(anchor), prior))
           .find({
             child,
             from: g.Logic.greatest(g.Type.base(g.Range.lower(during)), start),
@@ -1432,7 +1432,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(PartClock, { banked, child, n, part, stage })
         .match(PartBudget, { child, micros, part, stage })
-        .where(r.gt(n, 0n))
+        .where(g.Logic.gt(n, 0n))
         .find({
           banked: g.Type.cast(g.Type.base(banked), g.numeric),
           child,
@@ -1469,7 +1469,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     return r
       .match(TestPart, { package: pkg, path, start })
       .match(AdaptiveSection, { package: pkg, part, path })
-      .where(r.le(part, start))
+      .where(g.Logic.le(part, start))
       .find({ package: pkg, path, start });
   });
   const testParts = g.query(ledger).rule((r) => {
@@ -1487,7 +1487,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     return r
       .match(testParts, { package: pkg, path, start: part })
       .match(memberPlaces, { package: pkg, part: member.part, path, start: member.start })
-      .where(r.le(member.part, part))
+      .where(g.Logic.le(member.part, part))
       .find({ package: pkg, part, path, through: r.count() });
   });
   const partSizes = g.query(ledger).rule((r) => {
@@ -1775,7 +1775,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
         .match(Presence, { child, during, stage })
-        .where(r.lt(from, to))
+        .where(g.Logic.lt(from, to))
         .find({
           at,
           child,
@@ -1797,7 +1797,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
         .match(latestMoments, { at, child, stage })
         .match(Presence, { child, during, stage })
-        .where(r.lt(from, to))
+        .where(g.Logic.lt(from, to))
         .find({
           at,
           child,
@@ -1910,7 +1910,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         return r
           .match(TestSuspension, { at: earlier, child: next.child, k, stage: next.stage })
           .match(TestVisit, { at: next.at, child: next.child, k: next.k, stage: next.stage })
-          .where(r.eq(g.Type.base(next.k), g.Num.add(g.Type.base(k), 1n)))
+          .where(g.Logic.eq(g.Type.base(next.k), g.Num.add(g.Type.base(k), 1n)))
           .find({
             child: next.child,
             earlier,
@@ -2060,7 +2060,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           path: after.path,
           stage,
         })
-        .where(r.eq(prior, g.Type.base(place)))
+        .where(g.Logic.eq(prior, g.Type.base(place)))
         .find({ after: after.at, child, member: member.at, stage });
     }),
   );
@@ -2184,7 +2184,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    */
   const responseInTime = named(
     "Response in time",
-    g.check("Response_in_time", TimedResponse, (t) => t.le(t.arrived, t.ranOut)),
+    g.check("Response_in_time", TimedResponse, (t) => g.Logic.le(t.arrived, t.ranOut)),
   );
 
   const deliveryLaws = [
@@ -2229,30 +2229,30 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ),
     named(
       "One budget a part",
-      g.check("One_budget_a_part", BudgetTwice, (b) => b.lt(b.micros, b.micros)),
+      g.check("One_budget_a_part", BudgetTwice, (b) => g.Logic.lt(b.micros, b.micros)),
     ),
     named(
       "Budget never below its limit",
       g.check("Budget_never_below_its_limit", BudgetFloor, (b) =>
-        b.ge(g.Type.base(b.micros), b.floor),
+        g.Logic.ge(g.Type.base(b.micros), b.floor),
       ),
     ),
     named(
       "Presented in time",
-      g.check("Presented_in_time", TimedPresentation, (p) => p.le(p.arrived, p.ranOut)),
+      g.check("Presented_in_time", TimedPresentation, (p) => g.Logic.le(p.arrived, p.ranOut)),
     ),
     named(
       "Latest window",
-      g.check("Latest_is_last", PastLatest, (l) => l.lt(l.n, l.n)),
+      g.check("Latest_is_last", PastLatest, (l) => g.Logic.lt(l.n, l.n)),
     ),
     named(
       "Window in its session",
-      g.check("Window_to_its_suspension", WindowSuspension, (w) => w.le(w.last, w.suspended)),
+      g.check("Window_to_its_suspension", WindowSuspension, (w) => g.Logic.le(w.last, w.suspended)),
     ),
     named(
       "End at a window",
       g.check("End_within_its_window", EndReach, (e) =>
-        e.and([e.lt(e.from, e.reach), e.le(e.reach, e.end)]),
+        g.Logic.and([g.Logic.lt(e.from, e.reach), g.Logic.le(e.reach, e.end)]),
       ),
     ),
     named(
@@ -2264,77 +2264,80 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ),
     named(
       "Clock on screen",
-      g.check("Clock_from_its_cut", ClockReach, (c) => c.eq(c.lower, c.from)),
+      g.check("Clock_from_its_cut", ClockReach, (c) => g.Logic.eq(c.lower, c.from)),
     ),
     named(
       "Clock on screen",
-      g.check("Clock_to_its_cut", ClockReach, (c) => c.eq(c.upper, c.to)),
+      g.check("Clock_to_its_cut", ClockReach, (c) => g.Logic.eq(c.upper, c.to)),
     ),
     named(
       "Clock on screen",
-      g.check("Stretch_from_its_cut", StretchReach, (c) => c.eq(c.lower, c.from)),
+      g.check("Stretch_from_its_cut", StretchReach, (c) => g.Logic.eq(c.lower, c.from)),
     ),
     named(
       "Clock on screen",
       g.check("Clock_from_its_anchor", FirstWindow, (f) =>
-        f.or([
-          f.eq(f.first, f.anchor),
-          f.and([
-            f.eq(g.Type.base(f.first), g.Num.add(g.Type.base(f.anchor), 1n)),
-            f.le(f.anchorLast, f.start),
+        g.Logic.or([
+          g.Logic.eq(f.first, f.anchor),
+          g.Logic.and([
+            g.Logic.eq(g.Type.base(f.first), g.Num.add(g.Type.base(f.anchor), 1n)),
+            g.Logic.le(f.anchorLast, f.start),
           ]),
         ]),
       ),
     ),
     named(
       "Clock on screen",
-      g.check("Clock_at_the_latest_window", ClockLatest, (c) => c.eq(c.window, c.latest)),
+      g.check("Clock_at_the_latest_window", ClockLatest, (c) => g.Logic.eq(c.window, c.latest)),
     ),
     named(
       "Clock on screen",
-      g.check("Clock_to_its_last_window", ClockNext, (c) => c.ge(c.from, c.stop)),
+      g.check("Clock_to_its_last_window", ClockNext, (c) => g.Logic.ge(c.from, c.stop)),
     ),
     named(
       "Clock on screen",
       g.check("Unclocked_open_part_unseen", UnclockedOpen, (u) =>
-        u.and([u.eq(u.latest, u.anchor), u.le(u.anchorLast, u.start)]),
+        g.Logic.and([g.Logic.eq(u.latest, u.anchor), g.Logic.le(u.anchorLast, u.start)]),
       ),
     ),
     named(
       "Clock on screen",
-      g.check("Unclocked_ended_part_unseen", UnclockedEnded, (u) => u.ge(u.from, u.to)),
+      g.check("Unclocked_ended_part_unseen", UnclockedEnded, (u) => g.Logic.ge(u.from, u.to)),
     ),
     named(
       "Stretches in turn",
       g.check("Clock_window_in_turn", ClockStep, (s) =>
-        s.eq(g.Type.base(s.window), g.Num.add(g.Type.base(s.priorWindow), 1n)),
+        g.Logic.eq(g.Type.base(s.window), g.Num.add(g.Type.base(s.priorWindow), 1n)),
       ),
     ),
     named(
       "Stretches in turn",
-      g.check("Clock_past_its_stretches", ClockAhead, (c) => c.lt(c.n, c.n)),
+      g.check("Clock_past_its_stretches", ClockAhead, (c) => g.Logic.lt(c.n, c.n)),
     ),
     named(
       "Banked time",
-      g.check("Clock_banked", ClockStep, (s) => s.eq(s.banked, s.reached)),
+      g.check("Clock_banked", ClockStep, (s) => g.Logic.eq(s.banked, s.reached)),
     ),
     named(
       "Ended past its minimum",
-      g.check("Ended_past_its_minimum", MinimumEnd, (m) => m.ge(m.counted, m.micros)),
+      g.check("Ended_past_its_minimum", MinimumEnd, (m) => g.Logic.ge(m.counted, m.micros)),
     ),
     named(
       "Rolled below its budget",
-      g.check("Rolled_below_its_budget", BankedBudget, (b) => b.lt(b.banked, b.micros)),
+      g.check("Rolled_below_its_budget", BankedBudget, (b) => g.Logic.lt(b.banked, b.micros)),
     ),
     named(
       "Sitting order",
       g.check("Sitting_order", SittingOrder, (o) =>
-        o.or([o.gt(o.later, o.earlier), o.and([o.not(o.strict), o.eq(o.later, o.earlier)])]),
+        g.Logic.or([
+          g.Logic.gt(o.later, o.earlier),
+          g.Logic.and([g.Logic.not(o.strict), g.Logic.eq(o.later, o.earlier)]),
+        ]),
       ),
     ),
     named(
       "Linear never back",
-      g.check("Linear_never_back", LinearPresentations, (p) => p.lt(p.member, p.after)),
+      g.check("Linear_never_back", LinearPresentations, (p) => g.Logic.lt(p.member, p.after)),
     ),
     testSnapshotOfItsSession,
     responseInTime,

@@ -18,6 +18,12 @@ const config = g.defineConfig({
   installations: () => import("#timeback/installations.ts"),
   migrations: "migrations",
   /**
+   * No pg_plan_advice: the QTI service's installation runs on PlanetScale, which offers no such
+   * library, and its tests run the way it does, planned from ANALYZE'd statistics alone (grizzle's
+   * ruling, 2026-12-11).
+   */
+  planAdvice: "absent",
+  /**
    * The longest role prefix an installation of this config runs under: a lane's lease name.
    */
   rolePrefixBytes: leaseNameBytes,

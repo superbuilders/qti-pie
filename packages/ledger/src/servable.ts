@@ -130,7 +130,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
         scope,
         start,
       })
-      .where(r.ne(scope, "entry"))
+      .where(g.Logic.ne(scope, "entry"))
       .find({ package: pkg, path, start });
   });
 

@@ -200,7 +200,7 @@ export const RubricUse = named(
  */
 const versionsOf = (kind: (typeof CombineKind.handles)[number]) =>
   g.on(
-    g.select(RubricVersion, (v) => v.eq(v.combine, kind)),
+    g.select(RubricVersion, (v) => g.Logic.eq(v.combine, kind)),
     "family",
     "version",
   );
@@ -228,13 +228,13 @@ export const Rubrics = g.schema.extend(
   [
     named(
       "Rubric version from 1",
-      g.check("Rubric_version_from_1", RubricVersion, (v) => v.ge(v.version, 1n)),
+      g.check("Rubric_version_from_1", RubricVersion, (v) => g.Logic.ge(v.version, 1n)),
     ),
     named(
       "Rubric versions from 1 without a gap",
       g.contained(
         g.on(
-          g.select(RubricVersion, (v) => v.ge(v.version, 2n)),
+          g.select(RubricVersion, (v) => g.Logic.ge(v.version, 2n)),
           "family",
           g.pred("version"),
         ),
@@ -314,7 +314,7 @@ export const Rubrics = g.schema.extend(
       "Application by a document",
       g.contained(g.on(RubricApplied, "package", "path"), g.on(Document, "package", "path")),
     ),
-    g.unit.sealed("RubricVersion", versionFields),
+    g.unit.sealed("RubricVersion", versionFields, "keyed"),
     named(
       "Use of its version",
       g.contained(

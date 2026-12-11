@@ -27,7 +27,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
-import { finite, map, option } from "@bjornpagen/testing/gen";
+import { map, option } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
@@ -101,8 +101,8 @@ type Situation = "right" | "wrong" | "skipped";
 /**
  * Every case: a choice of the interaction's vocabulary, or none, a skip.
  */
-const cases = finite(
-  map(option(word(choices)), (chosen): Given => Option.getOrElse(chosen, () => "skip" as const)),
+const cases = map(option(word(choices)), (chosen): Given =>
+  Option.getOrElse(chosen, () => "skip" as const),
 );
 
 /**
@@ -148,6 +148,7 @@ const situationOf = (given: Given): Situation => {
  */
 const refusedBy = (refused: g.BrokenLaws, names: readonly LedgerLawName[]) =>
   refused.kind !== "above" &&
+  refused.kind !== "missing" &&
   refused.laws.some(({ law }) => names.some((each) => law.entry.name === each));
 
 /**

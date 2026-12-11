@@ -55,7 +55,8 @@ describe("qti/member-reads.db.test.ts, on a copy of the run's database", () => {
           assert.deepStrictEqual(
             Result.isFailure(refused) &&
               refused.failure._tag === "refused" &&
-              refused.failure.refused.kind !== "above"
+              refused.failure.refused.kind !== "above" &&
+              refused.failure.refused.kind !== "missing"
               ? Arr.dedupe(refused.failure.refused.laws.map(({ law }) => law.entry.name))
               : refused,
             ["Variable declared"],

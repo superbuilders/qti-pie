@@ -245,6 +245,14 @@ const refusedAs =
       return Effect.fail(error);
     }
 
+    if (error.refused.kind === "missing") {
+      return Effect.die(
+        new Error(
+          `an import's write was refused as an update of a missing row, but no import writes an update: ${error.message}`,
+        ),
+      );
+    }
+
     const keyed = keyedPackageOf(error.witness);
     const packages: Arr.NonEmptyReadonlyArray<string> =
       keyed !== undefined && names.includes(keyed) ? [keyed] : names;

@@ -51,8 +51,16 @@ export type RefusalDecision<R> = R extends {
     : never;
 
 /**
- * The decisions of grizzle's `BrokenLaws`, by name ({@link RefusalDecision}), checked against it
- * both ways: a decision it adds or drops fails to compile here.
+ * A refusal that names laws: every shape of grizzle's `BrokenLaws` but `missing`, which only a
+ * `ChangeSet.update` at a key its relation holds no row at is refused by, names no law, and no
+ * write of qti-pie sends (grizzle 73c2ddb53).
+ */
+export type LawRefusal = Exclude<g.BrokenLaws, { readonly kind: "missing" }>;
+
+/**
+ * The decisions of grizzle's `BrokenLaws` that name laws ({@link LawRefusal}), by name
+ * ({@link RefusalDecision}), checked against it both ways: a decision it adds or drops fails to
+ * compile here.
  */
 const refusalDecisions = {
   "above every": "above every",
@@ -61,7 +69,9 @@ const refusalDecisions = {
   every: "every",
   first: "first",
   some: "some",
-} as const satisfies { readonly [Decision in RefusalDecision<g.BrokenLaws>]: Decision };
+} as const satisfies {
+  readonly [Decision in RefusalDecision<LawRefusal>]: Decision;
+};
 
 /**
  * How grizzle decided the laws a database refusal names, as its outcome says (grizzle-engine

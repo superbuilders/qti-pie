@@ -160,7 +160,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .match(ItemSession, { child, package: pkg, path, stage })
           .match(controls, { child, maxAttempts, package: pkg, path, stage })
           .where(
-            r.eq(maxAttempts, 0n),
+            g.Logic.eq(maxAttempts, 0n),
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
             r.not(endedMembers, { child, package: pkg, path, stage }),
           )
@@ -190,7 +190,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .where(
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
             r.not(endedMembers, { child, package: pkg, path, stage }),
-            r.lt(g.Type.base(made), maxAttempts),
+            g.Logic.lt(g.Type.base(made), maxAttempts),
           )
           .find({ child, package: pkg, path, stage });
       }),
@@ -378,7 +378,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
         return r
           .match(ItemSessionControl, { ...keyOf(session), maxAttempts })
           .where(
-            r.gt(maxAttempts, 0n),
+            g.Logic.gt(maxAttempts, 0n),
             r.not(ItemMode, { adaptive: true, package: session.package, path: session.path }),
             r.not(CountedAttempt, keyOf(session)),
           )
@@ -392,7 +392,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
           .match(ItemSessionControl, { ...keyOf(session), maxAttempts })
           .match(counts, { ...keyOf(session), attempts })
           .where(
-            r.gt(maxAttempts, 0n),
+            g.Logic.gt(maxAttempts, 0n),
             r.not(ItemMode, { adaptive: true, package: session.package, path: session.path }),
           )
           .find({ left: g.Num.sub(maxAttempts, g.Type.base(attempts)) });

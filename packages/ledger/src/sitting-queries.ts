@@ -124,13 +124,13 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
     return r
       .match(ItemSession, {
         child,
-        package: r.param("package", ResponseSnapshot.fields.package),
-        path: r.param("path", ResponseSnapshot.fields.path),
+        package: g.param("package", ResponseSnapshot.fields.package),
+        path: g.param("path", ResponseSnapshot.fields.path),
         stage,
       })
       .where(
-        r.eq(child, r.param("child", LearnerId)),
-        r.eq(stage, r.param("stage", ResponseSnapshot.fields.stage)),
+        g.Logic.eq(child, g.param("child", LearnerId)),
+        g.Logic.eq(stage, g.param("stage", ResponseSnapshot.fields.stage)),
       )
       .find({ child, stage });
   });
@@ -299,7 +299,7 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
     return r
       .match(savesAt, { at: saved, child, package: pkg, path, stage })
       .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-      .where(r.ge(at, saved))
+      .where(g.Logic.ge(at, saved))
       .find({ child, package: pkg, path, stage });
   });
 

@@ -7,9 +7,10 @@
  *
  * @module
  */
+import type { Source } from "@bjornpagen/testing/source";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { boolean, element, finite } from "@bjornpagen/testing/gen";
+import { boolean, element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Option, Result } from "effect";
@@ -77,14 +78,14 @@ interface EmptySet {
 /**
  * Every set written empty, alone and beside an assignment.
  */
-const emptySets = finite((source): EmptySet => ({
+const emptySets = (source: Source): EmptySet => ({
   beside: boolean(source),
   set: element<EmptySet["set"]>([
     "activate-at-initialization-set",
     "activate-as-option-set",
     "prohibit-set",
   ])(source),
-}));
+});
 
 describe("a set that names nothing", () => {
   it.effect(

@@ -118,7 +118,7 @@ export const openPresentationsOf = (ledger: LedgerLevel) => {
           path: test,
         })
         .match(PartEnd, { at: ended, child, part, stage })
-        .where(r.lt(at, ended))
+        .where(g.Logic.lt(at, ended))
         .find({ at, child, k, package: pkg, path, stage });
     });
 };
@@ -162,7 +162,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     return r
       .match(partPlaces, { package: pkg, path, start: part })
       .match(partPlaces, { package: pkg, path, start: before })
-      .where(r.lt(before, part))
+      .where(g.Logic.lt(before, part))
       .find({ package: pkg, part, path, prior: r.max(before) });
   });
 
@@ -364,11 +364,13 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     ),
     named(
       "Ended part never presented",
-      g.check("Ended_part_never_presented", PartPresentation, (p) => p.lt(p.presented, p.ended)),
+      g.check("Ended_part_never_presented", PartPresentation, (p) =>
+        g.Logic.lt(p.presented, p.ended),
+      ),
     ),
     named(
       "Ended part never saved",
-      g.check("Ended_part_never_saved", PartSnapshot, (p) => p.le(p.saved, p.ended)),
+      g.check("Ended_part_never_saved", PartSnapshot, (p) => g.Logic.le(p.saved, p.ended)),
     ),
     named(
       "Final after the end",

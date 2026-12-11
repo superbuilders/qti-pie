@@ -238,8 +238,8 @@ export const documentTextOf = g.answered(
       .match(Qti.relations.Document, {
         digest,
         identifier,
-        package: r.param("package", PackageName),
-        path: r.param("path", EntryPath),
+        package: g.param("package", PackageName),
+        path: g.param("path", EntryPath),
         root,
       })
       .match(Qti.relations.Content, { digest, text })
@@ -254,14 +254,14 @@ export const documentTextOf = g.answered(
  */
 export const filesOf = g.answered(
   g.query(Qti).rule((r) => {
-    const pkg = r.param("package", PackageName);
+    const pkg = g.param("package", PackageName);
     const { target } = g.v(Qti.relations.MediaReference, "reference");
     const { mediaDigest, mediaType } = g.v(Qti.relations.Media, "media");
 
     return r
       .match(Qti.relations.MediaReference, {
         package: pkg,
-        path: r.param("path", EntryPath),
+        path: g.param("path", EntryPath),
         target,
       })
       .match(Qti.relations.Media, { mediaDigest, mediaType, package: pkg, path: target })
@@ -280,7 +280,7 @@ export const documentsOf = g.answered(
     return r
       .match(Qti.relations.Document, {
         digest,
-        package: r.param("package", PackageName),
+        package: g.param("package", PackageName),
         path,
         root,
       })
@@ -299,7 +299,7 @@ export const mediaOf = g.answered(
       .match(Qti.relations.Media, {
         mediaDigest,
         mediaType,
-        package: r.param("package", PackageName),
+        package: g.param("package", PackageName),
         path,
       })
       .find({ mediaDigest, mediaType, path });
@@ -317,7 +317,7 @@ export const manifestOf = g.answered(
     return r
       .match(Qti.relations.PackageManifest, {
         digest,
-        package: r.param("package", PackageName),
+        package: g.param("package", PackageName),
       })
       .match(Qti.relations.Content, { digest, text })
       .find({ digest, text });
@@ -348,6 +348,36 @@ export interface LoginLimit {
 }
 
 /**
+ * The most one call of `uploader_app` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: a login the bulk load uses: twice the measured local worst server time, plus the time to
+ * send the largest batch's bytes at a network floor of 100 Mbit/s, since the server's clock
+ * includes receiving the parameters and the load runs from another network. Arithmetic:
+ * importPackages of one package shaped as the largest real test, 5,208 item refs (census max) with
+ * its 5,208 items of 4,393 bytes (5,209 documents), warm 23,945.465 ms (cold 18,123.312); 2 x
+ * 23,945.465 = 47,890.930; its documents' bytes, at least 5,208 x 4,393 + 828,940 (the real test it
+ * mirrors) = 23,707,684, at 12,500 bytes/ms = 1,896.615 ms; 49,787.545, rounded up. The bytes are
+ * the documents' alone, a lower bound of the parameters: restate from the parameters' bytes at
+ * PIN6.
+ *
+ * @limitKind provisional
+ * @owner pantry's uploader_app (`#pantry/qti/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm, and its call's bytes
+ * @evidence ~/.cache/qti-pie/sla-measure/pantry/pantry-worst.json matched to pantry/spans.jsonl (pantry/scripts/sla-worst.ts, scripts/login-spans.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 300-530 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const uploaderSla = { millis: 49788 } as const;
+
+/**
  * The uploader application's login over `Qti`, over its uploader role (`#pantry/qti/roles.ts`
  * `Uploader`), whose one workload is the four publishes, {@link storedContentOf}, which texts a
  * publish need not send, and {@link itemTraitsOf}, the traits of another package's items a test
@@ -361,6 +391,7 @@ export interface LoginLimit {
 export const uploaderAppOf = (limit: LoginLimit) =>
   g.login(Qti, "uploader_app", [Uploader], {
     connections: limit.connections,
+    sla: uploaderSla,
     workload: [
       g.workload(Uploader, {
         insertItemWrite,
@@ -379,6 +410,31 @@ export const uploaderAppOf = (limit: LoginLimit) =>
 export type UploaderAppLogin = ReturnType<typeof uploaderAppOf>;
 
 /**
+ * The most one call of `author_app` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: documentsOf of that
+ * 5,209-document package, cold 57.983 ms (warm 10); documentTextOf of a 3 MB item 16.6 cold, 18.8
+ * warm; worst 57.983; 2 x 57.983 = 115.966, rounded up.
+ *
+ * @limitKind provisional
+ * @owner pantry's author_app (`#pantry/qti/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/pantry/pantry-worst.json matched to pantry/spans.jsonl (pantry/scripts/sla-worst.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 300-530 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const authorSla = { millis: 116 } as const;
+
+/**
  * The author application's login over `Qti`, over its read role (`#pantry/qti/roles.ts` `Author`),
  * whose one workload is {@link authorReads}, each compiled into the login's served file, its access
  * paths earning their indexes.
@@ -389,6 +445,7 @@ export type UploaderAppLogin = ReturnType<typeof uploaderAppOf>;
 export const authorAppOf = (limit: LoginLimit) =>
   g.login(Qti, "author_app", [Author], {
     connections: limit.connections,
+    sla: authorSla,
     workload: [g.workload(Author, authorReads)],
   });
 

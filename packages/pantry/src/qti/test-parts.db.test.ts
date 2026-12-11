@@ -48,7 +48,8 @@ describe("qti/test-parts.db.test.ts, on a copy of the run's database", () => {
           const lawsOf = (outcome: Effect.Success<ReturnType<typeof write>>) =>
             Result.isFailure(outcome) &&
             outcome.failure._tag === "refused" &&
-            outcome.failure.refused.kind !== "above"
+            outcome.failure.refused.kind !== "above" &&
+            outcome.failure.refused.kind !== "missing"
               ? Arr.dedupe(outcome.failure.refused.laws.map(({ law }) => law.entry.name))
               : [];
 

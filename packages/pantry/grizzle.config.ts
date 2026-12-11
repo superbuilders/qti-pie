@@ -14,6 +14,11 @@ const config = g.defineConfig({
   installations: () => import("#pantry/installations.ts"),
   migrations: "migrations",
   /**
+   * The database loads pg_plan_advice, as the machine's PostgreSQL 19 does for every database
+   * `scripts/db.sh create` makes: every statement is planned as grizzle proved it.
+   */
+  planAdvice: "pinned",
+  /**
    * The longest role prefix an installation of this config runs under: a lane's lease name
    * (`leaseNameBytes`, src/db/connection.ts).
    */

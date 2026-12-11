@@ -29,6 +29,7 @@ const sentSteps = [
   "familyWrite",
   "carrier",
   "check",
+  "held",
   "borrow",
   "guard",
   "readBack",
