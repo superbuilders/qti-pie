@@ -1,0 +1,251 @@
+/**
+ * The TimeBack fallbacks written into an item's text (`#plate/alpha/timeback-repairs.ts`), on
+ * synthetic look-alikes of the store's shapes with known answers: the text each repair writes, by
+ * hand, and the fallbacks recorded. The second oracle is processing's own reading: the written
+ * text, read again as processing's tests read an item (crust, numbered as pantry numbers it), is
+ * the tree the fallbacks give in memory, but for places.
+ */
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { readXml } from "@qti-pie/crust/read.ts";
+import { repairedTree, treeFallbacks } from "@qti-pie/processing/alpha/timeback-repairs.ts";
+import type {
+  TreeFallbackId,
+  XmlElement,
+  XmlNode,
+} from "@qti-pie/processing/alpha/timeback-repairs.ts";
+import { numbered } from "@qti-pie/processing/testing.ts";
+import { repairTimeBackText } from "#plate/alpha/timeback-repairs.ts";
+
+/**
+ * QTI 3.0.1's namespace.
+ */
+const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+
+/**
+ * Every fallback of the tree.
+ */
+const every: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ id }) => id));
+
+/**
+ * The fallbacks a converter writes into the content: every one but those tied to grading or to an
+ * operator only TimeBack's entry knows.
+ */
+const content: ReadonlySet<TreeFallbackId> = new Set(
+  [...every].filter(
+    (id) => id !== "gap-capacity" && id !== "string-number-comparison" && id !== "text-entry-keys",
+  ),
+);
+
+/**
+ * An item with a text entry bound to RESPONSE, the declarations and response processing given.
+ *
+ * @param declarations - Its declarations, SCORE's among them.
+ * @param processing - Its response processing's rules.
+ * @param prefix - The prefix the root and the item body's QTI elements are written with, `""` for
+ *   none.
+ * @returns The item's text.
+ */
+const textItem = (declarations: string, processing: string, prefix: string): string => {
+  const p = prefix === "" ? "" : `${prefix}:`;
+  const xmlns = prefix === "" ? `xmlns="${ns}"` : `xmlns:${prefix}="${ns}"`;
+
+  return `<${p}qti-assessment-item ${xmlns} identifier="item-1" title="T" adaptive="false" time-dependent="false">${declarations}<${p}qti-item-body><p>Q <${p}qti-text-entry-interaction response-identifier="RESPONSE"/></p></${p}qti-item-body><${p}qti-response-processing>${processing}</${p}qti-response-processing></${p}qti-assessment-item>`;
+};
+
+/**
+ * An item with a text entry bound to RESPONSE, its QTI elements in the default namespace.
+ *
+ * @param declarations - Its declarations, SCORE's among them.
+ * @param processing - Its response processing's rules.
+ * @returns The item's text.
+ */
+const plainItem = (declarations: string, processing: string): string =>
+  textItem(declarations, processing, "");
+
+/**
+ * RESPONSE a single string, SCORE a float out of 1.
+ */
+const stringDeclarations = `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"><qti-correct-response><qti-value>7</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`;
+
+/**
+ * SCORE set to 1 where a condition holds.
+ *
+ * @param condition - The condition.
+ * @returns The rule.
+ */
+const scoredIf = (condition: string): string =>
+  `<qti-response-condition><qti-response-if>${condition}<qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`;
+
+/**
+ * A tree's content as processing reads it, without places: adjacent character data joined, as a
+ * reader joins it, and empty runs dropped.
+ *
+ * @param element - The tree.
+ * @returns Its content.
+ */
+const content_ = (element: XmlElement): unknown => {
+  const children: unknown[] = [];
+  for (const child of element.children) {
+    const last = children.at(-1);
+    if (child.kind === "text") {
+      if (child.value === "") {
+        continue;
+      }
+
+      if (typeof last === "string") {
+        children[children.length - 1] = last + child.value;
+        continue;
+      }
+
+      children.push(child.value);
+      continue;
+    }
+
+    children.push(child.kind === "element" ? content_(child) : { kind: child.kind });
+  }
+
+  return {
+    attributes: element.attributes
+      .filter((attribute) => attribute.namespace !== "http://www.w3.org/2000/xmlns/")
+      .map(({ local, namespace, value }) => ({ local, namespace, value })),
+    children,
+    local: element.local,
+    namespace: element.namespace,
+  };
+};
+
+/**
+ * An item's text as processing's tests read it: crust's tree, numbered.
+ *
+ * @param text - The text.
+ * @returns The tree.
+ */
+const processingRead = (text: string) =>
+  Effect.map(readXml(new TextEncoder().encode(text)), (document) => numbered(document.root));
+
+/**
+ * Repair a text, and hold that its text read again is the tree the fallbacks give in memory.
+ *
+ * @param text - The item's text.
+ * @param chosen - The fallbacks.
+ * @returns The repaired text and the fallbacks that changed it.
+ */
+const repaired = Effect.fn("test.repaired")(function* repaired(
+  text: string,
+  chosen: ReadonlySet<TreeFallbackId>,
+) {
+  const written = yield* repairTimeBackText(text, chosen);
+  const inMemory = repairedTree(yield* processingRead(text), chosen);
+  assert.deepStrictEqual(written.fired, inMemory.fired, "the fallbacks recorded");
+  assert.deepStrictEqual(
+    content_(yield* processingRead(written.text)),
+    content_(inMemory.root),
+    "the written text, read again, is the tree in memory",
+  );
+
+  return written;
+});
+
+/**
+ * The elements of a tree, in pre-order.
+ *
+ * @param node - The tree.
+ * @returns Its elements.
+ */
+const elementsOf = (node: XmlNode): readonly XmlElement[] =>
+  node.kind === "element" ? [node, ...node.children.flatMap(elementsOf)] : [];
+
+describe("repairTimeBackText", () => {
+  it.effect("writes a qti-value literal as the qti-base-value it spells, and records it", () =>
+    Effect.gen(function* () {
+      const literal = (name: string): string =>
+        `<qti-match><qti-variable identifier="RESPONSE"/><${name} base-type="string">7</${name}></qti-match>`;
+      const before = plainItem(stringDeclarations, scoredIf(literal("qti-value")));
+      const written = yield* repaired(before, content);
+      assert.deepStrictEqual(written.fired, ["value-literal"]);
+      assert.strictEqual(
+        written.text,
+        plainItem(stringDeclarations, scoredIf(literal("qti-base-value"))),
+      );
+    }),
+  );
+
+  it.effect("writes a later qti-response-if as a qti-response-else-if", () =>
+    Effect.gen(function* () {
+      const branch = (kind: string, text: string): string =>
+        `<qti-response-${kind}><qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">${text}</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-${kind}>`;
+      const before = plainItem(
+        stringDeclarations,
+        `<qti-response-condition>${branch("if", "1000")}${branch("if", "1,000")}</qti-response-condition>`,
+      );
+      const written = yield* repaired(before, content);
+      assert.deepStrictEqual(written.fired, ["later-response-if"]);
+      assert.strictEqual(
+        written.text,
+        plainItem(
+          stringDeclarations,
+          `<qti-response-condition>${branch("if", "1000")}${branch("else-if", "1,000")}</qti-response-condition>`,
+        ),
+      );
+    }),
+  );
+
+  it.effect(
+    "keeps the prolog, comments, instructions and entity references a repair does not touch",
+    () =>
+      Effect.gen(function* () {
+        const prolog = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE qti-assessment-item SYSTEM "qti.dtd">\n<!-- authored -->\n`;
+        const before = `${prolog}${plainItem(
+          `<?author keep?>${stringDeclarations}`,
+          scoredIf(
+            `<qti-match><qti-variable identifier="RESPONSE"/><qti-value base-type="string">7&nbsp;<!-- kept --></qti-value></qti-match>`,
+          ),
+        )}`;
+        const written = yield* repaired(before, content);
+        assert.deepStrictEqual(written.fired, ["value-literal"]);
+        assert.strictEqual(
+          written.text,
+          `${prolog}${plainItem(
+            `<?author keep?>${stringDeclarations}`,
+            scoredIf(
+              `<qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">7&nbsp;<!-- kept --></qti-base-value></qti-match>`,
+            ),
+          )}`,
+        );
+      }),
+  );
+
+  it.effect("names a new element with the prefix QTI's namespace is bound to", () =>
+    Effect.gen(function* () {
+      const q = (text: string): string =>
+        text.replaceAll("<qti-", "<qti:qti-").replaceAll("</qti-", "</qti:qti-");
+      const operator = `<qti-custom-operator class="com.alpha-1edtech.AlgebraicEquivalence"><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-custom-operator>`;
+      const before = textItem(q(stringDeclarations), q(scoredIf(operator)), "qti");
+      const written = yield* repaired(before, content);
+      assert.deepStrictEqual(written.fired, ["algebraic-equivalence-operands"]);
+
+      const root = numbered((yield* readXml(new TextEncoder().encode(written.text))).root);
+      const and = elementsOf(root).find((element) => element.local === "qti-and");
+      assert.strictEqual(and?.namespace, ns, "the new and is QTI's");
+      assert.isFalse(written.text.includes(" xmlns="), "no namespace declared anew");
+      assert.isTrue(written.text.includes("<qti:qti-and>"), "the new and written with qti:");
+    }),
+  );
+
+  it.effect("gives an item no chosen fallback changes back as written", () =>
+    Effect.gen(function* () {
+      const before = `<?xml version='1.0'?>${plainItem(stringDeclarations, scoredIf(`<qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"></qti-correct></qti-match>`))}`;
+      const written = yield* repaired(before, every);
+      assert.deepStrictEqual(written, { fired: [], text: before });
+
+      const literal = plainItem(
+        stringDeclarations,
+        scoredIf(
+          `<qti-match><qti-variable identifier="RESPONSE"/><qti-value base-type="string">7</qti-value></qti-match>`,
+        ),
+      );
+      assert.deepStrictEqual(yield* repaired(literal, new Set()), { fired: [], text: literal });
+    }),
+  );
+});
