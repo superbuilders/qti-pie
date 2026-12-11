@@ -55,22 +55,19 @@ const moreKeys = 6;
 
 /**
  * The descents a `testItemsOf` call makes a ref of each relation it reads, at this pin: each ref's
- * item's latest change twice (the rule that keeps live refs, then the item's own read), and each
- * item's slot reads joined to their fills and the package's media (rows 70 and 72): for an item of
- * two images, three ranges of each text's slots, the media fills probed two times two. A ratchet:
- * lower each entry to 1 when testItemsOf reads `replyOf`'s ranges.
+ * item's latest change once (F5), its JSON's `rawXml` slot once, and its XML's slot reads joined
+ * to their fills and the package's media (rows 70 and 72): for an item of two images, three ranges
+ * of the XML's slots, the media fills probed two times two. A ratchet: lower each entry to 1 when
+ * testItemsOf reads `replyOf`'s ranges.
  */
 const testItemsPerRef: Readonly<Record<string, number>> = {
-  /**
-   * `CurrentChange`'s stored rows.
-   */
-  __stored_2t5q6mixyv: 2,
+  /** `CurrentChange`'s stored rows. */
+  __stored_2t5q6mixyv: 1,
   body_content: 1,
   content: 1,
   content_json: 1,
-  json_slot: 3,
-  json_slot_media: 4,
-  media: 2,
+  json_slot: 1,
+  media: 1,
   version_document: 1,
   xml_slot: 3,
   xml_slot_media: 4,

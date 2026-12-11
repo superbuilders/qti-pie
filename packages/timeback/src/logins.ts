@@ -1584,117 +1584,17 @@ export const standingsOf = g.answered(
 );
 
 /**
- * A live item a test's ref names, as {@link replyOf} gives it: its current change's fields, its
- * version's texts and body with their slots, and its metadata. No row where the item is missing or
- * withdrawn.
- *
- * @param item - The item's identifier.
- * @returns At most one row.
- */
-const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>) =>
-  g
-    .query(Timeback)
-    .rule((r) => {
-      const {
-        createdAt,
-        hasMetadata,
-        identifier,
-        kind,
-        metadataSeq,
-        ownerSeq,
-        revision,
-        toolsSeq,
-        updatedAt,
-        version,
-      } = g.v(CurrentChange, "itemLatest");
-      const {
-        bodyDigest,
-        digest,
-        extractor,
-        package: pkg,
-        path,
-      } = g.v(VersionDocument, "itemDocument");
-      const { text: xml } = g.v(Content, "itemText");
-      const {
-        slots: jsonSlotCount,
-        text: content,
-        xmlSlots: xmlSlotCount,
-      } = g.v(ContentJson, "itemJson");
-      const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
-
-      return r
-        .match(CurrentChange, {
-          createdAt,
-          hasMetadata,
-          identifier,
-          kind,
-          metadataSeq,
-          ownerSeq,
-          revision,
-          standing: "live",
-          toolsSeq,
-          updatedAt,
-          version,
-        })
-        .where(r.and([r.eq(identifier, item), r.eq(kind, "item")]))
-        .match(VersionDocument, {
-          bodyDigest,
-          digest,
-          extractor,
-          identifier,
-          kind,
-          number: version,
-          package: pkg,
-          path,
-        })
-        .match(Content, { digest, text: xml })
-        .match(ContentJson, {
-          extractor,
-          slots: jsonSlotCount,
-          text: content,
-          xml: digest,
-          xmlSlots: xmlSlotCount,
-        })
-        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
-        .find({
-          body,
-          bodyDigest,
-          bodySlotCount,
-          content,
-          createdAt,
-          digest,
-          extractor,
-          hasMetadata,
-          identifier,
-          jsonSlotCount,
-          kind,
-          metadataSeq,
-          number: version,
-          ownerSeq,
-          package: pkg,
-          path,
-          revision,
-          toolsSeq,
-          updatedAt,
-          xml,
-          xmlSlotCount,
-        });
-    })
-    .attach("xmlSlots", (row) => joinedXmlSlotsOf(row), "array")
-    .attach("jsonSlots", (row) => joinedJsonSlotsOf(row), "array")
-    .attach("xmlRefSlots", (row) => joinedXmlRefSlotsOf(row), "array")
-    .attach("jsonRefSlots", (row) => joinedJsonRefSlotsOf(row), "array")
-    .attach("jsonXmlSlot", (row) => joinedJsonXmlSlotOf(row), "array")
-    .attach("bodySlots", (row) => joinedBodySlotsOf(row), "array")
-    .attach("metadata", (row) => metadataOf(row), "array");
-
-/**
  * `/questions`' read in one statement, as TimeBack's `questions.ts` answers: the test's latest
  * change where the test is live (a withdrawn or missing test is no row, a 404), its revision and
  * document, and nested, each item ref of that document in document order whose item is live, with
- * that item as its GET gives it; a ref whose item is missing or withdrawn is left out. Each probe
- * is of `CurrentChange`'s key. The refs read by `(package, path)` and the root `kind`, which drafts
- * one index on `ReferenceTarget` (counted in `schema-budget.test.ts`).
+ * that item as its GET gives it: its current change's fields, its version's texts and body with
+ * their slots, and its metadata; a ref whose item is missing or withdrawn is left out. Each ref
+ * reads its item's `CurrentChange` once, by its key, in the one rule that finds the ref and its
+ * item (lane TIMEBACK-PERF, F5: a rule that kept the live refs and a child that read the item again
+ * probed it twice a ref). Its items' slot reads stay joined until grizzle reads an attachment child
+ * without `SELECT DISTINCT` (docs/grizzle-findings.md, row 72). The refs read by `(package, path)`
+ * and the root `kind`, which drafts one index on `ReferenceTarget` (counted in
+ * `schema-budget.test.ts`).
  */
 export const testItemsOf = g.answered(
   g
@@ -1716,6 +1616,30 @@ export const testItemsOf = g.answered(
           .query(Timeback)
           .rule((r) => {
             const { identifier, start } = g.v(ReferenceTarget, "itemRef");
+            const {
+              createdAt,
+              hasMetadata,
+              metadataSeq,
+              ownerSeq,
+              revision,
+              toolsSeq,
+              updatedAt,
+              version,
+            } = g.v(CurrentChange, "itemLatest");
+            const {
+              bodyDigest,
+              digest,
+              extractor,
+              package: pkg,
+              path,
+            } = g.v(VersionDocument, "itemDocument");
+            const { text: xml } = g.v(Content, "itemText");
+            const {
+              slots: jsonSlotCount,
+              text: content,
+              xmlSlots: xmlSlotCount,
+            } = g.v(ContentJson, "itemJson");
+            const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
 
             return r
               .match(ReferenceTarget, {
@@ -1725,10 +1649,70 @@ export const testItemsOf = g.answered(
                 path: test.path,
                 start,
               })
-              .match(CurrentChange, { identifier, kind: "item", standing: "live" })
-              .find({ item: identifier, start });
+              .match(CurrentChange, {
+                createdAt,
+                hasMetadata,
+                identifier,
+                kind: "item",
+                metadataSeq,
+                ownerSeq,
+                revision,
+                standing: "live",
+                toolsSeq,
+                updatedAt,
+                version,
+              })
+              .match(VersionDocument, {
+                bodyDigest,
+                digest,
+                extractor,
+                identifier,
+                kind: "item",
+                number: version,
+                package: pkg,
+                path,
+              })
+              .match(Content, { digest, text: xml })
+              .match(ContentJson, {
+                extractor,
+                slots: jsonSlotCount,
+                text: content,
+                xml: digest,
+                xmlSlots: xmlSlotCount,
+              })
+              .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+              .find({
+                body,
+                bodyDigest,
+                bodySlotCount,
+                content,
+                createdAt,
+                digest,
+                extractor,
+                hasMetadata,
+                identifier,
+                jsonSlotCount,
+                kind: DocumentRoot.handle("item"),
+                metadataSeq,
+                number: version,
+                ownerSeq,
+                package: pkg,
+                path,
+                revision,
+                start,
+                toolsSeq,
+                updatedAt,
+                xml,
+                xmlSlotCount,
+              });
           })
-          .attach("current", (ref) => liveItemOf(ref.item), "array")
+          .attach("xmlSlots", (row) => joinedXmlSlotsOf(row), "array")
+          .attach("jsonSlots", (row) => joinedJsonSlotsOf(row), "array")
+          .attach("xmlRefSlots", (row) => joinedXmlRefSlotsOf(row), "array")
+          .attach("jsonRefSlots", (row) => joinedJsonRefSlotsOf(row), "array")
+          .attach("jsonXmlSlot", (row) => joinedJsonXmlSlotOf(row), "array")
+          .attach("bodySlots", (row) => joinedBodySlotsOf(row), "array")
+          .attach("metadata", (row) => metadataOf(row), "array")
           .orderBy(["start", "asc"]),
       "array",
     ),
