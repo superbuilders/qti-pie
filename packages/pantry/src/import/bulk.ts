@@ -7,11 +7,10 @@
  *
  * - **Phases.** Stimuli, then items, then tests, each phase's batches committed by every writer
  *   before the next starts, since a test's `qti-package:` members name items stored before it.
- * - **Statistics.** Refreshed early in each phase, once its writers have committed the caller's
- *   number of packages, and again once every writer of the phase has joined: without them
- *   PostgreSQL plans the phase's reads over a table's empty statistics, which can stick at 0, and
- *   PlanetScale plans without advice (grizzle, e03-6). A refresh is the caller's argument until
- *   grizzle's typed `analyze` reaches the pin.
+ * - **Statistics.** Refreshed by grizzle's typed `analyze` as the migration identity, early in each
+ *   phase, once its writers have committed the caller's number of packages, and again once every
+ *   writer of the phase has joined: without them PostgreSQL plans the phase's reads over a table's
+ *   empty statistics, which can stick at 0, and PlanetScale plans without advice (grizzle, e03-6).
  * - **Names.** Every package is stored under the name its caller gives it (`Loaded.name`, the
  *   converter's manifest's): the driver mints none, so a load re-run after a crash names each
  *   document as before, and each package it stored already is `unchanged`.
@@ -23,7 +22,8 @@
  *
  * @module
  */
-import type { Array as Arr } from "effect";
+import type { Array as Arr, FileSystem, Path } from "effect";
+import * as gDeploy from "@bjornpagen/grizzle/deploy";
 import { Effect, Fiber, Ref } from "effect";
 import { importAdmittedThrough } from "#pantry/import/package.ts";
 import type { Admitted, ImportCalls, Imported, PackagesRefused } from "#pantry/import/package.ts";
@@ -48,14 +48,37 @@ export interface LoadPhases<P extends Loaded = Loaded> {
 }
 
 /**
- * How a load refreshes the planner's statistics: `refresh`, by phase name, and `earlyAfter`, the
- * number of packages a phase's writers commit before its early refresh, the caller's (grizzle:
- * "after the first few thousand").
+ * How a load refreshes the planner's statistics: grizzle's typed `analyze` of the installation
+ * `schema` over `deployment` (`@bjornpagen/grizzle/deploy`), which ANALYZEs every table as the
+ * migration identity, the role that holds MAINTAIN on them (a login's `Db` or pool holds none and
+ * is refused 42501, so the type takes a `Deployment`, which no login's handle is), and states any
+ * it counted empty of unknown size; and `earlyAfter`, the number of packages a phase's writers
+ * commit before its early refresh, the caller's (grizzle: "after the first few thousand").
  */
-export interface LoadStatistics<E, R> {
+export interface LoadStatistics {
+  readonly deployment: gDeploy.Deployment;
   readonly earlyAfter: number;
-  readonly refresh: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>;
+  readonly schema: string;
 }
+
+/**
+ * The statistics refresh a load runs, by phase: grizzle's `analyze` over the load's deployment.
+ *
+ * @param statistics - How the load refreshes the statistics.
+ * @returns The refresh.
+ */
+const analyzeOf =
+  (statistics: LoadStatistics) =>
+  (
+    phase: keyof LoadPhases,
+  ): Effect.Effect<
+    void,
+    gDeploy.DeploymentError<gDeploy.AnalyzeReason>,
+    FileSystem.FileSystem | Path.Path
+  > =>
+    gDeploy
+      .analyze(statistics.deployment, statistics.schema)
+      .pipe(Effect.asVoid, Effect.withSpan("import.bulkLoad.analyze", { attributes: { phase } }));
 
 /**
  * Write a lane's batches one after another, admitting each next batch on the pool while the one
@@ -109,10 +132,27 @@ const laneOf = <P extends Loaded, E, R, C>(
  *   error, admission's or the write's, once its phase's statistics are refreshed, every phase
  *   before it committed and refreshed, or with the refresh's own error.
  */
-export const bulkLoad = <P extends Loaded, E, R, C>(
+export const bulkLoad = <P extends Loaded, C>(
   calls: ImportCalls<P, C>,
   phases: LoadPhases<P>,
-  statistics: LoadStatistics<E, R>,
+  statistics: LoadStatistics,
+) => loadRefreshing(calls, phases, statistics.earlyAfter, analyzeOf(statistics));
+
+/**
+ * {@link bulkLoad} with its refresh given: the driver itself, which a test of its order drives with
+ * a refresh of its own.
+ *
+ * @param calls - The write's calls.
+ * @param phases - The load's phases.
+ * @param earlyAfter - The packages a phase commits before its early refresh.
+ * @param refresh - Refresh the statistics, by phase.
+ * @returns What each batch did, as {@link bulkLoad}.
+ */
+export const loadRefreshing = <P extends Loaded, E, R, C>(
+  calls: ImportCalls<P, C>,
+  phases: LoadPhases<P>,
+  earlyAfter: number,
+  refresh: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>,
 ) =>
   Effect.scoped(
     Effect.flatMap(admissionPool, (pool) =>
@@ -128,8 +168,8 @@ export const bulkLoad = <P extends Loaded, E, R, C>(
           const early = (done: readonly Imported[]) =>
             Effect.gen(function* earlyRefresh() {
               const total = yield* Ref.updateAndGet(committed, (sum) => sum + done.length);
-              if (total >= statistics.earlyAfter && !(yield* Ref.getAndSet(refreshed, true))) {
-                yield* statistics.refresh(phase);
+              if (total >= earlyAfter && !(yield* Ref.getAndSet(refreshed, true))) {
+                yield* refresh(phase);
               }
             });
 
@@ -138,8 +178,8 @@ export const bulkLoad = <P extends Loaded, E, R, C>(
           }).pipe(
             Effect.matchCauseEffect({
               onFailure: (cause) =>
-                Effect.andThen(Effect.ignore(statistics.refresh(phase)), Effect.failCause(cause)),
-              onSuccess: (done) => Effect.as(statistics.refresh(phase), done),
+                Effect.andThen(Effect.ignore(refresh(phase)), Effect.failCause(cause)),
+              onSuccess: (done) => Effect.as(refresh(phase), done),
             }),
             Effect.withSpan("import.bulkLoad.phase", { attributes: { phase } }),
           );
