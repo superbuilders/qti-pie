@@ -356,7 +356,7 @@ export const documentOf = g.answered(
  * Build the slots of a reply's XML text, media and reference alike: one range of `XmlSlot` at its
  * key's prefix, the text's digest and extractor, read only where the text holds a slot. Each slot's
  * fill is a row of {@link xmlMediaOf} or {@link xmlReferencesOf} at its `place`, and the host joins
- * them (`replyFillsOf` of `#timeback/splice.ts`): every slot read is one relation's range, so no
+ * them (`servedTextsOf` of `#timeback/splice.ts`): every slot read is one relation's range, so no
  * order of a join can read slots times media (docs/grizzle-findings.md, row 70; lane TIMEBACK-PERF,
  * F1).
  *
@@ -435,7 +435,7 @@ const jsonMediaOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .where(r.gt(at.jsonSlotCount, 0n))
+      .where(r.gt(at.jsonSlotCount, 1n))
       .find({ place, target });
   });
 
@@ -452,7 +452,7 @@ const jsonReferencesOf = (at: ReplyTerms) =>
 
     return r
       .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .where(r.gt(at.jsonSlotCount, 0n))
+      .where(r.gt(at.jsonSlotCount, 1n))
       .find({ name, place, start });
   });
 
@@ -475,7 +475,8 @@ const bodySlotsOf = (at: ReplyTerms) =>
 
 /**
  * Build the media files of the version's package, each by its path with its digest: one range of
- * pantry's `Media` at the package, read only where some text of the reply holds a slot. Every file
+ * pantry's `Media` at the package, read only where some text of the reply holds a media or
+ * reference slot (a JSON's beyond its `rawXml` slot, "Content JSON"). Every file
  * of a TimeBack package is one its document references, so the range holds exactly the files the
  * slots name; the host addresses each slot's by its target and never serves this list itself.
  *
@@ -489,7 +490,7 @@ const packageMediaOf = (at: ReplyTerms) =>
     return r
       .match(Media, { mediaDigest, package: at.package, path })
       .where(
-        r.or([r.gt(at.xmlSlotCount, 0n), r.gt(at.jsonSlotCount, 0n), r.gt(at.bodySlotCount, 0n)]),
+        r.or([r.gt(at.xmlSlotCount, 0n), r.gt(at.jsonSlotCount, 1n), r.gt(at.bodySlotCount, 0n)]),
       )
       .find({ mediaDigest, path });
   });
@@ -497,7 +498,7 @@ const packageMediaOf = (at: ReplyTerms) =>
 /**
  * Build the reference targets of the version's document, each by its element's position and
  * attribute with the href it serves: one range of `ReferenceTarget` at the document's package and
- * path, read only where a text of the reply holds a slot.
+ * path, read only where a text of the reply holds a media or reference slot.
  *
  * @param at - The reply's row.
  * @returns Each reference's start, name and served href.
@@ -508,7 +509,7 @@ const documentTargetsOf = (at: ReplyTerms) =>
 
     return r
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.or([r.gt(at.xmlSlotCount, 0n), r.gt(at.jsonSlotCount, 0n)]))
+      .where(r.or([r.gt(at.xmlSlotCount, 0n), r.gt(at.jsonSlotCount, 1n)]))
       .find({ name, served, start });
   });
 
@@ -575,7 +576,7 @@ const joinedJsonSlotsOf = (at: ReplyTerms) =>
       })
       .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
       .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(r.gt(at.jsonSlotCount, 0n))
+      .where(r.gt(at.jsonSlotCount, 1n))
       .find({ encoding, from, mediaDigest, place, to });
   });
 
@@ -635,8 +636,33 @@ const joinedJsonRefSlotsOf = (at: ReplyTerms) =>
       })
       .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
       .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(r.gt(at.jsonSlotCount, 0n))
+      .where(r.gt(at.jsonSlotCount, 1n))
       .find({ encoding, from, place, served, to });
+  });
+
+/**
+ * Build the `xml` slot of a reply's JSON content, where it carries its XML as `rawXml`: the one
+ * `JsonSlot` its `ContentJson` names ("Content JSON"), which the host fills with the served XML as
+ * `JSON.stringify` writes it. For `testItemsOf`'s items, whose other JSON slots are joined.
+ *
+ * @param at - The reply's row.
+ * @returns The slot's place, UTF-8 range and encoding.
+ */
+const joinedJsonXmlSlotOf = (at: ReplyTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { encoding, from, place, to } = g.v(JsonSlot, "jsonXmlSlot");
+
+    return r
+      .match(JsonSlot, {
+        encoding,
+        extractor: at.extractor,
+        fill: "xml",
+        from,
+        place,
+        to,
+        xml: at.digest,
+      })
+      .find({ encoding, from, place, to });
   });
 
 /**
@@ -668,7 +694,7 @@ const joinedBodySlotsOf = (at: ReplyTerms) =>
  * primary-key probe or one such range, one index descent a relation whatever the count of slots,
  * and no attachment joins two relations, so no join order can read slots times media (lane
  * TIMEBACK-PERF, F1): no document tree, no history and no second statement. The host joins each
- * slot to its value (`replyFillsOf` of `#timeback/splice.ts`) and splices it into its text by its
+ * slot to its value (`servedTextsOf` of `#timeback/splice.ts`) and splices it into its text by its
  * UTF-8 range; it serves the package's media and targets only through the slots. No row: no such
  * key, 404. The row holds the key's state, the version's document, its text and the text's JSON
  * (`Content` and {@link ContentJson}, by the digest and extractor the version carries) and the
@@ -1658,6 +1684,7 @@ const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOr
     .attach("jsonSlots", (row) => joinedJsonSlotsOf(row), "array")
     .attach("xmlRefSlots", (row) => joinedXmlRefSlotsOf(row), "array")
     .attach("jsonRefSlots", (row) => joinedJsonRefSlotsOf(row), "array")
+    .attach("jsonXmlSlot", (row) => joinedJsonXmlSlotOf(row), "array")
     .attach("bodySlots", (row) => joinedBodySlotsOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array");
 

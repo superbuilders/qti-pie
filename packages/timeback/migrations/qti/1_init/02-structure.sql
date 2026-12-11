@@ -549,6 +549,7 @@ CREATE TABLE "timeback_stored"."body_slot" (
   "__pred_place_py3ks2odc7" bigint GENERATED ALWAYS AS (CASE WHEN "place" > 0::bigint THEN "place"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__body_slot_pk_udzgtjjsly" PRIMARY KEY ("body_digest", "place"),
   CONSTRAINT "__body_slot_key_body_digest_place_to_6vxezeamwk" UNIQUE NULLS DISTINCT ("body_digest", "place", "to"),
+  CONSTRAINT "body_slot_holds_no_xml" CHECK (("encoding" <> 1::smallint) IS TRUE),
   CONSTRAINT "body_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "octets") IS TRUE)
 );
 
@@ -579,6 +580,7 @@ CREATE TABLE "timeback_stored"."content_json" (
   "slots" "qti"."__domain_4rhue24ldm" NOT NULL,
   "text" "qti"."__text_rq2ysxttxs" NOT NULL,
   "xml" "qti"."__sha256" NOT NULL,
+  "xml_place" "qti"."__domain_4rhue24ldm" NOT NULL,
   "xml_slots" "qti"."__domain_4rhue24ldm" NOT NULL,
   "octets" "qti"."__domain_4rhue24ldm" GENERATED ALWAYS AS (("pg_catalog"."octet_length"("text")::bigint)::"qti"."__domain_4rhue24ldm") STORED NOT NULL,
   "__pred_slots_hbejr7dmuf" bigint GENERATED ALWAYS AS (CASE WHEN "slots" > 0::bigint THEN "slots"::numeric - (1::bigint)::numeric END) STORED,
@@ -672,7 +674,8 @@ CREATE TABLE "timeback_stored"."json_slot" (
   CONSTRAINT "__json_slot_pk_cu56iznqpk" PRIMARY KEY ("xml", "extractor", "place"),
   CONSTRAINT "__json_slot_key_xml_extractor_place_to_ewjfbj5udz" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
   CONSTRAINT "__json_slot_key_xml_extractor_place_fill_qot4ldaetk" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "fill"),
-  CONSTRAINT "json_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "octets") IS TRUE)
+  CONSTRAINT "json_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "octets") IS TRUE),
+  CONSTRAINT "json_xml_slot_is_a_value" CHECK ((("to"::numeric = "from"::numeric + (2::bigint)::numeric AND "encoding" = 1::smallint OR "fill" <> 2::smallint) AND ("encoding" <> 1::smallint OR "fill" = 2::smallint)) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."json_slot_media" (
@@ -835,7 +838,8 @@ CREATE TABLE "timeback_stored"."xml_slot" (
   CONSTRAINT "__xml_slot_pk_mdat3gfz4h" PRIMARY KEY ("xml", "extractor", "place"),
   CONSTRAINT "__xml_slot_key_xml_extractor_place_to_km67vrsyb6" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "to"),
   CONSTRAINT "xml_slot_within" CHECK ((("after" = 0::bigint OR "place" > 0::bigint) AND "after" <= "from" AND "from" < "to" AND "place" < "slots" AND "to" <= "octets") IS TRUE),
-  CONSTRAINT "__xml_slot_key_xml_extractor_place_fill_xo7gmhaiga" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "fill")
+  CONSTRAINT "__xml_slot_key_xml_extractor_place_fill_xo7gmhaiga" UNIQUE NULLS DISTINCT ("xml", "extractor", "place", "fill"),
+  CONSTRAINT "xml_slot_holds_no_xml" CHECK (("encoding" <> 1::smallint AND "fill" <> 2::smallint) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."xml_slot_media" (

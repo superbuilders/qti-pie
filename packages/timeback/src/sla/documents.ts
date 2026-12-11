@@ -22,6 +22,7 @@ import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect } from "effect";
 import { bundleDigestOf } from "#timeback/bundle.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
+import { storedJsonOf } from "#timeback/splice.ts";
 
 /**
  * QTI 3.0.1's assessment namespace.
@@ -284,7 +285,7 @@ const slotRowsOf = (
   found: readonly Found[],
   bytes: number,
   xml: g.Sha256,
-  encoding: "jsonXmlAttribute" | "xmlAttribute",
+  encoding: "xmlAttribute",
 ) => ({
   media: found.flatMap((slot, place) =>
     slot.fill === "media"
@@ -331,6 +332,35 @@ const slotRowsOf = (
 });
 
 /**
+ * QTI-service's JSON of a stored text as the store holds it ({@link storedJsonOf}): its identifier
+ * and its XML as `rawXml`, written `""`, and that slot, the JSON's one, filled with the served XML.
+ *
+ * @param identifier - The document's identifier.
+ * @param stored - The stored XML.
+ * @param xml - The XML's digest the JSON is keyed by.
+ * @returns The stored JSON and its slot's row.
+ */
+const contentJsonOf = (identifier: string, stored: string, xml: g.Sha256) => {
+  const { from, text, to } = storedJsonOf({ identifier, rawXml: stored }, stored);
+
+  return {
+    slot: {
+      after: 0n,
+      encoding: "jsonValue",
+      extractor: extractorVersion,
+      fill: "xml",
+      from: BigInt(from),
+      octets: BigInt(Buffer.byteLength(text, "utf8")),
+      place: 0n,
+      slots: 1n,
+      to: BigInt(to),
+      xml,
+    } as const,
+    text,
+  };
+};
+
+/**
  * A document of a worst-case shape as one publish writes it: its key, pantry's facts of its
  * package, and Timeback's facts of its version 0, every relation of a published write but the
  * change and the key, which a live write computes and the loader states ({@link loadedChangeOf}).
@@ -348,6 +378,7 @@ export interface Published {
       readonly slots: bigint;
       readonly text: string;
       readonly xml: g.Sha256;
+      readonly xmlPlace: bigint;
       readonly xmlSlots: bigint;
     }[];
     readonly DocumentMetadata: readonly never[];
@@ -359,7 +390,7 @@ export interface Published {
       readonly number: bigint;
       readonly seq: bigint;
     }[];
-    readonly JsonSlot: ReturnType<typeof slotRowsOf>["slots"];
+    readonly JsonSlot: readonly ReturnType<typeof contentJsonOf>["slot"][];
     readonly JsonSlotMedia: ReturnType<typeof slotRowsOf>["media"];
     readonly JsonSlotReference: ReturnType<typeof slotRowsOf>["references"];
     readonly MetadataString: readonly never[];
@@ -466,20 +497,8 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       media,
       references.map(({ href, row }) => ({ href, start: row.start })),
     );
-    const json = JSON.stringify({ identifier, rawXml: stored });
-    const jsonFound = slotsOf(
-      json,
-      '\\"',
-      media,
-      references.map(({ href, row }) => ({ href, start: row.start })),
-    );
+    const json = contentJsonOf(identifier, stored, digest);
     const xmlRows = slotRowsOf(xmlFound, Buffer.byteLength(stored, "utf8"), digest, "xmlAttribute");
-    const jsonRows = slotRowsOf(
-      jsonFound,
-      Buffer.byteLength(json, "utf8"),
-      digest,
-      "jsonXmlAttribute",
-    );
     const body = JSON.stringify({ identifier, title: identifier });
     const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
     const targets = references.map(({ identifier: target, kind, row }) => ({
@@ -517,18 +536,19 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
         ContentJson: [
           {
             extractor: extractorVersion,
-            slots: BigInt(jsonFound.length),
-            text: json,
+            slots: 1n,
+            text: json.text,
             xml: digest,
+            xmlPlace: 0n,
             xmlSlots: BigInt(xmlFound.length),
           },
         ],
         DocumentMetadata: [],
         DocumentOwner: [],
         DocumentVersion: [{ ...key, content: "kept", number: 0n, seq: 0n }],
-        JsonSlot: jsonRows.slots,
-        JsonSlotMedia: jsonRows.media,
-        JsonSlotReference: jsonRows.references,
+        JsonSlot: [json.slot],
+        JsonSlotMedia: [],
+        JsonSlotReference: [],
         MetadataString: [],
         PackageBundle: [{ bundle, package: pkg }],
         ReferenceTarget: targets,
@@ -619,7 +639,7 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
   const text = content.text.replaceAll(`"${template.identifier}"`, `"${identifier}"`);
   const digest = textDigestOf(text);
   const body = JSON.stringify({ identifier, title: identifier });
-  const json = JSON.stringify({ identifier, rawXml: text });
+  const json = contentJsonOf(identifier, text, digest);
   const placed = <R extends { readonly package: string }>(rows: readonly R[]): R[] =>
     rows.map((row) => ({ ...row, package: pkg }));
   const { qti } = template;
@@ -645,10 +665,11 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
       BodyContent: [{ body, slots: 0n }],
       ContentJson: template.timeback.ContentJson.map((row) => ({
         ...row,
-        text: json,
+        text: json.text,
         xml: digest,
       })),
       DocumentVersion: template.timeback.DocumentVersion.map((row) => ({ ...row, identifier })),
+      JsonSlot: [json.slot],
       PackageBundle: [
         {
           bundle: bundleDigestOf({ digest, extractor: extractorVersion, media: [], targets: [] }),

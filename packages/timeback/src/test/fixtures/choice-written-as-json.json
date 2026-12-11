@@ -1,0 +1,157 @@
+{
+  "identifier": "qti-774d30d4-25f6-4e80-8b2b-95e8c1c6f405",
+  "title": "L.3.1.a - Does the adjective tell you what kind or how many?",
+  "type": "choice",
+  "adaptive": false,
+  "qtiVersion": "3.0",
+  "timeDependent": false,
+  "responseDeclarations": [
+    {
+      "_id": "67fd7eeb13008c47823540e0",
+      "baseType": "identifier",
+      "identifier": "RESPONSE",
+      "cardinality": "single",
+      "correctResponse": { "value": ["choice_2"] }
+    }
+  ],
+  "outcomeDeclarations": [
+    {
+      "_id": "67fd7eeb13008c47823540e1",
+      "baseType": "identifier",
+      "identifier": "FEEDBACK",
+      "cardinality": "single"
+    },
+    {
+      "_id": "67fd7eeb13008c47823540e2",
+      "baseType": "identifier",
+      "identifier": "FEEDBACK-INLINE",
+      "cardinality": "single"
+    }
+  ],
+  "responseProcessing": {
+    "templateType": "match_correct",
+    "inlineFeedback": null,
+    "outcomeIdentifier": "FEEDBACK",
+    "correctResponseIdentifier": "CORRECT",
+    "incorrectResponseIdentifier": "INCORRECT",
+    "responseDeclarationIdentifier": "RESPONSE"
+  },
+  "qti-prompt-text": "Look at the adjective in the sentence: \"The app has several icons.\" What kind How many",
+  "feedbackBlock": [
+    {
+      "_id": "67fd7eeb13008c47823540e3",
+      "class": [],
+      "content": "<p>Excellent! 'Several' tells you how many.</p>",
+      "showHide": "show",
+      "identifier": "CORRECT",
+      "outcomeIdentifier": "FEEDBACK"
+    },
+    {
+      "_id": "67fd7eeb13008c47823540e4",
+      "class": [],
+      "content": "<p>Not quite. 'Several' is a quantifier.</p>",
+      "showHide": "show",
+      "identifier": "INCORRECT",
+      "outcomeIdentifier": "FEEDBACK"
+    }
+  ],
+  "modalFeedback": [
+    {
+      "_id": "67fd7eeb13008c47823540e5",
+      "title": "Correct!",
+      "content": "<p>'Several' tells you how many.</p>",
+      "showHide": "show",
+      "identifier": "CORRECT",
+      "outcomeIdentifier": "FEEDBACK"
+    }
+  ],
+  "feedbackInline": [
+    {
+      "_id": "67fd7eeb13008c47823540e6",
+      "class": [],
+      "content": "Incorrect. 'Several' gives a number.",
+      "showHide": "show",
+      "identifier": "choice_1",
+      "outcomeIdentifier": "FEEDBACK-INLINE"
+    },
+    {
+      "_id": "67fd7eeb13008c47823540e7",
+      "class": [],
+      "content": "Correct. 'Several' tells you how many.",
+      "showHide": "show",
+      "identifier": "choice_2",
+      "outcomeIdentifier": "FEEDBACK-INLINE"
+    }
+  ],
+  "rawXml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd\" identifier=\"qti-774d30d4-25f6-4e80-8b2b-95e8c1c6f405\" title=\"L.3.1.a - Does the adjective tell you what kind or how many?\" adaptive=\"false\" time-dependent=\"false\">\n  <qti-response-declaration identifier=\"RESPONSE\" cardinality=\"single\" base-type=\"identifier\">\n    <qti-correct-response>\n      <qti-value>choice_2</qti-value>\n    </qti-correct-response>\n  </qti-response-declaration>\n  <qti-outcome-declaration identifier=\"FEEDBACK\" base-type=\"identifier\" cardinality=\"single\"/>\n  <qti-item-body>\n    <qti-choice-interaction response-identifier=\"RESPONSE\" shuffle=\"true\" max-choices=\"1\">\n      <qti-prompt><p>Look at the adjective in the sentence: \"The app has several icons.\"</p></qti-prompt>\n      <qti-simple-choice identifier=\"choice_1\">What kind</qti-simple-choice>\n      <qti-simple-choice identifier=\"choice_2\">How many</qti-simple-choice>\n    </qti-choice-interaction>\n    <qti-feedback-block outcome-identifier=\"FEEDBACK\" identifier=\"CORRECT\" show-hide=\"show\">\n      <qti-content-body><p>Excellent! 'Several' tells you how many.</p></qti-content-body>\n    </qti-feedback-block>\n    <qti-feedback-block outcome-identifier=\"FEEDBACK\" identifier=\"INCORRECT\" show-hide=\"show\">\n      <qti-content-body><p>Not quite. 'Several' is a quantifier.</p></qti-content-body>\n    </qti-feedback-block>\n  </qti-item-body>\n</qti-assessment-item>",
+  "content": {
+    "qti-assessment-item": {
+      "_attributes": {
+        "xmlns": "http://www.imsglobal.org/xsd/imsqtiasi_v3p0",
+        "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+        "xsi:schemaLocation": "http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd",
+        "identifier": "qti-774d30d4-25f6-4e80-8b2b-95e8c1c6f405",
+        "title": "L.3.1.a - Does the adjective tell you what kind or how many?",
+        "adaptive": "false",
+        "time-dependent": "false"
+      },
+      "qti-response-declaration": [
+        {
+          "_attributes": {
+            "identifier": "RESPONSE",
+            "cardinality": "single",
+            "base-type": "identifier"
+          },
+          "qti-correct-response": { "qti-value": ["choice_2"] }
+        }
+      ],
+      "qti-outcome-declaration": [
+        {
+          "_attributes": {
+            "identifier": "FEEDBACK",
+            "base-type": "identifier",
+            "cardinality": "single"
+          }
+        }
+      ],
+      "qti-item-body": {
+        "qti-choice-interaction": [
+          {
+            "_attributes": {
+              "response-identifier": "RESPONSE",
+              "shuffle": "true",
+              "max-choices": "1"
+            },
+            "qti-prompt": [
+              {
+                "_": "<p>Look at the adjective in the sentence: \"The app has several icons.\"</p>"
+              }
+            ],
+            "qti-simple-choice": [
+              { "_attributes": { "identifier": "choice_1" }, "_": "What kind" },
+              { "_attributes": { "identifier": "choice_2" }, "_": "How many" }
+            ]
+          }
+        ],
+        "qti-feedback-block": [
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK",
+              "identifier": "CORRECT",
+              "show-hide": "show"
+            },
+            "qti-content-body": { "_": "<p>Excellent! 'Several' tells you how many.</p>" }
+          },
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK",
+              "identifier": "INCORRECT",
+              "show-hide": "show"
+            },
+            "qti-content-body": { "_": "<p>Not quite. 'Several' is a quantifier.</p>" }
+          }
+        ]
+      }
+    }
+  }
+}

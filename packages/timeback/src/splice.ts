@@ -41,7 +41,7 @@ export interface FilledSlot {
  * and its range.
  */
 export interface TextSlot extends ReplySlot {
-  readonly fill: "media" | "reference";
+  readonly fill: "media" | "reference" | "xml";
   readonly place: bigint;
 }
 
@@ -93,30 +93,32 @@ export interface BodySlot extends ReplySlot {
 export type AddressOf<Digest> = (mediaDigest: Digest) => string;
 
 /**
- * A reply's slot reads as `replyOf` and `replyAt` of `#timeback/logins.ts` deliver them, each one
- * relation's range: each text's slots and their media and reference fills, the body's slots, the
- * version's package's media files and its document's references.
+ * A reply as `replyOf` and `replyAt` of `#timeback/logins.ts` deliver it: its three stored texts,
+ * and its slot reads, each one relation's range: each text's slots and their media and reference
+ * fills, the body's slots, the version's package's media files and its document's references.
  */
 export interface ReplyReads<Digest> {
+  readonly body: string;
   readonly bodySlots: readonly BodySlot[];
+  readonly content: string;
   readonly jsonMedia: readonly MediaFill[];
   readonly jsonReferences: readonly ReferenceFill[];
   readonly jsonSlots: readonly TextSlot[];
   readonly media: readonly PackageMedia<Digest>[];
   readonly targets: readonly DocumentTarget[];
   readonly xmlMedia: readonly MediaFill[];
+  readonly xml: string;
   readonly xmlReferences: readonly ReferenceFill[];
   readonly xmlSlots: readonly TextSlot[];
 }
 
 /**
- * Each slot of a reply's texts with its value, by text: the XML's, the JSON content's and the
- * body's, each ready for {@link spliced}.
+ * A reply's three texts as served: the XML, the JSON content and the body, each slot filled.
  */
-export interface ReplyFills {
-  readonly body: readonly FilledSlot[];
-  readonly content: readonly FilledSlot[];
-  readonly xml: readonly FilledSlot[];
+export interface ServedTexts {
+  readonly body: string;
+  readonly content: string;
+  readonly xml: string;
 }
 
 /**
@@ -145,7 +147,7 @@ const addressAt = <Digest>(
 
 /**
  * Each slot of one text with its value: a media slot's the address of its fill's file, a reference
- * slot's the href its fill's reference serves.
+ * slot's the href its fill's reference serves, and a JSON's `xml` slot the served XML.
  *
  * @param slots - The text's slots.
  * @param media - Its media slots' fills.
@@ -153,10 +155,12 @@ const addressAt = <Digest>(
  * @param files - The package's files, by path.
  * @param served - The document's served hrefs, by reference ({@link referenceKey}).
  * @param addressOf - The host's address of a digest.
+ * @param xml - The served XML, an `xml` slot's value; `none` for the XML's own slots, which hold no
+ *   `xml` slot ("Content JSON").
  * @returns The slots, each with its value.
  * @throws RangeError where a slot has no fill row of its kind, or its fill names no file or
- *   reference of the version: the schema keeps every slot filled and every fill present ("Text
- *   slot", "Media slot", "Reference slot").
+ *   reference of the version, or an `xml` slot has no XML: the schema keeps every slot filled and
+ *   every fill present ("Text slot", "Media slot", "Reference slot", "Content JSON").
  */
 const textFillsOf = <Digest>(
   slots: readonly TextSlot[],
@@ -165,6 +169,7 @@ const textFillsOf = <Digest>(
   files: ReadonlyMap<string, PackageMedia<Digest>>,
   served: ReadonlyMap<string, string>,
   addressOf: AddressOf<Digest>,
+  xml: { readonly kind: "none" } | { readonly kind: "served"; readonly text: string },
 ): readonly FilledSlot[] => {
   if (slots.length === 0) {
     return [];
@@ -192,6 +197,13 @@ const textFillsOf = <Digest>(
 
         return { slot, value: href };
       }
+      case "xml": {
+        if (xml.kind === "none") {
+          throw new RangeError(`slot ${slot.place} of an XML text is filled with XML`);
+        }
+
+        return { slot, value: xml.text };
+      }
     }
   });
 };
@@ -208,42 +220,123 @@ const referenceKey = (reference: { readonly name: string; readonly start: bigint
   `${reference.start} ${reference.name}`;
 
 /**
- * Each slot of a reply's texts with its value: a media slot's the address of its file, a reference
- * slot's the href its reference serves. A reply reads each of its slot relations, the package's
- * media and the document's references as one range of one relation, so they are joined here, each
- * by its key, in one pass over each: the read's cost is one index descent a relation whatever the
- * count of slots (lane TIMEBACK-PERF, F1), and the package's media and the document's references
- * reach the served texts only through the slots that name them.
+ * A reply's three texts as served: each slot filled with its value, a media slot's the address of
+ * its file, a reference slot's the href its reference serves, and the JSON's `rawXml` slot the
+ * served XML as `JSON.stringify` writes it, so the JSON is the one QTI-service made, byte for byte
+ * ({@link storedJsonOf}). A reply reads each of its slot relations, the package's media and the
+ * document's references as one range of one relation, so they are joined here, each by its key, in
+ * one pass over each: the read's cost is one index descent a relation whatever the count of slots
+ * (lane TIMEBACK-PERF, F1), and the package's media and the document's references reach the served
+ * texts only through the slots that name them.
  *
- * @param reply - The reply's slot reads.
+ * @param reply - The reply's texts and slot reads.
  * @param addressOf - The host's address of a file's digest.
- * @returns Each text's slots, each with its value, ready for {@link spliced}.
+ * @returns The served XML, JSON content and body.
  * @throws RangeError where a slot has no fill row of its kind, or its fill names no file or
  *   reference of the version: the schema keeps every slot filled and every fill present ("Text
- *   slot", "Media slot", "Reference slot"), so the read refuses rather than serve a slot unfilled.
+ *   slot", "Media slot", "Reference slot", "Content JSON"), so the read refuses rather than serve a
+ *   slot unfilled; or where {@link spliced} refuses a slot.
  */
-export const replyFillsOf = <Digest>(
+export const servedTextsOf = <Digest>(
   reply: ReplyReads<Digest>,
   addressOf: AddressOf<Digest>,
-): ReplyFills => {
+): ServedTexts => {
   const files = new Map(reply.media.map((file) => [file.path, file]));
   const served = new Map(reply.targets.map((target) => [referenceKey(target), target.served]));
+  const xml = spliced(
+    reply.xml,
+    textFillsOf(reply.xmlSlots, reply.xmlMedia, reply.xmlReferences, files, served, addressOf, {
+      kind: "none",
+    }),
+  );
 
   return {
-    body: reply.bodySlots.map((slot) => ({
-      slot,
-      value: addressAt(files, slot.target, addressOf),
-    })),
-    content: textFillsOf(
-      reply.jsonSlots,
-      reply.jsonMedia,
-      reply.jsonReferences,
-      files,
-      served,
-      addressOf,
+    body: spliced(
+      reply.body,
+      reply.bodySlots.map((slot) => ({ slot, value: addressAt(files, slot.target, addressOf) })),
     ),
-    xml: textFillsOf(reply.xmlSlots, reply.xmlMedia, reply.xmlReferences, files, served, addressOf),
+    content: spliced(
+      reply.content,
+      textFillsOf(
+        reply.jsonSlots,
+        reply.jsonMedia,
+        reply.jsonReferences,
+        files,
+        served,
+        addressOf,
+        { kind: "served", text: xml },
+      ),
+    ),
+    xml,
   };
+};
+
+/**
+ * The member of a JSON content that carries its XML text whole.
+ */
+const rawXmlMember = "rawXml";
+
+/**
+ * A JSON content as stored: `value`'s JSON, as `JSON.stringify` writes it, with its `rawXml`
+ * member's string written `""`, and the UTF-8 byte range of those two bytes, its `xml` slot, which
+ * a reply fills with the served XML ({@link servedTextsOf}), so the text is sent and stored once,
+ * as `Content`'s. The JSON is written member by member as `JSON.stringify` writes a plain object,
+ * and checked against it: the stored form with `JSON.stringify(xml)` in that slot is exactly
+ * `JSON.stringify(value)`, so a reply's JSON is the publisher's, byte for byte.
+ *
+ * @param value - The JSON content, a plain object whose `rawXml` member is the stored XML.
+ * @param xml - The stored XML (`Content.text`).
+ * @returns The stored text and its `xml` slot's byte range.
+ * @throws RangeError where `rawXml` is not `xml`, or `value` is not written as a plain object of
+ *   members (a `toJSON`, or a member `JSON.stringify` omits or writes otherwise), so the stored
+ *   form would not give back its JSON.
+ */
+export const storedJsonOf = (
+  value: Readonly<Record<string, unknown>>,
+  xml: string,
+): { readonly from: number; readonly text: string; readonly to: number } => {
+  if (value[rawXmlMember] !== xml) {
+    throw new RangeError(`the JSON's ${rawXmlMember} is not the stored XML`);
+  }
+
+  let from = -1;
+  const members = Object.entries(value).map(([name, member]) => {
+    const head = `${JSON.stringify(name)}:`;
+    if (name === rawXmlMember) {
+      return { head, member: '""', placed: true };
+    }
+
+    if (member === undefined || typeof member === "function" || typeof member === "symbol") {
+      throw new RangeError(`the JSON's member ${name} is one JSON.stringify leaves out`);
+    }
+
+    return { head, member: JSON.stringify(member), placed: false };
+  });
+  const pieces: string[] = ["{"];
+  let offset = 1;
+  for (const [k, { head, member, placed }] of members.entries()) {
+    const lead = `${k === 0 ? "" : ","}${head}`;
+    pieces.push(lead);
+    offset += Buffer.byteLength(lead, "utf8");
+    if (placed) {
+      from = offset;
+    }
+    pieces.push(member);
+    offset += Buffer.byteLength(member, "utf8");
+  }
+  pieces.push("}");
+  const text = pieces.join("");
+  const whole = Buffer.from(text, "utf8");
+  const given = Buffer.concat([
+    whole.subarray(0, from),
+    Buffer.from(JSON.stringify(xml), "utf8"),
+    whole.subarray(from + 2),
+  ]);
+  if (from < 0 || !given.equals(Buffer.from(JSON.stringify(value), "utf8"))) {
+    throw new RangeError("the JSON is not written member by member as a plain object");
+  }
+
+  return { from, text, to: from + 2 };
 };
 
 /**
@@ -277,8 +370,8 @@ export const encodedValue = (value: string, encoding: SlotWriting): string => {
       return asXmlAttribute(value);
     case "jsonString":
       return asJsonString(value);
-    case "jsonXmlAttribute":
-      return asJsonString(asXmlAttribute(value));
+    case "jsonValue":
+      return JSON.stringify(value);
   }
 };
 
@@ -311,8 +404,9 @@ const startsCharacter = (bytes: Uint8Array, offset: number): boolean =>
  * @param text - The stored text.
  * @param filled - Its slots, each with its value.
  * @returns The served text.
- * @throws RangeError where the text is not well-formed UTF-16 (a lone surrogate, which no stored
- *   text holds and which UTF-8 would write as U+FFFD), or a slot is empty, overlaps the slot before
+ * @throws RangeError where the text or a value is not well-formed UTF-16 (a lone surrogate, which no
+ *   stored text holds and which UTF-8 would write as U+FFFD, and two of which, in adjacent slots,
+ *   would join as one character), or a slot is empty, overlaps the slot before
  *   it, leaves the text, or starts or ends inside a character: the schema keeps a text's slots
  *   ordered, disjoint, nonempty and within its bytes, but no law reads the bytes at a slot's ends,
  *   so the splice refuses rather than serve a torn character.
@@ -324,6 +418,9 @@ export const spliced = (text: string, filled: readonly FilledSlot[]): string => 
 
   if (!text.isWellFormed()) {
     throw new RangeError("the text holds a lone surrogate, which no stored text holds");
+  }
+  if (filled.some(({ value }) => !value.isWellFormed())) {
+    throw new RangeError("a slot's value holds a lone surrogate, which no served text may hold");
   }
 
   const bytes = Buffer.from(text, "utf8");

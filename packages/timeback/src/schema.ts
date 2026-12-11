@@ -145,7 +145,7 @@ export const documentLaws = {
   },
   "Content JSON": {
     source:
-      "design T, Timeback level: QTI-service's JSON of a content is a function of its XML, so it is keyed by the XML's digest, stored once, and every kept version's text has one",
+      "design T, Timeback level: QTI-service's JSON of a content is a function of its XML, so it is keyed by the XML's digest, stored once, and every kept version's text has one; T-ADMIT (2026-12-11): it carries its XML as rawXml through one slot, filled with the served XML, so each text is sent and stored once",
   },
   "Current change": {
     source: "every key has a latest change, derived and stored",
@@ -747,9 +747,16 @@ const timebackText = g.unit.sealed("TimebackText", {
  * extractor that read it, so keyed by the XML's digest (`xml`, `Content.digest`) and the extractor,
  * and stored once however many packages hold that text; an extractor's release gives each text its
  * JSON again, never in place of the old one (grizzle's DESIGN-T-REVIEW, C-4). Its length in UTF-8
- * bytes ({@link ReplyText}) is
- * generated beside it, and it states how many media slots it holds (`slots`) and how many its XML
- * holds (`xmlSlots`), so each text's slots are exactly `0` to that count less one, written with it.
+ * bytes ({@link ReplyText}) is generated beside it, and it states how many slots it holds (`slots`)
+ * and how many its XML holds (`xmlSlots`), so each text's slots are exactly `0` to that count less
+ * one, written with it.
+ *
+ * The JSON carries the XML whole as its `rawXml` member, but stores it as `""`: those two bytes are
+ * its slot at `xmlPlace`, filled `xml` and written `jsonValue`, which a reply fills with the served
+ * XML (`Content.text` with its own slots filled) as `JSON.stringify` writes it, so the reply is the
+ * JSON QTI-service made, byte for byte, and each text is sent and stored once, as `Content`'s
+ * (T-ADMIT, 2026-12-11: every load call sent and stored each text twice). `storedJsonOf` of
+ * `#timeback/splice.ts` makes the stored form of a JSON value.
  */
 export const ContentJson = named(
   "Content JSON",
@@ -760,6 +767,7 @@ export const ContentJson = named(
       slots: g.natural,
       text: ReplyText,
       xml: g.sha256,
+      xmlPlace: g.natural,
       xmlSlots: g.natural,
     },
     ["xml", "extractor"],
@@ -770,22 +778,23 @@ export const ContentJson = named(
 );
 
 /**
- * How a media address is written into its slot's text, which the host's one function applies to the
- * address it makes: as an XML attribute's value (`&`, `<` and `"` as references), as a JSON
- * string's characters, or as an XML or HTML attribute's value inside a JSON string (the first,
- * then the second). A signed address holds `&`, so no one writing serves every text.
+ * How a slot's value is written into its text, which the host's one function applies to the value
+ * it makes: as an XML attribute's value (`&`, `<` and `"` as references), as a JSON string's
+ * characters, or as a whole JSON string, its quotes included (`JSON.stringify`), the served XML of
+ * a JSON's `rawXml`, whose own slots the XML's are. A signed address holds `&`, so no one writing
+ * serves every text.
  */
 export const SlotEncoding = g.closed.unordered("SlotEncoding", [
   "xmlAttribute",
   "jsonString",
-  "jsonXmlAttribute",
+  "jsonValue",
 ]);
 
 /**
- * What a slot of a stored text is filled with: a media file's address, or an external reference's
- * served href.
+ * What a slot of a stored text is filled with: a media file's address, an external reference's
+ * served href, or, in a JSON ({@link ContentJson}), the served XML it carries as `rawXml`.
  */
-export const SlotFill = g.closed.unordered("SlotFill", ["media", "reference"]);
+export const SlotFill = g.closed.unordered("SlotFill", ["media", "reference", "xml"]);
 
 /**
  * The fields every slot has: where in its text it stands, in UTF-8 bytes from `from` up to `to`
@@ -1396,6 +1405,55 @@ export const TimebackStored = g.schema.extend(
       ),
     ),
     named("Text slot", g.key(g.on(JsonSlotReference, "xml", "extractor", "start", "name"))),
+    named(
+      "Content JSON",
+      g.contained(
+        g.on(ContentJson, "xml", "extractor", "xmlPlace"),
+        g.on(
+          g.select(JsonSlot, (s) => s.eq(s.fill, "xml")),
+          "xml",
+          "extractor",
+          "place",
+        ),
+      ),
+    ),
+    named(
+      "Content JSON",
+      g.contained(
+        g.on(
+          g.select(JsonSlot, (s) => s.eq(s.fill, "xml")),
+          "xml",
+          "extractor",
+          "place",
+        ),
+        g.on(ContentJson, "xml", "extractor", "xmlPlace"),
+      ),
+    ),
+    named(
+      "Content JSON",
+      g.check("Json_xml_slot_is_a_value", JsonSlot, (s) =>
+        s.and([
+          s.or([
+            s.ne(s.fill, "xml"),
+            s.and([
+              s.eq(s.encoding, "jsonValue"),
+              s.eq(g.Type.base(s.to), g.Num.add(g.Type.base(s.from), 2n)),
+            ]),
+          ]),
+          s.or([s.ne(s.encoding, "jsonValue"), s.eq(s.fill, "xml")]),
+        ]),
+      ),
+    ),
+    named(
+      "Content JSON",
+      g.check("Xml_slot_holds_no_xml", XmlSlot, (s) =>
+        s.and([s.ne(s.fill, "xml"), s.ne(s.encoding, "jsonValue")]),
+      ),
+    ),
+    named(
+      "Content JSON",
+      g.check("Body_slot_holds_no_xml", BodySlot, (s) => s.ne(s.encoding, "jsonValue")),
+    ),
     named("Media slot", g.key(g.on(BodySlot, "bodyDigest", "place", "to"))),
     named(
       "Media slot",
