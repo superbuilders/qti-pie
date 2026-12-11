@@ -18,6 +18,7 @@ import { Duration, Effect, FileSystem, Formatter, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { requiredSettings } from "#pantry/db/script.dictionary.ts";
 import { boxHolds } from "#pantry/test/box.ts";
+import { grizzleDir } from "#pantry/test/grizzle-dir.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 
 /**
@@ -62,6 +63,7 @@ if (import.meta.main) {
  */
 const cleared = {
   QTI_PIE_GRIZZLE_CONFIG: undefined,
+  QTI_PIE_GRIZZLE_DIR: undefined,
   QTI_PIE_PG_DATABASE: undefined,
   QTI_PIE_PG_HOST: undefined,
   QTI_PIE_PG_MIGRATION_PASSWORD: undefined,
@@ -93,9 +95,9 @@ const refusedCase: Gen<RefusedCase> = (source) => ({
 });
 
 /**
- * How many cases {@link refusedCase} draws: 7 settings, each unset and empty.
+ * How many cases {@link refusedCase} draws: 8 settings, each unset and empty.
  */
-const REFUSED_CASES = 7 * 2;
+const REFUSED_CASES = 8 * 2;
 
 /**
  * A case's scratch folder, with the stub psql in `bin/`, a CA file that only exists, the migration
@@ -105,6 +107,7 @@ const scriptScratch = Effect.gen(function* scriptScratch() {
   const fs = yield* FileSystem.FileSystem;
   const root = yield* scratchDirectory("db-script-");
   const bin = `${root}/bin`;
+  const grizzle = yield* grizzleDir;
 
   yield* fs.makeDirectory(bin);
   yield* fs.writeFileString(`${bin}/psql`, stubPsql);
@@ -142,6 +145,7 @@ const scriptScratch = Effect.gen(function* scriptScratch() {
     environment: {
       ...cleared,
       GRIZZLE_PG_BIN: bin,
+      QTI_PIE_GRIZZLE_DIR: grizzle,
       QTI_PIE_PG_CA: `${root}/ca.crt`,
       QTI_PIE_PG_DATABASE: "qti_pie",
       QTI_PIE_PG_HOST: "localhost",
@@ -381,7 +385,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 literal: Formatter.format,
                 oracle: {
                   kind: "specification",
-                  name: "the script's own rule, every QTI_PIE_PG_* setting required and none defaulted to a server it would bring up: one unset or empty is refused with exit 2, named, and the stub psql's log shows that no subcommand connected",
+                  name: "the script's own rule, every QTI_PIE_PG_* setting and QTI_PIE_GRIZZLE_DIR required and none defaulted to a server it would bring up or a grizzle it would guess: one unset or empty is refused with exit 2, named, and the stub psql's log shows that no subcommand connected",
                 },
                 suite: "pantry/db/script-required",
               },

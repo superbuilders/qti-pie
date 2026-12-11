@@ -91,6 +91,7 @@ export QTI_PIE_PG_HOST=localhost QTI_PIE_PG_PORT=5432 QTI_PIE_PG_CA="$PGSSLROOTC
 export QTI_PIE_PG_DATABASE=$db QTI_PIE_PG_MIGRATION_ROLE=${db}_owner
 export QTI_PIE_PG_MIGRATION_PASSWORD_FILE=$secrets/owner.password
 export QTI_PIE_PG_SECRETS=$secrets QTI_PIE_MEDIA=$secrets/media-store QTI_PIE_PG_PROCESSES=1
+export QTI_PIE_GRIZZLE_DIR="$PWD/vendor/grizzle"   # from qti-pie's root: the grizzle whose pinned psql db.sh runs
 ```
 
 From `packages/qti-pie/packages/pantry`:
