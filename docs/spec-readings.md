@@ -6135,7 +6135,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
     2026-12-11, each held by `src/alpha/timeback-codemod.test.ts`: `full-marks` leaves a mapping as written where the
     program reads SCORE anywhere (a condition's `SCORE > 2` among them), since narrowing it could change a verdict;
     `full-marks` writes the old verdict's SCORE rule into an item that declares `normal-maximum` too; `grader-points`
-    rewrites a non-positive `normal-maximum` in place rather than writing a second; and a character reference past
+    rewrites a non-positive `normal-maximum` in place rather than writing a second; `identifiers`, rebinding an
+    interaction to the one declared response no interaction binds, renames every read of the old identifier too;
+    `score-decl` declares an outcome set from SCORE in the pass that declares SCORE; and a character reference past
     U+10FFFF is kept as written, never decoded, so no rule throws (the repairs module's entries refuse such a text).
   - `entities`: an HTML entity name outside comments, CDATA sections and processing instructions (`&nbsp;`,
     `&minus;`) becomes the numeric character reference to its code point, and every C0 control character is deleted;

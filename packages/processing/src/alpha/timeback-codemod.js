@@ -1042,6 +1042,11 @@ function plan(xml) {
     };
     if (unbound.length === 1 && undeclaredBinders.length === 1 && fits(unbound[0][1])) {
       edit({ start: a.start, end: a.end, text: unbound[0][0] });
+      for (const e of els) {
+        const read = READS.has(e.local) ? e.attrs.get("identifier") : undefined;
+        if (read !== undefined && collapsed(read.value) === x)
+          edit({ start: read.start, end: read.end, text: unbound[0][0] });
+      }
       fixes.add("rebind");
     } else if (FIXED_BINDING[i.local] && isNCName(x) && !newDecls.some((n) => n.includes(`identifier="${x}"`))) {
       const t = FIXED_BINDING[i.local];

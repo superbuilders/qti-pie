@@ -9,6 +9,8 @@
  * - `full-marks` never wrote the old service's verdict rule into an item that declares
  *   `normal-maximum`, so such an item kept no SCORE rule.
  * - A character reference past U+10FFFF made the rules throw a `RangeError`.
+ * - `identifiers` rebound an interaction to the one unbound declared response but left the program
+ *   reading the old, undeclared identifier (the codemod defect census: 8 stored items).
  * - `score-decl` declared SCORE but not an outcome set from it, which a second pass then declared, so
  *   a converter's re-run wrote again (FALLBACK-EXPORT's store run: 16 items).
  *
@@ -139,6 +141,25 @@ describe("STORE-DECLARE's codemod, as qti-pie owns it", () => {
     const once = rule("score-decl")(xml) ?? assert.fail("score-decl declares SCORE");
     assert.include(once, `identifier="FEEDBACK-INLINE" cardinality="single" base-type="float"`);
     assert.isNull(rule("score-decl")(once));
+  });
+
+  it("renames every read of an interaction's undeclared response where identifiers rebinds it", () => {
+    const written =
+      rule("identifiers")(
+        item(
+          `<qti-response-declaration identifier="RESPONSE4" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE1" max-choices="1"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE1"/><qti-correct identifier="RESPONSE1"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing>`,
+        ),
+      ) ?? assert.fail("identifiers rebinds the interaction");
+    assert.notInclude(written, "RESPONSE1");
+    const compiled = compiledFrom(written);
+    const graded = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+    const grade = gradedOnce(
+      graded,
+      new Map([["RESPONSE4", textValue("identifier", "A")]]),
+      new Map(),
+    );
+    const summary = summaryOf(graded, "failure" in grade ? grade : grade.result, noGraderFeedback);
+    assert.strictEqual(summary.kind === "graded" ? summary.correct : undefined, true);
   });
 
   it("reads a text holding a character reference past U+10FFFF without throwing", () => {
