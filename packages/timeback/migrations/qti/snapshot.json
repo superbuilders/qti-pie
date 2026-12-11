@@ -32159,7 +32159,7 @@
 				"\"qti\".\"extractor_version\"": "yfeerafbeh",
 				"\"qti\".\"interaction_kind\"": "jcb5tnqhzb",
 				"\"qti\".\"item_trait_kind\"": "zw2lfgr27f",
-				"\"qti\".\"media_type\"": "wfg3gr2xay",
+				"\"qti\".\"media_type\"": "gou5kj25wk",
 				"\"qti\".\"navigation_mode\"": "z6c72e4hfg",
 				"\"qti\".\"operand_kind\"": "b3kpujss5l",
 				"\"qti\".\"reference_attribute\"": "wzi6q4f5yl",
@@ -32315,8 +32315,8 @@
 				"\"qti\".\"__judge_xml_slot_media_iuspipa4o2\"": {"body":{"expressions":5,"kind":"plpgsql"},"kind":"definer","reach":"6kycotg65h"},
 				"\"qti\".\"__judge_xml_slot_pex2pggmzp\"": {"body":{"expressions":14,"kind":"plpgsql"},"kind":"definer","reach":"otpjexxv6s"},
 				"\"qti\".\"__judge_xml_slot_reference_ccsek4h75y\"": {"body":{"expressions":5,"kind":"plpgsql"},"kind":"definer","reach":"6dfg3g5wmo"},
-				"\"qti\".\"__media_type_live_e23aircilw\"": {"body":{"kind":"planned","plans":1},"kind":"invoker","reach":"ganlb7x56d"},
-				"\"qti\".\"__media_type_names_xu2kyebfvv\"": {"body":{"kind":"planned","plans":1},"kind":"invoker","reach":"ganlb7x56d"},
+				"\"qti\".\"__media_type_live_l5trs7as3x\"": {"body":{"kind":"planned","plans":1},"kind":"invoker","reach":"ganlb7x56d"},
+				"\"qti\".\"__media_type_names_gaxb6w3oiq\"": {"body":{"kind":"planned","plans":1},"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__navigation_mode_live_6xkdepk5cz\"": {"body":{"kind":"planned","plans":1},"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__navigation_mode_names_uhf5rddglr\"": {"body":{"kind":"planned","plans":1},"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__now\"": {"body":{"kind":"planned","plans":1},"kind":"definer","reach":"5ihhxzezrc"},
@@ -32502,6 +32502,7 @@
 				"6dfg3g5wmo": {"calls":[],"guarded":[{"reach":"r2ov3jcfqd","when":{"kind":"and","of":[{"kind":"written","table":"\"timeback_stored\".\"xml_slot_reference\""}]}},{"reach":"ugfb7tdh34","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"written","table":"\"timeback_stored\".\"xml_slot_reference\""}}]}},{"reach":"c4xmtul7ye","when":{"kind":"and","of":[{"kind":"standing","side":"added","table":"\"timeback_stored\".\"xml_slot_reference\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"standing","side":"added","table":"\"timeback_stored\".\"xml_slot_reference\""}}]}}],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"6fapr3yrsc": {"calls":[],"guarded":[{"reach":"o2f4y4n5cd","when":{"kind":"and","of":[{"kind":"rows","side":"added","table":"\"qti\".\"interaction\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"rows","side":"added","table":"\"qti\".\"interaction\""}}]}}],"queries":[180,602],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_interaction_4dt4vp2fr6\""],"writes":[]},
 				"6gbr24nrjm": {"calls":[],"guarded":[{"reach":"nupacg4f5g","when":{"kind":"and","of":[{"kind":"written","table":"\"timeback_stored\".\"body_slot\""}]}},{"reach":"ljiuqivbzc","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"written","table":"\"timeback_stored\".\"body_slot\""}}]}},{"reach":"mm65ic4u7g","when":{"kind":"and","of":[{"kind":"standing","side":"added","table":"\"timeback_stored\".\"body_slot\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"standing","side":"added","table":"\"timeback_stored\".\"body_slot\""}}]}}],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
+				"6hclcq4vj5": {"calls":["\"qti\".\"__media_type_names_gaxb6w3oiq\""],"guarded":[],"queries":[],"raises":[],"reads":["\"qti\".\"media\""],"types":[],"writes":[]},
 				"6ihhrouxob": {"calls":[],"guarded":[],"queries":[52],"raises":[[]],"reads":["\"qti\".\"__package_founding_uhrajutine\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__package_founding_uhrajutine\""}]},
 				"6iufc2yerz": {"calls":["\"qti\".\"__judge_prefix\""],"guarded":[{"reach":"pbazaolmw5","when":{"kind":"and","of":[{"kind":"rows","side":"added","table":"\"timeback_stored\".\"content_json\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"rows","side":"added","table":"\"timeback_stored\".\"content_json\""}}]}}],"queries":[346,606],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_content_json_t33i2353k3\""],"writes":[]},
 				"6jree7kq6r": {"calls":[],"guarded":[],"queries":[133,499],"raises":[],"reads":[],"types":[],"writes":[]},
@@ -32707,6 +32708,7 @@
 				"gkg2m4a2xa": {"calls":["\"qti\".\"__row_ff7tcfxrf7\"","\"qti\".\"__row_yn4nmfezbc\""],"guarded":[],"queries":[],"raises":[],"reads":[],"types":["\"qti\".\"__domain_4rhue24ldm\"","\"qti\".\"__text_223td4tbse\"","\"qti\".\"__text_viybvx6n34\""],"writes":[]},
 				"gko626mxky": {"calls":[],"guarded":[{"reach":"uv3dt7tvwn","when":{"kind":"and","of":[{"kind":"rows","side":"added","table":"\"timeback_stored\".\"document_version\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"rows","side":"added","table":"\"timeback_stored\".\"document_version\""}}]}}],"queries":[423],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_document_version_5nnadv22my\""],"writes":[]},
 				"gng6cddipd": {"calls":[],"guarded":[],"queries":[215,403],"raises":[],"reads":[],"types":[],"writes":[]},
+				"gou5kj25wk": {"calls":["\"qti\".\"__media_type_live_l5trs7as3x\""],"guarded":[],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"gp7y4c2x7k": {"calls":["\"qti\".\"__change_source_names_6jvri2ycko\"","\"qti\".\"__document_root_names_jdb4rqp27x\"","\"qti\".\"__standing_names_dagtrpd4d3\""],"guarded":[],"queries":[],"raises":[],"reads":["\"timeback_stored\".\"document_change\""],"types":[],"writes":[]},
 				"gprrf2lywj": {"calls":[],"guarded":[],"queries":[649],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_item_trait_xyfnau2x4s\""],"writes":[]},
 				"gq6tyfyb7i": {"calls":["\"qti\".\"__judge_prefix\""],"guarded":[{"reach":"nlmtp5xr3t","when":{"kind":"and","of":[{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}}]}}],"queries":[3,393],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_document_change_cc5jooit32\""],"writes":[]},
@@ -32729,7 +32731,6 @@
 				"hqwkw2onnj": {"calls":["\"qti\".\"__row_27ymjuxbxk\""],"guarded":[],"queries":[],"raises":[],"reads":[],"types":["\"qti\".\"__domain_4rhue24ldm\"","\"qti\".\"__text_lnwt7qfxxr\"","\"qti\".\"document_root\"","\"timeback_stored\".\"repair_id\""],"writes":[]},
 				"hs2fvxailz": {"calls":[],"guarded":[],"queries":[663],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_test_tools_heymrqnsll\""],"writes":[]},
 				"ht5mg5ikt5": {"calls":["\"qti\".\"__judge_prefix\""],"guarded":[{"reach":"nlmtp5xr3t","when":{"kind":"and","of":[{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}}]}}],"queries":[349,393],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_item_mode_dtcuxxlboa\""],"writes":[]},
-				"htjgmqokku": {"calls":["\"qti\".\"__media_type_names_xu2kyebfvv\""],"guarded":[],"queries":[],"raises":[],"reads":["\"qti\".\"media\""],"types":[],"writes":[]},
 				"hu5bvwhzgq": {"calls":[],"guarded":[],"queries":[168,607],"raises":[],"reads":[],"types":[],"writes":[]},
 				"huy4xv6vna": {"calls":[],"guarded":[{"reach":"cprvfpho4l","when":{"kind":"and","of":[{"kind":"rows","side":"added","table":"\"timeback_stored\".\"json_slot_reference\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"rows","side":"added","table":"\"timeback_stored\".\"json_slot_reference\""}}]}}],"queries":[143,728],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_json_slot_reference_clhtcvsqvd\""],"writes":[]},
 				"i2dwv7pjmf": {"calls":["\"qti\".\"__document_root_names_jdb4rqp27x\""],"guarded":[],"queries":[],"raises":[],"reads":["\"qti\".\"test_root\""],"types":[],"writes":[]},
@@ -33090,7 +33091,6 @@
 				"wejr5tqscv": {"calls":[],"guarded":[],"queries":[7],"raises":[],"reads":[],"types":["\"qti\".\"__text_r56z55hzo2\""],"writes":[]},
 				"wel42kmgli": {"calls":["\"qti\".\"__judge_prefix\""],"guarded":[{"reach":"6wpqpj5oyc","when":{"kind":"and","of":[{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}}]}}],"queries":[394],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_xml_slot_reference_bdgnjjooia\""],"writes":[]},
 				"wf2rdqeh2p": {"calls":["\"qti\".\"__now\""],"guarded":[],"queries":[700],"raises":[],"reads":["\"qti\".\"__timeback_key_head_2rcllqvhhn\""],"types":["\"qti\".\"__domain_4rhue24ldm\""],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__timeback_key_head_2rcllqvhhn\""}]},
-				"wfg3gr2xay": {"calls":["\"qti\".\"__media_type_live_e23aircilw\""],"guarded":[],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"wfowjwoy4x": {"calls":["\"qti\".\"__judge_prefix\""],"guarded":[{"reach":"6wpqpj5oyc","when":{"kind":"and","of":[{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"and","of":[{"atLeast":1,"kind":"firing"},{"kind":"not","of":{"atLeast":2,"kind":"firing"}}]}}]}}],"queries":[394],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_package_bundle_ojx2pbqbns\""],"writes":[]},
 				"wgv346uvsy": {"calls":[],"guarded":[],"queries":[708],"raises":[[]],"reads":["\"qti\".\"__package_founding_uhrajutine\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__package_founding_uhrajutine\""}]},
 				"whfz4vgojp": {"calls":["\"qti\".\"__judge_net_item_ref_trait_uahkd4dfwq\""],"guarded":[],"queries":[476],"raises":[],"reads":[],"types":[],"writes":[]},
@@ -33206,7 +33206,7 @@
 				"\"__qti_zik7jovgsm\".\"late_submission\"": {"indexes":0,"read":"sovhvgxlb3","row":"ganlb7x56d","toast":0,"triggers":[]},
 				"\"__qti_zik7jovgsm\".\"max_attempts\"": {"indexes":0,"read":"zvpbitdsbg","row":"ganlb7x56d","toast":0,"triggers":[]},
 				"\"__qti_zik7jovgsm\".\"max_time\"": {"indexes":0,"read":"hddzhqiml3","row":"ganlb7x56d","toast":0,"triggers":[]},
-				"\"__qti_zik7jovgsm\".\"media\"": {"indexes":0,"read":"htjgmqokku","row":"ganlb7x56d","toast":0,"triggers":[]},
+				"\"__qti_zik7jovgsm\".\"media\"": {"indexes":0,"read":"6hclcq4vj5","row":"ganlb7x56d","toast":0,"triggers":[]},
 				"\"__qti_zik7jovgsm\".\"media_reference\"": {"indexes":0,"read":"26fgcdvlxd","row":"ganlb7x56d","toast":0,"triggers":[]},
 				"\"__qti_zik7jovgsm\".\"min_time\"": {"indexes":0,"read":"32einmziwt","row":"ganlb7x56d","toast":0,"triggers":[]},
 				"\"__qti_zik7jovgsm\".\"normal_maximum\"": {"indexes":0,"read":"x2tw3ndjij","row":"ganlb7x56d","toast":0,"triggers":[]},
@@ -38686,12 +38686,12 @@
 			"f82f8ab0adaa92f160c02bafdf290d76fbf067af2715e0201263906757a5bcc8": "7c335243d4ecf7ef0ed52e91a4c8ee9cfc9805d065854b922f3adfb1e961306f"
 		}
 	},
-	"fingerprint": "3ecc352954a9fe47b2bfe69edd68ad055a923e4590dc79e8cb3240da999d65c1",
+	"fingerprint": "4b59fbfd9de54de96b696b28a3da5749c53d84c0e24cbd2cb137f5a329fe822c",
 	"format": "14:c453db6673df2e9efdc58333f76c3aa222bc0a98c84c2228c5dacb4894777d90",
 	"levels": [
 		{
 			"bases": [],
-			"fingerprint": "29ec290885f93b6087533ad03dc8ecf4d16148561318e07ad05eacd490df5124",
+			"fingerprint": "08bf58e916af7174dcdfc69db295b60a3a209b65a094703235b25de0f6bf59d5",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"Test facts","source":"design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §5.98, §5.129, §5.141, §5.159: a test's root, parts ordered gaplessly from 0, sections, nested sections, members ordered gaplessly from 0, time limits, attempts, late submission and item session control, each scope with one role (tests.ts)"},"from":{"relation":"AdaptivePoolItem","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"section","kind":"field"}]},"kind":"contained","to":{"relation":"AdaptiveSection","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"section","kind":"field"}]}},"law":"__adaptive_pool_item_in_adaptive_section_2rh5lolxti"},
 				{"described":{"entry":{"kind":"declared","name":"Test facts","source":"design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §5.98, §5.129, §5.141, §5.159: a test's root, parts ordered gaplessly from 0, sections, nested sections, members ordered gaplessly from 0, time limits, attempts, late submission and item session control, each scope with one role (tests.ts)"},"from":{"relation":"AdaptivePoolItem","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"section","kind":"field"},{"field":"item","kind":"field"},{"field":"itemPackage","kind":"field"},{"field":"document","kind":"field"}]},"kind":"contained","to":{"relation":"TestMember","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"section","kind":"field"},{"field":"item","kind":"field"},{"field":"itemPackage","kind":"field"},{"field":"document","kind":"field"}]}},"law":"__adaptive_pool_item_in_test_member_yptlcxdb56"},
@@ -38841,7 +38841,7 @@
 			"bases": [
 				"Qti"
 			],
-			"fingerprint": "597793223e818781ecb8244065c62fbbc710680949435bd6775d2034fac6188e",
+			"fingerprint": "26c2c26c16b25ec6bf357d6cc24ba3713df5c2414315d4014d6ad1f6444a9c88",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"Every trait stated","source":"reading `package-item-ref`: every trait of the item a test member names (traits.ts ItemTrait at its TestMember's itemPackage and document, ItemRefItemTrait) is stated at the test's own package (tests.ts ItemRefTrait), so a reader of a test reads its members' traits (adaptive, template processing, upload, a file declaration, no SCORE) in the test's package, written by the test's publish"},"from":{"relation":"ItemRefItemTrait","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"trait","kind":"field"}]},"kind":"contained","to":{"relation":"ItemRefTrait","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"trait","kind":"field"}]}},"law":"__item_ref_item_trait_in_item_ref_trait_uzvfxvgb7n"},
 				{"described":{"entry":{"kind":"declared","name":"Trait of its item","source":"reading `package-item-ref`: every trait a test member states (tests.ts ItemRefTrait, contained in TestMember) is a trait of the item it names in the item's own package (traits.ts ItemRefTraitItem into ItemTrait), each trait an item document's fact: its ItemMode adaptive or with template processing, a qti-upload-interaction, a declaration of base type file, or no SCORE outcome of cardinality single and base type float (reading `cat-score-declared`)"},"from":{"relation":"ItemRefTraitItem","selection":{"conjuncts":[]},"terms":[{"field":"itemPackage","kind":"field"},{"field":"document","kind":"field"},{"field":"trait","kind":"field"}]},"kind":"contained","to":{"relation":"ItemTrait","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"trait","kind":"field"}]}},"law":"__item_ref_trait_item_in_item_trait_yhhgyu2655"}
@@ -38853,7 +38853,7 @@
 			"bases": [
 				"QtiTraits"
 			],
-			"fingerprint": "dc2c200c8da81a474042967f4b7dc4e958cffb955c0437dc8ccabc9291955533",
+			"fingerprint": "0e917324d1d1cf4388d6796bca92d01e2c8c041f7c73d76b9723fb751bfcca2f",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"Media slot","source":"lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-8 byte range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text"},"from":{"relation":"BodyContent","selection":{"conjuncts":[]},"terms":[{"field":"bodyDigest","kind":"field"},{"field":"slots","kind":"pred"}]},"kind":"contained","to":{"relation":"BodySlot","selection":{"conjuncts":[]},"terms":[{"field":"bodyDigest","kind":"field"},{"field":"place","kind":"field"}]}},"law":"__body_content_in_body_slot_d6nninyth4"},
 				{"described":{"entry":{"kind":"declared","name":"Version body","source":"lane READ-PATH (QTI-service: the body carries write-time fields) and design T (Neon round 2 A-9): every kept version names its body, stored once by its own digest"},"fields":["bodyDigest"],"kind":"primaryKey","relation":"BodyContent"},"law":"__body_content_pk_body_digest_n2fbbvczvy"},
@@ -38962,7 +38962,7 @@
 			"bases": [
 				"TimebackStored"
 			],
-			"fingerprint": "7587dfcb8a444bd569700c7660145678a949d0e1a37e8c4a03b9bb1abce5ce98",
+			"fingerprint": "7efcaf6bbfbbff5573721873fa67c96de3227d7b460b86b6d2753d382f308ba5",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"Reference target","source":"plan §3 (tests across packages), timeback-layer-review F1-F3 and design T: each external reference of a bundled document names a key of its kind, as its bytes say, whether or not that key exists, keyed by pantry's DocumentReference row, and every one has its target"},"from":{"relation":"BundledExternalReference","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"name","kind":"field"}]},"kind":"contained","to":{"relation":"ReferenceTarget","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"name","kind":"field"}]}},"law":"__bundled_external_reference_in_reference_target_vp6caf6755"},
 				{"described":{"entry":{"kind":"declared","name":"Loaded history first","source":"plan §2 (bulk load): TimeBack's loaded changes are a prefix of the key's history, before every change this store makes"},"kind":"check","name":"Loaded_before_stored","relation":"ChangeStep"},"law":"__change_step_check_loaded_before_stored_mvwhfsm3he"},
@@ -39275,6 +39275,10 @@
 		],
 		"MediaType": [
 			{
+				"handle": "application/json",
+				"kind": "live"
+			},
+			{
 				"handle": "application/pdf",
 				"kind": "live"
 			},
@@ -39296,6 +39300,14 @@
 			},
 			{
 				"handle": "audio/webm",
+				"kind": "live"
+			},
+			{
+				"handle": "image/avif",
+				"kind": "live"
+			},
+			{
+				"handle": "image/bmp",
 				"kind": "live"
 			},
 			{
@@ -39328,6 +39340,10 @@
 			},
 			{
 				"handle": "video/mp4",
+				"kind": "live"
+			},
+			{
+				"handle": "video/ogg",
 				"kind": "live"
 			},
 			{

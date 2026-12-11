@@ -100,11 +100,11 @@ RETURN '{"adaptive","autoplay","fileDeclaration","partialCredit","templateProces
 
 REVOKE ALL ON FUNCTION "qti"."__item_trait_kind_names_yhb2a6fqe3"() FROM PUBLIC;
 
-CREATE FUNCTION "qti"."__media_type_names_xu2kyebfvv"() RETURNS "pg_catalog"."name"[]
+CREATE FUNCTION "qti"."__media_type_names_gaxb6w3oiq"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN '{"application/pdf","audio/mp4","audio/mpeg","audio/ogg","audio/wav","audio/webm","image/gif","image/jpeg","image/png","image/svg+xml","image/webp","text/javascript","text/vtt","video/mp4","video/webm","withheld"}'::"pg_catalog"."name"[];
+RETURN '{"application/json","application/pdf","audio/mp4","audio/mpeg","audio/ogg","audio/wav","audio/webm","image/avif","image/bmp","image/gif","image/jpeg","image/png","image/svg+xml","image/webp","text/javascript","text/vtt","video/mp4","video/ogg","video/webm","withheld"}'::"pg_catalog"."name"[];
 
-REVOKE ALL ON FUNCTION "qti"."__media_type_names_xu2kyebfvv"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "qti"."__media_type_names_gaxb6w3oiq"() FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__navigation_mode_names_uhf5rddglr"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -280,11 +280,11 @@ RETURN X'FE'::bit varying;
 
 REVOKE ALL ON FUNCTION "qti"."__item_trait_kind_live_37qqae5kgi"() FROM PUBLIC;
 
-CREATE FUNCTION "qti"."__media_type_live_e23aircilw"() RETURNS bit varying
+CREATE FUNCTION "qti"."__media_type_live_l5trs7as3x"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN X'FFFF'::bit varying;
+RETURN X'FFFFF0'::bit varying;
 
-REVOKE ALL ON FUNCTION "qti"."__media_type_live_e23aircilw"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "qti"."__media_type_live_l5trs7as3x"() FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__navigation_mode_live_6xkdepk5cz"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -461,7 +461,7 @@ CREATE DOMAIN "qti"."interaction_kind" AS smallint CONSTRAINT "check" CHECK (VAL
 
 CREATE DOMAIN "qti"."item_trait_kind" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__item_trait_kind_live_37qqae5kgi"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE DOMAIN "qti"."media_type" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("qti"."__media_type_live_e23aircilw"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "qti"."media_type" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 24 THEN "pg_catalog"."get_bit"("qti"."__media_type_live_l5trs7as3x"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
 CREATE DOMAIN "qti"."navigation_mode" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__navigation_mode_live_6xkdepk5cz"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
@@ -1116,7 +1116,7 @@ COMMENT ON FUNCTION "qti"."__interaction_kind_names_biernh5uq4"() IS 'names of r
 
 COMMENT ON FUNCTION "qti"."__item_trait_kind_names_yhb2a6fqe3"() IS 'names of roster ItemTraitKind (78a8cc81603dc636aa91f0dc83e37e168b1f41181ec42bac2c1383570a56a791)';
 
-COMMENT ON FUNCTION "qti"."__media_type_names_xu2kyebfvv"() IS 'names of roster MediaType (14837fdebb1a82366ea45ae006a586bc8385ef7ac70efe130bbd6f18043a2b25)';
+COMMENT ON FUNCTION "qti"."__media_type_names_gaxb6w3oiq"() IS 'names of roster MediaType (76644816786a0d03e446b3772c68f646d342a634c19f4aa3dc93c76743bc2937)';
 
 COMMENT ON FUNCTION "qti"."__navigation_mode_names_uhf5rddglr"() IS 'names of roster NavigationMode (212a6dff903123f392491c2f3ec3a31e72ad1c9ff480b4d16acd060b414c19f0)';
 
@@ -1176,7 +1176,7 @@ COMMENT ON FUNCTION "qti"."__interaction_kind_live_fjvhygyip3"() IS 'live codes 
 
 COMMENT ON FUNCTION "qti"."__item_trait_kind_live_37qqae5kgi"() IS 'live codes of roster ItemTraitKind (81c5f5fc8ba40698944d57540929dee29893d3bf66a84aacfe8dc2be09d996e3)';
 
-COMMENT ON FUNCTION "qti"."__media_type_live_e23aircilw"() IS 'live codes of roster MediaType (dfe20cbcac0fbeb1cdcd1f1bfd621d20f6819afee84f2f1a4dca833f0d951f46)';
+COMMENT ON FUNCTION "qti"."__media_type_live_l5trs7as3x"() IS 'live codes of roster MediaType (567d64af3e5bd0ad1534623c63ed4513027cb6c852ad3f72501186407adbd2d6)';
 
 COMMENT ON FUNCTION "qti"."__navigation_mode_live_6xkdepk5cz"() IS 'live codes of roster NavigationMode (f80b6953419f9aa8ea93323a6d5e3f06182c57018d537842383ceca681622491)';
 
