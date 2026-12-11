@@ -351,7 +351,9 @@ export const unreadableNumberLiteral = (root: XmlElement): XmlElement => {
 
 /**
  * Fallback `match-container-member`: a match of a multiple or ordered variable and a single
- * expression of its base type reads as the single's membership of the container.
+ * expression of its base type reads as the single's membership of the container, the single
+ * first; its comments and text stay where they stood. A match holding an element of another
+ * namespace is left as written, as `numeric-match-literal` leaves one.
  *
  * @param root - The item.
  * @returns The item, those matches read.
@@ -361,7 +363,11 @@ export const matchContainerMember = (root: XmlElement): XmlElement => {
 
   return mapped(root, (element) => {
     const operands = qtiChildren(element);
-    if (!isQti(element, "qti-match") || operands.length !== 2) {
+    if (
+      !isQti(element, "qti-match") ||
+      operands.length !== 2 ||
+      element.children.some((child) => child.kind === "element" && child.namespace !== qtiNamespace)
+    ) {
       return element;
     }
 
@@ -390,7 +396,13 @@ export const matchContainerMember = (root: XmlElement): XmlElement => {
     return {
       ...element,
       attributes: [],
-      children: [singleOperand, containerOperand],
+      children: element.children.map((child) => {
+        if (child.kind !== "element") {
+          return child;
+        }
+
+        return child === operands[0] ? singleOperand : containerOperand;
+      }),
       local: "qti-member",
     };
   });

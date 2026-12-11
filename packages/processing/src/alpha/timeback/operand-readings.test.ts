@@ -13,13 +13,15 @@ import { timeBackResponses } from "#processing/alpha/service.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import {
+  matchContainerMember,
   memberSingleContainer,
   singleIntoContainerOutcome,
 } from "#processing/alpha/timeback/operand-readings.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import type { Value } from "#processing/value.ts";
-import type { XmlElement } from "#processing/xml.ts";
+import { qtiChildren } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
@@ -424,5 +426,105 @@ describe("member-single-container", () => {
         assert.isTrue(repaired === root || compiles(repaired));
       },
     ),
+  );
+});
+
+/**
+ * What a match's children are besides its operands: each text's characters, each comment, and an
+ * operand's slot.
+ *
+ * @param children - The children.
+ * @returns Their skeleton.
+ */
+const skeleton = (children: readonly XmlNode[]): readonly string[] =>
+  children.map((child) => {
+    if (child.kind === "text") {
+      return child.value;
+    }
+
+    return child.kind === "element" ? "operand" : child.kind;
+  });
+
+/**
+ * The condition an item scored by {@link scoredIf} tests.
+ *
+ * @param root - The item.
+ * @returns The condition.
+ */
+const conditionOf = (root: XmlElement): XmlElement => {
+  const [processing] = qtiChildren(root).filter(
+    (child) => child.local === "qti-response-processing",
+  );
+  const [rule] = processing === undefined ? [] : qtiChildren(processing);
+  const [taken] = rule === undefined ? [] : qtiChildren(rule);
+  const [condition] = taken === undefined ? [] : qtiChildren(taken);
+
+  return condition ?? assert.fail("a condition");
+};
+
+/**
+ * What may stand between a match's operands: nothing, white space, a comment.
+ */
+const separators = ["", " ", "<!-- c -->"] as const;
+
+/**
+ * Every match of RESPONSE (multiple) and one choice: either first, each separator before, between
+ * and after them, and with or without an element of another namespace after the first.
+ */
+const [firstMatch, ...otherMatches] = [false, true].flatMap((containerFirst) =>
+  [false, true].flatMap((foreign) =>
+    separators.flatMap((before) =>
+      separators.flatMap((between) =>
+        separators.map((after) => ({ after, before, between, containerFirst, foreign })),
+      ),
+    ),
+  ),
+);
+
+describe("match-container-member", () => {
+  it.effect(
+    "keeps a match's comments and text where they stood, and leaves one holding another namespace's element",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "qti-match of a multiple identifier response and an identifier literal, either first, nothing, white space or a comment before, between and after them, with or without another namespace's element",
+          members: [firstMatch ?? assert.fail("a match"), ...otherMatches],
+          oracle:
+            "XML's infoset (comments and character data are no operands of QTI 3.0.1's expressions) and the core's compileItem: the repair renames the match and orders its operands, and the item compiles",
+          suite: "processing/alpha/timeback-match-container-member-keeps",
+        },
+        ({ after, before, between, containerFirst, foreign }) => {
+          const [first, second] = containerFirst
+            ? [variable, literal("identifier", "A")]
+            : [literal("identifier", "A"), variable];
+          const root = rootOf(
+            item(
+              response("multiple", "identifier", ["A"]),
+              choices(4),
+              scoredIf(
+                `<qti-match>${before}${first}${foreign ? `<x:note xmlns:x="urn:example:note"/>` : ""}${between}${second}${after}</qti-match>`,
+              ),
+            ),
+          );
+          const repaired = matchContainerMember(root);
+          if (foreign) {
+            assert.strictEqual(repaired, root);
+            return;
+          }
+
+          const match = conditionOf(root);
+          const member = conditionOf(repaired);
+          assert.deepStrictEqual(
+            [member.local, skeleton(member.children)],
+            ["qti-member", skeleton(match.children)],
+          );
+          assert.deepStrictEqual(
+            qtiChildren(member).map((each) => each.local),
+            ["qti-base-value", "qti-variable"],
+          );
+          assert.isTrue(compiles(repaired));
+        },
+      ),
   );
 });
