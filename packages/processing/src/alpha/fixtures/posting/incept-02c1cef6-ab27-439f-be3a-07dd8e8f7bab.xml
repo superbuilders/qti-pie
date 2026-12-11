@@ -1,0 +1,32 @@
+<qti-assessment-item identifier="incept-02c1cef6-ab27-439f-be3a-07dd8e8f7bab" time-dependent="false" title="L.3.2.b - Commas with the names of places" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>comma pos5</qti-value>
+<qti-value>comma pos6</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Correct the sentence by adding any missing commas. If the sentence is already correct, don’t add any commas.</h4> </div>
+<div id="reference_text"> <p>The/&gt; librarians/&gt; visiting/&gt; from/&gt; Madison/&gt; Wisconsin/&gt; quickly/&gt; shelved/&gt; the/&gt; returned/&gt; books.</p> </div>
+<qti-gap-match-interaction max-associations="2" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="comma" match-max="2">
+                    ,
+                </qti-gap-text>
+</qti-gap-match-interaction>
+<qti-feedback-block identifier="CORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>You placed the commas in exactly the right spots—nice work!</strong><br/><br/><strong>The rule:</strong><br/>When a city and its state (or country) appear in the <em>middle</em> of a sentence, the city name is followed by a comma, and the state name is also followed by a comma. These two commas act like little handles that pick up the whole place-name and set it inside the sentence.<br/><br/><strong>Step-by-step for this sentence:</strong><br/>• Find the place-name: <em>Madison Wisconsin</em>.<br/>• Put a comma right after the city: <em>Madison,</em><br/>• Because the sentence keeps going after the state, add another comma right after <em>Wisconsin,</em> to close the phrase.<br/>• No other commas are needed because the rest of the sentence is a simple, straight line.<br/><br/><strong>The finished sentence:</strong><br/>The librarians visiting from Madison, Wisconsin, quickly shelved the returned books. </p>
+</qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block identifier="INCORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Let’s review the comma rule for city–state phrases so you can see exactly where the commas belong.</strong><br/><br/><strong>The rule:</strong><br/>When you name a city and its state in the <em>middle</em> of a sentence, you need a comma after the city <em>and</em> another comma after the state. Think of them like opening and closing gates around the place-name.<br/><br/><strong>Apply the rule to this sentence:</strong><br/>1. Spot the city and state: <em>Madison Wisconsin</em>.<br/>2. Open the gates: place the first comma after <em>Madison</em>.<br/>3. Close the gates: place the second comma after <em>Wisconsin</em> because the sentence keeps going.<br/><br/><strong>Here is the sentence with the commas in the right places:</strong><br/>The librarians visiting from Madison, Wisconsin, quickly shelved the returned books.<br/><br/>Those two commas make the sentence clear and easy to read. </p>
+</qti-content-body>
+</qti-feedback-block>
+</qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

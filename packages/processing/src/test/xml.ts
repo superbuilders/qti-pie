@@ -9,7 +9,7 @@ import { Effect } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { compileItemWith } from "#processing/compile/document.ts";
 import { gradeAnswerWith } from "#processing/grade.ts";
-import type { AnswerGrade, Graded } from "#processing/grade.ts";
+import type { Answered, AnswerGrade, Graded } from "#processing/grade.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -51,6 +51,36 @@ export const compiledAgainst = (xml: string, rubrics: Rubrics): Checked<Compiled
   compileItemWith(rootOf(xml), { sha256: "2".repeat(64) }, operatorTable, rubrics);
 
 /**
+ * Grade one answer to an item, answered as given: a fresh session, its take run.
+ *
+ * @param answered - The item, delivered alone or posted to a service.
+ * @param responses - Each response's value; every declared response must be named.
+ * @param evaluations - What is in for its recorded operators and outside graders.
+ * @returns The grade, or the failure.
+ */
+const gradedAs = (
+  answered: Extract<Answered, { readonly kind: "item" | "posted" }>,
+  responses: ReadonlyMap<string, Value>,
+  evaluations: ReadonlyMap<number, Evaluation>,
+): Failed | Graded<AnswerGrade> => {
+  const { item } = answered;
+  const seed = processingSeed("service", "item", item.identifier);
+  const take = takeWith(operatorTable, item, seed, new Map(), new Map());
+  if ("failure" in take) {
+    return take;
+  }
+
+  return gradeAnswerWith(operatorTable, {
+    answered,
+    context: new Map(),
+    evaluations,
+    readAt: { microseconds: 1n },
+    responses: { kind: "posted", values: responses },
+    session: { duration: 0, numAttempts: 0n, prior: { kind: "none" }, seed, take },
+  });
+};
+
+/**
  * Grade one answer to an item as a stateless service does: a fresh session, its take run, the
  * responses posted.
  *
@@ -63,19 +93,19 @@ export const gradedOnce = (
   item: CompiledItem,
   responses: ReadonlyMap<string, Value>,
   evaluations: ReadonlyMap<number, Evaluation>,
-): Failed | Graded<AnswerGrade> => {
-  const seed = processingSeed("service", "item", item.identifier);
-  const take = takeWith(operatorTable, item, seed, new Map(), new Map());
-  if ("failure" in take) {
-    return take;
-  }
+): Failed | Graded<AnswerGrade> => gradedAs({ item, kind: "item" }, responses, evaluations);
 
-  return gradeAnswerWith(operatorTable, {
-    answered: { item, kind: "item" },
-    context: new Map(),
-    evaluations,
-    readAt: { microseconds: 1n },
-    responses: { kind: "posted", values: responses },
-    session: { duration: 0, numAttempts: 0n, prior: { kind: "none" }, seed, take },
-  });
-};
+/**
+ * Grade one answer to an item as a grading service takes a player's posting (`posted`): a fresh
+ * session, its take run, the responses processed as posted, nothing judged.
+ *
+ * @param item - The item.
+ * @param responses - Each response's value; every declared response must be named.
+ * @param evaluations - What is in for its recorded operators and outside graders.
+ * @returns The grade, or the failure.
+ */
+export const postedOnce = (
+  item: CompiledItem,
+  responses: ReadonlyMap<string, Value>,
+  evaluations: ReadonlyMap<number, Evaluation>,
+): Failed | Graded<AnswerGrade> => gradedAs({ item, kind: "posted" }, responses, evaluations);

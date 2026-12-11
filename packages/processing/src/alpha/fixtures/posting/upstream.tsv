@@ -1,0 +1,5 @@
+item	posted	score	correct
+incept-02c1cef6-ab27-439f-be3a-07dd8e8f7bab	{"RESPONSE":["comma pos5","comma pos6"]}	0	false
+incept-02c8c6e1-169f-499f-b98d-5a6b370bfd30	{"RESPONSE":["comma pos13"]}	0	false
+q-68a9d63346f91a057d426502	{"RESPONSE1":"balanced","RESPONSE2":"unbalanced","RESPONSE3":"0.5","RESPONSE4":"rightward"}	0	false
+q-68c05458bffbf15869d45531	{"RESPONSE1":"balanced","RESPONSE2":"unbalanced","RESPONSE3":"0.5","RESPONSE4":"rightward"}	0	false

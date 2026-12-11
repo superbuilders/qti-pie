@@ -971,6 +971,17 @@ against it. A reading that is not an information-model-over-XSD case says which 
   are all graded as written, as TimeBack's old service graded them, and the mask stays in the content as delivery.
   QTI-service's ruling of 2026-12-11 on 26 census items that scored lower than upstream. A point off its image or
   stage still makes a key unenterable.
+- [`service-posting`] **An answer a grading service posts for a player it does not deliver is processed as posted, nothing judged:
+  a value naming a choice or gap the interaction does not hold binds and scores what the item's processing gives it.**
+  Admission's tier (a) refuses a value "no conforming interaction can produce" (reading `response-limits`), since
+  plate's interactions produce every value an answer it delivers holds. A service that grades another player's
+  postings (TimeBack's grading endpoint, `Answered`'s `posted`) holds no such guarantee: TimeBack's client posts
+  `0.5` to an inline choice offering `zero-point-five`, and incept's gap matches post tiles to gaps the item does not
+  hold. TimeBack's old service bound whatever was posted and ran the item's processing, which matched no key and
+  scored 0; a refusal would leave the child's answer ungraded, which is worse. So a posted answer is graded as a
+  sitting's end grades its responses: the values in force hide what they close, and nothing is refused. QTI-service's
+  ruling of 2026-12-11, held by `alpha/timeback-posting.test.ts` over every interaction that posts identifiers and by
+  store items with upstream's recorded replies.
 - [`pattern-mask-escapes`] **In a `pattern-mask`, a category escape follows the Unicode version the engine ships, and `\i` and `\c` follow
   XML 1.0 Second Edition's name characters, as XML Schema 1.0 reads them.** The information model takes
   `pattern-mask`'s language from Appendix F of XML Schema Part 2 (sections 5.48.4 and 5.162.5). In XML Schema Part 2

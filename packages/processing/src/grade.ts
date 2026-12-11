@@ -104,12 +104,18 @@ export interface ItemSession {
 
 /**
  * What an answer answers: a test's member, whose item and effective `validate-responses` (QTI 3.0.1
- * §7.19.7) its test's item ref holds, read from the document, never a caller's flag; or an item
+ * §7.19.7) its test's item ref holds, read from the document, never a caller's flag; an item
  * delivered alone, in no test part, where validate-responses is not applicable, so nothing is
- * validated.
+ * validated; or an item a grading service answers for a player it does not deliver (`posted`),
+ * which takes whatever the player posts: no interaction of this engine produced the values, so
+ * none is judged, tier (a) included, and each is processed as posted, as a sitting's end grades
+ * its responses (QTI-service's ruling of 2026-12-11, reading `service-posting`). A value naming a
+ * choice or gap the interaction does not hold matches no key and scores what the item's own
+ * processing gives it, never a refusal.
  */
 export type Answered =
   | { readonly item: CompiledItem; readonly kind: "item" }
+  | { readonly item: CompiledItem; readonly kind: "posted" }
   | { readonly kind: "member"; readonly ref: string; readonly test: CompiledTest };
 
 /**
@@ -145,7 +151,7 @@ interface AnsweredItem {
  * @returns The item and whether validate-responses applies.
  */
 const answeredItem = (answered: Answered): AnsweredItem => {
-  if (answered.kind === "item") {
+  if (answered.kind === "item" || answered.kind === "posted") {
     return { item: answered.item, validate: false };
   }
 
@@ -620,7 +626,7 @@ const answerDigest = (input: AnswerInput): Digest =>
   textDigest(
     fieldsText({
       answered:
-        input.answered.kind === "item"
+        input.answered.kind === "item" || input.answered.kind === "posted"
           ? fieldsText({
               item: input.answered.item.digest.sha256,
               kind: input.answered.kind,
@@ -804,7 +810,9 @@ export const gradeAnswerWith = <K extends ExpressionKind>(
     admission,
     graded: asGraded,
     shown,
-  } = admitted(item, input.session, input.responses, validate);
+  } = input.answered.kind === "posted"
+    ? { ...atTheEnd(item, input.session, input.responses), admission: undefined }
+    : admitted(item, input.session, input.responses, validate);
   const proof: GradeProof = {
     inputDigest: answerDigest({ ...input, responses: asGraded }),
     prior: priorOf(input.session.prior),
@@ -812,7 +820,7 @@ export const gradeAnswerWith = <K extends ExpressionKind>(
     readAt: input.readAt,
     responses: [readOf(asGraded)],
   };
-  if (admission.reasons.length > 0) {
+  if (admission !== undefined && admission.reasons.length > 0) {
     return mint({ responses: shown, result: { admission, kind: "refused" } }, proof);
   }
 
