@@ -53,7 +53,7 @@ import {
 } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import { Argument, Command, Flag } from "effect/cli";
-import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
+import { ImportLive, loaderWriters, uploaderDb } from "#pantry/db/layer.ts";
 import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { asiRootOf, writeAdmissionPackage } from "#pantry/package/admission.ts";
@@ -62,11 +62,12 @@ import { parsePackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 
 /**
- * How many files the admission reads, and packages it writes and hands `admitPackage`, at once: one
- * for each CPU the machine reports, never a number of its own, as the package reader does.
+ * How many files the admission reads, and packages and roster entries it writes, at once: one for
+ * each CPU the machine reports, never a number of its own, as the package reader does. Its imports
+ * are counted otherwise, by the uploader login's sessions ({@link loaderWriters}), and
  * `admitPackage` imports as many of those at once as its process's memory holds.
  */
-const ADMIT_CONCURRENCY = availableParallelism();
+const fileConcurrency = availableParallelism();
 /**
  * Where an admitted document's digest goes: `suite`, plate's committed admitted set, for a document
  * a free suite or a harness reads; `snapshot`, a local file beside the QTI database snapshot the
@@ -281,7 +282,7 @@ const treePlaces = (root: string, source: Source, scope: Scope) =>
                   ]
                 : [];
             }),
-          { concurrency: ADMIT_CONCURRENCY },
+          { concurrency: fileConcurrency },
         ),
         Stream.flattenIterable,
       );
@@ -442,7 +443,7 @@ const packagesCommand = Command.make(
                 { first, source: place.source },
               )
             : Effect.succeed({ first, source: place.source }),
-        { concurrency: ADMIT_CONCURRENCY, unordered: true },
+        { concurrency: fileConcurrency, unordered: true },
       ),
       Stream.runFold(
         () => ({ collected: 0, packaged: 0, snapshot: 0, tree: 0 }),
@@ -478,13 +479,14 @@ const importCommand = Command.make(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const db = yield* uploaderDb;
+    const writers = yield* loaderWriters;
     const verdicts = path.join(directory, "verdicts.jsonl");
 
     yield* fs.writeFileString(verdicts, "");
 
     const counts = yield* linesIn(path.join(directory, "packages.jsonl"), Packaged).pipe(
       Stream.mapEffect(({ folder, name }) => admitPackage(db.workload, folder, name), {
-        concurrency: ADMIT_CONCURRENCY,
+        concurrency: writers,
         unordered: true,
       }),
       Stream.mapEffect((verdict) => Effect.as(appendLine(verdicts, verdict), verdict._tag)),
@@ -713,7 +715,7 @@ const writeCommand = Command.make(
             ),
             Number(scopes.includes("suite")),
           ),
-        { concurrency: ADMIT_CONCURRENCY },
+        { concurrency: fileConcurrency },
       ),
       Stream.runFold(
         () => 0,

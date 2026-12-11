@@ -25,8 +25,15 @@ import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { Cause, ConfigProvider, Effect, Exit, FileSystem, Layer } from "effect";
-import { authorDb, RoundtripLive, uploaderDb } from "#pantry/db/layer.ts";
+import {
+  authorDb,
+  ImportLive,
+  loaderWriters,
+  RoundtripLive,
+  uploaderDb,
+} from "#pantry/db/layer.ts";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
+import { logins } from "#pantry/installations.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 
 /**
@@ -86,16 +93,19 @@ const isProduction = (file: string): boolean =>
 const loginLayers = RoundtripLive;
 
 /**
- * Run `use` over {@link loginLayers}, built from {@link unusedServer} with a CA and a secrets folder
- * of this run's own, so a concurrent run of the suite never rewrites the CA this one reads, and
- * released once it returns. Oracle: grizzle itself, `DbLayer.make` and `Db.open`. Bound: the two
- * logins and their committed served modules; residual none.
+ * Run `use` over `layers`, built from {@link unusedServer} with a CA and a secrets folder of this
+ * run's own, so a concurrent run of the suite never rewrites the CA this one reads, and released
+ * once it returns. Oracle: grizzle itself, `DbLayer.make` and `Db.open`. Bound: the logins the
+ * layers serve and their committed served modules; residual none.
  *
+ * @param layers - The layers, which need only the settings and Node's services.
  * @param use - What runs over the layers.
+ * @param settings - The settings beside the unused server's.
  * @returns What `use` returns; fails as the layers' build or `use` fails.
  */
-const overLoginLayers = <A, E>(
-  use: Effect.Effect<A, E, Layer.Success<typeof loginLayers>>,
+const overLayers = <ROut, LE, A, E>(
+  layers: Layer.Layer<ROut, LE>,
+  use: Effect.Effect<A, E, ROut>,
   settings: Readonly<Record<string, string>>,
 ) =>
   Effect.gen(function* builtOver() {
@@ -107,7 +117,7 @@ const overLoginLayers = <A, E>(
     yield* fs.writeFileString(ca, unusedCa);
 
     return yield* use.pipe(
-      Effect.provide(loginLayers),
+      Effect.provide(layers),
       Effect.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
@@ -120,6 +130,18 @@ const overLoginLayers = <A, E>(
       ),
     );
   }).pipe(Effect.scoped);
+
+/**
+ * Run `use` over {@link loginLayers}, as {@link overLayers} runs it.
+ *
+ * @param use - What runs over the layers.
+ * @param settings - The settings beside the unused server's.
+ * @returns What `use` returns; fails as the layers' build or `use` fails.
+ */
+const overLoginLayers = <A, E>(
+  use: Effect.Effect<A, E, Layer.Success<typeof loginLayers>>,
+  settings: Readonly<Record<string, string>>,
+) => overLayers(loginLayers, use, settings);
 
 layer(NodeServices.layer)("db/layer.ts, built from the committed served modules", (test) => {
   test.effect(
@@ -167,6 +189,36 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
           "the author login's members are the export's reads and the views suite's, and no write",
         );
         assert.strictEqual(opened.authorDecoder, "decoderLogin");
+      }),
+  );
+});
+
+layer(NodeServices.layer)("db/layer.ts, a loader's writers", (test) => {
+  test.effect(
+    "counts a loader's writers by its pool, its process's share of the uploader login's limit as installed, so the writers of every process that opens the login at once never pass it, and refuses more processes than the limit admits",
+    () =>
+      Effect.gen(function* writersWithin() {
+        const uploader =
+          logins.find(({ name }) => name === "uploader_app") ?? assert.fail("no uploader login");
+        const wrong: string[] = [];
+        for (let processes = 1; processes <= uploader.connections; processes += 1) {
+          const writers = yield* overLayers(ImportLive, loaderWriters, {
+            QTI_PIE_PG_PROCESSES: String(processes),
+          });
+          if (writers < 1 || writers * processes > uploader.connections) {
+            wrong.push(
+              `${String(processes)} processes of ${String(writers)} writers each, past ${String(uploader.connections)}`,
+            );
+          }
+        }
+
+        const past = yield* Effect.exit(
+          overLayers(ImportLive, loaderWriters, {
+            QTI_PIE_PG_PROCESSES: String(uploader.connections + 1),
+          }),
+        );
+
+        assert.deepStrictEqual({ past: Exit.isFailure(past), wrong }, { past: true, wrong: [] });
       }),
   );
 });
