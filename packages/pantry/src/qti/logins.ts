@@ -85,6 +85,7 @@ const testRelations = {
   LateSubmission: [],
   MaxAttempts: [],
   MaxTime: [],
+  MemberVariableRead: [],
   MinTime: [],
   PackagedReference: [],
   Section: [],

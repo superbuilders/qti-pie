@@ -14,6 +14,10 @@ CREATE INDEX "__item_ref_section_ix_identifier_package_path_o7tkgw5o2e" ON "qti"
 
 CREATE INDEX "__media_reference_ix_package_target_t7qbxgsvfz" ON "qti"."media_reference" USING btree ("package", "target");
 
+CREATE INDEX "__member_variable_read_ix_document_item_package_tc5lb5qcbu" ON "qti"."member_variable_read" USING btree ("document", "item_package", "member", "package", "path");
+
+CREATE INDEX "__member_variable_read_ix_document_item_package_u6ohrtkehy" ON "qti"."member_variable_read" USING btree ("document", "item_package", "variable");
+
 CREATE INDEX "__package_manifest_ix_digest_dy6ktwxraf" ON "qti"."package_manifest" USING btree ("digest");
 
 CREATE INDEX "__packaged_reference_ix_package_target_target_root_d6o7xuvc6z" ON "qti"."packaged_reference" USING btree ("package", "target", "target_root");
@@ -51,6 +55,10 @@ COMMENT ON INDEX "qti"."__interaction_ix_package_path_kind_tqw32oupgu" IS 'btree
 COMMENT ON INDEX "qti"."__item_ref_section_ix_identifier_package_path_o7tkgw5o2e" IS 'btree index ItemRefSection(identifier, package, path, section)';
 
 COMMENT ON INDEX "qti"."__media_reference_ix_package_target_t7qbxgsvfz" IS 'btree index MediaReference(package, target)';
+
+COMMENT ON INDEX "qti"."__member_variable_read_ix_document_item_package_tc5lb5qcbu" IS 'btree index MemberVariableRead(document, itemPackage, member, package, path)';
+
+COMMENT ON INDEX "qti"."__member_variable_read_ix_document_item_package_u6ohrtkehy" IS 'btree index MemberVariableRead(document, itemPackage, variable)';
 
 COMMENT ON INDEX "qti"."__package_manifest_ix_digest_dy6ktwxraf" IS 'btree index PackageManifest(digest)';
 

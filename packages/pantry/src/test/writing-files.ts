@@ -32,7 +32,8 @@ export type WritingFile =
   | "item_refs"
   | "item_ref_target"
   | "cli_refusal"
-  | "budget";
+  | "budget"
+  | "member_reads";
 
 /**
  * A pantry database test file's own database, for every connection its layer and its effects build

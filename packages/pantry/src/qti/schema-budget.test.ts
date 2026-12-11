@@ -4,8 +4,8 @@
  * served read drafts included): its tables and their indexes, held at the counts this pin
  * produces, a ratchet that only falls.
  *
- * The bound first principles give is design T's (design.md §(b)): 48 base relations, one primary
- * key each, and the 9 declared keys the facts name, so 57 indexes. At grizzle 79943d0c the schema
+ * The bound first principles give is design T's (design.md §(b)): 49 base relations, one primary
+ * key each, and the 9 declared keys the facts name, so 58 indexes. At grizzle 79943d0c the schema
  * stands above it by what grizzle owns: a UNIQUE on the target of every superkey containment and a
  * reverse index on the source of every containment into a closed target, which INDEX-BYTES piece 1
  * removes (containments into closed targets become lockless key probes), and three stored derived
@@ -57,15 +57,15 @@ const InstalledTables = Schema.Struct({
 });
 
 /**
- * The tables `Qti` installs at grizzle 79943d0c: 48 base relations and 3 stored derived ones.
+ * The tables `Qti` installs at grizzle 79943d0c: 49 base relations and 3 stored derived ones.
  */
-const tableBudget = 51;
+const tableBudget = 52;
 
 /**
- * The indexes `Qti` installs at grizzle 79943d0c, primary keys included: the bound's 57 and the
+ * The indexes `Qti` installs at grizzle 79943d0c, primary keys included: the bound's 58 and the
  * classes the module's doc names.
  */
-const indexBudget = 94;
+const indexBudget = 98;
 
 describe("qti/schema-budget", () => {
   it("installs no more tables and indexes than this pin's budget", () => {
