@@ -51,6 +51,7 @@ export { choiceIdentity, renamedAnswers } from "#processing/alpha/timeback/choic
 export type {
   ChoiceIdentity,
   ChoiceRename,
+  FeedbackRenames,
   ChoiceShape,
   ResponseRenames,
 } from "#processing/alpha/timeback/choice-identity.ts";
@@ -58,6 +59,14 @@ export { repeatedGapAnswers, repeatedGaps } from "#processing/alpha/timeback/rep
 export type { GapRenames, RepeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 export { binsSvg, gapBins } from "#processing/alpha/timeback/gap-bins.ts";
 export { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
+export { strayChoices } from "#processing/alpha/timeback/stray-choices.ts";
+export { repeatedPoolChoices } from "#processing/alpha/timeback/repeated-pool-choices.ts";
+export type {
+  ChoicesApart,
+  ChoicesListed,
+  RepeatedPoolChoices,
+} from "#processing/alpha/timeback/repeated-pool-choices.ts";
+export type { StrayChoice, StrayChoices } from "#processing/alpha/timeback/stray-choices.ts";
 export type { EnterableKeys, KeyFate } from "#processing/alpha/timeback/enterable-keys.ts";
 export type {
   Bin,

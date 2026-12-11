@@ -434,7 +434,7 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
     assert.deepStrictEqual(renamedOf(dropdowns), once);
 
     const again = choiceIdentity(once.root);
-    assert.deepStrictEqual(again, { kind: "renamed", renames: [], root: once.root });
+    assert.deepStrictEqual(again, { feedback: [], kind: "renamed", renames: [], root: once.root });
     assert.strictEqual(again.kind === "renamed" ? again.root : undefined, once.root);
   });
 
@@ -482,10 +482,10 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
       refusalOf(
         dropdowns.replace(
           `<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-map-response identifier="C"/>`,
-          `<qti-set-outcome-value identifier="FEEDBACK"><qti-variable identifier="B"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-map-response identifier="C"/>`,
+          `<qti-set-outcome-value identifier="FEEDBACK"><qti-variable identifier="B"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="FEEDBACK"/><qti-map-response identifier="C"/>`,
         ),
       ),
-      "qti-set-outcome-value",
+      "read FEEDBACK only to show feedback",
     );
     assert.include(
       refusalOf(
@@ -505,5 +505,118 @@ describe("choiceIdentity: TimeBack's repeated choice identifiers written out", (
       ),
       "no interaction holds",
     );
+  });
+
+  describe("choiceIdentity: a renamed response carried into a feedback outcome", () => {
+    /**
+     * A tree's QTI elements, in document order.
+     *
+     * @param element - The tree's root.
+     * @returns Its elements.
+     */
+    const qtiDescendantsOf = (element: XmlElement): readonly XmlElement[] =>
+      element.children.flatMap((child) =>
+        child.kind === "element" ? [child, ...qtiDescendantsOf(child)] : [],
+      );
+
+    /**
+     * {@link dropdowns} with B's value carried into FEEDBACK, shown by feedback naming B's choices,
+     * and FEEDBACK set to a literal in one branch, as TimeBack's EBSR items write it.
+     */
+    const carried = dropdowns
+      .replace(
+        `<qti-response-declaration identifier="A"`,
+        `<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="A"`,
+      )
+      .replace(
+        `</p></qti-item-body>`,
+        `</p><qti-feedback-block outcome-identifier="FEEDBACK" identifier="option_2" show-hide="show"><p>Right.</p></qti-feedback-block><qti-feedback-block outcome-identifier="FEEDBACK" identifier="option_0" show-hide="show"><p>No.</p></qti-feedback-block><qti-feedback-block outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show"><p>Kept.</p></qti-feedback-block></qti-item-body>`,
+      )
+      .replace(
+        `<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-map-response identifier="C"/>`,
+        `<qti-set-outcome-value identifier="FEEDBACK"><qti-variable identifier="B"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="B"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">option_0</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-map-response identifier="C"/>`,
+      );
+
+    it("renames the feedback and the literals by the response's renames, and records them", () => {
+      assert.notStrictEqual(carried, dropdowns);
+      const done = renamedOf(carried);
+      assert.deepStrictEqual(done.feedback, [
+        {
+          copies: [],
+          outcome: "FEEDBACK",
+          renames: [
+            { from: "option_0", to: "tb_c_2_option_0" },
+            { from: "option_2", to: "tb_c_2_option_2" },
+          ],
+        },
+      ]);
+      const shown = qtiDescendantsOf(done.root)
+        .filter((element) => element.local === "qti-feedback-block")
+        .map((element) => element.attributes.find((each) => each.local === "identifier")?.value);
+      assert.deepStrictEqual(shown, ["tb_c_2_option_2", "tb_c_2_option_0", "CORRECT"]);
+      const literal = qtiDescendantsOf(done.root)
+        .filter(
+          (element) =>
+            element.local === "qti-set-outcome-value" &&
+            element.attributes.some(
+              (each) => each.local === "identifier" && each.value === "FEEDBACK",
+            ),
+        )
+        .flatMap((setter) => qtiDescendantsOf(setter))
+        .find((element) => element.local === "qti-base-value");
+      assert.include(
+        literal?.children.map((child) => (child.kind === "text" ? child.value : "")).join(""),
+        "tb_c_2_option_0",
+        "FEEDBACK's literal renamed as B's choice",
+      );
+    });
+
+    it("copies the feedback a choice both kept and renamed shows, each copy by the renamed form", () => {
+      const shared = carried
+        .replace(
+          `<qti-set-outcome-value identifier="FEEDBACK"><qti-variable identifier="B"/></qti-set-outcome-value>`,
+          `<qti-set-outcome-value identifier="FEEDBACK"><qti-multiple><qti-variable identifier="A"/><qti-variable identifier="B"/></qti-multiple></qti-set-outcome-value>`,
+        )
+        .replace(
+          `<qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">option_0</qti-base-value></qti-set-outcome-value>`,
+          `<qti-set-outcome-value identifier="FEEDBACK"><qti-multiple><qti-base-value base-type="identifier">CORRECT</qti-base-value></qti-multiple></qti-set-outcome-value>`,
+        )
+        .replace(
+          `identifier="FEEDBACK" cardinality="single"`,
+          `identifier="FEEDBACK" cardinality="multiple"`,
+        );
+      assert.notStrictEqual(shared, carried);
+      const done = renamedOf(shared);
+      assert.deepStrictEqual(done.feedback, [
+        {
+          copies: [
+            { from: "option_2", to: "tb_c_2_option_2" },
+            { from: "option_0", to: "tb_c_2_option_0" },
+          ],
+          outcome: "FEEDBACK",
+          renames: [],
+        },
+      ]);
+      const shown = qtiDescendantsOf(done.root)
+        .filter((element) => element.local === "qti-feedback-block")
+        .map((element) => element.attributes.find((each) => each.local === "identifier")?.value);
+      assert.deepStrictEqual(shown, [
+        "option_2",
+        "tb_c_2_option_2",
+        "option_0",
+        "tb_c_2_option_0",
+        "CORRECT",
+      ]);
+      const after = compileItem(done.root, { sha256: "6".repeat(64) }, noRubrics);
+      assert.isTrue(after.ok, after.ok ? "" : after.refusal.detail);
+    });
+
+    it("compiles on the core's entry once renamed, where the core refuses it as stored", () => {
+      const done = renamedOf(carried);
+      const before = compiledFrom(carried);
+      assert.isFalse(before.ok, "the core refuses the item as stored");
+      const after = compileItem(done.root, { sha256: "6".repeat(64) }, noRubrics);
+      assert.isTrue(after.ok, after.ok ? "" : after.refusal.detail);
+    });
   });
 });

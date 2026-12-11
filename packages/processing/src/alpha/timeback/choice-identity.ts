@@ -39,9 +39,10 @@
 import { regex } from "arkregex";
 import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { choiceClasses } from "#processing/compile/body.ts";
-import { mapped } from "#processing/alpha/timeback/tree.ts";
+import { copiedAt, mapped, placePast, withChildren } from "#processing/alpha/timeback/tree.ts";
+import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace } from "#processing/xml.ts";
-import type { XmlAttribute, XmlElement } from "#processing/xml.ts";
+import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * How a response's value names its interaction's choices: one identifier; a pair, both tokens of
@@ -86,6 +87,26 @@ export type ResponseRenames =
 /**
  * An item's choices renamed, or why they cannot be.
  */
+/**
+ * An outcome that carries a renamed response's value only to show feedback by: the renames its
+ * feedback elements' identifiers, its default and the literals set into it took, the same as its
+ * responses' choices took.
+ */
+export interface FeedbackRenames {
+  /**
+   * The feedback elements copied, each copy shown by one renamed form of the identifier its
+   * original is shown by, where the responses carried into the outcome rename one choice apart or
+   * one keeps it: the copy has the original's content and `show-hide`.
+   */
+  readonly copies: readonly ChoiceRename[];
+  readonly outcome: string;
+  /**
+   * The identifiers its feedback elements, its default and the literals set into it were renamed
+   * from and to.
+   */
+  readonly renames: readonly ChoiceRename[];
+}
+
 export type ChoiceIdentity =
   | {
       readonly kind: "refused";
@@ -99,6 +120,11 @@ export type ChoiceIdentity =
       readonly place: number;
     }
   | {
+      /**
+       * Each outcome a renamed response's value is carried into, only to show feedback by, with
+       * the renames its feedback identifiers and literals took, in order of outcome.
+       */
+      readonly feedback: readonly FeedbackRenames[];
       readonly kind: "renamed";
       /**
        * Each renamed response's renames, in order of response: the item's record of the repair,
@@ -253,6 +279,16 @@ const responseSetters: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The elements that show feedback by an outcome's value: each shown where the outcome holds its
+ * identifier.
+ */
+const feedbackClasses: ReadonlySet<string> = new Set([
+  "qti-feedback-block",
+  "qti-feedback-inline",
+  "qti-modal-feedback",
+]);
+
+/**
  * The literals of an expression made of nothing else: a base value, or a container of them.
  *
  * @param element - The expression.
@@ -344,7 +380,7 @@ const textIn = (element: XmlElement): string =>
 export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
   const body = qtiChildren(root).find((child) => child.local === "qti-item-body");
   if (body === undefined) {
-    return { kind: "renamed", renames: [], root };
+    return { feedback: [], kind: "renamed", renames: [], root };
   }
 
   const poolOf = new Map<XmlElement, Pool>();
@@ -445,7 +481,7 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
   }
 
   if (renamedChoices.size === 0) {
-    return { kind: "renamed", renames: [], root };
+    return { feedback: [], kind: "renamed", renames: [], root };
   }
 
   const renamedPools = pools.filter((pool) => pool.renames.size > 0);
@@ -492,8 +528,13 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
     }
   }
 
+  const rows = (renames: ReadonlyMap<string, string>): readonly ChoiceRename[] =>
+    [...renames]
+      .map(([from, to]) => ({ from, to }))
+      .toSorted((left, right) => (left.from < right.from ? -1 : left.from > right.from ? 1 : 0));
   const literals = new Map<XmlElement, string>();
   const refusals: { readonly detail: string; readonly place: number }[] = [];
+  const carried = new Map<string, Set<string>>();
 
   /**
    * Note a literal as one response's, refusing one two responses meet.
@@ -548,8 +589,28 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
    * @param parent - The expression it is an operand of.
    * @param response - The response.
    */
-  const noteRead = (element: XmlElement, parent: XmlElement, response: string): void => {
+  const noteRead = (
+    element: XmlElement,
+    parent: XmlElement,
+    grandparent: XmlElement | undefined,
+    response: string,
+  ): void => {
     if (valueBlind.has(parent.local)) {
+      return;
+    }
+
+    const setter =
+      parent.local === "qti-set-outcome-value"
+        ? parent
+        : (parent.local === "qti-multiple" || parent.local === "qti-ordered") &&
+            grandparent?.local === "qti-set-outcome-value"
+          ? grandparent
+          : undefined;
+    if (setter !== undefined) {
+      const outcome = collapsed(attributeOf(setter, "identifier") ?? "");
+      const carriers = carried.get(outcome) ?? new Set<string>();
+      carriers.add(response);
+      carried.set(outcome, carriers);
       return;
     }
 
@@ -579,7 +640,7 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
    * @param element - The element.
    * @param parent - Its parent.
    */
-  const visit = (element: XmlElement, parent: XmlElement): void => {
+  const visit = (element: XmlElement, parent: XmlElement, grandparent: XmlElement): void => {
     const named = (name: string): string | undefined => {
       const value = attributeOf(element, name);
 
@@ -592,7 +653,7 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
       responses.has(identifier)
     ) {
       if (responseReads.has(element.local)) {
-        noteRead(element, parent, identifier);
+        noteRead(element, parent, grandparent, identifier);
       } else if (responseSetters.has(element.local)) {
         literalOperands(qtiChildren(element), identifier, element.local);
       } else if (
@@ -624,11 +685,160 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
     }
 
     for (const child of qtiChildren(element)) {
-      visit(child, element);
+      visit(child, element, parent);
     }
   };
   for (const child of qtiChildren(root)) {
-    visit(child, root);
+    visit(child, root, root);
+  }
+
+  const declaredResponses = new Set(
+    qtiChildren(root)
+      .filter((child) => child.local === "qti-response-declaration")
+      .map((child) => collapsed(attributeOf(child, "identifier") ?? "")),
+  );
+  const feedbackRenamed = new Map<XmlElement, string>();
+  const feedbackCopies = new Map<number, readonly string[]>();
+  const outcomeLiterals = new Map<XmlElement, ReadonlyMap<string, string>>();
+  const feedback: FeedbackRenames[] = [];
+  for (const [outcome, carriers] of [...carried].toSorted(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  )) {
+    /**
+     * Each choice identifier the outcome may hold, to every identifier it may hold in its place
+     * once renamed: a renamed carrier's new identifier, or the identifier itself where a response
+     * the outcome is set from keeps it.
+     */
+    const aliases = new Map<string, Set<string>>();
+    const renamers: ReadonlyMap<string, string>[] = [];
+    let plain = false;
+    for (const response of carriers) {
+      const own = responses.get(response);
+      if (own?.shape !== "identifier") {
+        refusals.push({
+          detail: `carry only an identifier response into ${outcome}: ${response}'s values are pairs, which name no feedback`,
+          place: root.start,
+        });
+        continue;
+      }
+
+      renamers.push(own.source);
+      for (const [from, to] of own.source) {
+        const each = aliases.get(from) ?? new Set<string>();
+        each.add(to);
+        aliases.set(from, each);
+      }
+    }
+
+    /**
+     * Note what a set of the outcome sets it to: literals, reads of responses, and containers of
+     * those; refuse anything else.
+     *
+     * @param expression - The expression.
+     * @param literals - The outcome's literals found so far.
+     */
+    const noteSet = (expression: XmlElement, found: XmlElement[]): void => {
+      if (expression.local === "qti-base-value") {
+        found.push(expression);
+      } else if (expression.local === "qti-multiple" || expression.local === "qti-ordered") {
+        for (const part of qtiChildren(expression)) {
+          noteSet(part, found);
+        }
+      } else {
+        const read = collapsed(attributeOf(expression, "identifier") ?? "");
+        if (!responseReads.has(expression.local) || !declaredResponses.has(read)) {
+          refusals.push({
+            detail: `set ${outcome} only to responses or literals: it shows feedback by renamed choices, and a ${expression.local} names no renamed choice exactly`,
+            place: expression.start,
+          });
+        } else if (!carriers.has(read)) {
+          plain = true;
+        }
+      }
+    };
+
+    const setTo: XmlElement[] = [];
+    const shows: XmlElement[] = [];
+    for (const element of qtiDescendants(root)) {
+      if (collapsed(attributeOf(element, "outcome-identifier") ?? "") === outcome) {
+        if (feedbackClasses.has(element.local)) {
+          shows.push(element);
+        } else {
+          refusals.push({
+            detail: `show only feedback by ${outcome}: it carries renamed choices, and ${element.local} reads it by the old ones`,
+            place: element.start,
+          });
+        }
+      }
+
+      if (collapsed(attributeOf(element, "identifier") ?? "") !== outcome) {
+        continue;
+      }
+
+      if (element.local === "qti-set-outcome-value") {
+        for (const operand of qtiChildren(element)) {
+          noteSet(operand, setTo);
+        }
+      } else if (element.local === "qti-outcome-declaration") {
+        for (const value of qtiDescendants(element).filter((each) => each.local === "qti-value")) {
+          setTo.push(value);
+        }
+      } else {
+        refusals.push({
+          detail: `read ${outcome} only to show feedback: it carries renamed choices, and ${element.local} reads it by the old ones`,
+          place: element.start,
+        });
+      }
+    }
+
+    /**
+     * What an identifier the outcome may hold becomes: every identifier it may stand as, the
+     * identifier itself among them where a response keeps it.
+     *
+     * @param identifier - The identifier.
+     * @returns Its forms, the identifier first where it is kept.
+     */
+    const formsOf = (identifier: string): readonly string[] => {
+      const renamedTo = [...(aliases.get(identifier) ?? [])].toSorted();
+      const kept = plain || renamers.some((renames) => !renames.has(identifier));
+
+      return kept || renamedTo.length === 0 ? [identifier, ...renamedTo] : renamedTo;
+    };
+
+    const renames = new Map<string, string>();
+    const copies: ChoiceRename[] = [];
+    for (const literal of setTo) {
+      const forms = formsOf(collapsed(textIn(literal)));
+      const [only] = forms;
+      if (forms.length > 1 || only === undefined) {
+        refusals.push({
+          detail: `set ${outcome} to ${textIn(literal)} only where one response's choice is meant: the responses carried into it rename that choice apart, so the literal names no one of them`,
+          place: literal.start,
+        });
+      } else if (only !== collapsed(textIn(literal))) {
+        renames.set(collapsed(textIn(literal)), only);
+        outcomeLiterals.set(literal, new Map([[collapsed(textIn(literal)), only]]));
+      }
+    }
+
+    for (const shown of shows) {
+      const identifier = collapsed(attributeOf(shown, "identifier") ?? "");
+      const [first, ...others] = formsOf(identifier);
+      if (first !== undefined && first !== identifier) {
+        feedbackRenamed.set(shown, first);
+        renames.set(identifier, first);
+      }
+
+      if (others.length > 0) {
+        feedbackCopies.set(shown.start, others);
+      }
+
+      for (const other of others) {
+        copies.push({ from: identifier, to: other });
+      }
+    }
+
+    feedback.push({ copies, outcome, renames: rows(renames) });
   }
 
   const [refused] = refusals.toSorted((left, right) => left.place - right.place);
@@ -706,17 +916,54 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
       }
     }
 
+    const shown = feedbackRenamed.get(element);
+    if (shown !== undefined) {
+      next = withAttribute(next, "identifier", shown);
+    }
+
+    const carriedRenames = outcomeLiterals.get(element);
+    if (carriedRenames !== undefined) {
+      const text = textIn(next);
+      const carriedName = carriedRenames.get(collapsed(text));
+
+      return carriedName === undefined
+        ? next
+        : { ...next, children: [{ kind: "text", value: carriedName }] };
+    }
+
     const response = literals.get(element) ?? declared.get(element);
 
     return response === undefined ? next : textOfValue(next, response);
   });
 
-  const rows = (renames: ReadonlyMap<string, string>): readonly ChoiceRename[] =>
-    [...renames]
-      .map(([from, to]) => ({ from, to }))
-      .toSorted((left, right) => (left.from < right.from ? -1 : left.from > right.from ? 1 : 0));
+  const places: Places = { next: placePast(renamed) };
+
+  /**
+   * A tree with each feedback element to copy followed by its copies.
+   *
+   * @param element - The tree.
+   * @returns It.
+   */
+  const withCopies = (element: XmlElement): XmlElement => {
+    const children: XmlNode[] = [];
+    for (const child of element.children) {
+      if (child.kind !== "element") {
+        children.push(child);
+        continue;
+      }
+
+      const copied = withCopies(child);
+      children.push(copied);
+      for (const identifier of feedbackCopies.get(child.start) ?? []) {
+        children.push(withAttribute(copiedAt(copied, places), "identifier", identifier));
+      }
+    }
+
+    return withChildren(element, children);
+  };
 
   return {
+    feedback,
     kind: "renamed",
     renames: [...responses]
       .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
@@ -725,7 +972,7 @@ export const choiceIdentity = (root: XmlElement): ChoiceIdentity => {
           ? { response, shape, source: rows(source), target: rows(target) }
           : { pool: rows(source), response, shape },
       ),
-    root: renamed,
+    root: feedbackCopies.size === 0 ? renamed : withCopies(renamed),
   };
 };
 
