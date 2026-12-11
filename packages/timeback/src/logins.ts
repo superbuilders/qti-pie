@@ -64,21 +64,27 @@ import {
   DocumentTime,
   documentTimeKey,
   DocumentVersion,
+  GapRename,
   IdentifierFold,
   JsonSlot,
   JsonSlotMedia,
-  JsonSlotReference,
   ListFold,
   LiveEntry,
+  MediaFile,
+  MediaUrl,
   MetadataPath,
   MetadataString,
   MetadataText,
   PackageBundle,
-  ReferenceTarget,
+  ResponseRename,
+  ResponseValueShift,
   RevisionFloor,
   SourceBytes,
+  SourceSlot,
   Standing,
+  StructureAttribute,
   StructureItemRef,
+  StructureNestedRef,
   StructureOutcome,
   StructurePart,
   StructureRule,
@@ -86,16 +92,14 @@ import {
   TestTool,
   Timeback,
   VersionDocument,
-  XmlSlot,
-  XmlSlotMedia,
-  XmlSlotReference,
+  VersionInteraction,
+  VersionRepair,
 } from "#timeback/schema.ts";
 
 /**
- * Pantry's stored texts, its documents, and the media files a slot's target names in a version's
- * package.
+ * Pantry's stored texts, which grading reads, and its documents.
  */
-const { Content, Document, Media } = Qti.relations;
+const { Content, Document } = Qti.relations;
 
 /**
  * The writer role: `Qti` whole and Timeback's level whole, the least grizzle admits for a program
@@ -170,21 +174,6 @@ interface KeyTerms extends MetadataTerms {
   readonly hasTools: g.TermOf<typeof g.bool, unknown, g.InputOrigin>;
   readonly ownerSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly toolsSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
-}
-
-/**
- * A reply's row, as parent variables of its attachments: a key's, with the version's package, its
- * text's digest and its body's digest.
- */
-interface ReplyTerms extends MetadataTerms {
-  readonly bodySlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
-  readonly jsonSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
-  readonly xmlSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
-  readonly bodyDigest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
-  readonly digest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
-  readonly extractor: g.TermOf<typeof VersionDocument.fields.extractor, unknown, g.InputOrigin>;
-  readonly path: g.TermOf<typeof VersionDocument.fields.path, unknown, g.InputOrigin>;
-  readonly package: g.TermOf<typeof VersionDocument.fields.package, unknown, g.InputOrigin>;
 }
 
 /**
@@ -362,167 +351,109 @@ export const documentOf = g.answered(
 );
 
 /**
- * Build the slots of a reply's XML text, media and reference alike: one range of `XmlSlot` at its
- * key's prefix, the text's digest and extractor, read only where the text holds a slot. Each slot's
- * fill is a row of {@link xmlMediaOf} or {@link xmlReferencesOf} at its `place`, and the host joins
- * them (`servedTextsOf` of `#timeback/splice.ts`): every slot read is one relation's range, so no
- * order of a join can read slots times media (docs/grizzle-findings.md, row 70; lane TIMEBACK-PERF,
- * F1).
+ * Build an item version's interaction type: one row, read only where the version is an item's.
  *
- * @param at - The reply's row.
- * @returns Each slot's place, fill, UTF-8 range and encoding (`#timeback/splice.ts`'s `TextSlot`).
+ * @param at - The version's key.
+ * @returns Its interaction type.
  */
-const xmlSlotsOf = (at: ReplyTerms) =>
+const interactionOf = (at: {
+  readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
+  readonly kind: KindTerm;
+  readonly number: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+}) =>
   g.query(Timeback).rule((r) => {
-    const { encoding, fill, from, place, to } = g.v(XmlSlot, "xmlSlot");
+    const { type } = g.v(VersionInteraction, "interaction");
 
     return r
-      .match(XmlSlot, { encoding, extractor: at.extractor, fill, from, place, to, xml: at.digest })
-      .where(g.Logic.gt(at.xmlSlotCount, 0n))
-      .find({ encoding, fill, from, place, to });
+      .match(VersionInteraction, {
+        identifier: at.identifier,
+        kind: "item",
+        number: at.number,
+        type,
+      })
+      .where(g.Logic.eq(at.kind, "item"))
+      .find({ type });
   });
 
 /**
- * Build the media fills of a reply's XML text: one range of `XmlSlotMedia`, each media slot's file
- * by its path in the package.
- *
- * @param at - The reply's row.
- * @returns Each media slot's place and target.
+ * A version's served texts, as parent variables of their slot reads: its source and its count of
+ * slots, its content JSON's count of slots, and its body's digest and count of slots.
  */
-const xmlMediaOf = (at: ReplyTerms) =>
+interface ReplyTerms {
+  readonly bodyDigest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
+  readonly bodySlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly contentDigest: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
+  readonly jsonSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly source: g.TermOf<typeof g.sha256, unknown, g.InputOrigin>;
+  readonly sourceSlotCount: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+}
+
+/**
+ * Build the slots of a version's source: one range of `SourceSlot`, each media address's octet
+ * range and the digest a reply writes a fresh address of there; read only where the source holds
+ * any.
+ *
+ * @param at - The version's row.
+ * @returns Each slot.
+ */
+const sourceSlotsOf = (at: Pick<ReplyTerms, "source" | "sourceSlotCount">) =>
   g.query(Timeback).rule((r) => {
-    const { place, target } = g.v(XmlSlotMedia, "xmlSlotMedia");
+    const { encoding, from, mediaDigest, place, to } = g.v(SourceSlot, "sourceSlot");
 
     return r
-      .match(XmlSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .where(g.Logic.gt(at.xmlSlotCount, 0n))
-      .find({ place, target });
+      .match(SourceSlot, { encoding, from, mediaDigest, place, source: at.source, to })
+      .where(g.Logic.gt(at.sourceSlotCount, 0n))
+      .find({ encoding, from, mediaDigest, place, to });
   });
 
 /**
- * Build the reference fills of a reply's XML text: one range of `XmlSlotReference`, each reference
- * slot's reference by its element's position and attribute.
+ * Build the slots of a version's content JSON: one range of `JsonSlot`, its `rawXml` slot and each
+ * media slot.
  *
- * @param at - The reply's row.
- * @returns Each reference slot's place, start and name.
- */
-const xmlReferencesOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { name, place, start } = g.v(XmlSlotReference, "xmlSlotReference");
-
-    return r
-      .match(XmlSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .where(g.Logic.gt(at.xmlSlotCount, 0n))
-      .find({ name, place, start });
-  });
-
-/**
- * Build the slots of a reply's JSON content, as {@link xmlSlotsOf} builds its XML's.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, fill, UTF-8 range and encoding.
+ * @param at - The version's row.
+ * @returns Each slot.
  */
 const jsonSlotsOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
     const { encoding, fill, from, place, to } = g.v(JsonSlot, "jsonSlot");
 
     return r
-      .match(JsonSlot, { encoding, extractor: at.extractor, fill, from, place, to, xml: at.digest })
+      .match(JsonSlot, { contentDigest: at.contentDigest, encoding, fill, from, place, to })
       .where(g.Logic.gt(at.jsonSlotCount, 0n))
       .find({ encoding, fill, from, place, to });
   });
 
 /**
- * Build the media fills of a reply's JSON content, as {@link xmlMediaOf} builds its XML's.
+ * Build the media fills of a version's content JSON: one range of `JsonSlotMedia`, read only where
+ * the JSON holds a slot beside its `rawXml`.
  *
- * @param at - The reply's row.
- * @returns Each media slot's place and target.
+ * @param at - The version's row.
+ * @returns Each media slot's place and digest.
  */
 const jsonMediaOf = (at: ReplyTerms) =>
   g.query(Timeback).rule((r) => {
-    const { place, target } = g.v(JsonSlotMedia, "jsonSlotMedia");
+    const { mediaDigest, place } = g.v(JsonSlotMedia, "jsonSlotMedia");
 
     return r
-      .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
+      .match(JsonSlotMedia, { contentDigest: at.contentDigest, mediaDigest, place })
       .where(g.Logic.gt(at.jsonSlotCount, 0n))
-      .find({ place, target });
+      .find({ mediaDigest, place });
   });
 
 /**
- * Build the reference fills of a reply's JSON content, as {@link xmlReferencesOf} builds its
- * XML's.
+ * Build the slots of a version's body: one range of `BodySlot`, read only where the body holds any.
  *
- * @param at - The reply's row.
- * @returns Each reference slot's place, start and name.
+ * @param at - The version's row.
+ * @returns Each slot.
  */
-const jsonReferencesOf = (at: ReplyTerms) =>
+const bodySlotsOf = (at: Pick<ReplyTerms, "bodyDigest" | "bodySlotCount">) =>
   g.query(Timeback).rule((r) => {
-    const { name, place, start } = g.v(JsonSlotReference, "jsonSlotReference");
+    const { encoding, from, mediaDigest, place, to } = g.v(BodySlot, "bodySlot");
 
     return r
-      .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .where(g.Logic.gt(at.jsonSlotCount, 0n))
-      .find({ name, place, start });
-  });
-
-/**
- * Build the media slots of a reply's body: one range of `BodySlot`, each slot with its file's path
- * in the package.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, UTF-8 range, encoding and target.
- */
-const bodySlotsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, target, to } = g.v(BodySlot, "bodySlot");
-
-    return r
-      .match(BodySlot, { bodyDigest: at.bodyDigest, encoding, from, place, target, to })
+      .match(BodySlot, { bodyDigest: at.bodyDigest, encoding, from, mediaDigest, place, to })
       .where(g.Logic.gt(at.bodySlotCount, 0n))
-      .find({ encoding, from, place, target, to });
-  });
-
-/**
- * Build the media files of the version's package, each by its path with its digest: one range of
- * pantry's `Media` at the package, read only where some text of the reply holds a slot. Every file
- * of a TimeBack package is one its document references, so the range holds exactly the files the
- * slots name; the host addresses each slot's by its target and never serves this list itself.
- *
- * @param at - The reply's row.
- * @returns Each file's path and digest.
- */
-const packageMediaOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { mediaDigest, path } = g.v(Media, "packageMedia");
-
-    return r
-      .match(Media, { mediaDigest, package: at.package, path })
-      .where(
-        g.Logic.or([
-          g.Logic.gt(at.xmlSlotCount, 0n),
-          g.Logic.gt(at.jsonSlotCount, 0n),
-          g.Logic.gt(at.bodySlotCount, 0n),
-        ]),
-      )
-      .find({ mediaDigest, path });
-  });
-
-/**
- * Build the reference targets of the version's document, each by its element's position and
- * attribute with the href it serves: one range of `ReferenceTarget` at the document's package and
- * path, read only where a text of the reply holds a slot.
- *
- * @param at - The reply's row.
- * @returns Each reference's start, name and served href.
- */
-const documentTargetsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { name, served, start } = g.v(ReferenceTarget, "documentTarget");
-
-    return r
-      .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(g.Logic.or([g.Logic.gt(at.xmlSlotCount, 0n), g.Logic.gt(at.jsonSlotCount, 0n)]))
-      .find({ name, served, start });
+      .find({ encoding, from, mediaDigest, place, to });
   });
 
 /**
@@ -545,23 +476,12 @@ const structurePartsOf = (at: StructureTerms) =>
   g
     .query(Timeback)
     .rule((r) => {
-      const { identifier, navigationMode, part, start, submissionMode } = g.v(
-        StructurePart,
-        "structurePart",
-      );
+      const { part, start } = g.v(StructurePart, "structurePart");
 
       return r
-        .match(StructurePart, {
-          identifier,
-          navigationMode,
-          package: at.package,
-          part,
-          path: at.path,
-          start,
-          submissionMode,
-        })
+        .match(StructurePart, { package: at.package, part, path: at.path, start })
         .where(g.Logic.eq(at.kind, "test"))
-        .find({ identifier, navigationMode, part, start, submissionMode });
+        .find({ part, start });
     })
     .orderBy(["part", "asc"]);
 
@@ -575,7 +495,7 @@ const structureSectionsOf = (at: StructureTerms) =>
   g
     .query(Timeback)
     .rule((r) => {
-      const { fixed, identifier, ordinal, part, required, start, title, visible } = g.v(
+      const { fixed, ordinal, part, required, start, visible } = g.v(
         StructureSection,
         "structureSection",
       );
@@ -583,20 +503,38 @@ const structureSectionsOf = (at: StructureTerms) =>
       return r
         .match(StructureSection, {
           fixed,
-          identifier,
           ordinal,
           package: at.package,
           part,
           path: at.path,
           required,
           start,
-          title,
           visible,
         })
         .where(g.Logic.eq(at.kind, "test"))
-        .find({ fixed, identifier, ordinal, part, required, start, title, visible });
+        .find({ fixed, ordinal, part, required, start, visible });
     })
     .orderBy(["part", "asc"], ["ordinal", "asc"]);
+
+/**
+ * Build the attributes a test version's parts and direct sections carry, each by its element's
+ * position and its name: one range, a row only for an attribute the source wrote.
+ *
+ * @param at - The version's row.
+ * @returns Each attribute's element, name and value.
+ */
+const structureAttributesOf = (at: StructureTerms) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { name, start, value } = g.v(StructureAttribute, "structureAttribute");
+
+      return r
+        .match(StructureAttribute, { name, package: at.package, path: at.path, start, value })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ name, start, value });
+    })
+    .orderBy(["start", "asc"]);
 
 /**
  * Build a test version's item refs, each by its position, with the item key it names and where it
@@ -609,24 +547,39 @@ const structureRefsOf = (at: StructureTerms) =>
   g
     .query(Timeback)
     .rule((r) => {
-      const { direct, identifier, ordinal, part, section, start } = g.v(
-        StructureItemRef,
-        "structureRef",
-      );
+      const { identifier, ordinal, part, start } = g.v(StructureItemRef, "structureRef");
 
       return r
         .match(StructureItemRef, {
-          direct,
           identifier,
           ordinal,
           package: at.package,
           part,
           path: at.path,
-          section,
           start,
         })
         .where(g.Logic.eq(at.kind, "test"))
-        .find({ direct, identifier, ordinal, part, section, start });
+        .find({ identifier, ordinal, part, start });
+    })
+    .orderBy(["start", "asc"]);
+
+/**
+ * Build a test version's refs of nested sections, each by its position, with its innermost
+ * section's identifier; a ref with none is its part-direct section's own.
+ *
+ * @param at - The version's row.
+ * @returns Each nested ref.
+ */
+const structureNestedRefsOf = (at: StructureTerms) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { section, start } = g.v(StructureNestedRef, "structureNested");
+
+      return r
+        .match(StructureNestedRef, { package: at.package, path: at.path, section, start })
+        .where(g.Logic.eq(at.kind, "test"))
+        .find({ section, start });
     })
     .orderBy(["start", "asc"]);
 
@@ -640,12 +593,20 @@ const structureRulesOf = (at: StructureTerms) =>
   g
     .query(Timeback)
     .rule((r) => {
-      const { json, owner, place, rule } = g.v(StructureRule, "structureRule");
+      const { json, owner, ownerKind, place, rule } = g.v(StructureRule, "structureRule");
 
       return r
-        .match(StructureRule, { json, owner, package: at.package, path: at.path, place, rule })
+        .match(StructureRule, {
+          json,
+          owner,
+          ownerKind,
+          package: at.package,
+          path: at.path,
+          place,
+          rule,
+        })
         .where(g.Logic.eq(at.kind, "test"))
-        .find({ json, owner, place, rule });
+        .find({ json, owner, ownerKind, place, rule });
     })
     .orderBy(["owner", "asc"], ["place", "asc"]);
 
@@ -669,20 +630,14 @@ const structureOutcomesOf = (at: StructureTerms) =>
     .orderBy(["place", "asc"]);
 
 /**
- * A GET of a key's current document, one statement: the key's state (its name, latest change with
- * its revision, times, standing, version, and the changes whose owner and metadata hold) and its
- * current version's reply: the canonical XML, its JSON content and the version's body, each stored
- * whole; each text's slots, their media and reference fills, the body's slots, the package's media
- * files and the document's reference targets, each one relation's range at its key's prefix; and
- * the owner and the metadata the latest change names, each attached as a set. Every read is a
- * primary-key probe or one such range, one index descent a relation whatever the count of slots,
- * and no attachment joins two relations, so no join order can read slots times media (lane
- * TIMEBACK-PERF, F1): no document tree, no history and no second statement. The host joins each
- * slot to its value (`servedTextsOf` of `#timeback/splice.ts`) and splices it into its text by its
- * UTF-8 range; it serves the package's media and targets only through the slots. No row: no such
- * key, 404. The row holds the key's state, the version's document, its text and the text's JSON
- * (`Content` and {@link ContentJson}, by the digest and extractor the version carries) and the
- * version's body.
+ * A GET of a key's current document, one statement (Echo): the key's state (its name, latest change
+ * with its revision, times, standing, version, and the changes whose owner, metadata and tools
+ * hold) and its current version's served texts: its source (`rawXml`), the source's content JSON
+ * and the version's body, each stored whole as bytes, with each text's slots, every one a range of
+ * its relation at its key, joined by the host (`servedTextsOf` of `#timeback/splice.ts`), which
+ * fills each slot with a fresh address of its digest; the version's column title; and a test's
+ * structure. The converted text is not read: no reply serves it. No row: no such key, or the key
+ * withdrawn, 404.
  */
 const replyOfKey = <PI, PK, O>(key: {
   readonly identifier: g.TermOf<typeof DocumentIdentifier, PI, O>;
@@ -708,20 +663,14 @@ const replyOfKey = <PI, PK, O>(key: {
       } = g.v(CurrentChange, "replyLatest");
       const {
         bodyDigest,
-        digest,
-        extractor,
         name,
         package: pkg,
         path,
         source,
         title,
       } = g.v(VersionDocument, "replyDocument");
-      const { text: xml } = g.v(Content, "replyText");
-      const {
-        slots: jsonSlotCount,
-        text: content,
-        xmlSlots: xmlSlotCount,
-      } = g.v(ContentJson, "replyJson");
+      const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "replySource");
+      const { contentDigest, slots: jsonSlotCount, text: content } = g.v(ContentJson, "replyJson");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
 
       return r
@@ -743,8 +692,7 @@ const replyOfKey = <PI, PK, O>(key: {
         })
         .match(VersionDocument, {
           bodyDigest,
-          digest,
-          extractor,
+          contentDigest,
           identifier,
           kind,
           name,
@@ -755,23 +703,16 @@ const replyOfKey = <PI, PK, O>(key: {
           title,
         })
         .where(g.Logic.eq(standing, "live"))
-        .match(Content, { digest, text: xml })
-        .match(ContentJson, {
-          extractor,
-          slots: jsonSlotCount,
-          text: content,
-          xml: digest,
-          xmlSlots: xmlSlotCount,
-        })
+        .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
+        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
           bodyDigest,
           bodySlotCount,
           content,
+          contentDigest,
           createdAt,
-          digest,
-          extractor,
           hasMetadata,
           hasOwner,
           hasTools,
@@ -784,32 +725,30 @@ const replyOfKey = <PI, PK, O>(key: {
           ownerSeq,
           package: pkg,
           path,
+          rawXml,
           revision,
           seq,
           source,
+          sourceSlotCount,
           standing,
           title,
           toolsSeq,
           updatedAt,
-          xml,
-          xmlSlotCount,
         });
     })
-    .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
-    .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
-    .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
+    .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
     .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
-    .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-    .attach("media", (row) => packageMediaOf(row), "array")
-    .attach("targets", (row) => documentTargetsOf(row), "array")
+    .attach("interaction", (row) => interactionOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
     .attach("tools", (row) => toolsOf(row), "array")
+    .attach("attributes", (row) => structureAttributesOf(row), "array")
     .attach("parts", (row) => structurePartsOf(row), "array")
     .attach("sections", (row) => structureSectionsOf(row), "array")
     .attach("itemRefs", (row) => structureRefsOf(row), "array")
+    .attach("nestedRefs", (row) => structureNestedRefsOf(row), "array")
     .attach("rules", (row) => structureRulesOf(row), "array")
     .attach("outcomes", (row) => structureOutcomesOf(row), "array");
 
@@ -827,8 +766,10 @@ export const replyRead = replyOfKey({
 export const replyOf = g.answered(replyRead);
 
 /**
- * `?version=N`, one statement: {@link replyOf}'s row with version `N`'s reply in place of the
- * current one's. No row: no such key, or a version lost or never held, 404.
+ * `?version=N`, one statement: {@link replyOf}'s row with version `N`'s served texts in place of the
+ * current one's, and the title its source's root carried (`rootTitle`), which the old service
+ * served for a test's and a stimulus's `?version=N`. No row: no such key, or a version lost or
+ * never held, 404.
  */
 export const replyAt = g.answered(
   g
@@ -836,6 +777,7 @@ export const replyAt = g.answered(
     .rule((r) => {
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const identifier = g.param("identifier", DocumentIdentifier);
+      const number = g.param("number", g.natural);
       const {
         createdAt,
         hasMetadata,
@@ -848,39 +790,21 @@ export const replyAt = g.answered(
         standing,
         toolsSeq,
         updatedAt,
-        version,
-      } = g.v(CurrentChange, "replyLatest");
-      const number = g.param("number", g.natural);
+      } = g.v(CurrentChange, "atLatest");
       const {
         bodyDigest,
-        digest,
-        extractor,
         name,
         package: pkg,
         path,
         rootTitle,
-      } = g.v(VersionDocument, "replyDocument");
-      const { text: xml } = g.v(Content, "replyText");
-      const {
-        slots: jsonSlotCount,
-        text: content,
-        xmlSlots: xmlSlotCount,
-      } = g.v(ContentJson, "replyJson");
-      const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
+        source,
+        title,
+      } = g.v(VersionDocument, "atDocument");
+      const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "atSource");
+      const { contentDigest, slots: jsonSlotCount, text: content } = g.v(ContentJson, "atJson");
+      const { body, slots: bodySlotCount } = g.v(BodyContent, "atBodyText");
 
       return r
-        .match(VersionDocument, {
-          bodyDigest,
-          digest,
-          extractor,
-          identifier,
-          kind,
-          name,
-          number,
-          package: pkg,
-          path,
-          rootTitle,
-        })
         .match(CurrentChange, {
           createdAt,
           hasMetadata,
@@ -895,25 +819,30 @@ export const replyAt = g.answered(
           standing,
           toolsSeq,
           updatedAt,
-          version,
         })
-        .match(Content, { digest, text: xml })
-        .match(ContentJson, {
-          extractor,
-          slots: jsonSlotCount,
-          text: content,
-          xml: digest,
-          xmlSlots: xmlSlotCount,
+        .match(VersionDocument, {
+          bodyDigest,
+          contentDigest,
+          identifier,
+          kind,
+          name,
+          number,
+          package: pkg,
+          path,
+          rootTitle,
+          source,
+          title,
         })
+        .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
+        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
           body,
           bodyDigest,
           bodySlotCount,
           content,
+          contentDigest,
           createdAt,
-          digest,
-          extractor,
           hasMetadata,
           hasOwner,
           hasTools,
@@ -926,51 +855,88 @@ export const replyAt = g.answered(
           ownerSeq,
           package: pkg,
           path,
+          rawXml,
           revision,
           rootTitle,
           seq,
+          source,
+          sourceSlotCount,
           standing,
+          title,
           toolsSeq,
           updatedAt,
-          xml,
-          xmlSlotCount,
         });
     })
-    .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
-    .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
-    .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
+    .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
     .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
-    .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-    .attach("media", (row) => packageMediaOf(row), "array")
-    .attach("targets", (row) => documentTargetsOf(row), "array")
+    .attach("interaction", (row) => interactionOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
     .attach("tools", (row) => toolsOf(row), "array"),
 );
 
 /**
- * The exact source bytes a version was written from, as TimeBack stored them: what an outside
- * grader's handoff sends as `rawXml`, never the converted text a caller reads. One probe of the
- * version's key, then one of {@link SourceBytes}'s by the version's source digest. No row: no such
- * version, or one whose source the store keeps no bytes of (its document calls no
- * outside grader, "Source kept").
+ * A version's source, its bytes and its slots: what an outside grader's handoff sends as `rawXml`,
+ * its slots filled with fresh addresses, as TimeBack sent the stored source. One probe of the
+ * version's key, one of {@link SourceBytes}'s, one range of its slots. No row: no such version.
  */
 export const sourceOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { source } = g.v(VersionDocument, "sourceVersion");
+      const { bytes, slots: sourceSlotCount } = g.v(SourceBytes, "sourceBytes");
+
+      return r
+        .match(VersionDocument, {
+          identifier: g.param("identifier", DocumentIdentifier),
+          kind: g.param("kind", g.closedId(DocumentRoot)),
+          number: g.param("number", g.natural),
+          source,
+        })
+        .match(SourceBytes, { bytes, slots: sourceSlotCount, source })
+        .find({ bytes, source, sourceSlotCount });
+    })
+    .attach("sourceSlots", (row) => sourceSlotsOf(row), "array"),
+);
+
+/**
+ * Each address a live write's source names that MEDIA-CRAWL's manifest holds, by the SHA-256 of the
+ * address's bytes (`urls`): its file's digest and extension, so the writer slots it and names its
+ * package entry (`mediaPathOf` of `#timeback/munged.ts`) as the loader's munge did ("Media
+ * address"). One probe of `MediaUrl`'s key an address.
+ */
+export const mediaUrlsOf = g.answered(
   g.query(Timeback).rule((r) => {
-    const { source } = g.v(VersionDocument, "sourceVersion");
-    const { bytes } = g.v(SourceBytes, "sourceBytes");
+    const urls = r.relation("urls", { urlDigest: g.sha256 });
+    const { urlDigest } = g.v(urls, "url");
+    const { extension, mediaDigest } = g.v(MediaUrl, "mediaUrl");
 
     return r
-      .match(VersionDocument, {
-        identifier: g.param("identifier", DocumentIdentifier),
-        kind: g.param("kind", g.closedId(DocumentRoot)),
-        number: g.param("number", g.natural),
-        source,
-      })
-      .match(SourceBytes, { bytes, digest: source })
-      .find({ bytes });
+      .match(urls, { urlDigest })
+      .match(MediaUrl, { extension, mediaDigest, urlDigest })
+      .find({ extension, mediaDigest, urlDigest });
+  }),
+);
+
+/**
+ * The extension of each media file the store holds of the given digests (`digests`): a live write's
+ * munge names a file our own media origin serves, which a TimeBack write-back carries, by it, as it
+ * was named when first stored (QTI-service's ask, 2026-12-11). One probe of `MediaFile`'s key a
+ * digest; a digest the store holds no file of has no row.
+ */
+export const mediaExtensionsOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const digests = r.relation("digests", { mediaDigest: g.sha256 });
+    const { mediaDigest } = g.v(digests, "digest");
+    const { extension } = g.v(MediaFile, "storedFile");
+
+    return r
+      .match(digests, { mediaDigest })
+      .match(MediaFile, { extension, mediaDigest })
+      .find({ extension, mediaDigest });
   }),
 );
 
@@ -997,7 +963,9 @@ interface GradingTerms {
   readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
   readonly kind: KindTerm;
   readonly number: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly renamedResponses: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
   readonly renames: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly repairs: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
 }
 
 /**
@@ -1028,10 +996,103 @@ const gradingRenamesOf = (at: GradingTerms) =>
   });
 
 /**
+ * Build a version's response renames, read only where the version holds any.
+ *
+ * @param at - The version's row.
+ * @returns Each rename.
+ */
+const gradingResponseRenamesOf = (at: GradingTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { copy, fresh, old } = g.v(ResponseRename, "gradingResponseRename");
+
+    return r
+      .match(ResponseRename, {
+        copy,
+        fresh,
+        identifier: at.identifier,
+        kind: at.kind,
+        number: at.number,
+        old,
+      })
+      .where(g.Logic.gt(at.renamedResponses, 0n))
+      .find({ copy, fresh, old });
+  });
+
+/**
+ * Build a version's repairs, each by the converter's rule id, read only where the version holds
+ * any: what a grading checks a key graded under a repair by (QTISVC-GRADE's `shapeRepaired`).
+ *
+ * @param at - The version's row.
+ * @returns Each repair.
+ */
+const gradingRepairsOf = (at: GradingTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { repair } = g.v(VersionRepair, "gradingRepair");
+
+    return r
+      .match(VersionRepair, {
+        identifier: at.identifier,
+        kind: at.kind,
+        number: at.number,
+        repair,
+      })
+      .where(g.Logic.gt(at.repairs, 0n))
+      .find({ repair });
+  });
+
+/**
+ * Build a version's gap renames, each repeated gap's gaps by place: one range.
+ *
+ * @param at - The version's row.
+ * @returns Each gap.
+ */
+const gradingGapsOf = (at: GradingTerms) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { copy, gap, place, response } = g.v(GapRename, "gradingGap");
+
+      return r
+        .match(GapRename, {
+          copy,
+          gap,
+          identifier: at.identifier,
+          kind: at.kind,
+          number: at.number,
+          place,
+          response,
+        })
+        .find({ copy, gap, place, response });
+    })
+    .orderBy(["response", "asc"], ["gap", "asc"], ["place", "asc"]);
+
+/**
+ * Build a version's response shifts: one range, a row only for a shifted response.
+ *
+ * @param at - The version's row.
+ * @returns Each shifted response and its offset.
+ */
+const gradingShiftsOf = (at: GradingTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { offset, response } = g.v(ResponseValueShift, "gradingShift");
+
+    return r
+      .match(ResponseValueShift, {
+        identifier: at.identifier,
+        kind: at.kind,
+        number: at.number,
+        offset,
+        response,
+      })
+      .find({ offset, response });
+  });
+
+/**
  * What a grading reads of a key's current version, one statement (QTI-service's G1): its number,
  * its text's digest and the stored XML, the identifier its source's root carried, which the old
- * service seeded grading and posted `itemIdentifier` from, and its choice renames, each with how a
- * stored answer names it, attached where the version holds any. No content JSON and no body: a
+ * service seeded grading and posted `itemIdentifier` from, its response renames (a stored answer's
+ * key to the converted response) and its choice renames, each with how a stored answer names it,
+ * each attached where the version holds any. No content JSON and no body: a
  * grading reads neither. No row: no such key, or the key withdrawn, which the old service answered
  * 404 for a grading of its current version. An outside grader's source is `sourceOf`'s.
  */
@@ -1042,7 +1103,10 @@ export const gradingReadOf = g.answered(
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const identifier = g.param("identifier", DocumentIdentifier);
       const { version } = g.v(CurrentChange, "gradingLatest");
-      const { digest, renames, sourceIdentifier } = g.v(VersionDocument, "gradingDocument");
+      const { digest, renamedResponses, renames, repairs, sourceIdentifier } = g.v(
+        VersionDocument,
+        "gradingDocument",
+      );
       const { text: xml } = g.v(Content, "gradingText");
 
       return r
@@ -1052,13 +1116,29 @@ export const gradingReadOf = g.answered(
           identifier,
           kind,
           number: version,
+          renamedResponses,
           renames,
+          repairs,
           sourceIdentifier,
         })
         .match(Content, { digest, text: xml })
-        .find({ digest, identifier, kind, number: version, renames, sourceIdentifier, xml });
+        .find({
+          digest,
+          identifier,
+          kind,
+          number: version,
+          renamedResponses,
+          renames,
+          repairs,
+          sourceIdentifier,
+          xml,
+        });
     })
-    .attach("choiceRenames", (row) => gradingRenamesOf(row), "array"),
+    .attach("choiceRenames", (row) => gradingRenamesOf(row), "array")
+    .attach("responseRenames", (row) => gradingResponseRenamesOf(row), "array")
+    .attach("responseShifts", (row) => gradingShiftsOf(row), "array")
+    .attach("gapRenames", (row) => gradingGapsOf(row), "array")
+    .attach("versionRepairs", (row) => gradingRepairsOf(row), "array"),
 );
 
 /**
@@ -1073,15 +1153,41 @@ export const gradingReadAt = g.answered(
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const identifier = g.param("identifier", DocumentIdentifier);
       const number = g.param("number", g.natural);
-      const { digest, renames, sourceIdentifier } = g.v(VersionDocument, "gradingVersion");
+      const { digest, renamedResponses, renames, repairs, sourceIdentifier } = g.v(
+        VersionDocument,
+        "gradingVersion",
+      );
       const { text: xml } = g.v(Content, "gradingVersionText");
 
       return r
-        .match(VersionDocument, { digest, identifier, kind, number, renames, sourceIdentifier })
+        .match(VersionDocument, {
+          digest,
+          identifier,
+          kind,
+          number,
+          renamedResponses,
+          renames,
+          repairs,
+          sourceIdentifier,
+        })
         .match(Content, { digest, text: xml })
-        .find({ digest, identifier, kind, number, renames, sourceIdentifier, xml });
+        .find({
+          digest,
+          identifier,
+          kind,
+          number,
+          renamedResponses,
+          renames,
+          repairs,
+          sourceIdentifier,
+          xml,
+        });
     })
-    .attach("choiceRenames", (row) => gradingRenamesOf(row), "array"),
+    .attach("choiceRenames", (row) => gradingRenamesOf(row), "array")
+    .attach("responseRenames", (row) => gradingResponseRenamesOf(row), "array")
+    .attach("responseShifts", (row) => gradingShiftsOf(row), "array")
+    .attach("gapRenames", (row) => gradingGapsOf(row), "array")
+    .attach("versionRepairs", (row) => gradingRepairsOf(row), "array"),
 );
 
 /**
@@ -1126,7 +1232,9 @@ const keyReads = {
 
 /**
  * The facts a change states beside its change row, each an array: the versions a change adds with
- * each kept one's document, body, source, choice renames with their responses' shapes and repairs,
+ * each kept one's document, body, source with its slots and its content JSON (Echo: a source is the
+ * version's, so a version that names a stored package still writes its own), choice renames with
+ * their responses' shapes, response renames and repairs,
  * and the owner, metadata value
  * with its strings, and a test's tools the change sets. A body already stored is an exact repeat,
  * which inserts nothing. Every fact names its change's key and seq, and the laws of
@@ -1137,15 +1245,25 @@ const changeFacts = {
   BodyContent: [],
   BodySlot: [],
   ChoiceRename: [],
+  ContentJson: [],
+  ContentRawXml: [],
   DocumentMetadata: [],
   DocumentOwner: [],
   DocumentVersion: [],
+  GapRename: [],
+  JsonSlot: [],
+  JsonSlotMedia: [],
+  MediaFile: [],
   MetadataString: [],
+  ResponseRename: [],
   ResponseShape: [],
+  ResponseValueShift: [],
   SourceBytes: [],
+  SourceSlot: [],
   TestTool: [],
   TestTools: [],
   VersionDocument: [],
+  VersionInteraction: [],
   VersionListing: [],
   VersionRepair: [],
 } as const;
@@ -1376,6 +1494,12 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
 });
 
 /**
+ * MEDIA-CRAWL's manifest, each TimeBack-hosted address and its file's digest, written by the loader
+ * before any document ("Media address"); an address already stored is an exact repeat.
+ */
+export const mediaUrlsWrite = g.ChangeSet.empty(Timeback).insertAll({ MediaUrl: [] });
+
+/**
  * The revision floor, written once at the freeze, after TimeBack takes its last write: its last
  * revision (`floor`) and its documents' greatest row identity (`ordinal`).
  */
@@ -1500,21 +1624,12 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
   .insertAll({ DocumentMetadata: [], MetadataString: [] });
 
 /**
- * The facts a publish states beside pantry's package: the package's bundle, its text's JSON, the
- * media and reference slots of the text and of its JSON, and the keys its external references name
- * with the href each serves. A text already
- * stored, its JSON and its slots are exact repeats, which insert nothing.
+ * The facts a publish states beside pantry's package: the package's bundle and the key each of its
+ * external references names.
  */
 const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
-  ContentJson: [],
-  JsonSlot: [],
-  JsonSlotMedia: [],
-  JsonSlotReference: [],
   PackageBundle: [],
   ReferenceTarget: [],
-  XmlSlot: [],
-  XmlSlotMedia: [],
-  XmlSlotReference: [],
 });
 
 /**
@@ -1525,7 +1640,9 @@ const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
 const testPublishFacts = g.ChangeSet.union(
   publishFacts,
   g.ChangeSet.empty(Timeback).insertAll({
+    StructureAttribute: [],
     StructureItemRef: [],
+    StructureNestedRef: [],
     StructureOutcome: [],
     StructurePart: [],
     StructureRule: [],
@@ -1738,22 +1855,17 @@ export const standingsOf = g.answered(
 /**
  * `/questions`' read in one statement, as TimeBack's `questions.ts` answers: the test's latest
  * change where the test is live (a withdrawn or missing test is no row, a 404) with every fact it
- * states, as {@link replyOf}'s row states them; its version's document, its XML (`Content`) and its
- * body, with their media and reference slots joined to their fills as its items' are, and its
- * owner, metadata and tools; so the test and its items are one snapshot and `/questions` reads no
- * `replyOf` beside it, which a write landing between the two calls would answer with another
- * revision (QTI-service, 2026-12-11). The test's JSON content is not read: `/questions` serves none
- * of it. And nested, each item ref of that document in document order whose item is live, with
- * that item as its GET gives it: its current change's fields, its version's texts and body with
- * their slots, and its metadata; a ref whose item is missing or withdrawn is left out. Each ref
- * reads its item's `CurrentChange` once, by its key, in the one rule that finds the ref and its
- * item (lane TIMEBACK-PERF, F5: a rule that kept the live refs and a child that read the item again
- * probed it twice a ref). Each item's slots, their fills, its package's media and its targets are
- * each one relation's range at its key's prefix, as {@link replyOf} reads them, assembled by the
- * host (`servedTextsOf` of `#timeback/splice.ts`): one descent of each relation a ref, whatever the
- * plan (QTI-service, F1: production runs no plan advice), each attachment child fenced by grizzle's
- * OFFSET 0 (docs/grizzle-findings.md, row 72). The refs read by `(package, path)` and the root
- * `kind`, which drafts one index on `ReferenceTarget` (counted in `schema-budget.test.ts`).
+ * states, its column title and body with the body's slots, its owner, metadata and tools, and its
+ * structure, so the test and its items are one snapshot and `/questions` reads no `replyOf` beside
+ * it (QTI-service, 2026-12-11); and nested, each item ref of the test in document order whose item
+ * is live, the ref by its identifier attribute ("Test item ref"), with that item as its GET gives
+ * it: its current change's fields, its column title, its source, content JSON and body with their
+ * slots, and its metadata; a ref whose item is missing or withdrawn is left out. Each ref reads its
+ * item's `CurrentChange` once, by its key, in the one rule that finds the ref and its item (lane
+ * TIMEBACK-PERF, F5), and each slot family as one relation's range at its key's prefix, joined by
+ * the host: one descent of each relation a ref, whatever the plan (QTI-service, F1: production runs
+ * no plan advice), each attachment child fenced by grizzle's OFFSET 0 (docs/grizzle-findings.md,
+ * row 72). The refs read by `(package, path)`, `StructureItemRef`'s key.
  */
 export const testItemsOf = g.answered(
   g
@@ -1769,21 +1881,19 @@ export const testItemsOf = g.answered(
         ownerSeq,
         revision,
         seq,
+        standing,
         toolsSeq,
         updatedAt,
         version,
       } = g.v(CurrentChange, "testLatest");
       const {
         bodyDigest,
-        digest,
-        extractor,
         name,
         package: pkg,
         path,
+        source,
         title,
       } = g.v(VersionDocument, "testDocument");
-      const { text: xml } = g.v(Content, "testText");
-      const { slots: jsonSlotCount, xmlSlots: xmlSlotCount } = g.v(ContentJson, "testJson");
       const { body, slots: bodySlotCount } = g.v(BodyContent, "testBodyText");
 
       return r
@@ -1798,29 +1908,22 @@ export const testItemsOf = g.answered(
           ownerSeq,
           revision,
           seq,
-          standing: "live",
+          standing,
           toolsSeq,
           updatedAt,
           version,
         })
+        .where(g.Logic.eq(standing, "live"))
         .match(VersionDocument, {
           bodyDigest,
-          digest,
-          extractor,
           identifier,
           kind: "test",
           name,
           number: version,
           package: pkg,
           path,
+          source,
           title,
-        })
-        .match(Content, { digest, text: xml })
-        .match(ContentJson, {
-          extractor,
-          slots: jsonSlotCount,
-          xml: digest,
-          xmlSlots: xmlSlotCount,
         })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
@@ -1828,13 +1931,10 @@ export const testItemsOf = g.answered(
           bodyDigest,
           bodySlotCount,
           createdAt,
-          digest,
-          extractor,
           hasMetadata,
           hasOwner,
           hasTools,
           identifier,
-          jsonSlotCount,
           kind: DocumentRoot.handle("test"),
           metadataSeq,
           name,
@@ -1844,33 +1944,29 @@ export const testItemsOf = g.answered(
           path,
           revision,
           seq,
+          source,
+          standing,
           title,
           toolsSeq,
           updatedAt,
-          xml,
-          xmlSlotCount,
         });
     })
-    .attach("xmlSlots", (test) => joinedXmlSlotsOf(test), "array")
-    .attach("xmlRefSlots", (test) => joinedXmlRefSlotsOf(test), "array")
-    .attach("bodySlots", (test) => joinedBodySlotsOf(test), "array")
+    .attach("bodySlots", (test) => bodySlotsOf(test), "array")
     .attach("owner", (test) => ownerOf(test), "array")
     .attach("metadata", (test) => metadataOf(test), "array")
     .attach("tools", (test) => toolsOf(test), "array")
-    .attach("targets", (test) => documentTargetsOf(test), "array")
+    .attach("attributes", (test) => structureAttributesOf(test), "array")
     .attach("parts", (test) => structurePartsOf(test), "array")
     .attach("sections", (test) => structureSectionsOf(test), "array")
     .attach("rules", (test) => structureRulesOf(test), "array")
+    .attach("nestedRefs", (test) => structureNestedRefsOf(test), "array")
     .attach(
       "refs",
       (test) =>
         g
           .query(Timeback)
           .rule((r) => {
-            const { direct, identifier, ordinal, part, section, start } = g.v(
-              StructureItemRef,
-              "itemRef",
-            );
+            const { identifier, ordinal, part, start } = g.v(StructureItemRef, "itemRef");
             const {
               createdAt,
               hasMetadata,
@@ -1883,29 +1979,26 @@ export const testItemsOf = g.answered(
             } = g.v(CurrentChange, "itemLatest");
             const {
               bodyDigest,
-              digest,
-              extractor,
               package: pkg,
               path,
+              source,
               title,
             } = g.v(VersionDocument, "itemDocument");
-            const { text: xml } = g.v(Content, "itemText");
+            const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "itemSource");
             const {
+              contentDigest,
               slots: jsonSlotCount,
               text: content,
-              xmlSlots: xmlSlotCount,
             } = g.v(ContentJson, "itemJson");
             const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
 
             return r
               .match(StructureItemRef, {
-                direct,
                 identifier,
                 ordinal,
                 package: test.package,
                 part,
                 path: test.path,
-                section,
                 start,
               })
               .match(CurrentChange, {
@@ -1923,33 +2016,25 @@ export const testItemsOf = g.answered(
               })
               .match(VersionDocument, {
                 bodyDigest,
-                digest,
-                extractor,
+                contentDigest,
                 identifier,
                 kind: "item",
                 number: version,
                 package: pkg,
                 path,
+                source,
                 title,
               })
-              .match(Content, { digest, text: xml })
-              .match(ContentJson, {
-                extractor,
-                slots: jsonSlotCount,
-                text: content,
-                xml: digest,
-                xmlSlots: xmlSlotCount,
-              })
+              .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
+              .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content })
               .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
               .find({
                 body,
                 bodyDigest,
                 bodySlotCount,
                 content,
+                contentDigest,
                 createdAt,
-                digest,
-                direct,
-                extractor,
                 hasMetadata,
                 identifier,
                 jsonSlotCount,
@@ -1961,25 +2046,20 @@ export const testItemsOf = g.answered(
                 package: pkg,
                 part,
                 path,
+                rawXml,
                 revision,
-                section,
+                source,
+                sourceSlotCount,
                 start,
                 title,
                 toolsSeq,
                 updatedAt,
-                xml,
-                xmlSlotCount,
               });
           })
-          .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
-          .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
-          .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
+          .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
           .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
           .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
-          .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
           .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-          .attach("media", (row) => packageMediaOf(row), "array")
-          .attach("targets", (row) => documentTargetsOf(row), "array")
           .attach("metadata", (row) => metadataOf(row), "array")
           .orderBy(["start", "asc"]),
       "array",
@@ -2148,6 +2228,8 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         documentsOf,
         keyOfName,
         lastPackage,
+        mediaExtensionsOf,
+        mediaUrlsOf,
         replyOf,
         revisionFloor,
         reviveItemPublished: g.clocked(reviveItemPublished, clock),
@@ -2269,6 +2351,9 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         loadStimulusPublished,
         loadTestPublished,
         loadWrite,
+        mediaExtensionsOf,
+        mediaUrlsOf,
+        mediaUrlsWrite,
         storedContentOf,
       }),
     ],

@@ -4,7 +4,7 @@
  * `#timeback/logins.ts`) only where the package it would publish is that package in every part a
  * read can see: its document's canonical text (by `Content`'s digest), the extractor that wrote its
  * facts, each media file (its entry path and the digest of its bytes), each external reference's
- * target key and the href it serves, and a test's structure as its source holds it (`TestStructure`
+ * target key, and a test's structure as its source holds it (`TestStructure`
  * and its kin), which the canonical text need not determine (an item ref's identifier renamed there
  * where two refs share one). The same text beside another image, under another extractor, naming
  * another version's key or of another source structure is another bundle, so it is published as a
@@ -34,10 +34,6 @@ export interface BundleTarget {
   readonly identifier: string;
   readonly kind: string;
   readonly name: string;
-  /**
-   * The href as the source document had it, which every reply serves in place of the stored one.
-   */
-  readonly served: string;
   readonly start: bigint;
 }
 
@@ -48,37 +44,35 @@ export interface BundleTarget {
  * empty.
  */
 export interface BundleStructure {
-  readonly outcomes: readonly { readonly json: Uint8Array<ArrayBuffer>; readonly place: bigint }[];
-  readonly parts: readonly {
-    readonly identifier: string;
-    readonly navigationMode: Uint8Array<ArrayBuffer>;
-    readonly part: bigint;
+  readonly attributes: readonly {
+    readonly name: "href" | "identifier" | "navigationMode" | "submissionMode" | "title";
+    readonly scopeKind: "member" | "part" | "section";
     readonly start: bigint;
-    readonly submissionMode: Uint8Array<ArrayBuffer>;
+    readonly value: Uint8Array<ArrayBuffer>;
   }[];
+  readonly outcomes: readonly { readonly json: Uint8Array<ArrayBuffer>; readonly place: bigint }[];
+  readonly parts: readonly { readonly part: bigint; readonly start: bigint }[];
+  readonly nested: readonly { readonly section: Uint8Array<ArrayBuffer>; readonly start: bigint }[];
   readonly refs: readonly {
-    readonly direct: boolean;
     readonly identifier: string;
     readonly ordinal: bigint;
     readonly part: bigint;
-    readonly section: string;
     readonly start: bigint;
   }[];
   readonly rules: readonly {
     readonly json: Uint8Array<ArrayBuffer>;
     readonly owner: bigint;
+    readonly ownerKind: "member" | "part" | "section";
     readonly place: bigint;
-    readonly rule: string;
+    readonly rule: "branchRule" | "preCondition";
   }[];
   readonly sections: readonly {
     readonly fixed: boolean;
-    readonly identifier: string;
     readonly ordinal: bigint;
     readonly part: bigint;
     readonly partStart: bigint;
     readonly required: boolean;
     readonly start: bigint;
-    readonly title: Uint8Array<ArrayBuffer>;
     readonly visible: boolean;
   }[];
 }
@@ -87,6 +81,8 @@ export interface BundleStructure {
  * The structure of a document that holds none: an item's or a stimulus's.
  */
 export const noStructure: BundleStructure = {
+  attributes: [],
+  nested: [],
   outcomes: [],
   parts: [],
   refs: [],
@@ -153,21 +149,16 @@ const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 
 /**
  * The canonical text of a test's structure: each family a sorted array of fixed-arity rows, sorted
- * by its key (parts by ordinal, sections by part and ordinal, refs by position, rules by holder,
- * kind and place, outcomes by place), each byte text as its hex.
+ * by its key (parts by ordinal, sections by part and ordinal, refs and nested refs by position,
+ * rules by holder, kind and place, outcomes by place, attributes by position and name), each byte
+ * text as its hex.
  *
  * @param structure - The structure.
  * @returns Its rows, as JSON values.
  */
 const structureRowsOf = (structure: BundleStructure) => [
   structure.parts
-    .map((p) => [
-      p.part.toString(),
-      p.start.toString(),
-      p.identifier,
-      hexOf(p.navigationMode),
-      hexOf(p.submissionMode),
-    ])
+    .map((p) => [p.part.toString(), p.start.toString()])
     .toSorted((a, b) => byKey(a.slice(0, 1), b.slice(0, 1))),
   structure.sections
     .map((c) => [
@@ -175,38 +166,35 @@ const structureRowsOf = (structure: BundleStructure) => [
       c.ordinal.toString(),
       c.start.toString(),
       c.partStart.toString(),
-      c.identifier,
-      hexOf(c.title),
       c.visible,
       c.required,
       c.fixed,
     ])
-    .toSorted((a, b) => byKey(a.slice(0, 2) as string[], b.slice(0, 2) as string[])),
+    .toSorted((a, b) => byKey(a.slice(0, 2).map(String), b.slice(0, 2).map(String))),
   structure.refs
-    .map((r) => [
-      r.start.toString(),
-      r.identifier,
-      r.part.toString(),
-      r.ordinal.toString(),
-      r.direct,
-      r.section,
-    ])
-    .toSorted((a, b) => byKey(a.slice(0, 1) as string[], b.slice(0, 1) as string[])),
+    .map((r) => [r.start.toString(), r.identifier, r.part.toString(), r.ordinal.toString()])
+    .toSorted((a, b) => byKey(a.slice(0, 1), b.slice(0, 1))),
+  structure.nested
+    .map((n) => [n.start.toString(), hexOf(n.section)])
+    .toSorted((a, b) => byKey(a.slice(0, 1), b.slice(0, 1))),
   structure.rules
-    .map((r) => [r.owner.toString(), r.rule, r.place.toString(), hexOf(r.json)])
+    .map((r) => [r.owner.toString(), r.ownerKind, r.rule, r.place.toString(), hexOf(r.json)])
     .toSorted(
       (a, b) =>
         byStart(a[0] ?? "0", b[0] ?? "0") ||
-        byUnits(a[1] ?? "", b[1] ?? "") ||
-        byStart(a[2] ?? "0", b[2] ?? "0"),
+        byUnits(a[2] ?? "", b[2] ?? "") ||
+        byStart(a[3] ?? "0", b[3] ?? "0"),
     ),
   structure.outcomes
     .map((o) => [o.place.toString(), hexOf(o.json)])
     .toSorted((a, b) => byKey(a.slice(0, 1), b.slice(0, 1))),
+  structure.attributes
+    .map((t) => [t.start.toString(), t.name, t.scopeKind, hexOf(t.value)])
+    .toSorted((a, b) => byStart(a[0] ?? "0", b[0] ?? "0") || byUnits(a[1] ?? "", b[1] ?? "")),
 ];
 
 /**
- * The canonical text of a bundle: `["timeback-bundle-3", digest, extractor, media, targets,
+ * The canonical text of a bundle: `["timeback-bundle-4", digest, extractor, media, targets,
  * structure]`, each digest as its hex, the media sorted by path, the targets by `(start, name)` and
  * each structure family by its key, each row a fixed-arity array, so `JSON.stringify` writes one
  * text for one bundle and no two bundles share one.
@@ -216,7 +204,7 @@ const structureRowsOf = (structure: BundleStructure) => [
  */
 export const bundleTextOf = (bundle: Bundle): string =>
   JSON.stringify([
-    "timeback-bundle-3",
+    "timeback-bundle-4",
     g.Sha256.toHex(bundle.digest),
     bundle.extractor,
     bundle.media
@@ -224,14 +212,7 @@ export const bundleTextOf = (bundle: Bundle): string =>
       .toSorted((a, b) => byUnits(a[0], b[0])),
     bundle.targets
       .map(
-        (target) =>
-          [
-            target.start.toString(),
-            target.name,
-            target.kind,
-            target.identifier,
-            target.served,
-          ] as const,
+        (target) => [target.start.toString(), target.name, target.kind, target.identifier] as const,
       )
       .toSorted((a, b) => byStart(a[0], b[0]) || byUnits(a[1], b[1])),
     structureRowsOf(bundle.structure),

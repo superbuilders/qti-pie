@@ -43,13 +43,15 @@ const InstalledTables = Schema.Struct({
 const levelSchemas = ["timeback", "timeback_stored"] as const;
 
 /**
- * The tables the level installs at grizzle 47f03b72: with the lists (lane TIMEBACK-PERF), which add
- * `VersionListing` and the stored `LiveEntry`, 27; and the test structure (lane TIMEBACK-STRUCT),
- * which adds its relations (`TestStructure`, `StructurePart`, `StructureSection`,
- * `StructureItemRef`, `StructureRule`, `StructureOutcome`) and the derived `StructureOwner`,
- * stored since a containment reads it.
+ * The tables the level installs at grizzle 47f03b72: 27 with the lists (lane TIMEBACK-PERF), which
+ * add `VersionListing` and the stored `LiveEntry`; and 13 the store of lane TIMEBACK-STRUCT adds,
+ * `ResponseShape`, `ResponseRename`, `GapRename` and `ResponseValueShift` (QTICONVERT's renames,
+ * repeated gaps and slider shifts), `MediaFile` (a stored file's extension by its digest), the test
+ * structure's seven relations (`TestStructure`, `StructurePart`, `StructureSection`,
+ * `StructureAttribute`, `StructureItemRef`, `StructureRule`, `StructureOutcome`) and
+ * `StructureNestedRef`.
  */
-const tableBudget = 32;
+const tableBudget = 40;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -57,13 +59,14 @@ const tableBudget = 32;
  * after the load"'s key of the floor's ordinal and its containment's index of a key's floor; and
  * the test structure's keys and law indexes (lane TIMEBACK-STRUCT).
  */
-const indexBudget = 98;
+const indexBudget = 101;
 
 /**
- * The stored texts whose length the installation generates beside them: pantry's `Content`, and the
- * level's `ContentJson` and `BodyContent`, every slot law's text.
+ * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
+ * The level's served texts (a source, its content JSON, a body) are bytes, whose length the writer
+ * states (Echo: grizzle reads no bytea's length).
  */
-const generatedLengths = 3;
+const generatedLengths = 1;
 
 /**
  * The calls in a generated column that read its text whole: a length in characters or UTF-16 units

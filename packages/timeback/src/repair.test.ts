@@ -9,12 +9,19 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect } from "effect";
 import { repairRulePattern } from "#timeback/schema.ts";
 
 /**
  * Each step id the converter records.
  */
-const fired: readonly string[] = [
+const fired = dictionary<string>([
   "fallback text-entry-normalise",
   "fallback typed-number-reading",
   "fallback gap-capacity",
@@ -114,30 +121,120 @@ const fired: readonly string[] = [
   "C-ROOT-SCHEMA",
   "C-RP-TEMPLATE-URI",
   "C-TEXT-REPAIR",
-];
+]);
 
 /**
  * A repair id's grammar, as the schema's domain holds it.
  */
-const rule = new RegExp(repairRulePattern, "u");
+const rule = regex(repairRulePattern, "u");
+
+/**
+ * The family of a fired id: the converter's text rules, shims, tree fallbacks and tree steps
+ * (`codemod`, `fallback`, `step`), or alphatest-import's converter rules (`C-`).
+ *
+ * @param id - The id.
+ * @returns Its family.
+ */
+const familyOf = (id: string): "codemod" | "fallback" | "rule" | "step" =>
+  id.startsWith("C-")
+    ? "rule"
+    : id.startsWith("codemod ")
+      ? "codemod"
+      : id.startsWith("fallback ")
+        ? "fallback"
+        : "step";
+
+/**
+ * How an id is made into one the grammar must refuse: a rule's detail appended after it, its case
+ * flipped (a rule id lowercased, a step id uppercased), its family's prefix dropped, its separator
+ * doubled, or its family's prefix alone.
+ */
+const mutations = dictionary(["detail", "case", "bare", "doubled", "prefix"] as const);
+
+/**
+ * Each fired id made, by each mutation, into one the grammar must refuse.
+ */
+const refusedSpace: Gen<readonly [string, (typeof mutations)[number]]> = (source) => {
+  const id = source.draw(word(fired));
+  const mutation = source.draw(word(mutations));
+  const ruleId = id.startsWith("C-");
+  const [prefix = ""] = ruleId ? ["C"] : id.split(" ");
+  switch (mutation) {
+    case "detail":
+      return [`${id}: a border on some of its sides deleted`, mutation];
+    case "case":
+      return [ruleId ? id.toLowerCase() : id.toUpperCase(), mutation];
+    case "bare":
+      return [ruleId ? id.slice(2) : id.slice(prefix.length + 1), mutation];
+    case "doubled":
+      return [ruleId ? id.replace("-", "--") : id.replace(" ", "  "), mutation];
+    case "prefix":
+      return [prefix, mutation];
+  }
+};
 
 describe("RepairRule", () => {
-  it("holds every step id the converter fired in census v7", () => {
-    for (const id of fired) {
-      assert.match(id, rule, id);
-      assert.isAtMost(new TextEncoder().encode(id).length, 128, id);
-    }
-  });
+  it.effect("holds every step id the converter fired in census v7", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "every step id the converter fired in census v7 (FALLBACK-CENSUS)",
+          caseHang: Duration.seconds(10),
+          coverage: requiredInSpace<"codemod" | "fallback" | "rule" | "step">([
+            "codemod",
+            "fallback",
+            "rule",
+            "step",
+          ]),
+          generator: word(fired),
+          literal: (id: string) => JSON.stringify(id),
+          oracle: {
+            kind: "second-implementation",
+            name: "census v7's record of the converter's fired step ids, each one the store must hold",
+          },
+          suite: "timeback/repair/fired",
+        },
+        (id: string, c) =>
+          Effect.sync(() => {
+            c.note(familyOf(id));
+            assert.isTrue(rule.test(id), id);
+            assert.isAtMost(new TextEncoder().encode(id).length, 128, id);
+          }),
+      ),
+    ),
+  );
 
-  it("holds no rule's detail, lowercase rule or bare word", () => {
-    for (const id of [
-      "C-BODY-STYLE: a border on some of its sides deleted",
-      "c-body-style",
-      "body-style",
-      "codemod",
-      "step  shared-responses",
-    ]) {
-      assert.notMatch(id, rule, id);
-    }
-  });
+  it.effect(
+    "holds no rule's detail, case-flipped id, bare word, doubled separator or bare prefix",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every fired id of census v7, each with a detail appended, its case flipped, its prefix dropped, its separator doubled, and its prefix alone",
+            caseHang: Duration.seconds(10),
+            coverage: requiredInSpace<(typeof mutations)[number]>([
+              "bare",
+              "case",
+              "detail",
+              "doubled",
+              "prefix",
+            ]),
+            generator: refusedSpace,
+            literal: ([id]) => JSON.stringify(id),
+            oracle: {
+              kind: "specification",
+              name: "the repair id grammar: a family prefix, one space or one hyphen between lowercase (or, for C-, uppercase) words, nothing after",
+            },
+            suite: "timeback/repair/refused",
+          },
+          ([id, mutation], c) =>
+            Effect.sync(() => {
+              c.note(mutation);
+              assert.isFalse(rule.test(id), id);
+            }),
+        ),
+      ),
+  );
 });

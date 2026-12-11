@@ -1,25 +1,26 @@
 /**
  * The budget of a TimeBack GET (`replyOf`, the reader login's): one statement whose every read is a
- * probe of a primary key or of a key grizzle derives, or the range of one content's or one
- * version's media slots, and no sequential scan, however many keys and versions the store holds.
- * TimeBack serves about 4.6M item reads a day at a server p50 of 1.1 ms; before the reply was
- * stored, a GET read the document's shredded tree (a 69-node item: 1.7 ms warm, 1,964 buffers),
+ * probe of a primary key or of a key grizzle derives, or the range of one source's, one content
+ * JSON's or one body's slots, and no sequential scan, however many keys and versions the store
+ * holds. TimeBack serves about 4.6M item reads a day at a server p50 of 1.1 ms; before the reply
+ * was stored, a GET read the document's shredded tree (a 69-node item: 1.7 ms warm, 1,964 buffers),
  * then the host wrote its XML and its JSON.
  *
- * The oracle is the read's own relations: it names sixteen (the key's latest change, the version's
- * document, the stored text and its JSON, the version's body pointer and the body, the media and
- * reference slots of the text and of the JSON, the body's slots, the package's media, the reference
- * targets, the owner, the metadata, and a test's tools), each read at one key, so a call descends
- * at most one index of each from its root, whatever the store holds and however many slots its
- * texts hold: each slot relation, the package's media and the document's reference targets are one
- * range each, joined by the host (`replyFillsOf` of `#timeback/splice.ts`), so the measured item's
- * three images cost what one does (lane TIMEBACK-PERF, F1). The key itself and a test's tool set
- * are not read: the version names the key's name, and the change says whether it holds tools.
- * grizzle's `measure` counts what PostgreSQL did, in a transaction rolled back. The store is filled
- * first with `keys` keys, each a live item of one version, each its own published package of its
- * own text, so every index the read descends holds that many entries beside the measured one's.
- * Besides the counts, it logs the server's execution and planning time of the read and the client's
- * time of a whole call, so the planning a prepared call pays is measured, not assumed.
+ * The oracle is the read's own relations: it names nineteen (the key's latest change, the version's
+ * document and its interaction type, the source's bytes and slots, the source's content JSON with
+ * its slots and their media, the body and its slots, the owner, the metadata, a test's tools and a
+ * test's six structure relations, which an item's GET reads none of), each read at one key, so a
+ * call descends at most one index of each from its root, whatever the store holds and however many
+ * slots its texts hold: each slot relation is one range, joined by the host (`servedTextsOf` of
+ * `#timeback/splice.ts`), so the measured item's three images cost what one does (lane
+ * TIMEBACK-PERF, F1). The converted text is not read (Echo): every reply serves the version's
+ * source. The key itself and a test's tool set are not read: the version names the key's name, and
+ * the change says whether it holds tools. grizzle's `measure` counts what PostgreSQL did, in a
+ * transaction rolled back. The store is filled first with `keys` keys, each a live item of one
+ * version, each its own published package of its own text and source, so every index the read
+ * descends holds that many entries beside the measured one's. Besides the counts, it logs the
+ * server's execution and planning time of the read and the client's time of a whole call, so the
+ * planning a prepared call pays is measured, not assumed.
  *
  * @module
  */
@@ -28,9 +29,10 @@ import { availableParallelism } from "node:os";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { agree, exact } from "@bjornpagen/testing/oracle";
 import { assert, describe, it } from "@effect/vitest";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
-import { Config, Console, Effect, Schema } from "effect";
+import { Config, Console, Effect, Option, Schema } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
@@ -39,7 +41,8 @@ import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
-import { servedTextsOf, storedJsonOf } from "#timeback/splice.ts";
+import { storedJsonOf } from "#timeback/publish.ts";
+import { servedTextsOf, sourcePlaceholderOf } from "#timeback/splice.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 
 /**
@@ -78,16 +81,22 @@ const png = Buffer.from(
 );
 
 /**
- * The image's digest, the name its bytes have in the media store.
+ * Each image's digest, the name its bytes have in the media store: three files, the pixel with a
+ * byte of its own after its end, so each slot's fill is told apart by its digest.
  */
-const pngDigest = g.Sha256.ofBytes(png);
+const imageDigests = imagePaths.map((_, k) => g.Sha256.ofBytes(Buffer.concat([png, Buffer.of(k)])));
 
 /**
- * The stimulus every item refers to, as the converter stores its ref, and the href the source item
- * had, which every reply serves in its place.
+ * Each image's `src` as the item's source holds it (Echo): its file's placeholder, where the
+ * writer sent its address.
+ */
+const placeholders = imageDigests.map((digest) => sourcePlaceholderOf(digest));
+
+/**
+ * The stimulus every item refers to, as the converter wrote its ref, which the source keeps and
+ * every reply serves as written.
  */
 const stimulusUrn = "urn:timeback:stimulus:stim-1";
-const servedHref = "stimuli/stim-1";
 
 /**
  * The item's stimulus ref, pantry's `DocumentReference` row by its element's preorder position
@@ -102,16 +111,29 @@ const stimulusRef = { name: "href", start: 1n } as const;
  * @param name - The item's identifier, the key's name.
  * @param srcs - Each image's `src` attribute value.
  * @param href - The stimulus ref's `href` attribute value.
- * @returns Its canonical XML.
+ * @returns Its XML.
  */
 const itemXml = (name: string, srcs: readonly string[], href: string) =>
   `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-assessment-stimulus-ref identifier="s" href="${href}" title="s"/><qti-item-body><p>Which is even, 𝑥 or ×? ${srcs.map((src) => `<img src="${src}" alt="a pixel"/>`).join("")}</p></qti-item-body></qti-assessment-item>`;
 
 /**
- * The address a GET's host makes of the image: a signed grant's shape, its query holding `&`,
- * which an XML attribute writes as `&amp;` and a JSON string as itself.
+ * The address a GET's host makes of an image's digest: a signed grant's shape, its query holding
+ * `&`, which an XML attribute writes as `&amp;` and a JSON string as itself, its path the digest's
+ * first eight hex digits, so each file's address is its own.
+ *
+ * @param digest - The image's digest.
+ * @returns Its address.
  */
-const imageAddress = "https://media.test/m?sig=a&exp=1";
+const imageAddress = (digest: g.Sha256) =>
+  `https://media.test/${g.Sha256.toHex(digest).slice(0, 8)}?sig=a&exp=1`;
+
+/**
+ * A text's UTF-8 bytes.
+ *
+ * @param text - The text.
+ * @returns Its bytes.
+ */
+const utf8 = (text: string) => new TextEncoder().encode(text);
 
 /**
  * The UTF-8 byte offset of a UTF-16 index of `text`: what a slot states, which differs from the
@@ -124,26 +146,136 @@ const imageAddress = "https://media.test/m?sig=a&exp=1";
 const byteAt = (text: string, index: number) => Buffer.byteLength(text.slice(0, index), "utf8");
 
 /**
- * A slot of `text` at the first occurrence of the image's path: its UTF-8 byte range, as the host
- * splices, the first and only slot of its text.
+ * The UTF-8 byte range of each needle in `text`, each found after the one before it.
  *
  * @param text - The text.
- * @param encoding - How an address is written there.
- * @returns The slot.
+ * @param needles - The strings, in text order.
+ * @returns Each one's byte range.
  */
-const slotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
-  const imagePath = imagePaths[0];
-  const from = byteAt(text, text.indexOf(imagePath));
+const rangesOf = (text: string, needles: readonly string[]) => {
+  let cursor = 0;
+
+  return needles.map((needle) => {
+    const index = text.indexOf(needle, cursor);
+    assert.isAtLeast(index, 0, `the text holds ${needle}`);
+    cursor = index + needle.length;
+    const from = byteAt(text, index);
+
+    return { from, to: from + Buffer.byteLength(needle, "utf8") };
+  });
+};
+
+/**
+ * A text's slots, in byte order, as one sequence: each one's range, the end of the one before it,
+ * its place and the text's length and count of slots.
+ *
+ * @param found - Each slot's range and whatever it carries, in byte order.
+ * @param octets - The text's length in bytes.
+ * @returns Each slot's row fields beside what it carries.
+ */
+const chained = <S extends { readonly from: number; readonly to: number }>(
+  found: readonly S[],
+  octets: number,
+) =>
+  found.map((slot, place) => ({
+    ...slot,
+    after: place === 0 ? 0n : BigInt(found[place - 1]?.to ?? 0),
+    from: BigInt(slot.from),
+    octets: BigInt(octets),
+    place: BigInt(place),
+    slots: BigInt(found.length),
+    to: BigInt(slot.to),
+  }));
+
+/**
+ * A version's served texts as the store holds them (Echo): the source's bytes, its media slots at
+ * each placeholder, its content JSON (`json`, whose `rawXml` is the source, stored as its
+ * placeholder) with its media slots at each placeholder it holds and its `rawXml` slot, which
+ * `ContentRawXml` names.
+ *
+ * @param source - The source's text, each media address written as its placeholder.
+ * @param media - Each media slot's digest, in the source's order and in the JSON's.
+ * @param json - QTI-service's JSON of the source.
+ * @returns The rows, the source's digest and the stored JSON's text.
+ */
+const sourceFactsOf = (
+  source: string,
+  media: readonly g.Sha256[],
+  json: Readonly<Record<string, unknown>>,
+) => {
+  const bytes = utf8(source);
+  const digest = g.Sha256.ofBytes(bytes);
+  const needles = media.map((file) => sourcePlaceholderOf(file));
+  const kept = storedJsonOf(JSON.stringify(json), new Map(), Option.some(source));
+  const [xmlSlot] = kept.slots;
+  const stored = {
+    from: xmlSlot?.from ?? 0,
+    text: new TextDecoder().decode(kept.bytes),
+    to: xmlSlot?.to ?? 0,
+  };
+  const jsonBytes = utf8(stored.text);
+  const contentDigest = g.Sha256.ofBytes(jsonBytes);
+  const jsonFound = [
+    ...rangesOf(stored.text, needles).map((range, k) => ({
+      ...range,
+      encoding: "jsonString" as const,
+      fill: "media" as const,
+      mediaDigest: media[k] ?? digest,
+    })),
+    { encoding: "jsonValue" as const, fill: "xml" as const, from: stored.from, to: stored.to },
+  ].toSorted((a, b) => a.from - b.from);
+  const jsonSlots = chained(jsonFound, jsonBytes.length);
 
   return {
-    after: 0n,
-    encoding,
-    from: BigInt(from),
-    octets: BigInt(Buffer.byteLength(text, "utf8")),
-    place: 0n,
-    slots: 1n,
-    target: imagePath,
-    to: BigInt(from + imagePath.length),
+    contentDigest,
+    facts: {
+      ContentJson: [
+        {
+          octets: BigInt(jsonBytes.length),
+          slots: BigInt(jsonSlots.length),
+          text: jsonBytes,
+        },
+      ],
+      ContentRawXml: [
+        {
+          contentDigest,
+          place: BigInt(jsonFound.findIndex((slot) => slot.fill === "xml")),
+        },
+      ],
+      JsonSlot: jsonSlots.map(({ after, encoding, fill, from, octets, place, slots, to }) => ({
+        after,
+        contentDigest,
+        encoding,
+        fill,
+        from,
+        octets,
+        place,
+        slots,
+        to,
+      })),
+      JsonSlotMedia: jsonSlots.flatMap((slot) =>
+        "mediaDigest" in slot
+          ? [
+              {
+                contentDigest,
+                fill: "media" as const,
+                mediaDigest: slot.mediaDigest,
+                place: slot.place,
+              },
+            ]
+          : [],
+      ),
+      SourceBytes: [{ bytes, octets: BigInt(bytes.length), slots: BigInt(media.length) }],
+      SourceSlot: chained(
+        rangesOf(source, needles).map((range, k) => ({
+          ...range,
+          mediaDigest: media[k] ?? digest,
+        })),
+        bytes.length,
+      ).map((slot) => ({ ...slot, encoding: "xmlAttribute" as const, source: digest })),
+    },
+    source: digest,
+    storedJson: stored.text,
   } as const;
 };
 
@@ -162,86 +294,13 @@ const contentOf = (name: string, srcs: readonly string[], href: string, rawXml: 
   `{"body":{"img":[${srcs.map((src) => `{"src":"${src}"}`).join(",")}]},"identifier":"${name}","rawXml":${JSON.stringify(rawXml)},"stimulus":{"href":"${href}"}}`;
 
 /**
- * An item's JSON as the store holds it: its `rawXml` written `""`, its `xml` slot.
+ * A JSON text as a plain object.
  *
- * @param name - The item's identifier.
- * @param xml - The stored XML.
- * @returns The stored JSON and its `xml` slot's byte range.
+ * @param text - The JSON text.
+ * @returns Its object.
  */
-const storedContentOf = (name: string, xml: string) =>
-  storedJsonOf(
-    Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown))(
-      JSON.parse(contentOf(name, imagePaths, stimulusUrn, xml)),
-    ),
-    xml,
-  );
-
-/**
- * The slots of a stored text, media and reference alike, as one sequence in text order: each slot's
- * row, and its fill's row, the image's path for the media slot and the stimulus ref for the
- * reference slot, with the text's digest and extractor.
- *
- * @param text - The text.
- * @param xml - The XML's digest the text is keyed by.
- * @param encoding - How a value is written there.
- * @param rawXml - A JSON's `rawXml` slot, its byte range, or `none` for an XML text.
- * @returns The slots, the media fills, the reference fills and the `rawXml` slot's place.
- */
-const textSlotsOf = (
-  text: string,
-  xml: g.Sha256,
-  encoding: "jsonString" | "xmlAttribute",
-  rawXml: { readonly from: number; readonly to: number } | "none",
-) => {
-  const found = [
-    ...(rawXml === "none"
-      ? []
-      : [{ fill: "xml" as const, from: rawXml.from, length: rawXml.to - rawXml.from, target: "" }]),
-    ...imagePaths.map((target) => ({
-      fill: "media" as const,
-      from: byteAt(text, text.indexOf(target)),
-      length: target.length,
-      target,
-    })),
-    {
-      fill: "reference",
-      from: byteAt(text, text.indexOf(stimulusUrn)),
-      length: stimulusUrn.length,
-      target: "",
-    },
-  ] as const;
-  const ordered = found.toSorted((a, b) => a.from - b.from);
-  const slots = ordered.map((slot, place) => ({
-    after:
-      place === 0
-        ? 0n
-        : BigInt((ordered[place - 1]?.from ?? 0) + (ordered[place - 1]?.length ?? 0)),
-    encoding: slot.fill === "xml" ? ("jsonValue" as const) : encoding,
-    extractor: "t1" as const,
-    fill: slot.fill,
-    from: BigInt(slot.from),
-    octets: BigInt(Buffer.byteLength(text, "utf8")),
-    place: BigInt(place),
-    slots: BigInt(ordered.length),
-    to: BigInt(slot.from + slot.length),
-    xml,
-  }));
-  const placed = ordered.map((slot, place) => ({ ...slot, place: BigInt(place) }));
-
-  return {
-    media: placed.flatMap((slot) =>
-      slot.fill === "media"
-        ? [{ extractor: "t1", fill: "media", place: slot.place, target: slot.target, xml } as const]
-        : [],
-    ),
-    references: placed.flatMap((slot) =>
-      slot.fill === "reference"
-        ? [{ ...stimulusRef, extractor: "t1", fill: "reference", place: slot.place, xml } as const]
-        : [],
-    ),
-    slots,
-  } as const;
-};
+const jsonObjectOf = (text: string) =>
+  Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown))(JSON.parse(text));
 
 /**
  * The relations the read names, each read at one key.
@@ -249,26 +308,30 @@ const textSlotsOf = (
 const readRelations = [
   "body_content",
   "body_slot",
-  "content",
   "content_json",
   "current_change",
   "document_metadata",
   "document_owner",
   "json_slot",
   "json_slot_media",
-  "json_slot_reference",
-  "media",
-  "reference_target",
+  "source_bytes",
+  "source_slot",
+  "structure_item_ref",
+  "structure_nested_ref",
+  "structure_outcome",
+  "structure_part",
+  "structure_rule",
+  "structure_section",
   "test_tool",
   "version_document",
-  "xml_slot",
-  "xml_slot_media",
-  "xml_slot_reference",
+  "version_interaction",
 ] as const;
 
 /**
  * The parameters and facts of a create that publishes a new item package: the key `name`, its
- * version 0 the package `pkg` of the item's text, with its body, its slots and its bundle.
+ * version 0 the package `pkg` of the item's canonical text (pantry's `Content`, the converted text
+ * only grading reads), its source (the text with each image's `src` its placeholder, as a writer's
+ * addresses are stored) with its slots and content JSON, and its body, with its slot, and bundle.
  *
  * @param name - The key's identifier and name.
  * @param pkg - The package's name.
@@ -276,22 +339,28 @@ const readRelations = [
  */
 const createdItem = (name: string, pkg: string) => {
   const xml = itemXml(name, imagePaths, stimulusUrn);
-  const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
-  const stored = storedContentOf(name, xml);
-  const content = stored.text;
-  const body = JSON.stringify({ media: imagePaths[0], title: name });
-  const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
+  const xmlDigest = g.Sha256.ofBytes(utf8(xml));
+  const sourceText = itemXml(name, placeholders, stimulusUrn);
+  const sourced = sourceFactsOf(
+    sourceText,
+    imageDigests,
+    jsonObjectOf(contentOf(name, placeholders, stimulusUrn, sourceText)),
+  );
+  const bodyText = JSON.stringify({ media: placeholders[0], title: name });
+  const body = utf8(bodyText);
+  const bodyDigest = g.Sha256.ofBytes(body);
+  const media = imagePaths.map((path, k) => ({ mediaDigest: imageDigests[k] ?? xmlDigest, path }));
   const bundle = bundleDigestOf({
     digest: xmlDigest,
     extractor: "t1",
-    media: imagePaths.map((path) => ({ mediaDigest: pngDigest, path })),
+    media,
     structure: noStructure,
-    targets: [{ ...stimulusRef, identifier: "stim-1", kind: "stimulus", served: servedHref }],
+    targets: [{ ...stimulusRef, identifier: "stim-1", kind: "stimulus" }],
   });
   const packageDigest = g.Sha256.ofBytes(
-    new TextEncoder().encode(
+    utf8(
       [
-        ...imagePaths.map((path) => `${path} ${g.Sha256.toHex(pngDigest)}`),
+        ...media.map(({ mediaDigest, path }) => `${path} ${g.Sha256.toHex(mediaDigest)}`),
         `${itemPath} ${g.Sha256.toHex(xmlDigest)}`,
       ]
         .toSorted()
@@ -300,27 +369,23 @@ const createdItem = (name: string, pkg: string) => {
   );
   const key = { identifier: name, kind: "item" } as const;
   const version = { ...key, number: 0n } as const;
-  const xmlSlots = textSlotsOf(xml, xmlDigest, "xmlAttribute", "none");
-  const jsonSlots = textSlotsOf(content, xmlDigest, "jsonString", stored);
 
   return {
     facts: {
       insert: {
-        BodyContent: [{ body, slots: 1n }],
-        BodySlot: [{ ...slotOf(body, "jsonString"), bodyDigest }],
+        ...sourced.facts,
+        BodyContent: [{ body, octets: BigInt(body.length), slots: 1n }],
+        BodySlot: chained(rangesOf(bodyText, placeholders.slice(0, 1)), body.length).map(
+          (slot) => ({
+            ...slot,
+            bodyDigest,
+            encoding: "jsonString" as const,
+            mediaDigest: imageDigests[0] ?? bodyDigest,
+          }),
+        ),
         Choice: [],
         ChoiceRename: [],
-        ResponseShape: [],
         Content: [{ text: xml }],
-        ContentJson: [
-          {
-            extractor: "t1",
-            slots: BigInt(jsonSlots.slots.length),
-            text: content,
-            xml: xmlDigest,
-            xmlSlots: BigInt(xmlSlots.slots.length),
-          },
-        ],
         CustomOperatorCall: [],
         CustomOperatorDefinition: [],
         CustomOperatorOperand: [],
@@ -342,6 +407,7 @@ const createdItem = (name: string, pkg: string) => {
           { ...stimulusRef, kind: "stimulusRef", package: pkg, path: itemPath, scope: "external" },
         ],
         DocumentVersion: [{ ...version, content: "kept", seq: 0n }],
+        GapRename: [],
         Interaction: [],
         InteractionExpectedLength: [],
         InteractionExpectedLines: [],
@@ -357,15 +423,13 @@ const createdItem = (name: string, pkg: string) => {
             timeDependent: false,
           },
         ],
-        JsonSlot: jsonSlots.slots,
-        JsonSlotMedia: jsonSlots.media,
-        JsonSlotReference: jsonSlots.references,
-        Media: imagePaths.map((path) => ({
-          mediaDigest: pngDigest,
+        Media: media.map(({ mediaDigest, path }) => ({
+          mediaDigest,
           mediaType: "image/png" as const,
           package: pkg,
           path,
         })),
+        MediaFile: [],
         MediaReference: imagePaths.map((target) => ({ package: pkg, path: itemPath, target })),
         MetadataString: [],
         NormalMaximum: [],
@@ -384,13 +448,14 @@ const createdItem = (name: string, pkg: string) => {
             path: itemPath,
             refKind: "stimulusRef",
             scope: "external",
-            served: servedHref,
           },
         ],
+        ResponseRename: [],
+        ResponseShape: [],
+        ResponseValueShift: [],
         RubricBlockView: [],
         Scope: [],
         ScorerRubric: [],
-        SourceBytes: [],
         TestTool: [],
         TestTools: [],
         TypedDeclarationName: [],
@@ -399,23 +464,22 @@ const createdItem = (name: string, pkg: string) => {
           {
             ...version,
             bodyDigest,
+            contentDigest: sourced.contentDigest,
             digest: xmlDigest,
             extractor: "t1",
             name,
             package: pkg,
             path: itemPath,
+            rootTitle: utf8(name),
             seq: 0n,
-            source: xmlDigest,
-            rootTitle: new TextEncoder().encode(name),
+            source: sourced.source,
             sourceIdentifier: version.identifier,
-            title: new TextEncoder().encode(name),
+            title: utf8(name),
           },
         ],
+        VersionInteraction: [{ ...version, type: "unknown" }],
         VersionListing: [{ ...version, titleFolded: folded(name), titleOrder: titleOrderOf(name) }],
         VersionRepair: [],
-        XmlSlot: xmlSlots.slots,
-        XmlSlotMedia: xmlSlots.media,
-        XmlSlotReference: xmlSlots.references,
       },
     },
     params: {
@@ -431,10 +495,9 @@ const createdItem = (name: string, pkg: string) => {
 };
 
 /**
- * The parameters and facts of a create that publishes an item of no slot: no media, no stimulus
- * ref, a body of no media, and a JSON of no `rawXml` (QTI-service's content tree of an XML write),
- * so each of its texts' slot counts is 0 and a GET of it reads no slot, media or reference
- * relation at all.
+ * The parameters and facts of a create that publishes an item of no slot but its JSON's `rawXml`:
+ * no media, no stimulus ref, a body of no media, so a GET of it reads no source, JSON media or body
+ * slot but the JSON's one.
  *
  * @param name - The key's identifier and name.
  * @param pkg - The package's name.
@@ -443,39 +506,27 @@ const createdItem = (name: string, pkg: string) => {
 const plainItem = (name: string, pkg: string) => {
   const created = createdItem(name, pkg);
   const xml = `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-item-body><p>Which is even?</p></qti-item-body></qti-assessment-item>`;
-  const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
-  const body = `{"title":"${name}"}`;
-  const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
+  const xmlDigest = g.Sha256.ofBytes(utf8(xml));
+  const body = utf8(`{"title":"${name}"}`);
+  const bodyDigest = g.Sha256.ofBytes(body);
+  const sourced = sourceFactsOf(xml, [], { identifier: name, rawXml: xml });
   const { insert } = created.facts;
 
   return {
     facts: {
       insert: {
         ...insert,
-        BodyContent: [{ body, slots: 0n }],
+        ...sourced.facts,
+        BodyContent: [{ body, octets: BigInt(body.length), slots: 0n }],
         BodySlot: [],
         Content: [{ text: xml }],
-        ContentJson: [
-          {
-            extractor: "t1",
-            slots: 0n,
-            text: `{"identifier":"${name}"}`,
-            xml: xmlDigest,
-            xmlSlots: 0n,
-          },
-        ],
         Document: [{ ...insert.Document[0], digest: xmlDigest }],
         DocumentReference: [],
-        JsonSlot: [],
-        JsonSlotMedia: [],
-        JsonSlotReference: [],
         Media: [],
         MediaReference: [],
         Package: [
           {
-            digest: g.Sha256.ofBytes(
-              new TextEncoder().encode(`${itemPath} ${g.Sha256.toHex(xmlDigest)}`),
-            ),
+            digest: g.Sha256.ofBytes(utf8(`${itemPath} ${g.Sha256.toHex(xmlDigest)}`)),
             package: pkg,
           },
         ],
@@ -493,11 +544,14 @@ const plainItem = (name: string, pkg: string) => {
         ],
         ReferenceTarget: [],
         VersionDocument: [
-          { ...insert.VersionDocument[0], bodyDigest, digest: xmlDigest, source: xmlDigest },
+          {
+            ...insert.VersionDocument[0],
+            bodyDigest,
+            contentDigest: sourced.contentDigest,
+            digest: xmlDigest,
+            source: sourced.source,
+          },
         ],
-        XmlSlot: [],
-        XmlSlotMedia: [],
-        XmlSlotReference: [],
       },
     },
     params: created.params,
@@ -509,28 +563,41 @@ const plainItem = (name: string, pkg: string) => {
  * CRLF line ending and a decomposed `é` (`e` and U+0301), neither of which the stored canonical,
  * NFC text keeps.
  */
-const gradedSource = new TextEncoder().encode(
-  '<?xml version="1.0" encoding="UTF-8"?>\r\n<qti-assessment-item identifier="graded">caf\u0065\u0301</qti-assessment-item>',
+const gradedSource = utf8(
+  '<?xml version="1.0" encoding="UTF-8"?>\r\n<qti-assessment-item identifier="graded">café</qti-assessment-item>',
 );
 
 /**
  * The parameters and facts of a create that publishes an item whose response processing calls an
  * outside grader (TimeBack's ExternalApiScore), its version's source the digest of
- * {@link gradedSource}, with that source's bytes or without them.
+ * {@link gradedSource}, with that source's bytes, slots and content JSON, or with none of them.
  *
  * @param name - The key's identifier and name.
  * @param pkg - The package's name.
- * @param kept - Whether the write states the source's bytes.
+ * @param kept - Whether the write states the source.
  * @returns The write's input.
  */
 const gradedItem = (name: string, pkg: string, kept: boolean) => {
   const created = createdItem(name, pkg);
   const { insert } = created.facts;
+  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(gradedSource);
+  const sourced = sourceFactsOf(text, [], { identifier: name, rawXml: text });
 
   return {
     facts: {
       insert: {
         ...insert,
+        ...(kept
+          ? sourced.facts
+          : {
+              ContentJson: [],
+              ContentRawXml: [],
+              GapRename: [],
+              JsonSlot: [],
+              JsonSlotMedia: [],
+              SourceBytes: [],
+              SourceSlot: [],
+            }),
         CustomOperatorCall: [
           {
             className: "com.alpha-1edtech.ExternalApiScore",
@@ -542,8 +609,13 @@ const gradedItem = (name: string, pkg: string, kept: boolean) => {
             start: 2n,
           },
         ],
-        SourceBytes: kept ? [{ bytes: gradedSource }] : [],
-        VersionDocument: [{ ...insert.VersionDocument[0], source: g.Sha256.ofBytes(gradedSource) }],
+        VersionDocument: [
+          {
+            ...insert.VersionDocument[0],
+            contentDigest: sourced.contentDigest,
+            source: sourced.source,
+          },
+        ],
       },
     },
     params: created.params,
@@ -551,19 +623,10 @@ const gradedItem = (name: string, pkg: string, kept: boolean) => {
 };
 
 /**
- * The slot, media and reference relations a GET reads only where a text holds a slot.
+ * The slot relations a GET reads only where a text holds a media slot: every relation of a text's
+ * slots but the JSON's own, which always holds its `rawXml` slot.
  */
-const slotRelations = [
-  "body_slot",
-  "json_slot",
-  "json_slot_media",
-  "json_slot_reference",
-  "media",
-  "reference_target",
-  "xml_slot",
-  "xml_slot_media",
-  "xml_slot_reference",
-] as const;
+const slotRelations = ["body_slot", "json_slot_media", "source_slot"] as const;
 
 /**
  * The value at quantile `q` of ascending `sorted`.
@@ -641,10 +704,17 @@ describe("a TimeBack GET", () => {
                 gradedItem(`graded-lost-${run}`, packageNameOf(keys + 2), false),
               ),
             );
-            assert.include(
-              JSON.stringify(unkept),
-              "OutsideGradedSource",
-              "an outside-graded version without its source's bytes is refused by Source kept",
+            const unkeptLaws =
+              unkept._tag === "refused" &&
+              unkept.refused.kind !== "above" &&
+              unkept.refused.kind !== "missing"
+                ? unkept.refused.laws.map(({ law }) => law.entry.name)
+                : [];
+            assert.isNotEmpty(unkeptLaws, "a version whose source the store does not hold");
+            assert.includeMembers(
+              ["Content JSON", "Source kept"],
+              unkeptLaws,
+              "is refused by a law that holds a version to its source and its source's JSON",
             );
             const kept = yield* db.workload.createItemPublished.once(
               gradedItem(gradedName, packageNameOf(keys + 3), true),
@@ -662,15 +732,25 @@ describe("a TimeBack GET", () => {
                   BodyContent: [],
                   BodySlot: [],
                   ChoiceRename: [],
+                  ContentJson: [],
+                  ContentRawXml: [],
                   DocumentMetadata: [],
                   DocumentOwner: [],
                   DocumentVersion: [],
+                  GapRename: [],
+                  JsonSlot: [],
+                  JsonSlotMedia: [],
+                  MediaFile: [],
                   MetadataString: [],
+                  ResponseRename: [],
                   ResponseShape: [],
+                  ResponseValueShift: [],
                   SourceBytes: [],
+                  SourceSlot: [],
                   TestTool: [],
                   TestTools: [],
                   VersionDocument: [],
+                  VersionInteraction: [],
                   VersionListing: [],
                   VersionRepair: [],
                 },
@@ -703,64 +783,90 @@ describe("a TimeBack GET", () => {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
             const input = { facts: {}, params: { identifier: name, kind: "item" } } as const;
             const replies = [...(yield* db.workload.replyOf.once(input))];
+            const measuredSource = itemXml(name, placeholders, stimulusUrn);
+            const measuredJson = sourceFactsOf(
+              measuredSource,
+              imageDigests,
+              jsonObjectOf(contentOf(name, placeholders, stimulusUrn, measuredSource)),
+            ).storedJson;
 
             assert.strictEqual(replies.length, 1, "the key's reply is one row");
             const [reply] = replies;
+            if (reply === undefined) {
+              return yield* Effect.die(new Error("the key's reply is no row"));
+            }
             assert.strictEqual(
-              reply?.xml,
-              itemXml(name, imagePaths, stimulusUrn),
-              "the reply's text is the stored one",
+              Buffer.from(reply.rawXml).toString("utf8"),
+              measuredSource,
+              "the reply's rawXml is the version's source, never the converted text",
             );
-            const slotCount = imagePaths.length + 1;
-            assert.strictEqual(reply?.xmlSlots.length, slotCount, "the text's slots");
+            assert.strictEqual(reply.sourceSlots.length, imagePaths.length, "the source's slots");
             assert.strictEqual(
-              reply?.jsonSlots.length,
-              slotCount + 1,
+              reply.jsonSlots.length,
+              imagePaths.length + 1,
               "the JSON's, its rawXml's too",
             );
-            assert.strictEqual(reply?.bodySlots.length, 1, "the body's one slot");
-            const addresses = imagePaths.map(() => imageAddress);
-            const served = servedTextsOf(
-              reply ?? {
-                body: "",
-                bodySlots: [],
-                content: "",
-                jsonMedia: [],
-                jsonReferences: [],
-                jsonSlots: [],
-                media: [],
-                targets: [],
-                xml: "",
-                xmlMedia: [],
-                xmlReferences: [],
-                xmlSlots: [],
-              },
-              () => imageAddress,
+            assert.strictEqual(reply.jsonMedia.length, imagePaths.length, "the JSON's media");
+            assert.strictEqual(reply.bodySlots.length, 1, "the body's one slot");
+
+            const asked: string[] = [];
+            const served = servedTextsOf(reply, (digest) => {
+              asked.push(g.Sha256.toHex(digest));
+
+              return imageAddress(digest);
+            });
+            assert.sameMembers(
+              asked,
+              imageDigests.map((digest) => g.Sha256.toHex(digest)),
+              "an address for each digest, in no promised order",
             );
-            const servedXml = itemXml(
+            assert.strictEqual(
+              new Set(asked).size,
+              asked.length,
+              "one address a digest, however many texts and slots name it",
+            );
+            const addresses = imageDigests.map((digest) => imageAddress(digest));
+            const servedSource = itemXml(
               name,
-              addresses.map(() => "https://media.test/m?sig=a&amp;exp=1"),
-              servedHref,
+              addresses.map((address) => address.replaceAll("&", "&amp;")),
+              stimulusUrn,
             );
             assert.strictEqual(
-              served.xml,
-              servedXml,
-              "one splice serves the XML's image addresses and stimulus href",
+              served.rawXml,
+              servedSource,
+              "one splice serves the source with each placeholder its file's address",
             );
-            assert.strictEqual(
-              served.content,
-              contentOf(name, addresses, servedHref, servedXml),
-              "one splice serves the JSON's image addresses, stimulus href and served XML",
+            yield* agree(
+              [
+                [
+                  "the served content JSON, its image addresses and its rawXml spliced",
+                  served.content,
+                ],
+                [
+                  "QTI-service's JSON.stringify of the content, its rawXml the served source",
+                  JSON.stringify({
+                    ...jsonObjectOf(contentOf(name, addresses, stimulusUrn, "")),
+                    rawXml: servedSource,
+                  }),
+                ],
+              ],
+              exact,
             );
-            assert.strictEqual(
-              served.body,
-              `{"media":"${imageAddress}","title":"${name}"}`,
-              "one splice serves the body's image address",
+            yield* agree(
+              [
+                ["the served body, its image address spliced", served.body],
+                [
+                  "QTI-service's JSON.stringify of the body",
+                  JSON.stringify({ media: addresses[0], title: name }),
+                ],
+              ],
+              exact,
             );
-            const storedXml = itemXml(name, imagePaths, stimulusUrn);
+            const storedJson = Buffer.from(reply.content).toString("utf8");
+            assert.strictEqual(storedJson, measuredJson, "the JSON is stored as written");
             assert.isFalse(
-              reply?.content.includes(JSON.stringify(storedXml).slice(1, -1)) ?? true,
-              "the stored JSON holds no copy of its XML: each text is stored once",
+              storedJson.includes(JSON.stringify(measuredSource).slice(1, -1)),
+              "the stored JSON holds no copy of its source: each text is stored once",
             );
 
             const { tables } = yield* db.workload.replyOf.measure(input);
@@ -787,7 +893,7 @@ describe("a TimeBack GET", () => {
               const read = table.scans > 0 || table.indexes.some((index) => index.searches > 0);
               assert.isFalse(
                 read && slotRelations.some((relation) => table.table.endsWith(relation)),
-                `${table.table}: a GET of a text of no slot reads no slot relation`,
+                `${table.table}: a GET of a text of no media slot reads no fill`,
               );
             }
 
@@ -835,7 +941,10 @@ describe("a TimeBack GET", () => {
                 executionP99: at(execution, 0.99),
                 keys,
                 planningP50: at(planning, 0.5),
-                touched: touched.map((table) => table.table),
+                touched: touched.map((table) => ({
+                  searches: table.indexes.reduce((sum, index) => sum + index.searches, 0),
+                  table: table.table,
+                })),
               }),
             );
           }),

@@ -23,9 +23,10 @@ import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option } from "effect";
 import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
-import { documentTimeKey } from "#timeback/schema.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
-import { storedJsonOf } from "#timeback/splice.ts";
+import { documentTimeKey } from "#timeback/schema.ts";
+import { storedJsonOf } from "#timeback/publish.ts";
+import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
  * QTI 3.0.1's assessment namespace.
@@ -76,16 +77,6 @@ const png = Buffer.from(
  */
 const urnOf = (kind: "item" | "stimulus", identifier: string) =>
   `urn:timeback:${kind}:${identifier}`;
-
-/**
- * The href a reply serves in place of a stored reference, as the source document had it.
- *
- * @param kind - The key's kind.
- * @param identifier - The key's identifier.
- * @returns The served href.
- */
-const servedOf = (kind: "item" | "stimulus", identifier: string) =>
-  `https://qti.alpha-1edtech.ai/api/${kind === "item" ? "assessment-items" : "stimuli"}/${identifier}`;
 
 /**
  * The stimulus a worst-case item's `k`th stimulus ref names.
@@ -237,160 +228,117 @@ const admitted = (
   });
 
 /**
- * One slot of a stored text: where an address or an href is written into it, in the text's UTF-8
- * bytes.
- */
-interface Found {
-  readonly fill: "media" | "reference";
-  readonly from: number;
-  readonly to: number;
-  /**
-   * The media file's path, a media slot's.
-   */
-  readonly target: string;
-  /**
-   * The reference's element position and attribute, a reference slot's.
-   */
-  readonly start: bigint;
-}
-
-/**
- * The slots of a text, in text order: each media path and each reference's href as it is written
- * there, found by its attribute's spelling in that text.
+ * A text's UTF-8 bytes.
  *
  * @param text - The text.
- * @param quote - The attribute's quote as the text spells it: `"` in XML, `\"` inside a JSON
- *   string.
- * @param media - The media files' paths.
- * @param references - The external references: their stored href and their element's position.
- * @returns The slots, in text order.
+ * @returns Its bytes.
  */
-const slotsOf = (
-  text: string,
-  quote: string,
-  media: readonly string[],
-  references: readonly { readonly href: string; readonly start: bigint }[],
-): readonly Found[] => {
-  const at = (attribute: string, value: string) => {
-    const spelled = `${attribute}=${quote}${value}${quote}`;
-    const found = text.indexOf(spelled);
-    if (found < 0) {
-      throw new Error(`the stored text holds no ${spelled}`);
-    }
+const utf8 = (text: string) => new TextEncoder().encode(text);
 
-    return found + attribute.length + 1 + quote.length;
+/**
+ * A document's source as the store holds it (Echo): its stored text with each media path written as
+ * its file's placeholder (`sourcePlaceholderOf` of `#timeback/splice.ts`), as munge writes a sent
+ * source's addresses, and each placeholder a slot of the source, in byte order.
+ *
+ * @param stored - The document's stored text.
+ * @param media - Each media file's path and digest.
+ * @returns The source's `SourceBytes` and `SourceSlot` rows, its digest and its text.
+ */
+const sourceRowsOf = (
+  stored: string,
+  media: readonly { readonly digest: g.Sha256; readonly path: string }[],
+) => {
+  const placed = media
+    .map((file) => ({ ...file, at: stored.indexOf(`src="${file.path}"`) }))
+    .filter((file) => file.at >= 0)
+    .toSorted((left, right) => left.at - right.at);
+  const pieces: string[] = [];
+  const found: { readonly digest: g.Sha256; readonly from: number; readonly to: number }[] = [];
+  let cursor = 0;
+  let octets = 0;
+  for (const file of placed) {
+    const head = stored.slice(cursor, file.at + 'src="'.length);
+    const placeholder = sourcePlaceholderOf(file.digest);
+    pieces.push(head, placeholder);
+    octets += utf8(head).length;
+    found.push({ digest: file.digest, from: octets, to: octets + utf8(placeholder).length });
+    octets += utf8(placeholder).length;
+    cursor = file.at + 'src="'.length + file.path.length;
+  }
+  pieces.push(stored.slice(cursor));
+  const text = pieces.join("");
+  const bytes = utf8(text);
+  const source = g.Sha256.ofBytes(bytes);
+
+  return {
+    SourceBytes: [{ bytes, octets: BigInt(bytes.length), slots: BigInt(found.length) }],
+    SourceSlot: found.map((slot, place) => ({
+      after: place === 0 ? 0n : BigInt(found[place - 1]?.to ?? 0),
+      encoding: "xmlAttribute" as const,
+      from: BigInt(slot.from),
+      mediaDigest: slot.digest,
+      octets: BigInt(bytes.length),
+      place: BigInt(place),
+      slots: BigInt(found.length),
+      source,
+      to: BigInt(slot.to),
+    })),
+    source,
+    text,
   };
-
-  const inText = [
-    ...media.map((target): Found => {
-      const from = at("src", target);
-
-      return { fill: "media", from, start: 0n, target, to: from + target.length };
-    }),
-    ...references.map(({ href, start }): Found => {
-      const from = at("href", href);
-
-      return { fill: "reference", from, start, target: "", to: from + href.length };
-    }),
-  ].toSorted((left, right) => left.from - right.from);
-  let index = 0;
-  let offset = 0;
-  const byteOf = (unit: number) => {
-    offset += Buffer.byteLength(text.slice(index, unit), "utf8");
-    index = unit;
-
-    return offset;
-  };
-
-  return inText.map((slot) => ({ ...slot, from: byteOf(slot.from), to: byteOf(slot.to) }));
 };
 
 /**
- * The rows of a text's slots, in one encoding: each slot, each media slot's file and each reference
- * slot's reference, keyed by the XML's digest.
- *
- * @param found - The slots, in text order.
- * @param bytes - The text's length in UTF-8 bytes.
- * @param xml - The digest of the stored XML the text is of.
- * @param encoding - How a value is written in the text.
- * @returns The slot, media and reference rows.
- */
-const slotRowsOf = (
-  found: readonly Found[],
-  bytes: number,
-  xml: g.Sha256,
-  encoding: "xmlAttribute",
-) => ({
-  media: found.flatMap((slot, place) =>
-    slot.fill === "media"
-      ? [
-          {
-            extractor: extractorVersion,
-            fill: "media",
-            place: BigInt(place),
-            target: slot.target,
-            xml,
-          } as const,
-        ]
-      : [],
-  ),
-  references: found.flatMap((slot, place) =>
-    slot.fill === "reference"
-      ? [
-          {
-            extractor: extractorVersion,
-            fill: "reference",
-            name: "href",
-            place: BigInt(place),
-            start: slot.start,
-            xml,
-          } as const,
-        ]
-      : [],
-  ),
-  slots: found.map(
-    (slot, place) =>
-      ({
-        after: place === 0 ? 0n : BigInt(found[place - 1]?.to ?? 0),
-        encoding,
-        extractor: extractorVersion,
-        fill: slot.fill,
-        from: BigInt(slot.from),
-        octets: BigInt(bytes),
-        place: BigInt(place),
-        slots: BigInt(found.length),
-        to: BigInt(slot.to),
-        xml,
-      }) as const,
-  ),
-});
-
-/**
- * QTI-service's JSON of a stored text as the store holds it ({@link storedJsonOf}): its identifier
- * and its XML as `rawXml`, written `""`, and that slot, the JSON's one, filled with the served XML.
+ * QTI-service's JSON of a source as the store holds it (`storedJsonOf` of `#timeback/publish.ts`):
+ * its identifier and the source as `rawXml`, written as the source's placeholder, and that slot,
+ * the JSON's one, filled with the served source; keyed by its own digest.
  *
  * @param identifier - The document's identifier.
- * @param stored - The stored XML.
- * @param xml - The XML's digest the JSON is keyed by.
- * @returns The stored JSON and its slot's row.
+ * @param text - The source.
+ * @returns The JSON's `ContentJson`, `ContentRawXml` and `JsonSlot` rows, and its digest.
  */
-const contentJsonOf = (identifier: string, stored: string, xml: g.Sha256) => {
-  const { from, text, to } = storedJsonOf({ identifier, rawXml: stored }, stored);
+const contentJsonOf = (identifier: string, text: string) => {
+  const stored = storedJsonOf(
+    JSON.stringify({ identifier, rawXml: text }),
+    new Map(),
+    Option.some(text),
+  );
+  const [slot] = stored.slots;
+  const octets = BigInt(stored.bytes.length);
+  const contentDigest = g.Sha256.ofBytes(stored.bytes);
 
   return {
-    slot: {
-      after: 0n,
-      encoding: "jsonValue",
-      extractor: extractorVersion,
-      fill: "xml",
-      from: BigInt(from),
-      octets: BigInt(Buffer.byteLength(text, "utf8")),
-      place: 0n,
-      slots: 1n,
-      to: BigInt(to),
-      xml,
-    } as const,
-    text,
+    ContentJson: [{ octets, slots: 1n, text: stored.bytes }],
+    ContentRawXml: [{ contentDigest, place: 0n }],
+    JsonSlot: [
+      {
+        after: 0n,
+        contentDigest,
+        encoding: "jsonValue" as const,
+        fill: "xml" as const,
+        from: BigInt(slot?.from ?? 0),
+        octets,
+        place: 0n,
+        slots: 1n,
+        to: BigInt(slot?.to ?? 0),
+      },
+    ],
+    contentDigest,
+  };
+};
+
+/**
+ * A body as the store holds it, its bytes, of no media slot.
+ *
+ * @param identifier - The document's identifier.
+ * @returns Its `BodyContent` row and digest.
+ */
+const bodyRowsOf = (identifier: string) => {
+  const body = utf8(JSON.stringify({ identifier, title: identifier }));
+
+  return {
+    BodyContent: [{ body, octets: BigInt(body.length), slots: 0n }],
+    bodyDigest: g.Sha256.ofBytes(body),
   };
 };
 
@@ -409,17 +357,11 @@ export interface Published {
    */
   readonly structure: BundleStructure;
   readonly timeback: {
-    readonly BodyContent: readonly { readonly body: string; readonly slots: bigint }[];
+    readonly BodyContent: ReturnType<typeof bodyRowsOf>["BodyContent"];
     readonly BodySlot: readonly never[];
     readonly ChoiceRename: readonly never[];
-    readonly ResponseShape: readonly never[];
-    readonly ContentJson: readonly {
-      readonly extractor: typeof extractorVersion;
-      readonly slots: bigint;
-      readonly text: string;
-      readonly xml: g.Sha256;
-      readonly xmlSlots: bigint;
-    }[];
+    readonly ContentJson: ReturnType<typeof contentJsonOf>["ContentJson"];
+    readonly ContentRawXml: ReturnType<typeof contentJsonOf>["ContentRawXml"];
     readonly DocumentMetadata: readonly never[];
     readonly DocumentOwner: readonly never[];
     readonly DocumentVersion: readonly {
@@ -429,9 +371,10 @@ export interface Published {
       readonly number: bigint;
       readonly seq: bigint;
     }[];
-    readonly JsonSlot: readonly ReturnType<typeof contentJsonOf>["slot"][];
-    readonly JsonSlotMedia: ReturnType<typeof slotRowsOf>["media"];
-    readonly JsonSlotReference: ReturnType<typeof slotRowsOf>["references"];
+    readonly GapRename: readonly never[];
+    readonly JsonSlot: ReturnType<typeof contentJsonOf>["JsonSlot"];
+    readonly JsonSlotMedia: readonly never[];
+    readonly MediaFile: readonly { readonly extension: string; readonly mediaDigest: g.Sha256 }[];
     readonly MetadataString: readonly never[];
     readonly PackageBundle: readonly { readonly bundle: g.Sha256; readonly package: string }[];
     readonly ReferenceTarget: readonly {
@@ -442,14 +385,18 @@ export interface Published {
       readonly path: string;
       readonly refKind: "itemRef" | "stimulusRef";
       readonly scope: "external";
-      readonly served: string;
       readonly start: bigint;
     }[];
-    readonly SourceBytes: readonly never[];
+    readonly ResponseRename: readonly never[];
+    readonly ResponseShape: readonly never[];
+    readonly ResponseValueShift: readonly never[];
+    readonly SourceBytes: ReturnType<typeof sourceRowsOf>["SourceBytes"];
+    readonly SourceSlot: ReturnType<typeof sourceRowsOf>["SourceSlot"];
     readonly TestTool: readonly never[];
     readonly TestTools: readonly never[];
     readonly VersionDocument: readonly {
       readonly bodyDigest: g.Sha256;
+      readonly contentDigest: g.Sha256;
       readonly digest: g.Sha256;
       readonly extractor: typeof extractorVersion;
       readonly identifier: string;
@@ -458,11 +405,17 @@ export interface Published {
       readonly number: bigint;
       readonly package: string;
       readonly path: string;
+      readonly rootTitle: Uint8Array<ArrayBuffer>;
       readonly seq: bigint;
       readonly source: g.Sha256;
-      readonly rootTitle: Uint8Array<ArrayBuffer>;
       readonly sourceIdentifier: string;
       readonly title: Uint8Array<ArrayBuffer>;
+    }[];
+    readonly VersionInteraction: readonly {
+      readonly identifier: string;
+      readonly kind: "item";
+      readonly number: bigint;
+      readonly type: "choice";
     }[];
     readonly VersionListing: readonly {
       readonly identifier: string;
@@ -472,9 +425,6 @@ export interface Published {
       readonly titleOrder: string;
     }[];
     readonly VersionRepair: readonly never[];
-    readonly XmlSlot: ReturnType<typeof slotRowsOf>["slots"];
-    readonly XmlSlotMedia: ReturnType<typeof slotRowsOf>["media"];
-    readonly XmlSlotReference: ReturnType<typeof slotRowsOf>["references"];
   };
   /**
    * The stored canonical text's size in UTF-8 bytes.
@@ -540,16 +490,12 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
 
       return { ...target, href: urnOf(target.kind, target.identifier), row };
     });
-    const xmlFound = slotsOf(
+    const sourceRows = sourceRowsOf(
       stored,
-      '"',
-      media,
-      references.map(({ href, row }) => ({ href, start: row.start })),
+      qti.Media.map((row) => ({ digest: row.mediaDigest, path: row.path })),
     );
-    const json = contentJsonOf(identifier, stored, digest);
-    const xmlRows = slotRowsOf(xmlFound, Buffer.byteLength(stored, "utf8"), digest, "xmlAttribute");
-    const body = JSON.stringify({ identifier, title: identifier });
-    const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
+    const json = contentJsonOf(identifier, sourceRows.text);
+    const { BodyContent, bodyDigest } = bodyRowsOf(identifier);
     const targets = references.map(({ identifier: target, kind, row }) => ({
       identifier: target,
       kind,
@@ -558,7 +504,6 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       path,
       refKind: row.kind === "itemRef" ? ("itemRef" as const) : ("stimulusRef" as const),
       scope: "external" as const,
-      served: servedOf(kind, target),
       start: row.start,
     }));
     const scopeStart = (scopeKind: "part" | "section") =>
@@ -569,35 +514,58 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
     const structure: BundleStructure =
       shape.kind === "test"
         ? {
-            outcomes: [],
-            parts: [
+            attributes: [
               {
-                identifier: "P",
-                navigationMode: new TextEncoder().encode("linear"),
-                part: 0n,
+                name: "identifier",
+                scopeKind: "part",
                 start: scopeStart("part"),
-                submissionMode: new TextEncoder().encode("individual"),
+                value: utf8("P"),
+              },
+              {
+                name: "navigationMode",
+                scopeKind: "part",
+                start: scopeStart("part"),
+                value: utf8("linear"),
+              },
+              {
+                name: "submissionMode",
+                scopeKind: "part",
+                start: scopeStart("part"),
+                value: utf8("individual"),
+              },
+              {
+                name: "identifier",
+                scopeKind: "section",
+                start: scopeStart("section"),
+                value: utf8("S"),
+              },
+              {
+                name: "title",
+                scopeKind: "section",
+                start: scopeStart("section"),
+                value: utf8("S"),
               },
             ],
-            refs: references.map(({ identifier: target, row }, k) => ({
-              direct: !nested || k === 0,
+            nested: nested
+              ? references.slice(1).map(({ row }) => ({ section: utf8("N"), start: row.start }))
+              : [],
+            outcomes: [],
+            parts: [{ part: 0n, start: scopeStart("part") }],
+            refs: references.map(({ identifier: target, row }) => ({
               identifier: target,
               ordinal: 0n,
               part: 0n,
-              section: nested && k > 0 ? "N" : "S",
               start: row.start,
             })),
             rules: [],
             sections: [
               {
                 fixed: false,
-                identifier: "S",
                 ordinal: 0n,
                 part: 0n,
                 partStart: scopeStart("part"),
                 required: false,
                 start: scopeStart("section"),
-                title: new TextEncoder().encode("S"),
                 visible: true,
               },
             ],
@@ -608,11 +576,10 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       extractor: extractorVersion,
       media: qti.Media.map((row) => ({ mediaDigest: row.mediaDigest, path: row.path })),
       structure,
-      targets: targets.map(({ identifier: target, kind, name, served, start }) => ({
+      targets: targets.map(({ identifier: target, kind, name, start }) => ({
         identifier: target,
         kind,
         name,
-        served,
         start,
       })),
     });
@@ -623,48 +590,55 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       structure,
       textBytes: new TextEncoder().encode(stored).length,
       timeback: {
-        BodyContent: [{ body, slots: 0n }],
+        BodyContent,
         BodySlot: [],
         ChoiceRename: [],
-        ResponseShape: [],
-        ContentJson: [
-          {
-            extractor: extractorVersion,
-            slots: 1n,
-            text: json.text,
-            xml: digest,
-            xmlSlots: BigInt(xmlFound.length),
-          },
-        ],
+        ContentJson: json.ContentJson,
+        ContentRawXml: json.ContentRawXml,
         DocumentMetadata: [],
         DocumentOwner: [],
         DocumentVersion: [{ ...key, content: "kept", number: 0n, seq: 0n }],
-        JsonSlot: [json.slot],
+        GapRename: [],
+        JsonSlot: json.JsonSlot,
         JsonSlotMedia: [],
-        JsonSlotReference: [],
+        MediaFile: [
+          ...new Map(
+            qti.Media.map((row) => [
+              g.Sha256.toHex(row.mediaDigest),
+              { extension: row.path.split(".").at(-1) ?? "", mediaDigest: row.mediaDigest },
+            ]),
+          ).values(),
+        ],
         MetadataString: [],
         PackageBundle: [{ bundle, package: pkg }],
         ReferenceTarget: targets,
-        SourceBytes: [],
+        ResponseRename: [],
+        ResponseShape: [],
+        ResponseValueShift: [],
+        SourceBytes: sourceRows.SourceBytes,
+        SourceSlot: sourceRows.SourceSlot,
         TestTool: [],
         TestTools: [],
         VersionDocument: [
           {
             ...key,
             bodyDigest,
+            contentDigest: json.contentDigest,
             digest,
             extractor: extractorVersion,
             name: identifier,
             number: 0n,
             package: pkg,
             path,
+            rootTitle: utf8(identifier),
             seq: 0n,
-            source: digest,
-            rootTitle: new TextEncoder().encode(identifier),
+            source: sourceRows.source,
             sourceIdentifier: identifier,
-            title: new TextEncoder().encode(identifier),
+            title: utf8(identifier),
           },
         ],
+        VersionInteraction:
+          shape.kind === "item" ? [{ identifier, kind: "item", number: 0n, type: "choice" }] : [],
         VersionListing: [
           {
             ...key,
@@ -674,9 +648,6 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
           },
         ],
         VersionRepair: [],
-        XmlSlot: xmlRows.slots,
-        XmlSlotMedia: xmlRows.media,
-        XmlSlotReference: xmlRows.references,
       },
     };
 
@@ -750,8 +721,9 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
   }
   const text = content.text.replaceAll(`"${template.identifier}"`, `"${identifier}"`);
   const digest = textDigestOf(text);
-  const body = JSON.stringify({ identifier, title: identifier });
-  const json = contentJsonOf(identifier, text, digest);
+  const sourceRows = sourceRowsOf(text, []);
+  const json = contentJsonOf(identifier, sourceRows.text);
+  const { BodyContent, bodyDigest } = bodyRowsOf(identifier);
   const placed = <R extends { readonly package: string }>(rows: readonly R[]): R[] =>
     rows.map((row) => ({ ...row, package: pkg }));
   const { qti } = template;
@@ -759,7 +731,6 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
   return {
     identifier,
     kind: template.kind,
-    structure: noStructure,
     qti: {
       ...qti,
       Choice: placed(qti.Choice),
@@ -772,17 +743,16 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
       Scope: placed(qti.Scope),
       TypedDeclarationName: placed(qti.TypedDeclarationName),
     },
+    structure: noStructure,
     textBytes: new TextEncoder().encode(text).length,
     timeback: {
       ...template.timeback,
-      BodyContent: [{ body, slots: 0n }],
-      ContentJson: template.timeback.ContentJson.map((row) => ({
-        ...row,
-        text: json.text,
-        xml: digest,
-      })),
+      BodyContent,
+      ContentJson: json.ContentJson,
+      ContentRawXml: json.ContentRawXml,
       DocumentVersion: template.timeback.DocumentVersion.map((row) => ({ ...row, identifier })),
-      JsonSlot: [json.slot],
+      GapRename: [],
+      JsonSlot: json.JsonSlot,
       PackageBundle: [
         {
           bundle: bundleDigestOf({
@@ -795,17 +765,24 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
           package: pkg,
         },
       ],
+      SourceBytes: sourceRows.SourceBytes,
+      SourceSlot: sourceRows.SourceSlot,
       VersionDocument: template.timeback.VersionDocument.map((row) => ({
         ...row,
-        bodyDigest: g.Sha256.ofBytes(new TextEncoder().encode(body)),
+        bodyDigest,
+        contentDigest: json.contentDigest,
         digest,
         identifier,
         name: identifier,
         package: pkg,
-        source: digest,
         rootTitle: new TextEncoder().encode(identifier),
+        source: sourceRows.source,
         sourceIdentifier: identifier,
         title: new TextEncoder().encode(identifier),
+      })),
+      VersionInteraction: template.timeback.VersionInteraction.map((row) => ({
+        ...row,
+        identifier,
       })),
       VersionListing: template.timeback.VersionListing.map((row) => ({
         ...row,
@@ -844,26 +821,29 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   BodyContent: documents.flatMap((one) => one.timeback.BodyContent),
   BodySlot: documents.flatMap((one) => one.timeback.BodySlot),
   ChoiceRename: documents.flatMap((one) => one.timeback.ChoiceRename),
-  ResponseShape: documents.flatMap((one) => one.timeback.ResponseShape),
   ContentJson: documents.flatMap((one) => one.timeback.ContentJson),
+  ContentRawXml: documents.flatMap((one) => one.timeback.ContentRawXml),
   DocumentMetadata: documents.flatMap((one) => one.timeback.DocumentMetadata),
   DocumentOwner: documents.flatMap((one) => one.timeback.DocumentOwner),
   DocumentVersion: documents.flatMap((one) => one.timeback.DocumentVersion),
+  GapRename: documents.flatMap((one) => one.timeback.GapRename),
   JsonSlot: documents.flatMap((one) => one.timeback.JsonSlot),
   JsonSlotMedia: documents.flatMap((one) => one.timeback.JsonSlotMedia),
-  JsonSlotReference: documents.flatMap((one) => one.timeback.JsonSlotReference),
+  MediaFile: documents.flatMap((one) => one.timeback.MediaFile),
   MetadataString: documents.flatMap((one) => one.timeback.MetadataString),
   PackageBundle: documents.flatMap((one) => one.timeback.PackageBundle),
   ReferenceTarget: documents.flatMap((one) => one.timeback.ReferenceTarget),
+  ResponseRename: documents.flatMap((one) => one.timeback.ResponseRename),
+  ResponseShape: documents.flatMap((one) => one.timeback.ResponseShape),
+  ResponseValueShift: documents.flatMap((one) => one.timeback.ResponseValueShift),
   SourceBytes: documents.flatMap((one) => one.timeback.SourceBytes),
+  SourceSlot: documents.flatMap((one) => one.timeback.SourceSlot),
   TestTool: documents.flatMap((one) => one.timeback.TestTool),
   TestTools: documents.flatMap((one) => one.timeback.TestTools),
   VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
+  VersionInteraction: documents.flatMap((one) => one.timeback.VersionInteraction),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
   VersionRepair: documents.flatMap((one) => one.timeback.VersionRepair),
-  XmlSlot: documents.flatMap((one) => one.timeback.XmlSlot),
-  XmlSlotMedia: documents.flatMap((one) => one.timeback.XmlSlotMedia),
-  XmlSlotReference: documents.flatMap((one) => one.timeback.XmlSlotReference),
 });
 /**
  * The structure facts of a test's publish: its `TestStructure` row and each of its families' rows,
@@ -876,6 +856,7 @@ export const structureFactsOf = (test: Published) => {
   const at = { package: test.qti.Package[0]?.package ?? "", path: "t.xml" } as const;
 
   return {
+    StructureAttribute: test.structure.attributes.map((attribute) => ({ ...at, ...attribute })),
     StructureItemRef: test.structure.refs.map((ref) => ({
       ...at,
       ...ref,
@@ -883,17 +864,14 @@ export const structureFactsOf = (test: Published) => {
       name: "href" as const,
       scopeKind: "member" as const,
     })),
+    StructureNestedRef: test.structure.nested.map((ref) => ({ ...at, ...ref })),
     StructureOutcome: test.structure.outcomes.map((outcome) => ({ ...at, ...outcome })),
     StructurePart: test.structure.parts.map((part) => ({
       ...at,
       ...part,
       scopeKind: "part" as const,
     })),
-    StructureRule: test.structure.rules.map((rule) => ({
-      ...at,
-      ...rule,
-      rule: rule.rule === "branchRule" ? ("branchRule" as const) : ("preCondition" as const),
-    })),
+    StructureRule: test.structure.rules.map((rule) => ({ ...at, ...rule })),
     StructureSection: test.structure.sections.map((section) => ({
       ...at,
       ...section,

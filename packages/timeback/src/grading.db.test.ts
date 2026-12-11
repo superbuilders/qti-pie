@@ -45,8 +45,11 @@ const sourceRoot = "dbq-apush-v1-or-b28-o2 — comment-on-what's-wrong (rubric-c
  * The renamed item's renames: a match interaction's choice in each of its two sets, each in a
  * directed pair, and a choice interaction's bare identifier.
  *
+ * @param item - The item. And its response renames, as QTICONVERT's C-ID-NCNAME and sharedResponses
+ *   write them: a non-NCName response identifier written as an NCName, and one source response
+ *   split in two, the first forward.
  * @param item - The item.
- * @returns Its `ChoiceRename` and `ResponseShape` rows.
+ * @returns Its `ChoiceRename`, `ResponseRename` and `ResponseShape` rows.
  */
 const renamesOf = (item: Published) => {
   const version = { identifier: item.identifier, kind: "item", number: 0n } as const;
@@ -57,6 +60,17 @@ const renamesOf = (item: Published) => {
     set: "first" | "only" | "second",
     shape: "identifier" | "pair",
   ) => ({ ...version, forward: true, fresh, old, response, set, shape });
+  const shaped = (response: string, shape: "identifier" | "pair") => ({
+    ...version,
+    response,
+    shape,
+  });
+  const renamedResponse = (fresh: string, old: string, copy: bigint) => ({
+    ...version,
+    copy,
+    fresh,
+    old,
+  });
 
   return {
     ChoiceRename: [
@@ -64,12 +78,26 @@ const renamesOf = (item: Published) => {
       rename("M_2", "A", "MATCH", "second", "pair"),
       rename("C_1", "1 a", "CHOICE", "only", "identifier"),
     ],
-    ResponseShape: [
-      { ...version, response: "MATCH", shape: "pair" as "identifier" | "pair" },
-      { ...version, response: "CHOICE", shape: "identifier" as "identifier" | "pair" },
+    ResponseRename: [
+      renamedResponse("CHOICE", "Count dots - up to 10_1", 0n),
+      renamedResponse("MATCH", "M", 0n),
+      renamedResponse("MATCH_B", "M", 1n),
     ],
+    ResponseShape: [shaped("MATCH", "pair"), shaped("CHOICE", "identifier")],
   };
 };
+
+/**
+ * The repairs the renamed item's version records: QTICONVERT's four C-FIX rules for a response
+ * processing's misplaced or missing parts, which a grading reads to tell a key graded under a
+ * repair (QTI-service's ask, 2026-12-11).
+ */
+const repairIds = [
+  "C-FIX-CORRECT-RESPONSE-ID",
+  "C-FIX-RESPONSE-BARE",
+  "C-FIX-RESPONSE-RULE",
+  "C-FIX-RESPONSE-THEN-PLACE",
+] as const;
 
 /**
  * A version's renames and its responses' shapes.
@@ -88,7 +116,9 @@ const loadOf = (items: readonly Published[], alter: (renames: Renames) => Rename
   const input = loadInputOf(items);
   const [renamed] = items;
   const renames: Renames =
-    renamed === undefined ? { ChoiceRename: [], ResponseShape: [] } : alter(renamesOf(renamed));
+    renamed === undefined
+      ? { ChoiceRename: [], ResponseRename: [], ResponseShape: [] }
+      : alter(renamesOf(renamed));
 
   return {
     ...input,
@@ -96,10 +126,21 @@ const loadOf = (items: readonly Published[], alter: (renames: Renames) => Rename
       insert: {
         ...input.facts.insert,
         ChoiceRename: renames.ChoiceRename,
+        ResponseRename: renames.ResponseRename,
         ResponseShape: renames.ResponseShape,
+        ResponseValueShift: [],
         VersionDocument: input.facts.insert.VersionDocument.map((row) =>
           row.identifier === renamed?.identifier ? { ...row, sourceIdentifier: sourceRoot } : row,
         ),
+        VersionRepair:
+          renamed === undefined
+            ? []
+            : repairIds.map((repair) => ({
+                identifier: renamed.identifier,
+                kind: "item" as const,
+                number: 0n,
+                repair,
+              })),
       },
     },
   };
@@ -109,7 +150,7 @@ describe("a grading read", () => {
   it.live(
     "answers the current version's XML, source root and renames in one statement, and any kept version's after a withdrawal",
     () =>
-      Effect.gen(function* grading() {
+      Effect.gen(function* gradingRead() {
         const { connection } = yield* fileConnections("grading");
         const run = `g${randomBytes(4).toString("hex")}`;
         const loader = gRuntime.DbLayer.make({
@@ -138,9 +179,10 @@ describe("a grading read", () => {
         const refusals = yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
+            yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } });
             const attempts: readonly ((r: Renames) => Renames)[] = [
               (r) => ({
+                ...r,
                 ChoiceRename: r.ChoiceRename.map((row) =>
                   row.response === "MATCH" ? { ...row, shape: "identifier" as const } : row,
                 ),
@@ -161,6 +203,10 @@ describe("a grading read", () => {
                   ...r.ResponseShape.slice(0, 1).map((row) => ({ ...row, response: "UNRENAMED" })),
                 ],
               }),
+              (r) => ({
+                ...r,
+                ResponseRename: r.ResponseRename.map((row) => ({ ...row, old: row.fresh })),
+              }),
             ];
             const refused = yield* Effect.forEach(attempts, (alter) =>
               db.workload.loadItemPublished.once(loadOf(items, alter)).pipe(
@@ -180,8 +226,8 @@ describe("a grading read", () => {
         );
         assert.deepStrictEqual(
           refusals,
-          ["refused", "refused", "refused"],
-          "a two-set rename named bare, a response of two shapes, a shape no rename reads",
+          ["refused", "refused", "refused", "refused"],
+          "a two-set rename named bare, a response of two shapes, a shape no rename reads, a response renamed to itself",
         );
 
         const read = yield* Effect.provide(
@@ -216,15 +262,30 @@ describe("a grading read", () => {
           reader,
           { local: true },
         );
-        assert.strictEqual(read.grading?.xml, read.reply?.xml, "the stored XML replyOf answers");
-        assert.deepStrictEqual(read.grading?.digest, read.reply?.digest);
+        assert.strictEqual(read.grading?.xml, renamed.qti.Content[0]?.text, "the converted text");
+        assert.deepStrictEqual(read.grading?.digest, renamed.qti.Document[0]?.digest);
+        assert.strictEqual(read.reply?.number, 0n);
         assert.strictEqual(read.grading?.number, 0n);
         assert.strictEqual(read.grading?.sourceIdentifier, sourceRoot);
-        const byFresh = <R extends { readonly fresh: string }>(rows: readonly R[]) =>
-          [...rows].toSorted((a, b) => (a.fresh < b.fresh ? -1 : 1));
-        assert.deepStrictEqual(byFresh(read.grading?.choiceRenames ?? []), byFresh(read.renames));
+        assert.sameDeepMembers(
+          [...(read.grading?.choiceRenames ?? [])],
+          [...read.renames],
+          "the grading read's renames are choiceRenamesOf's, in no promised order",
+        );
         assert.strictEqual(read.renames.length, 3, "every rename, each with its shape");
         assert.deepStrictEqual(read.unrenamed?.choiceRenames, [], "no renames, none read");
+        assert.sameDeepMembers(
+          [...(read.grading?.responseRenames ?? [])],
+          renamesOf(renamed).ResponseRename.map(({ copy, fresh, old }) => ({ copy, fresh, old })),
+          "every response rename, a stored answer's key to the converted response",
+        );
+        assert.deepStrictEqual(read.unrenamed?.responseRenames, [], "no response renames");
+        assert.sameMembers(
+          (read.grading?.versionRepairs ?? []).map((row) => row.repair),
+          [...repairIds],
+          "the version's repairs, read with its renames",
+        );
+        assert.deepStrictEqual(read.unrenamed?.versionRepairs, [], "no repairs, none read");
         assert.strictEqual(read.unrenamed?.sourceIdentifier, plain.identifier);
         assert.deepStrictEqual(read.missing, [], "no version 1 is kept");
 
@@ -237,15 +298,26 @@ describe("a grading read", () => {
                   BodyContent: [],
                   BodySlot: [],
                   ChoiceRename: [],
+                  ContentJson: [],
+                  ContentRawXml: [],
                   DocumentMetadata: [],
                   DocumentOwner: [],
                   DocumentVersion: [],
+                  GapRename: [],
+                  JsonSlot: [],
+                  JsonSlotMedia: [],
+                  MediaFile: [],
                   MetadataString: [],
+                  ResponseRename: [],
                   ResponseShape: [],
+                  ResponseValueShift: [],
                   SourceBytes: [],
+                  SourceSlot: [],
                   TestTool: [],
                   TestTools: [],
                   VersionDocument: [],
+                  VersionInteraction: [],
+                  VersionListing: [],
                   VersionRepair: [],
                 },
               },

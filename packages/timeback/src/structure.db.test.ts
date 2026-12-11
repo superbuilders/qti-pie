@@ -17,7 +17,8 @@
  * - Each of these is refused whole: a ref whose key differs from its `ReferenceTarget`'s, a ref left
  *   out, a part left out, a section placed under another part's position, a rule on an element that
  *   holds none (the root), a gap in the outcome declarations, a kept test version with no
- *   structure, a direct ref naming another section, and a nested section stored as a direct one.
+ *   structure, a rule whose holder is not the kind it states, and a nested section stored as a
+ *   direct one.
  *
  * @module
  */
@@ -115,16 +116,16 @@ describe("a test's structure", () => {
         if (a === undefined || b === undefined) {
           return yield* Effect.die(new Error("the two items are built"));
         }
-        const published = yield* publishedOf(`${run}-test`, packageNameOf(2), {
+        const builtTest = yield* publishedOf(`${run}-test`, packageNameOf(2), {
           itemRefs: [a.identifier, b.identifier, a.identifier],
           kind: "test",
           refNames: ["r0", "r1", "r2"],
         });
         const test: Published = {
-          ...published,
+          ...builtTest,
           timeback: {
-            ...published.timeback,
-            VersionDocument: published.timeback.VersionDocument.map((row) => ({
+            ...builtTest.timeback,
+            VersionDocument: builtTest.timeback.VersionDocument.map((row) => ({
               ...row,
               title: columnTitle,
             })),
@@ -162,6 +163,7 @@ describe("a test's structure", () => {
                   {
                     json: utf8('{"_":"true"}'),
                     owner: part.start,
+                    ownerKind: "part" as const,
                     package: at.package,
                     path: at.path,
                     place: 0n,
@@ -174,7 +176,7 @@ describe("a test's structure", () => {
         yield* Effect.provide(
           Effect.gen(function* load() {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
+            yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n, ordinal: 0n } });
             const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
             assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
           }),
@@ -209,7 +211,7 @@ describe("a test's structure", () => {
               ],
               [
                 "a part left out",
-                (f) => ({ ...f, StructurePart: [], StructureSection: [], StructureItemRef: [] }),
+                (f) => ({ ...f, StructureItemRef: [], StructurePart: [], StructureSection: [] }),
               ],
               [
                 "a section under another position",
@@ -248,11 +250,18 @@ describe("a test's structure", () => {
               ],
               ["a test version of no structure", (f) => ({ ...f, TestStructure: [] })],
               [
-                "a direct ref naming another section",
-                (f) => ({
-                  ...f,
-                  StructureItemRef: f.StructureItemRef.map((ref) => ({ ...ref, section: "X" })),
-                }),
+                "a rule whose holder is not the kind it states",
+                (f) => {
+                  const ruled = withRuleAndOutcome(f);
+
+                  return {
+                    ...ruled,
+                    StructureRule: ruled.StructureRule.map((rule) => ({
+                      ...rule,
+                      ownerKind: "section" as const,
+                    })),
+                  };
+                },
               ],
             ];
             const outcomes = yield* Effect.forEach(attempts, ([name, alter]) =>
@@ -275,7 +284,6 @@ describe("a test's structure", () => {
                     ...f.StructureSection,
                     ...f.StructureSection.map((section) => ({
                       ...section,
-                      identifier: "N",
                       ordinal: 1n,
                       start: nestedSection,
                     })),
@@ -344,11 +352,11 @@ describe("a test's structure", () => {
           "every ref by its identifier, in document order, a repeat kept",
         );
         assert.deepStrictEqual(
-          read.questions?.refs.map((ref) => [ref.part, ref.ordinal, ref.direct, ref.section]),
+          read.questions?.refs.map((ref) => [ref.part, ref.ordinal]),
           [
-            [0n, 0n, true, "S"],
-            [0n, 0n, true, "S"],
-            [0n, 0n, true, "S"],
+            [0n, 0n],
+            [0n, 0n],
+            [0n, 0n],
           ],
         );
         assert.deepStrictEqual(read.reply?.title, columnTitle, "the column title, byte for byte");
@@ -357,22 +365,53 @@ describe("a test's structure", () => {
           test.identifier,
           "?version=N serves the source root's title",
         );
-        assert.deepStrictEqual(
-          read.nested?.refs.map((ref) => [ref.identifier, ref.direct, ref.section]),
-          [
-            [a.identifier, true, "S"],
-            [b.identifier, false, "N"],
-          ],
-          "a ref in a nested section names it as its innermost, and is no direct ref of S",
+        const innermost = new Map(
+          (read.nested?.nestedRefs ?? []).map((ref) => [ref.start, textOf(ref.section)] as const),
         );
-        assert.notInclude(read.reply?.body ?? "", "Quiz", "the body keeps its own title");
+        const attributeOf = (
+          reply:
+            | {
+                readonly attributes: readonly {
+                  readonly name: string;
+                  readonly start: bigint;
+                  readonly value: Uint8Array;
+                }[];
+              }
+            | undefined,
+          start: bigint | undefined,
+          name: string,
+        ) =>
+          (reply?.attributes ?? [])
+            .filter((attribute) => attribute.start === start && attribute.name === name)
+            .map((attribute) => textOf(attribute.value))
+            .join("");
+        const sectionOf = (ref: { readonly ordinal: bigint; readonly start: bigint }) =>
+          innermost.get(ref.start) ??
+          attributeOf(
+            read.nested,
+            read.nested?.sections.find((section) => section.ordinal === ref.ordinal)?.start,
+            "identifier",
+          );
+        assert.deepStrictEqual(
+          read.nested?.refs.map((ref) => [ref.identifier, sectionOf(ref)]),
+          [
+            [a.identifier, "S"],
+            [b.identifier, "N"],
+          ],
+          "a ref in a nested section names it as its innermost; S's own ref names S",
+        );
+        assert.notInclude(
+          textOf(read.reply?.body ?? new Uint8Array()),
+          "Quiz",
+          "the body keeps its own title",
+        );
         assert.deepStrictEqual(read.questions?.title, columnTitle);
         assert.deepStrictEqual(
           read.reply?.parts.map((p) => [
             p.part,
-            p.identifier,
-            textOf(p.navigationMode),
-            textOf(p.submissionMode),
+            attributeOf(read.reply, p.start, "identifier"),
+            attributeOf(read.reply, p.start, "navigationMode"),
+            attributeOf(read.reply, p.start, "submissionMode"),
           ]),
           [[0n, "P", "linear", "individual"]],
         );
@@ -380,8 +419,8 @@ describe("a test's structure", () => {
           read.reply?.sections.map((s) => [
             s.part,
             s.ordinal,
-            s.identifier,
-            textOf(s.title),
+            attributeOf(read.reply, s.start, "identifier"),
+            attributeOf(read.reply, s.start, "title"),
             s.visible,
           ]),
           [[0n, 0n, "S", "S", true]],

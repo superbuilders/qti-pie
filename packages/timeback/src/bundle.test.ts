@@ -2,16 +2,18 @@
  * A package's bundle text (`bundleTextOf` of `#timeback/bundle.ts`) against the two invariants a
  * reuse rests on, over every bundle of a small space that reaches each part: two digests, two
  * extractors, every set of media files over two paths and two file digests (a path at most once),
- * and every set of reference targets over two positions, two attributes, two keys and two served
- * hrefs (a reference at most once). Equal bundles, as sets, have one text whatever order their
- * parts are listed in, and unequal bundles have different texts, so a stored bundle names one
- * package and a package that resolves to anything else is never reused.
+ * every set of reference targets over two positions, two attributes and two keys (a reference at
+ * most once), and three test structures, none and two that differ in one title's bytes only. Equal
+ * bundles, as sets, have one text whatever order their parts are listed in, and unequal bundles
+ * have different texts, so a stored bundle names one package and a package that resolves to
+ * anything else is never reused.
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
-import type { Bundle, BundleMedia, BundleTarget } from "#timeback/bundle.ts";
+import { Option } from "effect";
+import type { Bundle, BundleMedia, BundleStructure, BundleTarget } from "#timeback/bundle.ts";
 import { bundleDigestOf, bundleTextOf, noStructure } from "#timeback/bundle.ts";
 
 /**
@@ -61,7 +63,7 @@ const mediaSets: readonly (readonly BundleMedia[])[] = subsets(["a.png", "b/c.pn
 
 /**
  * Every set of reference targets over two positions and two attributes, each reference at most
- * once, naming either of two keys, each served in either of two hrefs.
+ * once, naming either of two keys.
  */
 const targetSets: readonly (readonly BundleTarget[])[] = subsets([
   { name: "href", start: 2n },
@@ -71,17 +73,72 @@ const targetSets: readonly (readonly BundleTarget[])[] = subsets([
   references.reduce<readonly (readonly BundleTarget[])[]>(
     (sets, reference) =>
       sets.flatMap((set) => [
-        [...set, { ...reference, identifier: "k-1", kind: "item", served: "stimuli/k-1" }],
-        [...set, { ...reference, identifier: "k-1", kind: "item", served: "https://x.test/k-1" }],
-        [...set, { ...reference, identifier: "k-2", kind: "stimulus", served: "stimuli/k-2" }],
-        [
-          ...set,
-          { ...reference, identifier: "k-2", kind: "stimulus", served: "https://x.test/k-2" },
-        ],
+        [...set, { ...reference, identifier: "k-1", kind: "item" }],
+        [...set, { ...reference, identifier: "k-2", kind: "stimulus" }],
       ]),
     [[]],
   ),
 );
+
+/**
+ * A test's structure of one part, one section and one ref, its section titled `title`, or with no
+ * title attribute where it is none.
+ *
+ * @param title - The section's title, or none.
+ * @returns The structure.
+ */
+const structureTitled = (title: Option.Option<string>): BundleStructure => ({
+  attributes: [
+    { name: "identifier", scopeKind: "part", start: 2n, value: new TextEncoder().encode("P") },
+    {
+      name: "navigationMode",
+      scopeKind: "part",
+      start: 2n,
+      value: new TextEncoder().encode("linear"),
+    },
+    { name: "identifier", scopeKind: "section", start: 4n, value: new TextEncoder().encode("S") },
+    ...Option.match(title, {
+      onNone: () => [],
+      onSome: (text) => [
+        {
+          name: "title" as const,
+          scopeKind: "section" as const,
+          start: 4n,
+          value: new TextEncoder().encode(text),
+        },
+      ],
+    }),
+  ],
+  nested: [],
+  outcomes: [],
+  parts: [{ part: 0n, start: 2n }],
+  refs: [{ identifier: "k-1", ordinal: 0n, part: 0n, start: 10n }],
+  rules: [],
+  sections: [
+    {
+      fixed: false,
+      ordinal: 0n,
+      part: 0n,
+      partStart: 2n,
+      required: false,
+      start: 4n,
+      visible: true,
+    },
+  ],
+});
+
+/**
+ * Five structures: none; two that differ in one byte of a section's title (`e` with a combining
+ * acute, and `é`, which NFC writes alike and the bundle must not); one whose title is written
+ * empty and one with no title attribute, which the old service served apart.
+ */
+const structures: readonly BundleStructure[] = [
+  noStructure,
+  structureTitled(Option.some("cafe\u0301")),
+  structureTitled(Option.some("caf\u00e9")),
+  structureTitled(Option.some("")),
+  structureTitled(Option.none()),
+];
 
 /**
  * Every bundle of the space.
@@ -89,7 +146,9 @@ const targetSets: readonly (readonly BundleTarget[])[] = subsets([
 const bundles: readonly Bundle[] = digests.flatMap((digest) =>
   ["t1", "t2"].flatMap((extractor) =>
     mediaSets.flatMap((media) =>
-      targetSets.map((targets) => ({ digest, extractor, media, structure: noStructure, targets })),
+      targetSets.flatMap((targets) =>
+        structures.map((structure) => ({ digest, extractor, media, structure, targets })),
+      ),
     ),
   ),
 );

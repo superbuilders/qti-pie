@@ -53,3 +53,33 @@ export const extensionMediaTypes = {
 export const configurationMediaTypes = {
   json: "application/json",
 } as const;
+
+/**
+ * Each media type {@link extensionMediaTypes} serves, with the one extension a writer names a new
+ * file of it by: that record's inverse, a function since each type has exactly one entry here
+ * (`jpg` for `image/jpeg`, which `jpeg` also serves). A converter that knows a file's content type
+ * and not its name (TimeBack's media crawl) reads its extension here, so the path it writes is one
+ * admission types back to that same type; a WebM's is `kindedMediaTypes`'s
+ * (`#pantry/qti/kinded-media-policy.ts`).
+ */
+export const mediaTypeExtensions = {
+  "application/pdf": "pdf",
+  "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "image/avif": "avif",
+  "image/bmp": "bmp",
+  "image/gif": "gif",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/svg+xml": "svg",
+  "image/webp": "webp",
+  "text/javascript": "js",
+  "text/vtt": "vtt",
+  "video/mp4": "mp4",
+  "video/ogg": "ogv",
+} as const satisfies Record<
+  (typeof extensionMediaTypes)[keyof typeof extensionMediaTypes],
+  keyof typeof extensionMediaTypes
+>;

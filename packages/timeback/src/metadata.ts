@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { regexTextMaxBytes } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Result, Schema } from "effect";
 
 /**
@@ -67,7 +67,7 @@ export class MetadataRefused extends Schema.TaggedError<MetadataRefused>()("Meta
       nfc: "holds a text not in Unicode Normalization Form C, which the store refuses",
       nul: "holds U+0000, which PostgreSQL's jsonb refuses",
       path: `names a path of more than ${String(metadataPathMaxBytes)} UTF-8 bytes`,
-      string: `holds a string of more than ${String(regexTextMaxBytes)} UTF-8 bytes`,
+      string: `holds a string of more than ${String(g.regexTextMaxBytes)} UTF-8 bytes`,
       surrogate: "holds an unpaired surrogate, which PostgreSQL's jsonb refuses",
       value: `is more than ${String(metadataTextMaxBytes)} UTF-8 bytes as canonical JSON`,
     };
@@ -170,7 +170,7 @@ const stringsOf = (value: MetadataValue): Result.Result<MetadataStringRow[], Met
       if (why !== undefined) {
         return refusal(keys, why);
       }
-      if (bytesOf(node) > regexTextMaxBytes) {
+      if (bytesOf(node) > g.regexTextMaxBytes) {
         return refusal(keys, "string");
       }
       if (walked && arrays <= stringArrayDepthMax) {
@@ -182,10 +182,10 @@ const stringsOf = (value: MetadataValue): Result.Result<MetadataStringRow[], Met
         });
       }
 
-      return Result.succeed(undefined);
+      return Result.void;
     }
     if (node === null || typeof node !== "object") {
-      return Result.succeed(undefined);
+      return Result.void;
     }
     if (isList(node)) {
       for (const element of node) {
@@ -195,7 +195,7 @@ const stringsOf = (value: MetadataValue): Result.Result<MetadataStringRow[], Met
         }
       }
 
-      return Result.succeed(undefined);
+      return Result.void;
     }
     for (const [member, each] of Object.entries(node)) {
       const at = [...keys, member];
@@ -213,7 +213,7 @@ const stringsOf = (value: MetadataValue): Result.Result<MetadataStringRow[], Met
       }
     }
 
-    return Result.succeed(undefined);
+    return Result.void;
   };
   const walked = walk(value, [], 0, true);
 

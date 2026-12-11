@@ -28,6 +28,7 @@ import {
   publishedOf,
   rekeyed,
   testQtiOf,
+  structureFactsOf,
   timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { DocumentShape } from "#timeback/sla/documents.ts";
@@ -126,7 +127,13 @@ describe.skipIf(!requested)("timeback_writer_app at its worst publish", () => {
         Effect.flatMap(gRuntime.Db.open(writerLogin.roles.writer, {}), (db) =>
           bySla(writerLogin)(
             db.workload.createTestPublished.once({
-              facts: { insert: { ...testQtiOf(test), ...timebackFactsOf([test]) } },
+              facts: {
+                insert: {
+                  ...testQtiOf(test),
+                  ...timebackFactsOf([test]),
+                  ...structureFactsOf(test),
+                },
+              },
               params: createParamsOf(test),
             }),
           ).pipe(Effect.mapError((error) => ({ call: "createTestPublished", error }))),

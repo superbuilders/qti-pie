@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
+import { Schema } from "effect";
 import {
   qtiServiceDeployment,
   tasksAtOnce,
@@ -40,21 +41,27 @@ const searchedLimit = (desiredCount: number, maximumPercent: number): number => 
 };
 
 /**
+ * What a served login file states of its sessions.
+ */
+const ServedSessions = Schema.Struct({
+  connections: Schema.Struct({ count: Schema.Number, kind: Schema.Literals(["sessions"]) }),
+});
+
+/**
  * The sessions a committed login admits, as grizzle's served login file records them.
  *
  * @param login - The login's name.
  * @returns Its connection count.
  */
 const committedConnections = (login: string): number => {
-  const served: unknown = JSON.parse(
-    readFileSync(
-      path.resolve(import.meta.dirname, "..", "migrations", "qti", "served", `${login}.json`),
-      "utf8",
+  const { connections } = Schema.decodeUnknownSync(ServedSessions)(
+    JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, "..", "migrations", "qti", "served", `${login}.json`),
+        "utf8",
+      ),
     ),
   );
-  assert.isObject(served);
-  const { connections } = served as { connections: { count: number; kind: string } };
-  assert.strictEqual(connections.kind, "sessions");
 
   return connections.count;
 };
@@ -78,12 +85,18 @@ describe("tasksAtOnce", () => {
   });
 });
 
+/**
+ * Whether a key names a login with a pool a task.
+ *
+ * @param key - The key.
+ * @returns Whether it does.
+ */
+const isPooled = (key: string): key is keyof typeof timebackPoolPerTask =>
+  key in timebackPoolPerTask;
+
 describe("timebackConnections", () => {
-  for (const [role, login] of [
-    ["reader", "timeback_reader_app"],
-    ["writer", "timeback_writer_app"],
-    ["metadata", "timeback_metadata_app"],
-  ] as const) {
+  for (const role of Object.keys(timebackPoolPerTask).filter(isPooled)) {
+    const login = `timeback_${role}_app`;
     it(`commits ${login}'s pool a task times the tasks at once, which the division gives back`, () => {
       const committed = committedConnections(login);
       assert.strictEqual(committed, timebackConnections[role]);

@@ -1,0 +1,995 @@
+/**
+ * A TimeBack document's publish, the one implementation the bulk loader and the service's live
+ * writer share (QTI-service's P1): from the bytes a writer sent and what the converter's munge
+ * (metis's QTICONVERT) made of them, every fact a version of a new one-document package states,
+ * pantry's admission of the converted text and Timeback's facts beside it, and the media bytes the
+ * caller puts in the bucket before the write. Both callers run munge, put the media, then this; the
+ * change's own facts (its row, owner, metadata) are the caller's (`metadataFactsOf` of
+ * `#timeback/metadata.ts` for the metadata).
+ *
+ * The version's source (Echo) is the sent text with its XML declaration cut, as the old service
+ * stored `raw_xml`, each media address munge resolved written as its digest's placeholder
+ * (`sourcePlaceholderOf` of `#timeback/splice.ts`), so the stored bytes name each slot's file and a
+ * written-back reply stores the very source it was served from. Its content JSON and its body are
+ * the caller's texts (upstream's `content` column and body for a loaded version, `contentOf` and
+ * `createdBodyOf` for a live write), each address in them that munge resolved written as its
+ * placeholder and slotted; a content JSON whose `rawXml` member is the version's source stores it
+ * as its one `xml` slot.
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+import { regex } from "arkregex";
+import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
+import type { Insert } from "@qti-pie/pantry/import/extract.ts";
+import { extractorVersion } from "@qti-pie/pantry/import/extract.ts";
+import { admitPackage } from "@qti-pie/pantry/import/program.ts";
+import {
+  itemRelations,
+  packageRelations,
+  processingRelations,
+  testRelations,
+} from "@qti-pie/pantry/qti/logins.ts";
+import type { PackageFile } from "@qti-pie/pantry/package/read.ts";
+import { PackagePath, StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { Effect, Option, Schema, Struct } from "effect";
+import type { BundleStructure } from "#timeback/bundle.ts";
+import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
+import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
+import { withoutDeclaration } from "#timeback/sent.ts";
+import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
+
+/**
+ * The entry path a Timeback package holds its one document at, by the document's kind: pinned, so
+ * a media slot's target is a function of its text (`#timeback/schema.ts`).
+ */
+export const documentPaths = { item: "i.xml", stimulus: "s.xml", test: "t.xml" } as const;
+
+/**
+ * The extractor admission writes facts with, its literal type kept: a version names it as its
+ * document's (`VersionDocument.extractor`).
+ */
+const extractor: typeof extractorVersion = extractorVersion;
+
+/**
+ * The manifest resource type of each kind's document (QTI 3.0.1, `imsqti_*_xmlv3p0`).
+ */
+const resourceTypes = {
+  item: "imsqti_item_xmlv3p0",
+  stimulus: "imsqti_stimulus_xmlv3p0",
+  test: "imsqti_test_xmlv3p0",
+} as const;
+
+/**
+ * A publish Timeback cannot make, refused whole: the sent bytes are not UTF-8, the content JSON or
+ * body is not a UTF-8 JSON text, one of them holds a stored text's placeholder namespace
+ * (`holdsPlaceholder` of `#timeback/splice.ts`), munge's references do not pair one to one with the
+ * converted text's external refs (Neon, TIMEBACK-STRUCT r6), munge's structure does not name the
+ * converted test's parts and direct sections one to one, or munge's source slots do not fall on the
+ * sent text (a slot past its end, out of order, or overlapping), so the converter and the bytes
+ * disagree. Repair the munge, never the bytes.
+ */
+export class PublishRefused extends Schema.TaggedError<PublishRefused>()("PublishRefused", {
+  identifier: Schema.String,
+  reason: Schema.Literals([
+    "json",
+    "media",
+    "references",
+    "renames",
+    "reserved",
+    "shift",
+    "slots",
+    "structure",
+    "utf8",
+  ]),
+}) {
+  /**
+   * The document and the reason, in one sentence.
+   */
+  override get message(): string {
+    switch (this.reason) {
+      case "json":
+        return `The content JSON or body of ${this.identifier} is not a UTF-8 JSON text. Send each as one.`;
+      case "media":
+        return `A media path of ${this.identifier} is not media/<64 hex>.<extension> of its digest, or names one file by two extensions. Repair the converter's media paths.`;
+      case "references":
+        return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text. Repair the converter's references.`;
+      case "renames":
+        return `A choice rename of ${this.identifier} names a gap copy, which only its gap renames state. Repair the converter's renames.`;
+      case "reserved":
+        return `The source, content JSON or body of ${this.identifier} holds urn:timeback:media: or urn:timeback:source, which only Timeback's stored texts write. Send each without it.`;
+      case "shift":
+        return `A response shift of ${this.identifier} is not a nonzero xs:decimal, or names a response twice. Repair the converter's shifts.`;
+      case "slots":
+        return `Munge's source slots of ${this.identifier} do not fall in order within its sent text. Repair the converter's slots.`;
+      case "structure":
+        return `Munge's structure of ${this.identifier} does not name each part and direct section of its converted text exactly once, by its identifier there, or is given for a document that is no test. Repair the converter's structure.`;
+      case "utf8":
+        return `The document ${this.identifier} was sent in bytes that are not UTF-8. Send it as UTF-8.`;
+    }
+  }
+}
+
+/**
+ * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
+ * refusal), kind and name, the new package's name, the version's column title, and the caller's
+ * content JSON and body texts. Not the version's number nor its change's seq: a live write's
+ * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
+ * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does).
+ */
+export interface PublishInput {
+  readonly body: Uint8Array<ArrayBuffer>;
+  readonly content: Uint8Array<ArrayBuffer>;
+  readonly identifier: string;
+  readonly kind: "item" | "stimulus" | "test";
+  readonly name: string;
+  readonly package: string;
+  readonly title: Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * The root each external reference's kind names (pantry's `RefKindRoot`), which munge's reference
+ * at its place must name.
+ */
+const referenceRoots = { itemRef: "item", stimulusRef: "stimulus" } as const;
+
+/**
+ * An `xs:decimal`'s lexical form (XML Schema 1.1 Part 2, §3.3.3), which names no NaN and no
+ * infinity: the form a response shift's offset takes.
+ */
+const decimalText = regex("^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)$");
+
+/**
+ * A media file's package entry path as munge writes it (`mediaPathOf` of `#timeback/munged.ts`):
+ * its digest's hex and its extension.
+ */
+const mediaPathForm = regex("^media/([0-9a-f]{64})\\.([a-z0-9]+)$");
+
+/**
+ * A text's UTF-8 bytes.
+ *
+ * @param text - The text.
+ * @returns Its bytes.
+ */
+const utf8 = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
+
+/**
+ * The UTF-8 decoder of a sent text: fatal, so bytes that are not UTF-8 are refused, never read as
+ * U+FFFD; keeping a leading U+FEFF, as the old service stored it.
+ */
+const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/**
+ * A slot of a written text: its octet range and its file's digest.
+ */
+interface Placed {
+  readonly digest: g.Sha256;
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The rows of a text's slots, each in byte order, chained by `after`.
+ *
+ * @param placed - The slots.
+ * @param octets - The text's length in bytes.
+ * @returns Each slot's fields but its text's key and encoding.
+ */
+const slotRowsOf = (placed: readonly Placed[], octets: number) =>
+  placed.map((slot, place) => ({
+    after: place === 0 ? 0n : BigInt(placed[place - 1]?.to ?? 0),
+    from: BigInt(slot.from),
+    mediaDigest: slot.digest,
+    octets: BigInt(octets),
+    place: BigInt(place),
+    slots: BigInt(placed.length),
+    to: BigInt(slot.to),
+  }));
+
+/**
+ * The stored source: the sent text, its declaration cut, each of munge's source slots written as
+ * its digest's placeholder, and each placeholder's octet range.
+ *
+ * @param text - The sent text, its declaration cut.
+ * @param cut - How many octets the declaration took from the sent bytes, which munge's slots count.
+ * @param slots - Munge's source slots, in the sent bytes' octets.
+ * @returns The stored bytes and their slots, or none where two slots overlap or a slot leaves the
+ *   text or cuts a character (Neon, TIMEBACK-STRUCT r5 e5-1); munge's slots are taken in byte order
+ *   whatever order it lists them in.
+ */
+const storedSourceOf = (
+  text: string,
+  cut: number,
+  slots: readonly MungedSourceSlot[],
+): Option.Option<{
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly placed: readonly Placed[];
+}> => {
+  const bytes = utf8(text);
+  const pieces: Uint8Array[] = [];
+  const placed: Placed[] = [];
+  const startsCharacter = (offset: number) =>
+    offset === bytes.length || ((bytes[offset] ?? 0) & 0xc0) !== 0x80;
+  let cursor = 0;
+  let written = 0;
+  for (const slot of slots.toSorted((left, right) => left.from - right.from)) {
+    const from = slot.from - cut;
+    const to = slot.to - cut;
+    if (
+      from < cursor ||
+      to <= from ||
+      to > bytes.length ||
+      !startsCharacter(from) ||
+      !startsCharacter(to)
+    ) {
+      return Option.none();
+    }
+    const placeholder = utf8(sourcePlaceholderOf(slot.digest));
+    pieces.push(bytes.subarray(cursor, from), placeholder);
+    written += from - cursor;
+    placed.push({ digest: slot.digest, from: written, to: written + placeholder.length });
+    written += placeholder.length;
+    cursor = to;
+  }
+  pieces.push(bytes.subarray(cursor));
+  const stored = new Uint8Array(written + bytes.length - cursor);
+  let at = 0;
+  for (const piece of pieces) {
+    stored.set(piece, at);
+    at += piece.length;
+  }
+
+  return Option.some({ bytes: stored, placed });
+};
+
+/**
+ * Each string of a JSON text that stands as a value, never a member's name: its UTF-16 range,
+ * quotes included, its decoded value, the name of the member it is the value of, if any (an array's
+ * element is no member's), and its depth, how many objects and arrays enclose it (1 for a member of
+ * the root object). A walk of the text's tokens (RFC 8259 §7): a string is a member's name exactly
+ * where the next character past whitespace is `:`, and a string's end is the first `"` no backslash
+ * escapes, so every escape form (`\/`, `\u0026`) is read as JSON reads it.
+ *
+ * @param text - A JSON text, already parsed once, so well formed.
+ * @returns Its value strings, in text order.
+ */
+const valueStringsOf = (text: string) => {
+  const values: {
+    readonly at: number;
+    readonly depth: number;
+    readonly end: number;
+    readonly member: Option.Option<string>;
+    readonly value: string;
+  }[] = [];
+  const blank = (at: number) => " \t\n\r".includes(text[at] ?? "x");
+  let member: Option.Option<string> = Option.none();
+  let named = false;
+  let depth = 0;
+  let at = 0;
+  while (at < text.length) {
+    if (text[at] !== '"') {
+      if (!blank(at)) {
+        named = text[at] === ":";
+        depth += "{[".includes(text[at] ?? "") ? 1 : "}]".includes(text[at] ?? "") ? -1 : 0;
+      }
+      at += 1;
+      continue;
+    }
+    let end = at + 1;
+    while (text[end] !== '"') {
+      end += text[end] === "\\" ? 2 : 1;
+    }
+    end += 1;
+    const value = String(JSON.parse(text.slice(at, end)));
+    let next = end;
+    while (blank(next)) {
+      next += 1;
+    }
+    if (text[next] === ":") {
+      member = Option.some(value);
+    } else {
+      values.push({ at, depth, end, member: named ? member : Option.none(), value });
+    }
+    named = false;
+    at = end;
+  }
+
+  return values;
+};
+
+/**
+ * A JSON text with each value string that is, decoded, a resolved address written as its digest's
+ * placeholder and slotted as a JSON string's characters; and, where a source is given, the value of
+ * the root object's first `rawXml` member, where it is, decoded, that source, stored as
+ * `sourceXmlPlaceholder` (`#timeback/splice.ts`) and slotted as the served source (its one `xml`
+ * slot: `ContentRawXml` holds one a JSON, Neon, TIMEBACK-STRUCT r6 f-laws). A body is given none:
+ * no body slot is filled with the source (r6 e-writeback 1). Only whole value strings are slotted:
+ * never a member's name, never part of a longer string (Neon, TIMEBACK-STRUCT r5 e5-3), so no two
+ * slots overlap.
+ *
+ * @param text - The JSON text, well formed.
+ * @param addresses - Each resolved address, as its attribute's value reads, and its digest.
+ * @param rawXml - The version's source as the JSON would hold it, its declaration cut, or none.
+ * @returns The stored bytes, its media slots and its `xml` slot, if any.
+ */
+export const storedJsonOf = (
+  text: string,
+  addresses: ReadonlyMap<string, g.Sha256>,
+  rawXml: Option.Option<string>,
+) => {
+  const pieces: string[] = [];
+  const slots: {
+    readonly digest: Option.Option<g.Sha256>;
+    readonly from: number;
+    readonly to: number;
+  }[] = [];
+  let cursor = 0;
+  let written = 0;
+  const place = (at: number, end: number, value: string, digest: Option.Option<g.Sha256>) => {
+    const head = text.slice(cursor, at);
+    pieces.push(head, value);
+    written += utf8(head).length;
+    slots.push({ digest, from: written, to: written + utf8(value).length });
+    written += utf8(value).length;
+    cursor = end;
+  };
+  let sourced = false;
+  for (const string of valueStringsOf(text)) {
+    const digest = addresses.get(string.value);
+    if (
+      !sourced &&
+      string.depth === 1 &&
+      Option.contains(string.member, "rawXml") &&
+      Option.contains(rawXml, string.value)
+    ) {
+      sourced = true;
+      place(string.at, string.end, sourceXmlPlaceholder, Option.none());
+    } else if (digest !== undefined) {
+      place(string.at + 1, string.end - 1, sourcePlaceholderOf(digest), Option.some(digest));
+    }
+  }
+  pieces.push(text.slice(cursor));
+
+  return { bytes: utf8(pieces.join("")), slots };
+};
+
+/**
+ * Order two positions.
+ *
+ * @param left - A position.
+ * @param right - Another.
+ * @returns Negative, zero or positive, as `left` is before, at or after `right`.
+ */
+const byStart = (left: bigint, right: bigint) => (left < right ? -1 : left > right ? 1 : 0);
+
+/**
+ * Each rule of an owner as the store keys it: its owner's position and kind, and its place among
+ * the owner's rules of its kind, in document order.
+ *
+ * @param rules - The owner's rules, in document order.
+ * @param owner - The owner's position.
+ * @param ownerKind - The owner's kind.
+ * @returns The rules' rows.
+ */
+const ruleRowsOf = (
+  rules: readonly MungedRule[],
+  owner: bigint,
+  ownerKind: "member" | "part" | "section",
+) =>
+  rules.map((rule, k) => ({
+    json: rule.json,
+    owner,
+    ownerKind,
+    place: BigInt(rules.slice(0, k).filter((before) => before.rule === rule.rule).length),
+    rule: rule.rule,
+  }));
+
+/**
+ * The attributes of a part or a direct section its source element carries, each a row; one it
+ * does not carry, none (QTI-service's car 8).
+ *
+ * @param start - The element's position.
+ * @param scopeKind - Its kind.
+ * @param attributes - Each attribute's bytes, or none where the source omits it.
+ * @returns The rows.
+ */
+const attributeRowsOf = (
+  start: bigint,
+  scopeKind: "part" | "section",
+  attributes: Readonly<
+    Partial<
+      Record<
+        "identifier" | "navigationMode" | "submissionMode" | "title",
+        Option.Option<Uint8Array<ArrayBuffer>>
+      >
+    >
+  >,
+) =>
+  Object.entries(attributes).flatMap(([name, value]) =>
+    !isAttributeName(name)
+      ? []
+      : Option.match(value, {
+          onNone: () => [],
+          onSome: (bytes) => [{ name, scopeKind, start, value: bytes }],
+        }),
+  );
+
+/**
+ * Whether a text names an attribute a structure stores.
+ *
+ * @param name - The text.
+ * @returns Whether it does.
+ */
+const isAttributeName = (
+  name: string,
+): name is "identifier" | "navigationMode" | "submissionMode" | "title" =>
+  name === "identifier" ||
+  name === "navigationMode" ||
+  name === "submissionMode" ||
+  name === "title";
+
+/**
+ * A test's structure as the store holds it: munge's values, each part and direct section joined to
+ * its row of pantry's admission of the converted text by its identifier there, and every position
+ * and ordinal admission's (the coordinator's ruling, 2026-12-11): a part's `start` and ordinal
+ * (`TestPart`), a direct section's `start`, its part's start and its ordinal among its part's
+ * direct sections (`Section`, not a `Subsection`'s), an item ref's `start` (its
+ * `DocumentReference`), its ordinal among the test's item refs and the ordinal of the last part
+ * that starts before it, and each rule's owner's `start`. An item's or a stimulus's is
+ * {@link noStructure}, the one value a publish of one compares to.
+ *
+ * @param munged - Munge's value.
+ * @param qti - Pantry's admission of the converted text.
+ * @param refs - The external refs' targets, in document order, each with munge's reference.
+ * @returns The structure, or none where munge's parts or direct sections do not pair one to one,
+ *   by identifier, with admission's.
+ */
+const structureOf = (
+  munged: Munged,
+  qti: Insert,
+  refs: readonly {
+    readonly identifier: string;
+    readonly kind: "item" | "stimulus";
+    readonly reference: MungedReference | undefined;
+    readonly start: bigint;
+  }[],
+): Option.Option<BundleStructure> => {
+  const parts = qti.TestPart.toSorted((left, right) => byStart(left.start, right.start));
+  const nestedStarts = new Set(qti.Subsection.map((row) => row.section));
+  const direct = qti.Section.filter((row) => !nestedStarts.has(row.start)).toSorted((left, right) =>
+    byStart(left.start, right.start),
+  );
+  const itemRefs = refs.filter((ref) => ref.kind === "item");
+  const mungedParts = new Map(munged.structure.parts.map((part) => [part.converted, part]));
+  const mungedSections = new Map(
+    munged.structure.sections.map((section) => [section.converted, section]),
+  );
+  if (
+    parts.length === 0 &&
+    munged.structure.parts.length === 0 &&
+    munged.structure.sections.length === 0 &&
+    munged.structure.outcomes.length === 0 &&
+    itemRefs.every(
+      (ref) =>
+        Option.isNone(ref.reference?.nested ?? Option.none()) &&
+        Option.isNone(ref.reference?.href ?? Option.none()) &&
+        ref.reference?.rules.length === 0,
+    )
+  ) {
+    return Option.some(noStructure);
+  }
+  if (
+    mungedParts.size !== munged.structure.parts.length ||
+    mungedParts.size !== parts.length ||
+    mungedSections.size !== munged.structure.sections.length ||
+    mungedSections.size !== direct.length
+  ) {
+    return Option.none();
+  }
+  const partOrdinals = new Map(parts.map((part, k) => [part.start, BigInt(k)] as const));
+  const partOf = (start: bigint) =>
+    BigInt(
+      Math.max(
+        0,
+        parts.findLastIndex((part) => part.start < start),
+      ),
+    );
+  const storedParts = parts.flatMap((part, k) => {
+    const value = mungedParts.get(part.part);
+
+    return value === undefined
+      ? []
+      : [
+          {
+            attributes: attributeRowsOf(part.start, "part", {
+              identifier: value.identifier,
+              navigationMode: value.navigationMode,
+              submissionMode: value.submissionMode,
+            }),
+            part: BigInt(k),
+            rules: ruleRowsOf(value.rules, part.start, "part"),
+            start: part.start,
+          },
+        ];
+  });
+  const storedSections = direct.flatMap((section) => {
+    const value = mungedSections.get(section.identifier);
+    const ordinal = direct.filter(
+      (other) => other.part === section.part && other.start < section.start,
+    ).length;
+
+    return value === undefined
+      ? []
+      : [
+          {
+            attributes: attributeRowsOf(section.start, "section", {
+              identifier: value.identifier,
+              title: value.title,
+            }),
+            fixed: value.fixed,
+            ordinal: BigInt(ordinal),
+            part: partOrdinals.get(section.part) ?? 0n,
+            partStart: section.part,
+            required: value.required,
+            rules: ruleRowsOf(value.rules, section.start, "section"),
+            start: section.start,
+            visible: value.visible,
+          },
+        ];
+  });
+  if (storedParts.length !== parts.length || storedSections.length !== direct.length) {
+    return Option.none();
+  }
+
+  return Option.some({
+    attributes: [
+      ...storedParts.flatMap((part) => part.attributes),
+      ...storedSections.flatMap((section) => section.attributes),
+      ...itemRefs.flatMap((ref) =>
+        Option.match(ref.reference?.href ?? Option.none(), {
+          onNone: () => [],
+          onSome: (value) => [
+            { name: "href" as const, scopeKind: "member" as const, start: ref.start, value },
+          ],
+        }),
+      ),
+    ],
+    nested: itemRefs.flatMap((ref) =>
+      Option.match(ref.reference?.nested ?? Option.none(), {
+        onNone: () => [],
+        onSome: (section) => [{ section, start: ref.start }],
+      }),
+    ),
+    outcomes: munged.structure.outcomes.map((json, place) => ({ json, place: BigInt(place) })),
+    parts: storedParts.map((part) => Struct.omit(part, ["attributes", "rules"])),
+    refs: itemRefs.map((ref, k) => ({
+      identifier: ref.identifier,
+      ordinal: BigInt(k),
+      part: partOf(ref.start),
+      start: ref.start,
+    })),
+    rules: [
+      ...storedParts.flatMap((part) => part.rules),
+      ...storedSections.flatMap((section) => section.rules),
+      ...itemRefs.flatMap((ref) => ruleRowsOf(ref.reference?.rules ?? [], ref.start, "member")),
+    ],
+    sections: storedSections.map((section) => Struct.omit(section, ["attributes", "rules"])),
+  });
+};
+
+/**
+ * Every fact a publish of a new one-document package states of its version, from the bytes a writer
+ * sent and munge's value of them: pantry's admission of the converted text (`qti`), the version's
+ * Timeback facts (`timeback`), and the media bytes the caller puts in the bucket before the write
+ * (`puts`). Shared by the bulk loader and the live writer (QTI-service's P1).
+ *
+ * @param sent - The bytes the writer sent (TimeBack's stored `raw_xml` for a loaded version).
+ * @param munged - What munge made of them.
+ * @param input - The version, its key, its package and its texts beside the source.
+ * @returns The facts, or {@link PublishRefused}, or pantry's refusal of the converted text.
+ */
+export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* publishFactsOf(
+  sent: Uint8Array,
+  munged: Munged,
+  input: PublishInput,
+) {
+  const sentText = yield* Effect.try({
+    catch: () => PublishRefused.make({ identifier: input.identifier, reason: "utf8" }),
+    try: () => strict.decode(sent),
+  });
+  const refused = (reason: PublishRefused["reason"]) =>
+    PublishRefused.make({ identifier: input.identifier, reason });
+  const text = withoutDeclaration(sentText);
+  if (holdsPlaceholder(text)) {
+    return yield* refused("reserved");
+  }
+  const cut = utf8(sentText).length - utf8(text).length;
+  const source = yield* Option.match(storedSourceOf(text, cut, munged.sourceSlots), {
+    onNone: () =>
+      Effect.fail(PublishRefused.make({ identifier: input.identifier, reason: "slots" })),
+    onSome: Effect.succeed,
+  });
+  const sourceDigest = g.Sha256.ofBytes(source.bytes);
+  const addresses = new Map(munged.sourceSlots.map((slot) => [slot.address, slot.digest] as const));
+  const jsonOf = (bytes: Uint8Array, rawXml: Option.Option<string>) =>
+    Effect.try({
+      catch: () => refused("json"),
+      try: () => {
+        const json = strict.decode(bytes);
+        JSON.parse(json);
+
+        return json;
+      },
+    }).pipe(
+      Effect.filterOrFail(
+        (json) => !holdsPlaceholder(json),
+        () => refused("reserved"),
+      ),
+      Effect.map((json) => storedJsonOf(json, addresses, rawXml)),
+    );
+  const content = yield* jsonOf(input.content, Option.some(text));
+  const body = yield* jsonOf(input.body, Option.none());
+  const bodyDigest = g.Sha256.ofBytes(body.bytes);
+  const contentDigest = g.Sha256.ofBytes(content.bytes);
+
+  const path = documentPaths[input.kind];
+  const entries: PackageFile[] = [
+    {
+      bytes: utf8(
+        `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R" type="${resourceTypes[input.kind]}" href="${path}"><file href="${path}"/>${munged.media.map((file) => `<file href="${file.path}"/>`).join("")}</resource></resources></manifest>`,
+      ),
+      kind: "manifest",
+      path: PackagePath.make("imsmanifest.xml"),
+    },
+    { bytes: utf8(munged.text), kind: "file", path: PackagePath.make(path) },
+    ...munged.media.map((file): PackageFile => ({
+      digest: file.digest,
+      kind: "media",
+      path: PackagePath.make(file.path),
+      root: Option.none(),
+    })),
+  ];
+  const program = yield* admitPackage(yield* admitEntries(entries, StoredName.make(input.package)));
+  const qti: Insert = program.insert;
+  const document = qti.Document[0];
+  if (document === undefined) {
+    return yield* Effect.die(new Error(`${input.identifier}: admission stored no document`));
+  }
+  const externals = qti.DocumentReference.filter((row) => row.scope === "external").toSorted(
+    (left, right) => (left.start < right.start ? -1 : left.start > right.start ? 1 : 0),
+  );
+  const targets = externals.flatMap((row, k) => {
+    const target = munged.references[k];
+
+    return target === undefined || referenceRoots[row.kind] !== target.kind
+      ? []
+      : [
+          {
+            identifier: target.identifier,
+            kind: target.kind,
+            name: row.name,
+            package: input.package,
+            path,
+            refKind: row.kind,
+            scope: "external" as const,
+            start: row.start,
+          },
+        ];
+  });
+  if (targets.length !== externals.length || targets.length !== munged.references.length) {
+    return yield* refused("references");
+  }
+  const structure = yield* Option.match(
+    structureOf(
+      munged,
+      qti,
+      targets.map((target, k) => ({ ...target, reference: munged.references[k] })),
+    ),
+    { onNone: () => refused("structure"), onSome: Effect.succeed },
+  );
+  if (input.kind !== "test" && structure !== noStructure) {
+    return yield* refused("structure");
+  }
+  const bundle = bundleDigestOf({
+    digest: document.digest,
+    extractor,
+    media: qti.Media.map((row) => ({ mediaDigest: row.mediaDigest, path: row.path })),
+    structure,
+    targets: targets.map(({ identifier, kind, name, start }) => ({
+      identifier,
+      kind,
+      name,
+      start,
+    })),
+  });
+  const at = { package: input.package, path } as const;
+  const files = [
+    ...new Map(
+      munged.media.flatMap((file) => {
+        const extension = mediaPathForm.exec(file.path)?.[2];
+
+        return extension === undefined ||
+          mediaPathForm.exec(file.path)?.[1] !== g.Sha256.toHex(file.digest)
+          ? []
+          : [
+              [
+                `${g.Sha256.toHex(file.digest)} ${extension}`,
+                { extension, mediaDigest: file.digest },
+              ] as const,
+            ];
+      }),
+    ).values(),
+  ];
+  if (
+    munged.media.some((file) => !mediaPathForm.test(file.path)) ||
+    new Set(files.map((file) => g.Sha256.toHex(file.mediaDigest))).size !== files.length ||
+    (files.length === 0 && munged.media.length > 0)
+  ) {
+    return yield* refused("media");
+  }
+  const gapCopies = new Set(
+    munged.gapRenames.flatMap((rename) => rename.gaps.map((copy) => `${rename.response} ${copy}`)),
+  );
+  if (munged.renames.some((rename) => gapCopies.has(`${rename.response} ${rename.fresh}`))) {
+    return yield* refused("renames");
+  }
+  const shifts = munged.responseShifts.flatMap((shift) => {
+    const parsed = g.Numeric.fromString(shift.offset);
+
+    return decimalText.test(shift.offset) && parsed.ok && !parsed.value.isZero()
+      ? [{ offset: parsed.value, response: shift.response }]
+      : [];
+  });
+  if (
+    shifts.length !== munged.responseShifts.length ||
+    new Set(shifts.map((shift) => shift.response)).size !== shifts.length
+  ) {
+    return yield* refused("shift");
+  }
+
+  return {
+    puts: munged.media.flatMap((file) =>
+      Option.match(file.put, {
+        onNone: () => [],
+        onSome: (bytes) => [{ bytes, digest: file.digest }],
+      }),
+    ),
+    qti,
+    timeback: {
+      BodyContent: [
+        { body: body.bytes, octets: BigInt(body.bytes.length), slots: BigInt(body.slots.length) },
+      ],
+      BodySlot: slotRowsOf(
+        body.slots.flatMap((slot) =>
+          Option.match(slot.digest, {
+            onNone: () => [],
+            onSome: (digest) => [{ ...slot, digest }],
+          }),
+        ),
+        body.bytes.length,
+      ).map((row) => ({ ...row, bodyDigest, encoding: "jsonString" as const })),
+      ContentJson: [
+        {
+          octets: BigInt(content.bytes.length),
+          slots: BigInt(content.slots.length),
+          text: content.bytes,
+        },
+      ],
+      ContentRawXml: content.slots.flatMap((slot, place) =>
+        Option.isNone(slot.digest) ? [{ contentDigest, place: BigInt(place) }] : [],
+      ),
+      JsonSlot: content.slots.map((slot, place) => ({
+        after: place === 0 ? 0n : BigInt(content.slots[place - 1]?.to ?? 0),
+        contentDigest,
+        encoding: Option.isNone(slot.digest) ? ("jsonValue" as const) : ("jsonString" as const),
+        fill: Option.isNone(slot.digest) ? ("xml" as const) : ("media" as const),
+        from: BigInt(slot.from),
+        octets: BigInt(content.bytes.length),
+        place: BigInt(place),
+        slots: BigInt(content.slots.length),
+        to: BigInt(slot.to),
+      })),
+      JsonSlotMedia: content.slots.flatMap((slot, place) =>
+        Option.match(slot.digest, {
+          onNone: () => [],
+          onSome: (mediaDigest) => [
+            { contentDigest, fill: "media" as const, mediaDigest, place: BigInt(place) },
+          ],
+        }),
+      ),
+      MediaFile: files,
+      PackageBundle: [{ bundle, package: input.package }],
+      ReferenceTarget: targets,
+      SourceBytes: [
+        {
+          bytes: source.bytes,
+          octets: BigInt(source.bytes.length),
+          slots: BigInt(source.placed.length),
+        },
+      ],
+      SourceSlot: slotRowsOf(source.placed, source.bytes.length).map((row) => ({
+        ...row,
+        encoding: "xmlAttribute" as const,
+        source: sourceDigest,
+      })),
+      StructureAttribute: structure.attributes.map((attribute) => ({ ...at, ...attribute })),
+      StructureItemRef: structure.refs.map((ref) => ({
+        ...at,
+        ...ref,
+        kind: "item" as const,
+        name: "href" as const,
+        scopeKind: "member" as const,
+      })),
+      StructureNestedRef: structure.nested.map((ref) => ({ ...at, ...ref })),
+      StructureOutcome: structure.outcomes.map((outcome) => ({ ...at, ...outcome })),
+      StructurePart: structure.parts.map((part) => ({
+        ...at,
+        ...part,
+        scopeKind: "part" as const,
+      })),
+      StructureRule: structure.rules.map((rule) => ({ ...at, ...rule })),
+      StructureSection: structure.sections.map((section) => ({
+        ...at,
+        ...section,
+        scopeKind: "section" as const,
+      })),
+      TestStructure: input.kind === "test" ? [{ ...at, root: "test" as const }] : [],
+    },
+    version: {
+      document: {
+        bodyDigest,
+        contentDigest,
+        digest: document.digest,
+        extractor,
+        name: input.name,
+        package: input.package,
+        path,
+        rootTitle: munged.rootTitle,
+        source: sourceDigest,
+        sourceIdentifier: munged.sourceRoot,
+        title: input.title,
+      },
+      gapRenames: munged.gapRenames.flatMap((rename) =>
+        rename.gaps.map((copy, place) => ({
+          copy,
+          gap: rename.identifier,
+          place: BigInt(place),
+          response: rename.response,
+        })),
+      ),
+      interactions: input.kind === "item" ? [{ type: munged.interactionType }] : [],
+      renames: munged.renames,
+      repairs: [...new Set(munged.repairs)].map((repair) => ({ repair })),
+      responseRenames: munged.responseRenames.map((rename, k) => ({
+        ...rename,
+        copy: BigInt(
+          munged.responseRenames.slice(0, k).filter((other) => other.old === rename.old).length,
+        ),
+      })),
+      responseShifts: shifts,
+      shapes: [
+        ...new Map(
+          munged.renames.map((rename) => [
+            rename.response,
+            { response: rename.response, shape: rename.shape },
+          ]),
+        ).values(),
+      ],
+    },
+  };
+});
+
+/**
+ * A published version's key-free facts, as {@link publishFactsOf} returns them.
+ */
+export type VersionFacts = Effect.Success<ReturnType<typeof publishFactsOf>>["version"];
+
+/**
+ * A published version's facts at its key, number and change: its `VersionDocument`, its
+ * `DocumentVersion` (kept), its choice renames and their responses' shapes, its response renames,
+ * an item's interaction type and its repairs, each at the version's key. The loader and a create
+ * state them on the host; a live update's statement states its number and seq itself
+ * (TIMEBACK-PERF's D1).
+ *
+ * @param version - The version's key-free facts.
+ * @param at - The version's key, number and the seq of the change that adds it.
+ * @returns The facts.
+ */
+export const versionFactsAt = (
+  version: VersionFacts,
+  at: {
+    readonly identifier: string;
+    readonly kind: "item" | "stimulus" | "test";
+    readonly number: bigint;
+    readonly seq: bigint;
+  },
+) => {
+  const key = { identifier: at.identifier, kind: at.kind, number: at.number } as const;
+
+  return {
+    ChoiceRename: version.renames.map((rename) => ({ ...key, ...rename })),
+    DocumentVersion: [{ ...key, content: "kept" as const, seq: at.seq }],
+    GapRename: version.gapRenames.map((rename) => ({ ...key, ...rename })),
+    ResponseRename: version.responseRenames.map((rename) => ({ ...key, ...rename })),
+    ResponseShape: version.shapes.map((shape) => ({ ...key, ...shape })),
+    ResponseValueShift: version.responseShifts.map((shift) => ({ ...key, ...shift })),
+    VersionDocument: [{ ...key, ...version.document, seq: at.seq }],
+    VersionInteraction: version.interactions.map((interaction) => ({
+      ...key,
+      kind: "item" as const,
+      ...interaction,
+    })),
+    VersionRepair: version.repairs.map((repair) => ({ ...key, ...repair })),
+  };
+};
+
+/**
+ * A publish's facts.
+ */
+type Published = Effect.Success<ReturnType<typeof publishFactsOf>>;
+
+/**
+ * Pantry's facts of an admission, only the relations a write of a kind inserts (pantry's own lists,
+ * `#pantry/qti/logins.ts`), each as admission gave it.
+ *
+ * @param relations - The write's relations.
+ * @param insert - The admission's facts.
+ * @returns The write's pantry facts.
+ */
+const pantryFactsOf = <const R extends Readonly<Partial<Record<keyof Insert, readonly []>>>>(
+  relations: R,
+  insert: Insert,
+) =>
+  Struct.pick(
+    insert,
+    Struct.keys(relations).filter((name): name is keyof R & keyof Insert => name in insert),
+  );
+
+/**
+ * The relations of a test's structure, which only a test's publish writes.
+ */
+const structureRelations = [
+  "StructureAttribute",
+  "StructureItemRef",
+  "StructureNestedRef",
+  "StructureOutcome",
+  "StructurePart",
+  "StructureRule",
+  "StructureSection",
+  "TestStructure",
+] as const;
+
+/**
+ * The facts of the version's package and texts a publish of an item writes (`createItemPublished`
+ * and its kin, `#timeback/logins.ts`): pantry's facts of an item write and Timeback's beside them,
+ * the version's own facts aside ({@link versionFactsAt}).
+ *
+ * @param published - The publish's facts.
+ * @returns The facts.
+ */
+export const itemFactsOf = ({ qti, timeback }: Published) => ({
+  ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...itemRelations }, qti),
+  ...Struct.omit(timeback, structureRelations),
+});
+
+/**
+ * The facts a publish of a stimulus writes, as {@link itemFactsOf}'s.
+ *
+ * @param published - The publish's facts.
+ * @returns The facts.
+ */
+export const stimulusFactsOf = ({ qti, timeback }: Published) => ({
+  ...pantryFactsOf(packageRelations, qti),
+  ...Struct.omit(timeback, structureRelations),
+});
+
+/**
+ * The facts a publish of a test writes, its structure among them, as {@link itemFactsOf}'s.
+ *
+ * @param published - The publish's facts.
+ * @returns The facts.
+ */
+export const testFactsOf = ({ qti, timeback }: Published) => ({
+  ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...testRelations }, qti),
+  ...timeback,
+});

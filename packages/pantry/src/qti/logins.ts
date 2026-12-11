@@ -31,7 +31,7 @@ import { Qti } from "#pantry/qti/schema.ts";
 /**
  * A package's name, its stored texts, its documents and its media, which every write inserts.
  */
-const packageRelations = {
+export const packageRelations = {
   Content: [],
   DigitalMaterial: [],
   Document: [],
@@ -43,7 +43,7 @@ const packageRelations = {
 /**
  * The declaration and processing facts of an item or a test.
  */
-const processingRelations = {
+export const processingRelations = {
   CustomOperatorCall: [],
   CustomOperatorDefinition: [],
   CustomOperatorOperand: [],
@@ -63,7 +63,7 @@ const processingRelations = {
 /**
  * The facts of an item alone.
  */
-const itemRelations = {
+export const itemRelations = {
   Choice: [],
   Interaction: [],
   InteractionExpectedLength: [],
@@ -75,7 +75,7 @@ const itemRelations = {
 /**
  * The facts of a test alone.
  */
-const testRelations = {
+export const testRelations = {
   AdaptivePoolItem: [],
   AdaptiveRef: [],
   AdaptiveRefTarget: [],

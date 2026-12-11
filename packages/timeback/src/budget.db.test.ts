@@ -218,8 +218,8 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
       const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
       const publishOf = (test: Published) => ({
         facts: {
-        insert: { ...testQtiOf(test), ...timebackFactsOf([test]), ...structureFactsOf(test) },
-      },
+          insert: { ...testQtiOf(test), ...timebackFactsOf([test]), ...structureFactsOf(test) },
+        },
         params: createParamsOf(test),
       });
       const [fewTest, moreTest] = tests;
@@ -293,19 +293,24 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
           params: { identifier: larger?.identifier ?? "", kind: "test" },
         })),
       ];
-      for (const field of [
-        "body",
-        "bodySlotCount",
-        "createdAt",
-        "number",
-        "revision",
-        "seq",
-        "updatedAt",
-        "xml",
-        "xmlSlotCount",
-      ] as const) {
-        assert.deepStrictEqual(answer?.[field], reply?.[field], `testItemsOf's test, ${field}`);
-      }
+      const shared = (row: typeof answer | typeof reply) =>
+        row === undefined
+          ? undefined
+          : {
+              body: row.body,
+              bodySlotCount: row.bodySlotCount,
+              createdAt: row.createdAt,
+              number: row.number,
+              revision: row.revision,
+              seq: row.seq,
+              title: row.title,
+              updatedAt: row.updatedAt,
+            };
+      assert.deepStrictEqual(
+        shared(answer),
+        shared(reply),
+        "testItemsOf's test is replyOf's: its body, revision, times and title",
+      );
 
       return [
         yield* db.workload.testItemsOf.measure(inputOf(smaller)),

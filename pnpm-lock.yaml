@@ -798,6 +798,9 @@ importers:
       '@qti-pie/pantry':
         specifier: workspace:*
         version: link:../pantry
+      '@qti-pie/processing':
+        specifier: workspace:*
+        version: link:../processing
       arkregex:
         specifier: 'catalog:'
         version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)

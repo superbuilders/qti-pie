@@ -130,6 +130,25 @@ const perCall = (login: { readonly file: { readonly sla: { readonly millis: numb
 const documentBytesMax = 10 * 1024 * 1024;
 
 /**
+ * A fill of the harness, a call no SLA is measured on, bound by what the bulk load is allowed for
+ * as many documents: the loader's SLA a batch of `TIMEBACK_SLA_LOAD_BATCH`, so a test of every ref
+ * the harness reads is created however far its write is from its own SLA (createTestPublished of
+ * 68,998 refs passed the writer's at grizzle fe2ea71c, lane TIMEBACK-STRUCT, 2026-12-11).
+ *
+ * @param documents - How many documents the fill writes.
+ * @param batch - The bulk load's batch, `TIMEBACK_SLA_LOAD_BATCH`.
+ * @returns The binding of the fill.
+ */
+const fillCall = (documents: number, batch: number) =>
+  gRuntime.Deadline.provide(
+    Result.getOrThrow(
+      gRuntime.Sla.parse(
+        Duration.millis(loaderLogin.file.sla.millis * Math.ceil(documents / batch)),
+      ),
+    ),
+  );
+
+/**
  * A node of a plan EXPLAIN ANALYZE ran, as grizzle's `explainAnalyze` gives it: what a list
  * scenario records of it.
  */
@@ -323,8 +342,9 @@ const inputBytesOf = (documents: readonly Published[]) => {
     (sum, one) =>
       sum +
       one.qti.Content.reduce((part, row) => part + bytes(row.text), 0) +
-      one.timeback.ContentJson.reduce((part, row) => part + bytes(row.text), 0) +
-      one.timeback.BodyContent.reduce((part, row) => part + bytes(row.body), 0),
+      one.timeback.SourceBytes.reduce((part, row) => part + row.bytes.length, 0) +
+      one.timeback.ContentJson.reduce((part, row) => part + row.text.length, 0) +
+      one.timeback.BodyContent.reduce((part, row) => part + row.body.length, 0),
     0,
   );
 };
@@ -840,55 +860,77 @@ const measureSlas = Effect.gen(function* measureSlas() {
     const items = yield* documentsOf("ref", small, config.testItemRefs);
     yield* loadAll(items);
     const refs = items.map((one) => one.identifier);
-    const tests = yield* documentsOf("test", { itemRefs: refs, kind: "test" }, config.runs + 1);
-    const [measured, ...timed] = tests;
-    const [counts, runs] = yield* Effect.provide(
-      Effect.gen(function* publishTest() {
-        const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-        const input = (document: Published) => ({
-          facts: {
-            insert: {
-              ...testQtiOf(document),
-              ...timebackFactsOf([document]),
-              ...structureFactsOf(document),
-            },
-          },
-          params: createParamsOf(document),
-        });
-        const tally =
-          measured === undefined || config.cold
-            ? undefined
-            : countsOf(
-                yield* perCall(writerLogin)(
-                  db.workload.createTestPublished.measure(input(measured)),
-                ),
-              );
-        const samples = yield* timedRuns(
-          roles.writer,
-          (k) => {
-            const document = timed[k];
-
-            return document === undefined
-              ? Effect.die(new Error("no document for a run"))
-              : perCall(writerLogin)(db.workload.createTestPublished.once(input(document)));
-          },
-          true,
-        );
-
-        return [tally, samples] as const;
-      }),
-      writerLayer,
-      { local: true },
-    );
-    yield* record({
-      call: "createTestPublished",
-      counts,
-      login: "timeback_writer_app",
-      runs,
-      shape: { itemRefs: config.testItemRefs, textBytes: measured?.textBytes },
-      summary: summaryOf(runs),
+    const publishInput = (document: Published) => ({
+      facts: {
+        insert: {
+          ...testQtiOf(document),
+          ...timebackFactsOf([document]),
+          ...structureFactsOf(document),
+        },
+      },
+      params: createParamsOf(document),
     });
-    const test = timed[0];
+    const tests = yield* documentsOf(
+      "test",
+      { itemRefs: refs, kind: "test" },
+      calls.has("publishTest") ? config.runs + 1 : 1,
+    );
+    const [measured, ...timed] = tests;
+    if (!calls.has("publishTest") && measured !== undefined) {
+      yield* Effect.provide(
+        Effect.flatMap(gRuntime.Db.open(writerLogin.roles.writer, {}), (db) =>
+          fillCall(
+            config.testItemRefs,
+            config.loadBatch,
+          )(db.workload.createTestPublished.once(publishInput(measured))),
+        ),
+        writerLayer,
+        { local: true },
+      );
+    }
+    const [counts, runs] = !calls.has("publishTest")
+      ? [undefined, []]
+      : yield* Effect.provide(
+          Effect.gen(function* publishTest() {
+            const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+            const tally =
+              measured === undefined || config.cold
+                ? undefined
+                : countsOf(
+                    yield* perCall(writerLogin)(
+                      db.workload.createTestPublished.measure(publishInput(measured)),
+                    ),
+                  );
+            const samples = yield* timedRuns(
+              roles.writer,
+              (k) => {
+                const document = timed[k];
+
+                return document === undefined
+                  ? Effect.die(new Error("no document for a run"))
+                  : perCall(writerLogin)(
+                      db.workload.createTestPublished.once(publishInput(document)),
+                    );
+              },
+              true,
+            );
+
+            return [tally, samples] as const;
+          }),
+          writerLayer,
+          { local: true },
+        );
+    if (calls.has("publishTest")) {
+      yield* record({
+        call: "createTestPublished",
+        counts,
+        login: "timeback_writer_app",
+        runs,
+        shape: { itemRefs: config.testItemRefs, textBytes: measured?.textBytes },
+        summary: summaryOf(runs),
+      });
+    }
+    const test = calls.has("publishTest") ? timed[0] : measured;
     if (calls.has("testItems") && test !== undefined) {
       yield* reads(test, "replyAt (largest test)");
       yield* Effect.provide(
