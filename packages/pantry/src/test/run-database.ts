@@ -27,6 +27,7 @@ import { Config, Console, Effect, FileSystem, Function, Result, Schema } from "e
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Client, escapeIdentifier, escapeLiteral } from "pg";
 import type { QueryResultRow } from "pg";
+import { grizzleDir } from "#pantry/test/grizzle-dir.ts";
 
 /**
  * The shared server's host and port, which its certificate names.
@@ -240,7 +241,8 @@ const asSuperuser = <A, E, R>(
   );
 
 /**
- * The process's settings without any the run names: every `QTI_PIE_PG_*` and `QTI_PIE_MEDIA`.
+ * The process's settings without any the run names: every `QTI_PIE_PG_*`, `QTI_PIE_MEDIA` and
+ * `QTI_PIE_GRIZZLE_DIR`.
  *
  * @param settings - The process's settings.
  * @returns The rest.
@@ -248,7 +250,8 @@ const asSuperuser = <A, E, R>(
 const unnamed = (settings: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
   Object.fromEntries(
     Object.entries(settings).filter(
-      ([key]) => !key.startsWith("QTI_PIE_PG_") && key !== "QTI_PIE_MEDIA",
+      ([key]) =>
+        !key.startsWith("QTI_PIE_PG_") && key !== "QTI_PIE_MEDIA" && key !== "QTI_PIE_GRIZZLE_DIR",
     ),
   );
 
@@ -271,6 +274,9 @@ const dbScriptRun = Effect.fn("runDatabase.dbScriptRun")(function* dbScriptRun(
       database: installed.settings["QTI_PIE_PG_DATABASE"] ?? "",
       detail,
     });
+  const grizzle = yield* Effect.mapError(grizzleDir, (cause) =>
+    failed(`the grizzle checkout of @bjornpagen/grizzle cannot be read: ${cause.message}`),
+  );
   const code = yield* Effect.scoped(
     Effect.gen(function* exited() {
       const handle = yield* spawner.spawn(
@@ -279,6 +285,7 @@ const dbScriptRun = Effect.fn("runDatabase.dbScriptRun")(function* dbScriptRun(
             ...unnamed(process.env),
             ...installed.settings,
             QTI_PIE_GRIZZLE_CONFIG: installed.config,
+            QTI_PIE_GRIZZLE_DIR: grizzle,
           },
           extendEnv: false,
           stderr: "inherit",
@@ -491,7 +498,9 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
   const owner = `${name}_owner`;
   const secrets = path.join(home, ".local", "var", "qti-pie", name);
   const password = randomBytes(24).toString("hex");
+  const grizzle = yield* grizzleDir;
   const settings = {
+    QTI_PIE_GRIZZLE_DIR: grizzle,
     QTI_PIE_MEDIA: path.join(secrets, "media-store"),
     QTI_PIE_PG_CA: ca,
     QTI_PIE_PG_DATABASE: name,
@@ -523,7 +532,11 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
   );
   yield* Effect.sync(() => {
     for (const key of Object.keys(process.env)) {
-      if (key.startsWith("QTI_PIE_PG_") || key === "QTI_PIE_MEDIA") {
+      if (
+        key.startsWith("QTI_PIE_PG_") ||
+        key === "QTI_PIE_MEDIA" ||
+        key === "QTI_PIE_GRIZZLE_DIR"
+      ) {
         delete process.env[key];
       }
     }
