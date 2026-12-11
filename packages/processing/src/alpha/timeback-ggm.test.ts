@@ -14,6 +14,7 @@ import { repairedItem, repairedText } from "#processing/alpha/test/timeback.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { codemodTimeBack } from "#processing/alpha/timeback-codemod.js";
 import { timeBackResponses, timeBackSummary } from "#processing/alpha/service.ts";
+import { everyMember } from "#processing/test/exhausted.ts";
 import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import type { CompiledItem } from "#processing/program.ts";
 
@@ -167,4 +168,37 @@ describe("TimeBack's graph widgets", () => {
     const read = repairedItem(repairedText(unkeyed), { sha256: "7".repeat(64) }, noGraderHost);
     assert.strictEqual(read.ok ? "compiled" : read.refusal.code, "element");
   });
+
+  it.effect(
+    "take a qti-object or object as the background: no second image, gap choices only, a second pass changes nothing",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "a graph widget whose background is a qti-object or a plain object",
+          members: [
+            `<qti-object data="grid.png" type="image/png" width="480" height="480"/>`,
+            `<object data="grid.png" type="image/png" width="480" height="480"/>`,
+          ],
+          oracle:
+            "QTI 3.0.1 GraphicGapMatchInteractionDType: one background (an img, picture or object) and its gap choices",
+          suite: "processing/alpha/ggm-object-background",
+        },
+        (background) => {
+          const xml = widget(["_answer-point-A _hotspot_4_-2"], background, ["_hotspot_4_-2"]);
+          const written = codemodTimeBack(xml)?.xml ?? xml;
+          assert.notInclude(written, "data:image/gif", "no image beside the background");
+          assert.include(
+            written,
+            `${background}<qti-gap-text identifier="_answer-point-A" match-max="1">`,
+            "the gap choice written after the background",
+          );
+          assert.notInclude(
+            codemodTimeBack(written)?.fired ?? [],
+            "ggm-image",
+            "a second pass changes nothing",
+          );
+        },
+      ),
+  );
 });

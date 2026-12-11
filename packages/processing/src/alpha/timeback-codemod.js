@@ -5281,7 +5281,7 @@ function apply22(xml) {
   for (const g of all.filter((e) => e.local === "qti-graphic-gap-match-interaction")) {
     const p = g.name.slice(0, g.name.length - g.local.length);
     const kids = g.children;
-    const hasImage = kids.some((c) => c.local === "img" || c.local === "picture" || c.local === "object");
+    const hasImage = kids.some((c) => c.local === "img" || c.local === "picture" || c.local === "object" || c.local === "qti-object");
     const hasChoice = kids.some((c) => c.local === "qti-gap-text" || c.local === "qti-gap-img");
     if (hasImage && hasChoice)
       continue;
@@ -5306,7 +5306,7 @@ function apply22(xml) {
     if (!hasImage)
       edits.push({ at, text });
     else {
-      const img = kids.find((c) => c.local === "img" || c.local === "picture" || c.local === "object");
+      const img = kids.find((c) => c.local === "img" || c.local === "picture" || c.local === "object" || c.local === "qti-object");
       edits.push({ at: img.end, text });
     }
   }
