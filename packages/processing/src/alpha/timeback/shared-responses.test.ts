@@ -99,6 +99,27 @@ describe("sharedResponses", () => {
     );
   });
 
+  it("picks what a literal picks only when every box holds it", () => {
+    const stored = item(`<p>Has ${box("R")} angles, so ${box("R")} pairs.</p>`)
+      .replace(
+        `<qti-correct identifier="R"/>`,
+        `<qti-base-value base-type="identifier">o1</qti-base-value>`,
+      )
+      .replace(`<qti-value>o0</qti-value>`, `<qti-value>o1</qti-value>`);
+    const done = sharedResponses(rootOf(stored));
+    assert.deepStrictEqual(done.apart, [{ kind: "split", response: "R", to: ["R_2"] }]);
+    const renamed = choiceIdentity(done.root);
+    const compiled = core(renamed.kind === "renamed" ? renamed.root : assert.fail(renamed.detail));
+    assert.deepStrictEqual(
+      [
+        { R: "o1", R_2: "tb_c_2_o1" },
+        { R: "o1", R_2: "tb_c_2_o0" },
+        { R: "o0", R_2: "tb_c_2_o1" },
+      ].map((answer) => scoreOf(compiled, answer)),
+      [1, 0, 0],
+    );
+  });
+
   it("binds a text entry beside the choice it shares a response with to a response nothing scores", () => {
     const stored = item(
       `<p>The left side is <qti-text-entry-interaction response-identifier="R"/> reactions.</p>${box("R")}`,

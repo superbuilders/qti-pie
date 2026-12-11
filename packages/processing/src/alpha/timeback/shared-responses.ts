@@ -132,8 +132,8 @@ const made = (
 };
 
 /**
- * Whether an element is a match of a response with its key: `qti-match` of `qti-variable` and
- * `qti-correct` of the response, in either order.
+ * Whether an element is a match of a response with its key or a literal: `qti-match` of the
+ * response's `qti-variable` and its `qti-correct`, or a `qti-base-value`, in either order.
  *
  * @param element - The element.
  * @param response - The response.
@@ -141,13 +141,20 @@ const made = (
  */
 const isKeyMatch = (element: XmlElement, response: string): boolean => {
   const operands = qtiChildren(element);
+  const [variable, other] = [
+    operands.find((operand) => operand.local === "qti-variable"),
+    operands.find((operand) => operand.local !== "qti-variable"),
+  ];
 
   return (
     element.local === "qti-match" &&
     operands.length === 2 &&
-    operands.some((operand) => operand.local === "qti-variable") &&
-    operands.some((operand) => operand.local === "qti-correct") &&
-    operands.every((operand) => collapsed(attributeOf(operand, "identifier") ?? "") === response)
+    variable !== undefined &&
+    other !== undefined &&
+    collapsed(attributeOf(variable, "identifier") ?? "") === response &&
+    (other.local === "qti-base-value" ||
+      (other.local === "qti-correct" &&
+        collapsed(attributeOf(other, "identifier") ?? "") === response))
   );
 };
 
@@ -322,9 +329,11 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
    * @returns It, rewritten where it is such a match.
    */
   const everyPart = (element: XmlElement): XmlElement => {
-    const response = collapsed(attributeOf(qtiChildren(element)[0] ?? element, "identifier") ?? "");
+    const variable = qtiChildren(element).find((operand) => operand.local === "qti-variable");
+    const other = qtiChildren(element).find((operand) => operand.local !== "qti-variable");
+    const response = collapsed(attributeOf(variable ?? element, "identifier") ?? "");
     const parts = required.get(response);
-    if (parts === undefined || !isKeyMatch(element, response)) {
+    if (parts === undefined || other === undefined || !isKeyMatch(element, response)) {
       return element;
     }
 
@@ -333,7 +342,9 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
       ...parts.map((part) =>
         made(places, "qti-match", {}, [
           made(places, "qti-variable", { identifier: part }, []),
-          made(places, "qti-correct", { identifier: part }, []),
+          other.local === "qti-correct"
+            ? made(places, "qti-correct", { identifier: part }, [])
+            : copiedAt(other, places),
         ]),
       ),
     ]);

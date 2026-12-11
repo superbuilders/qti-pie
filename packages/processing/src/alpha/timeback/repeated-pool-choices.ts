@@ -13,16 +13,21 @@
  * - An identifier the item names nowhere else (no key, mapping, literal, feedback or group names it):
  *   the copies are renamed, and nothing else changes. No answer naming it was ever credited, and
  *   none naming a copy is now.
- * - An identifier a single identifier response's key or mapping names, the response compared only by
- *   `match_correct` or by matches with its key or a literal: the key names the first copy, each
- *   mapping entry is repeated per copy with the same value, and each match becomes membership in
- *   the copies, the template written out as its rules. A child choosing any copy is credited as
- *   before.
+ * - An identifier a response's key, mapping or feedback names, the response read only by
+ *   `match_correct`, `map_response` (a single response), matches with its key, `qti-is-null`,
+ *   `qti-container-size`, or a set of an outcome its feedback is shown by: the key names a copy,
+ *   and each match with the key is written so each copy class counts as the identifier counted
+ *   (QTI-service's rulings, 2026-12-11). A single response's match becomes membership in the key's
+ *   copies, and each mapping entry is repeated per copy. A multiple response's (identifiers, pairs
+ *   or directed pairs; a match interaction's two sets apart) becomes: as many values as the key
+ *   holds, and for each key value held k times exactly k of its forms, a pair's forms every pairing
+ *   of its two choices' copies. A child choosing any copy is credited as the identifier was; one
+ *   choosing two copies of a value the key holds once is not, as posting it twice was not. Feedback
+ *   shown by a repeated identifier is written once per copy, each shown by its copy.
  *
- * Anything else (a multiple response, whose copies would count apart where the old identifier
- * counted once; a pair; a comparison other than a match) is listed and left, so `choiceIdentity`
- * refuses the item as before. The item is returned itself, the same object, where no choice
- * repeats in its own interaction or every repeat is listed.
+ * Anything else (a multiple response's mapping, an ordered response's repeat, a comparison other
+ * than these) is listed and left, so `choiceIdentity` refuses the item as before. The item is
+ * returned itself, the same object, where no choice repeats in its own interaction.
  *
  * @module
  */
@@ -291,6 +296,33 @@ const isKeyMatch = (element: XmlElement, response: string): boolean => {
 const blind: ReadonlySet<string> = new Set(["qti-container-size", "qti-is-null"]);
 
 /**
+ * The number of ways to choose some of a count.
+ *
+ * @param count - The count.
+ * @param some - How many are chosen.
+ * @returns The number.
+ */
+const choose = (count: number, some: number): number =>
+  some === 0 ? 1 : (choose(count - 1, some - 1) * count) / some;
+
+/**
+ * Every choice of some forms, in order.
+ *
+ * @param forms - The forms.
+ * @param some - How many each choice holds.
+ * @returns The choices.
+ */
+const subsetsOf = (forms: readonly string[], some: number): readonly (readonly string[])[] => {
+  if (some === 0) {
+    return [[]];
+  }
+
+  return forms.flatMap((form, at) =>
+    subsetsOf(forms.slice(at + 1), some - 1).map((rest) => [form, ...rest]),
+  );
+};
+
+/**
  * An item with each identifier repeated within one interaction's choices written apart, where an
  * exact rewrite exists, and the record.
  *
@@ -351,6 +383,7 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
   const renamed = new Map<XmlElement, string>();
   const keys = new Map<XmlElement, string>();
   const entries = new Map<XmlElement, readonly string[]>();
+  const feedbackForms = new Map<XmlElement, readonly string[]>();
   const keyMatches = new Map<string, (variable: XmlElement, places: Places) => XmlElement>();
   const apart: ChoicesApart[] = [];
   const listed: ChoicesListed[] = [];
@@ -417,6 +450,17 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
     const base = collapsed(
       (declaration === undefined ? undefined : attributeOf(declaration, "base-type")) ?? "",
     );
+    const carriedBy = (parent: XmlElement): boolean => {
+      const setter =
+        parent.local === "qti-multiple" || parent.local === "qti-ordered"
+          ? rules.find((each) => qtiChildren(each).includes(parent))
+          : parent;
+
+      return (
+        setter?.local === "qti-set-outcome-value" &&
+        carriers.has(collapsed(attributeOf(setter, "identifier") ?? ""))
+      );
+    };
     const reads = rules.filter(
       (element) =>
         collapsed(attributeOf(element, "identifier") ?? "") === response &&
@@ -429,7 +473,7 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
           (parent) =>
             qtiChildren(parent).includes(read) &&
             (isKeyMatch(parent, response) ||
-              (blind.has(parent.local) && read.local === "qti-variable")),
+              (read.local === "qti-variable" && (blind.has(parent.local) || carriedBy(parent)))),
         ),
       );
     const byTemplate =
@@ -448,7 +492,7 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
       !naming.every((element) =>
         element.local === "qti-map-entry"
           ? qtiDescendants(declaration).includes(element)
-          : inKey.has(element),
+          : shownBy.has(element.local) || inKey.has(element),
       ) ||
       !(byTemplate || byRules)
     ) {
@@ -485,8 +529,14 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
       );
     };
 
+    for (const element of naming) {
+      if (shownBy.has(element.local)) {
+        feedbackForms.set(element, valueForms(collapsed(attributeOf(element, "identifier") ?? "")));
+      }
+    }
+
     if (cardinality === "single" && base === "identifier") {
-      for (const element of naming) {
+      for (const element of naming.filter((each) => !shownBy.has(each.local))) {
         const forms = valueForms(
           element.local === "qti-map-entry"
             ? (attributeOf(element, "map-key") ?? "")
@@ -519,15 +569,30 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
     } else if (
       (cardinality === "multiple" || cardinality === "ordered") &&
       ["directedPair", "identifier", "pair"].includes(base) &&
-      !mapped &&
-      new Set(correct.map((value) => collapsed(textOf(value)))).size === correct.length
+      !mapped
     ) {
-      const keyForms = correct.map((value) => valueForms(textOf(value)));
+      const counted = new Map<string, number>();
       for (const value of correct) {
-        keys.set(value, valueForms(textOf(value))[0] ?? textOf(value));
+        const text = collapsed(textOf(value));
+        const seen = counted.get(text) ?? 0;
+        counted.set(text, seen + 1);
+        const forms = valueForms(text);
+        keys.set(value, forms[seen] ?? forms[0] ?? text);
       }
 
-      if (cardinality === "ordered" && keyForms.some((forms) => forms.length > 1)) {
+      const keyForms = [...counted].map(([text, times]) => ({ forms: valueForms(text), times }));
+      if (
+        keyForms.some(
+          ({ forms, times }) => times > forms.length || choose(forms.length, times) > 64,
+        )
+      ) {
+        list(
+          `${response}'s key repeats a value more often than it has copies, or in too many ways to write`,
+        );
+        continue;
+      }
+
+      if (cardinality === "ordered" && keyForms.some(({ forms }) => forms.length > 1)) {
         list(`${response} is ordered: its key's order over copies is not written`);
         continue;
       }
@@ -538,25 +603,28 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
             made(places, "qti-base-value", { "base-type": base }, [{ kind: "text", value: form }]),
             copiedAt(variable, places),
           ]);
-        const exactlyOne = (forms: readonly string[]): XmlElement => {
+        const exactly = ({
+          forms,
+          times,
+        }: {
+          readonly forms: readonly string[];
+          readonly times: number;
+        }): XmlElement => {
           if (forms.length === 1) {
             return member(forms[0] ?? "");
           }
 
-          const apartPairs = forms.flatMap((one, at) =>
-            forms
-              .slice(at + 1)
-              .map((other) =>
-                made(places, "qti-not", {}, [
-                  made(places, "qti-and", {}, [member(one), member(other)]),
-                ]),
+          const present = (chosen: readonly string[]): XmlElement =>
+            made(
+              places,
+              "qti-and",
+              {},
+              forms.map((form) =>
+                chosen.includes(form) ? member(form) : made(places, "qti-not", {}, [member(form)]),
               ),
-          );
+            );
 
-          return made(places, "qti-and", {}, [
-            made(places, "qti-or", {}, forms.map(member)),
-            ...apartPairs,
-          ]);
+          return made(places, "qti-or", {}, subsetsOf(forms, times).map(present));
         };
 
         return made(places, "qti-and", {}, [
@@ -566,7 +634,7 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
               { kind: "text", value: String(correct.length) },
             ]),
           ]),
-          ...keyForms.map(exactlyOne),
+          ...keyForms.map(exactly),
         ]);
       });
     } else {
@@ -613,6 +681,16 @@ export const repeatedPoolChoices = (root: XmlElement): RepeatedPoolChoices => {
     for (const child of element.children) {
       if (child.kind !== "element") {
         children.push(child);
+        continue;
+      }
+
+      const shown = feedbackForms.get(child);
+      if (shown !== undefined) {
+        const read = written(child);
+        for (const form of shown) {
+          children.push(withAttribute(copiedAt(read, places), "identifier", form));
+        }
+
         continue;
       }
 

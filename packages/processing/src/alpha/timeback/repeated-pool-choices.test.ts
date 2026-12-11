@@ -186,6 +186,64 @@ describe("repeatedPoolChoices", () => {
     );
   });
 
+  it("takes as many copies as the key holds a value, as the identifier was counted", () => {
+    const stored = item(
+      `cardinality="multiple" base-type="identifier"`,
+      ["A", "B", "B"],
+      hottexts(["A", "B", "B", "B"], 4),
+      matchCorrect,
+    );
+    assert.isFalse(compiledFrom(stored).ok, "the core refuses the item as stored");
+    const compiled = core(repeatedPoolChoices(rootOf(stored)).root);
+    assert.deepStrictEqual(
+      [
+        ["A", "B_1", "B_2"],
+        ["A", "B_2", "B_3"],
+        ["A", "B_1", "B_2", "B_3"],
+        ["A", "B_1"],
+        ["B_1", "B_2", "B_3"],
+      ].map((answer) => scoreOf(compiled, answer)),
+      [1, 1, 0, 0, 0],
+      "old: A and B twice credited; B thrice, B once, or no A not",
+    );
+  });
+
+  it("writes feedback shown by a repeated identifier once per copy, so it shows for every copy", () => {
+    const stored = item(
+      `cardinality="single" base-type="identifier"`,
+      ["C"],
+      hottexts(["C", "C", "C"], 1),
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition><qti-set-outcome-value identifier="FEEDBACK"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value></qti-response-processing>`,
+    )
+      .replace(
+        `<qti-outcome-declaration identifier="SCORE"`,
+        `<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-outcome-declaration identifier="SCORE"`,
+      )
+      .replace(
+        `</qti-item-body>`,
+        `</qti-item-body><qti-modal-feedback outcome-identifier="FEEDBACK" identifier="C" show-hide="show"><p>One.</p></qti-modal-feedback><qti-modal-feedback outcome-identifier="FEEDBACK" identifier="C" show-hide="show"><p>Two.</p></qti-modal-feedback>`,
+      );
+    const done = repeatedPoolChoices(rootOf(stored));
+    const compiled = core(done.root);
+    assert.deepStrictEqual(
+      ["C_1", "C_2", "C_3"].map((answer) => scoreOf(compiled, answer)),
+      [1, 1, 1],
+      "old: every tile bore the key",
+    );
+    const shownBy = done.root.children
+      .filter((child) => child.kind === "element" && child.local === "qti-modal-feedback")
+      .map((child) =>
+        child.kind === "element"
+          ? child.attributes.find((each) => each.local === "identifier")?.value
+          : undefined,
+      );
+    assert.deepStrictEqual(
+      shownBy,
+      ["C_1", "C_2", "C_3", "C_1", "C_2", "C_3"],
+      "both shown for each copy",
+    );
+  });
+
   it("lists a multiple response's mapping and leaves the item", () => {
     const stored = item(
       `cardinality="multiple" base-type="identifier"`,
