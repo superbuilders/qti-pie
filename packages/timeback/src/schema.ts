@@ -70,10 +70,10 @@
  *   identifier, seq)`: closed, a row exactly where that change says it set the fact present ("Fact
  *   of a change", mirrored both ways); each change names the change whose fact holds and whether it
  *   is present, so a fact read at a change is immutable and no later write adds one to a change.
- * - **{@link ChoiceRename}** `(kind, identifier, number, fresh) → response, set, old, forward`: the
- *   conversion's renamed choice identifiers of one kept item version, injective within the version,
- *   and {@link VersionRepair}, each repair by its {@link RepairId}: families the version's document
- *   counts, fixed when it is inserted.
+ * - **{@link ChoiceRename}** `(kind, identifier, number, fresh) → response, set, old, forward,
+ *   shape`: the conversion's renamed choice identifiers of one kept item version, injective within
+ *   the version, and {@link VersionRepair}, each repair by its {@link RepairRule}: families the
+ *   version's document counts, fixed when it is inserted.
  * - **{@link ReferenceTarget}** `(package, path, start, name) → refKind, scope, kind, identifier`:
  *   the key each external reference of a bundled document names, one of pantry's
  *   `DocumentReference` rows of scope `external`, every one of them ("Reference target"), a fact of
@@ -214,7 +214,7 @@ export const documentLaws = {
   },
   "Repair of a version": {
     source:
-      "plan §2, FALLBACK-CENSUS and timeback-layer-review B11: each repair the converter writes into a kept version is recorded by its id, of the converter's closed roster",
+      "plan §2, FALLBACK-CENSUS and timeback-layer-review B11: each repair the converter writes into a kept version is recorded by the step's id as the converter's munge records it",
   },
   "Revisions rise": {
     source: "plan §3 and timeback-layer-review G11: a key's revisions rise with its changes",
@@ -718,59 +718,24 @@ export const ChoiceRename = named(
 );
 
 /**
- * A repair's id, as the converter names it: each of STORE-DECLARE's content rules and shims
- * (`codemodContent`'s and `codemodTimeBack`'s `fired`, `@qti-pie/processing`'s
- * `alpha/timeback-codemod.js`) and each tree fallback that rewrites content
- * (`alpha/timeback/stored-tree.ts`'s `treeFallbacks`), written into content at conversion. A
- * closed roster: a repair the converter adds is a handle appended here, never a free text.
+ * A repair the conversion made, by the step's id as the converter's munge records it (metis's
+ * QTICONVERT, `record.rules`): `codemod <id>` and `fallback <id>` for qti-pie's text rules, shims
+ * and tree fallbacks (`codemodTimeBack`'s `fired`, `treeFallbacks`), `step <id>` for
+ * `convertTimeBackItem`'s tree steps (`shared-responses`, `choice-identity` and the rest), and
+ * `C-<RULE-ID>` for alphatest-import's converter rules of the TimeBack profile. A validated text,
+ * not a closed roster: the converter's rules are metis's, which grow with every census turn, and
+ * nothing reads a repair by handle; the authors' list is a query over them (the coordinator's
+ * ruling, 2026-12-11). A rule's detail (`C-BODY-STYLE: a border … deleted`) is the converter's
+ * record, not the store's: the id is what is kept.
  */
-export const RepairId = g.closed.unordered("RepairId", [
-  "algebraic-equivalence-operands",
-  "body-close",
-  "case-sensitive-explicit",
-  "condition-and",
-  "dup-choice-within",
-  "empty-default",
-  "entities",
-  "fractional-point",
-  "full-marks",
-  "ggm-image",
-  "grader-points",
-  "identifiers",
-  "integer-lexical",
-  "later-response-if",
-  "map-no-mapping",
-  "match-container-member",
-  "match-value-list",
-  "math-equal",
-  "max-associations",
-  "member-single-container",
-  "multi-correct-outside",
-  "multi-correct-single",
-  "null-not-correct",
-  "numeric-match-literal",
-  "outside-grader-mastery",
-  "outside-grader-null-score",
-  "outside-grader-operands",
-  "outside-grader-record-field",
-  "outside-grader-unread-default",
-  "part-read",
-  "qti2-attribute-names",
-  "rp-declare",
-  "rp-placement",
-  "score-decl",
-  "score-from-verdict",
-  "single-into-container-outcome",
-  "string-numeric",
-  "template-url",
-  "text-entry-single",
-  "unreadable-number-literal",
-  "value-literal",
-  "test-identifier-given",
-  "test-item-ref-href-given",
-  "test-section-title-given",
-  "test-ref-placed",
-]);
+export const repairRulePattern =
+  "^(?:(?:codemod|fallback|step) [a-z0-9]+(?:-[a-z0-9]+)*|C-[A-Z0-9]+(?:-[A-Z0-9]+)*)$";
+
+/**
+ * A repair rule's id as {@link VersionRepair} stores it: {@link repairRulePattern}, within 128
+ * UTF-8 bytes.
+ */
+export const RepairRule = g.str.and(g.str.bytes(128), g.str.regex(repairRulePattern, "u"));
 
 /**
  * Each repair the conversion made to one kept version: the record that replaces every grading-time
@@ -778,7 +743,7 @@ export const RepairId = g.closed.unordered("RepairId", [
  */
 export const VersionRepair = named(
   "Repair of a version",
-  g.relation("VersionRepair", { ...keyed, number: g.natural, repair: g.closedId(RepairId) }, [
+  g.relation("VersionRepair", { ...keyed, number: g.natural, repair: RepairRule }, [
     "identifier",
     "kind",
     "number",
@@ -1307,7 +1272,6 @@ export const TimebackStored = g.schema.extend(
     ChoiceShape,
     ResponseShape,
     ChoiceRename,
-    RepairId,
     VersionRepair,
     ReferenceTarget,
     PackageBundle,
