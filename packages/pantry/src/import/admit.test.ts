@@ -1063,12 +1063,12 @@ describe("import/admit.ts, the strict subset", () => {
       }),
   );
 
-  it.effect("holds a PCI to its entry module, its module's location and its configuration", () =>
+  it.effect("holds a PCI to the entry module it names, its module's location and its configuration", () =>
     Effect.gen(function* pci() {
       const pciItem = (modules: string, moduleName: string) =>
         itemWith(
           '<p id="intro">Pick one.</p>',
-          `<p id="intro">Pick one.</p><qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:x:pci" module="${moduleName}">${modules}<qti-interaction-markup/></qti-portable-custom-interaction>`,
+          `<p id="intro">Pick one.</p><qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:x:pci"${moduleName === "" ? "" : ` module="${moduleName}"`}>${modules}<qti-interaction-markup/></qti-portable-custom-interaction>`,
         );
       const files = (
         modules: string,
@@ -1096,6 +1096,11 @@ describe("import/admit.ts, the strict subset", () => {
           yield* admitted(files(listed, "other", { "modules/m.js": "define([], () => ({}));" })),
         ),
         ["pci-entry-module"],
+      );
+      assert.deepStrictEqual(
+        rulesOf(yield* admitted(files(listed, "", { "modules/m.js": "define([], () => ({}));" }))),
+        [],
+        "the XSD's module is optional: a PCI that names no entry loads every module it lists",
       );
       assert.deepStrictEqual(
         rulesOf(yield* admitted(files(listed, "m", {}))),

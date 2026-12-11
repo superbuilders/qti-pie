@@ -1281,9 +1281,10 @@ const rubricNodeOf = (
  * - `digital-material-mime-type`: a `qti-digital-material` with no `mime-type` (0 refusals among
  *   TimeBack's items and the fixtures).
  * - PCI modules (`module-held.ts` of the ledger at c94de380, its six relations become three refusals;
- *   reading `pci-module-locations`): in an item, each `qti-portable-custom-interaction` names its
- *   entry `module` and lists it, a `qti-interaction-module` of its own modules child whose `id` is
- *   that name (`pci-entry-module`); each module it lists has a location in the package, its
+ *   reading `pci-module-locations`): in an item, a `qti-portable-custom-interaction` that names its
+ *   entry `module` lists it, a `qti-interaction-module` of its own modules child whose `id` is that
+ *   name (`pci-entry-module`); one that names none, as the XSD's optional `module` allows, loads
+ *   every module it lists, as plate's frame does with no entry (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists has a location in the package, its
  *   `primary-path` or `fallback-path` resolved from the package's root with `.js` appended unless
  *   it ends so, whose file the media policy serves (`pci-module-location`); and each configuration
  *   its modules child writes names such a file (`pci-configuration-location`).
@@ -1354,7 +1355,7 @@ const strictSubset = (
       );
       const entry = Option.map(attributeValueOf(element, "module"), collapsed);
       if (
-        Option.isNone(entry) ||
+        Option.isSome(entry) &&
         !listed.some((held) =>
           Option.exists(attributeValueOf(held, "id"), (id) => collapsed(id) === entry.value),
         )
@@ -1363,7 +1364,7 @@ const strictSubset = (
           ruled(
             document.path,
             "pci-entry-module",
-            `${path} names no module it lists: its module must be the id of one qti-interaction-module of its own. Name its entry module and list it`,
+            `${path} names module ${entry.value}, which none of its qti-interaction-module ids is. Name a module it lists, or remove the module attribute`,
           ),
         );
       }
