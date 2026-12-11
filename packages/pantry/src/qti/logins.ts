@@ -232,7 +232,7 @@ export const itemTraitsOf = g.answered(
 export const documentTextOf = g.answered(
   g.query(Qti).rule((r) => {
     const { digest, identifier, root } = g.v(Qti.relations.Document, "document");
-    const { text, units } = g.v(Qti.relations.Content, "content");
+    const { text } = g.v(Qti.relations.Content, "content");
 
     return r
       .match(Qti.relations.Document, {
@@ -242,8 +242,8 @@ export const documentTextOf = g.answered(
         path: r.param("path", EntryPath),
         root,
       })
-      .match(Qti.relations.Content, { digest, text, units })
-      .find({ digest, identifier, root, text, units });
+      .match(Qti.relations.Content, { digest, text })
+      .find({ digest, identifier, root, text });
   }),
 );
 

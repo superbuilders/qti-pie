@@ -15,6 +15,8 @@
  *
  * @module
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 import snapshot from "#migrations/qti/snapshot.json" with { type: "json" };
@@ -50,7 +52,55 @@ const tableBudget = 28;
  */
 const indexBudget = 83;
 
+/**
+ * The stored texts whose length the installation generates beside them: pantry's `Content`, and the
+ * level's `ContentJson` and `BodyContent`, every slot law's text.
+ */
+const generatedLengths = 3;
+
+/**
+ * The calls in a generated column that read its text whole: a length in characters or UTF-16 units
+ * (`char_length`, `regexp_count`), or a function grizzle compiles such a length into (`__row_…`).
+ * `octet_length` reads the value's header, a constant cost whatever the text's length (lane
+ * TIMEBACK-PERF, F2: 3.7 s of a 100-item load was `char_length` and `regexp_count`).
+ */
+const scanningCalls = ["char_length", "regexp_count", '"__row_'] as const;
+
+/**
+ * Each generated column's expression in a migration's SQL: the text between `GENERATED ALWAYS AS
+ * (` and `) STORED` on its line.
+ *
+ * @param sql - The migration's SQL.
+ * @returns Each expression.
+ */
+const generatedExpressionsOf = (sql: string) => {
+  const opening = "GENERATED ALWAYS AS (";
+
+  return sql.split("\n").flatMap((line) => {
+    const start = line.indexOf(opening);
+    const end = line.lastIndexOf(") STORED");
+
+    return start < 0 || end < start ? [] : [line.slice(start + opening.length, end)];
+  });
+};
+
 describe("timeback/schema-budget", () => {
+  it("generates every stored text's length without a pass over the text", () => {
+    const structure = readFileSync(
+      path.resolve(import.meta.dirname, "..", "migrations", "qti", "1_init", "02-structure.sql"),
+      "utf8",
+    );
+    const generated = generatedExpressionsOf(structure);
+    const lengths = generated.filter((expression) => expression.includes("octet_length"));
+
+    assert.deepStrictEqual(
+      generated.filter((expression) => scanningCalls.some((call) => expression.includes(call))),
+      [],
+      "no generated column reads its text whole",
+    );
+    assert.strictEqual(lengths.length, generatedLengths, "each stored text's length, in octets");
+  });
+
   it("installs no more tables and indexes than this pin's budget", () => {
     const { tables } = Schema.decodeUnknownSync(InstalledTables)(snapshot).derived;
     const installed = levelSchemas.flatMap((schema) => Object.values(tables[schema] ?? {}));

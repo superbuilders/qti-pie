@@ -9,7 +9,7 @@
 		"files": [
 			{
 				"advice": "JOIN_ORDER(fk pk) HASH_JOIN(pk) SEQ_SCAN(fk) SEQ_SCAN(pk) NO_GATHER(fk) NO_GATHER(pk)",
-				"locks": 178,
+				"locks": 177,
 				"name": "01-setup.sql",
 				"steps": [
 					{
@@ -589,14 +589,6 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "b3af3a19a8bb02c9feacf46f95330945694880b0cd1de9d6ca211613950a265e",
-						"kind": "digest"
-					},
-					{
-						"digest": "be1a2acf893c9397990de91d5dbd68f00f156243389cbbf1e4002ce345ba1387",
-						"kind": "digest"
-					},
-					{
 						"digest": "03d28c3d157b2df2ce3b8d41cdb9d9fdcc546c0f70b2747a4ae63e32b10ab1c6",
 						"kind": "digest"
 					},
@@ -1053,10 +1045,6 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "c91865dcdf1deeea37b8fd9337ef6814104e66ac77009036f6a226d47a838469",
-						"kind": "digest"
-					},
-					{
 						"digest": "3899dc70dedde3e72f69c5c8cd60ed0b78b8e0aadc769907737514a026d194c2",
 						"kind": "digest"
 					},
@@ -1168,7 +1156,7 @@
 			},
 			{
 				"advice": "INDEX_SCAN(r4@r3 qti.__declaration_name_pk_dn7lm6didd) SEQ_SCAN(r2@r1) SEQ_SCAN(r7@r6) SEQ_SCAN(r9@r8) SEQ_SCAN(r11@r10) SEQ_SCAN(r13@r12) SEQ_SCAN(r15@r14) SEQ_SCAN(r17@r16) INDEX_ONLY_SCAN(r21@r20 qti.__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n) SEQ_SCAN(r19@r18) INDEX_SCAN(r24@r23 qti.__test_member_pk_wet4lmmyby) JOIN_ORDER(r22 r23) NESTED_LOOP_PLAIN(r23) SEQ_SCAN(r22) JOIN_ORDER(fk pk) HASH_JOIN(pk) SEQ_SCAN(fk) SEQ_SCAN(pk) NO_GATHER(fk) NO_GATHER(pk)",
-				"locks": 525,
+				"locks": 524,
 				"name": "02-structure.sql",
 				"steps": [
 					{
@@ -1192,7 +1180,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "9e58987188cdd0e5a266ebb8513898de6eb7897cdb16db2af488c487295a9242",
+						"digest": "f2395bd37b10adc9aa58ccae7d1216ae1685576187b06316bd264cdde7a352b0",
 						"kind": "digest"
 					},
 					{
@@ -5713,7 +5701,7 @@
 			},
 			{
 				"advice": "",
-				"locks": 282,
+				"locks": 281,
 				"name": "05-publish.sql",
 				"steps": [
 					{
@@ -5789,7 +5777,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "d92a8c0f2a2f8a3facd9704575cb413959860207bf10f6bfb7e2083f5336cd56",
+						"digest": "1035a7230127815a66a1ddc7c59af9ff65faa6ec5eea90ccca6e44a99a2042f8",
 						"kind": "digest"
 					},
 					{
@@ -6253,7 +6241,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "a9e0dccbd29b2844d7dd4e3827b4220b8d32e1794248261eaee1cb3d247bd9ce",
+						"digest": "d1d16b1eea45ee0915528289c3180f2d378dafd383d30059b5587b61fcc37ea0",
 						"kind": "digest"
 					},
 					{
@@ -7362,7 +7350,7 @@
 		"schema": "qti",
 		"schemaName": "Qti",
 		"source": "f9ad291b6fb76264456bfb9f9a7ac9ab3581ddbfc7f2181a3b6e22961ea38b1b",
-		"target": "a15f819de42d23ae9e31001601bc064faad2deee45fb636557f72523b76dd2be"
+		"target": "f4fe7dbb537ddfb77168e82fe851f0b9b45c5de36b0a07c5ee90b4bd336fdce0"
 	},
-	"seal": "b1f9916daeb7eb25279d0e9420bc76f7a355b8efa5440e8433b5323713f5f8de"
+	"seal": "cbb4e5b1d57a7e90ec2c552ada7810f23c1464327051f28539524a3efe408e87"
 }

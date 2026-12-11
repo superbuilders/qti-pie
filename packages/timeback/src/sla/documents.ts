@@ -202,7 +202,8 @@ const admitted = (
   });
 
 /**
- * One slot of a stored text: where an address or an href is written into it.
+ * One slot of a stored text: where an address or an href is written into it, in the text's UTF-8
+ * bytes.
  */
 interface Found {
   readonly fill: "media" | "reference";
@@ -245,7 +246,7 @@ const slotsOf = (
     return found + attribute.length + 1 + quote.length;
   };
 
-  return [
+  const inText = [
     ...media.map((target): Found => {
       const from = at("src", target);
 
@@ -257,6 +258,16 @@ const slotsOf = (
       return { fill: "reference", from, start, target: "", to: from + href.length };
     }),
   ].toSorted((left, right) => left.from - right.from);
+  let index = 0;
+  let offset = 0;
+  const byteOf = (unit: number) => {
+    offset += Buffer.byteLength(text.slice(index, unit), "utf8");
+    index = unit;
+
+    return offset;
+  };
+
+  return inText.map((slot) => ({ ...slot, from: byteOf(slot.from), to: byteOf(slot.to) }));
 };
 
 /**
@@ -264,14 +275,14 @@ const slotsOf = (
  * slot's reference, keyed by the XML's digest.
  *
  * @param found - The slots, in text order.
- * @param units - The text's length in UTF-16 units.
+ * @param bytes - The text's length in UTF-8 bytes.
  * @param xml - The digest of the stored XML the text is of.
  * @param encoding - How a value is written in the text.
  * @returns The slot, media and reference rows.
  */
 const slotRowsOf = (
   found: readonly Found[],
-  units: number,
+  bytes: number,
   xml: g.Sha256,
   encoding: "jsonXmlAttribute" | "xmlAttribute",
 ) => ({
@@ -310,10 +321,10 @@ const slotRowsOf = (
         extractor: extractorVersion,
         fill: slot.fill,
         from: BigInt(slot.from),
+        octets: BigInt(bytes),
         place: BigInt(place),
         slots: BigInt(found.length),
         to: BigInt(slot.to),
-        units: BigInt(units),
         xml,
       }) as const,
   ),
@@ -462,8 +473,13 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
       media,
       references.map(({ href, row }) => ({ href, start: row.start })),
     );
-    const xmlRows = slotRowsOf(xmlFound, stored.length, digest, "xmlAttribute");
-    const jsonRows = slotRowsOf(jsonFound, json.length, digest, "jsonXmlAttribute");
+    const xmlRows = slotRowsOf(xmlFound, Buffer.byteLength(stored, "utf8"), digest, "xmlAttribute");
+    const jsonRows = slotRowsOf(
+      jsonFound,
+      Buffer.byteLength(json, "utf8"),
+      digest,
+      "jsonXmlAttribute",
+    );
     const body = JSON.stringify({ identifier, title: identifier });
     const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
     const targets = references.map(({ identifier: target, kind, row }) => ({

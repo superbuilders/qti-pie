@@ -101,7 +101,7 @@ const stimulusRef = { name: "href", start: 1n } as const;
  * @returns Its canonical XML.
  */
 const itemXml = (name: string, src: string, href: string) =>
-  `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-assessment-stimulus-ref identifier="s" href="${href}" title="s"/><qti-item-body><p>Which is even? <img src="${src}" alt="a pixel"/></p></qti-item-body></qti-assessment-item>`;
+  `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-assessment-stimulus-ref identifier="s" href="${href}" title="s"/><qti-item-body><p>Which is even, 𝑥 or ×? <img src="${src}" alt="a pixel"/></p></qti-item-body></qti-assessment-item>`;
 
 /**
  * The address a GET's host makes of the image: a signed grant's shape, its query holding `&`,
@@ -110,7 +110,17 @@ const itemXml = (name: string, src: string, href: string) =>
 const imageAddress = "https://media.test/m?sig=a&exp=1";
 
 /**
- * A slot of `text` at the first occurrence of the image's path: its UTF-16 range, as the host
+ * The UTF-8 byte offset of a UTF-16 index of `text`: what a slot states, which differs from the
+ * index wherever a character before it takes more than one byte (the item's `𝑥` and `×`).
+ *
+ * @param text - The text.
+ * @param index - A UTF-16 index within it.
+ * @returns Its byte offset.
+ */
+const byteAt = (text: string, index: number) => Buffer.byteLength(text.slice(0, index), "utf8");
+
+/**
+ * A slot of `text` at the first occurrence of the image's path: its UTF-8 byte range, as the host
  * splices, the first and only slot of its text.
  *
  * @param text - The text.
@@ -118,17 +128,17 @@ const imageAddress = "https://media.test/m?sig=a&exp=1";
  * @returns The slot.
  */
 const slotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
-  const from = text.indexOf(imagePath);
+  const from = byteAt(text, text.indexOf(imagePath));
 
   return {
     after: 0n,
     encoding,
     from: BigInt(from),
+    octets: BigInt(Buffer.byteLength(text, "utf8")),
     place: 0n,
     slots: 1n,
     target: imagePath,
     to: BigInt(from + imagePath.length),
-    units: BigInt(text.length),
   } as const;
 };
 
@@ -156,8 +166,12 @@ const contentOf = (name: string, src: string, href: string) =>
  */
 const textSlotsOf = (text: string, xml: g.Sha256, encoding: "jsonString" | "xmlAttribute") => {
   const found = [
-    { fill: "media", from: text.indexOf(imagePath), length: imagePath.length },
-    { fill: "reference", from: text.indexOf(stimulusUrn), length: stimulusUrn.length },
+    { fill: "media", from: byteAt(text, text.indexOf(imagePath)), length: imagePath.length },
+    {
+      fill: "reference",
+      from: byteAt(text, text.indexOf(stimulusUrn)),
+      length: stimulusUrn.length,
+    },
   ] as const;
   const ordered = found.toSorted((a, b) => a.from - b.from);
   const slots = ordered.map((slot, place) => ({
@@ -169,10 +183,10 @@ const textSlotsOf = (text: string, xml: g.Sha256, encoding: "jsonString" | "xmlA
     extractor: "t1" as const,
     fill: slot.fill,
     from: BigInt(slot.from),
+    octets: BigInt(Buffer.byteLength(text, "utf8")),
     place: BigInt(place),
     slots: BigInt(ordered.length),
     to: BigInt(slot.from + slot.length),
-    units: BigInt(text.length),
     xml,
   }));
   const placeOf = (fill: "media" | "reference") =>

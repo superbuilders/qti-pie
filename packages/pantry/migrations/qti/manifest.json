@@ -601,7 +601,6 @@
 			{"kind":"comment","on":{"kind":"DOMAIN","name":{"name":"__text_r56z55hzo2","schema":"qti"}},"text":"text domain of definition 1930fa46f0b33be8747ece3458ea57bd8e942b52cdc02c585f46320c8ba996d1"},
 			{"kind":"comment","on":{"kind":"DOMAIN","name":{"name":"__text_m67ef6lq5w","schema":"qti"}},"text":"text domain of definition 3ad0d53e2b229c1b880180d0dacae036bac833494030e8f6c19336f6bb6a33c2"},
 			{"kind":"comment","on":{"kind":"DOMAIN","name":{"name":"__text_bjfxs3mdq2","schema":"qti"}},"text":"text domain of definition 5725a90b36431cd2138a38041d05f9aa7a49a19d68c4a9e94eb450596887fbee"},
-			{"kind":"comment","on":{"kind":"FUNCTION","name":{"args":[{"array":false,"kind":"named","name":"__text_bjfxs3mdq2","schema":"qti","typmod":[]}],"name":"__row_3nx2vz4m77","schema":"qti"}},"text":"row function 851aa1d9b287fdcbd9002b94f8c81d8bb0f3a295bf99b0df3bb8280caa21c2ad"},
 			{"kind":"comment","on":{"kind":"DOMAIN","name":{"name":"__text_r4xjke3ypi","schema":"qti"}},"text":"text domain of definition 64cde2aa4685334663f8e0d794c81308d3dfb4b3b9836c2ce09556a19f7e4b9a"},
 			{"kind":"comment","on":{"kind":"DOMAIN","name":{"name":"__text_viybvx6n34","schema":"qti"}},"text":"text domain of definition 77c817d9c8223763d309b0620e8d1a3852de3917b6e8aa2abc621f60e2a4bbd8"},
 			{"kind":"comment","on":{"kind":"DOMAIN","name":{"name":"__param_path_zi2stbqwig","schema":"qti"}},"text":"pattern domain of parameter path of definition 0071636379775024ae10e68b1ead625946dfc590d00de4bfa98c6f845da558fd"},
@@ -1998,19 +1997,6 @@
 			},
 			{
 				"after": [
-					"domain:qti.__domain_4rhue24ldm",
-					"domain:qti.__text_bjfxs3mdq2",
-					"schema:qti"
-				],
-				"ddl": [
-					{"header":{"language":"plpgsql","name":{"name":"__row_3nx2vz4m77","schema":"qti"},"params":[{"name":"p1","type":{"array":false,"kind":"named","name":"__text_bjfxs3mdq2","schema":"qti","typmod":[]}}],"returns":{"array":false,"kind":"named","name":"__domain_4rhue24ldm","schema":"qti","typmod":[]}},"kind":"recordedConstant","reach":{"functions":[],"reads":[],"writes":[]}},
-					{"from":[{"kind":"PUBLIC"}],"kind":"revoke","on":{"kind":"FUNCTION","names":[{"args":[{"array":false,"kind":"named","name":"__text_bjfxs3mdq2","schema":"qti","typmod":[]}],"name":"__row_3nx2vz4m77","schema":"qti"}]},"privileges":["ALL"]}
-				],
-				"ident": "function:qti.__row_3nx2vz4m77",
-				"kind": "constant"
-			},
-			{
-				"after": [
 					"schema:qti"
 				],
 				"ddl": [
@@ -2452,12 +2438,11 @@
 					"domain:qti.__domain_4rhue24ldm",
 					"domain:qti.__sha256",
 					"domain:qti.__text_bjfxs3mdq2",
-					"function:qti.__row_3nx2vz4m77",
 					"function:qti.__text_digest_t4dd2q37je",
 					"schema:qti"
 				],
 				"ddl": [
-					{"columns":[{"name":"text","type":{"array":false,"kind":"named","name":"__text_bjfxs3mdq2","schema":"qti","typmod":[]}},{"name":"digest","type":{"array":false,"kind":"named","name":"__sha256","schema":"qti","typmod":[]}},{"generated":{"expr":{"args":[{"column":"text","kind":"column"}],"distinct":false,"fn":{"kind":"qualified","name":"__row_3nx2vz4m77","schema":"qti","volatility":"IMMUTABLE"},"kind":"call","orderBy":[],"star":false,"withinGroup":[]},"kind":"stored"},"name":"units","type":{"array":false,"kind":"named","name":"__domain_4rhue24ldm","schema":"qti","typmod":[]}}],"kind":"createTable","primaryKey":{"columns":[{"column":"digest","withoutOverlaps":false}],"kind":"primaryKey","name":"__content_pk_adlxdbxsih"},"secondary":[{"kind":"check","name":"__content_check_content_pk_digest_kmemxx44om","predicate":{"kind":"binary","left":{"column":"digest","kind":"column"},"op":"=","right":{"args":[{"column":"text","kind":"column"}],"distinct":false,"fn":{"kind":"qualified","name":"__text_digest_t4dd2q37je","schema":"qti","volatility":"IMMUTABLE"},"kind":"call","orderBy":[],"star":false,"withinGroup":[]}}}],"table":{"name":"content","schema":"qti"}}
+					{"columns":[{"name":"text","type":{"array":false,"kind":"named","name":"__text_bjfxs3mdq2","schema":"qti","typmod":[]}},{"name":"digest","type":{"array":false,"kind":"named","name":"__sha256","schema":"qti","typmod":[]}},{"generated":{"expr":{"expr":{"expr":{"args":[{"column":"text","kind":"column"}],"distinct":false,"fn":{"kind":"builtin","name":"octet_length"},"kind":"call","orderBy":[],"star":false,"withinGroup":[]},"kind":"cast","type":{"array":false,"kind":"builtin","name":"bigint"}},"kind":"cast","type":{"array":false,"kind":"named","name":"__domain_4rhue24ldm","schema":"qti","typmod":[]}},"kind":"stored"},"name":"octets","type":{"array":false,"kind":"named","name":"__domain_4rhue24ldm","schema":"qti","typmod":[]}}],"kind":"createTable","primaryKey":{"columns":[{"column":"digest","withoutOverlaps":false}],"kind":"primaryKey","name":"__content_pk_adlxdbxsih"},"secondary":[{"kind":"check","name":"__content_check_content_pk_digest_kmemxx44om","predicate":{"kind":"binary","left":{"column":"digest","kind":"column"},"op":"=","right":{"args":[{"column":"text","kind":"column"}],"distinct":false,"fn":{"kind":"qualified","name":"__text_digest_t4dd2q37je","schema":"qti","volatility":"IMMUTABLE"},"kind":"call","orderBy":[],"star":false,"withinGroup":[]}}}],"table":{"name":"content","schema":"qti"}}
 				],
 				"ident": "table:qti.content",
 				"kind": "table"
@@ -10442,7 +10427,7 @@
 					"table:qti.content"
 				],
 				"ddl": [
-					{"barrier":false,"columns":["text","digest","units"],"kind":"createView","name":{"name":"content","schema":"__qti_zik7jovgsm"},"query":{"body":{"among":[],"distinct":false,"from":[{"alias":"CONTENT","kind":"table","table":{"name":"content","schema":"qti"}}],"groupBy":[],"having":[],"kind":"core","rows":"keyed","targets":[{"expr":{"column":"text","kind":"column","table":"CONTENT"}},{"expr":{"column":"digest","kind":"column","table":"CONTENT"}},{"expr":{"column":"units","kind":"column","table":"CONTENT"}}],"where":[]},"fence":"none","kind":"select","limit":{"kind":"all"},"offset":{"kind":"none"},"orderBy":[],"with":{"kind":"none"}}}
+					{"barrier":false,"columns":["text","digest","octets"],"kind":"createView","name":{"name":"content","schema":"__qti_zik7jovgsm"},"query":{"body":{"among":[],"distinct":false,"from":[{"alias":"CONTENT","kind":"table","table":{"name":"content","schema":"qti"}}],"groupBy":[],"having":[],"kind":"core","rows":"keyed","targets":[{"expr":{"column":"text","kind":"column","table":"CONTENT"}},{"expr":{"column":"digest","kind":"column","table":"CONTENT"}},{"expr":{"column":"octets","kind":"column","table":"CONTENT"}}],"where":[]},"fence":"none","kind":"select","limit":{"kind":"all"},"offset":{"kind":"none"},"orderBy":[],"with":{"kind":"none"}}}
 				],
 				"ident": "view:__qti_zik7jovgsm.content",
 				"kind": "view"
@@ -11526,7 +11511,6 @@
 					"function:qti.__reference_scope_live_no5dokh3vj",
 					"function:qti.__reference_scope_names_dzxv6v5p64",
 					"function:qti.__refuse",
-					"function:qti.__row_3nx2vz4m77",
 					"function:qti.__row_qmjnjzfxhg",
 					"function:qti.__rubric_view_live_nekyz6to46",
 					"function:qti.__rubric_view_names_dyj7dabngc",
@@ -11708,7 +11692,7 @@
 					{"kind":"grant","on":{"kind":"FUNCTION","names":[{"args":[{"array":false,"kind":"builtin","name":"text"},{"array":false,"kind":"builtin","name":"text"},{"array":false,"kind":"builtin","name":"text"}],"name":"__refuse","schema":"qti"}]},"privileges":["EXECUTE"],"to":[{"kind":"role","name":"qti_traits__uploader"}]},
 					{"kind":"grant","on":{"kind":"FUNCTION","names":[{"args":[{"array":true,"kind":"builtin","name":"bigint"},{"array":true,"kind":"builtin","name":"boolean"}],"name":"__borrow","schema":"qti"}]},"privileges":["EXECUTE"],"to":[{"kind":"role","name":"qti_traits__uploader"}]},
 					{"kind":"grant","on":{"kind":"FUNCTION","names":[{"args":[{"array":false,"kind":"builtin","name":"uuid"},{"array":false,"kind":"builtin","name":"text"}],"name":"__enter_claims","schema":"qti"},{"args":[],"name":"__claims","schema":"qti"}]},"privileges":["EXECUTE"],"to":[{"kind":"role","name":"qti_traits__uploader"}]},
-					{"kind":"grant","on":{"kind":"FUNCTION","names":[{"args":[],"name":"__constant_623ogtd5je","schema":"qti"},{"args":[],"name":"__constant_i5lxnnqky7","schema":"qti"},{"args":[],"name":"__constant_r7o7uui5qg","schema":"qti"},{"args":[{"array":false,"kind":"builtin","name":"text"}],"name":"__text_digest_t4dd2q37je","schema":"qti"},{"args":[],"name":"__adaptive_ref_role_names_pu7hhcukfx","schema":"qti"},{"args":[],"name":"__base_type_names_ok3nu5nck4","schema":"qti"},{"args":[],"name":"__cardinality_names_kqiairsoqa","schema":"qti"},{"args":[],"name":"__declaration_kind_names_yiwglzlg2d","schema":"qti"},{"args":[],"name":"__document_root_names_jdb4rqp27x","schema":"qti"},{"args":[],"name":"__expression_language_names_zioejx5qtj","schema":"qti"},{"args":[],"name":"__external_scored_names_xhglxmveve","schema":"qti"},{"args":[],"name":"__extractor_version_names_pnqcma3e4l","schema":"qti"},{"args":[],"name":"__interaction_kind_names_biernh5uq4","schema":"qti"},{"args":[],"name":"__item_trait_kind_names_yhb2a6fqe3","schema":"qti"},{"args":[],"name":"__media_type_names_xu2kyebfvv","schema":"qti"},{"args":[],"name":"__navigation_mode_names_uhf5rddglr","schema":"qti"},{"args":[],"name":"__operand_kind_names_dn47h3wmpl","schema":"qti"},{"args":[],"name":"__reference_attribute_names_hv7jsu36dr","schema":"qti"},{"args":[],"name":"__reference_kind_names_yak4namoam","schema":"qti"},{"args":[],"name":"__reference_scope_names_dzxv6v5p64","schema":"qti"},{"args":[],"name":"__rubric_view_names_dyj7dabngc","schema":"qti"},{"args":[],"name":"__scope_kind_names_bcrdohbnnq","schema":"qti"},{"args":[],"name":"__session_setting_names_xrazri4wsi","schema":"qti"},{"args":[],"name":"__submission_mode_names_ihmg3iyv22","schema":"qti"},{"args":[],"name":"__undelivered_rule_names_bany6vjikt","schema":"qti"},{"args":[],"name":"__value_base_names_5tawyqpwn3","schema":"qti"},{"args":[],"name":"__value_cardinality_names_3fmd3gwck2","schema":"qti"},{"args":[],"name":"__adaptive_ref_role_live_s553yz2spr","schema":"qti"},{"args":[],"name":"__base_type_live_y3pmvhj7zb","schema":"qti"},{"args":[],"name":"__cardinality_live_qwvqhyiu3t","schema":"qti"},{"args":[],"name":"__declaration_kind_live_uyajfwbwph","schema":"qti"},{"args":[],"name":"__document_root_live_jlmhihohb4","schema":"qti"},{"args":[],"name":"__expression_language_live_cgevljnuwm","schema":"qti"},{"args":[],"name":"__external_scored_live_hkdona6cae","schema":"qti"},{"args":[],"name":"__extractor_version_live_ibituntozj","schema":"qti"},{"args":[],"name":"__interaction_kind_live_fjvhygyip3","schema":"qti"},{"args":[],"name":"__item_trait_kind_live_37qqae5kgi","schema":"qti"},{"args":[],"name":"__media_type_live_e23aircilw","schema":"qti"},{"args":[],"name":"__navigation_mode_live_6xkdepk5cz","schema":"qti"},{"args":[],"name":"__operand_kind_live_ofyxr6g3yt","schema":"qti"},{"args":[],"name":"__reference_attribute_live_fsy4vanfyf","schema":"qti"},{"args":[],"name":"__reference_kind_live_riz4pvnlgm","schema":"qti"},{"args":[],"name":"__reference_scope_live_no5dokh3vj","schema":"qti"},{"args":[],"name":"__rubric_view_live_nekyz6to46","schema":"qti"},{"args":[],"name":"__scope_kind_live_mil5cxoaxt","schema":"qti"},{"args":[],"name":"__session_setting_live_plcdv3jfbv","schema":"qti"},{"args":[],"name":"__submission_mode_live_zjnwusihdh","schema":"qti"},{"args":[],"name":"__undelivered_rule_live_7mqzpctou7","schema":"qti"},{"args":[],"name":"__value_base_live_pesuextzp2","schema":"qti"},{"args":[],"name":"__value_cardinality_live_ibheqfa3cu","schema":"qti"},{"args":[{"array":false,"kind":"named","name":"__text_bjfxs3mdq2","schema":"qti","typmod":[]}],"name":"__row_3nx2vz4m77","schema":"qti"},{"args":[{"array":false,"kind":"named","name":"reference_kind","schema":"qti","typmod":[]},{"array":false,"kind":"named","name":"document_root","schema":"qti","typmod":[]}],"name":"__row_qmjnjzfxhg","schema":"qti"}]},"privileges":["EXECUTE"],"to":[{"kind":"role","name":"qti_traits__uploader"}]}
+					{"kind":"grant","on":{"kind":"FUNCTION","names":[{"args":[],"name":"__constant_623ogtd5je","schema":"qti"},{"args":[],"name":"__constant_i5lxnnqky7","schema":"qti"},{"args":[],"name":"__constant_r7o7uui5qg","schema":"qti"},{"args":[{"array":false,"kind":"builtin","name":"text"}],"name":"__text_digest_t4dd2q37je","schema":"qti"},{"args":[],"name":"__adaptive_ref_role_names_pu7hhcukfx","schema":"qti"},{"args":[],"name":"__base_type_names_ok3nu5nck4","schema":"qti"},{"args":[],"name":"__cardinality_names_kqiairsoqa","schema":"qti"},{"args":[],"name":"__declaration_kind_names_yiwglzlg2d","schema":"qti"},{"args":[],"name":"__document_root_names_jdb4rqp27x","schema":"qti"},{"args":[],"name":"__expression_language_names_zioejx5qtj","schema":"qti"},{"args":[],"name":"__external_scored_names_xhglxmveve","schema":"qti"},{"args":[],"name":"__extractor_version_names_pnqcma3e4l","schema":"qti"},{"args":[],"name":"__interaction_kind_names_biernh5uq4","schema":"qti"},{"args":[],"name":"__item_trait_kind_names_yhb2a6fqe3","schema":"qti"},{"args":[],"name":"__media_type_names_xu2kyebfvv","schema":"qti"},{"args":[],"name":"__navigation_mode_names_uhf5rddglr","schema":"qti"},{"args":[],"name":"__operand_kind_names_dn47h3wmpl","schema":"qti"},{"args":[],"name":"__reference_attribute_names_hv7jsu36dr","schema":"qti"},{"args":[],"name":"__reference_kind_names_yak4namoam","schema":"qti"},{"args":[],"name":"__reference_scope_names_dzxv6v5p64","schema":"qti"},{"args":[],"name":"__rubric_view_names_dyj7dabngc","schema":"qti"},{"args":[],"name":"__scope_kind_names_bcrdohbnnq","schema":"qti"},{"args":[],"name":"__session_setting_names_xrazri4wsi","schema":"qti"},{"args":[],"name":"__submission_mode_names_ihmg3iyv22","schema":"qti"},{"args":[],"name":"__undelivered_rule_names_bany6vjikt","schema":"qti"},{"args":[],"name":"__value_base_names_5tawyqpwn3","schema":"qti"},{"args":[],"name":"__value_cardinality_names_3fmd3gwck2","schema":"qti"},{"args":[],"name":"__adaptive_ref_role_live_s553yz2spr","schema":"qti"},{"args":[],"name":"__base_type_live_y3pmvhj7zb","schema":"qti"},{"args":[],"name":"__cardinality_live_qwvqhyiu3t","schema":"qti"},{"args":[],"name":"__declaration_kind_live_uyajfwbwph","schema":"qti"},{"args":[],"name":"__document_root_live_jlmhihohb4","schema":"qti"},{"args":[],"name":"__expression_language_live_cgevljnuwm","schema":"qti"},{"args":[],"name":"__external_scored_live_hkdona6cae","schema":"qti"},{"args":[],"name":"__extractor_version_live_ibituntozj","schema":"qti"},{"args":[],"name":"__interaction_kind_live_fjvhygyip3","schema":"qti"},{"args":[],"name":"__item_trait_kind_live_37qqae5kgi","schema":"qti"},{"args":[],"name":"__media_type_live_e23aircilw","schema":"qti"},{"args":[],"name":"__navigation_mode_live_6xkdepk5cz","schema":"qti"},{"args":[],"name":"__operand_kind_live_ofyxr6g3yt","schema":"qti"},{"args":[],"name":"__reference_attribute_live_fsy4vanfyf","schema":"qti"},{"args":[],"name":"__reference_kind_live_riz4pvnlgm","schema":"qti"},{"args":[],"name":"__reference_scope_live_no5dokh3vj","schema":"qti"},{"args":[],"name":"__rubric_view_live_nekyz6to46","schema":"qti"},{"args":[],"name":"__scope_kind_live_mil5cxoaxt","schema":"qti"},{"args":[],"name":"__session_setting_live_plcdv3jfbv","schema":"qti"},{"args":[],"name":"__submission_mode_live_zjnwusihdh","schema":"qti"},{"args":[],"name":"__undelivered_rule_live_7mqzpctou7","schema":"qti"},{"args":[],"name":"__value_base_live_pesuextzp2","schema":"qti"},{"args":[],"name":"__value_cardinality_live_ibheqfa3cu","schema":"qti"},{"args":[{"array":false,"kind":"named","name":"reference_kind","schema":"qti","typmod":[]},{"array":false,"kind":"named","name":"document_root","schema":"qti","typmod":[]}],"name":"__row_qmjnjzfxhg","schema":"qti"}]},"privileges":["EXECUTE"],"to":[{"kind":"role","name":"qti_traits__uploader"}]}
 				],
 				"ident": "privileges:qti_traits__uploader",
 				"kind": "privileges"
@@ -11800,7 +11784,7 @@
 		},
 		"proved": {}
 	},
-	"seal": "7f6545242f3b50962f3b67e389304c83e7dae1d11a5e35716764342a1548886c",
+	"seal": "1b7f59d347f6cde7b4da964b1999954bd5c83a9dfff0f1af42c3094b15818bb2",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -12871,11 +12855,11 @@
 						}
 					},
 					{
-						"column": "units",
-						"name": "units",
+						"column": "octets",
+						"name": "octets",
 						"typeDigest": "d3b5430f889cde4d4990112be8c7ac78d0ac6a67a5f8bfee1a8fde56d9ee8196",
 						"writing": {
-							"digest": "ab1aa4e109562a87f73d1dc092b1b6b87426d50f1ba3ed30fd16bff270ac38bc",
+							"digest": "c3ccfbe338c7f25c46c7541cbd1b91daa37010521150e1b199a16e862d8aaefb",
 							"kind": "generated"
 						}
 					}

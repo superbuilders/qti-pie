@@ -50,7 +50,7 @@ CREATE TABLE "qti"."choice" (
 CREATE TABLE "qti"."content" (
   "text" "qti"."__text_bjfxs3mdq2" NOT NULL,
   "digest" "qti"."__sha256" NOT NULL,
-  "units" "qti"."__domain_4rhue24ldm" GENERATED ALWAYS AS ("qti"."__row_3nx2vz4m77"("text")) STORED NOT NULL,
+  "octets" "qti"."__domain_4rhue24ldm" GENERATED ALWAYS AS (("pg_catalog"."octet_length"("text")::bigint)::"qti"."__domain_4rhue24ldm") STORED NOT NULL,
   CONSTRAINT "__content_pk_adlxdbxsih" PRIMARY KEY ("digest"),
   CONSTRAINT "__content_check_content_pk_digest_kmemxx44om" CHECK (("digest" = "qti"."__text_digest_t4dd2q37je"("text")) IS TRUE)
 );

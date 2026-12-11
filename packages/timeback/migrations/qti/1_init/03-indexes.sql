@@ -48,7 +48,7 @@ CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti
 
 CREATE INDEX "__body_slot_ix_after_body_digest_pred_place_py_3_ks_xltimif3um" ON "timeback_stored"."body_slot" USING btree ("after", "body_digest", "__pred_place_py3ks2odc7");
 
-CREATE INDEX "__body_slot_ix_slots_units_body_digest_wifin4fb45" ON "timeback_stored"."body_slot" USING btree ("slots", "units", "body_digest");
+CREATE INDEX "__body_slot_ix_octets_slots_body_digest_ogzecmw4ah" ON "timeback_stored"."body_slot" USING btree ("octets", "slots", "body_digest");
 
 CREATE INDEX "__document_change_ix_identifier_kind_pred_seq_jrs_f4q3uirwbl" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "__pred_seq_jrs27cqvku");
 
@@ -64,7 +64,7 @@ CREATE INDEX "__json_slot_ix_after_extractor_xml_pred_place_py_3_muxwwevlez" ON 
 
 CREATE INDEX "__json_slot_ix_extractor_fill_xml_xtmf2xv7r7" ON "timeback_stored"."json_slot" USING btree ("extractor", "fill", "xml");
 
-CREATE INDEX "__json_slot_ix_slots_units_extractor_xml_7vxpvodoz4" ON "timeback_stored"."json_slot" USING btree ("slots", "units", "extractor", "xml");
+CREATE INDEX "__json_slot_ix_octets_slots_extractor_xml_qbh7srkl6d" ON "timeback_stored"."json_slot" USING btree ("octets", "slots", "extractor", "xml");
 
 CREATE INDEX "__metadata_string_ix_kind_depth_path_value_digest_bnwfhod5ce" ON "timeback_stored"."metadata_string" USING btree ("kind", "depth", "path", "value_digest");
 
@@ -82,9 +82,9 @@ CREATE INDEX "__xml_slot_ix_after_extractor_xml_pred_place_py_3_tcldgi5mlt" ON "
 
 CREATE INDEX "__xml_slot_ix_extractor_fill_xml_6gq5octfkw" ON "timeback_stored"."xml_slot" USING btree ("extractor", "fill", "xml");
 
-CREATE INDEX "__xml_slot_ix_slots_extractor_xml_y2yjmk7vfb" ON "timeback_stored"."xml_slot" USING btree ("slots", "extractor", "xml");
+CREATE INDEX "__xml_slot_ix_octets_xml_xel6rip7l4" ON "timeback_stored"."xml_slot" USING btree ("octets", "xml");
 
-CREATE INDEX "__xml_slot_ix_units_xml_wtyz5ltlf7" ON "timeback_stored"."xml_slot" USING btree ("units", "xml");
+CREATE INDEX "__xml_slot_ix_slots_extractor_xml_y2yjmk7vfb" ON "timeback_stored"."xml_slot" USING btree ("slots", "extractor", "xml");
 
 COMMENT ON INDEX "qti"."__adaptive_pool_item_ix_package_path_section_qjl4n45qfj" IS 'btree index AdaptivePoolItem(package, path, section)';
 
@@ -136,7 +136,7 @@ COMMENT ON INDEX "qti_traits"."__item_ref_trait_item_ix_document_item_package_ts
 
 COMMENT ON INDEX "timeback_stored"."__body_slot_ix_after_body_digest_pred_place_py_3_ks_xltimif3um" IS 'btree index BodySlot(after, bodyDigest, __pred_place_py3ks2odc7)';
 
-COMMENT ON INDEX "timeback_stored"."__body_slot_ix_slots_units_body_digest_wifin4fb45" IS 'btree index BodySlot(slots, units, bodyDigest)';
+COMMENT ON INDEX "timeback_stored"."__body_slot_ix_octets_slots_body_digest_ogzecmw4ah" IS 'btree index BodySlot(octets, slots, bodyDigest)';
 
 COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_pred_seq_jrs_f4q3uirwbl" IS 'btree index DocumentChange(identifier, kind, __pred_seq_jrs27cqvku)';
 
@@ -154,7 +154,7 @@ COMMENT ON INDEX "timeback_stored"."__json_slot_ix_after_extractor_xml_pred_plac
 
 COMMENT ON INDEX "timeback_stored"."__json_slot_ix_extractor_fill_xml_xtmf2xv7r7" IS 'btree index JsonSlot(extractor, fill, xml)';
 
-COMMENT ON INDEX "timeback_stored"."__json_slot_ix_slots_units_extractor_xml_7vxpvodoz4" IS 'btree index JsonSlot(slots, units, extractor, xml)';
+COMMENT ON INDEX "timeback_stored"."__json_slot_ix_octets_slots_extractor_xml_qbh7srkl6d" IS 'btree index JsonSlot(octets, slots, extractor, xml)';
 
 COMMENT ON INDEX "timeback_stored"."__metadata_string_ix_kind_depth_path_value_digest_bnwfhod5ce" IS 'btree index MetadataString(kind, depth, path, valueDigest)';
 
@@ -172,6 +172,6 @@ COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_after_extractor_xml_pred_place
 
 COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_extractor_fill_xml_6gq5octfkw" IS 'btree index XmlSlot(extractor, fill, xml)';
 
-COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_slots_extractor_xml_y2yjmk7vfb" IS 'btree index XmlSlot(slots, extractor, xml)';
+COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_octets_xml_xel6rip7l4" IS 'btree index XmlSlot(octets, xml)';
 
-COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_units_xml_wtyz5ltlf7" IS 'btree index XmlSlot(units, xml)';
+COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_slots_extractor_xml_y2yjmk7vfb" IS 'btree index XmlSlot(slots, extractor, xml)';

@@ -64,15 +64,15 @@
  * - **{@link PackageBundle}** `package → bundle`: the digest of everything a Timeback package
  *   resolves to (`#timeback/bundle.ts`), unique, so a write reuses a stored package only where it
  *   would publish that very package.
- * - **{@link ContentJson}** `(xml, extractor) → text, units, slots, xmlSlots`: QTI-service's JSON of
+ * - **{@link ContentJson}** `(xml, extractor) → text, octets, slots, xmlSlots`: QTI-service's JSON of
  *   a stored text's content tree, a function of the XML alone, so keyed by the XML's digest, beside
  *   how many slots each of that XML's texts holds.
  * - **{@link XmlSlot}** and **{@link JsonSlot}** `(xml, extractor, place) → …, fill`: each slot of a
- *   stored text and of its JSON, media and reference alike, one sequence by its UTF-16 ranges in
- *   text order, so no two overlap, and a GET fills each value in without parsing a text; each media
- *   slot's file is a row of {@link XmlSlotMedia} or {@link JsonSlotMedia}, each reference slot's
- *   reference a row of {@link XmlSlotReference} or {@link JsonSlotReference}. All are keyed by the
- *   XML's digest and the extractor that read it, in a sealed unit of their own.
+ *   stored text and of its JSON, media and reference alike, one sequence by its UTF-8 byte ranges
+ *   in text order, so no two overlap, and a GET fills each value in without parsing a text; each
+ *   media slot's file is a row of {@link XmlSlotMedia} or {@link JsonSlotMedia}, each reference
+ *   slot's reference a row of {@link XmlSlotReference} or {@link JsonSlotReference}. All are keyed
+ *   by the XML's digest and the extractor that read it, in a sealed unit of their own.
  * - **{@link BodyContent}** `bodyDigest → body` and **{@link BodySlot}** `(bodyDigest, place)`: the
  *   JSON body a GET returns of a kept version, which carries write-time fields beside the
  *   document's, stored once by its own digest, so a revert to an earlier body adds no text (Neon
@@ -172,11 +172,11 @@ export const documentLaws = {
   },
   "Media slot": {
     source:
-      "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-16 range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text",
+      "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-8 byte range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text",
   },
   "Reference slot": {
     source:
-      "QTI-service via the coordinator (2026-12-11): each external reference's href is served as the source item had it, per reference; the stored text holds the urn, a slot holds its UTF-16 range in text order, and every reference of a version's document has its slot and its served href",
+      "QTI-service via the coordinator (2026-12-11): each external reference's href is served as the source item had it, per reference; the stored text holds the urn, a slot holds its UTF-8 byte range in text order, and every reference of a version's document has its slot and its served href",
   },
   "Reference target": {
     source:
@@ -718,8 +718,12 @@ export const outsideGraderClasses = [
 ] as const;
 
 /**
- * A reply's text: any text whose UTF-16 length a law can read, within the bytes PostgreSQL's
- * regex engine reads ({@link g.regexTextMaxBytes}), which `Text.utf16Length` needs proved.
+ * A reply's text: any text within {@link g.regexTextMaxBytes} bytes. Its length, which every slot
+ * law reads, is its UTF-8 octets (`Text.octetLength`), which PostgreSQL reads off the value's
+ * header without a pass over the text: a length in UTF-16 units or code points is a scan of the
+ * whole text at every insert (`char_length` and `regexp_count`, 18.8 ms of a 3 MB text, measured
+ * 2026-12-11, PostgreSQL 19, against 0.4 ms for `octet_length`), 3.7 s of every 100-item load (lane
+ * TIMEBACK-PERF, F2).
  */
 export const ReplyText = g.str.bytes(g.regexTextMaxBytes);
 
@@ -742,7 +746,8 @@ const timebackText = g.unit.sealed("TimebackText", {
  * QTI-service's JSON of a stored text's content tree, a function of the XML alone and of the
  * extractor that read it, so keyed by the XML's digest (`xml`, `Content.digest`) and the extractor,
  * and stored once however many packages hold that text; an extractor's release gives each text its
- * JSON again, never in place of the old one (grizzle's DESIGN-T-REVIEW, C-4). Its UTF-16 length is
+ * JSON again, never in place of the old one (grizzle's DESIGN-T-REVIEW, C-4). Its length in UTF-8
+ * bytes ({@link ReplyText}) is
  * generated beside it, and it states how many media slots it holds (`slots`) and how many its XML
  * holds (`xmlSlots`), so each text's slots are exactly `0` to that count less one, written with it.
  */
@@ -759,7 +764,7 @@ export const ContentJson = named(
     },
     ["xml", "extractor"],
     (c) => ({
-      units: g.generated(g.natural, g.Type.cast(g.Text.utf16Length(c.text), g.natural)),
+      octets: g.generated(g.natural, g.Type.cast(g.Text.octetLength(c.text), g.natural)),
     }),
   ),
 );
@@ -783,21 +788,23 @@ export const SlotEncoding = g.closed.unordered("SlotEncoding", [
 export const SlotFill = g.closed.unordered("SlotFill", ["media", "reference"]);
 
 /**
- * The fields every slot has: where in its text it stands, in UTF-16 code units from `from` up to
- * `to` (JavaScript's own string positions, so a reader splices the value there and parses nothing),
- * how the value is written there (`encoding`), the end of the slot before it (`after`, 0 for the
- * first), and its text's length and count of slots (`units` and `slots`, its text's own, held equal
- * by a containment). The value itself (a signed grant or a public path of a media file, or a served
- * href) is the host's, written at the read.
+ * The fields every slot has: where in its text it stands, in UTF-8 bytes from `from` up to `to`
+ * (the octets PostgreSQL stores, so a reader encodes the text once and splices the value into its
+ * UTF-8 there, parsing nothing; {@link ReplyText} says why bytes; no law reads the bytes at a slot's
+ * ends, so its writer puts them on character boundaries and the splice refuses one that is not,
+ * `spliced` of `#timeback/splice.ts`), how the value is written there (`encoding`), the end of the
+ * slot before it (`after`, 0 for the first), and its text's length and count of slots (`octets` and
+ * `slots`, its text's own, held equal by a containment). The value itself (a signed grant or a
+ * public path of a media file, or a served href) is the host's, written at the read.
  */
 const slotFields = {
   after: g.natural,
   encoding: g.closedId(SlotEncoding),
   from: g.natural,
+  octets: g.natural,
   place: g.natural,
   slots: g.natural,
   to: g.natural,
-  units: g.natural,
 } as const;
 
 /**
@@ -899,11 +906,11 @@ const timebackBody = g.unit.sealed("TimebackBody", { bodyDigest: g.sha256 });
 /**
  * A version body's text, stored once by its own SHA-256, which PostgreSQL computes: QTI-service's
  * JSON of what the API returns beside the content, derived from the write (its `timeLimit`,
- * `maxAttempts`, `catalogInfo` and the like) as well as the document. A test's `toolsEnabled` is
- * no part of it: it changes without a new version, so it is {@link TestTools}, with its own
- * change pointer, which a reply nests as `tools`. A revert to an earlier body names the stored
- * one, so it adds no text. Its UTF-16 length is generated beside it, and it states how many media
- * slots it holds.
+ * `maxAttempts`, `catalogInfo` and the like) as well as the document. A test's `toolsEnabled` is no
+ * part of it: it changes without a new version, so it is {@link TestTools}, with its own change
+ * pointer, which a reply nests as `tools`. A revert to an earlier body names the stored one, so it
+ * adds no text. Its length in UTF-8 bytes ({@link ReplyText}) is generated beside it, and it states
+ * how many media slots it holds.
  */
 export const BodyContent = named(
   "Version body",
@@ -913,7 +920,7 @@ export const BodyContent = named(
     ["bodyDigest"],
     (b) => ({
       bodyDigest: g.generated(g.sha256, g.Crypto.sha256(b.body)),
-      units: g.generated(g.natural, g.Type.cast(g.Text.utf16Length(b.body), g.natural)),
+      octets: g.generated(g.natural, g.Type.cast(g.Text.octetLength(b.body), g.natural)),
     }),
   ),
 );
@@ -1253,7 +1260,7 @@ export const TimebackStored = g.schema.extend(
         s.and([
           s.le(s.after, s.from),
           s.lt(s.from, s.to),
-          s.le(s.to, s.units),
+          s.le(s.to, s.octets),
           s.lt(s.place, s.slots),
           s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
         ]),
@@ -1273,7 +1280,7 @@ export const TimebackStored = g.schema.extend(
         s.and([
           s.le(s.after, s.from),
           s.lt(s.from, s.to),
-          s.le(s.to, s.units),
+          s.le(s.to, s.octets),
           s.lt(s.place, s.slots),
           s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
         ]),
@@ -1281,7 +1288,7 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Media slot",
-      g.contained(g.on(XmlSlot, "xml", "units"), g.on(Content, "digest", "units")),
+      g.contained(g.on(XmlSlot, "xml", "octets"), g.on(Content, "digest", "octets")),
     ),
     named(
       "Media slot",
@@ -1300,8 +1307,8 @@ export const TimebackStored = g.schema.extend(
     named(
       "Media slot",
       g.contained(
-        g.on(JsonSlot, "xml", "extractor", "units", "slots"),
-        g.on(ContentJson, "xml", "extractor", "units", "slots"),
+        g.on(JsonSlot, "xml", "extractor", "octets", "slots"),
+        g.on(ContentJson, "xml", "extractor", "octets", "slots"),
       ),
     ),
     named(
@@ -1403,7 +1410,7 @@ export const TimebackStored = g.schema.extend(
         s.and([
           s.le(s.after, s.from),
           s.lt(s.from, s.to),
-          s.le(s.to, s.units),
+          s.le(s.to, s.octets),
           s.lt(s.place, s.slots),
           s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
         ]),
@@ -1412,8 +1419,8 @@ export const TimebackStored = g.schema.extend(
     named(
       "Media slot",
       g.contained(
-        g.on(BodySlot, "bodyDigest", "units", "slots"),
-        g.on(BodyContent, "bodyDigest", "units", "slots"),
+        g.on(BodySlot, "bodyDigest", "octets", "slots"),
+        g.on(BodyContent, "bodyDigest", "octets", "slots"),
       ),
     ),
     named(

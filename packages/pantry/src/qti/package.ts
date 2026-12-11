@@ -61,9 +61,10 @@ export const ContentText = boundedText(contentTextBytes, (bytes) => g.str.bytes(
 /**
  * Each canonical text the store holds, once, keyed by `digest`, the SHA-256 of its UTF-8, which
  * PostgreSQL generates from the text itself, so no writer can file a text under another digest,
- * and inserting a stored text again is an exact repeat, which changes nothing. `units` is its
- * UTF-16 length (grizzle's `Text.utf16Length`, JavaScript's `length`), which a reader's slot
- * offsets are counted in. It sits in no unit: a text is shared by every package whose documents
+ * and inserting a stored text again is an exact repeat, which changes nothing. `octets` is its
+ * length in UTF-8 octets (grizzle's `Text.octetLength`), which a reader's slot offsets are counted
+ * in: PostgreSQL reads it off the value's header, where a UTF-16 length is a pass over the whole
+ * text at every insert. It sits in no unit: a text is shared by every package whose documents
  * hold it.
  *
  * A call writes all of its texts in one statement, sorted by digest (design.md, grizzle's
@@ -74,7 +75,7 @@ export const Content = g.law(
   entryOf("Stored content"),
   g.relation.generated("Content", { text: ContentText }, ["digest"], (c) => ({
     digest: g.generated(g.sha256, g.Crypto.sha256(c.text)),
-    units: g.generated(natural, g.Type.cast(g.Text.utf16Length(c.text), g.natural)),
+    octets: g.generated(natural, g.Type.cast(g.Text.octetLength(c.text), g.natural)),
   })),
 );
 
