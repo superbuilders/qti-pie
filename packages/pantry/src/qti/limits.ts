@@ -44,6 +44,39 @@ const ncName =
 export const nameMaxBytes = 255;
 
 /**
+ * The byte bound each bounded text field of the schema declares, by its descriptor: what
+ * {@link boundedText} registers where a field is declared, so a host reads the bound the database
+ * holds the column to from the declaration itself ({@link textBoundOf}), never a copy of it.
+ */
+const textBounds = new WeakMap<object, number>();
+
+/**
+ * Declare a text field of at most `bytes` UTF-8 bytes and register its bound: `declare` builds the
+ * field from the bound (`g.str.bytes(bytes)` in it), so the bound is written once, where the
+ * database's domain CHECK and the host's judgment ({@link textBoundOf}) both read it.
+ *
+ * @param bytes - The field's bound, in UTF-8 bytes.
+ * @param declare - Build the field's descriptor from the bound.
+ * @returns The descriptor, registered.
+ */
+export const boundedText = <D extends object>(bytes: number, declare: (bytes: number) => D): D => {
+  const descriptor = declare(bytes);
+  textBounds.set(descriptor, bytes);
+
+  return descriptor;
+};
+
+/**
+ * The byte bound a field's declaration states ({@link boundedText}), none for a field that states
+ * none.
+ *
+ * @param field - A relation's field descriptor.
+ * @returns Its bound, in UTF-8 bytes.
+ */
+export const textBoundOf = (field: object): Option.Option<number> =>
+  Option.fromUndefinedOr(textBounds.get(field));
+
+/**
  * A package's name in the store: the name its importer's caller gives it, an NCName of at most
  * {@link nameMaxBytes} UTF-8 bytes, which every key, reference and family holds as itself.
  * `Package` is keyed by it, and every row of the package holds it as its `package`, the key of the
@@ -68,9 +101,8 @@ export const nameMaxBytes = 255;
  * its key. An NCName is an `xs:ID`'s collapsed lexical form, so a manifest identifier is a name a
  * caller may choose.
  */
-export const PackageName = g.law(
-  entryOf("Package key"),
-  g.str.and(g.str.bytes(nameMaxBytes), g.str.regex(`^${ncName}$`)),
+export const PackageName = boundedText(nameMaxBytes, (bytes) =>
+  g.law(entryOf("Package key"), g.str.and(g.str.bytes(bytes), g.str.regex(`^${ncName}$`))),
 );
 
 /**
@@ -135,9 +167,11 @@ const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
  * A file's identity in its package: `Entry`, `Document` and every row of a document hold it as
  * their `path`, and a reference resolved in the package names its target by one.
  */
-export const EntryPath = g.law(
-  entryOf("Key text bound"),
-  g.str.and(g.str.bytes(entryPathBytes), g.str.regex(entryPathSource, "u")),
+export const EntryPath = boundedText(entryPathBytes, (bytes) =>
+  g.law(
+    entryOf("Key text bound"),
+    g.str.and(g.str.bytes(bytes), g.str.regex(entryPathSource, "u")),
+  ),
 );
 
 /**
@@ -264,9 +298,8 @@ export const identifierBytes = 503;
  * A QTI identifier as a key holds it, of at most {@link identifierBytes} UTF-8 bytes: a
  * declaration's, a choice's, a reference's or an item variable's name.
  */
-export const QtiIdentifier = g.law(
-  entryOf("Key text bound"),
-  g.str.and(g.str.bytes(identifierBytes), Chars),
+export const QtiIdentifier = boundedText(identifierBytes, (bytes) =>
+  g.law(entryOf("Key text bound"), g.str.and(g.str.bytes(bytes), Chars)),
 );
 
 /**

@@ -9,7 +9,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#pantry/qti/limits.ts";
 import { Document } from "#pantry/qti/package.ts";
 import {
   Chars,
@@ -31,7 +31,7 @@ export const CustomOperatorCall = g.law(
   g.relation(
     "CustomOperatorCall",
     {
-      className: g.str.and(g.str.bytes(128), Chars),
+      className: boundedText(128, (bytes) => g.str.and(g.str.bytes(bytes), Chars)),
       elementChildren: natural,
       hasOpenAttribute: g.bool,
       language: g.closedId(ExpressionLanguage),
@@ -52,7 +52,7 @@ export const CustomOperatorDefinition = g.law(
   g.relation(
     "CustomOperatorDefinition",
     {
-      definition: g.str.and(g.str.bytes(512), Chars),
+      definition: boundedText(512, (bytes) => g.str.and(g.str.bytes(bytes), Chars)),
       package: PackageName,
       path: EntryPath,
       start: natural,

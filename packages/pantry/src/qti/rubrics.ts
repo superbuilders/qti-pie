@@ -6,7 +6,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#pantry/qti/limits.ts";
 import { Scope } from "#pantry/qti/tests.ts";
 import { Chars, natural, RubricView } from "#pantry/qti/rosters.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -47,7 +47,7 @@ export const ScorerRubric = g.law(
       package: PackageName,
       path: EntryPath,
       start: natural,
-      use: g.str.and(g.str.bytes(128), Chars),
+      use: boundedText(128, (bytes) => g.str.and(g.str.bytes(bytes), Chars)),
       view: g.closedId(RubricView, { only: ["scorer"] }),
     },
     ["package", "path", "start"],

@@ -8,7 +8,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#pantry/qti/limits.ts";
 import { DeclarationName } from "#pantry/qti/declarations.ts";
 import { Document } from "#pantry/qti/package.ts";
 import { DocumentReference } from "#pantry/qti/references.ts";
@@ -97,7 +97,7 @@ export const TestPartTitle = g.law(
       package: PackageName,
       path: EntryPath,
       start: natural,
-      title: g.str.and(g.str.bytes(512), Chars),
+      title: boundedText(512, (bytes) => g.str.and(g.str.bytes(bytes), Chars)),
     },
     ["package", "path", "start"],
   ),
@@ -282,7 +282,7 @@ export const AdaptiveRef = g.law(
   g.relation(
     "AdaptiveRef",
     {
-      href: g.str.and(g.str.bytes(adaptiveHrefBytes), Chars),
+      href: boundedText(adaptiveHrefBytes, (bytes) => g.str.and(g.str.bytes(bytes), Chars)),
       package: PackageName,
       path: EntryPath,
       role: g.closedId(AdaptiveRefRole),

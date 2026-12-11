@@ -11,9 +11,11 @@
  *
  * @module
  */
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#pantry/import/admit.ts";
+import { boundBreachesOf } from "#pantry/import/bounds.ts";
 import { factsOf } from "#pantry/import/extract.ts";
+import { ImportRefused } from "#pantry/import/rules.ts";
 import type { ForeignItemRef, Insert } from "#pantry/import/extract.ts";
 import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 
@@ -38,17 +40,36 @@ export interface PackageProgram {
 
 /**
  * Build what a package is written as ({@link PackageProgram}): the extractor's rows of every
- * document and entry (`factsOf` of `#pantry/import/extract.ts`). It opens no database and judges
- * nothing more: the host judged the markup at admission, and the database judges the facts' keys,
- * containments and declared types.
+ * document and entry (`factsOf` of `#pantry/import/extract.ts`), each text of them held to its
+ * field's declared byte bound (`#pantry/import/bounds.ts`). It opens no database: the host judged
+ * the markup at admission, and the database judges the facts' keys, containments and declared
+ * types.
  *
  * @param pkg - The package, as admission kept it.
- * @returns The program.
+ * @returns The program. Fails with `ImportRefused` under `key-text-bound` where a text of its rows
+ *   is past its field's bound, naming the first and counting the rest.
  */
 export const admitPackage = Effect.fn("import.admitPackage")(function* admitPackage(
   pkg: QtiPackage,
-): Effect.fn.Return<PackageProgram> {
+): Effect.fn.Return<PackageProgram, ImportRefused> {
   const { foreign, insert } = factsOf(pkg);
+  const [breach, ...more] = boundBreachesOf(insert);
+  if (breach !== undefined) {
+    const entry = Option.getOrElse(breach.path, () => pkg.name);
+
+    return yield* new ImportRefused({
+      detail: `${entry}: ${breach.relation}.${breach.field} holds a text of ${String(breach.bytes)} UTF-8 bytes, past the ${String(breach.bound)} its declaration bounds it to. Shorten the text${more.length > 0 ? `, and ${String(more.length)} more text(s) past their bounds` : ""}`,
+      origin: {
+        _tag: "Bound",
+        bound: breach.bound,
+        bytes: breach.bytes,
+        entry,
+        field: breach.field,
+        relation: breach.relation,
+      },
+      rules: ["key-text-bound"],
+    });
+  }
 
   yield* Effect.annotateCurrentSpan({ documents: pkg.documents.length, media: pkg.media.length });
 

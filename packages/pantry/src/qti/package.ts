@@ -9,7 +9,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#pantry/qti/limits.ts";
 import { Chars, DocumentRoot, ExtractorVersion, MediaType, natural } from "#pantry/qti/rosters.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -56,7 +56,7 @@ export const contentTextBytes = 16_777_216;
  * which the host's admission writes it in (PostgreSQL's text holds no NUL, and grizzle stores every
  * text as written). No pattern checks it in the database: the host judged it before it was written.
  */
-export const ContentText = g.str.bytes(contentTextBytes);
+export const ContentText = boundedText(contentTextBytes, (bytes) => g.str.bytes(bytes));
 
 /**
  * Each canonical text the store holds, once, keyed by `digest`, the SHA-256 of its UTF-8, which
@@ -169,7 +169,7 @@ export const DigitalMaterial = g.law(
     "DigitalMaterial",
     {
       href: Chars,
-      mimeType: g.str.and(g.str.bytes(mimeTypeBytes), Chars),
+      mimeType: boundedText(mimeTypeBytes, (bytes) => g.str.and(g.str.bytes(bytes), Chars)),
       package: PackageName,
       path: EntryPath,
       start: natural,
