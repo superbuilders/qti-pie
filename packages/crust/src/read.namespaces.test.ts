@@ -7,7 +7,6 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Formatter, Option } from "effect";
-import { SaxesParser } from "saxes";
 import { readXml } from "#crust/read.ts";
 import { bare, caseHang, generatedTree, situationsOf } from "#crust/test/trees.ts";
 import type { Bounds, TreeFeature, TreeSituation } from "#crust/test/trees.ts";
@@ -15,58 +14,10 @@ import type { Child, Element } from "#crust/tree.ts";
 import { writeXml } from "#crust/write.ts";
 
 /**
- * What a parse resolved, in document order: each element's name and namespace, then each of its
- * attributes', or where its first well-formedness error stands, as the line and column its message
- * opens with. The two readers word an error differently; they must refuse at the same place.
- */
-type Resolved =
-  | { readonly kind: "names"; readonly names: readonly string[] }
-  | { readonly kind: "error"; readonly at: string };
-
-/**
- * The `line:column` a well-formedness message opens with, as `saxes` and crust's namespace pass
- * both write it.
- *
- * @param message - The message.
- * @returns Its position, or the whole message when it opens with none.
- */
-const positionIn = (message: string): string =>
-  regex("^\\d+:\\d+", "u").exec(message)?.[0] ?? message;
-
-/**
- * The oracle: the namespaces `saxes` resolves in its own namespace mode, a second
- * implementation of Namespaces in XML. crust reads with `saxes`'s namespaces off and resolves every
- * name in its own pass, after the attribute-list defaults are added (`#crust/namespaces.ts`); on a
- * document with no default, the two must resolve the same names and refuse at the same place.
- *
- * @param text - The document.
- * @returns What `saxes` resolved.
- */
-const bySaxes = (text: string): Resolved => {
-  const parser = new SaxesParser({ position: true, xmlns: true });
-  const names: string[] = [];
-  const errors: string[] = [];
-  parser.on("opentag", (tag) => {
-    names.push(`${tag.name} ${tag.uri}`);
-    for (const attribute of Object.values(tag.attributes)) {
-      names.push(`@${attribute.name} ${attribute.uri}`);
-    }
-  });
-  parser.on("error", (error) => {
-    errors.push(error.message);
-  });
-  parser.write(text).close();
-
-  const [first] = errors;
-
-  return first === undefined ? { kind: "names", names } : { at: positionIn(first), kind: "error" };
-};
-
-/**
  * Each element's name and namespace in document order, then each of its attributes'.
  *
  * @param root - The tree.
- * @returns The names, as {@link bySaxes} lists them.
+ * @returns The names, `qname namespace` and `@qname namespace`.
  */
 const namesOf = (root: Element): readonly string[] => [
   `${root.qname} ${root.namespace}`,
@@ -181,7 +132,7 @@ const infosetOf = (element: Element): Element => {
 
 /**
  * Test whether a tree holds an empty plain text run anywhere: the reader never makes one, since
- * `saxes` emits no empty text (`read.ts`'s text handler), though a written tree may hold one. An
+ * its scan reports no empty text (`#crust/scan.ts`), though a written tree may hold one. An
  * empty CDATA section is a run of its own and stays, as the document wrote it.
  *
  * @param root - The tree.
@@ -194,7 +145,7 @@ const holdsEmptyRun = (root: Element): boolean =>
       : child.kind === "text" && !child.cdata && child.value === "",
   );
 
-describe("readXml resolves every namespace as saxes does in its namespace mode", () => {
+describe("readXml resolves every namespace as the generator's namespace model does", () => {
   it.effect(
     `and reads back the tree, by the generator's namespace model and XML's information set, for swarmed trees of elements, text, CDATA, comments and processing instructions, each within ${CASE_BOUNDS.nodes} nodes, depth ${CASE_BOUNDS.depth} and width ${CASE_BOUNDS.width}: a rotating stream to its bound beside the witnesses`,
     (ctx) =>
@@ -214,7 +165,7 @@ describe("readXml resolves every namespace as saxes does in its namespace mode",
             literal: Formatter.format,
             oracle: {
               kind: "universal",
-              name: "read ∘ write = id in the information set's form (infosetOf), and saxes's namespace mode resolving the generator's names",
+              name: "read ∘ write = id in the information set's form (infosetOf), each element's and attribute's namespace the one the generator's namespace model gave it",
             },
             shrink: completeShrink,
             steerEvery: 16,
@@ -232,7 +183,6 @@ describe("readXml resolves every namespace as saxes does in its namespace mode",
                 "the reader puts no empty plain text run in a tree",
               );
               assert.deepStrictEqual(infosetOf(doc.root), infosetOf(tree));
-              assert.deepStrictEqual(bySaxes(text), { kind: "names", names: namesOf(tree) });
             }),
         ),
       ),

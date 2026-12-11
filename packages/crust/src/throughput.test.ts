@@ -2,30 +2,31 @@
  * Crust's throughput on the documents it mostly reads and writes, TimeBack's QTI items, held to
  * budgets against the floors first principles give, so a regression fails.
  *
- * The read's floor is its dependencies: a fatal `TextDecoder` and `saxes`'s tokenizing, each one
- * pass over the text, then one object a node for the tree. crust adds what it owes the
- * specifications: each name checked as a QName, each start tag resolved against the namespace
- * scope (an O(1) lookup a name), each namespace declaration checked against RFC 3986, and one
- * native scan for undeclared entity references, which keeps the order of its refusals. On
- * metis-box (Graviton, one core, Node 26.15) over 2,995 TimeBack items of 5.1 KB, `saxes` alone
- * takes 37 µs an item (about 140 MB/s), decoding, `saxes` and a tree with no checks 54 µs (about
- * 95 MB/s), and `readXml` 68 µs (about 76 MB/s, from 42 MB/s before its read was made one pass).
+ * The read's floor is the passes no reader of the text can skip: decoding its bytes, one native
+ * search for a character outside `Char`, and one native search for every `<`; then one object a
+ * node for the tree, and what crust owes the specifications: each name checked as a QName, each
+ * start tag resolved against the namespace scope, each namespace declaration checked against RFC
+ * 3986, and one native search for undeclared entity references, which keeps the order of its
+ * refusals. On metis-box (Graviton, one core, Node 26.15) over 24,000 DEC31 TimeBack items of
+ * 5.84 KB, those passes and allocations come to about 20 µs an item; Bun's native `Bun.XML.parse`
+ * takes 24 µs. `readXml` on crust's own tokenizer (`#crust/scan.ts`) takes about 43 µs (about
+ * 136 MB/s); a reader on `saxes` takes 68 µs at best, `saxes`'s tokenizing alone 37.
  *
  * The write's floor is one walk over the tree that concatenates its markup and flattens the
  * string once: 11 µs an item. `writeXmlText` adds one native search a value for the first
  * character that needs escaping, and reads the characters from there once for `Char`, so it takes
- * 23 µs an item (about 220 MB/s, from 35 MB/s when it escaped a code point at a time and checked
- * the tree in a second walk).
+ * 23 µs an item (about 220 MB/s); one that escapes a code point at a time and checks the tree in
+ * a second walk takes 146 µs.
  *
- * Each budget is a ratio of thread CPU time measured in one thread, the floor and the work
- * alternating ({@link cpuRatio}), so a busy machine, which moved the absolute times 4 times over
- * while these were measured, moves both sides of it alike.
+ * Each budget is a ratio of thread CPU time measured in one thread, eight samples of the floor and
+ * of the work alternating and summed ({@link cpuRatio}), so a busy machine, which moved the
+ * absolute times 4 times over while these were measured, moves the ratio by a tenth at most.
  *
  * @module
  */
+import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
-import { SaxesParser } from "saxes";
 import { readXml } from "#crust/read.ts";
 import { cpuRatio } from "#crust/test/growth.ts";
 import { timeBackItems } from "#crust/test/timeback-items.ts";
@@ -33,31 +34,30 @@ import type { Element } from "#crust/tree.ts";
 import { writeXmlText } from "#crust/write.ts";
 
 /**
- * The most thread CPU `readXml` may take on TimeBack-shaped items, as a multiple of `saxes`'s own
- * tokenizing of their text.
+ * The most thread CPU `readXml` may take on TimeBack-shaped items, as a multiple of the read's
+ * floor: decoding each item's bytes, one native search of its text for a character outside
+ * `Char`, and a native search for each `<`.
  *
  * @limitKind measured
- * @owner crust's reader (src/read.ts, readXml), against saxes 6.0.0's tokenizer
- * @unit multiples of saxes's thread CPU time on the same text
- * @scope one read of each of 200 TimeBack-shaped items in one thread, against one `saxes` parse
- *   of each, the cheapest of three alternating samples of each
- * @evidence work/ratios.ts in packages/crust (uncommitted run output, `node work/ratios.ts` in a
- *   one-core unit), and this test's own failure message, which prints the ratio it measured
- * @observed 2026-12-11, 08:50 to 09:25 UTC
- * @environment metis-box: AWS Graviton, 64 cores, 512 GiB, Ubuntu 26.04 arm64, load average about
- *   440 at the time, the run as the machine's priority unit at CPUQuota=100%; Node 26.15.0,
- *   effect 4.1.4, saxes 6.0.0
- * @workload 200 items of 4.9 KB drawn by timeBackItems(200, 0x5eed), read from their bytes; the
- *   floor parses their decoded text with no handler
- * @result three rounds: 2.79, 2.48, 2.47 times the floor; the reader before its read was made one
- *   pass: 4.54, 4.17, 4.49
- * @decision the worst measured ratio, 2.79, with about a quarter more for a busy test run: a
- *   reader that adds a pass over the text or a few allocations a node fails, as the earlier reader
- *   does
- * @revalidate a saxes or Node upgrade, a change to what the reader checks, or a run on another
+ * @owner crust's reader (src/read.ts, readXml, on src/scan.ts)
+ * @unit multiples of the floor's thread CPU time on the same items
+ * @scope one read of each of 200 TimeBack-shaped items in one thread, against the floor's passes
+ *   over each, summed over eight alternating samples of each ({@link cpuRatio})
+ * @evidence this test with its budgets set to 0, so its failure message prints each ratio, run by
+ *   `vitest run` alone three times in a one-core unit and as eight runs at once; and
+ *   work/ratios3.ts in packages/crust (uncommitted run output) for the readers on saxes
+ * @observed 2026-12-11, about 21:00 UTC
+ * @environment metis-box: AWS Graviton, 64 cores, 512 GiB, Ubuntu 26.04 arm64, under heavy load
+ *   from other jobs; Node 26.15.0, vitest under this package's test script, effect 4.1.4
+ * @workload 200 items of 4.9 KB drawn by timeBackItems(200, 0x5eed), read from their bytes
+ * @result in vitest, alone 5.13 to 5.25 times the floor, as one of eight runs at once 5.10 to 5.76;
+ *   outside vitest 4.51 to 5.56; the reader on saxes with per-name allocations 13.4 to 15.7
+ * @decision the highest ratio measured, 5.76, with about a fifth more: a reader that adds a pass
+ *   over the text or an allocation a node fails, as the reader on saxes does
+ * @revalidate a Node upgrade, a change to what the reader checks, or a run on another
  *   architecture
  */
-const readBudget = 3.4;
+const readBudget = 7;
 
 /**
  * The most thread CPU `writeXmlText` may take on TimeBack-shaped trees, as a multiple of one walk
@@ -67,27 +67,37 @@ const readBudget = 3.4;
  * @owner crust's writer (src/write.ts, writeXmlText)
  * @unit multiples of the concatenating walk's thread CPU time on the same tree
  * @scope one write of each of 200 TimeBack-shaped trees in one thread, its text flattened, against
- *   one concatenating walk of each, the cheapest of three alternating samples of each
- * @evidence work/ratios.ts in packages/crust (uncommitted run output, `node work/ratios.ts` in a
- *   one-core unit), and this test's own failure message, which prints the ratio it measured
- * @observed 2026-12-11, 08:50 to 09:25 UTC
- * @environment metis-box: AWS Graviton, 64 cores, 512 GiB, Ubuntu 26.04 arm64, load average about
- *   440 at the time, the run as the machine's priority unit at CPUQuota=100%; Node 26.15.0,
- *   effect 4.1.4
+ *   one concatenating walk of each, summed over eight alternating samples of each
+ *   ({@link cpuRatio})
+ * @evidence this test with its budgets set to 0, so its failure message prints each ratio, run by
+ *   `vitest run` alone three times in a one-core unit and as eight runs at once; and
+ *   work/ratios3.ts in packages/crust (uncommitted run output) for the earlier writer
+ * @observed 2026-12-11, about 21:00 UTC
+ * @environment metis-box: AWS Graviton, 64 cores, 512 GiB, Ubuntu 26.04 arm64, under heavy load
+ *   from other jobs; Node 26.15.0, vitest under this package's test script, effect 4.1.4
  * @workload the trees readXml reads from timeBackItems(200, 0x5eed)
- * @result three rounds: 2.57, 2.70, 2.43 times the floor; the writer before it was made one pass:
- *   14.69, 14.56, 14.57
- * @decision the worst measured ratio, 2.70, with about a quarter more for a busy test run: a
- *   writer that escapes a character at a time or walks the tree twice fails
+ * @result in vitest, alone 3.19 to 3.48 times the floor, as one of eight runs at once 3.19 to 3.49;
+ *   outside vitest 2.08 to 2.47; a writer that escapes a code point at a time and checks the tree
+ *   in a second walk 11.7 to 14.3
+ * @decision the highest ratio measured, 3.49, with about a fifth more: a writer that escapes a
+ *   character at a time or walks the tree twice fails
  * @revalidate a Node upgrade, a change to what the writer checks or escapes, or a run on another
  *   architecture
  */
-const writeBudget = 3.5;
+const writeBudget = 4.25;
 
 /**
  * The items both budgets are measured on.
  */
 const items = timeBackItems(200, 0x5e_ed);
+
+/**
+ * A code unit that may be a character XML 1.0 allows nowhere, as the read's floor searches for it.
+ */
+const NOT_CHAR = regex(
+  "[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uD800-\\uDFFF\\uFFFE\\uFFFF]",
+  "",
+);
 
 /**
  * Concatenate an element's markup with nothing escaped or checked: the write's floor.
@@ -114,13 +124,18 @@ const concatenated = (element: Element): string => {
 };
 
 describe("crust's throughput", () => {
-  it.effect(`reads TimeBack-shaped items within ${readBudget} times saxes's tokenizing`, () =>
+  it.effect(`reads TimeBack-shaped items within ${readBudget} times the read's floor`, () =>
     Effect.gen(function* readThroughput() {
-      const texts = items.map((bytes) => new TextDecoder().decode(bytes));
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let found = 0;
       const ratio = yield* cpuRatio(
         () => {
-          for (const text of texts) {
-            new SaxesParser({ position: true, xmlns: false }).write(text).close();
+          for (const bytes of items) {
+            const text = decoder.decode(bytes);
+            found += NOT_CHAR.test(text) ? 1 : 0;
+            for (let at = text.indexOf("<"); at !== -1; at = text.indexOf("<", at + 1)) {
+              found += 1;
+            }
           }
         },
         () => {
@@ -130,10 +145,11 @@ describe("crust's throughput", () => {
         },
       );
 
+      assert.isAbove(found, 0);
       assert.isBelow(
         ratio,
         readBudget,
-        `readXml took ${ratio.toFixed(2)} times saxes's thread CPU on the same items`,
+        `readXml took ${ratio.toFixed(2)} times the floor's thread CPU on the same items`,
       );
     }),
   );

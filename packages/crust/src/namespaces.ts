@@ -72,6 +72,15 @@ export const rootScope: Scope = {
 };
 
 /**
+ * Name what a namespace declaration declares, for a message: the default namespace, or a prefix.
+ *
+ * @param prefix - The prefix declared, empty for the default namespace.
+ * @returns Its name in a message.
+ */
+const declaringOf = (prefix: string): string =>
+  prefix === "" ? "the default namespace" : `the prefix ${prefix}`;
+
+/**
  * Check a namespace declaration's binding against Namespaces in XML's constraint Reserved Prefixes
  * and Namespace Names (section 3), its namespace name against the grammar section 3 asks of it,
  * and, under Namespaces in XML 1.0, the constraint No Prefix Undeclaring (section 5).
@@ -98,22 +107,21 @@ const bindingViolation = (
   { references, value }: Pick<Attribute, "references" | "value">,
   namespaces: NamespacesVersion,
 ): Option.Option<string> => {
-  const declaring = prefix === "" ? "the default namespace" : `the prefix ${prefix}`;
   if (prefix === "xmlns" || value === XMLNS_NAMESPACE) {
     return Option.some(
-      `${declaring} is bound to ${JSON.stringify(value)}, but neither the prefix xmlns nor its namespace name may be declared (Namespaces in XML section 3)`,
+      `${declaringOf(prefix)} is bound to ${JSON.stringify(value)}, but neither the prefix xmlns nor its namespace name may be declared (Namespaces in XML section 3)`,
     );
   }
 
   if ((prefix === "xml") !== (value === XML_NAMESPACE)) {
     return Option.some(
-      `${declaring} is bound to ${JSON.stringify(value)}, but the prefix xml and the namespace name ${XML_NAMESPACE} are bound only to each other (Namespaces in XML section 3)`,
+      `${declaringOf(prefix)} is bound to ${JSON.stringify(value)}, but the prefix xml and the namespace name ${XML_NAMESPACE} are bound only to each other (Namespaces in XML section 3)`,
     );
   }
 
   if (value !== "" && references.length === 0 && !isNamespaceName(value, namespaces)) {
     return Option.some(
-      `${declaring} is bound to ${JSON.stringify(value)}, which is no ${namespaces === "1.0" ? "URI reference (Namespaces in XML 1.0 section 3, RFC 3986)" : "IRI reference (Namespaces in XML 1.1 section 3, RFC 3987)"}; percent-encode its spaces, quotes and other characters a reference may not hold`,
+      `${declaringOf(prefix)} is bound to ${JSON.stringify(value)}, which is no ${namespaces === "1.0" ? "URI reference (Namespaces in XML 1.0 section 3, RFC 3986)" : "IRI reference (Namespaces in XML 1.1 section 3, RFC 3987)"}; percent-encode its spaces, quotes and other characters a reference may not hold`,
     );
   }
 

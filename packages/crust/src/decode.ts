@@ -94,11 +94,16 @@ const declarationPattern = regex(
 const declarationOpen: readonly number[] = [0x3c, 0x3f, 0x78, 0x6d, 0x6c];
 
 /**
+ * The decoder {@link latin1Text} reads widened bytes with: a byte widened to a UTF-16 code unit is
+ * the code point ISO-8859-1 gives it, and no such unit is a surrogate, so nothing is replaced.
+ */
+const utf16le = new TextDecoder("utf-16le");
+
+/**
  * Read each byte of `bytes` as the character whose code point is the byte's value, one character a
  * byte, so no call takes the document's bytes as its arguments.
  */
-const latin1Text = (bytes: Uint8Array): string =>
-  Array.from(bytes, (byte) => String.fromCodePoint(byte)).join("");
+const latin1Text = (bytes: Uint8Array): string => utf16le.decode(Uint16Array.from(bytes));
 
 /**
  * Test whether `bytes` begins with `prefix`.
@@ -183,6 +188,17 @@ const refuse = (
 ): ReaderRefusal => new ReaderRefusal({ detail, position, rule });
 
 /**
+ * The fatal decoders of the three encodings nearly every document is in, made once: a decoder
+ * called without `stream` carries nothing from one call to the next, and making one is the larger
+ * share of decoding a small document. Every other encoding's decoder is made for its document.
+ */
+const unicodeDecoders: Readonly<Record<string, TextDecoder>> = {
+  "utf-16be": new TextDecoder("utf-16be", { fatal: true, ignoreBOM: true }),
+  "utf-16le": new TextDecoder("utf-16le", { fatal: true, ignoreBOM: true }),
+  "utf-8": new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }),
+};
+
+/**
  * Open the fatal decoder of the named `TextDecoder` encoding: refused when no decoder serves the
  * name, or when the one that does decodes another encoding under it.
  *
@@ -194,6 +210,11 @@ const faithfulDecoder = (
   name: string,
   label: string,
 ): Result.Result<TextDecoder, ReaderRefusal> => {
+  const kept = unicodeDecoders[name];
+  if (kept !== undefined) {
+    return Result.succeed(kept);
+  }
+
   return Result.flatMap(
     Result.try({
       catch: () =>

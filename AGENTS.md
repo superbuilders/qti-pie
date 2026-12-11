@@ -6,7 +6,8 @@ This repository is `superbuilders/qti-pie`. Every qti-pie change is committed he
 downstreams take it from there: metis, which folds it in at `vendor/qti-pie`, and AlphaTest. No downstream commits a
 qti-pie change in its own tree.
 
-- `crust` (`@qti-pie/crust`) reads and writes XML, bytes to a tree and back. It depends only on `effect`, `saxes`,
+- `crust` (`@qti-pie/crust`) reads and writes XML, bytes to a tree and back, through its own single-pass tokenizer
+  (`src/scan.ts`), whose budget against the read's floor `src/throughput.test.ts` holds. It depends only on `effect`,
   `arkregex` (the toolchain's one form of a regular expression, `regex()`, a typed `new RegExp` with no runtime of its
   own) and `@bjornpagen/grizzle-text`, grizzle's dependency-free, browser-safe text package, whose regex engine, text
   primitives and RFC 3986 resolution it re-exports for plate (`@qti-pie/crust/regex.ts`, `@qti-pie/crust/text.ts`,

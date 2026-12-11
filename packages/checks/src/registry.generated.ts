@@ -20,6 +20,7 @@ export const rulesFiles = [
   "packages/crust/src/namespaces.ts",
   "packages/crust/src/position.ts",
   "packages/crust/src/read.ts",
+  "packages/crust/src/scan.ts",
   "packages/crust/src/sentinels.ts",
   "packages/crust/src/tour.ts",
   "packages/crust/src/tree.ts",
@@ -45,13 +46,12 @@ export const rulesFiles = [
 export const rulesPackages = [
   "arkregex@0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)",
   "effect@4.1.7",
-  "saxes@6.0.0",
 ] as const;
 
 /**
  * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
  */
 export const rulesDigest: readonly number[] = [
-  61, 235, 65, 176, 0, 202, 189, 64, 47, 35, 193, 230, 171, 158, 150, 78, 63, 178, 109, 193, 161,
-  241, 131, 204, 205, 226, 50, 206, 245, 254, 254, 104,
+  189, 249, 202, 208, 128, 225, 152, 58, 216, 40, 16, 249, 88, 129, 53, 168, 189, 45, 132, 122, 215,
+  59, 199, 181, 35, 174, 100, 112, 172, 255, 69, 179,
 ];

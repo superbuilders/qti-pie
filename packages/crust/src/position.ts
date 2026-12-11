@@ -2,8 +2,8 @@ import { regex } from "arkregex";
 import { Array as Arr } from "effect";
 
 /**
- * A place in a text: its line and its column, both from 1 as `saxes` counts them, a column
- * counting code points.
+ * A place in a text: its line and its column, both from 1, a line ending at LF, CR LF or a lone
+ * CR and a column counting code points.
  */
 export interface Position {
   readonly column: number;

@@ -27,8 +27,7 @@
   "dependencies": {
     "@bjornpagen/grizzle-text": "workspace:*",
     "arkregex": "catalog:",
-    "effect": "catalog:",
-    "saxes": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",

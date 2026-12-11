@@ -3,7 +3,7 @@
  * tools/crust-realm.ts [<plant JSON>]`. The realm is a `node:vm` context holding the web platform's
  * globals Node also has ({@link webGlobals}) and none of Node's own: no `Buffer`, no `process`, no
  * `global`, no `require`. Into it the work module (`#tools/crust-workload.ts`) is loaded with every
- * module it reaches, crust's and its dependencies' (effect, arkregex, saxes and its xmlchars,
+ * module it reaches, crust's and its dependencies' (effect, arkregex,
  * grizzle-text), each resolved as the module-graph walk resolves it (`nodeResolve` in
  * `#tools/module-graph.ts`), compiled in the realm: TypeScript stripped of its types, an ECMAScript
  * module as one, a CommonJS module under a wrapper of its own whose `require` loads through the

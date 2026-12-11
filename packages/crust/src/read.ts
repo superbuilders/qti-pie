@@ -1,6 +1,5 @@
 import { regex } from "arkregex";
-import { Effect, Option, Predicate, Result } from "effect";
-import { SaxesParser } from "saxes";
+import { Effect, Option, Result } from "effect";
 import { decode } from "#crust/decode.ts";
 import { HIDDEN, PREDEFINED, lexProlog, substitute, undeclaredEntity } from "#crust/dtd.ts";
 import type { AttlistEntry, Prolog, ValuePiece } from "#crust/dtd.ts";
@@ -9,6 +8,8 @@ import { NAME, productionViolation } from "#crust/names.ts";
 import { namespacesVersionOf, resolved, rootScope } from "#crust/namespaces.ts";
 import type { Scope, UnresolvedAttribute } from "#crust/namespaces.ts";
 import { positionOf } from "#crust/position.ts";
+import { scan } from "#crust/scan.ts";
+import type { ScanSink } from "#crust/scan.ts";
 import type { Position } from "#crust/position.ts";
 import { SENTINEL_FIRST, SENTINEL_LAST, sentinelsWritten } from "#crust/sentinels.ts";
 import type {
@@ -48,7 +49,7 @@ const elementDepthMax = 256;
  *
  * The children are the array its tree node holds, placed in its parent when its start tag was
  * read. An element whose names break a namespace constraint has no node: the document is refused
- * once `saxes` has read it, so its children are collected into no tree.
+ * once the scan has read it, so its children are collected into no tree.
  */
 interface OpenElement {
   readonly children: Child[];
@@ -69,6 +70,13 @@ const SCAN = regex.as(
   String.raw`${HIDDEN}|&#(?:x(?<hex>[0-9A-Fa-f]+)|(?<decimal>[0-9]+));|&(?<name>${NAME});`,
   "gu",
 );
+
+/**
+ * An `&` that begins neither a character reference nor a predefined entity's: only a body that
+ * holds one can reference an undeclared entity or name one with a colon, so the full scan
+ * ({@link SCAN}) runs only where this finds one.
+ */
+const NAMED_REFERENCE = regex("&(?!(?:amp|lt|gt|quot|apos);|#)", "u");
 
 /**
  * The undeclared entity names the body references, in order of first use, each with where its first
@@ -93,7 +101,8 @@ interface Scanned {
  * Scan a document's body for references to entities that are neither predefined nor declared, for
  * the first reference whose name is no NCName, and for the sentinel-range code points it holds.
  *
- * A body with no `&` holds no reference, and the sentinel-range code points matter only to a body
+ * A body whose every `&` begins a character reference or a predefined entity's references nothing
+ * undeclared and no name with a colon, and the sentinel-range code points matter only to a body
  * that references an undeclared entity, so each scan runs only where its answer is used.
  *
  * @param body - The text with its declared entities substituted, from where the prolog ends.
@@ -104,7 +113,7 @@ const scanReferences = (body: string, declared: ReadonlyMap<string, string>): Sc
   const names = new Map<string, number>();
   const used = new Set<number>();
   let colon: Scanned["colon"] = Option.none();
-  if (!body.includes("&")) {
+  if (!body.includes("&") || !NAMED_REFERENCE.test(body)) {
     return { colon, names, used };
   }
 
@@ -134,8 +143,8 @@ const scanReferences = (body: string, declared: ReadonlyMap<string, string>): Sc
 };
 
 /**
- * Build the well-formedness error for what breaks at a line and column, worded as `saxes` words its
- * own: the position, then what breaks there.
+ * Build the well-formedness error for what breaks at a line and column, worded as the scan words
+ * its own: the position, then what breaks there.
  *
  * @param position - The line and column, both from 1.
  * @param message - What breaks there.
@@ -215,31 +224,6 @@ const assignSentinels = (
   }
 
   return Effect.succeed(sentinels);
-};
-
-/**
- * The attributes of a start tag as `saxes` read them, in the order they were written, their values
- * the parser's, with no references. `saxes` keeps the order in its attribute record, and every
- * walk of a record's keys follows it, since no XML name is an array index.
- *
- * The record is read rather than `saxes`'s `attribute` event: a parser with a handler for that
- * event has a shape the other parsers in the process lack, and `saxes`'s state functions, shared
- * by every parser, then run at a fraction of their speed for every document the process reads
- * (measured: its tokenizing alone about 6 times slower).
- *
- * @param record - The tag's attribute record.
- * @returns The attributes.
- */
-const attributesWritten = (record: Readonly<Record<string, string>>): UnresolvedAttribute[] => {
-  const written: UnresolvedAttribute[] = [];
-  for (const qname of Object.keys(record)) {
-    const value = record[qname];
-    if (value !== undefined) {
-      written.push({ qname, references: [], value });
-    }
-  }
-
-  return written;
 };
 
 /**
@@ -355,7 +339,7 @@ const normalizedAs = (
  * document has no stand-in and the element no table, the attributes are the written ones as they
  * stand.
  *
- * @param written - The attributes as `saxes` read them, in the order they were written.
+ * @param written - The attributes as the scan read them, in the order they were written.
  * @param table - The ATTLIST table of the element's name, none where the prolog declares none.
  * @param names - The entity name each stand-in character stands for.
  * @returns The attributes, their names unresolved until {@link resolved} resolves them with the
@@ -401,7 +385,7 @@ const attributesOf = (
 /**
  * A text run's nodes once its stand-in characters are restored: the text between them as `Text`
  * runs and each stand-in as an `EntityRef`. A document with no stand-in has each run as one `Text`,
- * since `saxes` reports no empty run, and the parser's handler places it so.
+ * since the scan reports no empty run, and the sink places it so.
  *
  * @param value - The run's text.
  * @param names - The entity name each stand-in character stands for.
@@ -415,94 +399,100 @@ const restoredText = (value: string, names: ReadonlyMap<string, string>): readon
   );
 
 /**
- * Run `saxes` over `substituted` and build the document's tree from its events, in one pass: the
- * root element, and the doctype, comments and processing instructions around it.
+ * Scan `substituted` ({@link scan}) and build the document's tree from what it reads, in one pass:
+ * the root element, and the doctype, comments and processing instructions around it.
  *
- * `saxes` reads without namespaces, because a namespace declaration may come from an attribute-list
- * default, which `saxes` never sees. So each start tag gets its {@link attributesOf}, written and
- * defaulted, and is resolved against the scope its parent's start tag left ({@link resolved}),
- * before its children are read; each text run has its stand-in characters put back as the
- * `EntityRef`s they stand for. The doctype takes its place in the prolog at the event `saxes` gives
- * for it, among the comments and processing instructions before and after it, and holds the text
- * the prolog's lexer read verbatim. An element that breaks a namespace constraint is recorded at
- * the position its start tag ended, where `saxes` itself reports a well-formedness error a start
- * tag holds, and the first one in document order is the document's failure once `saxes` has read
- * the whole text: an error `saxes` raises anywhere, or the element depth, refuses the document
- * first.
+ * A namespace declaration may come from an attribute-list default, which the scan never sees, so
+ * each start tag gets its {@link attributesOf}, written and defaulted, and is resolved against the
+ * scope its parent's start tag left ({@link resolved}), before its children are read; each text
+ * run has its stand-in characters put back as the `EntityRef`s they stand for. The doctype takes
+ * its place in the prolog where the scan meets it, among the comments and processing instructions
+ * before and after it, and holds the text the prolog's lexer read verbatim. An element that breaks
+ * a namespace constraint is recorded at the end of its start tag, and the first one in document
+ * order is the document's failure once the scan has read the whole text: a well-formedness error
+ * the scan meets anywhere, or the element depth, refuses the document first.
  *
- * `saxes` throws its first well-formedness error; that error becomes a `WellFormednessError` at the
- * position the parser had reached, as does a processing instruction target holding a colon, which
- * Namespaces in XML section 7 forbids. A document that nests more than {@link elementDepthMax}
- * elements is refused with a `ReaderRefusal` under rule `element-depth`. The tree is built on a
- * stack of open elements, so a document of any depth within that bound is read without recursion.
- *
- * Each element is placed among its parent's children at its start tag: until its end tag every
- * event belongs to it or below, so that is the place its end tag would give it.
- *
- * The tree takes what `saxes` 6.0.0 guarantees as it comes: an element's attribute record keeps
- * the order its attributes were written in, namespace declarations included; a text event comes
- * only for text that is not empty, and only at markup or the text's end, so two text events in one
- * element have a node between them and each run is put in the tree as it comes (saxes.js:1624-1704
- * and :1820-1825); the doctype comes only where production [22] allows it, before the root and at
- * most once (saxes.js:1044-1048), where the prolog's lexer read it, so the doctype placed is the
- * lexer's text, verbatim, where `saxes` reports it with line ends normalized and no delimiters; and
- * a document without a root element is refused when the parser closes ("document must contain a
- * root element."), so a closed parse has one.
+ * A processing instruction whose target holds a colon, which Namespaces in XML section 7 forbids,
+ * is a `WellFormednessError` at its end. A document that nests more than {@link elementDepthMax}
+ * elements is refused with a `ReaderRefusal` under rule `element-depth` at the end of the start
+ * tag that opens past it. The tree is built on a stack of open elements, so a document of any
+ * depth within that bound is read without recursion. Each element is placed among its parent's
+ * children at its start tag: until its end tag everything the scan reads belongs to it or below,
+ * so that is the place its end tag would give it.
  *
  * @param substituted - The document text with its declared entities substituted.
  * @param prolog - The prolog, for its doctype text, its ATTLIST tables and its XML version.
  * @param sentinels - The stand-in character of each undeclared entity name.
  * @returns The root element, and the doctype, comments and processing instructions around it; the
  *   `ReaderRefusal` for an element past {@link elementDepthMax}, the `WellFormednessError` for the
- *   first error `saxes` raises, or else for the first element that breaks a namespace constraint.
+ *   first place the text is not well-formed, or else for the first element that breaks a namespace
+ *   constraint.
  */
 const parse = (
   substituted: string,
   prolog: Prolog,
   sentinels: ReadonlyMap<string, string>,
-): Effect.Effect<Built, WellFormednessError | ReaderRefusal> => {
-  const parser = new SaxesParser({ position: true, xmlns: false });
-  for (const [name, sentinel] of sentinels) {
-    parser.ENTITIES[name] = sentinel;
-  }
-
-  const names = new Map([...sentinels].map(([name, sentinel]) => [sentinel, name]));
-  const namespaces = namespacesVersionOf(
-    Option.match(prolog.declaration, {
-      onNone: () => "1.0",
-      onSome: (declaration) => declaration.version,
-    }),
-  );
-
-  return Effect.try({
-    catch: (error) =>
-      error instanceof ReaderRefusal || error instanceof WellFormednessError
-        ? error
-        : new WellFormednessError({
-            column: parser.column,
-            line: parser.line,
-            message: Predicate.isError(error) ? error.message : String(error),
-          }),
-    try: () => {
-      const open: OpenElement[] = [];
-      const before: PrologNode[] = [];
-      const after: Misc[] = [];
-      let root = Option.none<Element>();
-      let violation = Option.none<WellFormednessError>();
-      const place = (node: Child & Misc): void => {
-        const parent = open.at(-1);
-        if (parent === undefined) {
-          (Option.isSome(root) ? after : before).push(node);
-        } else {
-          parent.children.push(node);
+): Effect.Effect<Built, WellFormednessError | ReaderRefusal> =>
+  Effect.suspend(() => {
+    const names = new Map([...sentinels].map(([name, sentinel]) => [sentinel, name]));
+    const namespaces = namespacesVersionOf(
+      Option.match(prolog.declaration, {
+        onNone: () => "1.0",
+        onSome: (declaration) => declaration.version,
+      }),
+    );
+    const open: OpenElement[] = [];
+    const before: PrologNode[] = [];
+    const after: Misc[] = [];
+    let root = Option.none<Element>();
+    let violation = Option.none<WellFormednessError>();
+    const place = (node: Child & Misc): void => {
+      const parent = open.at(-1);
+      if (parent === undefined) {
+        (Option.isSome(root) ? after : before).push(node);
+      } else {
+        parent.children.push(node);
+      }
+    };
+    const sink: ScanSink = {
+      cdata: (value) => {
+        open.at(-1)?.children.push({ cdata: true, kind: "text", value });
+      },
+      comment: (text) => {
+        place({ kind: "comment", text });
+      },
+      doctype: () => {
+        before.push({
+          kind: "doctype",
+          text: Option.getOrThrowWith(
+            prolog.doctype,
+            () => new Error("the scan met the doctype the prolog's lexer did not read"),
+          ),
+        });
+      },
+      endTag: () => {
+        open.pop();
+      },
+      instruction: (target, data, end) => {
+        const misnamed = productionViolation(target, "NCName");
+        if (Option.isSome(misnamed)) {
+          return violationAt(
+            positionOf(substituted, end),
+            `processing instruction: ${misnamed.value}`,
+          );
         }
-      };
 
-      parser.on("opentag", (tag) => {
+        place({ data, kind: "pi", target });
+
+        return;
+      },
+      startTag: (name, written, _start, end) => {
         if (open.length >= elementDepthMax) {
-          throw new ReaderRefusal({
-            detail: `The document nests elements more than ${elementDepthMax} deep: element <${tag.name}> at line ${parser.line}, column ${parser.column} opens past the reader's limit. Flatten the structure so at most ${elementDepthMax} elements are open at once.`,
-            position: Option.some({ column: parser.column, line: parser.line }),
+          const at = positionOf(substituted, end);
+
+          return new ReaderRefusal({
+            detail: `The document nests elements more than ${elementDepthMax} deep: element <${name}> at line ${at.line}, column ${at.column} opens past the reader's limit. Flatten the structure so at most ${elementDepthMax} elements are open at once.`,
+            position: Option.some(at),
             rule: "element-depth",
           });
         }
@@ -510,12 +500,12 @@ const parse = (
         const parent = open.at(-1);
         const scope = parent === undefined ? rootScope : parent.scope;
         const opened = resolved(
-          tag.name,
+          name,
           attributesOf(
-            attributesWritten(tag.attributes),
+            written,
             prolog.attlists.size === 0
               ? Option.none()
-              : Option.fromUndefinedOr(prolog.attlists.get(tag.name)),
+              : Option.fromUndefinedOr(prolog.attlists.get(name)),
             names,
           ),
           scope,
@@ -523,7 +513,7 @@ const parse = (
         );
         if (Result.isFailure(opened)) {
           violation = Option.orElseSome(violation, () =>
-            violationAt({ column: parser.column, line: parser.line }, opened.failure),
+            violationAt(positionOf(substituted, end), opened.failure),
           );
           open.push({ children: [], scope });
 
@@ -540,11 +530,10 @@ const parse = (
         }
 
         open.push({ children, scope: opened.success.scope });
-      });
-      parser.on("closetag", () => {
-        open.pop();
-      });
-      parser.on("text", (value) => {
+
+        return;
+      },
+      text: (value) => {
         const parent = open.at(-1);
         if (parent === undefined) {
           return;
@@ -559,61 +548,38 @@ const parse = (
         for (const node of restoredText(value, names)) {
           parent.children.push(node);
         }
-      });
-      parser.on("cdata", (value) => {
-        open.at(-1)?.children.push({ cdata: true, kind: "text", value });
-      });
-      parser.on("doctype", () => {
-        before.push({
-          kind: "doctype",
-          text: Option.getOrThrowWith(
-            prolog.doctype,
-            () => new Error("the prolog's lexer read no doctype"),
-          ),
-        });
-      });
-      parser.on("comment", (text) => {
-        place({ kind: "comment", text });
-      });
-      parser.on("processinginstruction", ({ body, target }) => {
-        const misnamed = productionViolation(target, "NCName");
-        if (Option.isSome(misnamed)) {
-          throw violationAt(
-            { column: parser.column, line: parser.line },
-            `processing instruction: ${misnamed.value}`,
-          );
-        }
+      },
+    };
 
-        place({ data: body, kind: "pi", target });
-      });
-      parser.write(substituted).close();
-      if (Option.isSome(violation)) {
-        throw violation.value;
-      }
+    const failure = scan(substituted, prolog, sentinels, sink);
+    if (failure !== undefined) {
+      return Effect.fail(failure);
+    }
 
-      return {
-        epilog: after,
-        prolog: before,
-        root: Option.getOrThrowWith(root, () => new Error("the document has no root element")),
-      };
-    },
+    if (Option.isSome(violation)) {
+      return Effect.fail(violation.value);
+    }
+
+    return Option.match(root, {
+      onNone: () => Effect.die(new Error("the scan ended well-formed with no root element")),
+      onSome: (element) => Effect.succeed({ epilog: after, prolog: before, root: element }),
+    });
   });
-};
 
 /**
  * Read a document's bytes into its tree.
  *
  * The bytes are decoded, the prolog is lexed and the declared entities are substituted into the
- * body, then `saxes` parses the result without namespaces and the tree is built from its events, in
- * one pass: a CDATA section stays its own `Text`, and the empty-element form is dropped. Each start
- * tag has the ATTLIST table applied, a declared default the element lacks appended and a
+ * body, then crust's tokenizer scans the result and the tree is built from what it reads, in one
+ * pass ({@link scan}): a CDATA section stays its own `Text`, and the empty-element form is dropped.
+ * Each start tag has the ATTLIST table applied, a declared default the element lacks appended and a
  * non-`CDATA` attribute value normalized, and then its names resolved against the namespace
  * declarations in scope, defaulted ones included, with each namespace constraint checked
  * (`#crust/namespaces.ts`).
  *
  * A reference to an entity the document does not declare is refused when the document is
- * `standalone="yes"` or has no external subset. Otherwise each such name is registered with
- * `saxes` as one private use character that the document does not contain, and each character
+ * `standalone="yes"` or has no external subset. Otherwise each such name is given the scan as one
+ * private use character that the document does not contain, and each character
  * becomes the reference it stood for: an `EntityRef` in content, `&name;` with a recorded offset in
  * an attribute value.
  *
@@ -623,7 +589,8 @@ const parse = (
  *
  * @param bytes - The document as read from storage.
  * @returns The tree; a `ReaderRefusal` from decoding, the prolog, an entity reference or the
- *   element depth, or a `WellFormednessError` whose position is the parser's, or the end of the
+ *   element depth, or a `WellFormednessError` whose position is where the text is not well-formed,
+ *   or the end of the
  *   start tag of an element that breaks a namespace constraint, in the text with its declared
  *   entities substituted.
  */
@@ -637,4 +604,66 @@ export const readXml = Effect.fn("xml.read")(function* readXml(
   const built = yield* parse(substituted, prolog, sentinels);
 
   return { charset: decoded.label, declaration: prolog.declaration, ...built };
+});
+
+/**
+ * Count the line ends between two offsets of a text as `positionOf` of `#crust/position.ts`
+ * counts them: LF, CR LF and a lone CR, each one.
+ *
+ * @param text - The text.
+ * @param from - The first offset counted.
+ * @param to - The offset after the last counted.
+ * @returns How many line ends begin in the range.
+ */
+const lineEndsIn = (text: string, from: number, to: number): number => {
+  let ends = 0;
+  for (let index = from; index < to; index += 1) {
+    const unit = text.charCodeAt(index);
+    if (unit === 0x0a || (unit === 0x0d && text.charCodeAt(index + 1) !== 0x0a)) {
+      ends += 1;
+    }
+  }
+
+  return ends;
+};
+
+/**
+ * Read the line each start tag of a document begins on, in document order: one line for each
+ * element of {@link readXml}'s tree, counted from 1 in the text with its declared entities
+ * substituted, as {@link readXml}'s positions are.
+ *
+ * The document is decoded, its prolog lexed and its body scanned as {@link readXml} does, so a
+ * document the reader refuses for its bytes, its prolog, its entities or its well-formedness is
+ * refused here alike; the namespace constraints and the element depth, which the tree's building
+ * checks, are left to {@link readXml}.
+ *
+ * @param bytes - The document as read from storage.
+ * @returns The lines, one an element in document order; the refusal {@link readXml} gives before
+ *   it builds a tree.
+ */
+export const startTagLines = Effect.fn("xml.startTagLines")(function* startTagLines(
+  bytes: Uint8Array,
+): Effect.fn.Return<readonly number[], WellFormednessError | ReaderRefusal> {
+  const decoded = yield* decode(bytes);
+  const prolog = yield* lexProlog(decoded.text);
+  const substituted = yield* substitute(decoded.text, prolog);
+  const sentinels = yield* assignSentinels(substituted, prolog);
+  const lines: number[] = [];
+  let line = 1;
+  let counted = 0;
+  const failure = scan(substituted, prolog, sentinels, {
+    cdata: () => {},
+    comment: () => {},
+    doctype: () => {},
+    endTag: () => {},
+    instruction: () => {},
+    startTag: (_name, _attributes, start) => {
+      line += lineEndsIn(substituted, counted, start);
+      counted = start;
+      lines.push(line);
+    },
+    text: () => {},
+  });
+
+  return failure === undefined ? lines : yield* failure;
 });

@@ -436,9 +436,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.7
-      saxes:
-        specifier: 'catalog:'
-        version: 6.0.0
     devDependencies:
       '@bjornpagen/devtools':
         specifier: workspace:*

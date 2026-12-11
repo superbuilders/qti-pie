@@ -27,10 +27,12 @@ export const growthFactor = 8;
 export const growthLimit = 32;
 
 /**
- * How many samples of each computation a timing takes, keeping the cheapest, so a sample a busy
- * machine slowed does not count.
+ * How many samples of each computation a timing takes, alternating the two, before it adds up each
+ * one's thread CPU: a busy spell that slows one sample slows its neighbor of the other
+ * computation too, and the sums over eight pairs move a few percent under load where one pair's
+ * cheapest sample moves by half.
  */
-const growthRuns = 3;
+const ratioRounds = 8;
 
 /**
  * The least thread CPU, in milliseconds, a sample accumulates. The thread clock advances in steps
@@ -92,11 +94,16 @@ const sampleOf = (work: () => void, runs: number): Sample => {
 };
 
 /**
- * Measure how many times the CPU time of one computation another takes: sample each in turn,
- * alternating so a busy spell slows both, and keep each one's cheapest run over
- * {@link growthRuns} samples. Each sample lasts at least {@link sampleMillis}, a shorter run
- * repeated as many times in a row as reach it, and a computation's later samples start at the
- * runs its last one took.
+ * Measure how many times the CPU time of one computation another takes: take one sample of each to
+ * warm both, then alternate {@link ratioRounds} samples of each and divide the thread CPU per run
+ * the work's samples add up to by the baseline's. Each sample lasts at least {@link sampleMillis},
+ * a shorter run repeated as many times in a row as reach it, and a computation's later samples
+ * start at the runs its last one took.
+ *
+ * The thread CPU of a computation moves with the load other processes put on the machine (caches
+ * shared with them, the timing of collections), and moves the two computations alike only when
+ * they run close together; summing many alternating pairs, rather than keeping each one's
+ * cheapest sample, holds the ratio to a few percent of its value on an idle machine.
  *
  * @param baseline The computation the other is measured against.
  * @param work The computation measured.
@@ -104,18 +111,22 @@ const sampleOf = (work: () => void, runs: number): Sample => {
  */
 export const cpuRatio = (baseline: () => void, work: () => void): Effect.Effect<number> =>
   Effect.sync(() => {
-    let baselineSample: Sample = { millis: 0, runs: 1 };
-    let workSample: Sample = { millis: 0, runs: 1 };
-    let baselineMs = Number.POSITIVE_INFINITY;
-    let workMs = Number.POSITIVE_INFINITY;
-    for (let run = 0; run < growthRuns; run += 1) {
+    let baselineSample = sampleOf(baseline, 1);
+    let workSample = sampleOf(work, 1);
+    let baselineMillis = 0;
+    let baselineRuns = 0;
+    let workMillis = 0;
+    let workRuns = 0;
+    for (let round = 0; round < ratioRounds; round += 1) {
       baselineSample = sampleOf(baseline, baselineSample.runs);
       workSample = sampleOf(work, workSample.runs);
-      baselineMs = Math.min(baselineMs, baselineSample.millis / baselineSample.runs);
-      workMs = Math.min(workMs, workSample.millis / workSample.runs);
+      baselineMillis += baselineSample.millis;
+      baselineRuns += baselineSample.runs;
+      workMillis += workSample.millis;
+      workRuns += workSample.runs;
     }
 
-    return workMs / baselineMs;
+    return workMillis / workRuns / (baselineMillis / baselineRuns);
   });
 
 /**
