@@ -457,7 +457,6 @@
 			"__item_trait_kind_names_yhb2a6fqe3": "names of roster ItemTraitKind (78a8cc81603dc636aa91f0dc83e37e168b1f41181ec42bac2c1383570a56a791)",
 			"__json_slot_fk_xml_extractor_octets_slots_5x7mr7gxkx": "foreign key JsonSlot(xml, extractor, octets, slots) to ContentJson(xml, extractor, octets, slots)",
 			"__json_slot_fk_xml_extractor_pred_place_after_o4rsxhtd6x": "foreign key JsonSlot(xml, extractor, pred(place), after) to JsonSlot(xml, extractor, place, to)",
-			"__json_slot_ix_extractor_fill_xml_xtmf2xv7r7": "btree index JsonSlot(extractor, fill, xml)",
 			"__json_slot_key_xml_extractor_place_fill_qot4ldaetk": "key JsonSlot(xml, extractor, place, fill)",
 			"__json_slot_key_xml_extractor_place_to_ewjfbj5udz": "key JsonSlot(xml, extractor, place, to)",
 			"__json_slot_media_fk_xml_extractor_place_fill_exd5bakmvy": "foreign key JsonSlotMedia(xml, extractor, place, fill) to JsonSlot(xml, extractor, place, fill)",
@@ -1035,7 +1034,6 @@
 			"__xml_slot_fk_xml_extractor_pred_place_after_v6ginw6bvc": "foreign key XmlSlot(xml, extractor, pred(place), after) to XmlSlot(xml, extractor, place, to)",
 			"__xml_slot_fk_xml_extractor_slots_7l3i66d2v3": "foreign key XmlSlot(xml, extractor, slots) to ContentJson(xml, extractor, xmlSlots)",
 			"__xml_slot_fk_xml_octets_2jkqbzr4ww": "foreign key XmlSlot(xml, octets) to Content(digest, octets)",
-			"__xml_slot_ix_extractor_fill_xml_6gq5octfkw": "btree index XmlSlot(extractor, fill, xml)",
 			"__xml_slot_key_xml_extractor_place_fill_xo7gmhaiga": "key XmlSlot(xml, extractor, place, fill)",
 			"__xml_slot_key_xml_extractor_place_to_km67vrsyb6": "key XmlSlot(xml, extractor, place, to)",
 			"__xml_slot_media_fk_xml_extractor_place_fill_i7k7qow3fv": "foreign key XmlSlotMedia(xml, extractor, place, fill) to XmlSlot(xml, extractor, place, fill)",
@@ -9293,14 +9291,6 @@
 			},
 			{
 				"ddl": [
-					{"concurrently":false,"include":[],"keys":[{"collation":"default","direction":"ASC","key":{"column":"extractor","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"fill","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"xml","kind":"column"},"opclass":"default"}],"kind":"createIndex","method":"btree","name":"__json_slot_ix_extractor_fill_xml_xtmf2xv7r7","table":{"name":"json_slot","schema":"timeback_stored"},"unique":false,"where":[]}
-				],
-				"ident": "index:timeback_stored.__json_slot_ix_extractor_fill_xml_xtmf2xv7r7",
-				"kind": "index",
-				"unnamed": []
-			},
-			{
-				"ddl": [
 					{"concurrently":false,"include":[],"keys":[{"collation":"default","direction":"ASC","key":{"column":"kind","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"depth","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"path","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"value_digest","kind":"column"},"opclass":"default"}],"kind":"createIndex","method":"btree","name":"__metadata_string_ix_kind_depth_path_value_digest_bnwfhod5ce","table":{"name":"metadata_string","schema":"timeback_stored"},"unique":false,"where":[]}
 				],
 				"ident": "index:timeback_stored.__metadata_string_ix_kind_depth_path_value_digest_bnwfhod5ce",
@@ -9336,14 +9326,6 @@
 					{"concurrently":false,"include":[],"keys":[{"collation":"default","direction":"ASC","key":{"column":"package","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"path","kind":"column"},"opclass":"default"}],"kind":"createIndex","method":"btree","name":"__version_document_ix_package_path_62wmqowa63","table":{"name":"version_document","schema":"timeback_stored"},"unique":false,"where":[]}
 				],
 				"ident": "index:timeback_stored.__version_document_ix_package_path_62wmqowa63",
-				"kind": "index",
-				"unnamed": []
-			},
-			{
-				"ddl": [
-					{"concurrently":false,"include":[],"keys":[{"collation":"default","direction":"ASC","key":{"column":"extractor","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"fill","kind":"column"},"opclass":"default"},{"collation":"default","direction":"ASC","key":{"column":"xml","kind":"column"},"opclass":"default"}],"kind":"createIndex","method":"btree","name":"__xml_slot_ix_extractor_fill_xml_6gq5octfkw","table":{"name":"xml_slot","schema":"timeback_stored"},"unique":false,"where":[]}
-				],
-				"ident": "index:timeback_stored.__xml_slot_ix_extractor_fill_xml_6gq5octfkw",
 				"kind": "index",
 				"unnamed": []
 			},
@@ -17902,7 +17884,7 @@
 		},
 		"proved": {}
 	},
-	"seal": "6660bfcdb1c1214c95fb96fda6bbf2f53811766b02a6ee63d345bf318fbca806",
+	"seal": "bad1e61915e8a8be49204a25544c8875d505baccd7e89962bb5fd40129d36347",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -31379,10 +31361,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "fill"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -31405,10 +31383,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "place"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -31419,7 +31393,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -31428,10 +31402,6 @@
 								{
 									"dir": "asc",
 									"field": "extractor"
-								},
-								{
-									"dir": "asc",
-									"field": "place"
 								},
 								{
 									"dir": "asc",
@@ -31445,7 +31415,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -31454,10 +31424,6 @@
 								{
 									"dir": "asc",
 									"field": "package"
-								},
-								{
-									"dir": "asc",
-									"field": "path"
 								}
 							],
 							"ordered": []
@@ -31467,7 +31433,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -31501,19 +31467,11 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "name"
-								},
-								{
-									"dir": "asc",
 									"field": "package"
 								},
 								{
 									"dir": "asc",
 									"field": "path"
-								},
-								{
-									"dir": "asc",
-									"field": "start"
 								}
 							],
 							"ordered": []
@@ -31523,7 +31481,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -31561,10 +31519,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "fill"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -31587,10 +31541,6 @@
 								},
 								{
 									"dir": "asc",
-									"field": "place"
-								},
-								{
-									"dir": "asc",
 									"field": "xml"
 								}
 							],
@@ -31601,7 +31551,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					},
 					{
 						"derived": false,
@@ -31610,10 +31560,6 @@
 								{
 									"dir": "asc",
 									"field": "extractor"
-								},
-								{
-									"dir": "asc",
-									"field": "place"
 								},
 								{
 									"dir": "asc",
@@ -31627,7 +31573,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "key lookup"
+						"use": "equality lookup"
 					}
 				]
 			},

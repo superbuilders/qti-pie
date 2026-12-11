@@ -7,10 +7,8 @@
  * each, and two tests of {@link fewRefs} and {@link moreRefs} of those items, so a count's growth
  * per ref is the difference of the two calls' over the difference of their refs.
  *
- * - **`testItemsOf`** (F5): a ratchet, its descents a ref of each relation. Its bound is one a
- *   relation a ref (`replyOf`'s one-relation ranges, one probe of each item's latest change), but
- *   its items' slot reads stay joined until grizzle reads an attachment child without `SELECT
- *   DISTINCT` (docs/grizzle-findings.md, row 72).
+ * - **`testItemsOf`** (F1, F5): at most one descent a ref of each relation it reads, whatever the
+ *   plan: `replyOf`'s one-relation ranges, one probe of each item's latest change.
  * - **`replyAt` of a test**: one descent a relation, however many refs the test holds: its reference
  *   slots and their targets are each one range, joined by the host.
  * - **`createTestPublished`** (F3) and **`itemsMetadataWrite`** (F4): a ratchet. Their bound is no
@@ -55,26 +53,13 @@ const fewKeys = 2;
 const moreKeys = 6;
 
 /**
- * The descents a `testItemsOf` call makes a ref of each relation it reads, at this pin: each ref's
- * item's latest change once (F5), its JSON's `rawXml` slot once, and its XML's slot reads joined
- * to their fills and the package's media (rows 70 and 72): for an item of two images, three ranges
- * of the XML's slots, the media fills probed two times two. A ratchet: lower each entry to 1 when
- * testItemsOf reads `replyOf`'s ranges.
+ * The descents a `testItemsOf` call makes a ref of each relation it reads: one, whatever the plan.
+ * Each ref reads its item's latest change, version, texts and body by their keys, and each of its
+ * slot, fill, media and target families as one relation's range at its key's prefix, assembled by
+ * the host (QTI-service's F1, production running no plan advice), each attachment child fenced by
+ * grizzle's OFFSET 0 (docs/grizzle-findings.md, row 72), so no relation is read twice a ref.
  */
-const testItemsPerRef: Readonly<Record<string, number>> = {
-  /**
-   * `CurrentChange`'s stored rows.
-   */
-  __stored_2t5q6mixyv: 1,
-  body_content: 1,
-  content: 1,
-  content_json: 1,
-  json_slot: 1,
-  media: 1,
-  version_document: 1,
-  xml_slot: 3,
-  xml_slot_media: 4,
-};
+const testItemsPerRef = 1;
 
 /**
  * Each item's shape: a small text with two images, so each of its texts holds two media slots.
@@ -313,7 +298,7 @@ describe("Timeback's calls per ref and per key", () => {
         }),
       );
       for (const [relation, slope] of testItemsSlopes) {
-        assert.isAtMost(slope, testItemsPerRef[relation] ?? 0, `testItemsOf, ${relation}: a ref`);
+        assert.isAtMost(slope, testItemsPerRef, `testItemsOf, ${relation}: a ref`);
       }
       const total = (slopes: ReadonlyMap<string, number>) =>
         [...slopes.values()].reduce((sum, slope) => sum + slope, 0);

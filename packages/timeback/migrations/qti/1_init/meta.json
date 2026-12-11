@@ -5499,7 +5499,7 @@
 			},
 			{
 				"advice": "",
-				"locks": 32,
+				"locks": 28,
 				"name": "03-indexes.sql",
 				"steps": [
 					{
@@ -5527,10 +5527,6 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "55902e1b8bca1ff7e09deb6cd653ae52174d4ec1c1a47658c667ec2e92b4df28",
-						"kind": "digest"
-					},
-					{
 						"digest": "1bdcb236c2b8e1e4fa281ff7180e51414de88907a0097f350ee0072c30d93160",
 						"kind": "digest"
 					},
@@ -5548,10 +5544,6 @@
 					},
 					{
 						"digest": "819f2a7fcfe57ad6395e151bdf0ef0cc33815842c1f0b668a43bd78c3511b250",
-						"kind": "digest"
-					},
-					{
-						"digest": "da3cc0550bad95b9288965b2aca2eac6bc84f47e642a346999298ff6a2212bc9",
 						"kind": "digest"
 					},
 					{
@@ -5579,10 +5571,6 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "53d8b62b4cc7ac6cdfe0c8ce5a04720acb5517fe259ec8d13c4faf961ec680f7",
-						"kind": "digest"
-					},
-					{
 						"digest": "9fffb6755df72348e0f9a4f11c397b365bd216283b2b5b5ad5e9f7dfbb828596",
 						"kind": "digest"
 					},
@@ -5600,10 +5588,6 @@
 					},
 					{
 						"digest": "fceb32f62b4c0d1247b2cda67b678820987737adf05018d1b3fb58ffda0057b7",
-						"kind": "digest"
-					},
-					{
-						"digest": "1a30b1de73e26158162e23a4dffc346bfb56c33a0f5a0e950a037d62915818e4",
 						"kind": "digest"
 					}
 				]
@@ -14657,7 +14641,7 @@
 		"schema": "qti",
 		"schemaName": "Qti",
 		"source": "f9ad291b6fb76264456bfb9f9a7ac9ab3581ddbfc7f2181a3b6e22961ea38b1b",
-		"target": "39e6ac098b02c849070eb9c964b5070388053c42956f0ec5c0f610c0499595fa"
+		"target": "3ecc352954a9fe47b2bfe69edd68ad055a923e4590dc79e8cb3240da999d65c1"
 	},
-	"seal": "96c34c6264f12093e85501eedbb2981b20151f326d43239e52851e4ff14051f5"
+	"seal": "4a5df1f68fecd06fde60d2d8e58fe3d26b90b7be2186cb04b313e4add2d2396d"
 }

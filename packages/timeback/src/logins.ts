@@ -518,177 +518,6 @@ const documentTargetsOf = (at: ReplyTerms) =>
   });
 
 /**
- * The slot reads of `testItemsOf`'s items, each slot joined in SQL to its fill and its package's
- * row, as before lane TIMEBACK-PERF: a read per item of a test's refs, which {@link xmlSlotsOf}'s
- * one-relation ranges would make a `SELECT DISTINCT` grizzle wraps every attachment child in,
- * rescanned once a ref (docs/grizzle-findings.md, row 72: 5 to 11 s an attachment over a test of
- * 68,998 refs). They wait for grizzle's fix of row 72, then give way to the ranges `replyOf` reads.
- * Each slot read here can be led by the package's media (row 70), a cost a slot times the media.
- */
-/**
- * Build the media slots of a reply's XML text, a set keyed by `place`: each slot's UTF-16 range
- * and the digest of the file its target names in the version's package.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, range, encoding and media digest (`#timeback/splice.ts`'s
- *   `ReplySlot`).
- */
-const joinedXmlSlotsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, to } = g.v(XmlSlot, "xmlSlot");
-    const { target } = g.v(XmlSlotMedia, "xmlSlotMedia");
-    const { mediaDigest } = g.v(Media, "xmlMedia");
-
-    return r
-      .match(XmlSlot, {
-        encoding,
-        extractor: at.extractor,
-        fill: "media",
-        from,
-        place,
-        to,
-        xml: at.digest,
-      })
-      .match(XmlSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(g.Logic.gt(at.xmlSlotCount, 0n))
-      .find({ encoding, from, mediaDigest, place, to });
-  });
-
-/**
- * Build the media slots of a reply's JSON content, as {@link joinedXmlSlotsOf} builds its XML's.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, range, encoding and media digest (`#timeback/splice.ts`'s
- *   `ReplySlot`).
- */
-const joinedJsonSlotsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, to } = g.v(JsonSlot, "jsonSlot");
-    const { target } = g.v(JsonSlotMedia, "jsonSlotMedia");
-    const { mediaDigest } = g.v(Media, "jsonMedia");
-
-    return r
-      .match(JsonSlot, {
-        encoding,
-        extractor: at.extractor,
-        fill: "media",
-        from,
-        place,
-        to,
-        xml: at.digest,
-      })
-      .match(JsonSlotMedia, { extractor: at.extractor, place, target, xml: at.digest })
-      .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(g.Logic.gt(at.jsonSlotCount, 1n))
-      .find({ encoding, from, mediaDigest, place, to });
-  });
-
-/**
- * Build the reference slots of a reply's XML text, a set keyed by `place`: each slot's UTF-16
- * range, how the served href is written there, and the href itself, the reference's
- * `ReferenceTarget.served` in the version's package, which the host writes in place of the stored
- * urn.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, range, encoding and served href.
- */
-const joinedXmlRefSlotsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, to } = g.v(XmlSlot, "xmlRefSlot");
-    const { name, start } = g.v(XmlSlotReference, "xmlSlotReference");
-    const { served } = g.v(ReferenceTarget, "xmlRefTarget");
-
-    return r
-      .match(XmlSlot, {
-        encoding,
-        extractor: at.extractor,
-        fill: "reference",
-        from,
-        place,
-        to,
-        xml: at.digest,
-      })
-      .match(XmlSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(g.Logic.gt(at.xmlSlotCount, 0n))
-      .find({ encoding, from, place, served, to });
-  });
-
-/**
- * Build the reference slots of a reply's JSON content, as {@link joinedXmlRefSlotsOf} builds its
- * XML's.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, range, encoding and served href.
- */
-const joinedJsonRefSlotsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, to } = g.v(JsonSlot, "jsonRefSlot");
-    const { name, start } = g.v(JsonSlotReference, "jsonSlotReference");
-    const { served } = g.v(ReferenceTarget, "jsonRefTarget");
-
-    return r
-      .match(JsonSlot, {
-        encoding,
-        extractor: at.extractor,
-        fill: "reference",
-        from,
-        place,
-        to,
-        xml: at.digest,
-      })
-      .match(JsonSlotReference, { extractor: at.extractor, name, place, start, xml: at.digest })
-      .match(ReferenceTarget, { name, package: at.package, path: at.path, served, start })
-      .where(g.Logic.gt(at.jsonSlotCount, 1n))
-      .find({ encoding, from, place, served, to });
-  });
-
-/**
- * Build the `xml` slot of a reply's JSON content, where it carries its XML as `rawXml`: the one
- * `JsonSlot` its `ContentJson` names ("Content JSON"), which the host fills with the served XML as
- * `JSON.stringify` writes it. For `testItemsOf`'s items, whose other JSON slots are joined.
- *
- * @param at - The reply's row.
- * @returns The slot's place, UTF-8 range and encoding.
- */
-const joinedJsonXmlSlotOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, to } = g.v(JsonSlot, "jsonXmlSlot");
-
-    return r
-      .match(JsonSlot, {
-        encoding,
-        extractor: at.extractor,
-        fill: "xml",
-        from,
-        place,
-        to,
-        xml: at.digest,
-      })
-      .find({ encoding, from, place, to });
-  });
-
-/**
- * Build the media slots of a reply's body, as {@link joinedXmlSlotsOf} builds its XML's.
- *
- * @param at - The reply's row.
- * @returns Each slot's place, range, encoding and media digest (`#timeback/splice.ts`'s
- *   `ReplySlot`).
- */
-const joinedBodySlotsOf = (at: ReplyTerms) =>
-  g.query(Timeback).rule((r) => {
-    const { encoding, from, place, target, to } = g.v(BodySlot, "bodySlot");
-    const { mediaDigest } = g.v(Media, "bodyMedia");
-
-    return r
-      .match(BodySlot, { bodyDigest: at.bodyDigest, encoding, from, place, target, to })
-      .match(Media, { mediaDigest, package: at.package, path: target })
-      .where(g.Logic.gt(at.bodySlotCount, 0n))
-      .find({ encoding, from, mediaDigest, place, to });
-  });
-
-/**
  * A GET of a key's current document, one statement: the key's state (its name, latest change with
  * its revision, times, standing, version, and the changes whose owner and metadata hold) and its
  * current version's reply: the canonical XML, its JSON content and the version's body, each stored
@@ -1595,10 +1424,12 @@ export const standingsOf = g.answered(
  * their slots, and its metadata; a ref whose item is missing or withdrawn is left out. Each ref
  * reads its item's `CurrentChange` once, by its key, in the one rule that finds the ref and its
  * item (lane TIMEBACK-PERF, F5: a rule that kept the live refs and a child that read the item again
- * probed it twice a ref). Its items' slot reads stay joined until grizzle reads an attachment child
- * without `SELECT DISTINCT` (docs/grizzle-findings.md, row 72). The refs read by `(package, path)`
- * and the root `kind`, which drafts one index on `ReferenceTarget` (counted in
- * `schema-budget.test.ts`).
+ * probed it twice a ref). Each item's slots, their fills, its package's media and its targets are
+ * each one relation's range at its key's prefix, as {@link replyOf} reads them, assembled by the
+ * host (`servedTextsOf` of `#timeback/splice.ts`): one descent of each relation a ref, whatever the
+ * plan (QTI-service, F1: production runs no plan advice), each attachment child fenced by grizzle's
+ * OFFSET 0 (docs/grizzle-findings.md, row 72). The refs read by `(package, path)` and the root
+ * `kind`, which drafts one index on `ReferenceTarget` (counted in `schema-budget.test.ts`).
  */
 export const testItemsOf = g.answered(
   g
@@ -1710,12 +1541,15 @@ export const testItemsOf = g.answered(
                 xmlSlotCount,
               });
           })
-          .attach("xmlSlots", (row) => joinedXmlSlotsOf(row), "array")
-          .attach("jsonSlots", (row) => joinedJsonSlotsOf(row), "array")
-          .attach("xmlRefSlots", (row) => joinedXmlRefSlotsOf(row), "array")
-          .attach("jsonRefSlots", (row) => joinedJsonRefSlotsOf(row), "array")
-          .attach("jsonXmlSlot", (row) => joinedJsonXmlSlotOf(row), "array")
-          .attach("bodySlots", (row) => joinedBodySlotsOf(row), "array")
+          .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
+          .attach("xmlMedia", (row) => xmlMediaOf(row), "array")
+          .attach("xmlReferences", (row) => xmlReferencesOf(row), "array")
+          .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+          .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
+          .attach("jsonReferences", (row) => jsonReferencesOf(row), "array")
+          .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+          .attach("media", (row) => packageMediaOf(row), "array")
+          .attach("targets", (row) => documentTargetsOf(row), "array")
           .attach("metadata", (row) => metadataOf(row), "array")
           .orderBy(["start", "asc"]),
       "array",
