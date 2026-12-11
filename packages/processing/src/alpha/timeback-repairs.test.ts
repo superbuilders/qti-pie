@@ -18,7 +18,7 @@ import {
 } from "#processing/alpha/timeback-repairs.ts";
 import type { TreeFallbackId } from "#processing/alpha/timeback-repairs.ts";
 import { rootOf } from "#processing/test/xml.ts";
-import type { XmlElement } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
@@ -111,6 +111,12 @@ const branch = (kind: string, text: string, score: string): string =>
 const askGrader = `<qti-set-outcome-value identifier="API_RESPONSE"><qti-custom-operator class="com.alpha-1edtech.ExternalApiScore" definition="https://grader.example/ap-essay"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-set-outcome-value>`;
 
 /**
+ * An outside grader's operator setting API_RESPONSE, with no operand, as most of the store's write
+ * it.
+ */
+const askBareGrader = `<qti-set-outcome-value identifier="API_RESPONSE"><qti-custom-operator class="com.alpha-1edtech.ExternalApiScore" definition="https://grader.example/ap-essay"/></qti-set-outcome-value>`;
+
+/**
  * An essay item: one string response, the declarations and rules given.
  *
  * @param declarations - Its outcome declarations.
@@ -175,6 +181,10 @@ const items = {
     `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record" base-type="string"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK_VISIBILITY" cardinality="single" base-type="identifier"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="GENERATED_FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="1.0"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`,
     `${askGrader}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="GENERATED_FEEDBACK"><qti-field-value field-identifier="feedback"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="FEEDBACK_VISIBILITY"><qti-base-value base-type="identifier">VISIBLE</qti-base-value></qti-set-outcome-value>`,
   ),
+  "outside-grader-no-operands": essay(
+    `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
+    `${askBareGrader}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="SCORE"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value>`,
+  ),
   "outside-grader-record-field": essay(
     `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="COPY" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
     `${askGrader}<qti-set-outcome-value identifier="COPY"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="API_RESPONSE" field="score"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Grader failed</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Graded</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
@@ -218,18 +228,70 @@ const readings = {
  */
 const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ id }) => id));
 
+/**
+ * A tree's content as written text holds it: without places, adjacent character data joined and
+ * empty runs dropped, as a reader of the written text would give it.
+ *
+ * @param element - The tree.
+ * @returns Its content.
+ */
+const contentOf = (element: XmlElement): unknown => {
+  const children: unknown[] = [];
+  for (const child of element.children) {
+    const last = children.at(-1);
+    if (child.kind === "text") {
+      if (child.value !== "") {
+        if (typeof last === "string") {
+          children[children.length - 1] = last + child.value;
+        } else {
+          children.push(child.value);
+        }
+      }
+    } else {
+      children.push(child.kind === "element" ? contentOf(child) : child.kind);
+    }
+  }
+
+  return [element.namespace, element.local, element.attributes, children];
+};
+
+/**
+ * A tree frozen throughout, so a fallback that rewrote it in place throws.
+ *
+ * @param node - The tree.
+ * @returns It.
+ */
+const frozen = <Node extends XmlNode>(node: Node): Node => {
+  if (node.kind === "element") {
+    for (const child of node.children) {
+      frozen(child);
+    }
+
+    for (const attribute of node.attributes) {
+      Object.freeze(attribute);
+    }
+
+    Object.freeze(node.children);
+    Object.freeze(node.attributes);
+  }
+
+  return Object.freeze(node);
+};
+
 describe("the TimeBack fallbacks as repairs", () => {
   it("return the tree itself exactly where they change nothing, after every prefix of the fallbacks", () => {
     const fired = new Set<TreeFallbackId>();
     const wrong: string[] = [];
     for (const [name, xml] of Object.entries(items)) {
       for (const [reading, read] of Object.entries(readings)) {
-        let tree: XmlElement = rootOf(read(xml));
+        let tree: XmlElement = frozen(rootOf(read(xml)));
         for (const { apply, id } of treeFallbacks) {
-          const next = apply(tree);
-          const same = isDeepStrictEqual(next, tree);
+          const next = frozen(apply(tree));
+          const same = isDeepStrictEqual(contentOf(next), contentOf(tree));
           if ((next === tree) !== same) {
-            wrong.push(`${id} on ${name} (${reading}): another object, structurally the same`);
+            wrong.push(
+              `${id} on ${name} (${reading}): ${same ? "another object, its content the same" : "the same object, changed"}`,
+            );
           }
           if (next !== tree) {
             fired.add(id);
@@ -264,5 +326,25 @@ describe("the TimeBack fallbacks as repairs", () => {
     assert.deepStrictEqual(chosen.fired, ["numeric-match-literal"]);
     assert.notStrictEqual(chosen.root, tree);
     assert.strictEqual(repairedTree(tree, new Set()).root, tree);
+  });
+
+  it("apply those chosen in the fallbacks' order, whatever order the choice lists them in", () => {
+    const tree = rootOf(readings.content(items["outside-grader"]));
+    const all = repairedTree(tree, everyFallback);
+    assert.deepStrictEqual(all.fired, [
+      "outside-grader-operands",
+      "outside-grader-unread-default",
+      "outside-grader-null-score",
+    ]);
+
+    const reversed = repairedTree(tree, new Set([...all.fired].toReversed()));
+    assert.deepStrictEqual(reversed.fired, all.fired);
+    assert.deepStrictEqual(reversed.root, all.root);
+
+    const some = repairedTree(
+      tree,
+      new Set(["outside-grader-null-score", "outside-grader-operands"]),
+    );
+    assert.deepStrictEqual(some.fired, ["outside-grader-operands", "outside-grader-null-score"]);
   });
 });

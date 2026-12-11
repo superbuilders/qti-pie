@@ -20,7 +20,7 @@ import type { FallbackId } from "#processing/alpha/timeback/census.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { gapCapacity } from "#processing/alpha/timeback/gap-capacity.ts";
-import { isOperatorOf, mapped } from "#processing/alpha/timeback/tree.ts";
+import { isOperatorOf, mapped, withChildren } from "#processing/alpha/timeback/tree.ts";
 import {
   asyncScoreClass,
   externalApiScoreClass,
@@ -59,7 +59,7 @@ const outsideClasses: ReadonlySet<string> = new Set([
  */
 const outsideGraderOperands = (root: XmlElement): XmlElement =>
   mapped(root, (element) =>
-    isOperatorOf(element, outsideClasses) ? { ...element, children: [] } : element,
+    isOperatorOf(element, outsideClasses) ? withChildren(element, []) : element,
   );
 
 /**
