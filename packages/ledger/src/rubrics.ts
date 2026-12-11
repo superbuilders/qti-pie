@@ -348,10 +348,10 @@ export class RubricMisfit extends Schema.TaggedError<RubricMisfit>()("RubricMisf
  * order, its arm with its parts in rank order, its caps by their key, and its text's form and body;
  * not its key, so two versions of one content digest alike, which a family holds at most one of.
  *
- * @param rubric - The version.
+ * @param rubric - The version's content.
  * @returns The text.
  */
-const canonicalOf = (rubric: PublishedRubric): string => {
+const canonicalOf = (rubric: PublishedContent): string => {
   const criteria = rubric.criteria.map(({ criterion, top }) => [criterion, top]);
   const byRank = <V>(parts: ReadonlyMap<string, V>) =>
     rubric.criteria.map(({ criterion }) => [criterion, parts.get(criterion) ?? null]);
@@ -370,14 +370,20 @@ const canonicalOf = (rubric: PublishedRubric): string => {
 };
 
 /**
+ * A version's content: a published version but its key, what its digest is of, so a publisher
+ * digests a content before it knows the version it is.
+ */
+export type PublishedContent = Omit<PublishedRubric, "family" | "version">;
+
+/**
  * The digest of a version's content: the SHA-256 of its canonical form's UTF-8 bytes. A publisher
  * compares it with its family's versions' (`#ledger/publication.ts` rubricFamilyOf) to find the
- * version of a content it means to publish.
+ * version of a content it means to publish, or to number the next.
  *
- * @param rubric - The version.
+ * @param rubric - The content.
  * @returns The digest.
  */
-export const rubricDigestOf = (rubric: PublishedRubric): g.Sha256 =>
+export const rubricDigestOf = (rubric: PublishedContent): g.Sha256 =>
   g.Sha256.ofBytes(new TextEncoder().encode(canonicalOf(rubric)));
 
 /**

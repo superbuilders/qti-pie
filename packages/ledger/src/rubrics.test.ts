@@ -186,10 +186,11 @@ describe("a rubric version's publication", () => {
     const version = first ?? assert.fail("a version");
     const same = rubricDigestOf({ ...version, criteria: [...version.criteria] });
     assert.deepStrictEqual(same, rubricDigestOf(version), "the same content");
+    const { caps, combine, criteria, model, text } = version;
     assert.deepStrictEqual(
-      rubricDigestOf({ ...version, family: "other", version: 2n }).toHex(),
+      rubricDigestOf({ caps, combine, criteria, model, text }).toHex(),
       rubricDigestOf(version).toHex(),
-      "the digest is of the content, never the key",
+      "the digest is of the content, never the key: a publisher digests it before it knows its version",
     );
     const changed: readonly PublishedRubric[] = [
       { ...version, model: "openai/gpt-6-astra" },

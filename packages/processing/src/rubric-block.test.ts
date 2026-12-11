@@ -19,6 +19,7 @@ import { regex } from "arkregex";
 import {
   blockSeparator,
   rubricBlockMismatch,
+  rubricBodyOf,
   rubricForms,
   rubricMisfit,
 } from "#processing/rubric.ts";
@@ -215,6 +216,11 @@ describe("a rubric block against its version's text", () => {
           const source = versionOf(`${name}-source.xml`);
           const own = versionOf(`${name}-converted.xml`);
           assert.isUndefined(rubricBlockMismatch([emitted], own), `${name}: its own version`);
+          assert.strictEqual(
+            rubricBodyOf([emitted]),
+            own.text.body,
+            `${name}: the body its emitted block shows, as a converter publishes it`,
+          );
           assert.isUndefined(rubricBlockMismatch([authored], source), `${name}: the source's own`);
           assert.strictEqual(
             rubricBlockMismatch([emitted], source) === undefined,

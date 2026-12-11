@@ -66,6 +66,7 @@ export {
   blockSeparator,
   responsePlaceholder,
   rubricBlockMismatch,
+  rubricBodyOf,
   rubricBodySource,
   rubricForms,
   rubricKey,

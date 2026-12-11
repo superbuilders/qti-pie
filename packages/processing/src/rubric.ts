@@ -427,6 +427,18 @@ export interface RubricBlock {
 }
 
 /**
+ * The body an item's rubric blocks show: each block's text, the XML white space at its ends (#x20,
+ * #x9, #xA, its writer's layout) left out, joined by {@link blockSeparator}, in document order.
+ * What {@link rubricBlockMismatch} compares with a version's body, and what a converter publishes
+ * as the body of the blocks it writes, one reading of a block's text.
+ *
+ * @param blocks - The blocks, in document order.
+ * @returns The body they show.
+ */
+export const rubricBodyOf = (blocks: readonly [RubricBlock, ...RubricBlock[]]): string =>
+  blocks.map(({ text }) => text.replace(outerXmlSpace, "")).join(blockSeparator);
+
+/**
  * Why an item's rubric blocks are not its version's text, or `undefined` where they are: each
  * block's `use` is `ext:` and the version's form, its `view` names the scorer and not the
  * candidate (the text is the grader's, never the child's), and their texts, in document order,
@@ -454,7 +466,7 @@ export const rubricBlockMismatch = (
     return `show the version ${named}'s text to the scorer alone: give each of its rubric blocks a view that names scorer and not candidate`;
   }
 
-  const shown = blocks.map(({ text }) => text.replace(outerXmlSpace, "")).join(blockSeparator);
+  const shown = rubricBodyOf(blocks);
   const { body } = rubric.text;
   if (shown === body) {
     return undefined;
