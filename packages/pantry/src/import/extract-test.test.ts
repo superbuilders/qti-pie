@@ -89,6 +89,7 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
         const facts = testFactsOf(document, {
           itemOf: (path) => Option.fromUndefinedOr(items.get(path)),
           package: "p",
+          usageDataRootOf: () => Option.none(),
         });
 
         assert.deepStrictEqual(plainRows(facts.TestRoot), [
@@ -175,6 +176,7 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
       const facts: TestFacts = testFactsOf(document, {
         itemOf: (path) => (path === "z.xml" ? Option.some(plain("Z")) : Option.none()),
         package: "p",
+        usageDataRootOf: () => Option.none(),
       });
 
       assert.deepStrictEqual(
@@ -285,6 +287,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("testFactsOf over the c
           const facts = testFactsOf(document, {
             itemOf: (path) => (items.has(path) ? Option.some(plain("")) : Option.none()),
             package: name,
+            usageDataRootOf: () => Option.none(),
           });
           const crust = yield* readXml(new TextEncoder().encode(document.text));
           const elements = elementsByStart(crust);
@@ -351,5 +354,31 @@ layer(NodeServices.layer, { excludeTestServices: true })("testFactsOf over the c
       assert.isAbove(tests, 0);
       assert.isAbove(members, 0);
     }),
+  );
+
+  it.effect(
+    "admits an adaptive section whose usage-data ref names a ud:usageData document, and refuses one whose target is another root or a metadata ref (QTI 3.0.1 §5.3.4)",
+    () =>
+      Effect.gen(function* usageData() {
+        const testOf = (refs: string) =>
+          `<qti-assessment-test xmlns="${asi}" identifier="T" title="T"><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="S" visible="true"><qti-adaptive-selection><qti-adaptive-engine-ref identifier="e" href="urn:engine"/><qti-adaptive-settings-ref identifier="s" href="settings.xml"/>${refs}</qti-adaptive-selection><qti-assessment-item-ref identifier="A" href="a.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>`;
+        const rulesOf = (refs: string, root: string) =>
+          Effect.map(documentOf("t.xml", new TextEncoder().encode(testOf(refs))), ({ document }) =>
+            testFactsOf(document, {
+              itemOf: (path) => (path === "a.xml" ? Option.some(plain("A")) : Option.none()),
+              package: "p",
+              usageDataRootOf: (path) => (path === "usage.xml" ? Option.some(root) : Option.none()),
+            }).UndeliverableTest.map(({ rule }) => rule),
+          );
+        const usage = '<qti-usagedata-ref identifier="u" href="usage.xml"/>';
+        const ud = "{http://www.imsglobal.org/xsd/imsqti_usagedata_v3p0}usageData";
+
+        assert.deepStrictEqual(yield* rulesOf(usage, ud), []);
+        assert.deepStrictEqual(yield* rulesOf(usage, "{}usagedata"), ["test-adaptive-refused"]);
+        assert.deepStrictEqual(
+          yield* rulesOf(`${usage}<qti-metadata-ref identifier="m" href="usage.xml"/>`, ud),
+          ["test-adaptive-refused"],
+        );
+      }),
   );
 });

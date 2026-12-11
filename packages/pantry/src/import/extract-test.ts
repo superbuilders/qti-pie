@@ -15,6 +15,7 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle";
+import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 import { Option } from "effect";
 import { handleOf } from "#pantry/import/handles.ts";
 import { booleanOf } from "#pantry/grammar/domains.ts";
@@ -81,6 +82,11 @@ export interface ItemSummary {
 export interface TestContext {
   readonly itemOf: (path: string) => Option.Option<ItemSummary>;
   readonly package: string;
+  /**
+   * The root of an entry a `qti-usagedata-ref` names, as `{namespace}local`
+   * (`QtiPackage.usageDataRoots`), none where it is no XML document.
+   */
+  readonly usageDataRootOf: (path: string) => Option.Option<string>;
 }
 
 /**
@@ -184,6 +190,14 @@ const sessionSettings = [
   "show-solution",
   "validate-responses",
 ] as const;
+
+/**
+ * The root a usage-data ref's target is (QTI 3.0.1 §5.3.4, `ud:usageData` of the usage-data
+ * namespace), as `{namespace}local`: the ledger sends the target to the CAT engine as usage data
+ * (reading `cat-usagedata`), so a target of another root refuses its section, as c94de380's
+ * `usagedataNotUsageData` did. A metadata ref refuses it always, until a reader of one exists.
+ */
+const usageDataRoot = `{${vocabularyNamespaces.ud.namespace}}usageData`;
 
 /**
  * The adaptive refs beside an engine's (QTI 3.0.1 §5.3.2–4), by kind, with the role each holds.
@@ -584,7 +598,10 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
           section: section.start,
           target: resolution.path,
         });
-        if (role !== "settings") {
+        const usageData =
+          role === "usagedata" &&
+          Option.contains(context.usageDataRootOf(resolution.path), usageDataRoot);
+        if (role === "metadata" || (role === "usagedata" && !usageData)) {
           rules.add("test-adaptive-refused");
         }
       } else {
