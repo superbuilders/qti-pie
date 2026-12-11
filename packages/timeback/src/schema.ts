@@ -975,15 +975,29 @@ export const ChoiceRename = named(
 );
 
 /**
+ * How a source response came to a converted identifier (processing's `ResponseApart.kind`): a copy
+ * a split response's stored answer feeds (`split`), a text entry's response nothing scores, fed
+ * nothing (`unscored-text`), or a rename by rule alone, the response's one new identifier, which
+ * its stored answer moves to (`renamed`, QTICONVERT's C-ID-NCNAME).
+ */
+export const ResponseRenameKind = g.closed.unordered("ResponseRenameKind", [
+  "renamed",
+  "split",
+  "unscored-text",
+]);
+
+/**
  * Each response identifier the conversion renamed in one kept item version (QTICONVERT's
  * C-ID-NCNAME, which writes a source's non-NCName identifier as an NCName, and sharedResponses,
  * which binds a response two interactions shared apart), keyed by the new identifier, unique in
  * the version: `old` is the identifier as the source wrote it, the key a stored answer carries, and
- * `fresh` the converted one, which {@link ChoiceRename} and {@link ResponseShape} name. Where one
- * source response became several, a stored answer under `old` feeds every one of them, as the
- * production grader read it (QTISVC-GRADE's replay probe, 2026-12-11), so no rename is marked: a
- * grading gives a stored answer's value to each response renamed from its key, and to the one that
- * kept it, then applies each response's choice renames.
+ * `fresh` the converted one, which {@link ChoiceRename} and {@link ResponseShape} name; and how
+ * (`renameKind`, {@link ResponseRenameKind}), one kind for all of one source response's renames
+ * ("Response rename"). A grading gives a stored answer's value under `old` to each `split` copy,
+ * and to the response that kept `old`, as the production grader read it (QTISVC-GRADE's replay
+ * probe, 2026-12-11); nothing to an `unscored-text` copy; and moves it to a `renamed` response's
+ * one new identifier, which a `renamed` response has exactly one of (`copy` 0); then applies each
+ * response's choice renames.
  */
 export const ResponseRename = named(
   "Response rename",
@@ -996,6 +1010,7 @@ export const ResponseRename = named(
       number: g.natural,
       old: SourceIdentifier,
       place: g.natural,
+      renameKind: g.closedId(ResponseRenameKind),
       renamedResponses: g.natural,
     },
     ["identifier", "kind", "number", "fresh"],
@@ -1782,6 +1797,7 @@ export const TimebackStored = g.schema.extend(
     ChoiceShape,
     ResponseShape,
     ChoiceRename,
+    ResponseRenameKind,
     ResponseRename,
     ResponseValueShift,
     GapRename,
@@ -2357,6 +2373,33 @@ export const TimebackStored = g.schema.extend(
     named(
       "Response rename",
       g.check("Response_rename_renames", ResponseRename, (c) => g.Logic.ne(c.old, c.fresh)),
+    ),
+    named(
+      "Response rename",
+      g.check("Response_rename_one_target", ResponseRename, (c) =>
+        g.Logic.or([g.Logic.ne(c.renameKind, "renamed"), g.Logic.eq(c.copy, 0n)]),
+      ),
+    ),
+    named(
+      "Response rename",
+      g.contained(
+        g.on(
+          g.select(ResponseRename, (c) => g.Logic.gt(c.copy, 0n)),
+          "kind",
+          "identifier",
+          "number",
+          "old",
+          "renameKind",
+        ),
+        g.on(
+          g.select(ResponseRename, (c) => g.Logic.eq(c.copy, 0n)),
+          "kind",
+          "identifier",
+          "number",
+          "old",
+          "renameKind",
+        ),
+      ),
     ),
     named(
       "Gap rename",

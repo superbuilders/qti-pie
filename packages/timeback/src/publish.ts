@@ -96,7 +96,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
       case "references":
         return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text. Repair the converter's references.`;
       case "renames":
-        return `A choice rename of ${this.identifier} names a gap copy, which only its gap renames state. Repair the converter's renames.`;
+        return `The renames of ${this.identifier} do not fit: a choice rename names a gap copy, which only its gap renames state, or one source response's renames are of more than one kind, or a response renamed by rule has more than one new identifier. Repair the converter's renames.`;
       case "reserved":
         return `The source, content JSON or body of ${this.identifier} holds urn:timeback:media: or urn:timeback:source, which only Timeback's stored texts write. Send each without it.`;
       case "shift":
@@ -755,6 +755,17 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   if (munged.renames.some((rename) => gapCopies.has(`${rename.response} ${rename.fresh}`))) {
     return yield* refused("renames");
   }
+  const renameKinds = new Map(munged.responseRenames.map((rename) => [rename.old, rename.kind]));
+  if (
+    munged.responseRenames.some(
+      (rename, k) =>
+        renameKinds.get(rename.old) !== rename.kind ||
+        (rename.kind === "renamed" &&
+          munged.responseRenames.some((other, j) => j !== k && other.old === rename.old)),
+    )
+  ) {
+    return yield* refused("renames");
+  }
   const shifts = munged.responseShifts.flatMap((shift) => {
     const parsed = g.Numeric.fromString(shift.offset);
 
@@ -781,11 +792,11 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     .toSorted(byKey)
     .map((repair, place, all) => ({ place: BigInt(place), repair, repairs: BigInt(all.length) }));
   const responseRenames = munged.responseRenames
-    .map((rename, k) => ({
-      ...rename,
-      copy: BigInt(
-        munged.responseRenames.slice(0, k).filter((other) => other.old === rename.old).length,
-      ),
+    .map(({ fresh, kind, old }, k) => ({
+      copy: BigInt(munged.responseRenames.slice(0, k).filter((other) => other.old === old).length),
+      fresh,
+      old,
+      renameKind: kind,
     }))
     .toSorted((left, right) => byKey(left.fresh, right.fresh))
     .map((rename, place, all) => ({

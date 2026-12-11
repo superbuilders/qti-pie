@@ -1082,7 +1082,7 @@ const gradingRenamesOf = (at: GradingTerms) =>
  */
 const gradingResponseRenamesOf = (at: GradingTerms) =>
   g.query(Timeback).rule((r) => {
-    const { copy, fresh, old } = g.v(ResponseRename, "gradingResponseRename");
+    const { copy, fresh, old, renameKind } = g.v(ResponseRename, "gradingResponseRename");
 
     return r
       .match(ResponseRename, {
@@ -1092,9 +1092,10 @@ const gradingResponseRenamesOf = (at: GradingTerms) =>
         kind: at.kind,
         number: at.number,
         old,
+        renameKind,
       })
       .where(g.Logic.gt(at.renamedResponses, 0n))
-      .find({ copy, fresh, old });
+      .find({ copy, fresh, old, renameKind });
   });
 
 /**
@@ -2589,6 +2590,7 @@ const putFacts = g.ChangeSet.empty(Timeback)
         fresh: ResponseRename.fields.fresh,
         old: ResponseRename.fields.old,
         place: ResponseRename.fields.place,
+        renameKind: ResponseRename.fields.renameKind,
         renamedResponses: ResponseRename.fields.renamedResponses,
       });
       const { number } = g.v(r.relation("advanced", advancedFields), "responseRenamesAt");
@@ -2601,6 +2603,7 @@ const putFacts = g.ChangeSet.empty(Timeback)
           fresh: n.fresh,
           old: n.old,
           place: n.place,
+          renameKind: n.renameKind,
           renamedResponses: n.renamedResponses,
         })
         .find({
@@ -2611,6 +2614,7 @@ const putFacts = g.ChangeSet.empty(Timeback)
           number,
           old: n.old,
           place: n.place,
+          renameKind: n.renameKind,
           renamedResponses: n.renamedResponses,
         });
     }),

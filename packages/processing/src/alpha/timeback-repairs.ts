@@ -70,7 +70,9 @@ export { unprefixedGaps } from "#processing/alpha/timeback/unprefixed-gaps.ts";
 export type { GapsNamed, UnprefixedGaps } from "#processing/alpha/timeback/unprefixed-gaps.ts";
 export type {
   ResponseApart,
+  ResponseCopied,
   ResponseListed,
+  ResponseRenamed,
   SharedResponses,
 } from "#processing/alpha/timeback/shared-responses.ts";
 export type {

@@ -2,9 +2,11 @@
  * How a stored answer reaches the converted item (`answersOf` of `#timeback/alpha/answers.ts`),
  * against QTISVC-GRADE's recorded replies (2026-12-11): upstream graded six split items byte for
  * byte as the converted item does when the stored value feeds every copy of a split response, each
- * copy reading it through its own choice renames. One recorded case is the fixture; over every
- * split and choice rename of a small finite space, each converted response's value is the stored
- * value of the source response it answers, its identifiers its own renames' fresh choices.
+ * copy reading it through its own choice renames; a text entry's unscored copy is fed nothing, and
+ * a response renamed by rule has its value moved (QTICONVERT's three kinds, 2026-12-11). One
+ * recorded case is the fixture; over every split and choice rename of a small finite space, each
+ * converted response's value is the stored value of the source response it answers, its identifiers
+ * its own renames' fresh choices.
  *
  * @module
  */
@@ -15,8 +17,51 @@ import { searched } from "@bjornpagen/testing/vitest";
 import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
+import { readXml } from "@qti-pie/crust/read.ts";
+import { compileItem, noRubrics } from "@qti-pie/processing";
+import { timeBackResponses } from "@qti-pie/processing/alpha/service.ts";
+import { sharedResponses } from "@qti-pie/processing/alpha/timeback-repairs.ts";
+import { numbered } from "@qti-pie/processing/testing.ts";
 import { answersOf } from "#timeback/alpha/answers.ts";
 import type { GradingRenames } from "#timeback/alpha/answers.ts";
+
+/**
+ * An item whose choice interaction and text entry share RESPONSE, as TimeBack stored it
+ * (RULINGS-VERIFY's witness, 2026-12-11): RESPONSE an identifier of the cardinality given, keyed
+ * `A` (and `B` where multiple), scored by the match_correct template.
+ *
+ * @param cardinality - RESPONSE's cardinality.
+ * @returns The item's text.
+ */
+const sharedTextEntry = (cardinality: "multiple" | "single") =>
+  `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="w" title="W" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="identifier"><qti-correct-response><qti-value>A</qti-value>${cardinality === "multiple" ? "<qti-value>B</qti-value>" : ""}</qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><p>Why? <qti-text-entry-interaction response-identifier="RESPONSE"/></p><qti-choice-interaction response-identifier="RESPONSE" max-choices="${cardinality === "multiple" ? "2" : "1"}"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice><qti-simple-choice identifier="C">C</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
+
+/**
+ * An item converted as the converter converts it: its shared responses bound apart
+ * (`sharedResponses`), compiled, with the response renames munge records of it.
+ *
+ * @param text - The item as stored.
+ * @returns The converted item and its renames.
+ */
+const converted = (text: string) => {
+  const done = sharedResponses(
+    numbered(Effect.runSync(readXml(new TextEncoder().encode(text))).root),
+  );
+  const compiled = compileItem(done.root, { sha256: "7".repeat(64) }, noRubrics);
+  const renames: GradingRenames = {
+    choiceRenames: [],
+    gapRenames: [],
+    responseRenames: done.apart.flatMap(({ kind, response, to }) =>
+      to.map((fresh, copy) => ({ copy: BigInt(copy), fresh, old: response, renameKind: kind })),
+    ),
+    responseShifts: [],
+  };
+
+  return {
+    compiled: compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail),
+    renames,
+  };
+};
 
 /**
  * A choice rename of one response's only set, forward, as a choice interaction's renames are.
@@ -91,7 +136,7 @@ describe("answersOf", () => {
     const renames: GradingRenames = {
       choiceRenames: [renamed("_d1_2", "_d1_o0", "tb_c_1_d1_o0")],
       gapRenames: [],
-      responseRenames: [{ copy: 0n, fresh: "_d1_2", old: "_d1" }],
+      responseRenames: [{ copy: 0n, fresh: "_d1_2", old: "_d1", renameKind: "split" }],
       responseShifts: [],
     };
     const answer = answersOf(renames, { _d0: "_d0_o0", _d1: "_d1_o0" });
@@ -137,7 +182,12 @@ describe("answersOf", () => {
       ],
       gapRenames: [],
       responseRenames: [
-        { copy: 0n, fresh: "Count_dots_-_up_to_10_1", old: "Count dots - up to 10_1" },
+        {
+          copy: 0n,
+          fresh: "Count_dots_-_up_to_10_1",
+          old: "Count dots - up to 10_1",
+          renameKind: "renamed",
+        },
       ],
       responseShifts: [],
     };
@@ -148,6 +198,54 @@ describe("answersOf", () => {
 
     assert.deepStrictEqual(answer["RESPONSE"], ["tb_c_0_c1 tb_c_1_t1", "tb_c_0_c2 t2", "c3 t3"]);
     assert.strictEqual(answer["Count_dots_-_up_to_10_1"], "4", "the original's answer, renamed");
+    assert.notProperty(answer, "Count dots - up to 10_1", "moved, not copied: the old key is gone");
+  });
+
+  it("posts nothing to a text entry's unscored copy, a listed value included, and moves a rule's rename", () => {
+    const renames: GradingRenames = {
+      choiceRenames: [],
+      gapRenames: [],
+      responseRenames: [
+        { copy: 0n, fresh: "R_typed", old: "R", renameKind: "unscored-text" },
+        { copy: 0n, fresh: "S_ncname", old: "S x", renameKind: "renamed" },
+      ],
+      responseShifts: [],
+    };
+
+    assert.deepStrictEqual(answersOf(renames, { R: ["o0", "o1"], "S x": "s" }), {
+      R: ["o0", "o1"],
+      S_ncname: "s",
+    });
+  });
+
+  it("binds a listed answer to a choice whose response a text entry shared, never refusing it as overfull", () => {
+    const { compiled, renames } = converted(sharedTextEntry("multiple"));
+    assert.deepStrictEqual(
+      renames.responseRenames.map((rename) => rename.renameKind),
+      ["unscored-text"],
+    );
+    const answer = answersOf(renames, { RESPONSE: ["A", "B"] });
+
+    assert.deepStrictEqual(
+      answer,
+      { RESPONSE: ["A", "B"] },
+      "the text entry's response is fed nothing",
+    );
+    assert.strictEqual(
+      timeBackResponses(compiled, answer).kind,
+      "responses",
+      "the posting binds: no single response is posted two texts",
+    );
+  });
+
+  it("keeps a text entry's own posted text beside the choice it shared a response with", () => {
+    const { renames } = converted(sharedTextEntry("single"));
+    const typed = renames.responseRenames[0]?.fresh ?? assert.fail("a text entry bound apart");
+
+    assert.deepStrictEqual(answersOf(renames, { RESPONSE: "A", [typed]: "because" }), {
+      RESPONSE: "A",
+      [typed]: "because",
+    });
   });
 
   it.effect(
@@ -191,7 +289,12 @@ describe("answersOf", () => {
                   ),
                 ),
                 gapRenames: [],
-                responseRenames: copies.map((fresh, k) => ({ copy: BigInt(k), fresh, old: "R" })),
+                responseRenames: copies.map((fresh, k) => ({
+                  copy: BigInt(k),
+                  fresh,
+                  old: "R",
+                  renameKind: "split" as const,
+                })),
                 responseShifts: [],
               };
               const answer = answersOf(renames, {

@@ -64,11 +64,17 @@ const renamesOf = (item: Published) => {
     response,
     shape,
   });
-  const renamedResponse = (fresh: string, old: string, copy: bigint) => ({
+  const renamedResponse = (
+    fresh: string,
+    old: string,
+    copy: bigint,
+    renameKind: "renamed" | "split",
+  ) => ({
     ...version,
     copy,
     fresh,
     old,
+    renameKind,
   });
 
   const choiceRenames = [
@@ -77,9 +83,9 @@ const renamesOf = (item: Published) => {
     rename("C_1", "1 a", "CHOICE", "only", "identifier"),
   ];
   const responseRenames = [
-    renamedResponse("CHOICE", "Count dots - up to 10_1", 0n),
-    renamedResponse("MATCH", "M", 0n),
-    renamedResponse("MATCH_B", "M", 1n),
+    renamedResponse("CHOICE", "Count dots - up to 10_1", 0n, "renamed"),
+    renamedResponse("MATCH", "M", 0n, "split"),
+    renamedResponse("MATCH_B", "M", 1n, "split"),
   ];
 
   return {
@@ -299,7 +305,12 @@ describe("a grading read", () => {
         assert.deepStrictEqual(read.unrenamed?.choiceRenames, [], "no renames, none read");
         assert.sameDeepMembers(
           [...(read.grading?.responseRenames ?? [])],
-          renamesOf(renamed).ResponseRename.map(({ copy, fresh, old }) => ({ copy, fresh, old })),
+          renamesOf(renamed).ResponseRename.map(({ copy, fresh, old, renameKind }) => ({
+            copy,
+            fresh,
+            old,
+            renameKind,
+          })),
           "every response rename, a stored answer's key to the converted response",
         );
         assert.deepStrictEqual(read.unrenamed?.responseRenames, [], "no response renames");

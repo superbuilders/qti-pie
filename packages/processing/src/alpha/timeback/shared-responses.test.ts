@@ -7,7 +7,10 @@
  * written apart by `choiceIdentity`, as the converter runs it next). The core refuses each item as
  * stored and compiles it repaired. A posting TimeBack recorded, one value under the one identifier
  * every box was bound to, is graded as the old service graded it: matched once against the key
- * (`apartAnswers`, then `renamedAnswers`, as a grading service binds it).
+ * (`apartAnswers`, then `renamedAnswers`, as a grading service binds it). Every kind of rebinding
+ * the converter records, a split, a text entry's unscored copy and a rename by rule alone, grades a
+ * recorded posting as the old service graded the item as written, and posts only to responses the
+ * converted item declares.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { choiceIdentity, renamedAnswers } from "#processing/alpha/timeback/choice-identity.ts";
@@ -193,6 +196,100 @@ describe("sharedResponses", () => {
         { RESPONSE: "o1", RESPONSE_typed: "o0" },
       ].map((answer) => scoreOf(compiled, answer)),
       [1, 0],
+    );
+  });
+
+  it.effect(
+    "grades a recorded posting through every kind of rebinding as the old service graded the item as written",
+    (ctx) => {
+      const twoBoxes = item(`<p>Has ${box("R")} angles, so ${box("R")} pairs.</p>`);
+      const split = sharedResponses(rootOf(twoBoxes));
+      const splitRenamed = choiceIdentity(split.root);
+      if (splitRenamed.kind !== "renamed") {
+        return assert.fail(splitRenamed.detail);
+      }
+      const typed = sharedResponses(
+        rootOf(
+          item(
+            `<p>The left side is <qti-text-entry-interaction response-identifier="R"/> reactions.</p>${box("R")}`,
+          ),
+        ),
+      );
+      const kinds = {
+        renamed: {
+          compiled: core(rootOf(item(`<p>${box("R")}</p>`).replaceAll(`"R"`, `"R_ncname"`))),
+          translated: (value: string) =>
+            apartAnswers([{ kind: "renamed", response: "R", to: ["R_ncname"] }], { R: value }),
+        },
+        split: {
+          compiled: core(splitRenamed.root),
+          translated: (value: string) =>
+            renamedAnswers(splitRenamed.renames, apartAnswers(split.apart, { R: value })),
+        },
+        "unscored-text": {
+          compiled: core(typed.root),
+          translated: (value: string) => apartAnswers(typed.apart, { R: value }),
+        },
+      } as const;
+      const [first, ...rest] = (["renamed", "split", "unscored-text"] as const).flatMap((kind) =>
+        (["o0", "o1"] as const).map((value) => ({ kind, value })),
+      );
+      if (first === undefined) {
+        return assert.fail("the space has members");
+      }
+
+      return everyMember(
+        ctx,
+        {
+          box: "each kind of rebinding a converted item records, each value TimeBack's player posts under R",
+          members: [first, ...rest],
+          oracle:
+            "the old service (beyond-qti-2 0f3d7b96 process-response.ts) on the item as written: one value per identifier, matched once with R's key o0",
+          suite: "processing/alpha/shared-responses-kinds",
+        },
+        ({ kind, value }) => {
+          const { compiled, translated } = kinds[kind];
+          const posted = translated(value);
+          const declared = new Set(
+            [...compiled.declarations.values()]
+              .filter((declaration) => declaration.role === "response")
+              .map((declaration) => declaration.identifier),
+          );
+          assert.isTrue(
+            Object.keys(posted).every((response) => declared.has(response)),
+            `${kind}: posts only to responses the converted item declares`,
+          );
+          const texts = Object.fromEntries(
+            Object.entries(posted).map(([response, given]) => [
+              response,
+              typeof given === "string" ? given : assert.fail("one text"),
+            ]),
+          );
+          assert.strictEqual(scoreOf(compiled, texts), value === "o0" ? 1 : 0, kind);
+        },
+      );
+    },
+  );
+
+  it("posts a list under a text entry's shared response to no response nothing scores", () => {
+    assert.deepStrictEqual(
+      apartAnswers([{ kind: "unscored-text", response: "R", to: ["R_typed"] }], {
+        R: ["o0", "o1"],
+      }),
+      { R: ["o0", "o1"] },
+    );
+  });
+
+  it("trades two renamed responses' values when their identifiers trade", () => {
+    assert.deepStrictEqual(
+      apartAnswers(
+        [
+          { kind: "renamed", response: "A", to: ["B"] },
+          { kind: "renamed", response: "B", to: ["A"] },
+        ],
+        { A: "a", B: "b", C: "c" },
+      ),
+      { A: "b", B: "a", C: "c" },
     );
   });
 

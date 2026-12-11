@@ -496,4 +496,35 @@ describe("a publish's test structure", () => {
       );
     }),
   );
+
+  it.effect(
+    "refuses response renames of one source response of two kinds, or a rule's rename to two identifiers",
+    () =>
+      Effect.gen(function* mixedRenames() {
+        const reasonOf = (responseRenames: Munged["responseRenames"]) =>
+          Effect.map(
+            Effect.flip(
+              publishFactsOf(bytesOf(testSource), { ...testMunged, responseRenames }, testInput),
+            ),
+            (refused) => (refused._tag === "PublishRefused" ? refused.reason : refused._tag),
+          );
+
+        assert.strictEqual(
+          yield* reasonOf([
+            { fresh: "R_2", kind: "split", old: "R" },
+            { fresh: "R_typed", kind: "unscored-text", old: "R" },
+          ]),
+          "renames",
+          "one source response's renames are of one kind",
+        );
+        assert.strictEqual(
+          yield* reasonOf([
+            { fresh: "R_a", kind: "renamed", old: "R" },
+            { fresh: "R_b", kind: "renamed", old: "R" },
+          ]),
+          "renames",
+          "a rename by rule names one new identifier",
+        );
+      }),
+  );
 });

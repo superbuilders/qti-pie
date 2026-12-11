@@ -32,9 +32,17 @@ import { attributeOf, qtiChildren, qtiNamespace } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
- * One response bound apart, for the item's record.
+ * One response bound apart, for the item's record: a response its later interactions were given
+ * copies of, or a text entry given a response nothing scores ({@link ResponseCopied}); or a
+ * response the converter renamed by rule alone, which has exactly one new identifier
+ * ({@link ResponseRenamed}).
  */
-export interface ResponseApart {
+export type ResponseApart = ResponseCopied | ResponseRenamed;
+
+/**
+ * A response whose later interactions, or whose text entries, are bound to responses of their own.
+ */
+export interface ResponseCopied {
   /**
    * How: a text entry given a response nothing scores, or later interactions given responses of
    * their own with the same key, all required.
@@ -48,6 +56,22 @@ export interface ResponseApart {
    * The responses the later interactions are bound to now, in document order.
    */
   readonly to: readonly string[];
+}
+
+/**
+ * A response the converter renamed by a rule alone (QTICONVERT's C-ID-NCNAME): its one interaction
+ * is bound to the new identifier, and the old one names nothing in the converted item.
+ */
+export interface ResponseRenamed {
+  readonly kind: "renamed";
+  /**
+   * The identifier as the source wrote it, the key a recorded answer carries.
+   */
+  readonly response: string;
+  /**
+   * The one identifier the converted item binds it to.
+   */
+  readonly to: readonly [string];
 }
 
 /**
@@ -441,7 +465,10 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
  * its text, or texts, to each response its later interactions are bound to now, as TimeBack's
  * player posted one value under the one identifier every box was bound to and the old service
  * matched that value for the item. A response given a text entry nothing scores is left unposted.
- * The answer given is not changed: a new one is returned.
+ * A response renamed by rule has its text moved to its new identifier, and none left under the old
+ * one, which the converted item does not declare. Every text is read from the answer as recorded,
+ * so two renames that trade identifiers trade their texts. The answer given is not changed: a new
+ * one is returned.
  *
  * @param apart - The responses bound apart, as {@link sharedResponses} recorded them.
  * @param posted - Each response's text, or texts, by identifier, as recorded.
@@ -451,12 +478,23 @@ export const apartAnswers = (
   apart: readonly ResponseApart[],
   posted: Readonly<Record<string, string | readonly string[]>>,
 ): Readonly<Record<string, string | readonly string[]>> => {
+  const given = (response: string) =>
+    Object.hasOwn(posted, response) ? posted[response] : undefined;
   const copies = apart.flatMap(({ kind, response, to }) => {
-    const given =
-      kind === "split" && Object.hasOwn(posted, response) ? posted[response] : undefined;
+    const value = kind === "unscored-text" ? undefined : given(response);
 
-    return given === undefined ? [] : to.map((each) => [each, given] as const);
+    return value === undefined ? [] : to.map((each) => [each, value] as const);
   });
+  const moved = new Set(
+    apart.flatMap(({ kind, response }) =>
+      kind === "renamed" && given(response) !== undefined ? [response] : [],
+    ),
+  );
 
-  return copies.length === 0 ? posted : { ...posted, ...Object.fromEntries(copies) };
+  return copies.length === 0
+    ? posted
+    : {
+        ...Object.fromEntries(Object.entries(posted).filter(([response]) => !moved.has(response))),
+        ...Object.fromEntries(copies),
+      };
 };

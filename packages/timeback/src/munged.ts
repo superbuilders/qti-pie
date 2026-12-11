@@ -41,12 +41,16 @@ export interface MungedRename {
 
 /**
  * A response identifier the conversion renamed, as `ResponseRename` stores it: the identifier the
- * source wrote (a stored answer's key) and the one the converted text writes. One source response
- * split in several is one rename a converted response, listed in document order (processing's
- * `ResponseApart.to`): a stored answer feeds every one.
+ * source wrote (a stored answer's key), the one the converted text writes, and how (processing's
+ * `ResponseApart.kind`): a copy a source response was split into, which a stored answer feeds
+ * (`split`); a text entry's response nothing scores, which it feeds nothing (`unscored-text`); or a
+ * rename by rule alone, the source response's one new identifier, which its answer moves to
+ * (`renamed`). One source response split in several is one rename a converted response, listed in
+ * document order (processing's `ResponseApart.to`), all of one kind.
  */
 export interface MungedResponseRename {
   readonly fresh: string;
+  readonly kind: "renamed" | "split" | "unscored-text";
   readonly old: string;
 }
 

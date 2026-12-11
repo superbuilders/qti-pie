@@ -13,7 +13,10 @@
  * @module
  */
 import { convertedAnswers } from "@qti-pie/processing/alpha/timeback-repairs.ts";
-import type { AnswerTranslation } from "@qti-pie/processing/alpha/timeback-repairs.ts";
+import type {
+  AnswerTranslation,
+  ResponseApart,
+} from "@qti-pie/processing/alpha/timeback-repairs.ts";
 
 /**
  * A stored answer's value: one text, or a list of them.
@@ -43,6 +46,7 @@ export interface GradingRenames {
     readonly copy: bigint;
     readonly fresh: string;
     readonly old: string;
+    readonly renameKind: "renamed" | "split" | "unscored-text";
   }[];
   readonly responseShifts: readonly {
     readonly offset: { readonly toString: () => string };
@@ -113,12 +117,19 @@ const translationOf = (renames: GradingRenames): AnswerTranslation => ({
           },
         ];
   }),
-  responsesApart: [...groupedBy(renames.responseRenames, (rename) => rename.old).entries()].map(
-    ([response, rows]) => ({
-      kind: "split" as const,
-      response,
-      to: rows.toSorted((left, right) => byOrdinal(left.copy, right.copy)).map((row) => row.fresh),
-    }),
+  responsesApart: [...groupedBy(renames.responseRenames, (rename) => rename.old).entries()].flatMap(
+    ([response, rows]): ResponseApart[] => {
+      const [first, ...rest] = rows
+        .toSorted((left, right) => byOrdinal(left.copy, right.copy))
+        .map((row) => row.fresh);
+      const kind = rows[0]?.renameKind;
+
+      return first === undefined || kind === undefined
+        ? []
+        : kind === "renamed"
+          ? [{ kind, response, to: [first] }]
+          : [{ kind, response, to: [first, ...rest] }];
+    },
   ),
   shifts: renames.responseShifts.map((shift) => ({
     offset: shift.offset.toString(),
