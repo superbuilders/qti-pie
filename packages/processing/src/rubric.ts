@@ -439,6 +439,123 @@ export const rubricBodyOf = (blocks: readonly [RubricBlock, ...RubricBlock[]]): 
   blocks.map(({ text }) => text.replace(outerXmlSpace, "")).join(blockSeparator);
 
 /**
+ * QTI 3.0.1's namespace, of every element a rubric text block may hold.
+ */
+const qti = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+
+/**
+ * The attributes a rubric text block may write: its `use`, its `view` and its `id`.
+ */
+const blockAttributes: ReadonlySet<string> = new Set(["id", "use", "view"]);
+
+/**
+ * A rubric block's tree as the rubric text block law reads it, from any XML reader: an element by
+ * its expanded name, the attributes it writes (each `local`, or `{namespace}local` for one in a
+ * namespace), whether it declares a namespace, and its content; character data with its value; or
+ * anything else (a comment, a processing instruction, an entity reference left unexpanded).
+ */
+export type RubricNode =
+  | {
+      readonly attributes: readonly string[];
+      readonly children: readonly RubricNode[];
+      readonly declares: boolean;
+      readonly kind: "element";
+      readonly local: string;
+      readonly namespace: string;
+    }
+  | { readonly kind: "other" }
+  | { readonly kind: "text"; readonly value: string };
+
+/**
+ * An element of a rubric block's tree.
+ */
+type RubricElement = Extract<RubricNode, { readonly kind: "element" }>;
+
+/**
+ * Whether character data is layout alone: XML white space but the carriage return (#x20, #x9,
+ * #xA), what {@link rubricBodyOf} trims. A carriage return in parsed character data is a `&#13;`
+ * its source wrote, never layout (XML 1.0 §2.11).
+ */
+const layout = regex("^[\\t\\n ]*$", "u");
+
+/**
+ * Whether a node is layout: character data of white space alone.
+ *
+ * @param node - The node.
+ * @returns Whether it is.
+ */
+const isLayout = (node: RubricNode): boolean => node.kind === "text" && layout.test(node.value);
+
+/**
+ * Whether an element is bare and of QTI: in QTI's namespace, of a local name, with no attribute and
+ * no namespace declaration.
+ *
+ * @param node - The node.
+ * @param local - The local name.
+ * @returns Whether it is.
+ */
+const bareQti = (node: RubricNode, local: string): node is RubricElement =>
+  node.kind === "element" &&
+  node.namespace === qti &&
+  node.local === local &&
+  node.attributes.length === 0 &&
+  !node.declares;
+
+/**
+ * The one element of a content beside layout alone, or none where it holds another or more.
+ *
+ * @param content - The content.
+ * @returns The element.
+ */
+const onlyElement = (content: readonly RubricNode[]): RubricNode | undefined => {
+  const held = content.filter((node) => !isLayout(node));
+
+  return held.length === 1 ? held[0] : undefined;
+};
+
+/**
+ * Why a rubric block of a rubric text's use (`ext:criteria`, `ext:grading-prompt`) shows more than
+ * its text, or `undefined` where it shows its text alone. It stands directly in its item's
+ * `qti-item-body`, never in a test, a stimulus, a feedback, a template block or another block; it
+ * writes no attribute but its `use`, `view` and `id`, and declares no namespace; it holds one bare
+ * `qti-content-body` and layout alone beside it (no stylesheet); and that body holds character data
+ * alone, or one bare `pre` of character data alone with layout alone around it. So the character
+ * data {@link rubricBlockMismatch} compares with its version is all it shows. The one law: pantry's
+ * admission refuses a document that breaks it (`rubric-text-block`), and the compile refuses an
+ * item that does.
+ *
+ * @param block - The block.
+ * @param placed - Whether it stands directly in an item's `qti-item-body`.
+ * @returns Why it shows more than its text, or `undefined`.
+ */
+export const rubricBlockMisfit = (block: RubricElement, placed: boolean): string | undefined => {
+  if (!placed) {
+    return "place a rubric text block directly in its item's qti-item-body, never in a test, a stimulus, a feedback, a template block or another block";
+  }
+
+  if (block.declares || block.attributes.some((name) => !blockAttributes.has(name))) {
+    return "write a rubric text block's use, view and id alone, and declare no namespace on it";
+  }
+
+  const body = onlyElement(block.children);
+  if (body === undefined || !bareQti(body, "qti-content-body")) {
+    return "give a rubric text block one bare qti-content-body and nothing beside it: no stylesheet, comment or text";
+  }
+
+  const textAlone = (content: readonly RubricNode[]): boolean =>
+    content.every(({ kind }) => kind === "text");
+  if (textAlone(body.children)) {
+    return undefined;
+  }
+
+  const pre = onlyElement(body.children);
+
+  return pre !== undefined && bareQti(pre, "pre") && textAlone(pre.children)
+    ? undefined
+    : "write a rubric text block's qti-content-body as character data alone, or as one bare pre of character data alone: no other element, attribute, comment, processing instruction or entity reference";
+};
+
+/**
  * Why an item's rubric blocks are not its version's text, or `undefined` where they are: each
  * block's `use` is `ext:` and the version's form, its `view` names the scorer and not the
  * candidate (the text is the grader's, never the child's), and their texts, in document order,

@@ -9,12 +9,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
-import { requiredInSpace } from "@bjornpagen/testing/features";
+import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
-import { element as oneOf } from "@bjornpagen/testing/gen";
+import { array, element as oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Exit } from "effect";
+import { Duration, Effect, Exit, Formatter } from "effect";
 
 import { readXml } from "@qti-pie/crust/read.ts";
 import { openAdmitted } from "@qti-pie/plate";
@@ -50,6 +50,44 @@ const name = StoredName.make("p0000000");
  */
 const admitted = (files: Readonly<Record<string, string>>) =>
   Effect.exit(admitEntries(packageOf(files), name));
+
+/**
+ * Each kind of content a rubric block's `qti-content-body` may hold, as the rubric content law
+ * reads it (`@qti-pie/processing` rubricContentMisfit), written as XML: text, white space, a bare
+ * `pre` of text, and each kind of more: an attribute on the `pre`, an element in it, an element
+ * beside it, an empty element, a comment, a processing instruction.
+ */
+const rubricPartXml = {
+  "attributed-pre": '<pre class="x">Grade it.</pre>',
+  "bare-pre": "<pre>Grade it.\n  {{response}}</pre>",
+  comment: "<!-- hidden -->",
+  "line-break": "<br/>",
+  pi: "<?note hidden?>",
+  "pre-holding-element": "<pre>Grade <b>it</b>.</pre>",
+  span: "<span>the ideas</span>",
+  text: "Judge the ideas.\n\nThen the form.",
+  white: "\n  ",
+} as const;
+
+/**
+ * The content kinds, by name.
+ */
+const rubricParts = [
+  "attributed-pre",
+  "bare-pre",
+  "comment",
+  "line-break",
+  "pi",
+  "pre-holding-element",
+  "span",
+  "text",
+  "white",
+] as const satisfies readonly (keyof typeof rubricPartXml)[];
+
+/**
+ * The uses a rubric block may carry: both rubric texts' and one the law leaves alone.
+ */
+const rubricUses = ["ext:criteria", "ext:grading-prompt", "ext:notes"] as const;
 
 /**
  * The rules a refused admission names, `[]` for one admitted.
@@ -899,6 +937,56 @@ describe("import/admit.ts, the strict subset", () => {
         ["media-policy-type", "pci-configuration-location"],
       );
     }),
+  );
+
+  it.effect(
+    "holds a rubric block of a rubric text's use to text alone, or one bare pre of text alone, and leaves any other block's content to the grammar",
+    (ctx) => {
+      const rubricOf = (use: string, content: string) => ({
+        ...base,
+        "item.xml": itemWith(
+          '<p id="intro">Pick one.</p>',
+          `<qti-rubric-block use="${use}" view="scorer"><qti-content-body>${content}</qti-content-body></qti-rubric-block><p id="intro">Pick one.</p>`,
+        ),
+      });
+
+      return searched(
+        ctx,
+        exhaust(
+          {
+            box: "every use of three (both rubric texts' and another) and every content of one or two parts, each part one of the content kinds the law reads",
+            caseHang: Duration.minutes(1),
+            coverage: noCoverage,
+            generator: (source) => ({
+              parts: array(oneOf(rubricParts), { max: 2, min: 1 })(source),
+              use: oneOf(rubricUses)(source),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "the rule of 2026-12-11: a rubric text block's content is text alone, or one bare pre of text alone with white space around it",
+            },
+            suite: "import/admit/rubric-text-block",
+          },
+          ({ parts, use }) =>
+            Effect.map(
+              admitted(rubricOf(use, parts.map((part) => rubricPartXml[part]).join(""))),
+              (exit) => {
+                const textAlone = parts.every((part) => part === "text" || part === "white");
+                const barePre =
+                  parts.filter((part) => part === "bare-pre").length === 1 &&
+                  parts.every((part) => part === "bare-pre" || part === "white");
+                const holds = use === "ext:notes" || textAlone || barePre;
+                assert.deepStrictEqual(
+                  rulesOf(exit),
+                  holds ? [] : ["rubric-text-block"],
+                  `${use}: ${parts.join(", ")}`,
+                );
+              },
+            ),
+        ),
+      );
+    },
   );
 
   it.effect("refuses a markup breach under the rule its law keeps, the judge its origin", () =>

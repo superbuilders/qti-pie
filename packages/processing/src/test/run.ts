@@ -6,7 +6,7 @@
  * @module
  */
 import { patternReader } from "#processing/pattern.ts";
-import { noRubrics } from "#processing/rubric.ts";
+import { noRubrics, rubricKey } from "#processing/rubric.ts";
 import type {
   AttributesOf,
   Expression,
@@ -284,7 +284,7 @@ export const testContext = (stated: {
       ? undefined
       : { ...response, variable: { identifier, role: "response", scope: "own", type } };
   },
-  rubrics: noRubrics,
+  rubric: (family, version) => noRubrics.get(rubricKey(family, version)),
   site: (written) => ({
     definition: written.attributes.find((attribute) => attribute.local === "definition")?.value,
     outcome: undefined,

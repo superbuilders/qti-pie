@@ -21,7 +21,7 @@
  *
  * @module
  */
-import type { Rubrics } from "#processing/rubric.ts";
+import type { Rubric } from "#processing/rubric.ts";
 import type {
   AnyOperands,
   Area,
@@ -159,10 +159,11 @@ export interface CompileContext {
    */
   readonly response: (identifier: string) => DeclaredResponse | undefined;
   /**
-   * The rubric versions a rubric-graded operator's literals may name, by key
-   * (`#processing/rubric.ts`): an item's are those its publication carries; a test applies none.
+   * The rubric version a rubric-graded operator's literals name (`#processing/rubric.ts`), none
+   * where the compile holds none: an item's are those its publication carries, and the compile
+   * records each it resolves as the item's (`CompiledItem.rubrics`); a test applies none.
    */
-  readonly rubrics: Rubrics;
+  readonly rubric: (family: string, version: bigint) => Rubric | undefined;
   /**
    * The variable an `identifier` names: in an item its own variable or built-in; in a test its own,
    * or an item's through its item ref (`ITEMREF.VAR`, `ITEMREF.N.VAR`).

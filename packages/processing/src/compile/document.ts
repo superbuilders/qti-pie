@@ -44,18 +44,19 @@ import type { Demand, OperatorSite } from "#processing/run.ts";
 import { customOperatorOf } from "#processing/registry.ts";
 import {
   maximumOf,
-  noRubrics,
+  rubricBlockMisfit,
   rubricBlockMismatch,
   rubricForms,
+  noRubrics,
   rubricKey,
   rubricMisfit,
 } from "#processing/rubric.ts";
-import type { Rubric, RubricBlock, Rubrics } from "#processing/rubric.ts";
+import type { Rubric, RubricBlock, RubricNode, Rubrics } from "#processing/rubric.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
 import { optionalName } from "#processing/operators/attributes.ts";
 import { documentMatchers } from "#processing/operators/strings.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
-import type { XmlElement } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * The two prefixes a published template is named under (reading `built-in-templates`).
@@ -541,6 +542,33 @@ interface GradedCall {
 }
 
 /**
+ * The rubric-graded calls of rules, wherever they stand in them.
+ *
+ * @param written - The rules, as written or as their template writes them.
+ * @param graded - The call an element is, where it is a rubric-graded one.
+ * @returns The calls.
+ */
+const gradedCallsOf = (
+  written: readonly XmlElement[],
+  graded: (element: XmlElement) => GradedCall | undefined,
+): readonly GradedCall[] => {
+  const calls: GradedCall[] = [];
+  const pending = [...written];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const call = graded(next);
+    if (call !== undefined) {
+      calls.push(call);
+    }
+
+    for (const child of qtiChildren(next)) {
+      pending.push(child);
+    }
+  }
+
+  return calls;
+};
+
+/**
  * The rubric law (car C5 R10-QTIPIE, Andy's second email and the rubric design of 2026-12-09: no
  * dummy processing on rubric items; one try): an item whose response processing asks a grader for
  * an essay's judgment against a rubric version (`rubric-score`, a recorded operator that grades
@@ -583,19 +611,7 @@ const rubricScoringOf = (
   declarations: ReadonlyMap<string, Declaration>,
   graded: (element: XmlElement) => GradedCall | undefined,
 ): Checked<never> | undefined => {
-  const calls: GradedCall[] = [];
-  const pending = [...written];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const call = graded(next);
-    if (call !== undefined) {
-      calls.push(call);
-    }
-
-    for (const child of qtiChildren(next)) {
-      pending.push(child);
-    }
-  }
-
+  const calls = gradedCallsOf(written, graded);
   const unresolved = calls.some(
     ({ rubric }) => rubric === undefined || rubricMisfit(rubric) !== undefined,
   );
@@ -745,6 +761,78 @@ const textWithin = (element: XmlElement): string =>
       child.kind === "text" ? child.value : child.kind === "element" ? textWithin(child) : "",
     )
     .join("");
+
+/**
+ * The namespace XML binds `xmlns` to, a namespace declaration's as the reader keeps it.
+ */
+const xmlnsNamespace = "http://www.w3.org/2000/xmlns/";
+
+/**
+ * A node as the rubric text block law reads it (`#processing/rubric.ts` rubricBlockMisfit): a
+ * namespace declaration, which the reader keeps as an attribute in XML's `xmlns` namespace, is a
+ * declaration, never an attribute.
+ *
+ * @param node - The node.
+ * @returns It, so read.
+ */
+const rubricNodeOf = (node: XmlNode): RubricNode => {
+  switch (node.kind) {
+    case "text": {
+      return { kind: "text", value: node.value };
+    }
+    case "comment":
+    case "pi": {
+      return { kind: "other" };
+    }
+    case "element": {
+      return {
+        attributes: node.attributes
+          .filter(({ namespace }) => namespace !== xmlnsNamespace)
+          .map(({ local, namespace }) => (namespace === "" ? local : `{${namespace}}${local}`)),
+        children: node.children.map(rubricNodeOf),
+        declares: node.attributes.some(({ namespace }) => namespace === xmlnsNamespace),
+        kind: "element",
+        local: node.local,
+        namespace: node.namespace,
+      };
+    }
+  }
+};
+
+/**
+ * Why an item's rubric text blocks show more than their text (`#processing/rubric.ts`
+ * rubricBlockMisfit), the first in document order, or none: every block of a rubric text's use,
+ * wherever it stands, each placed where it stands directly in the item's `qti-item-body`.
+ *
+ * @param root - The item.
+ * @returns The refusal, or `undefined`.
+ */
+const rubricTextBlocksOf = (root: XmlElement): Checked<never> | undefined => {
+  const body = childNamed(root, "qti-item-body");
+  const pending: { readonly element: XmlElement; readonly parent: XmlElement | undefined }[] = [
+    { element: root, parent: undefined },
+  ];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const { element, parent } = next;
+    const use = collapsed(attributeOf(element, "use") ?? "");
+    if (element.local === "qti-rubric-block" && rubricTextUses.has(use)) {
+      const node = rubricNodeOf(element);
+      const why =
+        node.kind === "element"
+          ? rubricBlockMisfit(node, parent !== undefined && parent === body)
+          : undefined;
+      if (why !== undefined) {
+        return refused("element", element.start, why);
+      }
+    }
+
+    for (const child of qtiChildren(element).toReversed()) {
+      pending.push({ element: child, parent: element });
+    }
+  }
+
+  return undefined;
+};
 
 /**
  * An item's rubric blocks of a rubric text's use, in document order, each as
@@ -1274,6 +1362,11 @@ export const compileItemOver = <K extends ExpressionKind>(
           : undefined,
     };
   };
+  const textBlocks = rubricTextBlocksOf(root);
+  if (textBlocks !== undefined) {
+    return textBlocks;
+  }
+
   const scoring = scoringOf(
     root,
     processing,
@@ -1288,6 +1381,7 @@ export const compileItemOver = <K extends ExpressionKind>(
     return scoring;
   }
 
+  const applied = new Map<string, Rubric>();
   const parents = parentsOf(root);
   const site = (element: XmlElement): OperatorSite =>
     siteOf(root, element, parents.get(element), declared);
@@ -1309,7 +1403,15 @@ export const compileItemOver = <K extends ExpressionKind>(
           }
         : undefined;
     },
-    rubrics,
+    rubric: (family, version) => {
+      const key = rubricKey(family, version);
+      const resolved = rubrics.get(key);
+      if (resolved !== undefined) {
+        applied.set(key, resolved);
+      }
+
+      return resolved;
+    },
     site,
     variable: (identifier) => {
       const declaration = declared.get(identifier);
@@ -1357,6 +1459,7 @@ export const compileItemOver = <K extends ExpressionKind>(
         marking: markingOf(template === undefined ? rules : qtiChildren(template), declared),
         maximum: scoring.value,
         responseProcessing: responses.value,
+        rubrics: new Map(applied),
         templateProcessing: templates.value,
       });
 };
@@ -1573,7 +1676,7 @@ export const compileTestWith = <K extends ExpressionKind>(
     essay: () => false,
     matcher: documentMatchers(),
     response: () => noResponse,
-    rubrics: noRubrics,
+    rubric: (family, version) => noRubrics.get(rubricKey(family, version)),
     site: () => noSite,
     variable: (identifier) => {
       const declaration = declared.get(identifier);

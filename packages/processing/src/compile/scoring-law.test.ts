@@ -1606,6 +1606,18 @@ const rubricTextCases: readonly (readonly [string, string, "one" | "two", number
         "undeclared-scoring",
       ],
       [
+        "its version's text, a word of it in a span",
+        block("ext:criteria", "scorer", `<span>${body.slice(0, 5)}</span>${body.slice(5)}`),
+        "one",
+        "element",
+      ],
+      [
+        "its version's text in a pre with a class",
+        block("ext:criteria", "scorer", `<pre class="x">${body}</pre>`),
+        "one",
+        "element",
+      ],
+      [
         "the other form's use",
         block("ext:grading-prompt", "scorer", body),
         "one",

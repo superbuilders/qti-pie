@@ -392,6 +392,9 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
           CompileVerdict: verdicts,
           ItemRefTrait: [...rows.insert.ItemRefTrait, ...traits],
           RecordedItemRef: recorded,
+          RubricApplied: [...items].flatMap(([path, item]) =>
+            Array.from(item.rubrics.values(), ({ family, version }) => ({ family, path, version })),
+          ),
           RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
         },
       },
@@ -441,6 +444,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
       CompileVerdict: delivery.relations.CompileVerdict,
       RecordedItemRef: delivery.relations.RecordedItemRef,
       RubricAllAny: delivery.relations.RubricAllAny,
+      RubricApplied: delivery.relations.RubricApplied,
       RubricCap: delivery.relations.RubricCap,
       RubricCriterion: delivery.relations.RubricCriterion,
       RubricKOfN: delivery.relations.RubricKOfN,
@@ -489,7 +493,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     g.ChangeSet.sequence(
       g.ChangeSet.union(
         g.ChangeSet.empty(Publisher).insertAllComputed(
-          { CompileVerdict: [], RubricUse: [] },
+          { CompileVerdict: [], RubricApplied: [], RubricUse: [] },
           { package: written },
         ),
         g.ChangeSet.empty(Publisher).insertAll({

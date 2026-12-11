@@ -47,6 +47,14 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SavedOn, SavedFirst: a save's admission names the save and the attempt its admission read, itself an attempt of the session",
   },
+  "Application by a document": {
+    source:
+      "src/rubrics.ts RubricApplied: a rubric version an item applies is applied by a stored document of its package",
+  },
+  "Application of a carried version": {
+    source:
+      "src/rubrics.ts RubricApplied: a rubric version an item applies is one its package's publication carried (RubricUse)",
+  },
   "Arm of its version": {
     source:
       "src/rubrics.ts: each arm's parts are of a version of that arm, and a version of an arm with one row its arm's has that row, so a version is of exactly one arm (C6's answers, Q2)",
@@ -351,6 +359,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SavedOn, SavedFirst: what a save's admission read, one a save, by the save's key",
   },
+  "One application a version": {
+    source:
+      "src/rubrics.ts RubricApplied: each rubric version an item applies, once, so an item's read reads its own versions by its key",
+  },
   "One arm a version": {
     source:
       "src/rubrics.ts RubricAllAny, RubricKOfN: an all-of-any-of version's points and a k-of-n version's k, one a version",
@@ -649,9 +661,9 @@ export const ledgerLaws = {
   "Rubric of a demand": {
     source: "src/ledger.ts ApplicationRubric: a fact of the run, beside its demand",
   },
-  "Rubric of its package": {
+  "Rubric of its item": {
     source:
-      "src/ledger.ts ApplicationRubric: the rubric version an application grades against is one its package's publication carried (RubricUse)",
+      "src/ledger.ts ApplicationRubric: the rubric version an application grades against is one its item applies (RubricApplied), as the publication's compile resolved it",
   },
   "Rubric published": {
     source:

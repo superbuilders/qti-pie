@@ -35,6 +35,11 @@
  * - **RubricUse** `(package, family, version) → digest`: each version a package's publication
  *   carries, with the digest it carried, held to the stored version's: a version published again
  *   with other content is refused, and with the same is no change.
+ * - **RubricApplied** `(package, path, family, version)`: each version an item of the package
+ *   applies, its `rubric-score` calls naming it, as the publication's compile resolved them
+ *   (`@qti-pie/processing`'s `CompiledItem.rubrics`), stored beside the item's verdict and a
+ *   version its package carried, so an item's read ({@link rubricRowsOf}) reads its own versions by
+ *   its key and no other of its package's.
  *
  * A version is a unit of its own, sealed at its founding (grizzle's `sealed`): the publication
  * that first carries it writes all of its rows, and no later write changes them, so a grade's laws
@@ -50,7 +55,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
-import { PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { rubricBodySource, rubricForms, rubricMisfit, rubricsOf } from "@qti-pie/processing";
 import type {
   Cap,
@@ -64,7 +69,7 @@ import type {
 import { Array as Arr, Effect, Schema } from "effect";
 import { named } from "#ledger/laws.ts";
 
-const { Package } = Qti.relations;
+const { Document, Package } = Qti.relations;
 
 /**
  * How a version's levels combine, one arm a version (`@qti-pie/processing`'s `Combine`). Appended,
@@ -168,6 +173,16 @@ export const RubricCap = named(
   ),
 );
 
+export const RubricApplied = named(
+  "One application a version",
+  g.relation("RubricApplied", { ...versionFields, package: PackageName, path: EntryPath }, [
+    "package",
+    "path",
+    "family",
+    "version",
+  ]),
+);
+
 export const RubricUse = named(
   "One use a version",
   g.relation("RubricUse", { ...versionFields, digest: g.sha256, package: PackageName }, [
@@ -208,6 +223,7 @@ export const Rubrics = g.schema.extend(
     RubricKOfN,
     RubricCap,
     RubricUse,
+    RubricApplied,
   ],
   [
     named(
@@ -287,6 +303,17 @@ export const Rubrics = g.schema.extend(
       ),
     ),
     named("Use of a package", g.contained(g.on(RubricUse, "package"), g.on(Package, "package"))),
+    named(
+      "Application of a carried version",
+      g.contained(
+        g.on(RubricApplied, "package", "family", "version"),
+        g.on(RubricUse, "package", "family", "version"),
+      ),
+    ),
+    named(
+      "Application by a document",
+      g.contained(g.on(RubricApplied, "package", "path"), g.on(Document, "package", "path")),
+    ),
     g.unit.sealed("RubricVersion", versionFields),
     named(
       "Use of its version",
@@ -309,6 +336,7 @@ export type RubricsLevel = typeof Rubrics;
  */
 export const rubricWrites = {
   RubricAllAny: "insert",
+  RubricApplied: "insert",
   RubricCap: "insert",
   RubricCriterion: "insert",
   RubricKOfN: "insert",
@@ -479,24 +507,29 @@ export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
 );
 
 /**
- * The rubric versions a document's package's publication carried, as a read delivers them: each
- * version with its parts, an `"array"` attachment.
+ * The rubric versions an item applies (`RubricApplied`), as a read delivers them: each version
+ * with its parts, an `"array"` attachment. Its bound is the item's own: one probe of
+ * `RubricApplied`'s key by the item's (package, path), then, for each version the item applies,
+ * one probe of each part relation by the version's key, so its rows and bytes are those of the
+ * item's versions alone, whatever else its package carries (`#ledger/rubric-read.db.test.ts`).
  *
- * @param document - The document's key; its package's versions are read.
+ * @param document - The item document's key.
  * @param document.package - Its package.
+ * @param document.path - Its path.
  * @returns The read.
  */
 export const rubricRowsOf = (document: {
   readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  readonly path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
 }) =>
   g
     .query(Rubrics)
     .rule((r) => {
-      const { family, version } = g.v(RubricUse, "used");
+      const { family, version } = g.v(RubricApplied, "applied");
       const { body, combine, form, model } = g.v(RubricVersion, "version");
 
       return r
-        .match(RubricUse, { family, package: document.package, version })
+        .match(RubricApplied, { family, package: document.package, path: document.path, version })
         .match(RubricVersion, { body, combine, family, form, model, version })
         .find({ body, combine, family, form, model, version });
     })

@@ -30,7 +30,7 @@ import { readTypedAttribute, readTypedText } from "@qti-pie/processing/lexical.t
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";
-import { attributeValueOf, judgeDocument, ownTextOf, walk } from "#pantry/grammar/judge.ts";
+import { attributeValueOf, judgeDocument, judgment, ownTextOf, walk } from "#pantry/grammar/judge.ts";
 import type { LawName } from "#pantry/grammar/judge.ts";
 import type { Breach } from "#pantry/grammar/judge.ts";
 import { breachLine, noBound, textExplained } from "#pantry/grammar/explained.ts";
@@ -55,7 +55,10 @@ import type { Rule } from "#pantry/import/rules.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
-import type { XdmDocument, XdmElement } from "#pantry/model/xdm.ts";
+import { handleNameOf } from "#pantry/model/xdm.ts";
+import type { ExpandedName, XdmChild, XdmDocument, XdmElement } from "#pantry/model/xdm.ts";
+import { rubricBlockMisfit, rubricForms } from "@qti-pie/processing";
+import type { RubricNode } from "@qti-pie/processing";
 import { sha256Of } from "#pantry/import/extract.ts";
 import { PackageReadError, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile, PackageLocation } from "#pantry/package/read.ts";
@@ -1105,6 +1108,89 @@ const servedByExtension = (path: string): boolean =>
   Object.hasOwn(extensionMediaTypes, extensionOf(path));
 
 /**
+ * The `use`s of a rubric block that shows a rubric version's text, one a form
+ * (`@qti-pie/processing`'s `rubricForms`).
+ */
+const rubricTextUses: ReadonlySet<string> = new Set(rubricForms.map((form) => `ext:${form}`));
+
+/**
+ * An element's expanded name: a closed kind's, by the grammar's `ElementName`; a foreign
+ * element's own.
+ *
+ * @param element - The element.
+ * @returns Its name, none for a closed kind no name holds.
+ */
+const elementNameOf = (element: XdmElement<Composed>): Option.Option<ExpandedName> =>
+  element._tag === "element"
+    ? judgment.grammar.kinds.elementName.lookup({ kind: element.kind })
+    : Option.some(element.name);
+
+/**
+ * Whether a child is a rubric block of a rubric text's use.
+ *
+ * @param child - The child.
+ * @returns Whether it is.
+ */
+const isRubricTextBlock = (child: XdmChild<Composed>): child is XdmElement<Composed> =>
+  child._tag !== "text" &&
+  child._tag !== "ws" &&
+  child._tag !== "comment" &&
+  child._tag !== "pi" &&
+  child._tag !== "entityRef" &&
+  Option.exists(elementNameOf(child), ({ local }) => local === "qti-rubric-block") &&
+  Option.exists(attributeValueOf(child, "use"), (use) => rubricTextUses.has(collapsed(use)));
+
+/**
+ * An element as the rubric text block law reads it (`@qti-pie/processing`'s
+ * `rubricBlockMisfit`): its expanded name, each attribute's (`local`, or `{namespace}local`; an
+ * open name, which no rubric text block may write, as its class), whether it declares a namespace,
+ * and its content: character data with its value, and every other node as more.
+ *
+ * @param element - The element.
+ * @returns It, so read.
+ */
+const rubricNodeOf = (
+  element: XdmElement<Composed>,
+): Extract<RubricNode, { readonly kind: "element" }> => {
+  const name = Option.getOrElse(elementNameOf(element), () => ({ local: "", namespace: "" }));
+
+  return {
+    attributes: element.attributes.map(({ name: attribute }) => {
+      if (attribute._tag !== "closed") {
+        return `{open}${attribute._tag}`;
+      }
+
+      const { local, namespace } = handleNameOf(attribute.handle);
+
+      return namespace === "" ? local : `{${namespace}}${local}`;
+    }),
+    children: element.children.map((child): RubricNode => {
+      switch (child._tag) {
+        case "text":
+        case "ws": {
+          return { kind: "text", value: child.value };
+        }
+        case "comment":
+        case "entityRef":
+        case "pi": {
+          return { kind: "other" };
+        }
+        case "element":
+        case "foreign-element":
+        case "no-namespace-element":
+        case "own-namespace-element": {
+          return rubricNodeOf(child);
+        }
+      }
+    }),
+    declares: element.namespaces.length > 0,
+    kind: "element",
+    local: name.local,
+    namespace: name.namespace,
+  };
+};
+
+/**
  * Hold a stored document to the strict subset admission keeps beyond the grammar (design T,
  * "strict-subset census"), each refusal named by its rule:
  *
@@ -1120,6 +1206,10 @@ const servedByExtension = (path: string): boolean =>
  *   `primary-path` or `fallback-path` resolved from the package's root with `.js` appended unless
  *   it ends so, whose file the media policy serves (`pci-module-location`); and each configuration
  *   its modules child writes names such a file (`pci-configuration-location`).
+ * - `rubric-text-block`: a `qti-rubric-block` whose `use` is a rubric text's (`ext:criteria`,
+ *   `ext:grading-prompt`) that shows more than its text or stands elsewhere than directly in an
+ *   item's `qti-item-body` (`@qti-pie/processing`'s `rubricBlockMisfit`, the one law, which the
+ *   compile reads too), so the text compared with its rubric version is all it shows.
  *
  * @param document - The document.
  * @param byPath - The package's entries, by path.
@@ -1136,6 +1226,18 @@ const strictSubset = (
     );
   const refusals: Problem[] = [];
   walk(document.tree, ({ element, kind, path }) => {
+    for (const child of element.children) {
+      if (isRubricTextBlock(child)) {
+        const why = rubricBlockMisfit(
+          rubricNodeOf(child),
+          document.root === "item" && kind === "qti-item-body",
+        );
+        if (why !== undefined) {
+          refusals.push(ruled(document.path, "rubric-text-block", `${path}: ${why}`));
+        }
+      }
+    }
+
     if (kind === "xi:include") {
       refusals.push(
         ruled(

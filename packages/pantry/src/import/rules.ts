@@ -36,6 +36,7 @@ const codecRules = [
   "xi-include",
   "media-external",
   "plate-details",
+  "rubric-text-block",
 ] as const satisfies readonly DisjointFromLaws<CodecRule>[];
 
 /**
@@ -65,6 +66,7 @@ type CodecRule =
   | "pci-module-location"
   | "plate-details"
   | "reader-refusal"
+  | "rubric-text-block"
   | "xi-include"
   | "zip-format";
 
@@ -115,6 +117,7 @@ export const subsetRules: ReadonlySet<string> = new Set<(typeof codecRules)[numb
   "pci-entry-module",
   "pci-module-location",
   "plate-details",
+  "rubric-text-block",
   "xi-include",
 ]);
 

@@ -32,7 +32,7 @@ import type {
   RecordedEntry,
   TypeSpec,
 } from "#processing/operator.ts";
-import { rubricKey, rubricMisfit } from "#processing/rubric.ts";
+import { rubricMisfit } from "#processing/rubric.ts";
 import type { Rubric } from "#processing/rubric.ts";
 import { nullOf } from "#processing/value.ts";
 import type { Null, Scalars, Single, Value } from "#processing/value.ts";
@@ -214,7 +214,7 @@ const rubricOf = (
       version.base === "integer",
     "an admitted rubric-graded call names its rubric version by an identifier and an integer",
   );
-  const rubric = context.rubrics.get(rubricKey(family.value, version.value));
+  const rubric = context.rubric(family.value, version.value);
   if (rubric === undefined) {
     return {
       detail: `publish the rubric version ${family.value} ${String(version.value)} that ${entry.name} names, beside the package`,

@@ -13,6 +13,7 @@ import type {
 } from "#processing/ir.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import type { Demand } from "#processing/run.ts";
+import type { Rubrics } from "#processing/rubric.ts";
 import type { Digest, Null, Single, Value, ValueType } from "#processing/value.ts";
 
 /**
@@ -377,6 +378,12 @@ export interface CompiledItem {
    */
   readonly maximum: number | undefined;
   readonly responseProcessing: readonly ResponseRule[];
+  /**
+   * The rubric versions its `rubric-score` calls name, by key, which the rubric law holds to its
+   * response processing: the versions a host stores the item as applying and reads with it, and
+   * no other of its package's.
+   */
+  readonly rubrics: Rubrics;
   readonly templateProcessing: readonly TemplateRule[];
 }
 

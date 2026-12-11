@@ -20,14 +20,15 @@ import {
   blockSeparator,
   rubricBlockMismatch,
   rubricBodyOf,
+  rubricBlockMisfit,
   rubricForms,
   rubricMisfit,
 } from "#processing/rubric.ts";
-import type { Rubric, RubricBlock, RubricForm } from "#processing/rubric.ts";
+import type { Rubric, RubricBlock, RubricForm, RubricNode } from "#processing/rubric.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { rootOf } from "#processing/test/xml.ts";
-import { attributeOf } from "#processing/xml.ts";
-import type { XmlElement } from "#processing/xml.ts";
+import { attributeOf, qtiNamespace } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * The fixtures' rubrics, each with whether its emitted block keeps its source's text.
@@ -79,6 +80,35 @@ const blockIn = (file: string): RubricBlock => {
     view: (attributeOf(root, "view") ?? "").split(" "),
   };
 };
+
+/**
+ * The namespace XML binds `xmlns` to, a namespace declaration's as the reader keeps it.
+ */
+const xmlns = "http://www.w3.org/2000/xmlns/";
+
+/**
+ * A node as the rubric text block law reads it, read here from the XML reader's tree.
+ *
+ * @param node - The node.
+ * @returns It, so read.
+ */
+const nodeOf = (node: XmlNode): RubricNode =>
+  node.kind === "text"
+    ? { kind: "text", value: node.value }
+    : node.kind === "element"
+      ? {
+          attributes: node.attributes.flatMap(({ local, namespace }) =>
+            namespace === xmlns ? [] : [local],
+          ),
+          children: node.children.map(nodeOf),
+          declares: node.attributes.some(
+            ({ namespace }, index) => namespace === xmlns && index > 0,
+          ),
+          kind: "element",
+          local: node.local,
+          namespace: node.namespace,
+        }
+      : { kind: "other" };
 
 /**
  * The version a block authors: one criterion, its body the block's text as its author wrote it,
@@ -231,6 +261,94 @@ describe("a rubric block against its version's text", () => {
             rubricBlockMismatch([authored], own) === undefined,
             kept,
             `${name}: the source's block is the emitted version exactly where the text is kept`,
+          );
+        },
+      );
+    },
+  );
+
+  it.effect(
+    "shows its text alone, as each real block does, placed in its item's body, and nothing more",
+    (ctx) => {
+      const planted: readonly (readonly [string, (xml: string) => string, boolean, boolean])[] = [
+        ["as written", (xml) => xml, true, true],
+        ["placed elsewhere than in an item's body", (xml) => xml, false, false],
+        [
+          "a span before its text",
+          (xml) => xml.replace("<qti-content-body>", "<qti-content-body><span>Note</span>"),
+          true,
+          false,
+        ],
+        [
+          "an image after its text",
+          (xml) =>
+            xml.replace("</qti-content-body>", '<img src="a.png" alt="A"/></qti-content-body>'),
+          true,
+          false,
+        ],
+        [
+          "a comment after its text",
+          (xml) => xml.replace("</qti-content-body>", "<!-- hidden --></qti-content-body>"),
+          true,
+          false,
+        ],
+        [
+          "a stylesheet beside its body",
+          (xml) =>
+            xml.replace(
+              "<qti-content-body>",
+              '<qti-stylesheet href="a.css" type="text/css"/><qti-content-body>',
+            ),
+          true,
+          false,
+        ],
+        [
+          "a class on its body",
+          (xml) => xml.replace("<qti-content-body>", '<qti-content-body class="x">'),
+          true,
+          false,
+        ],
+        [
+          "a label on the block",
+          (xml) => xml.replace("<qti-rubric-block ", '<qti-rubric-block label="x" '),
+          true,
+          false,
+        ],
+      ];
+      const [first, ...rest] = files.flatMap((file) =>
+        planted.map(([variant]) => ({ file, variant })),
+      );
+
+      return everyMember(
+        ctx,
+        {
+          box: "the eight real blocks, each as written, placed elsewhere, and with an element, a comment, a stylesheet or an attribute planted in it",
+          members: [first ?? assert.fail("a case"), ...rest],
+          oracle:
+            "alphatest's fixtures of 2026-12-11 (text alone, or Writing's one bare pre); the rule of 2026-12-11: a rubric text block shows its text and nothing more",
+          suite: "processing/rubric-text-block",
+        },
+        ({ file, variant }) => {
+          const [, written, placed, holds] =
+            planted.find(([each]) => each === variant) ?? assert.fail(variant);
+          const body = rootOf(
+            `<qti-item-body xmlns="${qtiNamespace}">${written(
+              readFileSync(
+                new URL(`alpha/fixtures/rubric-blocks/${file}`, import.meta.url),
+                "utf8",
+              ),
+            )}</qti-item-body>`,
+          );
+          const block =
+            body.children.find(
+              (child): child is XmlElement =>
+                child.kind === "element" && child.local === "qti-rubric-block",
+            ) ?? assert.fail(`${file}: a block`);
+          const node = nodeOf(block);
+          assert.strictEqual(
+            node.kind === "element" && rubricBlockMisfit(node, placed) === undefined,
+            holds,
+            `${file}, ${variant}`,
           );
         },
       );

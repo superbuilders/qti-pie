@@ -271,7 +271,7 @@ export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]
  *   field.
  * - **ApplicationRubric**: the rubric version each application the grade demanded grades against, as
  *   the compile resolved its literals: a fact of the grade, which only its write stores, a
- *   reference to a version its package's publication carried (`RubricUse`).
+ *   reference to a version its item applies (`RubricApplied`).
  *
  * Every value is one cell, `value: QtiValue` (`#ledger/scalars.ts`), grizzle's typed sum over
  * pantry's `BaseType` roster: its tag is its base type, and its arm its columns as PostgreSQL
@@ -318,7 +318,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     OutcomeHiddenFromCandidate,
     Package,
     RecordedApplication,
-    RubricUse,
+    RubricApplied,
     RubricVersion,
     TypedDeclarationName,
   } = qti.relations;
@@ -1307,8 +1307,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * The rubric version an application the attempt's run demanded grades against (`rubric-score`'s
    * family and version, as the compile resolved them): a fact of the run, which only the grade
-   * write stores, beside its demand, a reference to a version its package's publication carried
-   * (`RubricUse`), never a copy, so the request's criteria and model and the bound on each level
+   * write stores, beside its demand, a reference to a version its item applies (`RubricApplied`),
+   * never a copy, so the request's criteria and model and the bound on each level
    * are that version's. An application of an operator that grades against none has no row.
    */
   const ApplicationRubric = named(
@@ -1887,10 +1887,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
-        "Rubric of its package",
+        "Rubric of its item",
         g.contained(
-          g.on(ApplicationRubric, "package", "family", "version"),
-          g.on(RubricUse, "package", "family", "version"),
+          g.on(ApplicationRubric, "package", "path", "family", "version"),
+          g.on(RubricApplied, "package", "path", "family", "version"),
         ),
       ),
       named(
