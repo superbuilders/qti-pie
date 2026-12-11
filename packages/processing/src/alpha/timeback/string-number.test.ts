@@ -6,7 +6,9 @@
  * `Number()` over each operand, NaN NULL) wherever `read-number` and `Number()` read a typed text
  * alike, and differs exactly where they do not (`1,000`, `0x10`, `Infinity`). The items are
  * synthetic look-alikes of the store's class (a mapped string response, its feedback picked by a
- * numeric comparison).
+ * numeric comparison). A rewritten comparison keeps only the attributes the QTI 3.0.1 XSD declares
+ * for it (lines 27012-27126): the store writes a string comparison's `case-sensitive` on
+ * `qti-equal` (_27d7e03d72124651aa594981e2566f8c), which pantry's admission refuses.
  */
 import { noRubrics } from "#processing/rubric.ts";
 import { exhaust, drawn, explore } from "@bjornpagen/testing/explore";
@@ -382,6 +384,24 @@ describe("the converter string-number-comparison", () => {
       ),
     ),
   );
+
+  it("keeps on a rewritten qti-equal only the attributes the QTI 3.0.1 XSD declares for it, its tolerance still in force", () => {
+    const xml = mappedItem(
+      `<qti-equal case-sensitive="false" tolerance-mode="absolute" tolerance="0.5"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">7</qti-base-value></qti-equal>`,
+      "",
+    );
+    const equal = elements(stringNumberComparison(rootOf(xml))).find(
+      (each) => each.local === "qti-equal",
+    );
+    assert.deepStrictEqual(
+      equal?.attributes.map((attribute) => attribute.local),
+      ["tolerance-mode", "tolerance"],
+    );
+
+    const item = timeBack(xml);
+    assert.strictEqual(graded(item, "7.4"), "0 high", "within the absolute tolerance of 0.5");
+    assert.strictEqual(graded(item, "7.6"), "0 low");
+  });
 
   it("wraps only the string operands, each at a new place past the document's", () => {
     const root = rootOf(mappedItem(greater, ""));

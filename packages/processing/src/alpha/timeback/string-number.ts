@@ -59,15 +59,22 @@ export const oldServiceNumber = (text: string): number | undefined => {
 
 /**
  * The comparisons whose operands QTI 3.0.1 types single float or integer and the old service read
- * with `Number()`.
+ * with `Number()`, each with the attributes the QTI 3.0.1 XSD declares for it
+ * (`imsqti_asiv3p0p1_v1p0.xsd`: `qti-equal` lines 27012-27033, `qti-equal-rounded` lines
+ * 27113-27126; the ordering comparisons declare none). A comparison rewritten here keeps only
+ * these: the source writes others the old service ignored (`case-sensitive` on `qti-equal`, a
+ * string comparison's), and pantry's admission refuses an attribute the XSD does not declare.
  */
-const numericComparisons: ReadonlySet<string> = new Set([
-  "qti-equal",
-  "qti-equal-rounded",
-  "qti-gt",
-  "qti-gte",
-  "qti-lt",
-  "qti-lte",
+const numericComparisons: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [
+    "qti-equal",
+    new Set(["include-lower-bound", "include-upper-bound", "tolerance", "tolerance-mode"]),
+  ],
+  ["qti-equal-rounded", new Set(["figures", "rounding-mode"])],
+  ["qti-gt", new Set<string>()],
+  ["qti-gte", new Set<string>()],
+  ["qti-lt", new Set<string>()],
+  ["qti-lte", new Set<string>()],
 ]);
 
 /**
@@ -174,7 +181,9 @@ export const stringNumberComparison = (root: XmlElement): XmlElement => {
           [operand],
         );
   const visit = (parent: XmlElement): XmlElement => {
-    const comparison = parent.namespace === qtiNamespace && numericComparisons.has(parent.local);
+    const admitted =
+      parent.namespace === qtiNamespace ? numericComparisons.get(parent.local) : undefined;
+    const comparison = admitted !== undefined;
     const children = parent.children.map((child): XmlNode => {
       if (child.kind !== "element") {
         return child;
@@ -185,8 +194,19 @@ export const stringNumberComparison = (root: XmlElement): XmlElement => {
       return comparison && isSingleString(visited, strings) ? read(visited) : visited;
     });
     const changed = children.some((child, index) => child !== parent.children[index]);
+    if (!changed) {
+      return parent;
+    }
 
-    return changed ? { ...parent, children } : parent;
+    return admitted === undefined
+      ? { ...parent, children }
+      : {
+          ...parent,
+          attributes: parent.attributes.filter(
+            (attribute) => attribute.namespace === "" && admitted.has(attribute.local),
+          ),
+          children,
+        };
   };
 
   return visit(root);
