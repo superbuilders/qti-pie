@@ -20,6 +20,7 @@
  */
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { ResultSuite } from "#ledger/test/result-level.ts";
@@ -42,8 +43,31 @@ const movedLayerOf = (suite: MovedLogin, connection: gRuntime.DbConnection) =>
   );
 
 /**
- * The clocked login compiled for a moved clock from the run's snapshot, and its database layer
- * over the file's connection.
+ * The installation's clock, `qti.__now()`: every stamp and guard of the composition reads it, and
+ * it moves only for a login granted EXECUTE on it (grizzle's docs/operations.md, "No login holds
+ * EXECUTE on the installation's clock"), so the moved login is granted it on the file's copy, as
+ * its owner, before any case opens it. Production grants it to no login.
+ */
+const clockGrantedTo = (connection: gRuntime.DbConnection, suite: MovedLogin) =>
+  Effect.acquireUseRelease(
+    Effect.flatMap(migrationClientOf(connection.database), (client) =>
+      Effect.as(
+        Effect.promise(() => client.connect()),
+        client,
+      ),
+    ),
+    (client) =>
+      Effect.promise(() =>
+        client.query(
+          `GRANT EXECUTE ON FUNCTION "qti"."__now"() TO "${gRuntime.roleNameOf(suite, connection.roleSpace)}"`,
+        ),
+      ),
+    (client) => Effect.promise(() => client.end()),
+  );
+
+/**
+ * The clocked login compiled for a moved clock from the run's snapshot, its clock granted to it on
+ * the file's copy ({@link clockGrantedTo}), and its database layer over the file's connection.
  *
  * @param connection - The file's connection as the suite's login.
  * @param fs - The file system the snapshot is read from.
@@ -58,6 +82,7 @@ const movedOf = (connection: gRuntime.DbConnection, fs: FileSystem.FileSystem) =
       snapshot,
       ResultSuite.workload,
     );
+    yield* clockGrantedTo(connection, suite);
 
     return { layer: movedLayerOf(suite, connection), suite } as const;
   });
