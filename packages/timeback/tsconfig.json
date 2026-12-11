@@ -4,5 +4,5 @@
     "lib": ["esnext"],
     "types": ["node"]
   },
-  "include": ["src", "grizzle.config.ts"]
+  "include": ["src", "grizzle.config.ts", "vite.config.ts"]
 }
