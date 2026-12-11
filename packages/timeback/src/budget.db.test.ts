@@ -104,20 +104,23 @@ const metadataPerKey = 31;
 
 /**
  * The descents a key makes of each relation at qti-pie's pin while grizzle 6f78ed2d14's regression
- * stands, held exactly so it cannot grow before F-DELTA lands: 58 together at grizzle 47f03b72.
+ * stands, held exactly so it cannot grow before F-DELTA lands: 61 together at grizzle 47f03b72.
  * L1a's `LiveEntry` costs 12 a key of its upkeep (its stored rows, `VersionListing`, and the change
  * and key it re-derives), which the LiveEntry move after the weekend takes out of a metadata write;
- * D1's metadata strings as place rows cost 3, 2 fewer than the counted family's 5; and L1b's stored
+ * D1's metadata strings as place rows cost 3, 2 fewer than the counted family's 5; L1b's stored
  * `LiveFacet`, kept from `LiveEntry`'s moved row, costs 5 (its own stored rows 3, `LiveEntry`'s one
- * more, and one `VersionItemType` probe of an item's rule; lane TIMEBACK-PERF). The stored tables
- * are named by grizzle's digests: `__stored_2t5q6mixyv` is `CurrentChange`'s,
- * `__stored_owwum2stoq` `LiveEntry`'s, `__stored_n437c4f6um` `LiveFacet`'s.
+ * more, and one `VersionItemType` probe of an item's rule); and the revision cut's `ChangeRevision`
+ * 4 (the change it follows read, its own row, and `CurrentChange`'s join), `CurrentChange`'s own
+ * stored rows one fewer (lane TIMEBACK-PERF). The stored tables are named by grizzle's digests:
+ * `__stored_dqocumdrd6` is `CurrentChange`'s, `__stored_phdvanga7z` `LiveEntry`'s,
+ * `__stored_n437c4f6um` `LiveFacet`'s.
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
-  __stored_2t5q6mixyv: 3,
+  __stored_dqocumdrd6: 2,
   __stored_n437c4f6um: 3,
-  __stored_owwum2stoq: 3,
+  __stored_phdvanga7z: 3,
   __timeback_key_head_2rcllqvhhn: 2,
+  change_revision: 4,
   document_change: 30,
   document_key: 4,
   document_metadata: 3,

@@ -172,6 +172,16 @@ describe("a publish", () => {
                     number: 0n,
                     seq: 0n,
                   }),
+                  ChangeRevision: [
+                    {
+                      floor: 0n,
+                      identifier,
+                      kind: "item",
+                      revision: 1n,
+                      seq: 0n,
+                      source: "timeback",
+                    },
+                  ],
                   DocumentChange: [
                     {
                       createdAt: micros,
@@ -183,7 +193,6 @@ describe("a publish", () => {
                       kind: "item",
                       metadataSeq: 0n,
                       ownerSeq: 0n,
-                      revision: 1n,
                       seq: 0n,
                       source: "timeback",
                       standing: "live",
@@ -342,6 +351,16 @@ describe("a publish", () => {
                     number: 0n,
                     seq: 0n,
                   }),
+                  ChangeRevision: [
+                    {
+                      floor: 0n,
+                      identifier,
+                      kind: "item",
+                      revision: 1n,
+                      seq: 0n,
+                      source: "timeback",
+                    },
+                  ],
                   DocumentChange: [
                     {
                       createdAt: micros,
@@ -353,7 +372,6 @@ describe("a publish", () => {
                       kind: "item",
                       metadataSeq: 0n,
                       ownerSeq: 0n,
-                      revision: 1n,
                       seq: 0n,
                       source: "timeback",
                       standing: "live",

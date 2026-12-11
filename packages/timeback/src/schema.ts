@@ -22,26 +22,28 @@
  *   greatest row identity, written by the loader at the freeze; no change of this store commits
  *   before it ("Above the floor"), and no key it creates sorts before a loaded one ("Created after
  *   the load").
- * - **{@link DocumentChange}** `(kind, identifier, at) → seq, revision, source, standing, createdAt,
- *   updatedAt, version, ownerSeq, hasOwner, metadataSeq, hasMetadata, toolsSeq, hasTools`: closed,
- *   one row per change of the key (content, metadata, tools, withdrawal, revival, owner), its `at`
- *   the database's clock, stamped, strictly rising within the key: the log's order, never served.
- *   Its `seq` is gapless from 0 and a key ("Changes gapless"): a write inserts the seq after the
- *   one it read, so a write that read a change another write has since followed meets that write's
- *   row at `(kind, identifier, seq)` and is refused whole, its package with it, which is If-Match's
- *   412 and a lost race alike. Its `revision` (the ETag) rises with `seq` ("Revisions rise") and is
- *   above its `floor` ("Above the floor"): {@link RevisionFloor}'s for a change of this store,
- *   which a containment holds equal to the one stored floor, and 0 for TimeBack's loaded changes,
- *   whose revisions are TimeBack's own. `createdAt` and `updatedAt` are the API's times, stated
- *   microseconds ({@link DocumentTime}): TimeBack's own for a loaded change (`source` `timeback`),
- *   the database's clock never below the change it follows for this store's ("Times"). `version` is
- *   the kept version the key serves after the change (design T, Neon round 2 A-12). Each change
- *   after the first follows its predecessor by one closed step ("Change step", on
- *   {@link ChangeStep}): after a live change it continues the key (createdAt carried; owner,
- *   metadata and tools each kept with its presence or set by this change), and after a withdrawn
- *   change it revives it (live, createdAt = updatedAt; owner, metadata and a test's tools set by
- *   it). TimeBack's loaded history is held to each step's structure, not to its times, and comes
- *   first ("Loaded history first"). {@link CurrentChange}, derived and stored, is its latest.
+ * - **{@link DocumentChange}** `(kind, identifier, at) → seq, source, standing, createdAt, updatedAt,
+ *   version, ownerSeq, hasOwner, metadataSeq, hasMetadata, toolsSeq, hasTools`: closed, one row per
+ *   change of the key (content, metadata, tools, withdrawal, revival, owner), its `at` the
+ *   database's clock, stamped, strictly rising within the key: the log's order, never served. Its
+ *   `seq` is gapless from 0 and a key ("Changes gapless"): a write inserts the seq after the one it
+ *   read, so a write that read a change another write has since followed meets that write's row at
+ *   `(kind, identifier, seq)` and is refused whole, its package with it, which is If-Match's 412
+ *   and a lost race alike. The changes of a key are ordered by `seq` alone. Its `floor` is
+ *   {@link RevisionFloor}'s for a change of this store, which a containment holds equal to the one
+ *   stored floor, and 0 for TimeBack's loaded changes. Its revision, the ETag, is a fact of its own
+ *   ({@link ChangeRevision}), TimeBack's as upstream held it (0 included) or absent for a loaded
+ *   history row, which held none; every change of this store has one, above the floor. `createdAt`
+ *   and `updatedAt` are the API's times, stated microseconds ({@link DocumentTime}): TimeBack's own
+ *   for a loaded change (`source` `timeback`), the database's clock never below the change it
+ *   follows for this store's ("Times"). `version` is the kept version the key serves after the
+ *   change (design T, Neon round 2 A-12). Each change after the first follows its predecessor by
+ *   one closed step ("Change step", on {@link ChangeStep}): after a live change it continues the
+ *   key (createdAt carried; owner, metadata and tools each kept with its presence or set by this
+ *   change), and after a withdrawn change it revives it (live, createdAt = updatedAt; owner,
+ *   metadata and a test's tools set by it). TimeBack's loaded history is held to each step's
+ *   structure, not to its times, and comes first ("Loaded history first"). {@link CurrentChange},
+ *   derived and stored, is its latest.
  * - **{@link DocumentVersion}** `(kind, identifier, number) → content, seq`: every number the key's
  *   history holds, gapless from 0 ("Versions gapless"), `kept` or `lost` (a version the source
  *   store never kept, or whose content no conversion admits: `?version=` answers 404 there, as
@@ -143,7 +145,7 @@ const ncName =
 export const documentLaws = {
   "Above the floor": {
     source:
-      "plan §3 (ETag), timeback-layer-review G11 and timeback-review-fold 5: no change of this store commits before the one floor, TimeBack's last revision at the freeze, and its writer computes each revision above it",
+      "plan §3 (ETag), timeback-layer-review G11 and timeback-review-fold 5: no change of this store commits before the one floor, TimeBack's last revision at the freeze, and its writer computes each revision above it; a loaded change keeps TimeBack's own revision, 0 included (the coordinator's ruling of 2026-12-11, option 2; beyond-qti-2 migration 0012: rows stored before it are at 0)",
   },
   "Bundle once": {
     source:
@@ -170,7 +172,8 @@ export const documentLaws = {
       "QTI-service's list routes (lane TIMEBACK-PERF): TimeBack breaks a list's ties by its rows' insert identity against the sort, so every key a create makes sorts after every key the load wrote; the freeze's floor names the greatest loaded identity",
   },
   "Current change": {
-    source: "every key has a latest change, derived and stored",
+    source:
+      "every key has a change, and its latest, with its revision, is derived and stored: a key whose latest change is a loaded history row (TimeBack's history holds no revision) has no current change until the load states its current row, so no read serves a revision that is not TimeBack's (the coordinator's ruling of 2026-12-11, option 2)",
   },
   "Current version kept": {
     source:
@@ -257,8 +260,9 @@ export const documentLaws = {
     source:
       "QTI-service's ruling of 2026-12-11 (95 TimeBack sliders below 0, 56 graded upstream on raw values): the converted item's values are the source's plus an exact offset, which a grading adds to a posted raw value",
   },
-  "Revisions rise": {
-    source: "plan §3 and timeback-layer-review G11: a key's revisions rise with its changes",
+  "Revision of a change": {
+    source:
+      "the coordinator's ruling of 2026-12-11 (option 2) and beyond-qti-2 9d08345 (migration 0012, http/revision.ts): a change's revision is upstream's value, served byte for byte as the ETag and a write's revision, present where upstream holds one (every current row, NOT NULL) and absent for a history row (TimeBack's history tables hold none); every change of this store has one, and a key's current change has one",
   },
   "Source kept": {
     source:
@@ -524,7 +528,6 @@ export const DocumentChange = named(
       hasTools: g.bool,
       metadataSeq: g.natural,
       ownerSeq: g.natural,
-      revision: g.natural,
       seq: g.natural,
       source: g.closedId(ChangeSource),
       standing: g.closedId(Standing),
@@ -536,6 +539,28 @@ export const DocumentChange = named(
     (c) => ({
       prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(c.seq), 1n), g.int8)),
     }),
+  ),
+);
+
+/**
+ * A change's revision, the ETag TimeBack serves: TimeBack's own for a loaded change, as upstream
+ * held it (0 for a row stored before upstream's migration 0012), and one past the greater of the
+ * change it follows and the floor for this store's. A loaded history row held none, so it has no
+ * row here: a missing value is a row absent, never a number made up. `floor` and `source` are the
+ * change's own ("Revision of a change"), so "Above the floor" reads one row.
+ */
+export const ChangeRevision = named(
+  "Revision of a change",
+  g.relation(
+    "ChangeRevision",
+    {
+      ...keyed,
+      floor: g.natural,
+      revision: g.natural,
+      seq: g.natural,
+      source: g.closedId(ChangeSource),
+    },
+    ["identifier", "kind", "seq"],
   ),
 );
 
@@ -1729,6 +1754,7 @@ export const TimebackStored = g.schema.extend(
     RevisionFloor,
     Standing,
     DocumentChange,
+    ChangeRevision,
     PutOutcome,
     PutAttempt,
     DocumentVersion,
@@ -1892,6 +1918,13 @@ export const TimebackStored = g.schema.extend(
     ),
     named("Document key", g.key(g.on(DocumentKey, "kind", "name"))),
     named(
+      "Current change",
+      g.contained(
+        g.on(DocumentKey, "kind", "identifier"),
+        g.on(DocumentChange, "kind", "identifier"),
+      ),
+    ),
+    named(
       "Changes gapless",
       g.contained(
         g.on(DocumentChange, "kind", "identifier"),
@@ -1959,11 +1992,33 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Above the floor",
-      g.check("Revision_above_its_floor", DocumentChange, (c) =>
-        g.Logic.and([
-          g.Logic.gt(c.revision, c.floor),
-          g.Logic.or([g.Logic.eq(c.source, "store"), g.Logic.eq(c.floor, 0n)]),
-        ]),
+      g.check("Loaded_at_no_floor", DocumentChange, (c) =>
+        g.Logic.or([g.Logic.eq(c.source, "store"), g.Logic.eq(c.floor, 0n)]),
+      ),
+    ),
+    named(
+      "Above the floor",
+      g.check("Revision_above_its_floor", ChangeRevision, (c) =>
+        g.Logic.or([g.Logic.eq(c.source, "timeback"), g.Logic.gt(c.revision, c.floor)]),
+      ),
+    ),
+    named(
+      "Revision of a change",
+      g.contained(
+        g.on(ChangeRevision, "kind", "identifier", "seq", "floor", "source"),
+        g.on(DocumentChange, "kind", "identifier", "seq", "floor", "source"),
+      ),
+    ),
+    named(
+      "Revision of a change",
+      g.contained(
+        g.on(
+          g.select(DocumentChange, (c) => g.Logic.eq(c.source, "store")),
+          "kind",
+          "identifier",
+          "seq",
+        ),
+        g.on(ChangeRevision, "kind", "identifier", "seq"),
       ),
     ),
     named(
@@ -2980,13 +3035,18 @@ export const StructuredTestSection = g.derived(
 
 /**
  * Each key's latest change, the one no change follows, with every fact it states, its version
- * among them: derived and stored, so a read of a key's state is one probe of this relation's key,
- * whatever the length of the key's history, and never a range over its changes.
+ * among them, and its revision ({@link ChangeRevision}): derived and stored. A key whose latest
+ * change has no revision, a loaded history row before the load states the key's current row, has
+ * none, so no read serves it; every change of this store has a revision ("Revision of a change"),
+ * and every current row TimeBack holds does. Stored, so a read of a key's state is one probe of
+ * this relation's key, whatever the length of the key's history, and never a range over its
+ * changes.
  */
 export const CurrentChange = g.derived(
   "CurrentChange",
   g.query(TimebackStored).rule((r) => {
     const c = g.v(DocumentChange, "currentChange");
+    const { revision } = g.v(ChangeRevision, "currentRevision");
     const fields = {
       at: c.at,
       createdAt: c.createdAt,
@@ -2997,7 +3057,6 @@ export const CurrentChange = g.derived(
       kind: c.kind,
       metadataSeq: c.metadataSeq,
       ownerSeq: c.ownerSeq,
-      revision: c.revision,
       seq: c.seq,
       standing: c.standing,
       toolsSeq: c.toolsSeq,
@@ -3007,6 +3066,7 @@ export const CurrentChange = g.derived(
 
     return r
       .match(DocumentChange, fields)
+      .match(ChangeRevision, { identifier: c.identifier, kind: c.kind, revision, seq: c.seq })
       .where(
         r.not(DocumentChange, {
           identifier: c.identifier,
@@ -3014,7 +3074,7 @@ export const CurrentChange = g.derived(
           prior: g.Type.base(c.seq),
         }),
       )
-      .find(fields);
+      .find({ ...fields, revision });
   }),
 );
 
@@ -3104,7 +3164,6 @@ export const ChangeStep = g.derived(
         metadataSeq: change.metadataSeq,
         ownerSeq: change.ownerSeq,
         prior: g.Type.base(before.seq),
-        revision: change.revision,
         seq: change.seq,
         source: change.source,
         standing: change.standing,
@@ -3121,7 +3180,6 @@ export const ChangeStep = g.derived(
         kind: change.kind,
         metadataSeq: before.metadataSeq,
         ownerSeq: before.ownerSeq,
-        revision: before.revision,
         seq: before.seq,
         source: before.source,
         standing: before.standing,
@@ -3144,13 +3202,11 @@ export const ChangeStep = g.derived(
         priorHasTools: before.hasTools,
         priorMetadataSeq: before.metadataSeq,
         priorOwnerSeq: before.ownerSeq,
-        priorRevision: before.revision,
         priorSource: before.source,
         priorStanding: before.standing,
         priorToolsSeq: before.toolsSeq,
         priorUpdatedAt: before.updatedAt,
         priorVersion: before.version,
-        revision: change.revision,
         seq: change.seq,
         source: change.source,
         standing: change.standing,
@@ -3269,10 +3325,6 @@ export const Timeback = g.schema.extend(
   ],
   [
     named(
-      "Revisions rise",
-      g.check("Revision_rises", ChangeStep, (s) => g.Logic.gt(s.revision, s.priorRevision)),
-    ),
-    named(
       "Loaded history first",
       g.check("Loaded_before_stored", ChangeStep, (s) =>
         g.Logic.or([g.Logic.eq(s.source, "store"), g.Logic.eq(s.priorSource, "timeback")]),
@@ -3346,13 +3398,6 @@ export const Timeback = g.schema.extend(
       "Version of a change",
       g.check("Version_after_its_predecessor", VersionAfter, (v) =>
         g.Logic.gt(v.number, v.priorVersion),
-      ),
-    ),
-    named(
-      "Current change",
-      g.contained(
-        g.on(DocumentKey, "kind", "identifier"),
-        g.on(CurrentChange, "kind", "identifier"),
       ),
     ),
     named("Current change", g.key(g.on(CurrentChange, "identifier", "kind"))),

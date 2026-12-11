@@ -17,7 +17,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
-import { assertThat, setOf } from "@bjornpagen/testing/matcher";
+import { assertThat, multisetOf, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -382,7 +382,7 @@ describe("a filtered list", () => {
           type: ["choice", "text-entry", "unknown", "choice"][k % 4] ?? "unknown",
           updatedAt: epoch + BigInt(((k * 5) % 8) * 1000) + 500n,
           ...(k % 3 === 0 ? { owner: "alice" } : k % 3 === 1 ? { owner: "bob" } : {}),
-          ...(k % 2 === 0
+          ...(k % 2 === 0 || k === 7
             ? { metadata: { level: `x${String(k % 3)}`, tags: k % 4 === 0 ? ["a", "b"] : ["c"] } }
             : {}),
           ...(k % 4 === 0 ? { prompt: "Find the Value" } : {}),
@@ -437,7 +437,7 @@ describe("a filtered list", () => {
           );
         const factsOf = (row: Row, published: Published, k: number) => {
           const micros = epoch;
-          const { change, key } = loadedChangeOf(published, micros, BigInt(100 + k));
+          const { change, key, revision } = loadedChangeOf(published, micros, BigInt(100 + k));
           const metadata = row.metadata;
           const strings =
             metadata === undefined
@@ -533,6 +533,7 @@ describe("a filtered list", () => {
                   : [],
             },
             key,
+            revision,
           };
         };
 
@@ -561,6 +562,7 @@ describe("a filtered list", () => {
               facts: {
                 insert: {
                   ...loaded.facts.insert,
+                  ChangeRevision: itemFacts.map(({ revision }) => revision),
                   DocumentChange: itemFacts.map(({ change }) => change),
                   DocumentKey: itemFacts.map(({ key }) => key),
                   DocumentMetadata: itemFacts.flatMap(({ facts }) => facts.DocumentMetadata),
@@ -582,13 +584,22 @@ describe("a filtered list", () => {
                 insert: {
                   BodyContent: [],
                   BodySlot: [],
+                  ChangeRevision: [
+                    {
+                      floor: 0n,
+                      identifier: gone.identifier,
+                      kind: gone.kind,
+                      revision: 2n,
+                      seq: 1n,
+                      source: "timeback" as const,
+                    },
+                  ],
                   ChoiceRename: [],
                   ContentJson: [],
                   ContentRawXml: [],
                   DocumentChange: [
                     {
                       ...gone,
-                      revision: 2n,
                       seq: 1n,
                       standing: "withdrawn" as const,
                       updatedAt: documentTime(gone.updatedAt + 1n),
@@ -632,7 +643,7 @@ describe("a filtered list", () => {
                   kind: "test",
                   refNames: row.refs.map((_, place) => `r${String(place)}`),
                 });
-                const { change, facts, key } = factsOf(row, doc, 20 + k);
+                const { change, facts, key, revision } = factsOf(row, doc, 20 + k);
                 const timeback = timebackFactsOf([doc]);
                 const outcome = yield* db.workload.loadTestPublished.once({
                   facts: {
@@ -641,6 +652,7 @@ describe("a filtered list", () => {
                       ...timeback,
                       ...structureFactsOf(doc),
                       ...facts,
+                      ChangeRevision: [revision],
                       DocumentChange: [change],
                       DocumentKey: [key],
                     },
@@ -750,6 +762,21 @@ describe("a filtered list", () => {
         yield* Effect.provide(
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const levelled = [
+              ...(yield* db.workload.keysWithMetadata.once({
+                facts: {},
+                params: { depth: 1n, kind: "item", path: "level", value: "x1" },
+              })),
+            ].map((row) => row.identifier);
+            assertThat(
+              levelled,
+              multisetOf(
+                items
+                  .filter((row) => row.live && row.metadata?.["level"] === "x1")
+                  .map((row) => row.identifier),
+              ),
+              "metadata.level='x1' finds live keys alone, as upstream's deleted_at IS NULL: the withdrawn key holding it is absent",
+            );
             const listOf = (
               kind: "item" | "test",
               junction: "AND" | "OR",

@@ -58,9 +58,10 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * `FeedbackQuestionWithdrawn`; `LiveFeedback`, `LiveQuestionFeedback`, lane TIMEBACK-FEEDBACK);
  * D1's `PutAttempt`, always empty, and `TitleBytes`, each title once by its digest; and the list
  * facts of L1b, `VersionItemType`, `VersionItemCount`, `VersionTestMode`, `VersionPrompt` and
- * `MetadataFacet`, and the stored `LiveFacet` (lane TIMEBACK-PERF), as generated.
+ * `MetadataFacet`, and the stored `LiveFacet`; and the revision cut's `ChangeRevision` (lane
+ * TIMEBACK-PERF), as generated.
  */
-const tableBudget = 56;
+const tableBudget = 57;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -72,10 +73,11 @@ const tableBudget = 56;
  * key its question's type is held to, LiveFeedback's and LiveQuestionFeedback's keys, and the
  * floor's feedback ordinal's key; D1's `PutAttempt` key and the place keys and gapless
  * containments of the five families it restates as place rows (findings row 74), and
- * `TitleBytes`'s key; and the list facts' keys and their containments' indexes (L1b), and
- * `LiveFacet`'s key and one index a sort (lane TIMEBACK-PERF), as generated.
+ * `TitleBytes`'s key; the list facts' keys and their containments' indexes (L1b), and
+ * `LiveFacet`'s key and one index a sort; and `ChangeRevision`'s key and its two containments'
+ * indexes (lane TIMEBACK-PERF), as generated.
  */
-const indexBudget = 117;
+const indexBudget = 119;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

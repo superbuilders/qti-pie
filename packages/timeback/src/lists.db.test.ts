@@ -251,7 +251,6 @@ describe("a list of live items", () => {
           : [
               {
                 ...change,
-                revision: 2n,
                 seq: 1n,
                 standing: "withdrawn" as const,
                 updatedAt: documentTime(row.updatedAt),
@@ -272,6 +271,14 @@ describe("a list of live items", () => {
               insert: {
                 BodyContent: [],
                 BodySlot: [],
+                ChangeRevision: withdrawals.map((change) => ({
+                  floor: 0n,
+                  identifier: change.identifier,
+                  kind: change.kind,
+                  revision: 2n,
+                  seq: change.seq,
+                  source: "timeback" as const,
+                })),
                 ChoiceRename: [],
                 ContentJson: [],
                 ContentRawXml: [],

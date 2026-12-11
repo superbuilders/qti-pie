@@ -722,7 +722,6 @@ export const loadedChangeOf = (published: Published, micros: bigint, ordinal: bi
     kind: published.kind,
     metadataSeq: 0n,
     ownerSeq: 0n,
-    revision: 1n,
     seq: 0n,
     source: "timeback",
     standing: "live",
@@ -738,6 +737,14 @@ export const loadedChangeOf = (published: Published, micros: bigint, ordinal: bi
     ordinal,
     ordinalFloor: 0n,
   },
+  revision: {
+    floor: 0n,
+    identifier: published.identifier,
+    kind: published.kind,
+    revision: 0n,
+    seq: 0n,
+    source: "timeback",
+  } as const,
 });
 
 /**
@@ -1033,6 +1040,7 @@ export const loadInputOf = (items: readonly Published[]) => {
       insert: {
         ...itemQtiOf(items),
         ...timebackFactsOf(items),
+        ChangeRevision: loaded.map(({ revision }) => revision),
         DocumentChange: loaded.map(({ change }) => change),
         DocumentKey: loaded.map(({ key }) => key),
       },

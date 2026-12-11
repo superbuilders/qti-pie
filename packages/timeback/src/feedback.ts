@@ -54,6 +54,7 @@ import * as g from "@bjornpagen/grizzle";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { createdOrdinalOf } from "#timeback/ordinal.ts";
 import {
+  ChangeRevision,
   ChangeSource,
   CurrentChange,
   DocumentChange,
@@ -286,23 +287,13 @@ const keptWithdrawal = g
  * call's own first stratum inserted exactly where its guard held (another call's change there meets
  * the call's at its key and refuses it whole).
  */
-const clearingWithdrawal = g.query(Timeback).rule((r) => {
-  const cleared = g.v(DocumentChange, "clearedItem");
-
-  return r
+const clearingWithdrawal = g.query(Timeback).rule((r) =>
+  r
     .match(FeedbackQuestion, { identifier: feedbackId, ordinal, questionId })
-    .match(DocumentChange, {
-      identifier: cleared.identifier,
-      kind: "item",
-      seq: next,
-      standing: "live",
-    })
-    .where(
-      g.Logic.eq(cleared.identifier, questionId),
-      r.not(FeedbackQuestionWithdrawn, { identifier: feedbackId, ordinal, questionId }),
-    )
-    .find({ identifier: feedbackId, ordinal, questionId });
-});
+    .match(DocumentChange, { identifier: questionId, kind: "item", seq: next, standing: "live" })
+    .where(r.not(FeedbackQuestionWithdrawn, { identifier: feedbackId, ordinal, questionId }))
+    .find({ identifier: feedbackId, ordinal, questionId }),
+);
 
 /**
  * The live QUESTION feedback that still names the question after a withdrawal: how many.
@@ -364,7 +355,8 @@ export const feedbackWithdrawQuestion = g.ChangeSet.empty(Timeback)
  * at `seq`, the one after the live change the caller read (`read`), which sets the metadata the
  * caller patched (`humanApproved: false`) and keeps every other fact of the change it follows, its
  * `version` among them, its `updatedAt` the database's clock never below it and its revision one
- * past the greater of it and the floor, as `itemsMetadataWrite`'s change does; the patched value
+ * past the greater of it and the floor (a `ChangeRevision` row), as `itemsMetadataWrite`'s change
+ * does; the patched value
  * and its strings are facts the call states at `seq`. Then the row's withdrawal and its question's
  * record, only where that change stands. Where another live QUESTION feedback names the question,
  * the row is withdrawn, or the item's latest change is not the live one at `read`, no change is
@@ -388,7 +380,6 @@ export const feedbackWithdrawClearing = g.ChangeSet.sequence(
             identifier: before.identifier,
             kind: "item",
             ownerSeq: before.ownerSeq,
-            revision: before.revision,
             seq: read,
             standing: "live",
             toolsSeq: before.toolsSeq,
@@ -418,15 +409,6 @@ export const feedbackWithdrawClearing = g.ChangeSet.sequence(
             kind: DocumentRoot.handle("item"),
             metadataSeq: next,
             ownerSeq: before.ownerSeq,
-            revision: g.Logic.when(
-              g.Num.within(
-                g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
-                0n,
-                naturalTop,
-              ),
-              (y) => g.Type.cast(y, g.natural),
-              before.revision,
-            ),
             seq: next,
             source: ChangeSource.handle("store"),
             standing: Standing.handle("live"),
@@ -438,6 +420,49 @@ export const feedbackWithdrawClearing = g.ChangeSet.sequence(
     )
     .insertAll({ DocumentMetadata: [], MetadataString: [] }),
   g.ChangeSet.empty(Timeback)
+    .insert(
+      ChangeRevision,
+      g.query(Timeback).rule((r) => {
+        const { floor } = g.v(RevisionFloor, "clearRevisionFloor");
+        const { revision: prior } = g.v(ChangeRevision, "clearedRevision");
+
+        return r
+          .match(FeedbackQuestion, { identifier: feedbackId, ordinal, questionId })
+          .match(DocumentChange, {
+            identifier: questionId,
+            kind: "item",
+            seq: next,
+            standing: "live",
+          })
+          .match(ChangeRevision, {
+            identifier: questionId,
+            kind: "item",
+            revision: prior,
+            seq: read,
+          })
+          .match(RevisionFloor, { floor, source: "store" })
+          .where(
+            r.not(FeedbackQuestionWithdrawn, { identifier: feedbackId, ordinal, questionId }),
+            g.Logic.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)),
+          )
+          .find({
+            floor,
+            identifier: questionId,
+            kind: DocumentRoot.handle("item"),
+            revision: g.Logic.when(
+              g.Num.within(
+                g.Num.add(g.Logic.greatest(g.Type.base(prior), g.Type.base(floor)), 1n),
+                0n,
+                naturalTop,
+              ),
+              (y) => g.Type.cast(y, g.natural),
+              prior,
+            ),
+            seq: next,
+            source: ChangeSource.handle("store"),
+          });
+      }),
+    )
     .insert(
       FeedbackWithdrawn,
       g.query(Timeback).rule((r) => {

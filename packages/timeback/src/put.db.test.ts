@@ -43,6 +43,50 @@ const admin = { admin: true, ownOnly: false } as const;
  */
 const documentTime = g.mintOf(documentTimeKey);
 
+/**
+ * TimeBack's greatest revision at the clone (dump-1211/REVISION.md, 2026-12-11), the floor the
+ * load's driver passes at the freeze: this store's first revision is the one after it.
+ */
+const floorAtFreeze = 3_868_212n;
+
+/**
+ * A load call's facts of no relation but its changes and their revisions: every other relation the
+ * loader states, empty.
+ */
+const noLoadedFacts = {
+  BodyContent: [],
+  BodySlot: [],
+  ChoiceRename: [],
+  ContentJson: [],
+  ContentRawXml: [],
+  DocumentKey: [],
+  DocumentMetadata: [],
+  DocumentOwner: [],
+  DocumentVersion: [],
+  GapRename: [],
+  JsonSlot: [],
+  JsonSlotMedia: [],
+  MediaFile: [],
+  MetadataFacet: [],
+  MetadataString: [],
+  ResponseRename: [],
+  ResponseShape: [],
+  ResponseValueShift: [],
+  SourceBytes: [],
+  SourceSlot: [],
+  TestTool: [],
+  TestTools: [],
+  TitleBytes: [],
+  VersionDocument: [],
+  VersionInteraction: [],
+  VersionItemCount: [],
+  VersionItemType: [],
+  VersionListing: [],
+  VersionPrompt: [],
+  VersionRepair: [],
+  VersionTestMode: [],
+} as const;
+
 describe("a TimeBack PUT", () => {
   it.live(
     "answers 404, 403 and 412 as TimeBack does, each refused whole, and otherwise writes its key's next change or nothing",
@@ -70,30 +114,76 @@ describe("a TimeBack PUT", () => {
             const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
             yield* db.workload.floorWrite.once({
               facts: {},
-              params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
+              params: { feedbackOrdinal: 0n, floor: floorAtFreeze, ordinal: 0n },
             });
-            const input = loadInputOf([loaded, gone]);
+            const loadedInput = loadInputOf([loaded, gone]);
+            const input = {
+              ...loadedInput,
+              facts: {
+                insert: {
+                  ...loadedInput.facts.insert,
+                  ChangeRevision: loadedInput.facts.insert.ChangeRevision.filter(
+                    (row) => row.identifier !== key,
+                  ),
+                },
+              },
+            };
             assert.strictEqual(
               (yield* db.workload.loadItemPublished.once(input))._tag,
               "accepted",
-              "the keys are loaded",
+              "the keys are loaded, the first one's change a history row of no revision",
             );
-            const [, goneChange] = input.facts.insert.DocumentChange;
-            if (goneChange === undefined) {
+            const [keyChange, goneChange] = input.facts.insert.DocumentChange;
+            if (keyChange === undefined || goneChange === undefined) {
               return yield* Effect.die(new Error("two loaded changes"));
             }
+            const current = yield* db.workload.loadWrite.once({
+              facts: {
+                insert: {
+                  ...noLoadedFacts,
+                  ChangeRevision: [
+                    {
+                      floor: 0n,
+                      identifier: key,
+                      kind: "item",
+                      revision: 0n,
+                      seq: 1n,
+                      source: "timeback",
+                    },
+                  ],
+                  DocumentChange: [
+                    {
+                      ...keyChange,
+                      seq: 1n,
+                      updatedAt: documentTime(keyChange.updatedAt + 1n),
+                    },
+                  ],
+                },
+              },
+              params: {},
+            });
+            assert.strictEqual(current._tag, "accepted", "its current row is at revision 0");
             const withdrawal = yield* db.workload.loadWrite.once({
               facts: {
                 insert: {
                   BodyContent: [],
                   BodySlot: [],
+                  ChangeRevision: [
+                    {
+                      floor: 0n,
+                      identifier: goneChange.identifier,
+                      kind: goneChange.kind,
+                      revision: 2n,
+                      seq: 1n,
+                      source: "timeback" as const,
+                    },
+                  ],
                   ChoiceRename: [],
                   ContentJson: [],
                   ContentRawXml: [],
                   DocumentChange: [
                     {
                       ...goneChange,
-                      revision: 2n,
                       seq: 1n,
                       standing: "withdrawn" as const,
                       updatedAt: documentTime(goneChange.updatedAt + 1n),
@@ -142,12 +232,41 @@ describe("a TimeBack PUT", () => {
               outcome: Effect.Success<ReturnType<typeof db.workload.putItemPublished.once>>,
             ) => outcome.reads.reply;
 
-            const second = yield* publishedOf(key, itemOf(2048));
-            const [changed] = replyOf(
-              yield* db.workload.putItemPublished.once(putInputOf(second, admin)),
+            const [atZero] = [
+              ...(yield* db.workload.replyOf.once({
+                facts: {},
+                params: { identifier: key, kind: "item" },
+              })),
+            ];
+            assert.strictEqual(
+              atZero?.revision,
+              0n,
+              'a GET serves TimeBack\'s revision 0 (ETag "0")',
             );
-            assert.strictEqual(changed?.number, 1n, "a new source is the key's next version");
-            assert.isAbove(Number(changed?.revision ?? 0n), 1, "its revision rises");
+            const second = yield* publishedOf(key, itemOf(2048));
+            const notAtOne = yield* Effect.flip(
+              db.workload.putIfMatchItemPublished.once({
+                ...putInputOf(second, admin),
+                params: { ...putInputOf(second, admin).params, expected: [{ revision: 1n }] },
+              }),
+            );
+            assert.include(
+              JSON.stringify(notAtOne),
+              "No_put_at_another_revision",
+              'If-Match "1" on a document at revision 0 is 412',
+            );
+            const [changed] = replyOf(
+              yield* db.workload.putIfMatchItemPublished.once({
+                ...putInputOf(second, admin),
+                params: { ...putInputOf(second, admin).params, expected: [{ revision: 0n }] },
+              }),
+            );
+            assert.strictEqual(changed?.number, 1n, 'If-Match "0" writes the key\'s next version');
+            assert.strictEqual(
+              changed?.revision,
+              floorAtFreeze + 1n,
+              "this store's revision is the one after the floor",
+            );
 
             const [same] = replyOf(
               yield* db.workload.putItemPublished.once(putInputOf(second, admin)),

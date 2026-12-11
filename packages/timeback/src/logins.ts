@@ -64,6 +64,7 @@ import {
 import {
   BodyContent,
   BodySlot,
+  ChangeRevision,
   ChangeSource,
   ChoiceRename,
   ContentJson,
@@ -155,16 +156,21 @@ export const Loader = g.role(TimebackLists, "loader", g.wholeEntriesOf(TimebackL
  * The bulk metadata role: {@link itemsMetadataWrite} alone, whose one atomic call changes up to
  * {@link itemsMetadataMax} keys, so its own login carries its `sla` and its sessions and the
  * writer's carry neither (QTI-service, 2026-12-11). It writes only what that program writes, each
- * key's change, metadata and strings, by `"insert"` (INSERT and SELECT on those tables, no UPDATE
- * or DELETE), and holds no other write. It reads every relation whole, SELECT on their views: a
- * program over `Timeback`, a level above `Qti`, runs only on a role holding every relation of it
- * whole (grizzle's `OutsideRole` at `workload`, as pantry's `Uploader` notes), so that is the least
- * grizzle admits for this program.
+ * key's change, its revision, metadata and strings, by `"insert"` (INSERT and SELECT on those
+ * tables, no UPDATE or DELETE), and holds no other write. It reads every relation whole, SELECT on
+ * their views: a program over `Timeback`, a level above `Qti`, runs only on a role holding every
+ * relation of it whole (grizzle's `OutsideRole` at `workload`, as pantry's `Uploader` notes), so
+ * that is the least grizzle admits for this program.
  */
 export const MetadataWriter = g.role(TimebackLists, "metadata", g.wholeEntriesOf(TimebackLists), {
   contexts: [],
   scope: {},
-  writes: g.writesUnder("insert", ["DocumentChange", "DocumentMetadata", "MetadataString"]),
+  writes: g.writesUnder("insert", [
+    "ChangeRevision",
+    "DocumentChange",
+    "DocumentMetadata",
+    "MetadataString",
+  ]),
 });
 
 /**
@@ -1409,6 +1415,24 @@ export const createWrite = g.ChangeSet.empty(Timeback)
         kind: g.param("kind", g.closedId(DocumentRoot)),
         metadataSeq: first,
         ownerSeq: first,
+        seq: first,
+        source: ChangeSource.handle("store"),
+        standing: Standing.handle("live"),
+        toolsSeq: first,
+        updatedAt: now,
+        version: g.param("version", g.natural),
+      });
+    }),
+  )
+  .insert(
+    ChangeRevision,
+    g.query(Timeback).rule((r) => {
+      const { floor } = g.v(RevisionFloor, "createRevisionFloor");
+
+      return r.match(RevisionFloor, { floor, source: "store" }).find({
+        floor,
+        identifier: g.param("identifier", DocumentIdentifier),
+        kind: g.param("kind", g.closedId(DocumentRoot)),
         revision: g.Logic.when(
           g.Num.within(g.Num.add(g.Type.base(floor), 1n), 0n, naturalTop),
           (y) => g.Type.cast(y, g.natural),
@@ -1416,10 +1440,6 @@ export const createWrite = g.ChangeSet.empty(Timeback)
         ),
         seq: first,
         source: ChangeSource.handle("store"),
-        standing: Standing.handle("live"),
-        toolsSeq: first,
-        updatedAt: now,
-        version: g.param("version", g.natural),
       });
     }),
   )
@@ -1457,7 +1477,6 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
           kind,
           metadataSeq: before.metadataSeq,
           ownerSeq: before.ownerSeq,
-          revision: before.revision,
           seq: read,
           standing: "live",
           toolsSeq: before.toolsSeq,
@@ -1479,21 +1498,43 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
           kind,
           metadataSeq: g.Logic.cond(setsMetadata, next, before.metadataSeq),
           ownerSeq: g.Logic.cond(setsOwner, next, before.ownerSeq),
-          revision: g.Logic.when(
-            g.Num.within(
-              g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
-              0n,
-              naturalTop,
-            ),
-            (y) => g.Type.cast(y, g.natural),
-            before.revision,
-          ),
           seq: next,
           source: ChangeSource.handle("store"),
           standing: g.param("standing", g.closedId(Standing)),
           toolsSeq: g.Logic.cond(setsTools, next, before.toolsSeq),
           updatedAt: g.Logic.greatest(now, before.updatedAt, before.createdAt),
           version: g.param("version", g.natural),
+        });
+    }),
+  )
+  .insert(
+    ChangeRevision,
+    g.query(Timeback).rule((r) => {
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const { revision: prior } = g.v(ChangeRevision, "continuedRevision");
+      const { floor } = g.v(RevisionFloor, "continuedRevisionFloor");
+
+      return r
+        .match(DocumentChange, { identifier, kind, seq: read, standing: "live" })
+        .match(ChangeRevision, { identifier, kind, revision: prior, seq: read })
+        .match(RevisionFloor, { floor, source: "store" })
+        .where(g.Logic.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
+        .find({
+          floor,
+          identifier,
+          kind,
+          revision: g.Logic.when(
+            g.Num.within(
+              g.Num.add(g.Logic.greatest(g.Type.base(prior), g.Type.base(floor)), 1n),
+              0n,
+              naturalTop,
+            ),
+            (y) => g.Type.cast(y, g.natural),
+            prior,
+          ),
+          seq: next,
+          source: ChangeSource.handle("store"),
         });
     }),
   )
@@ -1520,7 +1561,6 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
           createdAt: before.createdAt,
           identifier,
           kind,
-          revision: before.revision,
           seq: read,
           standing: "withdrawn",
           updatedAt: before.updatedAt,
@@ -1537,15 +1577,6 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
           kind,
           metadataSeq: next,
           ownerSeq: next,
-          revision: g.Logic.when(
-            g.Num.within(
-              g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
-              0n,
-              naturalTop,
-            ),
-            (y) => g.Type.cast(y, g.natural),
-            before.revision,
-          ),
           seq: next,
           source: ChangeSource.handle("store"),
           standing: Standing.handle("live"),
@@ -1555,12 +1586,45 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
         });
     }),
   )
+  .insert(
+    ChangeRevision,
+    g.query(Timeback).rule((r) => {
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const { revision: prior } = g.v(ChangeRevision, "revivedRevision");
+      const { floor } = g.v(RevisionFloor, "revivedRevisionFloor");
+
+      return r
+        .match(DocumentChange, { identifier, kind, seq: read, standing: "withdrawn" })
+        .match(ChangeRevision, { identifier, kind, revision: prior, seq: read })
+        .match(RevisionFloor, { floor, source: "store" })
+        .where(g.Logic.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
+        .find({
+          floor,
+          identifier,
+          kind,
+          revision: g.Logic.when(
+            g.Num.within(
+              g.Num.add(g.Logic.greatest(g.Type.base(prior), g.Type.base(floor)), 1n),
+              0n,
+              naturalTop,
+            ),
+            (y) => g.Type.cast(y, g.natural),
+            prior,
+          ),
+          seq: next,
+          source: ChangeSource.handle("store"),
+        });
+    }),
+  )
   .insertAll(changeFacts);
 
 /**
  * A batch of TimeBack's history as it was, for the bulk load: each row of `DocumentChange` a change
- * of one key, its seq, times, revision, standing and facts stated, whatever step it is (the laws
- * decide), its `source` `timeback` and its `floor` 0 (held by "Above the floor"), with each key's
+ * of one key, its seq, times, standing and facts stated, whatever step it is (the laws decide), its
+ * `source` `timeback` and its `floor` 0 (held by "Above the floor"); its revision a row of
+ * `ChangeRevision` where TimeBack held one (every current row, 0 included; no history row), with
+ * each key's
  * `DocumentKey` row stated again (a stored key is an exact repeat, which inserts nothing). A
  * change's `at` is the call's instant at its key, so a call holds at most one change of a key: a
  * key's history loads one call per change, each call a batch of many keys (QTI-service sizes the
@@ -1568,6 +1632,7 @@ export const reviveWrite = g.ChangeSet.empty(Timeback)
  */
 export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
   ...changeFacts,
+  ChangeRevision: [],
   DocumentChange: [],
   DocumentKey: [],
 });
@@ -1666,7 +1731,6 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
           identifier,
           kind: "item",
           ownerSeq: before.ownerSeq,
-          revision: before.revision,
           seq: edited,
           standing: "live",
           toolsSeq: before.toolsSeq,
@@ -1684,21 +1748,48 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
           kind: DocumentRoot.handle("item"),
           metadataSeq: seq,
           ownerSeq: before.ownerSeq,
-          revision: g.Logic.when(
-            g.Num.within(
-              g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
-              0n,
-              naturalTop,
-            ),
-            (y) => g.Type.cast(y, g.natural),
-            before.revision,
-          ),
           seq,
           source: ChangeSource.handle("store"),
           standing: Standing.handle("live"),
           toolsSeq: before.toolsSeq,
           updatedAt: g.Logic.greatest(now, before.updatedAt, before.createdAt),
           version: before.version,
+        });
+    }),
+  )
+  .insert(
+    ChangeRevision,
+    g.query(Timeback).rule((r) => {
+      const edits = r.relation("edits", itemEdit);
+      const { identifier, read: edited } = g.v(edits, "revisionEdit");
+      const { revision: prior } = g.v(ChangeRevision, "editedRevision");
+      const { floor } = g.v(RevisionFloor, "editRevisionFloor");
+      const seq = g.Logic.when(
+        g.Num.within(g.Num.add(g.Type.base(edited), 1n), 0n, naturalTop),
+        (y) => g.Type.cast(y, g.natural),
+        edited,
+      );
+
+      return r
+        .match(edits, { identifier, read: edited })
+        .match(DocumentChange, { identifier, kind: "item", seq: edited, standing: "live" })
+        .match(ChangeRevision, { identifier, kind: "item", revision: prior, seq: edited })
+        .match(RevisionFloor, { floor, source: "store" })
+        .find({
+          floor,
+          identifier,
+          kind: DocumentRoot.handle("item"),
+          revision: g.Logic.when(
+            g.Num.within(
+              g.Num.add(g.Logic.greatest(g.Type.base(prior), g.Type.base(floor)), 1n),
+              0n,
+              naturalTop,
+            ),
+            (y) => g.Type.cast(y, g.natural),
+            prior,
+          ),
+          seq,
+          source: ChangeSource.handle("store"),
         });
     }),
   )
@@ -2262,7 +2353,6 @@ const putFacts = g.ChangeSet.empty(Timeback)
           kind: putKind,
           metadataSeq: a.metadataSeq,
           ownerSeq: a.ownerSeq,
-          revision: a.revision,
           seq: a.seq,
           source: ChangeSource.handle("store"),
           standing: Standing.handle("live"),
@@ -2270,6 +2360,21 @@ const putFacts = g.ChangeSet.empty(Timeback)
           updatedAt: a.updatedAt,
           version: a.version,
         });
+    }),
+  )
+  .insert(
+    ChangeRevision,
+    g.query(Timeback).rule((r) => {
+      const { floor, revision, seq } = g.v(r.relation("advanced", advancedFields), "revised");
+
+      return r.match(r.relation("advanced", advancedFields), { floor, revision, seq }).find({
+        floor,
+        identifier: putIdentifier,
+        kind: putKind,
+        revision,
+        seq,
+        source: ChangeSource.handle("store"),
+      });
     }),
   )
   .insert(
@@ -3015,7 +3120,8 @@ export const documentsOf = g.answered(
  * The keys of a kind whose current metadata holds a string at a path, the equality a list filter
  * `metadata.<path>='<value>'` asks: any path, the moment a write adds it. One probe of the strings
  * by path and digest, then one of each key's latest change, which keeps the key only where that
- * change names the metadata the string belongs to.
+ * change is live and names the metadata the string belongs to: a list sees live keys alone, as
+ * upstream's every list predicate is `deleted_at IS NULL AND …` (beyond-qti-2 document-store.ts).
  */
 export const keysWithMetadata = g.answered(
   g.query(Timeback).rule((r) => {
@@ -3033,7 +3139,7 @@ export const keysWithMetadata = g.answered(
         seq,
         valueDigest: g.Crypto.sha256(g.param("value", MetadataText)),
       })
-      .match(CurrentChange, { identifier, kind, metadataSeq: seq })
+      .match(CurrentChange, { identifier, kind, metadataSeq: seq, standing: "live" })
       .find({ identifier });
   }),
 );
