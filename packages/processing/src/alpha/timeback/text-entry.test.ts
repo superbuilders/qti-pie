@@ -25,6 +25,8 @@ import { noRubrics } from "#processing/rubric.ts";
 import { candidateOutcomes } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { qtiChildren } from "#processing/xml.ts";
+import { essayRubrics, gradedRules, rubricItemXml } from "#processing/test/rubric-item.ts";
 import { container, isText, nullOf, textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
@@ -387,6 +389,81 @@ const nonEmpty = <A>(members: readonly A[]): readonly [A, ...A[]] => {
 };
 
 describe("the converter text-entry-normalise", () => {
+  it.effect(
+    "leaves a rubric-score essay operand the plain read of its response, which grades as before, and normalises every other read",
+    (ctx) => {
+      const xml = rubricItemXml(
+        `${gradedRules("Dad freed the pup.")}<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="OTHER"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">none</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+        "4",
+        "",
+      );
+      const converted = textEntryNormalise(rootOf(xml));
+      const all = (element: XmlElement): readonly XmlElement[] => [
+        element,
+        ...qtiChildren(element).flatMap(all),
+      ];
+      const rubric = all(converted).find(
+        (element) =>
+          element.local === "qti-custom-operator" &&
+          (
+            element.attributes.find((attribute) => attribute.local === "definition")?.value ?? ""
+          ).endsWith("rubric-score"),
+      );
+      const [essay] = rubric === undefined ? [] : qtiChildren(rubric);
+      assert.strictEqual(essay?.local, "qti-variable", "the essay operand stays plain");
+      const otherRead = all(converted).find((element) => element.local === "qti-is-null");
+      assert.strictEqual(
+        otherRead === undefined ? undefined : qtiChildren(otherRead)[0]?.local,
+        "qti-custom-operator",
+        "OTHER is read through normalize-text",
+      );
+
+      const outcome = (root: XmlElement, essayText: string): string => {
+        const compiledItem = compileItemOver(
+          root,
+          { sha256: "9".repeat(64) },
+          operatorTable,
+          customOperatorOf,
+          essayRubrics,
+        );
+        const item = compiledItem.ok
+          ? compiledItem.value
+          : assert.fail(compiledItem.refusal.detail);
+        const grade = gradedOnce(
+          item,
+          new Map([
+            ["OTHER", textValue("string", "  ")],
+            ["RESPONSE", textValue("string", essayText)],
+          ]),
+          new Map(),
+        );
+        if ("failure" in grade) {
+          return grade.failure.kind;
+        }
+
+        return grade.result.kind === "pending"
+          ? `pending ${grade.result.demands.map((demand) => `${demand.rubric?.family ?? ""} ${String(demand.rubric?.version ?? 0n)}`).join(",")}`
+          : grade.result.kind === "done"
+            ? `done ${JSON.stringify(grade.result.outcomes.get("SCORE"))}`
+            : grade.result.kind;
+      };
+
+      return everyMember(
+        ctx,
+        {
+          box: "an essay, an empty text and a blank one, the other essay blank",
+          members: ["Dad freed the pup from the tree.", "", "   "],
+          oracle:
+            "the item as written, its essay operand the plain response, compiled and graded by the core (QTICONVERT sub17: upstream graded every such essay)",
+          suite: "processing/alpha/text-entry-rubric-essay",
+        },
+        (essayText) => {
+          assert.strictEqual(outcome(converted, essayText), outcome(rootOf(xml), essayText));
+        },
+      );
+    },
+  );
+
   it.effect(
     "grades every answer to every item as TimeBack's binding and text-entry-keys did",
     (ctx) =>

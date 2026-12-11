@@ -6107,7 +6107,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
     the correct response as the fallback read it, since `normalize-text` would make that value NULL; a correct
     response every value of which reads as no answer, 669 store items' empty `<qti-value/>` among them, declares no
     key, no answer having ever been credited by it, and is dropped, so the core's key gate admits the item:
-    QTI-service's ruling of 2026-12-11). The
+    QTI-service's ruling of 2026-12-11). The essay operand of a recorded operator, as its registry entry places it
+    (`rubric-score`'s response), is left the plain read of its response: the compile reads it as the essay the
+    grader judges, and the operator checks a blank essay itself (QTICONVERT's sub17: 198 AI-rubric essays upstream
+    graded were refused `operand-type` with the operand wrapped; lane HC-READINGS, 2026-12-11). The
     operator's operand is a string, single or container (`single-or-container`, a `TypeSpec` of
     `src/operator.ts`): the compile refuses it over any other type. A single response's
     `qti-map-response`, which reads the response by identifier alone, is written as the rules that compute it from

@@ -23,6 +23,10 @@
  *   fallback's reading of the correct response stands in for each `qti-correct` as a literal, since
  *   `normalize-text` would make that value NULL where the fallback kept a text.
  *
+ * The essay operand of a recorded operator (`rubric-score`'s response, an outside grader's) is left
+ * the plain read of its response: the compile reads it as the essay the grader judges, and the
+ * operator checks a blank essay itself.
+ *
  * A response `typed-number-reading` converted (its interaction marked `plate-typed-integer` or
  * `plate-typed-float`) holds a number, not typed text, and is left alone. A read already through
  * `normalize-text`, `read-number` or `read-integer` is never read again, so
@@ -54,6 +58,7 @@ import {
 import type { MapEntryRead } from "#processing/alpha/timeback/response-reads.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { withChildren } from "#processing/alpha/timeback/tree.ts";
+import { customOperatorOf } from "#processing/registry.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -175,6 +180,33 @@ const textKeys =
         ]);
 
 /**
+ * Whether an element is the essay operand of a recorded operator (`rubric-score`'s response among
+ * them), as its registry entry places it: such an operand stays the plain read of the response,
+ * since the compile reads it as the essay a grader judges (the rubric law, the essay law) and the
+ * operator makes its own blank check.
+ *
+ * @param element - The element.
+ * @param parent - Its parent.
+ * @returns Whether it is.
+ */
+const isEssayOperand = (element: XmlElement, parent: XmlElement): boolean => {
+  if (!isQtiNamed(parent, "qti-custom-operator")) {
+    return false;
+  }
+
+  const entry = customOperatorOf({
+    class: attributeOf(parent, "class"),
+    definition: attributeOf(parent, "definition"),
+  });
+
+  return (
+    entry?.kind === "recorded" &&
+    entry.essay.kind === "operand" &&
+    qtiChildren(parent)[entry.essay.at] === element
+  );
+};
+
+/**
  * Converter `text-entry-normalise`: TimeBack's reading of a typed text, and of its keys, written
  * into the item.
  *
@@ -246,6 +278,10 @@ export const textEntryNormalise = (root: XmlElement): XmlElement => {
     ),
   );
   const read = mappedUnder(unmapped.processing, (element, parent) => {
+    if (isEssayOperand(element, parent)) {
+      return element;
+    }
+
     const identifier = attributeOf(element, "identifier") ?? "";
     const reads =
       (isQtiNamed(element, "qti-variable") && responses.has(identifier)) ||
