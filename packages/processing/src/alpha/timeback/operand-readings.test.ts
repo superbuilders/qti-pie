@@ -12,8 +12,11 @@ import { assert, describe, it } from "@effect/vitest";
 import { timeBackResponses } from "#processing/alpha/service.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
+import { singleIntoContainerOutcome } from "#processing/alpha/timeback/operand-readings.ts";
+import { everyMember } from "#processing/test/exhausted.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import type { Value } from "#processing/value.ts";
+import type { XmlElement } from "#processing/xml.ts";
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
@@ -309,4 +312,79 @@ describe("the TimeBack fallbacks over response processing's operands", () => {
     assert.strictEqual(scoreOf(compiled, { RESPONSE: ["0 -3", "3.5 -2", "-4 1.5"] }), "1");
     assert.strictEqual(scoreOf(compiled, { RESPONSE: ["3.5 -2", "-4 1.5"] }), "0");
   });
+});
+
+/**
+ * The expressions a typed set or membership may be given: RESPONSE (a single identifier), an
+ * identifier literal, a string literal, and UNTYPED, a single outcome declared with no base type.
+ */
+const typedOperands = {
+  identifier: literal("identifier", "B"),
+  response: variable,
+  string: literal("string", "B"),
+  untyped: `<qti-variable identifier="UNTYPED"/>`,
+} as const;
+
+/**
+ * An item over a single-identifier RESPONSE, scored by matching its correct response, UNTYPED
+ * declared where the rules read it.
+ *
+ * @param declarations - Its declarations beside RESPONSE's and SCORE's.
+ * @param rules - Its response processing's rules after the scoring.
+ * @returns The item's root.
+ */
+const typedItem = (declarations: string, rules: string): XmlElement =>
+  rootOf(
+    item(
+      `${response("single", "identifier", ["B"])}${declarations}${rules.includes("UNTYPED") ? `<qti-outcome-declaration identifier="UNTYPED" cardinality="single"/>` : ""}`,
+      choices(1),
+      `${scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`)}${rules}`,
+    ),
+  );
+
+/**
+ * Whether the core compiles an item.
+ *
+ * @param root - The item.
+ * @returns Whether it does.
+ */
+const compiles = (root: XmlElement): boolean =>
+  compileItem(root, { sha256: "5".repeat(64) }, noRubrics).ok;
+
+/**
+ * Every outcome a single expression may be set to: each cardinality, each of two base types and
+ * none, set to each expression.
+ */
+const [firstSet, ...otherSets] = (["multiple", "ordered", "single"] as const).flatMap(
+  (cardinality) =>
+    (["identifier", "string", ""] as const).flatMap((base) =>
+      (["identifier", "response", "string", "untyped"] as const).map((expression) => ({
+        base,
+        cardinality,
+        expression,
+      })),
+    ),
+);
+
+describe("single-into-container-outcome", () => {
+  it.effect("changes only a set it makes compile", (ctx) =>
+    everyMember(
+      ctx,
+      {
+        box: "an outcome multiple, ordered or single, of base type identifier, string or none, set to RESPONSE, an identifier literal, a string literal or an untyped outcome",
+        members: [firstSet ?? assert.fail("a set"), ...otherSets],
+        oracle:
+          "the core's compileItem (QTI 3.0.1: a set's expression is of its outcome's cardinality and base type): a repair written into content makes it gradable",
+        suite: "processing/alpha/timeback-single-into-container-compiles",
+      },
+      ({ base, cardinality, expression }) => {
+        const root = typedItem(
+          `<qti-outcome-declaration identifier="OUT" cardinality="${cardinality}"${base === "" ? "" : ` base-type="${base}"`}/>`,
+          `<qti-set-outcome-value identifier="OUT">${typedOperands[expression]}</qti-set-outcome-value>`,
+        );
+        const repaired = singleIntoContainerOutcome(root);
+        assert.isTrue(repaired === root || compiles(repaired));
+      },
+    ),
+  );
 });

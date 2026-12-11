@@ -431,8 +431,9 @@ export const memberSingleContainer = (root: XmlElement): XmlElement => {
 };
 
 /**
- * Fallback `single-into-container-outcome`: an outcome declared multiple or ordered, set to a
- * single expression, is set to the container of that one value.
+ * Fallback `single-into-container-outcome`: an outcome declared multiple or ordered of a base type,
+ * set to a single expression of that base type, is set to the container of that one value. Where
+ * either states no base type the container could not be typed, so the set is left as written.
  *
  * @param root - The item.
  * @returns The item, those assignments read.
@@ -451,8 +452,9 @@ export const singleIntoContainerOutcome = (root: XmlElement): XmlElement => {
       operands.length !== 1 ||
       expression === undefined ||
       (container !== "multiple" && container !== "ordered") ||
+      outcome?.base === undefined ||
       statedType(expression, declared).cardinality !== "single" ||
-      statedType(expression, declared).base !== outcome?.base
+      statedType(expression, declared).base !== outcome.base
     ) {
       return element;
     }
