@@ -1,0 +1,76 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" adaptive="false" identifier="_0ebfc8109c8f4bf9a374f1c749888ce9" time-dependent="false" title="Algebra Test Scores Spread" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en">
+  
+  <qti-response-declaration base-type="string" cardinality="single" identifier="RESPONSE_BLANK_1"></qti-response-declaration>
+  <qti-outcome-declaration base-type="float" cardinality="single" identifier="MAXSCORE"></qti-outcome-declaration>
+  <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1"></qti-outcome-declaration>
+  <qti-outcome-declaration base-type="string" cardinality="single" identifier="FEEDBACK-INLINE"></qti-outcome-declaration>
+
+  <qti-item-body>
+    <p>The students in Mrs. Lankford's 4th and 6th period Algebra classes took the same test. The results of the scores are shown in the following table:</p>
+    <table class="qti-align-center">
+      <thead>
+        <tr>
+          <th class="qti-bordered"></th>
+          <th class="qti-bordered"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>x</mi><mo></mo></mover></mrow><annotation encoding="application/x-tex">\bar{x}</annotation></semantics></math></th>
+          <th class="qti-bordered"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mi>x</mi></msub></mrow><annotation encoding="application/x-tex">\sigma_x</annotation></semantics></math></th>
+          <th class="qti-bordered">n</th>
+          <th class="qti-bordered">min</th>
+          <th class="qti-bordered"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Q</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">Q_1</annotation></semantics></math></th>
+          <th class="qti-bordered">med</th>
+          <th class="qti-bordered"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Q</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">Q_3</annotation></semantics></math></th>
+          <th class="qti-bordered">max</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="qti-align-left qti-bordered"><strong>4th Period</strong></td>
+          <td class="qti-bordered">77.75</td>
+          <td class="qti-bordered">10.79</td>
+          <td class="qti-bordered">20</td>
+          <td class="qti-bordered">58</td>
+          <td class="qti-bordered">69</td>
+          <td class="qti-bordered">76.5</td>
+          <td class="qti-bordered">87.5</td>
+          <td class="qti-bordered">96</td>
+        </tr>
+        <tr>
+          <td class="qti-align-left qti-bordered"><strong>6th Period</strong></td>
+          <td class="qti-bordered">78.4</td>
+          <td class="qti-bordered">9.83</td>
+          <td class="qti-bordered">20</td>
+          <td class="qti-bordered">59</td>
+          <td class="qti-bordered">71.5</td>
+          <td class="qti-bordered">78</td>
+          <td class="qti-bordered">88</td>
+          <td class="qti-bordered">96</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Based on these data, which class has the largest spread of test scores? Explain how you arrived at your answer.</p>
+    <p><qti-text-entry-interaction response-identifier="RESPONSE_BLANK_1"></qti-text-entry-interaction></p>
+  </qti-item-body>
+
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="MAXSCORE">
+      <qti-base-value base-type="float">1.0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-response-condition><qti-response-if>
+      <qti-match>
+        <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="RESPONSE_BLANK_1"></qti-variable></qti-custom-operator>
+        <qti-base-value base-type="string">4th Period</qti-base-value>
+      </qti-match>
+      <qti-set-outcome-value identifier="SCORE">
+        <qti-base-value base-type="float">1.0</qti-base-value>
+      </qti-set-outcome-value>
+    </qti-response-if><qti-response-else>
+      <qti-set-outcome-value identifier="SCORE">
+        <qti-base-value base-type="float">0.0</qti-base-value>
+      </qti-set-outcome-value>
+    </qti-response-else></qti-response-condition>
+    
+    <qti-set-outcome-value identifier="FEEDBACK-INLINE">
+      <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="RESPONSE_BLANK_1"></qti-variable></qti-custom-operator>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+
+</qti-assessment-item>

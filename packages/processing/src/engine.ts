@@ -37,6 +37,8 @@ import { correctOrDeclared, declarationOf, orDeclared } from "#processing/progra
 import { memberVariableOf } from "#processing/run.ts";
 import type { Demand, Evaluation, MemberState, ProcessingFailure, Run } from "#processing/run.ts";
 import { toFloat } from "#processing/numbers.ts";
+import { exactOf, leastOf, plus } from "#processing/least-real.ts";
+import type { Rational } from "#processing/least-real.ts";
 import { nullOf, sameValueType, single, valueTypeOf } from "#processing/value.ts";
 import type { Single, Value } from "#processing/value.ts";
 
@@ -72,6 +74,12 @@ type RunResult =
       readonly declined: readonly number[];
       readonly demands: readonly Demand[];
       readonly kind: "ran";
+      /**
+       * The least real SCORE may stand for, where its last set read only literals, SCORE and
+       * numbers summed (each literal any real its double rounds from, `#processing/least-real.ts`);
+       * `undefined` where SCORE holds the value as computed, exactly.
+       */
+      readonly scoreLeast: Rational | undefined;
       readonly variables: Variables;
     }
   | { readonly failure: ProcessingFailure; readonly kind: "failed" };
@@ -179,6 +187,7 @@ interface State {
   defaults: Map<string, Value>;
   readonly demands: Demand[];
   failure: ProcessingFailure | undefined;
+  scoreLeast: Rational | undefined;
   values: Map<string, Value>;
 }
 
@@ -441,6 +450,66 @@ const runLookup = (run: Run, state: State, rule: LookupRule): void => {
 };
 
 /**
+ * A number value exactly, as a rational; `undefined` for any other value.
+ *
+ * @param value - The value.
+ * @returns Its rational.
+ */
+const exactValue = (value: Value | undefined): Rational | undefined =>
+  value?.kind === "single" && value.base === "float" && Number.isFinite(value.value)
+    ? exactOf(value.value)
+    : value?.kind === "single" && value.base === "integer"
+      ? { d: 1n, n: value.value }
+      : undefined;
+
+/**
+ * The least real an expression setting SCORE may stand for, read before the set as the compile's
+ * `score-above-maximum` law reads it: a non-negative float literal any real its double rounds from,
+ * another number literal and a variable's number exactly, SCORE the least real it stands for, and a
+ * sum of such the sum; `undefined` for any other expression, whose value as computed stands.
+ *
+ * @param state - The run's state, before the set.
+ * @param expression - The expression.
+ * @returns The least real, or `undefined`.
+ */
+const leastRead = (state: State, expression: Expression): Rational | undefined => {
+  if (expression.kind === "base-value") {
+    const { value } = expression;
+
+    return value.kind === "single" &&
+      value.base === "float" &&
+      Number.isFinite(value.value) &&
+      value.value >= 0
+      ? leastOf(value.value)
+      : exactValue(value);
+  }
+
+  if (expression.kind === "variable") {
+    const { variable } = expression;
+    if (variable.scope !== "own") {
+      return undefined;
+    }
+
+    const read = exactValue(state.values.get(variable.identifier));
+
+    return variable.identifier === "SCORE" ? (state.scoreLeast ?? read) : read;
+  }
+
+  if (expression.kind !== "sum") {
+    return undefined;
+  }
+
+  let total: Rational | undefined = { d: 1n, n: 0n };
+  const operands: readonly Expression[] = expression.operands;
+  for (const operand of operands) {
+    const least = leastRead(state, operand);
+    total = total === undefined || least === undefined ? undefined : plus(total, least);
+  }
+
+  return total;
+};
+
+/**
  * The rules a condition runs: its first branch whose test is true, else its else.
  *
  * @param run - The run.
@@ -479,11 +548,21 @@ const runOutcomeRules = (
         break;
       }
       case "set-outcome": {
+        const scored = rule.target.scope === "own" && rule.target.identifier === "SCORE";
+        const least = scored ? leastRead(state, rule.expression) : undefined;
         runSet(run, state, rule.target, rule.expression, rule.place, "values");
+        if (scored) {
+          state.scoreLeast = least;
+        }
+
         break;
       }
       case "lookup-outcome": {
         runLookup(run, state, rule);
+        if (rule.target.scope === "own" && rule.target.identifier === "SCORE") {
+          state.scoreLeast = undefined;
+        }
+
         break;
       }
       case "exit-response":
@@ -579,6 +658,7 @@ const stateOf = (variables: Variables): State => ({
   defaults: new Map(variables.defaults),
   demands: [],
   failure: undefined,
+  scoreLeast: undefined,
   values: new Map(variables.values),
 });
 
@@ -595,6 +675,7 @@ const resultOf = (state: State): RunResult =>
         declined: state.declined,
         demands: state.demands,
         kind: "ran",
+        scoreLeast: state.scoreLeast,
         variables: { correct: state.correct, defaults: state.defaults, values: state.values },
       }
     : { failure: state.failure, kind: "failed" };

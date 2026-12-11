@@ -12,104 +12,19 @@
  * written 0.07692307692307693 each stay within 1; three ones do not.
  *
  * The second, `key-short-under-repair`, its version's record decides with it: an item whose
- * processing a repair of its shape wrote, and whose own key earns less than full credit, refuses
- * `undeclared-scoring` ({@link keyGradedUnderRepair}), where the caller holding the record
- * compiles it.
+ * processing a repair of its shape wrote, and whose own key earns less than full credit or which
+ * declares no key, refuses `undeclared-scoring` ({@link keyGradedUnderRepair}), where the caller
+ * holding the record compiles it.
  *
  * @module
  */
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import type { Expression, VariableRef } from "#processing/ir.ts";
+import { declaredAs } from "#processing/program.ts";
 import type { CompiledItem, ResponseRule } from "#processing/program.ts";
-
-/**
- * A non-negative rational, `n / d` with `d > 0`.
- */
-interface Rational {
-  readonly d: bigint;
-  readonly n: bigint;
-}
-
-/**
- * The rational a finite double is, exactly: a double is an integer times a power of two, so
- * doubling it until it is an integer is exact.
- *
- * @param value - The double.
- * @returns Its rational.
- */
-const exactOf = (value: number): Rational => {
-  let scaled = value;
-  let d = 1n;
-  while (!Number.isInteger(scaled)) {
-    scaled *= 2;
-    d *= 2n;
-  }
-
-  return { d, n: BigInt(scaled) };
-};
-
-/**
- * The double next to a finite non-negative double, below or above it.
- *
- * @param value - The double.
- * @param step - -1 for the one below, 1 for the one above.
- * @returns The neighbour.
- */
-const neighbour = (value: number, step: -1n | 1n): number => {
-  const floats = new Float64Array([value]);
-  const bits = new BigUint64Array(floats.buffer);
-  bits[0] = (bits[0] ?? 0n) + step;
-
-  return floats[0] ?? value;
-};
-
-/**
- * The half-way point between a double and its neighbour, exactly: the end of the reals a literal
- * read as that double may mean.
- *
- * @param value - The double, finite and non-negative.
- * @param step - -1 for the lower end, 1 for the upper.
- * @returns The end.
- */
-const endOf = (value: number, step: -1n | 1n): Rational => {
-  if (value === 0 && step === -1n) {
-    return { d: 1n, n: 0n };
-  }
-
-  const here = exactOf(value);
-  const there = exactOf(neighbour(value, step));
-
-  return { d: 2n * here.d * there.d, n: here.n * there.d + there.n * here.d };
-};
-
-/**
- * The least real a non-negative number literal may mean: a literal names the double it reads as,
- * and every real that rounds to that double reads as it, so `0.07692307692307693` may be one
- * thirteenth and `0.2` one fifth.
- *
- * @param value - The double.
- * @returns The least real.
- */
-const rationalOf = (value: number): Rational => endOf(value, -1n);
-
-/**
- * The sum of two rationals.
- *
- * @param a - One.
- * @param b - The other.
- * @returns Their sum.
- */
-const plus = (a: Rational, b: Rational): Rational => ({ d: a.d * b.d, n: a.n * b.d + b.n * a.d });
-
-/**
- * Whether one rational exceeds another.
- *
- * @param a - One.
- * @param b - The other.
- * @returns Whether `a > b`.
- */
-const exceeds = (a: Rational, b: Rational): boolean => a.n * b.d > b.n * a.d;
+import { endOf, exceeds, leastOf, plus } from "#processing/least-real.ts";
+import type { Rational } from "#processing/least-real.ts";
 
 /**
  * The greater of two bounds, `undefined` for one the law cannot bound.
@@ -173,7 +88,7 @@ const mostOf = (expression: Expression, score: Rational): Rational | undefined =
   }
 
   return value.base === "float" && Number.isFinite(value.value)
-    ? rationalOf(Math.max(value.value, 0))
+    ? leastOf(Math.max(value.value, 0))
     : undefined;
 };
 
@@ -277,7 +192,7 @@ export const scoreWithinMaximum = (item: CompiledItem): Checked<CompiledItem> =>
   const initial = declared.default;
   const start =
     initial.kind === "single" && initial.base === "float"
-      ? rationalOf(Math.max(initial.value, 0))
+      ? leastOf(Math.max(initial.value, 0))
       : initial.kind === "single" && initial.base === "integer"
         ? { d: 1n, n: initial.value < 0n ? 0n : initial.value }
         : { d: 1n, n: 0n };
@@ -301,13 +216,15 @@ export const scoreWithinMaximum = (item: CompiledItem): Checked<CompiledItem> =>
 
 /**
  * The item, or its refusal where its processing was read only through a repair of its shape and
- * its own key earns less than full credit (QTI-service's ruling for LOAD, amended): upstream's
- * reader could not read such a processing and refused the item, so a key it now grades short is
- * no grade upstream gave, and a child's correct key graded 0 would be worse than none. Whether a
- * shape repair wrote the processing is a fact of the version's record (its `VersionRepair`s), not
- * of the tree, so the caller that holds the record says it; the key's shortfall is the compile's
- * own `key-short` warning, the one warning it gives. A key that earns full credit, and an item
- * whose processing no shape repair wrote, compile as they do.
+ * its own key cannot earn full credit (QTI-service's ruling for LOAD, amended twice): upstream's
+ * reader could not read such a processing and refused the item, so a key it now grades short, or
+ * no key at all, is no grade upstream gave, and a child's correct key graded 0 would be worse than
+ * none. Whether a shape repair wrote the processing is a fact of the version's record (its
+ * `VersionRepair`s), not of the tree, so the caller that holds the record says it. The key falls
+ * short where the compile warns `key-short`, the one warning it gives, and is missing where no
+ * response declares a correct response or a mapping entry above 0, which the compile does not
+ * judge. A key that earns full credit, and an item whose processing no shape repair wrote, compile
+ * as they do.
  *
  * @param item - The compiled item, its warnings judged.
  * @param shapeRepaired - Whether a repair of the processing's shape wrote the version's processing.
@@ -317,13 +234,30 @@ export const keyGradedUnderRepair = (
   item: CompiledItem,
   shapeRepaired: boolean,
 ): Checked<CompiledItem> => {
-  const [short] = item.warnings;
+  if (!shapeRepaired) {
+    return checked(item);
+  }
 
-  return shapeRepaired && short !== undefined
-    ? refused(
+  const [short] = item.warnings;
+  if (short !== undefined) {
+    return refused(
+      "undeclared-scoring",
+      0,
+      `declare how the item scores: its response processing was read only through a repair of its shape, and its own key earns ${String(short.earned)} of its maximum ${String(short.maximum)} (law key-short-under-repair)`,
+    );
+  }
+
+  const keyed = declaredAs(item.declarations, "response").some(
+    (declaration) =>
+      declaration.correct.kind !== "null" ||
+      (declaration.mapping?.entries ?? []).some((entry) => entry.value > 0),
+  );
+
+  return keyed
+    ? checked(item)
+    : refused(
         "undeclared-scoring",
         0,
-        `declare how the item scores: its response processing was read only through a repair of its shape, and its own key earns ${String(short.earned)} of its maximum ${String(short.maximum)} (law key-short-under-repair)`,
-      )
-    : checked(item);
+        "declare how the item scores: its response processing was read only through a repair of its shape, and it declares no key, no correct response and no mapping entry above 0 (law key-short-under-repair)",
+      );
 };

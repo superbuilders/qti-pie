@@ -17,6 +17,8 @@
  * @module
  */
 import { creditOf, marksOf } from "#processing/credit.ts";
+import { endOf, exceeds } from "#processing/least-real.ts";
+import type { Rational } from "#processing/least-real.ts";
 import type { Credit, Mark } from "#processing/credit.ts";
 import { runProcessing, runTemplateProcessing, steppedOver } from "#processing/engine.ts";
 import type { Variables } from "#processing/engine.ts";
@@ -293,14 +295,21 @@ const startingVariables = (attempt: Attempt, numAttempts: bigint): Variables => 
  * The credit of an attempt's outcomes: SCORE against the item's maximum, the one source the scoring
  * law fixed when it was compiled; none for an item that scores no response; and
  * a failure for a SCORE outside [0, maximum], or none, which the item declares it never reaches.
+ * A SCORE past the maximum is judged as the compile's `score-above-maximum` law judges it
+ * (`#processing/least-real.ts`): where the least real it may stand for is within the most the
+ * maximum may mean, no reals its literals and sums stand for take it past, so it is full credit,
+ * SCORE kept as computed (nine ninths written 0.1111111111111111 summing to 1.0000000000000002
+ * against 1), and an item the law admits never fails the bound by float addition.
  *
  * @param item - The item.
  * @param outcomes - The outcomes.
+ * @param scoreLeast - The least real SCORE may stand for, `undefined` for its value as computed.
  * @returns The credit, `undefined`, or the failure.
  */
 const creditOfOutcomes = (
   item: CompiledItem,
   outcomes: ReadonlyMap<string, Value>,
+  scoreLeast: Rational | undefined,
 ): Credit | Failed | undefined => {
   const { maximum } = item;
   if (maximum === undefined) {
@@ -312,7 +321,10 @@ const creditOfOutcomes = (
     score?.kind === "single" && (score.base === "float" || score.base === "integer")
       ? Number(score.value)
       : Number.NaN;
-  const credit = creditOf(value, maximum);
+  const credit =
+    value > maximum && scoreLeast !== undefined && !exceeds(scoreLeast, endOf(maximum, 1n))
+      ? creditOf(maximum, maximum)
+      : creditOf(value, maximum);
 
   return credit.kind === "out-of-range"
     ? { failure: { kind: "score-bound", maximum, score: credit.score }, kind: "failed" }
@@ -381,7 +393,7 @@ const earningOf = <K extends ExpressionKind>(
     return { kind: "unjudged" };
   }
 
-  const credit = creditOfOutcomes(attempt.item, ran.variables.values);
+  const credit = creditOfOutcomes(attempt.item, ran.variables.values, ran.scoreLeast);
   if (credit === undefined || credit.kind === "failed") {
     return { kind: "unjudged" };
   }
@@ -524,7 +536,7 @@ export const processedWith = <K extends ExpressionKind>(
     ran.variables.values.get("completionStatus") ?? textValue("identifier", "unknown");
   outcomes.set("completionStatus", completionStatus);
 
-  const credit = creditOfOutcomes(attempt.item, outcomes);
+  const credit = creditOfOutcomes(attempt.item, outcomes, ran.scoreLeast);
   if (credit?.kind === "failed") {
     return credit;
   }

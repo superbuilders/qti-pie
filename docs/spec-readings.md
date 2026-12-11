@@ -590,13 +590,18 @@ against it. A reading that is not an information-model-over-XSD case says which 
   else (a mapping, another outcome) leaves SCORE unbounded and the law silent. An item whose bound exceeds the most
   its maximum may mean is refused `undeclared-scoring`. Nine ninths written `0.1111111111111111` (which float
   addition takes to 1.0000000000000002), five fifths written `0.2` and thirteen thirteenths written
-  `0.07692307692307693` each stay within 1, as TimeBack graded them; three ones do not. (QTI-service's ruling for LOAD; lane HC-READINGS, 2026-12-11.)
+  `0.07692307692307693` each stay within 1, as TimeBack graded them; three ones do not. The run's score bound judges
+  SCORE the same way: each set of SCORE carries the least real it may stand for (literals, SCORE, numbers and their
+  sums as the law reads them; any other expression its value as computed), and a SCORE past the maximum whose least
+  real is within the most the maximum may mean is full credit, SCORE kept as computed, so an item the law admits
+  never fails the bound by float addition (nine ninths summing to 1.0000000000000002 grade full). (QTI-service's ruling for LOAD; lane HC-READINGS, 2026-12-11.)
 - [`key-short-under-repair`] **An item whose processing a repair of its shape wrote, and whose own key earns less
-  than full credit, is refused.** Upstream's reader could not read such a processing (`qti-response-rule`, a
+  than full credit or which declares no key, is refused.** Upstream's reader could not read such a processing (`qti-response-rule`, a
   `qti-response-then` or `qti-response-if` out of place, a bare response rule, a `qti-correct` with no identifier)
   and refused the item, so a key graded short there is no grade upstream gave, and a child's correct key graded 0
   would be worse than none. Whether a shape repair wrote the processing is a fact of the version's record, not of
-  its tree, so the caller holding the record decides it with the compile's own `key-short` warning
+  its tree, so the caller holding the record decides it with the compile's own `key-short` warning, or with the
+  item's declaring no key (no correct response and no mapping entry above 0), where every answer scores 0
   (`keyGradedUnderRepair`, `undeclared-scoring`); an item with no such repair, or whose key earns full credit,
   compiles as it does. (QTI-service's ruling for LOAD, amended; lane HC-READINGS, 2026-12-11.)
 - [`rubric-view-list`] **A rubric block's `view` list has at least one view; an outcome declaration's may have none.** The information
