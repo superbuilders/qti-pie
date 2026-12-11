@@ -435,3 +435,28 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
 
   return { apart, listed, root: repaired };
 };
+
+/**
+ * A recorded answer's texts as the item bound apart reads them: each response split apart posts
+ * its text, or texts, to each response its later interactions are bound to now, as TimeBack's
+ * player posted one value under the one identifier every box was bound to and the old service
+ * matched that value for the item. A response given a text entry nothing scores is left unposted.
+ * The answer given is not changed: a new one is returned.
+ *
+ * @param apart - The responses bound apart, as {@link sharedResponses} recorded them.
+ * @param posted - Each response's text, or texts, by identifier, as recorded.
+ * @returns The answer, bound apart.
+ */
+export const apartAnswers = (
+  apart: readonly ResponseApart[],
+  posted: Readonly<Record<string, string | readonly string[]>>,
+): Readonly<Record<string, string | readonly string[]>> => {
+  const copies = apart.flatMap(({ kind, response, to }) => {
+    const given =
+      kind === "split" && Object.hasOwn(posted, response) ? posted[response] : undefined;
+
+    return given === undefined ? [] : to.map((each) => [each, given] as const);
+  });
+
+  return copies.length === 0 ? posted : { ...posted, ...Object.fromEntries(copies) };
+};

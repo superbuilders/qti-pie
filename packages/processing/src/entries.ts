@@ -104,7 +104,9 @@ export const takeItem = (
 ): Failed | Take => takeWith(operatorTable, item, seed, defaults, context);
 
 /**
- * Grade one answer (D14), admitted first (D6).
+ * Grade one answer (D14), admitted first (D6); an answer a grading service posts for a player it
+ * does not deliver (`answered`'s `posted`) is processed as posted, nothing judged (reading
+ * `service-posting`).
  *
  * @param input - The answer.
  * @returns The grade, or the failure.

@@ -13,7 +13,10 @@
  * - `timeBackResponses`: the binding of TimeBack's posted texts to an item's responses, graded with
  *   the core's `gradeAnswerWith` answering `{ item, kind: "posted" }`: processed as posted, nothing
  *   judged, so an identifier the interaction does not offer scores what the item's processing gives
- *   it, never a refusal (reading `service-posting`).
+ *   it, never a refusal (reading `service-posting`). A recorded posting is first read as the
+ *   converted item reads it: `apartAnswers`, `repeatedGapAnswers` and `renamedAnswers`
+ *   (`@qti-pie/processing/alpha/timeback-repairs.ts`), over the record plate's
+ *   `convertTimeBackItem` keeps.
  * - The outside graders' classes and reply decoders, and AlgebraicEquivalence's.
  *
  * @module

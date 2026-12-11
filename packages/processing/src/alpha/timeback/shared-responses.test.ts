@@ -5,14 +5,17 @@
  * the choice it shares a response with is scored by nothing, so the choice alone decides; two boxes
  * of one response with one key are credited when both are correct (their repeated choices then
  * written apart by `choiceIdentity`, as the converter runs it next). The core refuses each item as
- * stored and compiles it repaired.
+ * stored and compiles it repaired. A posting TimeBack recorded, one value under the one identifier
+ * every box was bound to, is graded as the old service graded it: matched once against the key
+ * (`apartAnswers`, then `renamedAnswers`, as a grading service binds it).
  */
 import { assert, describe, it } from "@effect/vitest";
-import { choiceIdentity } from "#processing/alpha/timeback/choice-identity.ts";
-import { sharedResponses } from "#processing/alpha/timeback/shared-responses.ts";
+import { choiceIdentity, renamedAnswers } from "#processing/alpha/timeback/choice-identity.ts";
+import { apartAnswers, sharedResponses } from "#processing/alpha/timeback/shared-responses.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { noRubrics } from "#processing/rubric.ts";
+import { everyMember } from "#processing/test/exhausted.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
 import { textValue } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
@@ -98,6 +101,41 @@ describe("sharedResponses", () => {
       [1, 0, 0, 0],
     );
   });
+
+  it.effect(
+    "grades a posting of one value under the shared identifier as the old service did, once against the key",
+    (ctx) => {
+      const stored = item(`<p>Has ${box("R")} angles, so ${box("R")} pairs.</p>`);
+      const done = sharedResponses(rootOf(stored));
+      const renamed = choiceIdentity(done.root);
+      if (renamed.kind !== "renamed") {
+        return assert.fail(renamed.detail);
+      }
+
+      const compiled = core(renamed.root);
+
+      return everyMember(
+        ctx,
+        {
+          box: "each value TimeBack's player posts under R",
+          members: ["o0", "o1"],
+          oracle:
+            "the old service (beyond-qti-2 0f3d7b96 process-response.ts): one value per identifier, matched once with R's key o0",
+          suite: "processing/alpha/shared-responses-posting",
+        },
+        (value) => {
+          const posted = renamedAnswers(renamed.renames, apartAnswers(done.apart, { R: value }));
+          const texts = Object.fromEntries(
+            Object.entries(posted).map(([response, given]) => [
+              response,
+              typeof given === "string" ? given : assert.fail("one text"),
+            ]),
+          );
+          assert.strictEqual(scoreOf(compiled, texts), value === "o0" ? 1 : 0);
+        },
+      );
+    },
+  );
 
   it("picks what a literal picks only when every box holds it", () => {
     const stored = item(`<p>Has ${box("R")} angles, so ${box("R")} pairs.</p>`)
