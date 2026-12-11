@@ -22,7 +22,6 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -35,6 +34,7 @@ import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { migrationClientOf } from "#pantry/test/file-database.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { itemFacts, itemText, lettersOf } from "#pantry/qti/written-items.ts";
 
 /**
  * The relation locks a warm item publish holds at grizzle 79943d0c, measured 63, the ratchet:
@@ -80,148 +80,6 @@ const prologueSearches = 2;
  * @returns Whether it is the sessions table's.
  */
 const prologueIndex = (index: string) => index.startsWith("qti.__sessions");
-
-/**
- * The text of a choice item named `identifier`, whose prompt is `prompt`: a response declared
- * identifier single, a SCORE float single, a choice interaction of two choices and standard
- * response processing.
- *
- * @param identifier - The item's identifier.
- * @param prompt - The prompt's text, plain letters.
- * @returns The item's canonical text.
- */
-const itemText = (identifier: string, prompt: string) =>
-  [
-    `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="${identifier}" adaptive="false" time-dependent="false">`,
-    `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration>`,
-    `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
-    `<qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>${prompt}</qti-prompt>`,
-    `<qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>`,
-    `</qti-choice-interaction></qti-item-body>`,
-    `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>`,
-    `</qti-assessment-item>`,
-  ].join("\n");
-
-/**
- * A run of `length` lowercase letters drawn by a fixed xorshift sequence: a prompt
- * lz4 cannot fold below PostgreSQL's TOAST threshold, so its item's text is stored out of line.
- *
- * @param length - The run's length.
- * @returns The letters.
- */
-const lettersOf = (length: number) => {
-  let state = 2463534242;
-
-  return Array.from({ length }, () => {
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-
-    return String.fromCharCode(97 + ((state >>> 0) % 26));
-  }).join("");
-};
-
-/**
- * The facts of {@link itemText}'s item stored at `pkg`'s `i.xml`, every relation of
- * `insertItemWrite`, as the item's text states them, each element at a position that follows its
- * parent's and precedes its next sibling's, as a preorder numbering does: the database holds no
- * numbering law, only the keys and containments among the facts.
- *
- * @param pkg - The package's name.
- * @param text - The item's text.
- * @returns The rows of one call.
- */
-const itemFacts = (pkg: string, text: string) => {
-  const place = { package: pkg, path: "i.xml" };
-
-  return {
-    Choice: [
-      { ...place, identifier: "A", interaction: 7n, responseIdentifier: "RESPONSE", start: 9n },
-      { ...place, identifier: "B", interaction: 7n, responseIdentifier: "RESPONSE", start: 11n },
-    ],
-    Content: [{ text }],
-    CustomOperatorCall: [],
-    CustomOperatorDefinition: [],
-    CustomOperatorOperand: [],
-    DeclarationName: [
-      {
-        ...place,
-        cardinality: "single",
-        declarationKind: "response",
-        identifier: "RESPONSE",
-        start: 2n,
-      },
-      {
-        ...place,
-        cardinality: "single",
-        declarationKind: "outcome",
-        identifier: "SCORE",
-        start: 5n,
-      },
-    ],
-    DigitalMaterial: [],
-    Document: [
-      {
-        ...place,
-        digest: g.Sha256.ofBytes(new TextEncoder().encode(text)),
-        extractor: "t1",
-        identifier: pkg,
-        root: "item",
-      },
-    ],
-    DocumentReference: [],
-    Interaction: [
-      {
-        ...place,
-        declarationKind: "response",
-        kind: "qti-choice-interaction",
-        responseIdentifier: "RESPONSE",
-        start: 7n,
-      },
-    ],
-    InteractionExpectedLength: [],
-    InteractionExpectedLines: [],
-    ItemMode: [
-      {
-        ...place,
-        adaptive: false,
-        hasTemplateProcessing: false,
-        root: "item",
-        timeDependent: false,
-      },
-    ],
-    Media: [],
-    MediaReference: [],
-    NormalMaximum: [],
-    OperandLiteral: [],
-    OperandVariable: [],
-    OutcomeExternalScored: [],
-    OutcomeHiddenFromCandidate: [],
-    Package: [{ package: pkg }],
-    RubricBlockView: [],
-    Scope: [{ ...place, scopeKind: "item", start: 1n }],
-    ScorerRubric: [],
-    TypedDeclarationName: [
-      {
-        ...place,
-        baseType: "identifier",
-        cardinality: "single",
-        declarationKind: "response",
-        identifier: "RESPONSE",
-        start: 2n,
-      },
-      {
-        ...place,
-        baseType: "float",
-        cardinality: "single",
-        declarationKind: "outcome",
-        identifier: "SCORE",
-        start: 5n,
-      },
-    ],
-    UncountingEndAttempt: [],
-  } as const;
-};
 
 /**
  * Run `statement` as the owner of the file's database.
