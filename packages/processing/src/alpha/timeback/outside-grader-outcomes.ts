@@ -1,12 +1,9 @@
 /**
- * Three TimeBack fallbacks (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`) for
+ * Two TimeBack fallbacks (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`) for
  * the outcomes an outside grader's answer reaches, each read from TimeBack's QTI service
  * (beyond-qti-2 0f3d7b96) and written by a converter after `outside-grader-operands`
  * (`#processing/alpha/timeback-repairs.ts`):
  *
- * - `outside-grader-record-field`: a `qti-variable` of a record outcome writing a `field` attribute
- *   (no QTI attribute) is NULL, as the old service, which set the outcome to the whole record, read
- *   it.
  * - `outside-grader-unread-default`: an outcome whose default no grade reads declares none: one a
  *   top-level rule sets whichever way it runs (a set, or a condition with an else setting it in
  *   every branch), before which no rule may read it or end the processing, which no `qti-default`
@@ -346,106 +343,4 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
         : child,
     ),
   };
-};
-
-/**
- * Whether an element is a `qti-variable` of a record outcome writing a `field` attribute.
- *
- * @param element - The element.
- * @param records - The item's record outcomes.
- * @returns Whether it is.
- */
-const isFieldRead = (element: XmlElement, records: ReadonlySet<string>): boolean =>
-  element.namespace === qtiNamespace &&
-  element.local === "qti-variable" &&
-  attributeOf(element, "field") !== undefined &&
-  records.has(attributeOf(element, "identifier") ?? "");
-
-/**
- * Fallback `outside-grader-record-field`: in an item an ExternalApiScore operator scores, a
- * `qti-variable` of a record outcome writing a `field` attribute (no QTI attribute: TimeBack's AP
- * essays write `<qti-variable identifier="API_RESPONSE" field="SCORE"/>`) is read as the old
- * service read it, which ignored `field`: the whole record, its `field` dropped. Where it is the
- * expression a `qti-set-outcome-value` of an outcome that is no record sets, the old service stored
- * the record there unchecked (`response-rules.ts`'s `setOutcomeValue`), a value no QTI expression
- * can give, and read it as no number: its summary read such a SCORE as 0 (`toNumberOrNull`), and
- * where the grader gave a score its verdict stood whatever SCORE was (`scoredBy`); TimeBack's reply
- * is the item's SCORE (`timeBackSummary`), which STORE-DECLARE's content rule `grader-points` reads
- * from the record's SCORE field. There, where no rule reads the outcome (only the summary and the
- * reply's outcomes see it), it is NULL, so no grader score sets SCORE past its maximum; the reply's
- * `outcomes` show no value there, where the old service showed the record. Where a rule reads the
- * outcome, which a record answers otherwise than NULL (`qti-is-null`), the item stays refused, as a
- * field read in an operand stays (a record no operator takes).
- *
- * @param root - The item.
- * @returns The item, each such variable read so.
- */
-export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
-  const processing = processingOf(root);
-  const declarations = qtiChildren(root).filter(
-    (child) => child.local === "qti-outcome-declaration",
-  );
-  const records = new Set(
-    declarations
-      .filter((declaration) => attributeOf(declaration, "cardinality") === "record")
-      .flatMap((declaration) => attributeOf(declaration, "identifier") ?? []),
-  );
-  if (processing === undefined || records.size === 0 || !holdsGrader(processing)) {
-    return root;
-  }
-
-  /**
-   * Each element is read with the rules that run from its top-level rule on, its own among them:
-   * the rules that can read what it sets.
-   */
-  const read = (element: XmlElement, from: readonly XmlElement[]): XmlElement => {
-    if (isFieldRead(element, records)) {
-      return {
-        ...element,
-        attributes: element.attributes.filter(
-          (each) => each.namespace !== "" || each.local !== "field",
-        ),
-      };
-    }
-
-    const [expression, ...rest] = qtiChildren(element);
-    const target = attributeOf(element, "identifier") ?? "";
-    if (
-      element.local === "qti-set-outcome-value" &&
-      expression !== undefined &&
-      rest.length === 0 &&
-      isFieldRead(expression, records) &&
-      !records.has(target) &&
-      !from.some((rule) => reads(rule, target))
-    ) {
-      return {
-        ...element,
-        children: element.children.map((child): XmlNode =>
-          child === expression ? qti(expression.start, "qti-null", {}, []) : child,
-        ),
-      };
-    }
-
-    return withChildren(
-      element,
-      element.children.map((child): XmlNode =>
-        child.kind === "element" ? read(child, from) : child,
-      ),
-    );
-  };
-
-  const rules = qtiChildren(processing);
-  const rewritten = withChildren(
-    processing,
-    processing.children.map((child): XmlNode =>
-      child.kind === "element"
-        ? read(child, rules.slice(Math.max(0, rules.indexOf(child))))
-        : child,
-    ),
-  );
-
-  return withChildren(
-    root,
-    root.children.map((child): XmlNode => (child === processing ? rewritten : child)),
-  );
 };

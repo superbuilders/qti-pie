@@ -185,10 +185,6 @@ const items = {
     `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
     `${askBareGrader}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="SCORE"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value>`,
   ),
-  "outside-grader-record-field": essay(
-    `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="COPY" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
-    `${askGrader}<qti-set-outcome-value identifier="COPY"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="API_RESPONSE" field="score"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Grader failed</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Graded</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
-  ),
   "single-into-container-outcome": item(
     `${response("single", "identifier", ["B"])}<qti-outcome-declaration identifier="FEEDBACK_INLINE" cardinality="multiple" base-type="identifier"/>`,
     choices(1),

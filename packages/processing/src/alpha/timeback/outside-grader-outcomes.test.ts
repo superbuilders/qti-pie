@@ -21,7 +21,6 @@ import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts"
 import { outsideGrader } from "#processing/alpha/operators/outside-graders.ts";
 import {
   outsideGraderNullScore,
-  outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { timeBackSummary } from "#processing/alpha/service.ts";
@@ -365,42 +364,6 @@ describe("outside-grader-unread-default", () => {
   });
 });
 
-describe("outside-grader-record-field", () => {
-  it("reads the whole record where the old service did, NULL only where a single outcome is set straight to it", () => {
-    const xml = itemXml(
-      `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="COPY" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
-      `${askGrader}<qti-set-outcome-value identifier="COPY"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="API_RESPONSE" field="score"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Grader failed</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Graded</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
-    );
-    const outcome = compiled(xml, (text) => repairedRoot(text));
-    const item = outcome.kind === "compiled" ? outcome.item : assert.fail(outcome.code);
-    const responses = new Map([["RESPONSE", textValue("string", "an essay")]]);
-    const first = gradedOnce(item, responses, new Map());
-    if ("failure" in first || first.result.kind !== "pending") {
-      return assert.fail("the grader is demanded first");
-    }
-
-    const demand: Demand = first.result.demands[0] ?? assert.fail("one demand");
-    const read = externalApiReply({ outcomes: { API_RESPONSE: 0.9 } }, demand);
-    const grade = gradedOnce(item, responses, new Map([[demand.place, read.answer]]));
-    if ("failure" in grade || grade.result.kind !== "done") {
-      return assert.fail("graded");
-    }
-
-    assert.deepStrictEqual(
-      grade.result.outcomes.get("COPY"),
-      grade.result.outcomes.get("API_RESPONSE"),
-    );
-    assert.deepStrictEqual(grade.result.outcomes.get("FEEDBACK"), textValue("string", "Graded"));
-    assert.deepStrictEqual(timeBackSummary(item, grade.result, new Map([[demand.place, read]])), {
-      correct: true,
-      feedback: { identifier: "FEEDBACK", value: "Graded" },
-      fullMarks: 1,
-      kind: "graded",
-      score: 0.9,
-    });
-  });
-});
-
 /**
  * The feedback of a grade no outside grader decided: none.
  */
@@ -432,7 +395,7 @@ const [firstExit, ...otherExits] = [
   `${askGrader}${scoreByField}<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null><qti-exit-response/></qti-response-if><qti-response-else><qti-response-processing-fragment><qti-exit-response/></qti-response-processing-fragment></qti-response-else></qti-response-condition>`,
 ].flatMap((rules) => [undefined, 0.69, 0.7, 85].map((score) => ({ rules, score })));
 
-describe("outside-grader-null-score and outside-grader-record-field on every path", () => {
+describe("outside-grader-null-score on every path", () => {
   it.effect("reply by the one reply rule where the processing exits after SCORE is set", (ctx) =>
     everyMember(
       ctx,
@@ -554,11 +517,7 @@ describe("outside-grader-unread-default and a later qti-default", () => {
  */
 const appliedOnce = (xml: string, form: string): void => {
   const once = repairedRoot(xml);
-  assert.deepStrictEqual(
-    outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(once))),
-    once,
-    form,
-  );
+  assert.deepStrictEqual(outsideGraderNullScore(outsideGraderUnreadDefault(once)), once, form);
 };
 
 describe("the outside grader's fallbacks", () => {
@@ -569,14 +528,13 @@ describe("the outside grader's fallbacks", () => {
   });
 });
 
-describe("outside-grader-null-score and outside-grader-record-field", () => {
-  it("leave an item no outside grader scores as it is", () => {
+describe("outside-grader-null-score", () => {
+  it("leaves an item no outside grader scores as it is", () => {
     const root = rootOf(noGraderItem);
     assert.strictEqual(outsideGraderNullScore(root), root);
-    assert.strictEqual(outsideGraderRecordField(root), root);
   });
 
-  it("place what they add past the document's last place, MathML's among them, each place once", () => {
+  it("places what it adds past the document's last place, MathML's among them, each place once", () => {
     const root = rootOf(
       fieldAttributeItem.replace(
         "</qti-assessment-item>",
@@ -588,9 +546,7 @@ describe("outside-grader-null-score and outside-grader-record-field", () => {
       ...tree.children.flatMap((child) => (child.kind === "element" ? places(child) : [])),
     ];
     const before = places(root).reduce((last, place) => Math.max(last, place));
-    const after = places(
-      outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(root))),
-    );
+    const after = places(outsideGraderNullScore(outsideGraderUnreadDefault(root)));
     assert.strictEqual(new Set(after).size, after.length);
     assertThat(
       after.filter((place) => place > before),

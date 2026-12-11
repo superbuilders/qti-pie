@@ -81,7 +81,6 @@ export const fallbackCensus = {
   "outside-grader-mastery": { changes: 55_506, needed: 0 },
   "outside-grader-null-score": { changes: 156_217, needed: 0 },
   "outside-grader-operands": { changes: 2814, needed: 2813 },
-  "outside-grader-record-field": { changes: 0, needed: 0 },
   "outside-grader-unread-default": { changes: 30_052, needed: 1617 },
   "part-read": { changes: 348, needed: 348 },
   "qti2-attribute-names": { changes: 150_067, needed: 149_829 },

@@ -10,7 +10,6 @@
 import { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
 import {
   outsideGraderNullScore,
-  outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { textEntryNormalise } from "#processing/alpha/timeback/text-entry.ts";
@@ -88,7 +87,6 @@ export const treeFallbacks = [
   { apply: memberSingleContainer, id: "member-single-container" },
   { apply: singleIntoContainerOutcome, id: "single-into-container-outcome" },
   { apply: outsideGraderOperands, id: "outside-grader-operands" },
-  { apply: outsideGraderRecordField, id: "outside-grader-record-field" },
   { apply: outsideGraderUnreadDefault, id: "outside-grader-unread-default" },
   { apply: outsideGraderNullScore, id: "outside-grader-null-score" },
   { apply: algebraicEquivalenceOperands, id: "algebraic-equivalence-operands" },

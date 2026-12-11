@@ -5944,7 +5944,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   vendored codemod build. It found two fallbacks that changed no item, `async-score-handoff` (an item holding an
   AsyncScore was its hand-off alone, whatever else it held) and `match-operand-run` (a `qti-match` of more than two
   operands read as the `qti-or` of its first matched with each other), and both went with the ruling: an item of
-  either shape now meets the core's compile as written. The fallbacks:
+  either shape now meets the core's compile as written. `outside-grader-record-field` (a `qti-variable` of a record
+  outcome writing a `field` attribute, no QTI attribute, read as the whole record) went on the same census, its row
+  0 changed and 0 needed: STORE-DECLARE's content rule `grader-points` writes such a read as QTI's
+  `qti-field-value` before it. The fallbacks:
   - `value-literal`: a `qti-value` written in response processing where an expression stands, with its `base-type`,
     is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
     `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which
@@ -5966,17 +5969,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
   - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
     for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
     `graderOperands`).
-  - `outside-grader-record-field`, `outside-grader-unread-default`, `outside-grader-null-score`
+  - `outside-grader-unread-default`, `outside-grader-null-score`
     (`@qti-pie/processing/alpha/timeback/outside-grader-outcomes.ts`), in an item whose response processing holds an
-    ExternalApiScore: a `qti-variable` of a record outcome writing a `field` attribute (no QTI attribute) reads the
-    whole record, and is NULL where a single outcome no later rule reads is set straight to it (the item stays refused
-    where a later rule reads it, or where a field read is an operator's operand; the reply's `outcomes` show no
-    value for that outcome, where the old service showed the record);
-    an outcome whose default no grade reads declares none (a top-level rule sets it whichever way it runs, before
+    ExternalApiScore: an outcome whose default no grade reads declares none (a top-level rule sets it whichever way it runs, before
     which no rule may read it, by any attribute naming it, or end the processing; no `qti-default` reads it; not
     MAXSCORE), so a default no value of its type can be (a record's `qti-value` naming no field, a float with no
-    number) no longer refuses the item; and SCORE left NULL by the rules is set to 0 before each `qti-exit-response`, in a condition's branches and in a fragment, and last, so on every path. The old service ignored
-    `field`, so set a single outcome to the whole record, unchecked (`response-rules.ts`, `setOutcomeValue`), kept a record
+    number) no longer refuses the item; and SCORE left NULL by the rules is set to 0 before each `qti-exit-response`, in a condition's branches and in a fragment, and last, so on every path. The old service kept a record
     default's named fields alone and `parseFloat`ed a number's text (`assessment-item.ts`, `declaredDefault`), and
     read a NULL or record SCORE as 0 (`process.ts`, `summarize`); where the grader gave a score its verdict stood
     whatever SCORE was (`context.ts`, `scoredBy`), which TimeBack's reply no longer lets stand (one reply rule,
