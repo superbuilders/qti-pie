@@ -147,4 +147,76 @@ describe("import/bulk.ts", () => {
       assert.deepStrictEqual(events, []);
     }),
   );
+
+  it.effect(
+    "refreshes early only once the phase's committed packages reach earlyAfter, never counting a write in flight; at a phase's end only after every lane has joined; and last after the last phase",
+    () =>
+      Effect.gen(function* committedOnly() {
+        const packages = new Map(
+          ["s0000001", "s0000002", "i0000001", "i0000002"].map(
+            (name) => [name, packageNamed(name)] as const,
+          ),
+        );
+        const events: string[] = [];
+        const slow = new Set(["s0000002", "i0000002"]);
+        const calls: ImportCalls<Loaded, never> = {
+          itemTraits: () => Effect.succeed([]),
+          storedContent: () => Effect.succeed(new Set()),
+          write: (_insert, batch) =>
+            Effect.gen(function* write() {
+              const names = batch.map(({ name }): string => name);
+              events.push(`begin ${names.join(",")}`);
+              if (names.some((name) => slow.has(name))) {
+                for (let turn = 0; turn < 64; turn += 1) {
+                  yield* Effect.yieldNow;
+                }
+              }
+
+              events.push(`commit ${names.join(",")}`);
+
+              return new Set(names);
+            }),
+        };
+        yield* loadRefreshing(
+          calls,
+          {
+            items: [[batchOf(packages, ["i0000001"])], [batchOf(packages, ["i0000002"])]],
+            stimuli: [[batchOf(packages, ["s0000001"])], [batchOf(packages, ["s0000002"])]],
+            tests: [],
+          },
+          2,
+          (phase) => Effect.sync(() => events.push(`refresh ${phase}`)),
+        ).pipe(Effect.provide(memoryMediaStore));
+
+        const at = (event: string) => events.indexOf(event);
+        const refreshes = (phase: string) =>
+          events.flatMap((event, index) => (event === `refresh ${phase}` ? [index] : []));
+        const holdsOrder = (phase: string, first: string, second: string) => {
+          const phaseRefreshes = refreshes(phase);
+          assert.strictEqual(phaseRefreshes.length, 2, events.join(" | "));
+          const [early = -1, end = -1] = phaseRefreshes;
+          const lastCommit = Math.max(at(`commit ${first}`), at(`commit ${second}`));
+          assert.isAbove(
+            early,
+            lastCommit,
+            `${phase}: the early refresh waits for the second commit, whichever lane makes it; one alone is below earlyAfter`,
+          );
+          assert.isAbove(end, early, `${phase}: the end refresh follows every lane's join`);
+        };
+        holdsOrder("stimuli", "s0000001", "s0000002");
+        holdsOrder("items", "i0000001", "i0000002");
+
+        const [, stimuliEnd = Number.POSITIVE_INFINITY] = refreshes("stimuli");
+        assert.isBelow(
+          stimuliEnd,
+          Math.min(at("begin i0000001"), at("begin i0000002")),
+          "the next phase starts only after the last phase's end refresh",
+        );
+        assert.strictEqual(
+          events.at(-1),
+          "refresh items",
+          "the last event is the refresh after the last phase that wrote; the empty tests phase refreshes nothing",
+        );
+      }),
+  );
 });
