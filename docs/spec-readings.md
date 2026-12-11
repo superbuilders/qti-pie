@@ -6090,6 +6090,16 @@ against it. A reading that is not an information-model-over-XSD case says which 
     declared values hold a coordinate no integer is (`3.5 -2`), and which the rules read only as an operand of `qti-match` or `qti-is-null` (its value or correct
     response), is declared a string response; QTI 3.0.1's point is two integers, and the old service compared
     point values as text (`comparison.ts:203-215`).
+  - Gaps that share an identifier, the repair `repeatedGaps` (`src/alpha/timeback/repeated-gaps.ts`): a Gap Match whose
+    gaps share one identifier (`<qti-gap identifier="id"/>` before each blank, keyed `Kinetic id`, `Potential id`),
+    which QTI 3.0.1 refuses (§5.66, a gap's identifier its own), has each later gap of the identifier renamed
+    `tb_g_<interaction>_<k>_<identifier>`, in document order, and its key's grading written out as the old service
+    read it: the old player posted the same pair whichever blank took the card, so `match_correct` credited the keyed
+    cards in those blanks in any placement; the rules now credit a response holding exactly as many pairs as the key,
+    each keyed card in one of the gaps that shared its identifier. The key a review shows takes the key's pairs in the
+    gaps in document order (`display: "document-order"` in the record), and a recorded answer's k-th pair naming the
+    identifier names its k-th gap (`repeatedGapAnswers`), which grades alike. It applies only to an item graded by
+    `match_correct` over single-use cards; any other is listed for a person.
   - `gap-capacity`, now the repair `gapBins` (`src/alpha/timeback/gap-bins.ts`): a Gap Match whose gaps are bins
     (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`), which QTI 3.0.1 cannot write (the ASI XSD's
     `GapDType` declares no `match-max`, and admission refuses a second choice, `gapMatchGapFull`), is rewritten into

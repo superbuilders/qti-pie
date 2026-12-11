@@ -1,10 +1,11 @@
 /**
  * TimeBack's content as the suites grade it: the stored text repaired as a converter writes it
  * (`#processing/alpha/timeback-repairs.ts`: STORE-DECLARE's content rules and shims, every tree
- * repair, the gap bins, then the choices renamed), read by crust, and compiled by the core's own
- * compile, as a grading service compiles it, after its hand-off check. The old in-memory entry
- * applied the same repairs in the same order, so each suite's expectations, written against it and
- * the old service, hold the repaired content to the grades it gave.
+ * repair, gaps that share an identifier written apart, the gap bins, then the choices renamed),
+ * read by crust, and compiled by the core's own compile, as a grading service compiles it, after
+ * its hand-off check. The old in-memory entry applied the same repairs in the same order, so each
+ * suite's expectations, written against it and the old service, hold the repaired content to the
+ * grades it gave.
  *
  * @module
  */
@@ -12,6 +13,7 @@ import { handoffRefusal } from "#processing/alpha/service.ts";
 import type { GraderHosts } from "#processing/alpha/service.ts";
 import { choiceIdentity } from "#processing/alpha/timeback/choice-identity.ts";
 import { gapBins } from "#processing/alpha/timeback/gap-bins.ts";
+import { repeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
 import { codemodTimeBack, repairedTree } from "#processing/alpha/timeback-repairs.ts";
 import { repeatedChoice } from "#processing/compile/body.ts";
@@ -69,7 +71,7 @@ export const repairedItemOver = (
     return { ok: false, refusal: handoff };
   }
 
-  const renamed = choiceIdentity(gapBins(tree).root);
+  const renamed = choiceIdentity(gapBins(repeatedGaps(tree).root).root);
 
   if (renamed.kind === "refused") {
     return {

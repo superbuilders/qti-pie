@@ -15,9 +15,11 @@
  *   {@link repairedTree} applies those a converter chooses, in their array's order, and names the
  *   ones that changed it. Each one's `apply` returns its argument itself where it changes nothing,
  *   so a fallback changed an item exactly where its result is another object.
- * - Then the gap bins ({@link gapBins}): a Gap Match whose gaps are bins rewritten as a Graphic Gap
- *   Match or a Match, every identifier and pair kept, an image drawn where the item has none
- *   ({@link binsSvg}, stored at its `path`), an interaction no rewrite is exact for listed.
+ * - Then gaps that share an identifier written apart ({@link repeatedGaps}, recorded answers mapped
+ *   by {@link repeatedGapAnswers}), and the gap bins ({@link gapBins}): a Gap Match whose gaps are
+ *   bins rewritten as a Graphic Gap Match or a Match, every identifier and pair kept, an image
+ *   drawn where the item has none ({@link binsSvg}, stored at its `path`), an interaction no
+ *   rewrite is exact for listed.
  * - Last, the choices interactions repeat one another's identifiers by ({@link choiceIdentity},
  *   fallback `choice-identity-per-interaction`): renamed by a recorded table, by which
  *   {@link renamedAnswers} maps an item's recorded answers.
@@ -49,6 +51,8 @@ export type {
   ChoiceShape,
   ResponseRenames,
 } from "#processing/alpha/timeback/choice-identity.ts";
+export { repeatedGapAnswers, repeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
+export type { GapRenames, RepeatedGaps } from "#processing/alpha/timeback/repeated-gaps.ts";
 export { binsSvg, gapBins } from "#processing/alpha/timeback/gap-bins.ts";
 export type {
   Bin,
