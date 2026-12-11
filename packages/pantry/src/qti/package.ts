@@ -14,11 +14,14 @@ import { Chars, DocumentRoot, ExtractorVersion, MediaType, natural } from "#pant
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
- * A package the store holds, by its name: the key every row of the package leads with.
+ * A package the store holds, by its name: the key every row of the package leads with, with
+ * `digest`, the SHA-256 admission writes of the package's sorted (path, entry digest) list. So a
+ * republish under a stored name of other content, a subset of it included, meets `Package`'s key
+ * with another payload and is refused, where its rows alone would read as unchanged.
  */
 export const Package = g.law(
   entryOf("Package key"),
-  g.relation("Package", { package: PackageName }, ["package"]),
+  g.relation("Package", { digest: g.sha256, package: PackageName }, ["package"]),
 );
 
 /**
