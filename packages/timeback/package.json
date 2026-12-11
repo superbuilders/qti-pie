@@ -10,6 +10,7 @@
     "#migrations/*": "./migrations/*"
   },
   "exports": {
+    "./served/*": "./migrations/qti/served/*",
     "./*": "./src/*"
   },
   "scripts": {

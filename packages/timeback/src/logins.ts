@@ -1858,6 +1858,11 @@ export type TimebackReaderAppLogin = ReturnType<typeof timebackReaderOf>;
 export type TimebackWriterAppLogin = ReturnType<typeof timebackWriterOf>;
 
 /**
+ * The type of the bulk metadata call's login.
+ */
+export type TimebackMetadataAppLogin = ReturnType<typeof timebackMetadataOf>;
+
+/**
  * The type of the loader's login.
  */
 export type TimebackLoaderAppLogin = ReturnType<typeof timebackLoaderOf>;
