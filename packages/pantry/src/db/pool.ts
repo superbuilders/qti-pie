@@ -29,12 +29,42 @@ import { Config, Effect, Schema } from "effect";
 export const pgPoolMaxDefault = 10;
 
 /**
- * The sessions of each of its logins pantry's own installation admits at once: its command line,
- * one process whose pool holds node-postgres's default ({@link pgPoolMaxDefault}), 1 x 10. A test
- * run of pantry's suite opens this installation too, its processes within it
+ * The sessions of the author login pantry's own installation admits at once: its command line, one
+ * process whose pool holds node-postgres's default ({@link pgPoolMaxDefault}), 1 x 10. A test run
+ * of pantry's suite opens this installation too, its processes within it
  * (`#pantry/test/database-workers.ts`), each holding its share ({@link poolShareOf}).
  */
-export const pantryConnections = pgPoolMaxDefault;
+export const authorConnections = pgPoolMaxDefault;
+
+/**
+ * The sessions of the uploader login (`uploader_app`) an installation admits at once, its role's
+ * CONNECTION LIMIT, the one number every writer of a publish through it is counted against: the
+ * login is installed with it (`#pantry/installations.ts`), each process's pool is its share of it
+ * ({@link poolShareOf}), and the admission's loader writes with as many writers as its pool holds
+ * (`#pantry/db/layer.ts` `loaderWriters`, `scripts/admit.ts`), so no count of writers is written
+ * anywhere else to pass it.
+ *
+ * @limitKind provisional
+ * @owner pantry's uploader login (`#pantry/qti/logins.ts` uploaderAppOf), installed by
+ *   `#pantry/installations.ts`
+ * @unit sessions
+ * @scope every session of the uploader login on one installation, across every process that signs
+ *   in as it
+ * @guards publishes past the login's CONNECTION LIMIT, each refused by the server (53300) rather
+ *   than queued, which a loader that counted its writers by the machine's processors (64 here) met
+ *   against the 10 it was installed with, and the shared PlanetScale server's max_connections the
+ *   installation's logins together are held within
+ * @measure PlanetScale's timed sample of publishes through the login at 1, 4, 16 and 18 writers:
+ *   items a second at each and a publish's latency at p99, by Little's law the busy sessions; today's
+ *   inputs are estimates and a measurement on another host (QTI-service's sizing: about 360k live
+ *   publishes a day, a tenfold peak of 42 a second at about 50 ms p99, about 2 busy, a pool of 2 a
+ *   task times 9 tasks; BULK-LOAD's 223 items a second from 16 writers on metis-box against its
+ *   local PostgreSQL, which a remote server's round trip and vCPUs make no bound for production)
+ * @origin QTI-service's Little's-law sizing of its installation (2026-12-11), ruled provisional by
+ *   CONCURRENCY-AUDIT, its inputs estimates
+ * @recorded 2026-12-11
+ */
+export const uploaderConnections = 18;
 
 /**
  * How many processes open an installation's logins at once: a positive safe integer, the one

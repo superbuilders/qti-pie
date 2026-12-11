@@ -2,8 +2,8 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, Layer } from "effect";
 import { primedConnection } from "#pantry/db/connection.ts";
-import { loginPoolOf, pantryConnections } from "#pantry/db/pool.ts";
-import { AuthorLogin, AuthorPool, UploaderLogin } from "#pantry/db/served.ts";
+import { authorConnections, loginPoolOf, uploaderConnections } from "#pantry/db/pool.ts";
+import { AuthorLogin, AuthorPool, UploaderLogin, UploaderPool } from "#pantry/db/served.ts";
 import authorLogin from "#migrations/qti/served/author_app.ts";
 import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
 
@@ -11,14 +11,15 @@ import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
  * The uploader application's pool on the server its `QTI_PIE_PG_*` settings name: the
  * installation's connection (`#pantry/db/connection.ts` `primedConnection`), with the password of
  * the role grizzle signs in as, its pool, its share of the login's connection limit in pantry's own
- * installation, the only one these layers serve (`#pantry/db/pool.ts` `pantryConnections` and
+ * installation, the only one these layers serve (`#pantry/db/pool.ts` `uploaderConnections` and
  * `loginPoolOf`; a served login carries no limit of its own), and the committed served workload,
  * the served module grizzle generates for the login, which evaluates no schema module. Importing
  * this module parses the served files: only the command line and the tests import it, and an
  * application builds its own uploader `DbLayer`.
  *
- * It provides the login's `DbLayer`, for the uploader role, and {@link UploaderLogin}, the served
- * login itself, whose `roles.uploader` every import's `Db.open` takes. The login serves no read,
+ * It provides the login's `DbLayer`, for the uploader role, {@link UploaderLogin}, the served login
+ * itself, whose `roles.uploader` every import's `Db.open` takes, and {@link UploaderPool}, the pool
+ * it is built over, whose `max` a loader's writers count. The login serves no read,
  * its one workload member the import's write, so its `DbLayer` needs no live source and connects
  * nothing until an import runs.
  *
@@ -33,11 +34,12 @@ import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
 export const UploaderAppLayer = Layer.unwrap(
   Effect.gen(function* UploaderAppLayer() {
     const connection = yield* primedConnection(uploaderLogin);
-    const pool = yield* loginPoolOf({ connections: pantryConnections, name: uploaderLogin.name });
+    const pool = yield* loginPoolOf({ connections: uploaderConnections, name: uploaderLogin.name });
 
-    return Layer.merge(
+    return Layer.mergeAll(
       gRuntime.DbLayer.make({ ...connection, login: uploaderLogin, pool }),
       Layer.succeed(UploaderLogin, uploaderLogin),
+      Layer.succeed(UploaderPool, pool),
     );
   }),
 ).pipe(Layer.provide(NodeFileSystem.layer));
@@ -60,7 +62,7 @@ export const UploaderAppLayer = Layer.unwrap(
 export const AuthorAppLayer = Layer.unwrap(
   Effect.gen(function* AuthorAppLayer() {
     const connection = yield* primedConnection(authorLogin);
-    const pool = yield* loginPoolOf({ connections: pantryConnections, name: authorLogin.name });
+    const pool = yield* loginPoolOf({ connections: authorConnections, name: authorLogin.name });
     const live = gRuntime.LiveSource.layer({ ...connection, login: authorLogin });
 
     return Layer.mergeAll(
@@ -118,6 +120,16 @@ export const RoundtripLive = ExportLive.pipe(Layer.provideMerge(ImportLive));
  */
 export const uploaderDb = Effect.gen(function* uploaderDb() {
   return yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
+});
+
+/**
+ * How many writers a loader publishes with at once over {@link UploaderAppLayer}: the sessions of
+ * its pool ({@link UploaderPool}), its process's share of the uploader login's connection limit
+ * (`#pantry/db/pool.ts` `uploaderConnections`), so its writers, and every other process's beside
+ * it, never pass the login. `scripts/admit.ts`'s import counts its writers by it alone.
+ */
+export const loaderWriters = Effect.gen(function* loaderWriters() {
+  return (yield* UploaderPool).max;
 });
 
 /**

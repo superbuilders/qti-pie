@@ -10135,7 +10135,7 @@
 			{
 				"after": [],
 				"ddl": [
-					{"attributes":{"connections":{"count":10,"kind":"sessions"},"kind":"login"},"kind":"createRole","name":"qti_traits__uploader_app"},
+					{"attributes":{"connections":{"count":18,"kind":"sessions"},"kind":"login"},"kind":"createRole","name":"qti_traits__uploader_app"},
 					{"kind":"adoptRole","role":"qti_traits__uploader_app"}
 				],
 				"ident": "role:qti_traits__uploader_app",
@@ -11618,7 +11618,7 @@
 		},
 		"proved": {}
 	},
-	"seal": "99b055ae966ea73cda7fedc70f5f92284fbf3cb63210348ae38494a7597a015f",
+	"seal": "7f8daea6c403ce99fe8ff3a99300500d85a939860233d463c70e007387e8d468",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {

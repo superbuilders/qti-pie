@@ -14,7 +14,7 @@ CREATE ROLE :"qti_traits__uploader" NOLOGIN;
 
 GRANT :"qti_traits__uploader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
-CREATE ROLE :"qti_traits__uploader_app" LOGIN NOINHERIT CONNECTION LIMIT 10;
+CREATE ROLE :"qti_traits__uploader_app" LOGIN NOINHERIT CONNECTION LIMIT 18;
 
 GRANT :"qti_traits__uploader_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
