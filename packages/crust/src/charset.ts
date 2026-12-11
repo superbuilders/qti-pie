@@ -94,10 +94,19 @@ export const classify = (label: string): LabelClass =>
   table.get(label.toLowerCase()) ?? "decode-only";
 
 /**
+ * The highest code point an encoder class with a single-byte ceiling writes as itself: US-ASCII's
+ * U+007F and ISO-8859-1's U+00FF. The writer escapes every code point above it, and copies a run
+ * of printable ASCII, U+0020 to U+007E, unread, which every such ceiling carries.
+ *
+ * @formatConstant the single-byte ceilings of ANSI X3.4 (U+007F) and ISO/IEC 8859-1 (U+00FF)
+ */
+export type Threshold = 0x7f | 0xff;
+
+/**
  * The highest code point each encoder class writes as a single byte, absent for a class with no
  * such limit.
  */
-const thresholds: Readonly<Record<EncoderClass, Option.Option<number>>> = {
+const thresholds: Readonly<Record<EncoderClass, Option.Option<Threshold>>> = {
   ascii: Option.some(0x7f),
   latin1: Option.some(0xff),
   utf16: Option.none(),
@@ -112,7 +121,7 @@ const thresholds: Readonly<Record<EncoderClass, Option.Option<number>>> = {
  * @param cls - The encoder class.
  * @returns U+00FF for `latin1` and U+007F for `ascii`; `None` for a class with no such limit.
  */
-export const threshold = (cls: EncoderClass): Option.Option<number> => thresholds[cls];
+export const threshold = (cls: EncoderClass): Option.Option<Threshold> => thresholds[cls];
 
 /**
  * The key of a {@link WritableCharset}: a symbol this module holds and never exports, so no code
@@ -338,6 +347,17 @@ const miscRefusal = (misc: Misc, holder: MiscHolder): Option.Option<WriteRefusal
     (rule) => new WriteRefusal({ at: { _tag: "pi", holder, rule, target: misc.target } }),
   );
 };
+
+/**
+ * Tell whether a comment or a processing instruction breaks a rule {@link miscRefusal} finds,
+ * wherever it stands: the writer's render asks it of each one it writes, and names the refusal
+ * with {@link refusalIn} only for a document that breaks one.
+ *
+ * @param misc - The comment or instruction.
+ * @returns True when it breaks one.
+ */
+export const breaksMiscRule = (misc: Misc): boolean =>
+  Option.isSome(miscRefusal(misc, { _tag: "prolog" }));
 
 /**
  * Find the first rule a child of the element `element` breaks itself, its own children aside: a

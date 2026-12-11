@@ -19,6 +19,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Formatter, Option, Result } from "effect";
+import type { Threshold } from "#crust/charset.ts";
 import { EncodeError } from "#crust/errors.ts";
 import type { MiscHolder, WriteRefusal } from "#crust/errors.ts";
 import { canonicalize } from "#crust/canonical.ts";
@@ -326,7 +327,7 @@ const recursiveWriteXml = (
  * two an encoder class sets, so every reference a writer writes and every construct it refuses is
  * met.
  */
-const THRESHOLDS = [0xff, 0x7f] as const;
+const THRESHOLDS: readonly Threshold[] = [0xff, 0x7f];
 
 /**
  * What one write gave: its text, or its failure's fields.
@@ -809,14 +810,14 @@ const NON_CHARS = 9 + 2 + 18 + 2048 + 2;
  * The writer's thresholds a refusal is held under: none, every character as itself, and the
  * ISO-8859-1 ceiling, which writes the rest as references.
  */
-const THRESHOLD_FORMS = [Option.none(), Option.some(0xff)] as const;
+const THRESHOLD_FORMS = [Option.none<Threshold>(), Option.some<Threshold>(0xff)] as const;
 
 /**
  * A case of the refusal box: a code point outside Char and the threshold writeXml writes under.
  */
 interface UnderThreshold {
   readonly codePoint: number;
-  readonly threshold: Option.Option<number>;
+  readonly threshold: Option.Option<Threshold>;
 }
 
 /**
