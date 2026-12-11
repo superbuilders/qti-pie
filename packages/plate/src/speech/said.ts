@@ -518,6 +518,11 @@ interface Gathered {
    * The parts found so far, in document order.
    */
   readonly parts: WalkedPart[];
+  /**
+   * Whether an element silences its content for this walk: {@link silences} for the walk of what
+   * the page says ({@link saidOf}), none for the walk of what it shows ({@link shownOf}).
+   */
+  readonly silent: (element: SourceElement) => boolean;
   readonly unsettled: Set<string>;
 }
 
@@ -1144,7 +1149,7 @@ const runTextOf = (
     return "";
   }
 
-  if (silences(child)) {
+  if (gathered.silent(child)) {
     return "";
   }
 
@@ -1630,7 +1635,7 @@ const gatherElement = (
   inherited: string | undefined,
   gathered: Gathered,
 ): void => {
-  if (silences(element)) {
+  if (gathered.silent(element)) {
     return;
   }
 
@@ -2364,7 +2369,7 @@ const gatherRoots = (
 
     const childPath = `${path}/${steps.get(child) ?? ""}`;
     if (shownRoots.has(qtiName(child) ?? "") || testRubricRoot(element, child)) {
-      if (!silences(child)) {
+      if (!gathered.silent(child)) {
         if (qtiName(child) !== "qti-modal-feedback") {
           noteSlots(child, gathered);
         }
@@ -2427,7 +2432,7 @@ const stepIndex = regex("\\[[0-9]+\\]$", "u");
  */
 export const saidOf = (document: SourceDocument): Said => {
   const { recordings } = spokenCardsOf(document);
-  const walked = walkOf(document, recordings);
+  const walked = walkOf(document, recordings, silences);
   const readings = readingsOf(document, walked.parts, recordings);
 
   return { findings: [...walked.findings, ...readings.findings], parts: readings.parts };
@@ -2573,9 +2578,15 @@ interface Walked {
  * @param document The document's source.
  * @param recordings The recording of each catalog that holds one, by its id (`spokenCardsOf` in
  *   `#plate/speech/spoken.ts`).
- * @returns Its said parts and the findings of its markup.
+ * @param silent Whether an element silences its content for this walk ({@link Gathered}'s
+ *   `silent`).
+ * @returns Its parts and the findings of its markup.
  */
-const walkOf = (document: SourceDocument, recordings: ReadonlyMap<string, Recording>): Walked => {
+const walkOf = (
+  document: SourceDocument,
+  recordings: ReadonlyMap<string, Recording>,
+  silent: (element: SourceElement) => boolean,
+): Walked => {
   const { root } = document;
   const gathered: Gathered = {
     drawn: new Set(),
@@ -2584,11 +2595,76 @@ const walkOf = (document: SourceDocument, recordings: ReadonlyMap<string, Record
     parts: [],
     recordings,
     root,
+    silent,
     unsettled: new Set(),
   };
-  if (!silences(root)) {
+  if (!silent(root)) {
     gatherRoots(root, stepName(root), langOf(root), gathered);
   }
 
   return { findings: gathered.findings, parts: gathered.parts };
+};
+
+/**
+ * A part the page shows ({@link shownOf}): its element's path and the run's place among its
+ * element's children, as a said part's ({@link WalkedPart}), its text as the page shows it, every
+ * word of it, silenced or not, and whether it is silenced: whether the page says nothing of it,
+ * since `data-qti-suppress-tts` on it, on an ancestor or on every word of it keeps the computer's
+ * read-aloud from it. A part silenced only in some of its words is not silenced, and its text is
+ * still all its words: the said part at its place says only the rest.
+ */
+export interface ShownPart {
+  readonly path: string;
+  readonly run: number;
+  readonly silenced: boolean;
+  readonly text: string;
+}
+
+/**
+ * The parts a document shows, in document order, and the findings of its markup that keep any of
+ * its parts from being said as the read-aloud QC level requires.
+ */
+export interface Shown {
+  readonly findings: readonly Finding[];
+  readonly parts: readonly ShownPart[];
+}
+
+/**
+ * Never silent: the walk of what the page shows reads past every `data-qti-suppress-tts`, since the
+ * suppressed content stays on the page (information model 5.15.10).
+ *
+ * @returns False.
+ */
+const neverSilent = (): boolean => false;
+
+/**
+ * The parts a document shows as the candidate sees them, each with whether the page says it, and
+ * the structural findings of its markup: its every part, silenced or not, carded or not. The one
+ * walk of {@link saidOf} is made twice over the same recordings: once silenced as the page says it,
+ * whose parts are exactly the parts {@link saidOf} gives, and once reading past every silence, whose
+ * parts are the shown ones. A silence only ever empties a part, never moves one (a run's bounds,
+ * its host and a part's place are found from the markup, never from what is said), so each said
+ * part stands at the place of one shown part, and a shown part is silenced exactly where no said
+ * part stands at its place (`path` and `run`). The findings are the said walk's, the facts of the
+ * markup that no card makes good; what keeps a part from being read by its card (`both`, `orphan`,
+ * `portion`, `twice`) is not among them.
+ *
+ * @param document The document's source.
+ * @returns Its shown parts and the findings of its markup.
+ */
+export const shownOf = (document: SourceDocument): Shown => {
+  const { recordings } = spokenCardsOf(document);
+  const said = walkOf(document, recordings, silences);
+  const placeOf = (part: WalkedPart): string => `${part.run}:${part.path}`;
+  const heard = new Set(said.parts.map(placeOf));
+
+  return {
+    findings: said.findings,
+    parts: walkOf(document, recordings, neverSilent).parts.map((part): ShownPart => ({
+      path: part.path,
+      run: part.run,
+      silenced: !heard.has(placeOf(part)),
+      text: part.text,
+    })),
+  };
 };
