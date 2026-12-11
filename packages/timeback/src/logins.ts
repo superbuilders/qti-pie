@@ -1395,7 +1395,7 @@ const keyRow = g.query(Timeback).rule((r) => {
 /**
  * A create: change 0 of a new key, both times the database's clock, its revision one above the
  * floor (past the greatest bigint, which the floor's own law keeps out of reach, the floor itself,
- * which `Revision_rises` cannot hold and nothing reaches), with its key. Before the freeze no floor
+ * which "Above the floor" refuses and nothing reaches), with its key. Before the freeze no floor
  * stands, so it inserts no change, and its key, which no change names, is refused ("Current
  * change").
  */
@@ -1645,9 +1645,10 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
 export const mediaUrlsWrite = g.ChangeSet.empty(Timeback).insertAll({ MediaUrl: [] });
 
 /**
- * The revision floor, written once at the freeze, after TimeBack takes its last write: its last
- * revision (`floor`), its documents' greatest row identity (`ordinal`) and its feedback's
- * (`feedbackOrdinal`).
+ * The revision floor, written once at the freeze, after TimeBack takes its last write: the
+ * greatest revision upstream committed across items, tests and stimuli, tombstoned rows included,
+ * read after the write pause (`floor`, as the driver gives it), its documents' greatest row
+ * identity (`ordinal`) and its feedback's (`feedbackOrdinal`).
  */
 export const floorWrite = g.ChangeSet.empty(Timeback).insert(
   RevisionFloor,
