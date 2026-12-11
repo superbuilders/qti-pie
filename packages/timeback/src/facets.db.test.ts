@@ -14,9 +14,12 @@
  * the call did not send, or twice for one clause, fails. Measured at 300 live items, a page of 4
  * and two clauses: the `AND` page `LiveEntry` 602 descents and 1,500 rows (7,506 and 7,805 before
  * the rules were gated and each failure read its key once), `version_item_type` 300; its count
- * `LiveEntry` 302 descents; the `OR` page, which stops at its window, 10; a facet window 5
- * descents and 8 rows of `LiveFacet`; a `createdAt` range window 4 descents and 6 rows of
- * `LiveEntry`.
+ * `LiveEntry` 302 descents; the `OR` page, which stops at its window, 10; a facet window 5 descents
+ * and 8 rows of `LiveFacet`; a `createdAt` range window 4 descents and 6 rows of `LiveEntry`. A
+ * kind's unfiltered count (`liveCountOf`) is one range of its live keys, as TimeBack's was, until
+ * grizzle's native striped count (row 75) keeps it in O(1): held to one descent and a row each of
+ * the kind's live keys (and the one past them), no scan; measured at 300 live items, `LiveEntry`
+ * 1 descent and 600 rows (each key's entry and its heap fetch).
  *
  * @module
  */
@@ -189,6 +192,23 @@ describe("a list of one index range a page", () => {
               ),
               [],
               "a window reads one range: a descent and a probe a row, no scan",
+            );
+
+            const [live] = [
+              ...(yield* db.workload.liveCountOf.once({ facts: {}, params: { kind: "item" } })),
+            ];
+            assert.strictEqual(live?.live, BigInt(itemCount), "the kind's live count");
+            const countReads = readsOf(
+              yield* db.workload.liveCountOf.measure({ facts: {}, params: { kind: "item" } }),
+            );
+            yield* Console.log(JSON.stringify({ countReads }));
+            assert.isAbove(countReads.length, 0, "the count reads a table");
+            assert.deepStrictEqual(
+              countReads.filter(
+                (one) => one.scans > 0 || one.descents > 1 || one.rows > 2 * itemCount + 1,
+              ),
+              [],
+              "a kind's live count is one range of its live keys: one descent, a row each, no scan",
             );
 
             const filterParams = {
