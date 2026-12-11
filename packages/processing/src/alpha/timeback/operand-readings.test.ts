@@ -12,7 +12,10 @@ import { assert, describe, it } from "@effect/vitest";
 import { timeBackResponses } from "#processing/alpha/service.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { singleIntoContainerOutcome } from "#processing/alpha/timeback/operand-readings.ts";
+import {
+  memberSingleContainer,
+  singleIntoContainerOutcome,
+} from "#processing/alpha/timeback/operand-readings.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import type { Value } from "#processing/value.ts";
@@ -383,6 +386,41 @@ describe("single-into-container-outcome", () => {
           `<qti-set-outcome-value identifier="OUT">${typedOperands[expression]}</qti-set-outcome-value>`,
         );
         const repaired = singleIntoContainerOutcome(root);
+        assert.isTrue(repaired === root || compiles(repaired));
+      },
+    ),
+  );
+});
+
+/**
+ * Every membership of a single value in a single expression: each of the typed operands as either.
+ */
+const [firstMembership, ...otherMemberships] = (
+  ["identifier", "response", "string", "untyped"] as const
+).flatMap((value) =>
+  (["identifier", "response", "string", "untyped"] as const).map((container) => ({
+    container,
+    value,
+  })),
+);
+
+describe("member-single-container", () => {
+  it.effect("changes only a membership it makes compile", (ctx) =>
+    everyMember(
+      ctx,
+      {
+        box: "qti-member of RESPONSE, an identifier literal, a string literal or an untyped outcome in each of the four",
+        members: [firstMembership ?? assert.fail("a membership"), ...otherMemberships],
+        oracle:
+          "the core's compileItem (QTI 3.0.1 member: a single value and a container of its base type): a repair written into content makes it gradable",
+        suite: "processing/alpha/timeback-member-single-container-compiles",
+      },
+      ({ container, value }) => {
+        const root = typedItem(
+          "",
+          `<qti-response-condition><qti-response-if><qti-member>${typedOperands[value]}${typedOperands[container]}</qti-member><qti-set-outcome-value identifier="SCORE">${literal("float", "1")}</qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+        );
+        const repaired = memberSingleContainer(root);
         assert.isTrue(repaired === root || compiles(repaired));
       },
     ),

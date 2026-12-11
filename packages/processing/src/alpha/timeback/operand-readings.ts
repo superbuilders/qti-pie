@@ -397,8 +397,9 @@ export const matchContainerMember = (root: XmlElement): XmlElement => {
 };
 
 /**
- * Fallback `member-single-container`: a membership whose container is a single expression reads it
- * as a container of that one value.
+ * Fallback `member-single-container`: a membership whose container is a single expression of the
+ * value's base type reads it as a container of that one value. Where the two state no one base type
+ * the membership stays refused, so it is left as written.
  *
  * @param root - The item.
  * @returns The item, those containers read.
@@ -410,13 +411,17 @@ export const memberSingleContainer = (root: XmlElement): XmlElement => {
   return mapped(root, (element) => {
     const operands = qtiChildren(element);
     const [value, container] = operands;
+    const containerType = container === undefined ? undefined : statedType(container, declared);
+    const valueType = value === undefined ? undefined : statedType(value, declared);
     if (
       !isQti(element, "qti-member") ||
       operands.length !== 2 ||
       value === undefined ||
       container === undefined ||
-      statedType(container, declared).cardinality !== "single" ||
-      statedType(value, declared).cardinality !== "single"
+      containerType?.cardinality !== "single" ||
+      valueType?.cardinality !== "single" ||
+      valueType.base === undefined ||
+      valueType.base !== containerType.base
     ) {
       return element;
     }
