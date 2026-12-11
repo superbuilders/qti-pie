@@ -355,11 +355,11 @@ describe("a test's structure", () => {
           "every ref by its identifier, in document order, a repeat kept",
         );
         assert.deepStrictEqual(
-          read.questions?.refs.map((ref) => [ref.part, ref.ordinal]),
+          read.questions?.refs.map((ref) => [ref.part, ref.section, ref.place]),
           [
-            [0n, 0n],
-            [0n, 0n],
-            [0n, 0n],
+            [0n, 0n, 0n],
+            [0n, 0n, 1n],
+            [0n, 0n, 2n],
           ],
         );
         assert.deepStrictEqual(read.reply?.title, columnTitle, "the column title, byte for byte");
@@ -388,11 +388,11 @@ describe("a test's structure", () => {
             .filter((attribute) => attribute.start === start && attribute.name === name)
             .map((attribute) => textOf(attribute.value))
             .join("");
-        const sectionOf = (ref: { readonly ordinal: bigint; readonly start: bigint }) =>
+        const sectionOf = (ref: { readonly section: bigint; readonly start: bigint }) =>
           innermost.get(ref.start) ??
           attributeOf(
             read.nested,
-            read.nested?.sections.find((section) => section.ordinal === ref.ordinal)?.start,
+            read.nested?.sections.find((section) => section.ordinal === ref.section)?.start,
             "identifier",
           );
         assert.deepStrictEqual(

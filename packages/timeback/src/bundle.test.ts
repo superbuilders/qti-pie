@@ -112,7 +112,7 @@ const structureTitled = (title: Option.Option<string>): BundleStructure => ({
   nested: [],
   outcomes: [],
   parts: [{ part: 0n, start: 2n }],
-  refs: [{ identifier: "k-1", ordinal: 0n, part: 0n, start: 10n }],
+  refs: [{ identifier: "k-1", part: 0n, place: 0n, section: 0n, start: 10n }],
   rules: [],
   sections: [
     {

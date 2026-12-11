@@ -571,10 +571,11 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
               : [],
             outcomes: [],
             parts: [{ part: 0n, start: scopeStart("part") }],
-            refs: references.map(({ identifier: target, row }) => ({
+            refs: references.map(({ identifier: target, row }, k) => ({
               identifier: target,
-              ordinal: 0n,
               part: 0n,
+              place: BigInt(k),
+              section: 0n,
               start: row.start,
             })),
             rules: [],

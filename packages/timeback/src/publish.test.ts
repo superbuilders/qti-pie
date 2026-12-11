@@ -406,12 +406,18 @@ describe("a publish's test structure", () => {
         ],
       );
       assert.deepStrictEqual(
-        timeback.StructureItemRef.map((row) => [row.identifier, row.ordinal, row.part, row.start]),
+        timeback.StructureItemRef.map((row) => [
+          row.identifier,
+          row.part,
+          row.section,
+          row.place,
+          row.start,
+        ]),
         [
-          ["i1", 0n, 0n, memberStarts[0]],
-          ["i2", 1n, 0n, memberStarts[1]],
-          ["i3", 2n, 0n, memberStarts[2]],
-          ["i1", 3n, 1n, memberStarts[3]],
+          ["i1", 0n, 0n, 0n, memberStarts[0]],
+          ["i2", 0n, 0n, 1n, memberStarts[1]],
+          ["i3", 0n, 1n, 0n, memberStarts[2]],
+          ["i1", 1n, 0n, 0n, memberStarts[3]],
         ],
       );
       assert.deepStrictEqual(

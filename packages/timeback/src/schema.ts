@@ -1491,11 +1491,13 @@ export const StructureAttribute = named(
  * Each `qti-assessment-item-ref` of a test inside a section, by its element's position (pantry's
  * `DocumentReference` and {@link ReferenceTarget}, its href's attribute `name`): `identifier`, the
  * source's identifier attribute as written, the item key `/questions` looks the ref up by ("Test
- * item ref"), and which no law holds unique, since the old service kept a repeated one; and the
- * part and the part's direct section whose subtree holds it (`part`, `ordinal`). A ref that section
- * holds itself is one of its own refs, its innermost section that section; a ref of a nested
- * section has its innermost section's identifier in {@link StructureNestedRef}. Document order, its
- * `start`'s, is the old service's `itemRefs` order.
+ * item ref"), and which no law holds unique, since the old service kept a repeated one; the part
+ * and the part's direct section whose subtree holds it, by the part's ordinal and that section's
+ * ordinal among its part's direct sections (`part`, `section`, a {@link StructureSection}'s key);
+ * and its position among that section's refs from 0 in document order (`place`, gapless). A ref
+ * that section holds itself is one of its own refs, its innermost section that section; a ref of a
+ * nested section has its innermost section's identifier in {@link StructureNestedRef}. Document
+ * order, its `start`'s, is the old service's `itemRefs` order.
  */
 export const StructureItemRef = named(
   "Test item ref",
@@ -1505,11 +1507,12 @@ export const StructureItemRef = named(
       identifier: DocumentIdentifier,
       kind: g.closedId(DocumentRoot, { only: ["item"] }),
       name: g.closedId(DocumentReference.fields.name.roster, { only: ["href"] }),
-      ordinal: g.natural,
       package: PackageName,
       part: g.natural,
       path: EntryPath,
+      place: g.natural,
       scopeKind: g.closedId(ScopeKind, { only: ["member"] }),
+      section: g.natural,
       start: g.natural,
     },
     ["package", "path", "start"],
@@ -2731,8 +2734,19 @@ export const TimebackStored = g.schema.extend(
     named(
       "Test structure",
       g.contained(
-        g.on(StructureItemRef, "package", "path", "part", "ordinal"),
+        g.on(StructureItemRef, "package", "path", "part", "section"),
         g.on(StructureSection, "package", "path", "part", "ordinal"),
+      ),
+    ),
+    named(
+      "Test structure",
+      g.key(g.on(StructureItemRef, "package", "path", "part", "section", "place")),
+    ),
+    named(
+      "Test structure",
+      g.contained(
+        g.on(StructureItemRef, "package", "path", "part", "section", g.pred("place")),
+        g.on(StructureItemRef, "package", "path", "part", "section", "place"),
       ),
     ),
     named(

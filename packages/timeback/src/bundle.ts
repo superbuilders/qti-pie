@@ -55,8 +55,9 @@ export interface BundleStructure {
   readonly nested: readonly { readonly section: Uint8Array<ArrayBuffer>; readonly start: bigint }[];
   readonly refs: readonly {
     readonly identifier: string;
-    readonly ordinal: bigint;
     readonly part: bigint;
+    readonly place: bigint;
+    readonly section: bigint;
     readonly start: bigint;
   }[];
   readonly rules: readonly {
@@ -172,7 +173,13 @@ const structureRowsOf = (structure: BundleStructure) => [
     ])
     .toSorted((a, b) => byKey(a.slice(0, 2).map(String), b.slice(0, 2).map(String))),
   structure.refs
-    .map((r) => [r.start.toString(), r.identifier, r.part.toString(), r.ordinal.toString()])
+    .map((r) => [
+      r.start.toString(),
+      r.identifier,
+      r.part.toString(),
+      r.section.toString(),
+      r.place.toString(),
+    ])
     .toSorted((a, b) => byKey(a.slice(0, 1), b.slice(0, 1))),
   structure.nested
     .map((n) => [n.start.toString(), hexOf(n.section)])
@@ -194,7 +201,7 @@ const structureRowsOf = (structure: BundleStructure) => [
 ];
 
 /**
- * The canonical text of a bundle: `["timeback-bundle-4", digest, extractor, media, targets,
+ * The canonical text of a bundle: `["timeback-bundle-5", digest, extractor, media, targets,
  * structure]`, each digest as its hex, the media sorted by path, the targets by `(start, name)` and
  * each structure family by its key, each row a fixed-arity array, so `JSON.stringify` writes one
  * text for one bundle and no two bundles share one.
@@ -204,7 +211,7 @@ const structureRowsOf = (structure: BundleStructure) => [
  */
 export const bundleTextOf = (bundle: Bundle): string =>
   JSON.stringify([
-    "timeback-bundle-4",
+    "timeback-bundle-5",
     g.Sha256.toHex(bundle.digest),
     bundle.extractor,
     bundle.media

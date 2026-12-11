@@ -578,19 +578,20 @@ const structureRefsOf = (at: StructureTerms) =>
   g
     .query(Timeback)
     .rule((r) => {
-      const { identifier, ordinal, part, start } = g.v(StructureItemRef, "structureRef");
+      const { identifier, part, place, section, start } = g.v(StructureItemRef, "structureRef");
 
       return r
         .match(StructureItemRef, {
           identifier,
-          ordinal,
           package: at.package,
           part,
           path: at.path,
+          place,
+          section,
           start,
         })
         .where(g.Logic.eq(at.kind, "test"))
-        .find({ identifier, ordinal, part, start });
+        .find({ identifier, part, place, section, start });
     })
     .orderBy(["start", "asc"]);
 
@@ -3171,7 +3172,7 @@ export const testItemsOf = g.answered(
         g
           .query(Timeback)
           .rule((r) => {
-            const { identifier, ordinal, part, start } = g.v(StructureItemRef, "itemRef");
+            const { identifier, part, place, section, start } = g.v(StructureItemRef, "itemRef");
             const {
               createdAt,
               hasMetadata,
@@ -3202,10 +3203,11 @@ export const testItemsOf = g.answered(
             return r
               .match(StructureItemRef, {
                 identifier,
-                ordinal,
                 package: test.package,
                 part,
                 path: test.path,
+                place,
+                section,
                 start,
               })
               .match(CurrentChange, {
@@ -3249,13 +3251,14 @@ export const testItemsOf = g.answered(
                 kind: DocumentRoot.handle("item"),
                 metadataSeq,
                 number: version,
-                ordinal,
                 ownerSeq,
                 package: pkg,
                 part,
                 path,
+                place,
                 rawXml,
                 revision,
+                section,
                 source,
                 sourceSlotCount,
                 start,

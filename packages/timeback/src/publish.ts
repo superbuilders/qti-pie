@@ -434,15 +434,17 @@ const isAttributeName = (
  * and ordinal admission's (the coordinator's ruling, 2026-12-11): a part's `start` and ordinal
  * (`TestPart`), a direct section's `start`, its part's start and its ordinal among its part's
  * direct sections (`Section`, not a `Subsection`'s), an item ref's `start` (its
- * `DocumentReference`), its ordinal among the test's item refs and the ordinal of the last part
- * that starts before it, and each rule's owner's `start`. An item's or a stimulus's is
+ * `DocumentReference`), the part and direct section whose subtree holds it (the last direct
+ * section that starts before it, as every item ref sits in a section), by that section's part
+ * ordinal and its own ordinal, and its place among that section's refs, and each rule's owner's
+ * `start`. An item's or a stimulus's is
  * {@link noStructure}, the one value a publish of one compares to.
  *
  * @param munged - Munge's value.
  * @param qti - Pantry's admission of the converted text.
  * @param refs - The external refs' targets, in document order, each with munge's reference.
  * @returns The structure, or none where munge's parts or direct sections do not pair one to one,
- *   by identifier, with admission's.
+ *   by identifier, with admission's, or an item ref stands before every direct section.
  */
 const structureOf = (
   munged: Munged,
@@ -487,13 +489,6 @@ const structureOf = (
     return Option.none();
   }
   const partOrdinals = new Map(parts.map((part, k) => [part.start, BigInt(k)] as const));
-  const partOf = (start: bigint) =>
-    BigInt(
-      Math.max(
-        0,
-        parts.findLastIndex((part) => part.start < start),
-      ),
-    );
   const storedParts = parts.flatMap((part, k) => {
     const value = mungedParts.get(part.part);
 
@@ -540,6 +535,32 @@ const structureOf = (
   if (storedParts.length !== parts.length || storedSections.length !== direct.length) {
     return Option.none();
   }
+  const placesTaken = new Map<bigint, bigint>();
+  let holder = -1;
+  const storedRefs = itemRefs.flatMap((ref) => {
+    while ((storedSections[holder + 1]?.start ?? ref.start) < ref.start) {
+      holder += 1;
+    }
+    const section = storedSections[holder];
+    if (section === undefined) {
+      return [];
+    }
+    const place = placesTaken.get(section.start) ?? 0n;
+    placesTaken.set(section.start, place + 1n);
+
+    return [
+      {
+        identifier: ref.identifier,
+        part: section.part,
+        place,
+        section: section.ordinal,
+        start: ref.start,
+      },
+    ];
+  });
+  if (storedRefs.length !== itemRefs.length) {
+    return Option.none();
+  }
 
   return Option.some({
     attributes: [
@@ -562,12 +583,7 @@ const structureOf = (
     ),
     outcomes: munged.structure.outcomes.map((json, place) => ({ json, place: BigInt(place) })),
     parts: storedParts.map((part) => Struct.omit(part, ["attributes", "rules"])),
-    refs: itemRefs.map((ref, k) => ({
-      identifier: ref.identifier,
-      ordinal: BigInt(k),
-      part: partOf(ref.start),
-      start: ref.start,
-    })),
+    refs: storedRefs,
     rules: [
       ...storedParts.flatMap((part) => part.rules),
       ...storedSections.flatMap((section) => section.rules),

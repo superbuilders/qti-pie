@@ -66,7 +66,8 @@ const tableBudget = 56;
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
  * TIMEBACK-PERF): `LiveEntry`'s key and one index a sort, `VersionListing`'s key, and "Created
  * after the load"'s key of the floor's ordinal and its containment's index of a key's floor; the
- * test structure's keys and law indexes (lane TIMEBACK-STRUCT); the feedback store's (lane
+ * test structure's keys and law indexes, an item ref's place in its section among them (lane
+ * TIMEBACK-STRUCT); the feedback store's (lane
  * TIMEBACK-FEEDBACK): each relation's key, FeedbackQuestion's key on its feedback row, the feedback
  * key its question's type is held to, LiveFeedback's and LiveQuestionFeedback's keys, and the
  * floor's feedback ordinal's key; D1's `PutAttempt` key and the place keys and gapless
@@ -74,7 +75,7 @@ const tableBudget = 56;
  * `TitleBytes`'s key; and the list facts' keys and their containments' indexes (L1b), and
  * `LiveFacet`'s key and one index a sort (lane TIMEBACK-PERF), as generated.
  */
-const indexBudget = 116;
+const indexBudget = 117;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
