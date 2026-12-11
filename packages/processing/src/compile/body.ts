@@ -83,10 +83,12 @@ export interface PatternMask {
 }
 
 /**
- * What every interaction carries: its kind, its element's place, the response it binds and the
- * gates of the content that holds it.
+ * What every interaction carries: its kind, its element's place, the response it binds, the
+ * gates of the content that holds it, and the tokens of its `class` (QTI 3.0.1's shared
+ * vocabulary and a host's own, `plate-typed-integer` among them).
  */
 interface Common<K extends string> {
+  readonly classes: readonly string[];
   readonly gates: readonly Gate[];
   readonly kind: K;
   readonly place: number;
@@ -1125,7 +1127,12 @@ const walk = (
       local,
       {
         base: declaration?.type.cardinality === "record" ? undefined : declaration?.type.base,
-        common: { gates: held, place: reading.placeOf(element), response },
+        common: {
+          classes: (written(element, "class") ?? "").split(" ").filter((token) => token !== ""),
+          gates: held,
+          place: reading.placeOf(element),
+          response,
+        },
         element,
         parent,
         reading,

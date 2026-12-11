@@ -6,15 +6,17 @@
  * by the tree's converters), so a typed number's text that is no number is refused by the item's
  * own rules (score 0, incorrect), never here.
  *
- * Several different texts for a single response refuse the answer (`overfull`): never NULL, since
- * a NULL may score full marks under a rule that negates a match. The old service bound the list
- * and its `qti-match` credited it when ANY of the texts was the key (beyond-qti-2 0f3d7b96
+ * Several different texts for a single response refuse the answer (`overfull`): never NULL, since a
+ * NULL may score full marks under a rule that negates a match. The old service bound the list and
+ * its `qti-match` credited it when ANY of the texts was the key (beyond-qti-2 0f3d7b96
  * `comparison.ts:163-177`), so a child who marks every choice of a one-answer question got full
- * marks: not reproduced (reading `timeback-overfull`, docs/spec-readings.md). Texts that read the
- * same value (`12` posted twice) are one answer; beside a choice the response's interaction
- * offers, a posted identifier it does not offer is no answer (TimeBack's client posts other items'
- * choice identifiers beside the child's). A refused answer carries no values, so no host can grade
- * it.
+ * marks: not reproduced (reading `timeback-overfull`, docs/spec-readings.md). Texts that read as
+ * the same answer are one answer, by the reading the item's content applies to them
+ * (`normalize-text` for a text-entry's string, `read-integer` or `read-number` for a converted
+ * number box; QTI-service keeps it until a replay counts the answers refusing them would change);
+ * beside a choice the response's interaction offers, a posted identifier it does not offer is no
+ * answer (TimeBack's client posts other items' choice identifiers beside the child's). A refused
+ * answer carries no values, so no host can grade it.
  *
  * Everything else is the binding the service ran before (AlphaTest's typed box): a blank text, or
  * empty math boxes (U+25A2) alone, is no value; a record response is not posted; a duration takes
@@ -25,6 +27,8 @@
  */
 import { regex } from "arkregex";
 import { comparedText } from "#processing/alpha/compared-text.ts";
+import { normalizeText } from "#processing/alpha/operators/normalize-text.ts";
+import { readInteger, readNumber } from "#processing/alpha/operators/read-number.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import { readValue } from "#processing/lexical.ts";
@@ -118,19 +122,71 @@ const offeredChoices = (item: CompiledItem, response: string): ReadonlySet<strin
   );
 
 /**
+ * How a response's posted texts are read to tell one answer from two: a string response a
+ * text-entry or extended-text interaction binds, by `normalize-text` (DR-F1, the reading its
+ * content applies); one such interaction marks as typing a number (`plate-typed-integer`,
+ * `plate-typed-float`, DR-F2's converted responses), by `read-integer` or `read-number`; any other,
+ * by its base type's lexical form. A text the reading gives nothing for is told apart from every
+ * other text.
+ *
+ * @param item - The item.
+ * @param response - The response.
+ * @param base - Its base type.
+ * @returns The reading.
+ */
+const answerReading = (
+  item: CompiledItem,
+  response: string,
+  base: BaseType,
+): ((text: string) => bigint | number | string | Single | undefined) => {
+  const typed = item.interactions.filter(
+    (interaction: Interaction) =>
+      interaction.response === response &&
+      (interaction.kind === "text-entry" || interaction.kind === "extended-text"),
+  );
+  if (base !== "string" || typed.length === 0) {
+    return (text) => {
+      const read = readTexts(base, [text]);
+
+      return read?.length === 1 ? read[0] : undefined;
+    };
+  }
+
+  const classes = new Set(typed.flatMap((interaction) => interaction.classes));
+  if (classes.has("plate-typed-integer")) {
+    return readInteger;
+  }
+
+  return classes.has("plate-typed-float") ? readNumber : normalizeText;
+};
+
+/**
+ * Whether two readings of posted texts are one answer.
+ *
+ * @param left - One reading.
+ * @param right - The other.
+ * @returns Whether they are.
+ */
+const sameReading = (
+  left: bigint | number | string | Single,
+  right: bigint | number | string | Single,
+): boolean =>
+  typeof left === "object" && typeof right === "object" ? sameSingle(left, right) : left === right;
+
+/**
  * A single response's texts as its answers. Where several texts are posted and some name a choice
  * the response's interaction offers, the others are dropped: no child clicked a choice the item
  * does not show (TimeBack's client posts other items' choice identifiers beside the child's). Then
- * one text where every text reads the same value (the same answer posted again), else each
- * distinct text.
+ * one text where every text reads as the same answer ({@link answerReading}: the same answer
+ * posted again, or spelt again, `12` and `12.0`, `cat` and `cat `), else each distinct text.
  *
- * @param base - The response's base type.
+ * @param reading - How the response's texts are read.
  * @param offered - The choice identifiers its interactions offer.
  * @param texts - Its texts.
  * @returns The texts, one where they are one answer.
  */
 const answersOf = (
-  base: BaseType,
+  reading: (text: string) => bigint | number | string | Single | undefined,
   offered: ReadonlySet<string>,
   texts: readonly string[],
 ): readonly string[] => {
@@ -142,18 +198,13 @@ const answersOf = (
     return distinct;
   }
 
-  const one = (text: string): Single | undefined => {
-    const read = readTexts(base, [text]);
-
-    return read?.length === 1 ? read[0] : undefined;
-  };
-  const value = one(first);
+  const value = reading(first);
 
   return value !== undefined &&
     rest.every((text) => {
-      const other = one(text);
+      const other = reading(text);
 
-      return other !== undefined && sameSingle(value, other);
+      return other !== undefined && sameReading(value, other);
     })
     ? [first]
     : distinct;
@@ -204,7 +255,11 @@ export const timeBackResponses = (
     );
     const texts =
       type.cardinality === "single"
-        ? answersOf(type.base, offeredChoices(item, identifier), given)
+        ? answersOf(
+            answerReading(item, identifier, type.base),
+            offeredChoices(item, identifier),
+            given,
+          )
         : given;
     if (type.cardinality === "record" || texts.length === 0) {
       continue;

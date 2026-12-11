@@ -268,16 +268,15 @@ describe("timeback-overfull", () => {
       ),
   );
 
-  it("reads one text posted twice as one answer, and keeps a container's repeats", () => {
+  it("reads texts the content reads as one answer as one answer, and keeps a container's repeats", () => {
     assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "12"] }), true);
-    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat"] }), true);
+    assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "12.0"] }), true);
+    assert.strictEqual(answered(itemOf("integer", "1200"), { RESPONSE: ["1,200", "1200"] }), true);
     assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "13"] }), "refused");
-    assert.strictEqual(
-      answered(itemOf("integer", "12"), { RESPONSE: ["12", "12.0"] }),
-      "refused",
-      "two spellings are two texts: the reading is the content's, after binding",
-    );
-    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat "] }), "refused");
+    assert.strictEqual(answered(itemOf("float", "0.5"), { RESPONSE: [".5", "0.50"] }), true);
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat"] }), true);
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat "] }), true);
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "Cat"] }), "refused");
 
     const several = repairedItem(
       `<qti-assessment-item xmlns="${ns}" identifier="m" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"><qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-order-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-order-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
