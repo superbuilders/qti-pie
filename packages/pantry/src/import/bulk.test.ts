@@ -12,9 +12,19 @@
 import { nameHexOf } from "#pantry/qti/limits.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
-import { Array as Arr, Effect } from "effect";
-import { loadRefreshing, PhaseRefused } from "#pantry/import/bulk.ts";
-import type { LoadPhases } from "#pantry/import/bulk.ts";
+import { Array as Arr, ConfigProvider, Effect, Exit, Option } from "effect";
+import {
+  BatchPastBound,
+  contentBytesOf,
+  documentBoundOf,
+  loadRefreshing,
+  maxLocksSetting,
+  PhaseRefused,
+} from "#pantry/import/bulk.ts";
+import type { CallLimits, LoadPhases } from "#pantry/import/bulk.ts";
+import { admitHeldEntries } from "#pantry/import/admit.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
+import { admitPackage } from "#pantry/import/program.ts";
 import type { ImportCalls } from "#pantry/import/package.ts";
 import type { Loaded } from "#pantry/import/pool.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
@@ -83,6 +93,21 @@ const batchOf = (packages: ReadonlyMap<string, Loaded>, names: readonly string[]
   return batch;
 };
 
+/**
+ * Limits no batch of these tests reaches but the one a test states: a lock table of 100 reserved
+ * entries and 4 a document, 2 bytes a millisecond of the server and 1 of the wire (2 ms a byte, so
+ * an sla of 2b carries b bytes), and the canonical texts as the call's bytes.
+ */
+const roomy: CallLimits = {
+  bulkKeysPerDocument: 1,
+  inputBytesOf: contentBytesOf,
+  locks: { bulk: [], reserve: 100 },
+  locksPerDocument: 4,
+  rate: 2,
+  sla: { millis: Number.MAX_SAFE_INTEGER },
+  wireBytesPerMs: 1,
+};
+
 describe("import/bulk.ts", () => {
   it.effect(
     "writes phase by phase under the names the packages' contents give them, refreshes each phase early and at its end, and finds a load run again unchanged",
@@ -103,7 +128,7 @@ describe("import/bulk.ts", () => {
           end: (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`)),
         };
 
-        const first = yield* loadRefreshing(calls, phases, 2, refresh).pipe(
+        const first = yield* loadRefreshing(calls, phases, 2, refresh, roomy).pipe(
           Effect.provide(memoryMediaStore),
         );
         const stimuli = events.slice(0, events.indexOf("refresh stimuli"));
@@ -130,7 +155,7 @@ describe("import/bulk.ts", () => {
           ],
         );
 
-        const again = yield* loadRefreshing(calls, phases, 2, refresh).pipe(
+        const again = yield* loadRefreshing(calls, phases, 2, refresh, roomy).pipe(
           Effect.provide(memoryMediaStore),
         );
         assert.deepStrictEqual(
@@ -163,6 +188,7 @@ describe("import/bulk.ts", () => {
               early: (phase) => Effect.sync(() => events.push(`early ${phase}`)),
               end: (phase) => Effect.sync(() => events.push(`end ${phase}`)),
             },
+            roomy,
           ).pipe(Effect.provide(memoryMediaStore)),
         );
         assert.instanceOf(error, PhaseRefused);
@@ -228,6 +254,7 @@ describe("import/bulk.ts", () => {
             phases(["r0000001", "r0000002", "r0000003"]),
             1,
             noRefresh,
+            roomy,
           ).pipe(Effect.provide(memoryMediaStore)),
         );
         assert.instanceOf(error, PhaseRefused);
@@ -246,6 +273,7 @@ describe("import/bulk.ts", () => {
             phases(["f0000001", "f0000002"]),
             1,
             noRefresh,
+            roomy,
           ).pipe(Effect.provide(memoryMediaStore)),
         );
         assert.deepStrictEqual(
@@ -297,6 +325,7 @@ describe("import/bulk.ts", () => {
             early: (phase) => Effect.sync(() => events.push(`early ${phase}`)),
             end: (phase) => Effect.sync(() => events.push(`end ${phase}`)),
           },
+          roomy,
         ).pipe(Effect.provide(memoryMediaStore));
 
         const at = (event: string) => events.indexOf(event);
@@ -331,4 +360,135 @@ describe("import/bulk.ts", () => {
         );
       }),
   );
+  describe("BatchPastBound", () => {
+    /**
+     * A batch of `documents` base items.
+     *
+     * @param documents - How many.
+     * @returns The batch.
+     */
+    const batchOfSize = (documents: number) => {
+      const batch = Array.from({ length: documents }, (_, at) =>
+        packageNamed(`g${String(at).padStart(7, "0")}`),
+      );
+      if (!Arr.isReadonlyArrayNonEmpty(batch)) {
+        throw new Error("an empty batch");
+      }
+
+      return batch;
+    };
+
+    /**
+     * The bound a batch is past, as its name and its measure against its limit, or none.
+     *
+     * @param limits - The limits.
+     * @param maxLocks - The server's max_locks_per_transaction.
+     * @param documents - The batch's documents.
+     * @returns The bound, or none.
+     */
+    const pastOf = (limits: CallLimits, maxLocks: number, documents: number) =>
+      Option.map(
+        documentBoundOf(limits, maxLocks, batchOfSize(documents)),
+        ({ bound, limit, measured }) => `${bound} ${measured} > ${limit}`,
+      );
+
+    it("passes a batch of a bulk unit's keys at grizzle's bulkKeys and refuses one more document", () => {
+      const limits: CallLimits = {
+        ...roomy,
+        locks: { bulk: ["TimebackKey"], reserve: 445 },
+      };
+      const maxLocks = 445 + 4 * 3 + 1;
+      assert.deepStrictEqual(pastOf(limits, maxLocks, 3), Option.none());
+      assert.deepStrictEqual(pastOf(limits, maxLocks, 4), Option.some("bulkKeys 4 > 0"));
+    });
+
+    it.effect(
+      "holds an admitted batch's canonical texts to its sla's bytes before its write: at the cap it is written, one byte over it is refused, and raw bytes under the cap do not hide canonical ones over it",
+      () =>
+        Effect.gen(function* slaBytes() {
+          const held = packageOf({
+            ...base,
+            "item.xml": item.replace(
+              `<p id="intro">Pick one.</p>`,
+              Array.from({ length: 400 }, () => "<p><b/><i/><span/></p>").join(""),
+            ),
+          });
+          const expanding: Loaded = { entries: held, label: "e0000001" };
+          const admitted = yield* admitHeldEntries(held);
+          const canonical = contentBytesOf([
+            { program: yield* admitPackage(admitted, packageNameOf(admitted)), source: expanding },
+          ]);
+          const raw = expanding.entries.reduce(
+            (sum, entry) => sum + ("bytes" in entry ? entry.bytes.byteLength : 0),
+            0,
+          );
+          assert.isAbove(canonical, raw, "Canonical XML writes each empty element out whole");
+          const loadAt = (millis: number) => {
+            const events: string[] = [];
+
+            return Effect.map(
+              Effect.exit(
+                loadRefreshing(
+                  callsOf(events, new Map()),
+                  { items: [[[expanding]]], stimuli: [], tests: [] },
+                  1,
+                  { early: () => Effect.void, end: () => Effect.void },
+                  { ...roomy, sla: { millis } },
+                ).pipe(Effect.provide(memoryMediaStore)),
+              ),
+              (exit) => ({ events, exit }),
+            );
+          };
+
+          const atCap = yield* loadAt(2 * canonical);
+          assert.deepStrictEqual(atCap.events, ["write e0000001"]);
+          const refusedAt = (millis: number) =>
+            Effect.map(loadAt(millis), ({ events, exit }) => {
+              assert.deepStrictEqual(events, [], "refused before its write");
+              assert.deepStrictEqual(
+                Option.map(Exit.findErrorOption(exit), (error) =>
+                  error instanceof BatchPastBound
+                    ? `${error.bound} ${error.measured} > ${error.limit}`
+                    : error._tag,
+                ),
+                Option.some(`slaBytes ${canonical} > ${Math.floor(millis / 2)}`),
+              );
+            });
+          yield* refusedAt(2 * canonical - 1);
+          yield* refusedAt(2 * raw);
+        }).pipe(Effect.provide(memoryMediaStore)),
+    );
+
+    it("passes a batch of the documents the lock table holds and refuses one more", () => {
+      const maxLocks = 100 + 4 * 7;
+      assert.deepStrictEqual(pastOf(roomy, maxLocks, 7), Option.none());
+      assert.deepStrictEqual(pastOf(roomy, maxLocks, 8), Option.some("locks 8 > 7"));
+    });
+
+    it.effect("refuses a load whose max_locks_per_transaction is not set, naming the setting", () =>
+      Effect.gen(function* unset() {
+        const error = yield* Effect.flip(
+          maxLocksSetting.pipe(
+            Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+          ),
+        );
+        assert.include(String(error), "QTI_PIE_LOAD_MAX_LOCKS");
+        const set = yield* maxLocksSetting.pipe(
+          Effect.provide(
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ QTI_PIE_LOAD_MAX_LOCKS: "1024" })),
+          ),
+        );
+        assert.strictEqual(set, 1024);
+      }),
+    );
+
+    it("names the batch's first and last documents", () => {
+      const past = Option.getOrThrowWith(
+        documentBoundOf(roomy, 100 + 4, batchOfSize(3)),
+        () => new Error("a batch of 3 passed a lock table of 1"),
+      );
+      assert.instanceOf(past, BatchPastBound);
+      assert.deepStrictEqual([past.first, past.last], ["g0000000", "g0000002"]);
+    });
+  });
 });

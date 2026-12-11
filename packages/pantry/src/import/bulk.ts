@@ -21,6 +21,12 @@
  *   itself, a worker per CPU the loader's process may run on as far as the process's heap holds
  *   them beside the phase's largest document, a lane's next batch while its current one is written:
  *   a loader on this host is bound by its own CPU, not by the database (BULK-LOAD).
+ * - **Bounds.** Every batch is held to the bounds one call of its write keeps (`BatchPastBound`):
+ *   before any SQL of the load, the keys of each bulk unit it borrows (grizzle's `bulkKeys`) and
+ *   the lock table's entries, which its documents' count decides; and, once it is admitted and
+ *   before its write, the bytes its call sends (its canonical texts, as the rate is measured)
+ *   against what its login's sla carries at the measured rate and the wire's. The bind bound is
+ *   grizzle's own: a flight past it is refused before any SQL (`InputTooLarge`).
  * - **Refusals.** A document admission or the database refuses is recorded as its own refusal, its
  *   name, phase and cause, and the phase goes on with every other document; the phase's gate then
  *   requires none refused, so the load stops before the next phase with every refusal of this one
@@ -31,7 +37,8 @@
  */
 import type { FileSystem, Path } from "effect";
 import * as gDeploy from "@bjornpagen/grizzle/deploy";
-import { Array as Arr, Effect, Fiber, Ref, Schema } from "effect";
+import * as gLocks from "@bjornpagen/grizzle/locks";
+import { Array as Arr, Config, Effect, Fiber, Option, Ref, Schema } from "effect";
 import { importAdmittedThrough, PackagesRefused } from "#pantry/import/package.ts";
 import { nameHexOf } from "#pantry/qti/limits.ts";
 import type {
@@ -142,6 +149,191 @@ export class PhaseRefused extends Schema.TaggedError<PhaseRefused>()("PhaseRefus
       )}. Fix each and load the refused names again; every document stored already is unchanged.`;
   }
 }
+
+/**
+ * The bounds a batch is held to before any SQL: the keys of each bulk unit one call borrows
+ * (`bulkKeys`), the bytes its login's sla carries (`slaBytes`), and the documents the lock table
+ * holds the locks of (`locks`).
+ */
+const bounds = ["bulkKeys", "slaBytes", "locks"] as const;
+
+/**
+ * A batch past a bound one call of its write keeps, refused before any SQL: which bound, in which
+ * unit, what the batch measures and the bound's limit, and the batch's first and last documents.
+ * Write the batch in smaller batches.
+ */
+export class BatchPastBound extends Schema.TaggedError<BatchPastBound>()("BatchPastBound", {
+  bound: Schema.Literals(bounds),
+  first: Schema.String,
+  last: Schema.String,
+  limit: Schema.Number,
+  measured: Schema.Number,
+  unit: Schema.String,
+}) {
+  /**
+   * The batch, the bound and the repair, in one sentence.
+   */
+  override get message(): string {
+    return `The batch from ${this.first} to ${this.last} is past its ${this.bound} bound: ${this.measured} ${this.unit} against ${this.limit}. Load it in smaller batches.`;
+  }
+}
+
+/**
+ * What bounds one call of a load's write, as its caller knows them from its login and its
+ * measures (Timeback's `timebackLoaderLimitsOf` builds its loader's from the served login):
+ *
+ * - `locks`, the write member's `locks` (its handle's, `CallLocks`): the entries its transaction
+ *   holds beside its borrows (`reserve`, its served file's) and the bulk units it borrows;
+ * - `locksPerDocument`, the lock table's entries each document of a call takes beside the reserve,
+ *   its keys of every unit; `bulkKeysPerDocument`, its keys of each bulk unit among them;
+ * - `sla`, the login's served sla; `rate`, the bytes a millisecond of the server's time ingests,
+ *   measured; and `wireBytesPerMs`, the bytes a millisecond of the wire carries, declared. A call
+ *   of b bytes takes the server b / rate and the wire b / wireBytesPerMs, and its sla is twice the
+ *   one plus the other, so a batch's bytes are at most sla / (2 / rate + 1 / wireBytesPerMs);
+ * - `inputBytesOf`, the bytes an admitted batch's call sends, in the unit the rate is measured in:
+ *   the UTF-8 bytes of every text the call sends, its documents' canonical texts
+ *   ({@link contentBytesOf}) and every text the write's own level adds.
+ */
+export interface CallLimits<P extends Loaded = Loaded> {
+  readonly bulkKeysPerDocument: number;
+  readonly inputBytesOf: (admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>) => number;
+  readonly locks: gLocks.CallLocks;
+  readonly locksPerDocument: number;
+  readonly rate: number;
+  readonly sla: { readonly millis: number };
+  readonly wireBytesPerMs: number;
+}
+
+/**
+ * The server's `max_locks_per_transaction`, which the load's lock bounds are taken against: a
+ * required setting, `QTI_PIE_LOAD_MAX_LOCKS`, the server's own value (the PlanetScale stack
+ * derives it; `SHOW max_locks_per_transaction` reads it), never a number of the code's.
+ */
+export const maxLocksSetting = Config.Int("QTI_PIE_LOAD_MAX_LOCKS");
+
+/**
+ * The UTF-8 bytes of an admitted batch's canonical texts, every `Content` text its programs write:
+ * what a call of pantry's own writes sends of its documents, and the part of a level's call that is
+ * its documents'.
+ *
+ * @param admitted - The batch's programs.
+ * @returns Their texts' bytes.
+ */
+export const contentBytesOf = <P extends Loaded>(admitted: readonly Admitted<P>[]): number => {
+  const encoder = new TextEncoder();
+
+  return admitted.reduce(
+    (sum, { program }) =>
+      program.insert.Content.reduce((part, row) => part + encoder.encode(row.text).length, sum),
+    0,
+  );
+};
+
+/**
+ * The first bound its documents' count puts a batch past, or none: its keys of each bulk unit
+ * against grizzle's `bulkKeys` at its other keys, then its documents against the lock table's
+ * entries, `max_locks_per_transaction` less the reserve and each bulk unit's own lock, a document
+ * taking `locksPerDocument`.
+ *
+ * @param limits - The write's limits.
+ * @param maxLocks - The server's `max_locks_per_transaction`.
+ * @param batch - The batch.
+ * @returns The bound it is past, or none.
+ */
+export const documentBoundOf = <P extends Loaded>(
+  limits: CallLimits<P>,
+  maxLocks: number,
+  batch: Arr.NonEmptyReadonlyArray<Loaded>,
+): Option.Option<BatchPastBound> => {
+  const ends = { first: batch[0].label, last: Arr.lastNonEmpty(batch).label };
+  const documents = batch.length;
+  const units = limits.locks.bulk.length;
+  const keys = documents * limits.bulkKeysPerDocument;
+  const plainKeys = documents * (limits.locksPerDocument - units * limits.bulkKeysPerDocument);
+  const escalating = [...gLocks.bulkKeys(limits.locks, maxLocks, plainKeys)].find(
+    ([, most]) => keys > most,
+  );
+  if (escalating !== undefined) {
+    const [unit, most] = escalating;
+
+    return Option.some(
+      new BatchPastBound({
+        ...ends,
+        bound: "bulkKeys",
+        limit: most,
+        measured: keys,
+        unit: `keys of ${unit}`,
+      }),
+    );
+  }
+
+  const lockable = Math.floor((maxLocks - limits.locks.reserve - units) / limits.locksPerDocument);
+
+  return documents > lockable
+    ? Option.some(
+        new BatchPastBound({
+          ...ends,
+          bound: "locks",
+          limit: lockable,
+          measured: documents,
+          unit: "documents",
+        }),
+      )
+    : Option.none();
+};
+
+/**
+ * Whether an admitted batch's call sends more bytes than its login's sla carries, before its write:
+ * its `inputBytesOf` against sla / (2 / rate + 1 / wireBytesPerMs).
+ *
+ * @param limits - The write's limits.
+ * @param admitted - The batch's programs.
+ * @returns The bound it is past, or none.
+ */
+export const bytesBoundOf = <P extends Loaded>(
+  limits: CallLimits<P>,
+  admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>,
+): Option.Option<BatchPastBound> => {
+  const bytes = limits.inputBytesOf(admitted);
+  const slaBytes = Math.floor(limits.sla.millis / (2 / limits.rate + 1 / limits.wireBytesPerMs));
+
+  return bytes > slaBytes
+    ? Option.some(
+        new BatchPastBound({
+          bound: "slaBytes",
+          first: admitted[0].source.label,
+          last: Arr.lastNonEmpty(admitted).source.label,
+          limit: slaBytes,
+          measured: bytes,
+          unit: "bytes",
+        }),
+      )
+    : Option.none();
+};
+
+/**
+ * Hold every batch of a load to the bounds its documents' count decides, before any SQL of the
+ * load ({@link documentBoundOf}).
+ *
+ * @param limits - The write's limits.
+ * @param maxLocks - The server's `max_locks_per_transaction`.
+ * @param phases - The load's phases.
+ * @returns Nothing. Fails with the first batch's `BatchPastBound`, in the phases' order.
+ */
+export const boundedPhases = <P extends Loaded>(
+  limits: CallLimits<P>,
+  maxLocks: number,
+  phases: LoadPhases<P>,
+): Effect.Effect<void, BatchPastBound> =>
+  Effect.forEach(
+    phaseNames.flatMap((phase) => phases[phase].flat()),
+    (batch) =>
+      Option.match(documentBoundOf(limits, maxLocks, batch), {
+        onNone: () => Effect.void,
+        onSome: Effect.fail,
+      }),
+    { discard: true },
+  );
 
 /**
  * How a load refreshes the planner's statistics: grizzle's typed `vacuumAnalyze` of the
@@ -305,7 +497,10 @@ const writeAttributing = <P extends Loaded, C>(
  * @param lane - The lane's batches, in order.
  * @param early - Refresh the statistics once the phase has committed enough packages.
  * @param refuse - Record a document's refusal.
- * @returns What each batch did with the documents it stored.
+ * @param limits - The write's limits, against which each admitted batch's bytes are held before
+ *   its write ({@link bytesBoundOf}).
+ * @returns What each batch did with the documents it stored. Fails with `BatchPastBound` where an
+ *   admitted batch's call would send more bytes than its sla carries, before its write.
  */
 const laneOf = <P extends Loaded, E, R, C>(
   pool: AdmissionPool,
@@ -313,6 +508,7 @@ const laneOf = <P extends Loaded, E, R, C>(
   lane: readonly Arr.NonEmptyReadonlyArray<P>[],
   early: (done: readonly Imported[]) => Effect.Effect<void, E, R>,
   refuse: (refusal: DocumentRefusal) => Effect.Effect<void>,
+  limits: CallLimits<P>,
 ) =>
   Effect.gen(function* writeLane() {
     const done: (readonly Imported[])[] = [];
@@ -329,6 +525,13 @@ const laneOf = <P extends Loaded, E, R, C>(
           admitted.push(admission.admitted);
         } else {
           yield* refuse({ cause: admission.refused, package: admission.source.label });
+        }
+      }
+
+      if (Arr.isReadonlyArrayNonEmpty(admitted)) {
+        const past = bytesBoundOf(limits, admitted);
+        if (Option.isSome(past)) {
+          return yield* past.value;
         }
       }
 
@@ -357,7 +560,13 @@ const laneOf = <P extends Loaded, E, R, C>(
  *   (`importCallsOf`), or a level's that unions its own rows with the batch's.
  * @param phases - The load's phases, every document's entries under its caller's name.
  * @param statistics - How the load refreshes the planner's statistics.
+ * @param limits - What bounds one call of the write ({@link CallLimits}), against which every
+ *   batch is held before any SQL, with the server's `max_locks_per_transaction`
+ *   ({@link maxLocksSetting}).
  * @returns What each batch did with the documents it stored, phase by phase, lane by lane. Fails
+ *   with `BatchPastBound` where a batch is past a bound of its call (before any SQL of the load for
+ *   its documents' count, before its own write for its bytes), and with a
+ *   missing or malformed `QTI_PIE_LOAD_MAX_LOCKS`, naming it. Otherwise fails
  *   with `PhaseRefused`, naming every document the first phase that refused any refused, once
  *   every other document of it is written and its statistics are refreshed; with a write's error
  *   other than a refusal; or with the refresh's own error.
@@ -366,10 +575,18 @@ export const bulkLoad = <P extends Loaded, C>(
   calls: ImportCalls<P, C>,
   phases: LoadPhases<P>,
   statistics: LoadStatistics,
+  limits: CallLimits<P>,
 ) =>
-  loadRefreshing(calls, phases, statistics.earlyAfter, {
-    early: vacuumAnalyzeOf(statistics),
-    end: vacuumAnalyzeOf(statistics),
+  Effect.gen(function* boundedLoad() {
+    yield* boundedPhases(limits, yield* maxLocksSetting, phases);
+
+    return yield* loadRefreshing(
+      calls,
+      phases,
+      statistics.earlyAfter,
+      { early: vacuumAnalyzeOf(statistics), end: vacuumAnalyzeOf(statistics) },
+      limits,
+    );
   });
 
 /**
@@ -380,6 +597,7 @@ export const bulkLoad = <P extends Loaded, C>(
  * @param phases - The load's phases.
  * @param earlyAfter - The packages a phase commits before its early refresh.
  * @param refresh - The early and the end refresh, by phase.
+ * @param limits - The write's limits, against which each admitted batch's bytes are held.
  * @returns What each batch did, as {@link bulkLoad}.
  */
 export const loadRefreshing = <P extends Loaded, E, R, C>(
@@ -387,6 +605,7 @@ export const loadRefreshing = <P extends Loaded, E, R, C>(
   phases: LoadPhases<P>,
   earlyAfter: number,
   refresh: Refreshes<E, R>,
+  limits: CallLimits<P>,
 ) =>
   Effect.forEach(phaseNames, (phase) =>
     Effect.gen(function* loadPhase() {
@@ -412,7 +631,7 @@ export const loadRefreshing = <P extends Loaded, E, R, C>(
 
       return yield* Effect.scoped(
         Effect.flatMap(admissionPool(largest), (pool) =>
-          Effect.forEach(lanes, (lane) => laneOf(pool, calls, lane, early, refuse), {
+          Effect.forEach(lanes, (lane) => laneOf(pool, calls, lane, early, refuse, limits), {
             concurrency: Math.max(1, lanes.length),
           }),
         ),

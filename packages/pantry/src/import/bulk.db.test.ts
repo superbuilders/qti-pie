@@ -15,8 +15,8 @@ import { describe } from "vitest";
 import { FileDatabase } from "#pantry/db/connection.ts";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { UploaderLogin } from "#pantry/db/served.ts";
-import { loadRefreshing, PhaseRefused } from "#pantry/import/bulk.ts";
-import type { LoadPhases } from "#pantry/import/bulk.ts";
+import { contentBytesOf, loadRefreshing, PhaseRefused } from "#pantry/import/bulk.ts";
+import type { CallLimits, LoadPhases } from "#pantry/import/bulk.ts";
 import { importCallsOf } from "#pantry/import/package.ts";
 import type { Imported } from "#pantry/import/package.ts";
 import type { Loaded } from "#pantry/import/pool.ts";
@@ -81,6 +81,19 @@ const qtiRows = Effect.gen(function* qtiRows() {
 });
 
 /**
+ * Limits no batch of this suite reaches: its bounds are not this suite's subject.
+ */
+const roomy: CallLimits = {
+  bulkKeysPerDocument: 1,
+  inputBytesOf: contentBytesOf,
+  locks: { bulk: [], reserve: 0 },
+  locksPerDocument: 1,
+  rate: 1,
+  sla: { millis: Number.MAX_SAFE_INTEGER },
+  wireBytesPerMs: 1,
+};
+
+/**
  * A refresh that does nothing: the statistics are not this suite's subject.
  */
 const noRefresh = Object.freeze({ early: () => Effect.void, end: () => Effect.void });
@@ -103,11 +116,11 @@ describe("import/bulk.db.test.ts, on a copy of the run's database", () => {
           const c = documentOf("k0000003", "Pick c.");
           const phases: LoadPhases = { items: [[[a, b]], [[c]]], stimuli: [], tests: [] };
 
-          const first = yield* loadRefreshing(calls, phases, 1, noRefresh);
+          const first = yield* loadRefreshing(calls, phases, 1, noRefresh, roomy);
           assert.deepStrictEqual(outcomesOf(first[1]), ["accepted", "accepted", "accepted"]);
           const stored = yield* qtiRows;
 
-          const again = yield* loadRefreshing(calls, phases, 1, noRefresh);
+          const again = yield* loadRefreshing(calls, phases, 1, noRefresh, roomy);
           assert.deepStrictEqual(outcomesOf(again[1]), ["unchanged", "unchanged", "unchanged"]);
           assert.deepStrictEqual(
             yield* qtiRows,
@@ -137,6 +150,7 @@ describe("import/bulk.db.test.ts, on a copy of the run's database", () => {
               },
               1,
               noRefresh,
+              roomy,
             ),
           );
           assert.instanceOf(refused, PhaseRefused);
@@ -151,6 +165,7 @@ describe("import/bulk.db.test.ts, on a copy of the run's database", () => {
             { items: [[[sound, c, a]]], stimuli: [], tests: [[[later]]] },
             1,
             noRefresh,
+            roomy,
           );
           assert.deepStrictEqual(
             [outcomesOf(after[1]), outcomesOf(after[2])],

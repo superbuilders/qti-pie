@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: bulkLoad holds every batch to its call's bounds
+
+- `import/bulk.ts`: `bulkLoad` takes the write's `CallLimits` (a new export: its member's `locks`, the locks and bulk
+  keys a document takes, its login's served sla, the measured server rate, the declared wire rate, and the bytes an
+  admitted batch's call sends, `inputBytesOf`, of which `contentBytesOf`, a new export, is the documents' canonical
+  texts) and reads the server's `max_locks_per_transaction` from the required setting `QTI_PIE_LOAD_MAX_LOCKS`
+  (`maxLocksSetting`). Before any SQL of the load it refuses a batch past grizzle's `bulkKeys` or past the documents
+  the lock table holds (`documentBoundOf`, `boundedPhases`); before a batch's write, one whose call sends more bytes
+  than its sla carries (`bytesBoundOf`); each as `BatchPastBound` (a new export) naming the bound, its unit, the
+  measure, the limit and the batch's first and last documents. `loadRefreshing` takes the limits too. The bind bound
+  stays grizzle's (`InputTooLarge`).
+- `package.json` exports `./import/pool.ts`.
+
 ## Unreleased: the admission pool is sized by the heap its process shares with every worker thread
 
 - `import/pool.ts`: `admissionPool` takes the largest reservation of a document it will admit (`reservationOf`, a new

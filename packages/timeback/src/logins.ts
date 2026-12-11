@@ -3538,6 +3538,42 @@ export const versionDigestsMax = Math.floor(
 );
 
 /**
+ * The bytes a millisecond of the server's time ingests in one call of `timeback_loader_app`, the
+ * rate a load's batch is bounded by (pantry's `BatchPastBound`, `slaBytes`): the call's input bytes
+ * over its server time, at the worst run, so the bound holds at the slowest rate measured.
+ * Arithmetic: loadItemPublished of 100 documents of 3,076,598 bytes, 307,738,350 input bytes over
+ * the worst server time 11,849.779 ms = 25,970.1 bytes/ms, rounded down; with
+ * {@link wireBytesPerMs} it gives back the sla's batch, 48,319 / (2 / 25,970 + 1 / 12,500) =
+ * 307.7 MB.
+ *
+ * @limitKind measured
+ * @owner Timeback's timeback_loader_app (`#timeback/logins.ts`)
+ * @unit bytes per millisecond of server time
+ * @scope one call (transaction) of the login
+ * @measure runs[].inputBytes over runs[].span.transactionMs, the worst run
+ * @evidence ~/.cache/qti-pie/sla-measure/local-9bc2d6b9.json, scenario loadItemPublished (packages/timeback/src/sla/measure.ts)
+ * @observed 2026-12-11 (SLA-MEASURE's run on main 9bc2d6b9), host load 466-511 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, with the sla it derives
+ * @recorded 2026-12-11
+ */
+export const timebackLoaderRate = 25970;
+
+/**
+ * The bytes a millisecond of the wire between the loader and the database carries, 100 Mbit/s: the
+ * network floor every load login's sla assumes (their rule's "batch's bytes at 100 Mbit/s").
+ *
+ * @limitKind provisional
+ * @owner the load logins' slas (`#timeback/logins.ts`)
+ * @unit bytes per millisecond
+ * @scope the network between the loader's host and the database
+ * @origin a declared link speed, not a measurement: the provisional slas assume 100 Mbit/s until the PS-1280 measurement, under Bjorn's hold
+ * @revalidate replace it with the PS-1280 measurement on Saturday 2026-12-13
+ * @recorded 2026-12-11
+ */
+export const wireBytesPerMs = 12500;
+
+/**
  * The loader's login: TimeBack's history as it was, its times and revisions stated, and the floor
  * at the freeze. Dropped from the installation once the freeze's last delta is loaded, so no loaded
  * change follows the store's.

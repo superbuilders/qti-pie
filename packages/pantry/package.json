@@ -24,6 +24,7 @@
     "./import/bulk.ts": "./src/import/bulk.ts",
     "./import/extract.ts": "./src/import/extract.ts",
     "./import/package.ts": "./src/import/package.ts",
+    "./import/pool.ts": "./src/import/pool.ts",
     "./import/program.ts": "./src/import/program.ts",
     "./import/reference-attributes.ts": "./src/import/reference-attributes.ts",
     "./import/refusal.ts": "./src/import/refusal.ts",
