@@ -212,7 +212,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
     { excludeTestServices: true },
   )("importPackages and the export", (suite) => {
     suite.effect(
-      "stores a batch whole, finds it stored again, and exports each package back to the texts and media it stored",
+      "stores a batch whole, finds it stored again in a resumed batch that stores a new package, and exports each package back to the texts and media it stored",
       () =>
         Effect.gen(function* roundTrip() {
           const packages = (yield* admittedOf(yield* storableDirectories, "q")).map(
@@ -227,10 +227,15 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             first.map(({ outcome }) => outcome),
             batch.map(() => "accepted"),
           );
-          const again = yield* importPackages(workload, batch);
+          const fresh = yield* admitEntries(
+            packageOf({ ...base, "item.xml": item.replace("Pick one.", "Pick one again.") }),
+            StoredName.make("q9999999"),
+          );
+          const again = yield* importPackages(workload, [...batch, fresh]);
           assert.deepStrictEqual(
-            again.map(({ outcome }) => outcome),
-            batch.map(() => "unchanged"),
+            again.map(({ outcome, package: pkg }) => `${pkg} ${outcome}`),
+            [...batch.map(({ name: stored }) => `${stored} unchanged`), "q9999999 accepted"],
+            "a resumed batch of stored packages and a new one stores the new one alone",
           );
 
           for (const pkg of packages) {
