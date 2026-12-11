@@ -287,30 +287,37 @@ const frozen = <Node extends XmlNode>(node: Node): Node => {
 };
 
 describe("the TimeBack fallbacks as repairs", () => {
-  it("return the tree itself exactly where they change nothing, after every prefix of the fallbacks", () => {
+  it("return the tree itself exactly where they change nothing, after every prefix of the fallbacks, and repair nothing twice", () => {
     const fired = new Set<TreeFallbackId>();
     const wrong: string[] = [];
+    const again: string[] = [];
     for (const [name, xml] of Object.entries(items)) {
       for (const [reading, read] of Object.entries(readings)) {
         let tree: XmlElement = frozen(rootOf(read(xml)));
-        for (const { apply, id } of treeFallbacks) {
-          const next = frozen(apply(tree));
-          const same = isDeepStrictEqual(contentOf(next), contentOf(tree));
-          if ((next === tree) !== same) {
-            wrong.push(
-              `${id} on ${name} (${reading}): ${same ? "another object, its content the same" : "the same object, changed"}`,
-            );
-          }
-          if (next !== tree) {
-            fired.add(id);
-          }
+        for (let pass = 1; pass <= 2; pass += 1) {
+          for (const { apply, id } of treeFallbacks) {
+            const next = frozen(apply(tree));
+            const same = isDeepStrictEqual(contentOf(next), contentOf(tree));
+            if ((next === tree) !== same) {
+              wrong.push(
+                `${id} on ${name} (${reading}, pass ${pass}): ${same ? "another object, its content the same" : "the same object, changed"}`,
+              );
+            }
+            if (next !== tree) {
+              fired.add(id);
+              if (pass === 2) {
+                again.push(`${id} on ${name} (${reading})`);
+              }
+            }
 
-          tree = next;
+            tree = next;
+          }
         }
       }
     }
 
     assert.deepStrictEqual(wrong, [], "a fallback that changed nothing but gave another object");
+    assert.deepStrictEqual(again, [], "a fallback that changed its own repaired item again");
     assert.deepStrictEqual(
       [...everyFallback].filter((id) => !fired.has(id)),
       [],

@@ -315,16 +315,18 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
         }
         out.push(node);
       } else if (node.local === "qti-response-processing-fragment") {
-        out.push({ ...node, children: guarded(node.children, false) });
+        out.push(withChildren(node, guarded(node.children, false)));
       } else if (node.local === "qti-response-condition") {
-        out.push({
-          ...node,
-          children: node.children.map((branch): XmlNode =>
-            branch.kind === "element"
-              ? { ...branch, children: guarded(branch.children, false) }
-              : branch,
+        out.push(
+          withChildren(
+            node,
+            node.children.map((branch): XmlNode =>
+              branch.kind === "element"
+                ? withChildren(branch, guarded(branch.children, false))
+                : branch,
+            ),
           ),
-        });
+        );
       } else {
         out.push(node);
       }
@@ -335,12 +337,10 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
     return last && !(end?.kind === "element" && isNullScoreRule(end)) ? [...out, zeroRule()] : out;
   };
 
-  return {
-    ...root,
-    children: root.children.map((child): XmlNode =>
-      child === processing
-        ? { ...processing, children: guarded(processing.children, true) }
-        : child,
+  return withChildren(
+    root,
+    root.children.map((child): XmlNode =>
+      child === processing ? withChildren(processing, guarded(processing.children, true)) : child,
     ),
-  };
+  );
 };
