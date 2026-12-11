@@ -16,8 +16,15 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import { versionDigestsMax } from "#timeback/logins.ts";
 import { packageNameOf } from "#timeback/package-name.ts";
 import { loadInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
+import { versionDigestKeys } from "#timeback/version-digests.ts";
+
+/**
+ * One key a bound check counts.
+ */
+const key = { identifier: "k", kind: "item", number: 0n } as const;
 
 /**
  * A loaded item's shape: small, of no media.
@@ -102,5 +109,14 @@ describe("versionDigestsOf", () => {
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses a call past its bound before any SQL, and takes one at it", () =>
+    Effect.gen(function* bound() {
+      const at = Array.from({ length: versionDigestsMax }, () => key);
+      assert.strictEqual((yield* versionDigestKeys(at)).length, versionDigestsMax);
+      const past = yield* Effect.flip(versionDigestKeys([...at, key]));
+      assert.deepStrictEqual([past.keys, past.limit], [versionDigestsMax + 1, versionDigestsMax]);
+    }),
   );
 });
