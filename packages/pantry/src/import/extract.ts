@@ -857,6 +857,7 @@ export const factsOf = (
     const test = testFactsOf(document, {
       itemOf: (path) => Option.fromUndefinedOr(summaries.get(path)),
       package: name,
+      usageDataRootOf: (path) => Option.fromUndefinedOr(pkg.usageDataRoots.get(path)),
     });
     append(foreign, test.foreign);
     appendAll(insert, test, testRelations);

@@ -141,6 +141,13 @@ export interface QtiPackage {
   readonly documents: readonly AdmittedDocument[];
   readonly manifest: CanonicalDocument;
   readonly media: readonly MediaEntry[];
+  /**
+   * The root of each entry a test's `qti-usagedata-ref` names, as `{namespace}local`, read once at
+   * admission: the usage data the ledger sends a CAT engine is a document rooted at
+   * `ud:usageData` (QTI 3.0.1 §5.3.4), which the test's facts judge (`testFactsOf`). An entry no
+   * reader reads as XML has no root here.
+   */
+  readonly usageDataRoots: ReadonlyMap<string, string>;
   readonly name: StoredName;
 }
 
@@ -749,7 +756,21 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     return yield* Effect.fail(problemsRefusalOf(problems));
   }
 
-  return { documents, manifest, media: media.entries, name };
+  const usageDataRoots = new Map<string, string>();
+  for (const document of documents) {
+    for (const { kind, resolution } of fileReferencesOf(document)) {
+      const entry = resolution.scope === "entry" ? byPath.get(resolution.path) : undefined;
+      if (kind !== "qti-usagedata-ref" || entry === undefined || usageDataRoots.has(entry.path)) {
+        continue;
+      }
+
+      for (const read of Option.toArray(yield* Effect.option(readXml(entry.bytes)))) {
+        usageDataRoots.set(entry.path, `{${read.root.namespace}}${read.root.local}`);
+      }
+    }
+  }
+
+  return { documents, manifest, media: media.entries, name, usageDataRoots };
 });
 
 /**
