@@ -345,7 +345,17 @@ const rangeIdentifierCountOf = g.answered(
 
 /**
  * The reader's lists of one index range a page: a facet value's, in every sort, and a range on a
- * sort field, in that field's order either way; and their counts.
+ * sort field, in that field's order either way; and their counts. And the sync exporter's read (86%
+ * of TimeBack's list traffic: `updatedAt` in a window, sorted by identifier, its windows day
+ * aligned and holding 127k to 555k of 4.7M live items), which grizzle lowers to its fenced walk
+ * (PAGED-WALK): an `OFFSET 0` subquery walks LiveEntry's `(kind, identifier, at)` index from the
+ * page's anchor in identifier order, and outside it each entry's `updatedAt` is checked against the
+ * window and the page taken, with no sort. A page of k reads about k·n/m entries of the kind's n
+ * live keys for a window of m, a whole window about n, one pass: the fit QTI-service ruled from the
+ * 49-window measurement at 4.7M items (2026-12-12), where ranging the window and sorting it cost m
+ * log m a page, quadratic over its pages. A narrow window walks about n a page; a page of about k
+ * entries whatever m is waits on the bounded per-day merge after Sunday, held as a known red in
+ * `facets.db.test.ts`.
  */
 export const facetMembers = {
   facetCountOf,
@@ -426,5 +436,11 @@ export const facetMembers = {
         ["at", "asc"],
       ),
     ),
+  ),
+  updatedWindowIdentifierAsc: g.answered(
+    g.paged(updatedIn.orderBy(["identifier", "asc"], ["at", "asc"])),
+  ),
+  updatedWindowIdentifierDesc: g.answered(
+    g.paged(updatedIn.orderBy(["identifier", "desc"], ["at", "desc"])),
   ),
 } as const;

@@ -29,7 +29,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
+import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Console, Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
@@ -42,6 +42,67 @@ import { loadInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
 const itemCount = 300;
 const matchingEvery = 60;
 const pageSize = 4;
+
+/**
+ * The step of the loaded items' `updatedAt` through the kind (coprime to {@link itemCount}, so
+ * every item has its own): item k's is `k · updatedStride mod itemCount` milliseconds past the
+ * epoch, so a window of `updatedAt` holds keys spread through the identifier order.
+ */
+const updatedStride = 37;
+
+/**
+ * The exporter's window, in milliseconds from the epoch: m of the kind's n live keys, about every
+ * n/m-th in identifier order.
+ */
+const updatedWindow = 60;
+
+/**
+ * A plan node and its children, as EXPLAIN reports them.
+ */
+interface PlanNode {
+  readonly children: readonly PlanNode[];
+  readonly node: string;
+  readonly on: { readonly kind: string; readonly index?: { readonly name: string } };
+}
+
+/**
+ * A plan's spine, each node and the first of its children down to a leaf: its node type and the
+ * index it reads, where it reads one.
+ *
+ * @param plan - The plan.
+ * @returns The spine, root first.
+ */
+const spineOf = (plan: PlanNode): readonly string[] => {
+  const [first] = plan.children;
+  const here = plan.on.index === undefined ? plan.node : `${plan.node} ${plan.on.index.name}`;
+
+  return first === undefined ? [here] : [here, ...spineOf(first)];
+};
+
+/**
+ * The exporter's walk as grizzle's PAGED-WALK lowers it: the fenced (`OFFSET 0`) inner query walks
+ * LiveEntry's `(kind, identifier, at)` index from the page's anchor in identifier order, the outer
+ * filters the `updatedAt` window and takes the page, so no window is ranged and sorted. Its plan is
+ * held after `ANALYZE`. Four states PostgreSQL may still sort in, a cost and not a fault, the rows
+ * unchanged (grizzle's stated exceptions): a table never analysed below about 300k rows, skewed
+ * prefix statistics, `pg_class` counting 0 rows, and `effective_cache_size` below the table.
+ */
+const walkSpine = [
+  "Limit",
+  "Subquery Scan",
+  "Index Scan __live_entry_ix_kind_identifier_at_g4rkv4jflj",
+] as const;
+
+/**
+ * Every node of a plan, its own type first.
+ *
+ * @param plan - The plan.
+ * @returns Its nodes' types.
+ */
+const nodesOf = (plan: PlanNode): readonly string[] => [
+  plan.node,
+  ...plan.children.flatMap((child) => nodesOf(child)),
+];
 
 /**
  * The first microsecond of the loaded times.
@@ -69,71 +130,100 @@ const readsOf = (measure: gRuntime.CallMeasure) =>
     table: table.table,
   }));
 
+/**
+ * A narrow exporter window: two of the kind's live keys, both in one day, so the day-stream
+ * merge's term is one stream (d = 1).
+ */
+const narrowWindow = { before: epoch + 2000n, from: epoch, kind: "item" } as const;
+
+/**
+ * A file database of {@link itemCount} live items, loaded and analysed: each row's identifier
+ * (`<run>-NNN`, in identifier order), type, and times, its `updatedAt` stepped by
+ * {@link updatedStride}; and the reader's layer over it.
+ */
+const loadedStore = Effect.gen(function* loadedStore() {
+  const { connection } = yield* fileConnections("facets");
+  const run = `g${randomBytes(4).toString("hex")}`;
+  const loader = gRuntime.DbLayer.make({
+    ...connection,
+    login: loaderLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  const reader = gRuntime.DbLayer.make({
+    ...connection,
+    login: readerLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  const template = yield* publishedOf(`${run}-template`, {
+    bytes: 0,
+    kind: "item",
+    media: 0,
+    stimulusRefs: 0,
+  });
+  const rows = Array.from({ length: itemCount }, (_, k) => ({
+    createdAt: epoch + BigInt(k) * 1000n,
+    identifier: `${run}-${String(k).padStart(3, "0")}`,
+    type: k % matchingEvery === 0 ? "text-entry" : "choice",
+    updatedAt: epoch + BigInt((k * updatedStride) % itemCount) * 1000n,
+  }));
+  const items = rows.map((row) => {
+    const item = rekeyed(template, row.identifier);
+
+    return {
+      ...item,
+      timeback: {
+        ...item.timeback,
+        VersionItemType: item.timeback.VersionItemType.map((one) => ({
+          ...one,
+          itemType: row.type,
+        })),
+      },
+    };
+  });
+  const input = loadInputOf(items);
+
+  yield* Effect.provide(
+    Effect.gen(function* fill() {
+      const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+      const outcome = yield* db.workload.loadItemPublished.once({
+        ...input,
+        facts: {
+          insert: {
+            ...input.facts.insert,
+            DocumentChange: input.facts.insert.DocumentChange.map((change, k) => ({
+              ...change,
+              createdAt: documentTime(rows[k]?.createdAt ?? epoch),
+              updatedAt: documentTime(rows[k]?.updatedAt ?? epoch),
+            })),
+          },
+        },
+      });
+      assert.strictEqual(outcome._tag, "accepted", "the items are loaded");
+    }),
+    loader,
+    { local: true },
+  );
+
+  const analyzed = Effect.acquireUseRelease(
+    Effect.flatMap(migrationClientOf(connection.database), (client) =>
+      Effect.as(
+        Effect.tryPromise(() => client.connect()),
+        client,
+      ),
+    ),
+    (client) => Effect.tryPromise(() => client.query("ANALYZE")),
+    (client) => Effect.promise(() => client.end()),
+  );
+
+  return { analyzed, reader, rows, run };
+});
+
 describe("a list of one index range a page", () => {
   it.live(
     "lists a facet value's keys and a range of its sort field by one range, and a filter by one pass a rule",
     () =>
       Effect.gen(function* facets() {
-        const { connection } = yield* fileConnections("facets");
-        const run = `g${randomBytes(4).toString("hex")}`;
-        const loader = gRuntime.DbLayer.make({
-          ...connection,
-          login: loaderLogin,
-          pool: { instances: 1, kind: "kept" },
-        });
-        const reader = gRuntime.DbLayer.make({
-          ...connection,
-          login: readerLogin,
-          pool: { instances: 1, kind: "kept" },
-        });
-        const template = yield* publishedOf(`${run}-template`, {
-          bytes: 0,
-          kind: "item",
-          media: 0,
-          stimulusRefs: 0,
-        });
-        const rows = Array.from({ length: itemCount }, (_, k) => ({
-          createdAt: epoch + BigInt(k) * 1000n,
-          identifier: `${run}-${String(k).padStart(3, "0")}`,
-          type: k % matchingEvery === 0 ? "text-entry" : "choice",
-        }));
-        const items = rows.map((row) => {
-          const item = rekeyed(template, row.identifier);
-
-          return {
-            ...item,
-            timeback: {
-              ...item.timeback,
-              VersionItemType: item.timeback.VersionItemType.map((one) => ({
-                ...one,
-                itemType: row.type,
-              })),
-            },
-          };
-        });
-        const input = loadInputOf(items);
-
-        yield* Effect.provide(
-          Effect.gen(function* fill() {
-            const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-            const outcome = yield* db.workload.loadItemPublished.once({
-              ...input,
-              facts: {
-                insert: {
-                  ...input.facts.insert,
-                  DocumentChange: input.facts.insert.DocumentChange.map((change, k) => ({
-                    ...change,
-                    createdAt: documentTime(rows[k]?.createdAt ?? epoch),
-                    updatedAt: documentTime(rows[k]?.createdAt ?? epoch),
-                  })),
-                },
-              },
-            });
-            assert.strictEqual(outcome._tag, "accepted", "the items are loaded");
-          }),
-          loader,
-          { local: true },
-        );
+        const { reader, rows, run } = yield* loadedStore;
 
         yield* Effect.provide(
           Effect.gen(function* read() {
@@ -295,6 +385,126 @@ describe("a list of one index range a page", () => {
           }),
           reader,
           { local: true },
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.live(
+    "walks the exporter's updatedAt window in identifier order from the page's anchor (grizzle's PAGED-WALK fence): rows the oracle's, wide and narrow; analysed, a limit over the window's filter over one index walk, no sort; one descent and at most k·n/m + k entries a page",
+    () =>
+      Effect.gen(function* exporterWalk() {
+        const { analyzed, reader, rows } = yield* loadedStore;
+
+        yield* Effect.provide(
+          Effect.gen(function* read() {
+            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const window = { anchor: { kind: "start" }, size: pageSize } as const;
+
+            const walked = {
+              before: epoch + BigInt(updatedWindow) * 1000n,
+              from: epoch,
+              kind: "item",
+            } as const;
+            const walkedPage = yield* db.workload.updatedWindowIdentifierAsc.once({
+              facts: {},
+              params: walked,
+              window,
+            });
+            assert.deepStrictEqual(
+              [...walkedPage].map((row) => row.identifier),
+              rows
+                .filter((row) => row.updatedAt < walked.before)
+                .map((row) => row.identifier)
+                .slice(0, pageSize),
+              "the exporter's page: the updatedAt window's live keys in identifier order",
+            );
+            const narrowPage = yield* db.workload.updatedWindowIdentifierAsc.once({
+              facts: {},
+              params: narrowWindow,
+              window,
+            });
+            assert.deepStrictEqual(
+              [...narrowPage].map((row) => row.identifier),
+              rows
+                .filter(
+                  (row) =>
+                    row.updatedAt >= narrowWindow.from && row.updatedAt < narrowWindow.before,
+                )
+                .map((row) => row.identifier)
+                .slice(0, pageSize),
+              "a narrow window's page: its live keys in identifier order",
+            );
+            yield* analyzed;
+            const plan = yield* db.workload.updatedWindowIdentifierAsc.explainAnalyze({
+              facts: {},
+              params: walked,
+              window,
+            });
+            assert.deepStrictEqual(
+              spineOf(plan.plan).slice(0, walkSpine.length),
+              [...walkSpine],
+              "the exporter's page, analysed: a limit over the window's filter over the identifier index's walk",
+            );
+            assert.deepStrictEqual(
+              nodesOf(plan.plan).filter((node) => node.includes("Sort")),
+              [],
+              "the exporter's page sorts nothing: no window is ranged and sorted",
+            );
+            const walk = yield* db.workload.updatedWindowIdentifierAsc.measure({
+              facts: {},
+              params: walked,
+              window,
+            });
+            const entryBound = pageSize * Math.ceil(itemCount / updatedWindow) + pageSize;
+            yield* Console.log(JSON.stringify({ entryBound, walk: readsOf(walk) }));
+            assert.deepStrictEqual(
+              walk.tables
+                .map((table) => ({
+                  descents: table.indexes.reduce((sum, index) => sum + index.searches, 0),
+                  entries: table.indexes.reduce((sum, index) => sum + index.entries, 0),
+                  scans: table.scans,
+                  table: table.table,
+                }))
+                .filter((one) => one.scans > 0 || one.descents > 1 || one.entries > entryBound),
+              [],
+              "the exporter's page walks the identifier order from its anchor: one descent, at most k·n/m + k entries, no scan",
+            );
+          }),
+          reader,
+          { local: true },
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.live.fails(
+    "walks at most k entries and 2 a day's stream a page of a narrow window, whatever the kind's size (known red: the fence walks about n entries a page of a narrow window until the bounded per-day merge on (kind, updated_day, identifier) lands after Sunday, QTI-service's ruling 2026-12-12)",
+    () =>
+      Effect.gen(function* narrowWalk() {
+        const { analyzed, reader } = yield* loadedStore;
+        const streams = 1;
+        const entryBound = pageSize + 2 * streams;
+        yield* analyzed;
+        const walk = yield* Effect.provide(
+          Effect.gen(function* measure() {
+            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+
+            return yield* db.workload.updatedWindowIdentifierAsc.measure({
+              facts: {},
+              params: narrowWindow,
+              window: { anchor: { kind: "start" }, size: pageSize },
+            });
+          }),
+          reader,
+          { local: true },
+        );
+        yield* Console.log(JSON.stringify({ entryBound, narrowWalk: readsOf(walk) }));
+        assert.deepStrictEqual(
+          walk.tables
+            .map((table) => ({
+              entries: table.indexes.reduce((sum, index) => sum + index.entries, 0),
+              table: table.table,
+            }))
+            .filter((one) => one.entries > entryBound),
+          [],
+          "a page of a narrow window walks k entries and 2 a day's stream, whatever the kind's size",
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
