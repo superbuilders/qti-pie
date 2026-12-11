@@ -86,10 +86,31 @@ const publishTestParentsPerRef: Readonly<Record<string, number>> = {
 };
 
 /**
- * The descents an `itemsMetadataWrite` call makes a key, at this pin, of every relation together,
- * each key's metadata holding one string.
+ * The descents an `itemsMetadataWrite` call makes a key, of every relation together, each key's
+ * metadata holding one string: the target, measured at grizzle 79943d0c. Since grizzle 6f78ed2d14
+ * (F-UPKEEP) every law re-derives the live ChangeStep, so a key costs 43 at qti-pie's pin
+ * (47f03b72, after grizzle's key_head probe cut, 18091d50); grizzle's F-DELTA owns the fix. The
+ * target is held by an `it.fails` case below until then: when a pin carries the fix, that case
+ * passes, `it.fails` goes red, and the repin restores it to a plain assertion and deletes
+ * {@link metadataRegressedPerKey}.
  */
 const metadataPerKey = 31;
+
+/**
+ * The descents a key makes of each relation at qti-pie's pin while grizzle 6f78ed2d14's regression
+ * stands (43 together at grizzle 47f03b72), held exactly so it cannot grow before F-DELTA lands.
+ */
+const metadataRegressedPerKey: Readonly<Record<string, number>> = {
+  __stored_2t5q6mixyv: 3,
+  __timeback_key_head_2rcllqvhhn: 2,
+  document_change: 26,
+  document_key: 1,
+  document_metadata: 3,
+  document_version: 1,
+  metadata_string: 5,
+  revision_floor: 1,
+  version_document: 1,
+};
 
 /**
  * Of {@link metadataPerKey}, the descents a key makes of the one revision floor: "Above the
@@ -132,171 +153,184 @@ const slopesOf = (
     ]),
   );
 
+/**
+ * Measure, on the file's database, each budgeted call's index descents a ref or a key: the slopes
+ * of `testItemsOf`, `createTestPublished` and `itemsMetadataWrite` between two sizes of their
+ * input, and one `replyAt` of a test's descents.
+ */
+const measuredBudgets = Effect.gen(function* measuredBudgets() {
+  const { connection } = yield* fileConnections("budget");
+  const run = `b${randomBytes(4).toString("hex")}`;
+  const loader = gRuntime.DbLayer.make({
+    ...connection,
+    login: loaderLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  const writer = gRuntime.DbLayer.make({
+    ...connection,
+    login: writerLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  const metadata = gRuntime.DbLayer.make({
+    ...connection,
+    login: metadataLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  const reader = gRuntime.DbLayer.make({
+    ...connection,
+    login: readerLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  let nextPackage = 0;
+  const nextName = () => packageNameOf(nextPackage++);
+
+  const items: readonly Published[] = yield* Effect.forEach(
+    Array.from({ length: moreRefs + moreKeys + fewKeys }, (_, k) => k),
+    (k) => publishedOf(`${run}-item-${String(k)}`, nextName(), itemShape),
+  );
+  const refItems = items.slice(0, moreRefs);
+  const metadataItems = items.slice(moreRefs);
+  const tests = yield* Effect.forEach([fewRefs, moreRefs], (refs, k) =>
+    publishedOf(`${run}-test-${String(k)}`, nextName(), {
+      itemRefs: refItems.slice(0, refs).map((item) => item.identifier),
+      kind: "test",
+    }),
+  );
+
+  yield* Effect.provide(
+    Effect.gen(function* fill() {
+      const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+      yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
+      const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
+      assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
+    }),
+    loader,
+    { local: true },
+  );
+
+  const [publishFew, publishMore] = yield* Effect.provide(
+    Effect.gen(function* writes() {
+      const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+      const publishOf = (test: Published) => ({
+        facts: { insert: { ...testQtiOf(test), ...timebackFactsOf([test]) } },
+        params: createParamsOf(test),
+      });
+      const [fewTest, moreTest] = tests;
+      if (fewTest === undefined || moreTest === undefined) {
+        return yield* Effect.die(new Error("the two tests are built"));
+      }
+      const publishedFew = yield* db.workload.createTestPublished.measure(publishOf(fewTest));
+      const publishedMore = yield* db.workload.createTestPublished.measure(publishOf(moreTest));
+      yield* Effect.forEach(tests, (test) =>
+        Effect.flatMap(db.workload.createTestPublished.once(publishOf(test)), (outcome) =>
+          Effect.sync(() =>
+            assert.strictEqual(outcome._tag, "accepted", `${test.identifier}: published`),
+          ),
+        ),
+      );
+
+      return [publishedFew, publishedMore] as const;
+    }),
+    writer,
+    { local: true },
+  );
+
+  const [metadataFew, metadataMore] = yield* Effect.provide(
+    Effect.gen(function* bulkMetadata() {
+      const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
+      const metadataOf = (batch: readonly Published[]) => ({
+        facts: {
+          insert: {
+            DocumentMetadata: batch.map((item) => ({
+              identifier: item.identifier,
+              kind: "item" as const,
+              seq: 1n,
+              value: '{"level":"x"}',
+            })),
+            MetadataString: batch.map((item) => ({
+              depth: 1n,
+              identifier: item.identifier,
+              kind: "item" as const,
+              path: "level",
+              seq: 1n,
+              value: "x",
+            })),
+          },
+        },
+        params: { edits: batch.map((item) => ({ identifier: item.identifier, read: 0n })) },
+      });
+      const few = yield* db.workload.itemsMetadataWrite.measure(
+        metadataOf(metadataItems.slice(0, fewKeys)),
+      );
+      const more = yield* db.workload.itemsMetadataWrite.measure(
+        metadataOf(metadataItems.slice(fewKeys, fewKeys + moreKeys)),
+      );
+
+      return [few, more] as const;
+    }),
+    metadata,
+    { local: true },
+  );
+
+  const [testItemsFew, testItemsMore, replyOfTest] = yield* Effect.provide(
+    Effect.gen(function* reads() {
+      const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+      const [smaller, larger] = tests;
+      const inputOf = (test: Published | undefined) =>
+        ({ facts: {}, params: { identifier: test?.identifier ?? "" } }) as const;
+      const [answer] = [...(yield* db.workload.testItemsOf.once(inputOf(larger)))];
+      assert.strictEqual(answer?.refs.length, moreRefs, "each live item ref, with its item");
+
+      return [
+        yield* db.workload.testItemsOf.measure(inputOf(smaller)),
+        yield* db.workload.testItemsOf.measure(inputOf(larger)),
+        yield* db.workload.replyAt.measure({
+          facts: {},
+          params: { identifier: larger?.identifier ?? "", kind: "test", number: 0n },
+        }),
+      ] as const;
+    }),
+    reader,
+    { local: true },
+  );
+
+  const testItemsSlopes = slopesOf(
+    descentsOf(testItemsFew),
+    descentsOf(testItemsMore),
+    moreRefs - fewRefs,
+  );
+
+  const publishSlopes = slopesOf(
+    descentsOf(publishFew),
+    descentsOf(publishMore),
+    moreRefs - fewRefs,
+  );
+  const metadataSlopes = slopesOf(
+    descentsOf(metadataFew),
+    descentsOf(metadataMore),
+    moreKeys - fewKeys,
+  );
+  const measured = { metadataSlopes, publishSlopes, replyOfTest, testItemsSlopes };
+  yield* Console.log(
+    JSON.stringify({
+      metadataSlopes: Object.fromEntries(metadataSlopes),
+      publishSlopes: Object.fromEntries(publishSlopes),
+      replyOfTest: Object.fromEntries(descentsOf(replyOfTest)),
+      testItemsSlopes: Object.fromEntries(testItemsSlopes),
+    }),
+  );
+
+  return measured;
+});
+
 describe("Timeback's calls per ref and per key", () => {
   it.live("hold their index descents at this pin's counts a ref and a key", () =>
     Effect.gen(function* budgets() {
-      const { connection } = yield* fileConnections("budget");
-      const run = `b${randomBytes(4).toString("hex")}`;
-      const loader = gRuntime.DbLayer.make({
-        ...connection,
-        login: loaderLogin,
-        pool: { instances: 1, kind: "kept" },
-      });
-      const writer = gRuntime.DbLayer.make({
-        ...connection,
-        login: writerLogin,
-        pool: { instances: 1, kind: "kept" },
-      });
-      const metadata = gRuntime.DbLayer.make({
-        ...connection,
-        login: metadataLogin,
-        pool: { instances: 1, kind: "kept" },
-      });
-      const reader = gRuntime.DbLayer.make({
-        ...connection,
-        login: readerLogin,
-        pool: { instances: 1, kind: "kept" },
-      });
-      let nextPackage = 0;
-      const nextName = () => packageNameOf(nextPackage++);
-
-      const items: readonly Published[] = yield* Effect.forEach(
-        Array.from({ length: moreRefs + moreKeys + fewKeys }, (_, k) => k),
-        (k) => publishedOf(`${run}-item-${String(k)}`, nextName(), itemShape),
-      );
-      const refItems = items.slice(0, moreRefs);
-      const metadataItems = items.slice(moreRefs);
-      const tests = yield* Effect.forEach([fewRefs, moreRefs], (refs, k) =>
-        publishedOf(`${run}-test-${String(k)}`, nextName(), {
-          itemRefs: refItems.slice(0, refs).map((item) => item.identifier),
-          kind: "test",
-        }),
-      );
-
-      yield* Effect.provide(
-        Effect.gen(function* fill() {
-          const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-          yield* db.workload.floorWrite.once({ facts: {}, params: { floor: 0n } });
-          const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
-          assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
-        }),
-        loader,
-        { local: true },
-      );
-
-      const [publishFew, publishMore] = yield* Effect.provide(
-        Effect.gen(function* writes() {
-          const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-          const publishOf = (test: Published) => ({
-            facts: { insert: { ...testQtiOf(test), ...timebackFactsOf([test]) } },
-            params: createParamsOf(test),
-          });
-          const [fewTest, moreTest] = tests;
-          if (fewTest === undefined || moreTest === undefined) {
-            return yield* Effect.die(new Error("the two tests are built"));
-          }
-          const publishedFew = yield* db.workload.createTestPublished.measure(publishOf(fewTest));
-          const publishedMore = yield* db.workload.createTestPublished.measure(publishOf(moreTest));
-          yield* Effect.forEach(tests, (test) =>
-            Effect.flatMap(db.workload.createTestPublished.once(publishOf(test)), (outcome) =>
-              Effect.sync(() =>
-                assert.strictEqual(outcome._tag, "accepted", `${test.identifier}: published`),
-              ),
-            ),
-          );
-
-          return [publishedFew, publishedMore] as const;
-        }),
-        writer,
-        { local: true },
-      );
-
-      const [metadataFew, metadataMore] = yield* Effect.provide(
-        Effect.gen(function* bulkMetadata() {
-          const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
-          const metadataOf = (batch: readonly Published[]) => ({
-            facts: {
-              insert: {
-                DocumentMetadata: batch.map((item) => ({
-                  identifier: item.identifier,
-                  kind: "item" as const,
-                  seq: 1n,
-                  value: '{"level":"x"}',
-                })),
-                MetadataString: batch.map((item) => ({
-                  depth: 1n,
-                  identifier: item.identifier,
-                  kind: "item" as const,
-                  path: "level",
-                  seq: 1n,
-                  value: "x",
-                })),
-              },
-            },
-            params: { edits: batch.map((item) => ({ identifier: item.identifier, read: 0n })) },
-          });
-          const few = yield* db.workload.itemsMetadataWrite.measure(
-            metadataOf(metadataItems.slice(0, fewKeys)),
-          );
-          const more = yield* db.workload.itemsMetadataWrite.measure(
-            metadataOf(metadataItems.slice(fewKeys, fewKeys + moreKeys)),
-          );
-
-          return [few, more] as const;
-        }),
-        metadata,
-        { local: true },
-      );
-
-      const [testItemsFew, testItemsMore, replyOfTest] = yield* Effect.provide(
-        Effect.gen(function* reads() {
-          const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
-          const [smaller, larger] = tests;
-          const inputOf = (test: Published | undefined) =>
-            ({ facts: {}, params: { identifier: test?.identifier ?? "" } }) as const;
-          const [answer] = [...(yield* db.workload.testItemsOf.once(inputOf(larger)))];
-          assert.strictEqual(answer?.refs.length, moreRefs, "each live item ref, with its item");
-
-          return [
-            yield* db.workload.testItemsOf.measure(inputOf(smaller)),
-            yield* db.workload.testItemsOf.measure(inputOf(larger)),
-            yield* db.workload.replyAt.measure({
-              facts: {},
-              params: { identifier: larger?.identifier ?? "", kind: "test", number: 0n },
-            }),
-          ] as const;
-        }),
-        reader,
-        { local: true },
-      );
-
-      const testItemsSlopes = slopesOf(
-        descentsOf(testItemsFew),
-        descentsOf(testItemsMore),
-        moreRefs - fewRefs,
-      );
+      const { metadataSlopes, publishSlopes, replyOfTest, testItemsSlopes } =
+        yield* measuredBudgets;
       for (const [relation, descents] of descentsOf(replyOfTest)) {
         assert.isAtMost(descents, 1, `replyAt of a test, ${relation}: one descent`);
       }
-
-      const publishSlopes = slopesOf(
-        descentsOf(publishFew),
-        descentsOf(publishMore),
-        moreRefs - fewRefs,
-      );
-      const metadataSlopes = slopesOf(
-        descentsOf(metadataFew),
-        descentsOf(metadataMore),
-        moreKeys - fewKeys,
-      );
-      yield* Console.log(
-        JSON.stringify({
-          metadataSlopes: Object.fromEntries(metadataSlopes),
-          publishSlopes: Object.fromEntries(publishSlopes),
-          replyOfTest: Object.fromEntries(descentsOf(replyOfTest)),
-          testItemsSlopes: Object.fromEntries(testItemsSlopes),
-        }),
-      );
       for (const [relation, slope] of testItemsSlopes) {
         assert.isAtMost(slope, testItemsPerRef, `testItemsOf, ${relation}: a ref`);
       }
@@ -310,7 +344,11 @@ describe("Timeback's calls per ref and per key", () => {
           `createTestPublished, ${relation}: the shared parent's probes a ref`,
         );
       }
-      assert.isAtMost(total(metadataSlopes), metadataPerKey, "itemsMetadataWrite: a key");
+      assert.deepStrictEqual(
+        Object.fromEntries([...metadataSlopes].filter(([, slope]) => slope !== 0)),
+        metadataRegressedPerKey,
+        "itemsMetadataWrite: a key, each relation, while grizzle 6f78ed2d14's regression stands",
+      );
       for (const [relation, bound] of Object.entries(metadataParentsPerKey)) {
         assert.isAtMost(
           metadataSlopes.get(relation) ?? 0,
@@ -318,6 +356,16 @@ describe("Timeback's calls per ref and per key", () => {
           `itemsMetadataWrite, ${relation}: the floor's probes a key`,
         );
       }
+    }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.live.fails("holds itemsMetadataWrite at its target descents a key", () =>
+    Effect.gen(function* metadataTarget() {
+      const { metadataSlopes } = yield* measuredBudgets;
+      assert.isAtMost(
+        [...metadataSlopes.values()].reduce((sum, slope) => sum + slope, 0),
+        metadataPerKey,
+        "itemsMetadataWrite: a key",
+      );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
