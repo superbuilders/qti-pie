@@ -17,9 +17,10 @@
  *   document as before, and each package it stored already is `unchanged`.
  * - **Split.** A batch grizzle's transport refuses as past its bound is written in halves
  *   (`importAdmittedThrough`), never restating the bound.
- * - **Admission.** On a pool of worker threads (`#pantry/import/pool.ts`), one per CPU the loader's
- *   process may run on, a lane's next batch while its current one is written: a loader on this host
- *   is bound by its own CPU, not by the database (BULK-LOAD).
+ * - **Admission.** On a pool of worker threads (`#pantry/import/pool.ts`) each phase starts for
+ *   itself, a worker per CPU the loader's process may run on as far as the process's heap holds
+ *   them beside the phase's largest document, a lane's next batch while its current one is written:
+ *   a loader on this host is bound by its own CPU, not by the database (BULK-LOAD).
  * - **Refusals.** A document admission or the database refuses is recorded as its own refusal, its
  *   name, phase and cause, and the phase goes on with every other document; the phase's gate then
  *   requires none refused, so the load stops before the next phase with every refusal of this one
@@ -39,7 +40,7 @@ import type {
   Imported,
   UnrefusedCallError,
 } from "#pantry/import/package.ts";
-import { admissionPool } from "#pantry/import/pool.ts";
+import { admissionPool, reservationOf } from "#pantry/import/pool.ts";
 import type { Admission, AdmissionPool, Loaded } from "#pantry/import/pool.ts";
 
 /**
@@ -343,13 +344,14 @@ const laneOf = <P extends Loaded, E, R, C>(
 
 /**
  * Load documents in phases ({@link LoadPhases}) through a published write's calls: every document
- * admitted on a pool of worker threads, one per CPU the process may run on, a lane's next batch
- * while its current one is written; in each phase, its lanes at once and each lane's batches one
- * after another, every document refused recorded as its own refusal and every other one written;
- * the statistics refreshed once early, in the lane whose batch brings the phase's committed
- * packages to `statistics.earlyAfter`, and again once every lane has joined, whether the phase
- * refused documents or failed, so no committed row is left to plans over empty statistics; then
- * the next phase, only where this one refused none. A phase with no batch refreshes nothing.
+ * admitted on its phase's pool of worker threads, sized by the heap beside the phase's largest
+ * document, a lane's next batch while its current one is written; in each phase, its lanes at once
+ * and each lane's batches one after another, every document refused recorded as its own refusal and
+ * every other one written; the statistics refreshed once early, in the lane whose batch brings the
+ * phase's committed packages to `statistics.earlyAfter`, and again once every lane has joined,
+ * whether the phase refused documents or failed, so no committed row is left to plans over empty
+ * statistics; then the next phase, only where this one refused none. A phase with no batch
+ * refreshes nothing.
  *
  * @param calls - The calls of the write the load drives: pantry's insert writes
  *   (`importCallsOf`), or a level's that unions its own rows with the batch's.
@@ -386,46 +388,48 @@ export const loadRefreshing = <P extends Loaded, E, R, C>(
   earlyAfter: number,
   refresh: Refreshes<E, R>,
 ) =>
-  Effect.scoped(
-    Effect.flatMap(admissionPool, (pool) =>
-      Effect.forEach(phaseNames, (phase) =>
-        Effect.gen(function* loadPhase() {
-          const lanes = phases[phase];
-          if (lanes.every((lane) => lane.length === 0)) {
-            return [];
+  Effect.forEach(phaseNames, (phase) =>
+    Effect.gen(function* loadPhase() {
+      const lanes = phases[phase];
+      if (lanes.every((lane) => lane.length === 0)) {
+        return [];
+      }
+
+      const committed = yield* Ref.make(0);
+      const refreshed = yield* Ref.make(false);
+      const refusals = yield* Ref.make<readonly DocumentRefusal[]>([]);
+      const refuse = (refusal: DocumentRefusal) =>
+        Ref.update(refusals, (recorded) => [...recorded, refusal]);
+      const early = (done: readonly Imported[]) =>
+        Effect.gen(function* earlyRefresh() {
+          const total = yield* Ref.updateAndGet(committed, (sum) => sum + done.length);
+          if (total >= earlyAfter && !(yield* Ref.getAndSet(refreshed, true))) {
+            yield* refresh.early(phase);
           }
+        });
 
-          const committed = yield* Ref.make(0);
-          const refreshed = yield* Ref.make(false);
-          const refusals = yield* Ref.make<readonly DocumentRefusal[]>([]);
-          const refuse = (refusal: DocumentRefusal) =>
-            Ref.update(refusals, (recorded) => [...recorded, refusal]);
-          const early = (done: readonly Imported[]) =>
-            Effect.gen(function* earlyRefresh() {
-              const total = yield* Ref.updateAndGet(committed, (sum) => sum + done.length);
-              if (total >= earlyAfter && !(yield* Ref.getAndSet(refreshed, true))) {
-                yield* refresh.early(phase);
-              }
-            });
+      const largest = lanes.flat(2).reduce((most, doc) => Math.max(most, reservationOf(doc)), 1);
 
-          return yield* Effect.forEach(lanes, (lane) => laneOf(pool, calls, lane, early, refuse), {
+      return yield* Effect.scoped(
+        Effect.flatMap(admissionPool(largest), (pool) =>
+          Effect.forEach(lanes, (lane) => laneOf(pool, calls, lane, early, refuse), {
             concurrency: Math.max(1, lanes.length),
-          }).pipe(
-            Effect.matchCauseEffect({
-              onFailure: (cause) =>
-                Effect.andThen(Effect.ignore(refresh.end(phase)), Effect.failCause(cause)),
-              onSuccess: (done) =>
-                Effect.andThen(refresh.end(phase), Ref.get(refusals)).pipe(
-                  Effect.flatMap((refused) =>
-                    Arr.isReadonlyArrayNonEmpty(refused)
-                      ? Effect.fail(new PhaseRefused({ phase, refused }))
-                      : Effect.succeed(done),
-                  ),
-                ),
-            }),
-            Effect.withSpan("import.bulkLoad.phase", { attributes: { phase } }),
-          );
+          }),
+        ),
+      ).pipe(
+        Effect.matchCauseEffect({
+          onFailure: (cause) =>
+            Effect.andThen(Effect.ignore(refresh.end(phase)), Effect.failCause(cause)),
+          onSuccess: (done) =>
+            Effect.andThen(refresh.end(phase), Ref.get(refusals)).pipe(
+              Effect.flatMap((refused) =>
+                Arr.isReadonlyArrayNonEmpty(refused)
+                  ? Effect.fail(new PhaseRefused({ phase, refused }))
+                  : Effect.succeed(done),
+              ),
+            ),
         }),
-      ),
-    ),
+        Effect.withSpan("import.bulkLoad.phase", { attributes: { phase } }),
+      );
+    }),
   );

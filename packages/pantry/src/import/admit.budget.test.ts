@@ -12,7 +12,7 @@
  *   host part 2.28 ms mean with its first sight of each kind. The gap above the target is open
  *   defect H1-b (design.md, "Host admission CPU"): crust's reader and canonicalizer alone exceed
  *   it.
- * - **Ratchet.** {@link ratchetMsPer5KB}, the measured steady state of this suite's corpus with
+ * - **Ratchet.** {@link admissionMsPer5KB}, the measured steady state of this suite's corpus with
  *   headroom for a shared machine; tighten it as each stage improves.
  *
  * The cost is the process's CPU time (`process.cpuUsage`, user and system), not the wall clock, and
@@ -25,6 +25,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Exit } from "effect";
 import { admitEntries, heldEntriesOf } from "#pantry/import/admit.ts";
+import { admissionMsPer5KB } from "#pantry/import/budget.ts";
 import { factsOf, packageNameOf } from "#pantry/import/extract.ts";
 import type { QtiPackage } from "#pantry/import/admit.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
@@ -39,16 +40,6 @@ import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#pantr
  * @returns Its rows and foreign item refs.
  */
 const namedFactsOf = (pkg: QtiPackage) => factsOf(pkg, packageNameOf(pkg));
-
-/**
- * The most CPU time admission may spend per 5 KB of XML, in milliseconds: the steady state measured
- * on this corpus, 2.09 ms as a mean of 3 rounds (lane T-ADMIT, 2026-12-11; the corpus's documents
- * are smaller than TimeBack's, so each document's fixed costs weigh more per 5 KB than the 1.0 ms
- * TimeBack's measure above), with a fifth of headroom. The least of 7 rounds per package measured
- * 1.65 ms over 163 packages at a load average of 580 on the 64 cores of metis-box (2026-12-11),
- * where the mean of 3 rounds read 2.73 to 2.92 ms. The target is 0.5 ms (above).
- */
-const ratchetMsPer5KB = 2.5;
 
 /**
  * How many times each package is admitted after its warming admission, its least CPU time kept.
@@ -100,7 +91,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         assert.isAbove(packages.length, 20, "the corpus admits packages to measure");
         assert.isAtMost(
           msPer5KB,
-          ratchetMsPer5KB,
+          admissionMsPer5KB,
           `admission spent ${msPer5KB.toFixed(3)} ms of CPU per 5 KB of XML over ${String(packages.length)} packages`,
         );
       }),

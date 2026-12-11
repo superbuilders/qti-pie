@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: the admission pool is sized by the heap its process shares with every worker thread
+
+- `import/pool.ts`: `admissionPool` takes the largest reservation of a document it will admit (`reservationOf`, a new
+  export) and starts at most `poolSizeOf` (a new export) workers: a worker per CPU as far as half the process's one
+  pointer-compression cage holds them beside that reservation. Each document reserves its heap before it is posted,
+  in the order documents came. A drained job's worker is terminated and replaced past its deadline. It started a
+  worker per CPU, which exhausted the cage at 35 workers and aborted the process.
+- `import/budget.ts` (new) holds admission's measured budgets: `admissionMsPer5KB`, `heapPerXmlByte` (moved from
+  `test/admission.ts`), `workerHeapBytes` and `workerColdStartCpuMs`.
+- `import/bulk.ts`: `bulkLoad` starts one pool per phase, sized from that phase's largest document.
+- `import/answer.ts` (new) holds `answerOf`, what an admission worker answers for one package.
+
 ## Unreleased: bulkLoad pairs every admission with its own document and records each refusal as the document's own
 
 - `import/pool.ts`: `AdmissionPool.admit` answers each document with an `Admission` (a new export), its program or its

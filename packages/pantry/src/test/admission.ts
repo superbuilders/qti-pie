@@ -11,6 +11,7 @@ import { availableParallelism } from "node:os";
 import { getHeapStatistics } from "node:v8";
 import { Effect, FileSystem, Option, Path, Schema, Semaphore } from "effect";
 import { readPackage } from "#pantry/import/admit.ts";
+import { heapPerXmlByte } from "#pantry/import/budget.ts";
 import { importPackages } from "#pantry/import/package.ts";
 import type { ImportWorkload } from "#pantry/import/package.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
@@ -85,17 +86,6 @@ const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
     ),
   );
 });
-
-/**
- * The most heap an import holds for each byte of its package's XML files, a package's whole
- * read, shredded and built into its rows for its one transaction (`#pantry/import/package.ts`):
- * the budget `admission.db.test.ts` holds the importer to, by admitting packages at full width in
- * a process whose heap is too small to hold them all at once. Measured on metis-box (2026-12-10,
- * lane ADMIT-STREAM): 32 forms of 32 documents each, 160 to 220 KB of XML, in flight at once held
- * at most 780 MiB of live heap (collected every quarter second), about 22 MiB a form, 115 bytes
- * for each byte of XML; the budget is that with an eighth again its margin.
- */
-export const heapPerXmlByte = 128;
 
 /**
  * The CPUs this process's admissions write on: one import each, as many at once as the machine
