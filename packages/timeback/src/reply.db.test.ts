@@ -28,10 +28,9 @@ import { availableParallelism } from "node:os";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { awaitFact } from "@bjornpagen/testing/fact";
 import { assert, describe, it } from "@effect/vitest";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
-import { Config, Console, Effect, Fiber, Option, Schema } from "effect";
+import { Config, Console, Effect, Schema } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
@@ -841,18 +840,21 @@ describe("a TimeBack GET", () => {
 });
 
 /**
- * The heavyweight locks a bulk metadata write holds, measured where it holds the most: blocked at
- * COMMIT on its deferred foreign-key check of the revision floor, which a session of the owner
- * holds `FOR UPDATE`, after every statement has run. Counted from `pg_locks` for its backend, by
- * lock type, at two batch sizes, so the count a key adds and the count every call holds apart from
- * its keys are read off the difference: what PostgreSQL's lock table (`max_locks_per_transaction`
- * times its connections) must hold for TimeBack's 850,000 keys in one call. Measured (2026-12-11,
- * PostgreSQL 19, batches of 1 and 64): one advisory lock per item, its key's unit borrowed
- * exclusively; one for the bulk unit `TimebackKey` itself, which a call takes shared before its
- * keys while they fit `bulkKeys` (`@bjornpagen/grizzle/locks`); and one more, the revision floor's
- * place borrowed shared; beside them, the
- * transaction's own id, the tuple it waits on here, and 31 to 48 relation locks, every one taken by
- * fast path, whatever the batch's size. The oracle is PostgreSQL's own `pg_locks`.
+ * The heavyweight locks a bulk metadata write holds, measured where it holds the most: at its
+ * COMMIT, after every statement has run, by a deferred constraint trigger this test installs on
+ * `DocumentMetadata` in the file's copy, which runs in the write's own transaction and records
+ * `pg_locks` for its own backend, by lock type, into an unlogged table: no outside observer and no
+ * blocking, so the count is what the transaction holds at COMMIT whatever order its statements take
+ * their locks in, where an observer reading another backend's `pg_locks` while it is blocked can
+ * name the wrong backend (it once read 0 of 66, grizzle 78ed34da). At two batch sizes, so the count
+ * a key adds and the count every call holds apart from its keys are read off the difference: what
+ * PostgreSQL's lock table (`max_locks_per_transaction` times its connections) must hold for
+ * TimeBack's 850,000 keys in one call. Measured (2026-12-11, PostgreSQL 19, batches of 1 and 64):
+ * one advisory lock per item, its key's unit borrowed exclusively; one for the bulk unit
+ * `TimebackKey` itself, which a call takes shared before its keys while they fit `bulkKeys`
+ * (`@bjornpagen/grizzle/locks`); and one more, the revision floor's place borrowed shared; beside
+ * them, the transaction's own id and its relation locks, every one taken by fast path, whatever the
+ * batch's size. The oracle is PostgreSQL's own `pg_locks`.
  */
 const lockBatchSizes = [1, 64] as const;
 
@@ -878,6 +880,27 @@ describe("a bulk metadata write", () => {
         login: metadataLogin,
         pool: { instances: 1, kind: "kept" },
       });
+
+      const probe = yield* migrationClientOf(database);
+      yield* Effect.promise(() => probe.connect());
+      yield* Effect.promise(() =>
+        probe.query(`
+          CREATE SCHEMA lock_probe;
+          CREATE UNLOGGED TABLE lock_probe.seen (locktype text NOT NULL, n int NOT NULL);
+          CREATE FUNCTION lock_probe.seen() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+            SET search_path = pg_catalog AS $f$
+            BEGIN
+              INSERT INTO lock_probe.seen
+                SELECT l.locktype, count(*)::int FROM pg_locks AS l
+                WHERE l.pid = pg_backend_pid() AND l.granted
+                  AND l.relation IS DISTINCT FROM 'lock_probe.seen'::regclass
+                GROUP BY l.locktype;
+              RETURN NULL;
+            END $f$;
+          CREATE CONSTRAINT TRIGGER lock_probe AFTER INSERT ON "timeback_stored"."document_metadata"
+            DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION lock_probe.seen();`),
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(() => probe.end()));
 
       yield* Effect.provide(
         Effect.gen(function* freeze() {
@@ -913,65 +936,36 @@ describe("a bulk metadata write", () => {
                 index === 0 ? 0 : sizes[0],
                 index === 0 ? sizes[0] : names.length,
               );
-              const blocker = yield* migrationClientOf(database);
-              const observer = yield* migrationClientOf(database);
-              yield* Effect.promise(() => blocker.connect());
-              yield* Effect.promise(() => observer.connect());
-              yield* Effect.promise(() => blocker.query("BEGIN"));
-              const blockerPid = yield* Effect.promise(() =>
-                blocker
-                  .query<{ pid: number }>("SELECT pg_catalog.pg_backend_pid() AS pid")
-                  .then((result) => result.rows[0]?.pid ?? 0),
-              );
-              yield* Effect.promise(() =>
-                blocker.query('SELECT * FROM "timeback_stored"."revision_floor" FOR UPDATE'),
-              );
-
-              const call = yield* Effect.forkChild(
-                db.workload.itemsMetadataWrite.once({
-                  facts: {
-                    insert: {
-                      DocumentMetadata: batch.map((identifier) => ({
-                        identifier,
-                        kind: "item",
-                        seq: 1n,
-                        value: '{"level":"x"}',
-                      })),
-                      MetadataString: batch.map((identifier) => ({
-                        depth: 1n,
-                        identifier,
-                        kind: "item",
-                        path: "level",
-                        seq: 1n,
-                        value: "x",
-                      })),
-                    },
+              yield* Effect.promise(() => probe.query("TRUNCATE lock_probe.seen"));
+              const outcome = yield* db.workload.itemsMetadataWrite.once({
+                facts: {
+                  insert: {
+                    DocumentMetadata: batch.map((identifier) => ({
+                      identifier,
+                      kind: "item",
+                      seq: 1n,
+                      value: '{"level":"x"}',
+                    })),
+                    MetadataString: batch.map((identifier) => ({
+                      depth: 1n,
+                      identifier,
+                      kind: "item",
+                      path: "level",
+                      seq: 1n,
+                      value: "x",
+                    })),
                   },
-                  params: { edits: batch.map((identifier) => ({ identifier, read: 0n })) },
-                }),
-              );
-
-              const waiting = `SELECT l.locktype, l.fastpath, count(*)::int AS n FROM pg_locks l
-                WHERE l.granted AND l.pid = (SELECT pid FROM pg_stat_activity
-                  WHERE datname = $1 AND $2::int = ANY (pg_catalog.pg_blocking_pids(pid)) LIMIT 1)
-                GROUP BY l.locktype, l.fastpath ORDER BY 1, 2`;
-              const rows = yield* awaitFact(
-                Effect.map(
-                  Effect.promise(() =>
-                    observer.query<{ fastpath: boolean; locktype: string; n: number }>(waiting, [
-                      database,
-                      blockerPid,
-                    ]),
-                  ),
-                  (result) => (result.rows.length > 0 ? Option.some(result.rows) : Option.none()),
-                ),
-              );
-
-              yield* Effect.promise(() => blocker.query("COMMIT"));
-              const outcome = yield* Fiber.join(call);
+                },
+                params: { edits: batch.map((identifier) => ({ identifier, read: 0n })) },
+              });
               assert.strictEqual(outcome._tag, "accepted", `a batch of ${String(size)}: written`);
-              yield* Effect.promise(() => blocker.end());
-              yield* Effect.promise(() => observer.end());
+              const rows = yield* Effect.promise(() =>
+                probe
+                  .query<{ locktype: string; n: number }>(
+                    "SELECT locktype, max(n)::int AS n FROM lock_probe.seen GROUP BY locktype ORDER BY 1",
+                  )
+                  .then((result) => result.rows),
+              );
 
               return { rows, size };
             }),
