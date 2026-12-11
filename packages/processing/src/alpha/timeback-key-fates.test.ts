@@ -17,16 +17,10 @@
  */
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
-import { timeBackResponses } from "#processing/alpha/service.ts";
+import { timeBackResponses, timeBackSummary } from "#processing/alpha/service.ts";
 import { repairedItem } from "#processing/alpha/test/timeback.ts";
-import { summaryOf } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
-import { postedOnce } from "#processing/test/xml.ts";
-
-/**
- * No outside grader's feedback: these items call none.
- */
-const noGraderFeedback: string | undefined = undefined;
+import { gradedOnce } from "#processing/test/xml.ts";
 
 /**
  * One fixture: the item, its list, upstream's verdict (`200 <score>` for its reply to the posted
@@ -110,12 +104,12 @@ const verdictOf = (each: Fixture): string => {
 
   const bound = timeBackResponses(compiled.value, each.posted);
   const values = bound.kind === "responses" ? bound.values : assert.fail("the key binds");
-  const grade = postedOnce(compiled.value, values, new Map());
+  const grade = gradedOnce(compiled.value, values, new Map());
   if ("failure" in grade) {
     return assert.fail("the key is graded");
   }
 
-  const summary = summaryOf(compiled.value, grade.result, noGraderFeedback);
+  const summary = timeBackSummary(compiled.value, grade.result, new Map());
 
   return summary.kind === "graded" ? `200 ${String(summary.score)}` : summary.kind;
 };

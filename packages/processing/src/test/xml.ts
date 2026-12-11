@@ -53,13 +53,13 @@ export const compiledAgainst = (xml: string, rubrics: Rubrics): Checked<Compiled
 /**
  * Grade one answer to an item, answered as given: a fresh session, its take run.
  *
- * @param answered - The item, delivered alone or posted to a service.
+ * @param answered - The item, delivered alone.
  * @param responses - Each response's value; every declared response must be named.
  * @param evaluations - What is in for its recorded operators and outside graders.
  * @returns The grade, or the failure.
  */
 const gradedAs = (
-  answered: Extract<Answered, { readonly kind: "item" | "posted" }>,
+  answered: Extract<Answered, { readonly kind: "item" }>,
   responses: ReadonlyMap<string, Value>,
   evaluations: ReadonlyMap<number, Evaluation>,
 ): Failed | Graded<AnswerGrade> => {
@@ -94,18 +94,3 @@ export const gradedOnce = (
   responses: ReadonlyMap<string, Value>,
   evaluations: ReadonlyMap<number, Evaluation>,
 ): Failed | Graded<AnswerGrade> => gradedAs({ item, kind: "item" }, responses, evaluations);
-
-/**
- * Grade one answer to an item as a grading service takes a player's posting (`posted`): a fresh
- * session, its take run, the responses processed as posted, nothing judged.
- *
- * @param item - The item.
- * @param responses - Each response's value; every declared response must be named.
- * @param evaluations - What is in for its recorded operators and outside graders.
- * @returns The grade, or the failure.
- */
-export const postedOnce = (
-  item: CompiledItem,
-  responses: ReadonlyMap<string, Value>,
-  evaluations: ReadonlyMap<number, Evaluation>,
-): Failed | Graded<AnswerGrade> => gradedAs({ item, kind: "posted" }, responses, evaluations);

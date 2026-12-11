@@ -11,12 +11,12 @@
  *   feedback where the item's FEEDBACK holds none (kept until QTI-service rules on the outside
  *   graders' replies).
  * - `timeBackResponses`: the binding of TimeBack's posted texts to an item's responses, graded with
- *   the core's `gradeAnswerWith` answering `{ item, kind: "posted" }`: processed as posted, nothing
- *   judged, so an identifier the interaction does not offer scores what the item's processing gives
- *   it, never a refusal (reading `service-posting`). A recorded posting is first read as the
- *   converted item reads it: `apartAnswers`, `repeatedGapAnswers` and `renamedAnswers`
- *   (`@qti-pie/processing/alpha/timeback-repairs.ts`), over the record plate's
- *   `convertTimeBackItem` keeps.
+ *   the core's `gradeAnswer` answering `{ item, kind: "item" }`, as the old service graded it. A
+ *   recorded posting is first read as the converted item reads it (`convertedAnswers`,
+ *   `@qti-pie/processing/alpha/timeback-repairs.ts`), over the record plate's `convertTimeBackItem`
+ *   keeps. An answer admission refuses (a choice or gap the interaction does not offer, alone in a
+ *   response) is never graded: {@link timeBackSummary} replies it 0 and incorrect, out of the
+ *   item's full marks, as the old service did (reading `service-posting`).
  * - The outside graders' classes and reply decoders, and AlgebraicEquivalence's.
  *
  * @module
@@ -162,6 +162,10 @@ const graderFeedback = (replies: ReadonlyMap<number, GraderReply>): string | und
  * from it (an item that scores a grader's verdict out of N points says so in its rules: content
  * rule `grader-points`).
  *
+ * An answer admission refused is summarised as the old service replied it (beyond-qti-2 9d08345
+ * `process.ts` `refusedReply`): 0, incorrect, out of the item's full marks, its feedback
+ * `incorrect`; its outcomes are SCORE 0 and MAXSCORE the full marks, where the item has them.
+ *
  * @param item - The item.
  * @param result - Its result, or the failure grading it gave.
  * @param replies - Each outside grader's reply, by the place of the operator it answered.
@@ -171,4 +175,13 @@ export const timeBackSummary = (
   item: CompiledItem,
   result: Failed | ItemResult | Refused,
   replies: ReadonlyMap<number, GraderReply>,
-): Summary => summaryOf(item, result, graderFeedback(replies));
+): Summary =>
+  !("failure" in result) && result.kind === "refused"
+    ? {
+        correct: false,
+        feedback: { identifier: "incorrect", value: "Incorrect" },
+        fullMarks: item.maximum,
+        kind: "graded",
+        score: 0,
+      }
+    : summaryOf(item, result, graderFeedback(replies));

@@ -1,34 +1,29 @@
 /**
- * A player's posting graded as TimeBack's grading endpoint takes it (QTI-service's ruling of
- * 2026-12-11, reading `service-posting`): an identifier the interaction does not offer, a choice
- * or a pair's member naming a choice or gap it does not hold, binds as posted and runs through the
- * item's own processing, which matches no key and scores 0, never a refusal. The oracle is the old
- * service (beyond-qti-2 0f3d7b96), which bound whatever was posted and ran the item's processing on
- * it, and the match_correct template: a response equal to its correct response scores 1, any other
- * 0. Each synthetic item is one of each interaction that posts identifiers; the fixtures
- * (`alpha/fixtures/posting/`) are TimeBack store items (DEC31) with upstream's recorded reply to
- * their posted key: two whose key posts `0.5` to an inline choice offering `zero`,
- * `zero-point-five` and the like, and two of the 91 incept gap matches whose tiles name gaps the
- * item does not hold.
+ * A player's posting graded as TimeBack's grading endpoint grades it, as the old service did
+ * (beyond-qti-2 9d08345 `process.ts`; reading `service-posting`): bound by `timeBackResponses` and
+ * graded with the item kind, so an answer admission refuses (a choice or a pair's member naming a
+ * choice or gap the interaction does not hold, alone in its response) is never graded, and
+ * `timeBackSummary` replies it 0, incorrect, out of the item's full marks, whatever the item's
+ * other responses hold; an unoffered identifier posted beside an offered one is dropped by the
+ * binding, and the answer is graded. The oracle is the old service's recorded replies: the fixtures
+ * (`alpha/fixtures/posting/`) are a recorded grading of QTISVC-GRADE's (`OAS-ELA-_a`: `option_9`
+ * alone in one response, the other correct, 0 and incorrect) and TimeBack store items (DEC31) with
+ * upstream's reply to their posted key (`0.5` to an inline choice; two of the 91 incept gap matches
+ * whose tiles name gaps the item does not hold); and, for each interaction that posts identifiers,
+ * match_correct: the key scores 1, a posting naming what the interaction does not offer 0.
  */
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
-import { timeBackResponses } from "#processing/alpha/service.ts";
+import { timeBackResponses, timeBackSummary } from "#processing/alpha/service.ts";
 import { repairedItem } from "#processing/alpha/test/timeback.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { summaryOf } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
-import { compiledFrom, postedOnce } from "#processing/test/xml.ts";
+import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
  */
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
-
-/**
- * No outside grader's feedback: these items call none.
- */
-const noGraderFeedback: string | undefined = undefined;
 
 /**
  * One interaction under test: its item's response declaration and body, its key as TimeBack posts
@@ -166,7 +161,8 @@ const itemOf = (each: Case): string =>
   `<qti-assessment-item xmlns="${ns}" identifier="i" title="T" adaptive="false" time-dependent="false">${each.declaration}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body>${each.body}</qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
 
 /**
- * A posting's score and verdict, bound as TimeBack binds it and graded as posted.
+ * A posting's score and verdict, bound as TimeBack binds it, graded, and replied as the service
+ * replies it.
  *
  * @param item - The item.
  * @param posted - Each response's text or texts.
@@ -178,12 +174,12 @@ const gradedPosting = (
 ): { readonly correct: boolean; readonly score: number } => {
   const bound = timeBackResponses(item, posted);
   const values = bound.kind === "responses" ? bound.values : assert.fail("the posting binds");
-  const grade = postedOnce(item, values, new Map());
+  const grade = gradedOnce(item, values, new Map());
   if ("failure" in grade) {
     return assert.fail("the posting is graded");
   }
 
-  const summary = summaryOf(item, grade.result, noGraderFeedback);
+  const summary = timeBackSummary(item, grade.result, new Map());
 
   return summary.kind === "graded"
     ? { correct: summary.correct, score: summary.score }
@@ -271,7 +267,7 @@ const fixtures = (): readonly [Fixture, ...Fixture[]] => {
 
 describe("a posting TimeBack's grading endpoint takes", () => {
   it.effect(
-    "binds an identifier the interaction does not offer as posted, and the item's processing scores it 0",
+    "replies a posting of an identifier the interaction does not offer 0 and incorrect, the key 1",
     (ctx) =>
       everyMember(
         ctx,
@@ -279,7 +275,7 @@ describe("a posting TimeBack's grading endpoint takes", () => {
           box: "each interaction that posts identifiers × an unoffered spelling × each member it replaces",
           members: postings(),
           oracle:
-            "the old service (beyond-qti-2 0f3d7b96) bound what was posted and ran the item's processing; match_correct scores the key 1 and any other response 0",
+            "the old service (beyond-qti-2 9d08345 process.ts refusedReply): an answer admission refuses is 0 and incorrect; match_correct scores the key 1",
           suite: "processing/alpha/timeback-posting-unoffered",
         },
         ({ each, posted }) => {
@@ -294,7 +290,7 @@ describe("a posting TimeBack's grading endpoint takes", () => {
     everyMember(
       ctx,
       {
-        box: "TimeBack store items whose key posts a value the interaction does not offer: 0.5 to an inline choice, tiles to gaps the gap match does not hold",
+        box: "a recorded grading and TimeBack store items posting a value the interaction does not offer: alone in one response beside a correct one, 0.5 to an inline choice, tiles to gaps the gap match does not hold",
         members: fixtures(),
         oracle:
           "upstream's recorded reply to each item's posted key (beyond-qti-2 9d08345 over qti-pie 9b4f7067), QTI-service's census",

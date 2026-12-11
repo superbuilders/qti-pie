@@ -8,16 +8,10 @@
  */
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
-import { timeBackResponses } from "#processing/alpha/service.ts";
+import { timeBackResponses, timeBackSummary } from "#processing/alpha/service.ts";
 import { repairedItem } from "#processing/alpha/test/timeback.ts";
-import { summaryOf } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
-import { postedOnce } from "#processing/test/xml.ts";
-
-/**
- * No outside grader's feedback: these items call none.
- */
-const noGraderFeedback: string | undefined = undefined;
+import { gradedOnce } from "#processing/test/xml.ts";
 
 /**
  * One fixture: the item, its posted key, and upstream's reply to it.
@@ -102,15 +96,15 @@ describe("a graph widget whose background is a qti-object", () => {
           );
           const value = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
           const bound = timeBackResponses(value, posted);
-          const grade = postedOnce(
+          const grade = gradedOnce(
             value,
             bound.kind === "responses" ? bound.values : assert.fail("the key binds"),
             new Map(),
           );
-          const summary = summaryOf(
+          const summary = timeBackSummary(
             value,
             "failure" in grade ? grade : grade.result,
-            noGraderFeedback,
+            new Map(),
           );
           assert.deepStrictEqual(
             summary.kind === "graded"
