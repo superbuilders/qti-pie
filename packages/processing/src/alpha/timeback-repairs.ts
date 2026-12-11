@@ -38,11 +38,12 @@
  */
 import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
 import type { TreeFallbackId } from "#processing/alpha/timeback/stored-tree.ts";
-import { RULES } from "#processing/alpha/timeback-codemod.js";
+import { regex } from "arkregex";
+import { codemodContent as vendoredContent, RULES } from "#processing/alpha/timeback-codemod.js";
 import type { Codemodded } from "#processing/alpha/timeback-codemod.js";
 import type { XmlElement } from "#processing/xml.ts";
 
-export { codemodContent, codemodTimeBack, RULES } from "#processing/alpha/timeback-codemod.js";
+export { RULES } from "#processing/alpha/timeback-codemod.js";
 export type { Codemodded, Rule } from "#processing/alpha/timeback-codemod.js";
 export { choiceIdentity, renamedAnswers } from "#processing/alpha/timeback/choice-identity.ts";
 export type {
@@ -124,19 +125,76 @@ export const repairedTree = (
 };
 
 /**
- * STORE-DECLARE's shims as repairs the converter writes: the rules TimeBack's old entry applied in
- * memory only, after every content rule, and its store never wrote (`multi-correct-outside`,
- * `ggm-image`, and `full-marks`, SCORE's declaration given the full marks the old service reported
- * where the item declared none: beyond-qti-2 0f3d7b96, `process.ts`'s `fullMarks`), each applied
- * once, in `RULES`' order, to the previous one's output. Apply it to the text after the content
- * rules ({@link codemodContent}), as the old entry did: the shims were written against their
- * output. {@link codemodTimeBack} is the two in one call.
+ * An item's text the codemod reads, or why it reads none.
+ */
+export type CodemodRead =
+  | {
+      /**
+       * The text after the rules and the ids of those that changed it; null where none did.
+       */
+      readonly codemodded: Codemodded | null;
+      readonly kind: "read";
+    }
+  | {
+      /**
+       * What the text holds that no rule can read, and what the item needs.
+       */
+      readonly detail: string;
+      readonly kind: "refused";
+      /**
+       * The offset in the text of the reference at fault.
+       */
+      readonly offset: number;
+    };
+
+/**
+ * The largest code point, U+10FFFF (XML 1.0 §2.2 Char).
+ */
+const lastCodePoint = 0x10_ff_ff;
+
+/**
+ * The first character reference of a text that names no code point: one past U+10FFFF, which no
+ * XML 1.0 document holds (§4.1, WFC Legal Character) and on which STORE-DECLARE's rules, decoding
+ * it with `String.fromCodePoint`, throw a `RangeError` (`timeback-codemod.js`, `decode2`,
+ * `textOf2`).
+ *
+ * @param xml - The text.
+ * @returns The refusal, where the text holds one.
+ */
+const pastLastCodePoint = (xml: string): Extract<CodemodRead, { kind: "refused" }> | undefined => {
+  for (const found of xml.matchAll(regex("&#(?:x([0-9A-Fa-f]+)|([0-9]+));", "g"))) {
+    const [reference, hex, decimal] = found;
+    const point = hex === undefined ? Number(decimal ?? "0") : Number.parseInt(hex, 16);
+    if (point > lastCodePoint) {
+      return {
+        detail: `write the character reference ${reference} as a character XML 1.0 admits: it names no code point (past U+10FFFF), so no rule reads the item`,
+        kind: "refused",
+        offset: found.index,
+      };
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * Some rules over an item's text, or the refusal of a text no rule can read: the reading every
+ * codemod entry of this module takes, so none of them throws.
+ *
+ * @param xml - The text.
+ * @param rules - The rules.
+ * @returns The text read, or the refusal.
+ */
+const readBy = (xml: string, rules: (xml: string) => Codemodded | null): CodemodRead =>
+  pastLastCodePoint(xml) ?? { codemodded: rules(xml), kind: "read" };
+
+/**
+ * The shims, each applied once, in `RULES`' order.
  *
  * @param xml - The item's text, after the content rules.
- * @returns The text with the shims written, and the ids of those that changed it; null where none
- *   did.
+ * @returns The text and the shims that changed it, or null where none did.
  */
-export const codemodShims = (xml: string): Codemodded | null => {
+const shimsOf = (xml: string): Codemodded | null => {
   let text = xml;
   const fired: string[] = [];
   for (const rule of RULES) {
@@ -153,3 +211,48 @@ export const codemodShims = (xml: string): Codemodded | null => {
 
   return fired.length === 0 ? null : { fired, xml: text };
 };
+
+/**
+ * STORE-DECLARE's content rules over an item's text, in `compose.ts`'s order: the text TimeBack's
+ * store write carried. A text holding a character reference past U+10FFFF is refused, never
+ * thrown on.
+ *
+ * @param xml - The item's text, as the store holds it.
+ * @returns The text read, or the refusal.
+ */
+export const codemodContent = (xml: string): CodemodRead => readBy(xml, vendoredContent);
+
+/**
+ * STORE-DECLARE's shims as repairs the converter writes: the rules TimeBack's old entry applied in
+ * memory only, after every content rule, and its store never wrote (`multi-correct-outside`,
+ * `ggm-image`, and `full-marks`, SCORE's declaration given the full marks the old service reported
+ * where the item declared none: beyond-qti-2 0f3d7b96, `process.ts`'s `fullMarks`), each applied
+ * once, in `RULES`' order, to the previous one's output. Apply it to the text after the content
+ * rules ({@link codemodContent}), as the old entry did: the shims were written against their
+ * output. {@link codemodTimeBack} is the two in one call.
+ *
+ * @param xml - The item's text, after the content rules.
+ * @returns The text with the shims written and the ids of those that changed it (null where none
+ *   did), or the refusal of a text holding a character reference past U+10FFFF.
+ */
+export const codemodShims = (xml: string): CodemodRead => readBy(xml, shimsOf);
+
+/**
+ * The content rules, then the shims ({@link codemodContent}, {@link codemodShims}): the text a
+ * converter writes. A text holding a character reference past U+10FFFF is refused, never thrown on.
+ *
+ * @param xml - The item's text, as the store holds it.
+ * @returns The text read, with every rule that changed it, or the refusal.
+ */
+export const codemodTimeBack = (xml: string): CodemodRead =>
+  readBy(xml, (text) => {
+    const content = vendoredContent(text);
+    const shims = shimsOf(content?.xml ?? text);
+
+    return content === null && shims === null
+      ? null
+      : {
+          fired: [...(content?.fired ?? []), ...(shims?.fired ?? [])],
+          xml: shims?.xml ?? content?.xml ?? text,
+        };
+  });

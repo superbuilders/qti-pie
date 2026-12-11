@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { assert } from "@effect/vitest";
 import { handoffRefusal } from "#processing/alpha/service.ts";
 import type { GraderHosts } from "#processing/alpha/service.ts";
 import { choiceIdentity } from "#processing/alpha/timeback/choice-identity.ts";
@@ -35,7 +36,11 @@ import type { XmlElement } from "#processing/xml.ts";
  * @param stored - The item's text, as the store holds it.
  * @returns The text.
  */
-export const repairedText = (stored: string): string => codemodTimeBack(stored)?.xml ?? stored;
+export const repairedText = (stored: string): string => {
+  const read = codemodTimeBack(stored);
+
+  return read.kind === "read" ? (read.codemodded?.xml ?? stored) : assert.fail(read.detail);
+};
 
 /**
  * A stored item's tree with every repair of the text and the tree written, its choices not yet

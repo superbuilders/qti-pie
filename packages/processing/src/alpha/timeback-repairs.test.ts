@@ -9,14 +9,16 @@
  * after STORE-DECLARE's content rules alone, as a converter writes them, and after its shims too.
  */
 import { assert, describe, it } from "@effect/vitest";
+import { everyMember } from "#processing/test/exhausted.ts";
 import { isDeepStrictEqual } from "node:util";
 import {
   codemodContent,
+  codemodShims,
   codemodTimeBack,
   repairedTree,
   treeFallbacks,
 } from "#processing/alpha/timeback-repairs.ts";
-import type { TreeFallbackId } from "#processing/alpha/timeback-repairs.ts";
+import type { CodemodRead, TreeFallbackId } from "#processing/alpha/timeback-repairs.ts";
 import { rootOf } from "#processing/test/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -211,12 +213,22 @@ const items = {
 } as const;
 
 /**
+ * A text the codemod read, the test failing on a refusal.
+ *
+ * @param read - The reading.
+ * @param xml - The text read.
+ * @returns The text after the rules.
+ */
+const textOf = (read: CodemodRead, xml: string): string =>
+  read.kind === "read" ? (read.codemodded?.xml ?? xml) : assert.fail(read.detail);
+
+/**
  * The text repairs a converter may apply before the tree: the content rules alone, as a
  * converter writes them, or with the shims after them, as the entry reads.
  */
 const readings = {
-  content: (xml: string): string => codemodContent(xml)?.xml ?? xml,
-  timeBack: (xml: string): string => codemodTimeBack(xml)?.xml ?? xml,
+  content: (xml: string): string => textOf(codemodContent(xml), xml),
+  timeBack: (xml: string): string => textOf(codemodTimeBack(xml), xml),
 } as const;
 
 /**
@@ -342,5 +354,66 @@ describe("the TimeBack fallbacks as repairs", () => {
       new Set(["outside-grader-null-score", "outside-grader-operands"]),
     );
     assert.deepStrictEqual(some.fired, ["outside-grader-operands", "outside-grader-null-score"]);
+  });
+});
+
+/**
+ * A codemod entry, a text holding a reference past U+10FFFF, and the reference.
+ */
+interface PastLastCodePoint {
+  readonly entry: (xml: string) => CodemodRead;
+  readonly reference: string;
+  readonly xml: string;
+}
+
+/**
+ * Every entry over every text of the box: a reference one past U+10FFFF and far past it,
+ * hexadecimal and decimal, in an attribute, in text and in a comment.
+ */
+const pastLastCodePoint = ((): readonly [PastLastCodePoint, ...PastLastCodePoint[]] => {
+  const [first, ...rest] = ["&#x110000;", "&#1114112;", "&#99999999;", "&#xFFFFFFFFFF;"].flatMap(
+    (reference) =>
+      [
+        `<qti-assessment-item xmlns="${ns}" identifier="i" title="${reference}"/>`,
+        `<qti-assessment-item xmlns="${ns}" identifier="i" title="T"><qti-item-body><p>${reference}</p></qti-item-body></qti-assessment-item>`,
+        `<qti-assessment-item xmlns="${ns}" identifier="i" title="T"><!-- ${reference} --></qti-assessment-item>`,
+      ].flatMap((xml) =>
+        [codemodContent, codemodShims, codemodTimeBack].map((entry): PastLastCodePoint => ({
+          entry,
+          reference,
+          xml,
+        })),
+      ),
+  );
+
+  return first === undefined ? assert.fail("members") : [first, ...rest];
+})();
+
+describe("the codemod's entries", () => {
+  it.effect(
+    "refuse a text holding a character reference past U+10FFFF, wherever it stands, and never throw",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "a reference one past U+10FFFF and far past it, hexadecimal and decimal, in an attribute, in text and in a comment, read by each entry",
+          members: pastLastCodePoint,
+          oracle:
+            "XML 1.0 §2.2 Char and §4.1 WFC Legal Character: no code point lies past U+10FFFF",
+          suite: "processing/alpha/codemod-past-last-code-point",
+        },
+        ({ entry, reference, xml }) => {
+          const read = entry(xml);
+          assert.strictEqual(read.kind, "refused");
+          assert.strictEqual(read.kind === "refused" ? read.offset : -1, xml.indexOf(reference));
+        },
+      ),
+  );
+
+  it("read a reference to U+10FFFF itself as any other text", () => {
+    const read = codemodTimeBack(
+      `<qti-assessment-item xmlns="${ns}" identifier="i" title="T"><qti-item-body><p>&#x10FFFF;</p></qti-item-body></qti-assessment-item>`,
+    );
+    assert.strictEqual(read.kind, "read");
   });
 });
