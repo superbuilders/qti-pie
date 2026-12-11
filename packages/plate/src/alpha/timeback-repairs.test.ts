@@ -177,15 +177,12 @@ const converted = Effect.fn("test.converted")(function* converted(xml: string) {
   const written = yield* convertTimeBackItem(xml);
   const read = codemodTimeBack(xml);
   const ruled = read.kind === "read" ? read.codemodded : assert.fail(read.detail);
-  const repaired = repairedTree(
-    yield* processingRead(ruled?.xml ?? xml),
-    new Set(treeFallbacks.map(({ id }) => id)),
-  );
+  const shared = sharedResponses(yield* processingRead(ruled?.xml ?? xml));
+  const repaired = repairedTree(shared.root, new Set(treeFallbacks.map(({ id }) => id)));
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
   const stray = strayChoices(bins.root);
-  const shared = sharedResponses(stray.root);
-  const pools = repeatedPoolChoices(shared.root);
+  const pools = repeatedPoolChoices(stray.root);
   const choices = choiceIdentity(pools.root);
   if (choices.kind === "refused") {
     return assert.fail(choices.detail);

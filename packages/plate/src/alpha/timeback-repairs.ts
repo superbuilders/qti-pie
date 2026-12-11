@@ -561,12 +561,12 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
   }
 
   const { kept, root } = viewed(document.root);
-  const repaired = repairedTree(root, everyFallback);
+  const shared = sharedResponses(root);
+  const repaired = repairedTree(shared.root, everyFallback);
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
   const stray = strayChoices(bins.root);
-  const shared = sharedResponses(stray.root);
-  const pools = repeatedPoolChoices(shared.root);
+  const pools = repeatedPoolChoices(stray.root);
   const choices = choiceIdentity(pools.root);
   if (choices.kind === "refused") {
     return yield* new ChoiceIdentityRefused({ detail: choices.detail, place: choices.place });
