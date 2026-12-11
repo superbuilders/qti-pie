@@ -173,10 +173,17 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
           {},
         );
 
-        assert.deepStrictEqual(
+        assert.sameMembers(
           opened.uploader,
-          ["insertWrite", "itemTraitsOf"],
-          "the uploader login's members are the publish and the read of another package's item traits it states as facts",
+          [
+            "insertItemWrite",
+            "insertPackageWrite",
+            "insertStimulusWrite",
+            "insertTestWrite",
+            "itemTraitsOf",
+            "storedContentOf",
+          ],
+          "the uploader login's members are the four publishes, the read of the texts a publish need not send, and the read of another package's item traits a test states",
         );
         assert.strictEqual(
           opened.uploaderDecoder,
@@ -185,8 +192,8 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
         );
         assert.sameMembers(
           opened.author,
-          ["cnParts", "documentScan", "entriesOf", "packageOf"],
-          "the author login's members are the export's reads and the views suite's, and no write",
+          ["documentTextOf", "documentsOf", "filesOf", "manifestOf", "mediaOf", "packageOf"],
+          "the author login's members are the export's reads, and no write",
         );
         assert.strictEqual(opened.authorDecoder, "decoderLogin");
       }),

@@ -55,8 +55,8 @@ type Compiled = "item" | "test";
 
 /**
  * The fixtures, each published under its own name: every one of pantry's named fixtures the result
- * composition publishes whole once its manifest's LOM terms are LOM's own tokens, 129 of its 301.
- * Admission refuses 14 of the 143 it published before design T, each under a strict-subset rule
+ * composition publishes whole once its manifest's LOM terms are LOM's own tokens, 130 of its 301.
+ * Admission refuses 13 of the 143 it published before design T, each under a strict-subset rule
  * (`reader-refusal` for an external entity, `media-policy-type`, `xi-include`,
  * `digital-material-mime-type`), so none is listed.
  */
@@ -139,6 +139,7 @@ const fixtures = dictionary<FixtureName>([
   "rubric-template-kinds",
   "test-linear",
   "test-selection",
+  "test-adaptive",
   "lang-case-mismatch",
   "pattern-unresolved-item",
   "pattern-unresolved-test",
