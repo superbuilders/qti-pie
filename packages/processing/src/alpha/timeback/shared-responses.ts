@@ -230,7 +230,12 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
     const texts = interactions.filter((element) => typed.has(element.local));
     const others = interactions.filter((element) => !typed.has(element.local));
     if (texts.length > 0 && others.length > 0) {
-      if (processing === undefined || attributeOf(processing, "template") !== undefined) {
+      const template = processing === undefined ? undefined : attributeOf(processing, "template");
+      if (
+        processing === undefined ||
+        (template !== undefined &&
+          (qtiChildren(processing).length > 0 || publishedTemplate(template) === undefined))
+      ) {
         listed.push({
           detail: `${response} is bound by a text entry beside a choice, and the item's response processing is no rules a read of a new response can join`,
           response,
@@ -238,6 +243,7 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
         continue;
       }
 
+      writeTemplate ||= template !== undefined;
       const to = texts.map(() => mint(`${response}_typed`));
       texts.forEach((text, index) => {
         rebound.set(text, to[index] ?? response);
@@ -380,6 +386,28 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
   };
 
   let repaired = written(root);
+  if (writeTemplate && processing !== undefined) {
+    const expanded = publishedTemplate(attributeOf(processing, "template") ?? "");
+    const rules =
+      expanded === undefined
+        ? []
+        : qtiChildren(expanded).map((rule) => written(copiedAt(rule, places)));
+    repaired = withChildren(
+      repaired,
+      repaired.children.map((child): XmlNode =>
+        child.kind === "element" && child.start === processing.start
+          ? {
+              ...child,
+              attributes: child.attributes.filter(
+                (attribute) => attribute.namespace !== "" || attribute.local !== "template",
+              ),
+              children: rules,
+            }
+          : child,
+      ),
+    );
+  }
+
   if (unscored.length > 0 && processing !== undefined) {
     repaired = withChildren(
       repaired,
@@ -399,28 +427,6 @@ export const sharedResponses = (root: XmlElement): SharedResponses => {
                   ]),
                 ),
               ],
-            }
-          : child,
-      ),
-    );
-  }
-
-  if (writeTemplate && processing !== undefined) {
-    const expanded = publishedTemplate(attributeOf(processing, "template") ?? "");
-    const rules =
-      expanded === undefined
-        ? []
-        : qtiChildren(expanded).map((rule) => written(copiedAt(rule, places)));
-    repaired = withChildren(
-      repaired,
-      repaired.children.map((child): XmlNode =>
-        child.kind === "element" && child.start === processing.start
-          ? {
-              ...child,
-              attributes: child.attributes.filter(
-                (attribute) => attribute.namespace !== "" || attribute.local !== "template",
-              ),
-              children: rules,
             }
           : child,
       ),

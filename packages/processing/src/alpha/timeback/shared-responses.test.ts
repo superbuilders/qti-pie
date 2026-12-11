@@ -65,7 +65,7 @@ const scoreOf = (compiled: CompiledItem, posted: Readonly<Record<string, string>
       .filter((declaration) => declaration.role === "response")
       .map((declaration) => {
         const text = posted[declaration.identifier] ?? "";
-        const base = declaration.identifier === "R_typed" ? "string" : "identifier";
+        const base = declaration.identifier.endsWith("_typed") ? "string" : "identifier";
 
         return [declaration.identifier, textValue(base, text)] as const;
       }),
@@ -136,6 +136,25 @@ describe("sharedResponses", () => {
       ].map((answer) => scoreOf(compiled, answer)),
       [1, 0, 1],
       "the choice alone decides",
+    );
+  });
+
+  it("writes a template out to bind a text entry apart, the choice alone deciding", () => {
+    const written = item(
+      `<p>The left side is <qti-text-entry-interaction response-identifier="R"/> reactions.</p>${box("R")}`,
+    ).replaceAll(`identifier="R"`, `identifier="RESPONSE"`);
+    const stored = `${written.slice(0, written.indexOf("<qti-response-processing>"))}<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
+    const done = sharedResponses(rootOf(stored));
+    assert.deepStrictEqual(done.apart, [
+      { kind: "unscored-text", response: "RESPONSE", to: ["RESPONSE_typed"] },
+    ]);
+    const compiled = core(done.root);
+    assert.deepStrictEqual(
+      [
+        { RESPONSE: "o0", RESPONSE_typed: "light" },
+        { RESPONSE: "o1", RESPONSE_typed: "o0" },
+      ].map((answer) => scoreOf(compiled, answer)),
+      [1, 0],
     );
   });
 
