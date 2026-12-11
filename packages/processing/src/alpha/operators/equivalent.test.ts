@@ -332,6 +332,17 @@ describe("equivalent", () => {
     verdicts("interval", "(-\\infty,3]", ["(-\\infty, 3]"], ["(\\infty,3]", "(-\\infty,3)"]);
   });
 
+  it("reads an interval's end as any expression, its white space the reader's: 1 1/2 is 3/2", () => {
+    verdicts("interval", "[3/2, 3]", ["[1 1/2, 3]", "[1 1/2,3]"], ["[11/2, 3]"]);
+    verdicts("interval", "[11/2, 6]", ["[5 1/2, 6]"], ["[1 1/2, 6]"]);
+  });
+
+  it("separates an interval's ends at its one comma that is no thousands comma", () => {
+    verdicts("interval", "[0, 1000]", ["[0, 1,000]", "[0,1 000]"], ["[0, 1,001]"]);
+    verdicts("interval", "[1000, 2000]", ["[1,000,2,000]", "[1,000, 2,000]"], []);
+    verdicts("interval", "[1, 500]", ["[1,500]"], []);
+  });
+
   it("holds a quantity to its unit and its value", () => {
     verdicts("quantity 0", "5 cm", ["5 cm", "5cm", "5\\text{ cm}"], ["5 m", "5", "6 cm"]);
   });

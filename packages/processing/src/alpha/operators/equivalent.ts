@@ -376,19 +376,19 @@ type End = { readonly kind: "infinite"; readonly negative: boolean } | MathTree;
 const infinity = regex("^([-+]?)(?:\\\\infty|∞)$", "u");
 
 /**
- * An interval's end, as written between its brackets.
+ * An interval's end, as written between its brackets: its white space is the reader's to read, as
+ * any expression's is, so `1 1/2` is the mixed number 3/2, never 11/2.
  *
  * @param text - The end's text.
  * @returns The end, or none where it does not read.
  */
 const endOf = (text: string): End | undefined => {
-  const trimmed = text.replace(spaces, "");
-  const infinite = infinity.exec(trimmed);
+  const infinite = infinity.exec(text.replace(spaces, ""));
   if (infinite !== null) {
     return { kind: "infinite", negative: infinite[1] === "-" };
   }
 
-  const tree = readMath(trimmed);
+  const tree = readMath(text);
 
   return tree !== undefined && isExpression(tree) ? tree : undefined;
 };
@@ -430,7 +430,45 @@ interface Interval {
 }
 
 /**
- * An interval as written: `(` or `[`, an end, one comma, an end, `)` or `]`.
+ * A digit.
+ */
+const digit = regex("^[0-9]$", "u");
+
+/**
+ * Whether the comma at a place is a thousands comma, as numeral-normal reads one: after a digit,
+ * before exactly three digits that end the text or a non-digit follows.
+ *
+ * @param inner - The text's characters.
+ * @param at - The comma's place.
+ * @returns Whether it is.
+ */
+const isThousandsComma = (inner: readonly string[], at: number): boolean =>
+  digit.test(inner[at - 1] ?? "") &&
+  [1, 2, 3].every((k) => digit.test(inner[at + k] ?? "")) &&
+  !digit.test(inner[at + 4] ?? "");
+
+/**
+ * The place of an interval's one separating comma among its commas outside every bracket: the one
+ * comma where there is one (`[1,500]` is 1 to 500); else the one that is no thousands comma, where
+ * exactly one is not (`[0, 1,000]` is 0 to 1000); none otherwise.
+ *
+ * @param inner - The text between the brackets, its characters.
+ * @param commas - Its commas outside every bracket.
+ * @returns The separator's place, or none.
+ */
+const separatorAt = (inner: readonly string[], commas: readonly number[]): number | undefined => {
+  if (commas.length === 1) {
+    return commas[0];
+  }
+
+  const separators = commas.filter((at) => !isThousandsComma(inner, at));
+
+  return separators.length === 1 ? separators[0] : undefined;
+};
+
+/**
+ * An interval as written: `(` or `[`, an end, one separating comma ({@link separatorAt}), an end,
+ * `)` or `]`.
  *
  * @param text - The text.
  * @returns The interval, or none.
@@ -444,13 +482,12 @@ const intervalOf = (text: string): Interval | undefined => {
   }
 
   const inner = characters.slice(1, -1).join("");
-  const commas = outerCommas(inner);
-  const [comma] = commas;
-  if (comma === undefined || commas.length !== 1) {
+  const innerCharacters = Array.from(inner);
+  const comma = separatorAt(innerCharacters, outerCommas(inner));
+  if (comma === undefined) {
     return undefined;
   }
 
-  const innerCharacters = Array.from(inner);
   const low = endOf(innerCharacters.slice(0, comma).join(""));
   const high = endOf(innerCharacters.slice(comma + 1).join(""));
 
