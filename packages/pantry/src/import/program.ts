@@ -15,6 +15,10 @@ import type * as g from "@bjornpagen/grizzle";
 import { Effect, Option } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#pantry/import/admit.ts";
 import { boundBreachesOf } from "#pantry/import/bounds.ts";
+import { lawBreachesOf } from "#pantry/import/fact-laws.ts";
+import { judgeOriginOf } from "#pantry/package/refusal-origin.ts";
+import { isLawName } from "#pantry/import/refusal.ts";
+import { lawTable } from "#pantry/vocab/laws.ts";
 import { factsOf, insertNamed } from "#pantry/import/extract.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import type { ForeignItemRef, Insert } from "#pantry/import/extract.ts";
@@ -73,6 +77,18 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
         relation: breach.relation,
       },
       rules: ["key-text-bound"],
+    });
+  }
+
+  const [lawBreach, ...moreBreaches] = lawBreachesOf(insert);
+  if (lawBreach !== undefined) {
+    const entry = lawBreach.path === "" ? pkg.name : lawBreach.path;
+    const { law } = lawBreach;
+
+    return yield* new ImportRefused({
+      detail: `${entry}: the ${lawBreach.relation} at (${lawBreach.terms.join(", ")}) = (${lawBreach.values.join(", ")}) breaks "${law}", which needs ${lawBreach.missing}. Change the document so the law holds${moreBreaches.length > 0 ? `; ${String(moreBreaches.length)} more fact(s) break a stored law` : ""}`,
+      origin: judgeOriginOf(entry, [law]),
+      rules: isLawName(law) ? [lawTable[law].rule] : [],
     });
   }
 

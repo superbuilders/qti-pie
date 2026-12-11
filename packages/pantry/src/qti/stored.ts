@@ -16,11 +16,11 @@ import * as g from "@bjornpagen/grizzle";
 import { declarationLaws, declarationRelations } from "#pantry/qti/declarations.ts";
 import { interactionLaws, interactionRelations } from "#pantry/qti/interactions.ts";
 import { operatorLaws, operatorRelations } from "#pantry/qti/operators.ts";
-import { packageLaws, packageRelations } from "#pantry/qti/package.ts";
+import { packageLawsByName, packageRelations } from "#pantry/qti/package.ts";
 import { referenceLaws, referenceRelations } from "#pantry/qti/references.ts";
 import { qtiRosters } from "#pantry/qti/rosters.ts";
 import { rubricLaws, rubricRelations } from "#pantry/qti/rubrics.ts";
-import { testLaws, testRelations } from "#pantry/qti/tests.ts";
+import { testLawsByName, testRelations } from "#pantry/qti/tests.ts";
 
 /**
  * The relations of `Qti`: its rosters and closed relations, then each module's stored relations,
@@ -38,16 +38,29 @@ export const qtiRelations = [
 ] as const;
 
 /**
- * The QTI 3.0.1 schema: every relation of {@link qtiRelations} and every module's laws, the package
- * module's sealed Package unit among them, which every package's rows sit under. Its name, `Qti`,
- * names the installation: its PostgreSQL schema and its migrations folder, `migrations/qti/`.
+ * Every module's laws by the law table's name each is stated under (`#pantry/vocab/laws.ts`), the
+ * package module's sealed Package unit among them: the one table the schema states
+ * ({@link storedLaws}) and admission judges a package's own facts by
+ * (`#pantry/import/fact-laws.ts`), so admission refuses what these laws refuse, under their names.
  */
-export const QtiStored = g.schema("Qti", qtiRelations, [
-  ...packageLaws,
-  ...declarationLaws,
-  ...interactionLaws,
-  ...operatorLaws,
-  ...rubricLaws,
-  ...referenceLaws,
-  ...testLaws,
-]);
+export const storedLawsByName = {
+  ...packageLawsByName,
+  "Declaration facts": declarationLaws,
+  "Interaction facts": interactionLaws,
+  "Operator facts": operatorLaws,
+  "Rubric facts": rubricLaws,
+  "Reference facts": referenceLaws,
+  ...testLawsByName,
+} as const;
+
+/**
+ * Every law of {@link storedLawsByName}, in one list.
+ */
+export const storedLaws = Object.values(storedLawsByName).flat();
+
+/**
+ * The QTI 3.0.1 schema: every relation of {@link qtiRelations} and every law of
+ * {@link storedLaws}, which every package's rows sit under. Its name, `Qti`, names the
+ * installation: its PostgreSQL schema and its migrations folder, `migrations/qti/`.
+ */
+export const QtiStored = g.schema("Qti", qtiRelations, storedLaws);

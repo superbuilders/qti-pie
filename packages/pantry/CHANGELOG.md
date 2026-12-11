@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: admission refuses a package the stored level's laws refuse, under their names
+
+- `qti/stored.ts` exports `storedLawsByName`, every module's laws by the law table's name each is stated under, and
+  `storedLaws`, the one list `QtiStored` states. `packageLaws` and `testLaws` are no longer read by the schema.
+- `import/fact-laws.ts` (new) judges a package's own facts by every key whose fields hold `package` and every
+  containment whose source keeps its package, read from `storedLawsByName`; `admitPackage` refuses the first breach
+  under `stored-fact`, its origin `Judge` naming the law. An interaction bound to a response the item does not
+  declare (spec reading `response-identifier-declared`), which admission admitted and the database then refused under
+  "Interaction facts", is refused at admission.
+- `import/refusal.ts` exports `isLawName`.
+
 ## Unreleased: bulkLoad holds every batch to its call's bounds
 
 - `import/bulk.ts`: `bulkLoad` takes the write's `CallLimits` (a new export: its member's `locks`, the locks and bulk

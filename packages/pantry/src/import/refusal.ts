@@ -35,7 +35,7 @@ export type LawName = keyof typeof lawTable;
  * @param name - A name as a law's entry writes it.
  * @returns Whether the table holds it.
  */
-const isLawName = (name: string): name is LawName => Object.hasOwn(lawTable, name);
+export const isLawName = (name: string): name is LawName => Object.hasOwn(lawTable, name);
 
 /**
  * Every law name, in the table's order.
