@@ -6,17 +6,18 @@
  * stored, a GET read the document's shredded tree (a 69-node item: 1.7 ms warm, 1,964 buffers),
  * then the host wrote its XML and its JSON.
  *
- * The oracle is the read's own relations: it names fifteen (the key, its latest change, the
- * version's document, the stored text and its JSON, the version's body pointer and the body, the
- * slots of the text, of the JSON and of the body, the package's media, the owner, the metadata, and
- * a test's tools and each tool),
- * each read at one key, so a call descends at most one index of each from its root, whatever the
- * store holds, but for the package's media, which it probes once a slot. grizzle's `measure` counts
- * what PostgreSQL did, in a transaction rolled back. The store is filled first with `keys` keys,
- * each a live item of one version, each its own published package of its own text, so every index
- * the read descends holds that many entries beside the measured one's. Besides the counts, it logs
- * the server's execution and planning time of the read and the client's time of a whole call, so
- * the planning a prepared call pays is measured, not assumed.
+ * The oracle is the read's own relations: it names sixteen (the key's latest change, the version's
+ * document, the stored text and its JSON, the version's body pointer and the body, the media and
+ * reference slots of the text and of the JSON, the body's slots, the package's media, the reference
+ * targets, the owner, the metadata, and a test's tools), each read at one key, so a call descends
+ * at most one index of each from its root, whatever the store holds, but for the package's media
+ * and reference targets, which it probes once a slot. The key itself and a test's tool set are not
+ * read: the version names the key's name, and the change says whether it holds tools. grizzle's
+ * `measure` counts what PostgreSQL did, in a transaction rolled back. The store is filled first
+ * with `keys` keys, each a live item of one version, each its own published package of its own
+ * text, so every index the read descends holds that many entries beside the measured one's. Besides
+ * the counts, it logs the server's execution and planning time of the read and the client's time of
+ * a whole call, so the planning a prepared call pays is measured, not assumed.
  *
  * @module
  */
@@ -175,7 +176,6 @@ const readRelations = [
   "content",
   "content_json",
   "current_change",
-  "document_key",
   "document_metadata",
   "document_owner",
   "json_slot",
@@ -183,7 +183,6 @@ const readRelations = [
   "media",
   "reference_target",
   "test_tool",
-  "test_tools",
   "version_body",
   "version_document",
   "xml_ref_slot",

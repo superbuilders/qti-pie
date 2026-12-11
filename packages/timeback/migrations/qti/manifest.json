@@ -22066,7 +22066,7 @@
 			]
 		}
 	},
-	"seal": "ef0af001fa110949d3d5200a414f1f74eb600cb23b1959e7a759a23d7333e871",
+	"seal": "b1a1a16ea06487df72d6a40408ba09939d13aab7fe28bca47a844c43a489ab42",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -27987,28 +27987,6 @@
 								{
 									"dir": "asc",
 									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "DocumentKey",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
 								},
 								{
 									"dir": "asc",
@@ -28075,32 +28053,6 @@
 							"kind": "every"
 						},
 						"use": "equality lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "seq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "TestTools",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -31834,28 +31786,6 @@
 								{
 									"dir": "asc",
 									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "DocumentKey",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
 								},
 								{
 									"dir": "asc",
@@ -32040,32 +31970,6 @@
 							"kind": "every"
 						},
 						"use": "equality lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "seq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "TestTools",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -32280,28 +32184,6 @@
 								{
 									"dir": "asc",
 									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "DocumentKey",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
 								},
 								{
 									"dir": "asc",
@@ -32486,32 +32368,6 @@
 							"kind": "every"
 						},
 						"use": "equality lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "seq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "TestTools",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -39878,28 +39734,6 @@
 								{
 									"dir": "asc",
 									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "DocumentKey",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
 								},
 								{
 									"dir": "asc",
@@ -39966,32 +39800,6 @@
 							"kind": "every"
 						},
 						"use": "equality lookup"
-					},
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "seq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "TestTools",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
 					},
 					{
 						"derived": false,
