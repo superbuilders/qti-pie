@@ -6,7 +6,7 @@ Defects and limits found while building `packages/pantry` on grizzle, from `1.0.
 
 Every entry, checked on 2026-11-11 against grizzle `698880a` and grizzle's `main` 233 commits past it, `e74b645a`; the OPEN entries re-checked on 2026-12-10 by grizzle against `fb02f4a4` and read here at the pin `c4722b8e` (lane REPIN-5). FIXED: grizzle fixed the defect, or lifted the limit, at or before the pin. FIXED-PENDING-PIN: fixed only on grizzle's `main` after the pin. OPEN: still in grizzle at the pin and on `main`. CLOSED: pantry's model no longer meets it and carries nothing of it, though no grizzle commit is traced as the fix. NOT-GRIZZLE: a ruling, a question, our misuse or the environment. LIMIT: a limit grizzle states in its documentation, under the heading the workaround column cites. The workaround column says whether pantry's workaround is deleted, kept (and where) or never existed. The status in an entry's own text below is as of when it was written; this index supersedes it.
 
-The table's rows (FIXED 48, FIXED-PENDING-PIN 1, LIMIT 2, CLOSED 19, NOT-GRIZZLE 3):
+The table's rows (FIXED 49, FIXED-PENDING-PIN 1, LIMIT 2, CLOSED 19, NOT-GRIZZLE 3):
 
 | Row | Finding                                                                 | Status            | grizzle commit | pantry workaround                                                                                                                                 |
 | --- | ----------------------------------------------------------------------- | ----------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -157,6 +157,7 @@ The entries after the table, in file order, apart from the issue drafts, which a
 | 67    | A law over a sealed unit's base fact is refused at its founding write             | OPEN              | -              | kept until a pin holds the fix: `SittingMember`, `SittingPart`, `#ledger/ledger.ts`                   |
 | 68    | A clock guard pairs a unit's heading with a relation's key by position, not name  | OPEN              | -              | none: Timeback's keys lead with `identifier`, then `kind`, its unit's heading order                   |
 | 69    | A read orders by a lateral's copy of a joined key, so its plan sorts              | FIXED             | `290715f4`     | none                                                                                                  |
+| 70    | A stamp's `__stamper` tells its caller whether another key was stamped            | FIXED             | `3916d0aa`     | none                                                                                                  |
 | 70    | An attachment's chain leads with a prefix-bound sibling over a unit-bound one     | OPEN              | -              | none: timeback's slot reads are single-relation ranges (lane TIMEBACK-PERF, F1)                       |
 | 71    | A containment checks its target once per inserted row, not per distinct key       | OPEN              | -              | none                                                                                                  |
 | 72    | An attachment's child is always SELECT DISTINCT, rescanned once a parent row      | OPEN              | -              | none: testItemsOf's slot reads wait, joined (lane TIMEBACK-PERF)                                      |
@@ -4692,3 +4693,24 @@ without DISTINCT, 13.4 ms; before ANALYZE (estimate 167), Unique over an Increme
 Our program carries no workaround: `testItemsOf` keeps its items' slot reads joined, as before lane TIMEBACK-PERF,
 its counts a ref held by `src/budget.db.test.ts`, and moves to `replyOf`'s ranges when a pin holds the fix. Sent to
 grizzle.
+
+### Row 70: a stamp returned `__stamper`, so a role granted it learned whether another key was ever stamped (grizzle `be82bc08`, fixed by `3916d0aa`)
+
+**Summary.** Since grizzle `be82bc08` a unit's stamp function (`__stamp_<unit>`) is granted EXECUTE to exactly
+the roles that insert into a relation the unit clocks: Timeback's `__stamp_timeback_key_*` to `timeback__loader`
+and `timeback__writer`, the result composition's `__stamp_learner_*` and `CatSectionMoment.at`'s stamp to its
+runners. grizzle rules the grant by design (NC-HEAD-GRANT, 2026-12-11): a direct call sets no instant and writes no
+row, since it inserts only unstamped heads (`__stamper` = 0), which read as no head, and the only other effect, a row
+lock on the head, any login can already take through an advisory lock. One residual stays open: the function returns
+the head rows it touched, `__stamper` among them, so a role that may call it learns, for any key it names, whether
+that key was ever stamped by a committed write (a nonzero `__stamper`) or not, whether or not the role may read the
+clocked relations. Found by lane REPIN-5's witness of NC-HEAD-GRANT, at the rehearsal pin `60becdb4`, 2026-12-11.
+
+**Fixed.** grizzle `3916d0aa` (NC-HEAD-GRANT, security): every `__stamp_*` returns `TABLE("__stamped_<i>", "__stamp")`,
+the keys it stamped and their instants alone, and never a head's `__stamper`.
+
+**Held here.** `tools/stamp-grants.test.ts` (the committed installations' SQL) and
+`packages/ledger/src/stamp-grants.db.test.ts` (PostgreSQL's privilege check over the installed result composition)
+admit EXECUTE on a stamp only for a role that inserts into a relation the stamp's unit clocks, nothing more than
+EXECUTE, and no grant on a head function; and hold every stamp's result to its stamped keys and instants, never a
+head's row or its `__stamper`.
