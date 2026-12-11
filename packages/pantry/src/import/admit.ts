@@ -1094,6 +1094,31 @@ const mediaAttributes: ReadonlySet<string> = new Set([
 const outsideForm = regex("^(?:[A-Za-z][A-Za-z0-9+.-]*:|/)", "u");
 
 /**
+ * A PCI module location as written that names its module by an absolute `https` URI: QTI 3.0.1
+ * types `primary-path` and `fallback-path` `AnyURI` (§7.17.2, §7.17.3), and the implementation guide
+ * says "If the location starts with a protocol (e.g. https://) then the module should be fetched
+ * from that location" (§3.7.12.2), so such a module is admitted with its address as written, never
+ * resolved in the package (QTI-service, 2026-12-11: learnwith.ai's modules at
+ * https://pci.platform.learnwith.ai/). Any other location, `http`, `data:` and protocol-relative
+ * among them, is held as before.
+ */
+const httpsModuleLocation = regex("^https://[^/?#\\s]+", "iu");
+
+/**
+ * The attributes of a `qti-interaction-module` that locate its module.
+ */
+const moduleLocationNames: ReadonlySet<string> = new Set(["fallback-path", "primary-path"]);
+
+/**
+ * Whether a module location is one {@link httpsModuleLocation} admits as written.
+ *
+ * @param value - The location as written.
+ * @returns Whether it is an absolute `https` URI.
+ */
+const isHttpsModuleLocation = (value: string): boolean =>
+  httpsModuleLocation.test(collapsed(value));
+
+/**
  * Every medium a document names outside its package (`media-external`): each attribute of
  * {@link mediaAttributes} whose value, or `srcset` candidate, has a URI scheme or a leading `/`.
  * Every medium lives in the one bucket addressed by its SHA-256, which only a package's own entries
@@ -1106,7 +1131,12 @@ const outsideForm = regex("^(?:[A-Za-z][A-Za-z0-9+.-]*:|/)", "u");
 const externalMediaOf = (document: AdmittedDocument): readonly Problem[] =>
   fileReferencesOf(document).flatMap(({ kind, name, written }) =>
     Option.exists(name, (attribute) => mediaAttributes.has(`${kind} ${attribute}`)) &&
-    outsideForm.test(written)
+    outsideForm.test(written) &&
+    !(
+      kind === "qti-interaction-module" &&
+      Option.exists(name, (attribute) => moduleLocationNames.has(attribute)) &&
+      isHttpsModuleLocation(written)
+    )
       ? [
           ruled(
             document.path,
@@ -1284,7 +1314,9 @@ const rubricNodeOf = (
  *   reading `pci-module-locations`): in an item, a `qti-portable-custom-interaction` that names its
  *   entry `module` lists it, a `qti-interaction-module` of its own modules child whose `id` is that
  *   name (`pci-entry-module`); one that names none, as the XSD's optional `module` allows, loads
- *   every module it lists, as plate's frame does with no entry (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists has a location in the package, its
+ *   every module it lists, as plate's frame does with no entry
+ *   (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists is located by an absolute
+ *   `https` URI, admitted as written ({@link httpsModuleLocation}), or in the package, its
  *   `primary-path` or `fallback-path` resolved from the package's root with `.js` appended unless
  *   it ends so, whose file the media policy serves (`pci-module-location`); and each configuration
  *   its modules child writes names such a file (`pci-configuration-location`).
@@ -1373,12 +1405,14 @@ const strictSubset = (
         const locations = ["primary-path", "fallback-path"].flatMap((name) =>
           Option.toArray(attributeValueOf(listedModule, name)),
         );
-        if (!locations.some((value) => located("module", value))) {
+        if (
+          !locations.some((value) => isHttpsModuleLocation(value) || located("module", value))
+        ) {
           refusals.push(
             ruled(
               document.path,
               "pci-module-location",
-              `${path}'s module ${Option.getOrElse(attributeValueOf(listedModule, "id"), () => "")} has no location in the package whose file the player serves. Put the module's .js file in the package and name it by primary-path or fallback-path`,
+              `${path}'s module ${Option.getOrElse(attributeValueOf(listedModule, "id"), () => "")} has no location in the package whose file the player serves, nor an https address. Put the module's .js file in the package and name it by primary-path or fallback-path, or name it by its https address`,
             ),
           );
         }

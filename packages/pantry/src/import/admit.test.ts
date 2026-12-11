@@ -1107,6 +1107,32 @@ describe("import/admit.ts, the strict subset", () => {
         ["file-exists", "pci-module-location"],
         "a module the package does not hold is also a reference to no entry (File exists)",
       );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted(
+            files(
+              '<qti-interaction-modules><qti-interaction-module id="m" primary-path="https://pci.example.org/modules/m"/></qti-interaction-modules>',
+              "m",
+              {},
+            ),
+          ),
+        ),
+        [],
+        "an absolute https module location is a URI the module is fetched from (QTI 3.0.1 IG §3.7.12.2), admitted as written",
+      );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted(
+            files(
+              '<qti-interaction-modules><qti-interaction-module id="m" primary-path="http://pci.example.org/modules/m"/></qti-interaction-modules>',
+              "m",
+              {},
+            ),
+          ),
+        ),
+        ["pci-module-location", "media-external"],
+        "an http module location is held as before",
+      );
       const configured = (configuration: string, held: Readonly<Record<string, string>>) =>
         admitted(
           files(
