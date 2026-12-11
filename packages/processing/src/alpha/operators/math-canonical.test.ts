@@ -4,7 +4,8 @@
  * print, its depth held on the heap, never the call stack, which a recursive reader exhausted at
  * 887 nested parentheses under Node's default stack. Oracle: the reader's own grammar, a group of
  * one member printing as the member and an absolute value or root printing its head once a level;
- * and arithmetic for the mixed numbers: `(2) 1/3` is 2·⅓.
+ * and arithmetic for the mixed numbers and numerals: `(2) 1/3` is 2·⅓, and `1.2.3` writes no
+ * number.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { mathCanonical } from "#processing/alpha/operators/math-canonical.ts";
@@ -36,5 +37,13 @@ describe("math-canonical", () => {
     assert.strictEqual(mathCanonical("(2) 1/3", false), "(÷ (* 1 2) 3)");
     assert.strictEqual(mathCanonical("(2)1/3", false), "(÷ (* 1 2) 3)");
     assert.strictEqual(mathCanonical("(2) 0/3", false), "(÷ (* 0 2) 3)");
+  });
+  it("never juxtaposes two numerals written alone: a malformed numeral does not parse", () => {
+    assert.isUndefined(mathCanonical("1.2.3", false));
+    assert.isUndefined(mathCanonical("2.5 3.5", false));
+    assert.isUndefined(mathCanonical(".5 .5", false));
+    assert.isUndefined(mathCanonical("1 1/0", false));
+    assert.strictEqual(mathCanonical("x^23", false), "(* (^ x 2) 3)");
+    assert.strictEqual(mathCanonical("(2)3", false), "(* 2 3)");
   });
 });

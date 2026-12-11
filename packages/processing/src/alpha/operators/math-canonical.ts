@@ -1185,7 +1185,9 @@ class Reader {
 
   /**
    * A term at a place: factors joined by `*`, `/`, `÷` and juxtaposition, one precedence, left to
-   * right; a sign after `*` or `/` signs the factor after it. A product's operands gather,
+   * right; a sign after `*` or `/` signs the factor after it. Two numerals written alone are never
+   * juxtaposed: a numeral right after one is a malformed numeral (`1.2.3`, `2.5 3.5`, `.5 .5`) or a
+   * mixed number that is none (`1 1/0`), and the term does not parse. A product's operands gather,
    * flattened, until the term ends or a division takes the product whole.
    *
    * @param at - The place.
@@ -1200,6 +1202,7 @@ class Reader {
     }
 
     let { next, node: term } = this.mixedFrom(at, first);
+    let bare = next === first.next && this.isBareNumeral(at, first);
     let operands: readonly string[] | undefined;
     for (;;) {
       const tk = this.at(next);
@@ -1210,12 +1213,17 @@ class Reader {
         ({ negative, next } = this.signsAt(next + 1));
       } else if (!juxtaposes(tk, absDepth)) {
         return { next, node: operands === undefined ? term : flat("prod", operands) };
+      } else if (bare && tk?.kind === "num") {
+        return undefined;
       }
 
-      const factor = yield* descend(this.factorAt(next, absDepth));
+      const start = next;
+      const factor = yield* descend(this.factorAt(start, absDepth));
       if (factor === undefined) {
         return undefined;
       }
+
+      bare = this.isBareNumeral(start, factor);
 
       const f = signed(negative, factor.node, this.#reduce);
       ({ next } = factor);
