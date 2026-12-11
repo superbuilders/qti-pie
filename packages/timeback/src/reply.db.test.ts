@@ -197,6 +197,8 @@ const createdItem = (name: string, pkg: string) => {
         ItemMode: [
           {
             adaptive: false,
+            hasAutoplay: false,
+            hasPartialCredit: false,
             hasTemplateProcessing: false,
             package: pkg,
             path: itemPath,

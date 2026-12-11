@@ -39,10 +39,10 @@ const scoredItems = g.query(QtiStored).rule((r) => {
 });
 
 /**
- * Each trait of an item document, by the document and the trait: `adaptive` and
- * `templateProcessing` from its `ItemMode`, `upload` where it holds an upload interaction,
- * `fileDeclaration` where it declares a variable of base type `file`, and `unscored` where it
- * declares no `SCORE` ({@link scoredItems}).
+ * Each trait of an item document, by the document and the trait: `adaptive`, `templateProcessing`,
+ * `partialCredit` and `autoplay` from its `ItemMode`, `upload` where it holds an upload
+ * interaction, `fileDeclaration` where it declares a variable of base type `file`, and `unscored`
+ * where it declares no `SCORE` ({@link scoredItems}).
  */
 const itemTraits = g
   .query(QtiStored)
@@ -59,6 +59,20 @@ const itemTraits = g
     return r
       .match(ItemMode, { hasTemplateProcessing: true, package: pkg, path })
       .find({ package: pkg, path, trait: ItemTraitKind.handle("templateProcessing") });
+  })
+  .rule((r) => {
+    const { package: pkg, path } = g.v(ItemMode, "partialCreditItem");
+
+    return r
+      .match(ItemMode, { hasPartialCredit: true, package: pkg, path })
+      .find({ package: pkg, path, trait: ItemTraitKind.handle("partialCredit") });
+  })
+  .rule((r) => {
+    const { package: pkg, path } = g.v(ItemMode, "autoplayItem");
+
+    return r
+      .match(ItemMode, { hasAutoplay: true, package: pkg, path })
+      .find({ package: pkg, path, trait: ItemTraitKind.handle("autoplay") });
   })
   .rule((r) => {
     const { package: pkg, path } = g.v(Interaction, "uploadItem");

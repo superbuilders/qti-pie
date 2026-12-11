@@ -263,6 +263,8 @@ export const ItemTraitKind = g.closed.unordered("ItemTraitKind", [
   "upload",
   "fileDeclaration",
   "unscored",
+  "partialCredit",
+  "autoplay",
 ]);
 
 /**

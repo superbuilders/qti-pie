@@ -123,8 +123,11 @@ export const OutcomeHiddenFromCandidate = g.law(
 );
 
 /**
- * Each item's mode: whether it is `adaptive` and `time-dependent` (QTI 3.0.1 §5.1, both required),
- * and whether it holds template processing. Every item has one row, and only an item has one.
+ * Each item's mode: whether it is `adaptive` and `time-dependent` (QTI 3.0.1 §5.1, both required);
+ * whether it holds template processing; whether it can score partial credit, a `qti-mapping` or
+ * `qti-area-mapping` it declares or a `qti-map-response` or `qti-map-response-point` its response
+ * processing applies (`hasPartialCredit`); and whether any of its audio or video elements writes
+ * `autoplay` (`hasAutoplay`). Every item has one row, and only an item has one.
  */
 export const ItemMode = g.law(
   entryOf("Declaration facts"),
@@ -132,6 +135,8 @@ export const ItemMode = g.law(
     "ItemMode",
     {
       adaptive: g.bool,
+      hasAutoplay: g.bool,
+      hasPartialCredit: g.bool,
       hasTemplateProcessing: g.bool,
       package: PackageName,
       path: EntryPath,
