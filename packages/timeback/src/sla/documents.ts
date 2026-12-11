@@ -376,6 +376,7 @@ export interface Published {
     readonly BodyContent: readonly { readonly body: string; readonly slots: bigint }[];
     readonly BodySlot: readonly never[];
     readonly ChoiceRename: readonly never[];
+    readonly ResponseShape: readonly never[];
     readonly ContentJson: readonly {
       readonly extractor: typeof extractorVersion;
       readonly slots: bigint;
@@ -423,6 +424,7 @@ export interface Published {
       readonly path: string;
       readonly seq: bigint;
       readonly source: g.Sha256;
+      readonly sourceIdentifier: string;
     }[];
     readonly VersionListing: readonly {
       readonly identifier: string;
@@ -542,6 +544,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
         BodyContent: [{ body, slots: 0n }],
         BodySlot: [],
         ChoiceRename: [],
+        ResponseShape: [],
         ContentJson: [
           {
             extractor: extractorVersion,
@@ -575,6 +578,7 @@ export const publishedOf = (identifier: string, pkg: string, shape: DocumentShap
             path,
             seq: 0n,
             source: digest,
+            sourceIdentifier: identifier,
           },
         ],
         VersionListing: [
@@ -708,6 +712,7 @@ export const rekeyed = (template: Published, identifier: string, pkg: string): P
         name: identifier,
         package: pkg,
         source: digest,
+        sourceIdentifier: identifier,
       })),
       VersionListing: template.timeback.VersionListing.map((row) => ({
         ...row,
@@ -746,6 +751,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   BodyContent: documents.flatMap((one) => one.timeback.BodyContent),
   BodySlot: documents.flatMap((one) => one.timeback.BodySlot),
   ChoiceRename: documents.flatMap((one) => one.timeback.ChoiceRename),
+  ResponseShape: documents.flatMap((one) => one.timeback.ResponseShape),
   ContentJson: documents.flatMap((one) => one.timeback.ContentJson),
   DocumentMetadata: documents.flatMap((one) => one.timeback.DocumentMetadata),
   DocumentOwner: documents.flatMap((one) => one.timeback.DocumentOwner),

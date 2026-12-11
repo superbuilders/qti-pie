@@ -832,6 +832,100 @@ export const versionsOf = g.answered(
 );
 
 /**
+ * A grading version's terms, as parent variables of its renames.
+ */
+interface GradingTerms {
+  readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
+  readonly kind: KindTerm;
+  readonly number: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly renames: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+}
+
+/**
+ * Build a version's choice renames with how a stored answer names each choice, read only where the
+ * version holds any.
+ *
+ * @param at - The version's row.
+ * @returns Each rename.
+ */
+const gradingRenamesOf = (at: GradingTerms) =>
+  g.query(Timeback).rule((r) => {
+    const { forward, fresh, old, response, set, shape } = g.v(ChoiceRename, "gradingRename");
+
+    return r
+      .match(ChoiceRename, {
+        forward,
+        fresh,
+        identifier: at.identifier,
+        kind: at.kind,
+        number: at.number,
+        old,
+        response,
+        set,
+        shape,
+      })
+      .where(g.Logic.gt(at.renames, 0n))
+      .find({ forward, fresh, old, response, set, shape });
+  });
+
+/**
+ * What a grading reads of a key's current version, one statement (QTI-service's G1): its number,
+ * its text's digest and the stored XML, the identifier its source's root carried, which the old
+ * service seeded grading and posted `itemIdentifier` from, and its choice renames, each with how a
+ * stored answer names it, attached where the version holds any. No content JSON and no body: a
+ * grading reads neither. No row: no such key, or the key withdrawn, which the old service answered
+ * 404 for a grading of its current version. An outside grader's source is `sourceOf`'s.
+ */
+export const gradingReadOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const { version } = g.v(CurrentChange, "gradingLatest");
+      const { digest, renames, sourceIdentifier } = g.v(VersionDocument, "gradingDocument");
+      const { text: xml } = g.v(Content, "gradingText");
+
+      return r
+        .match(CurrentChange, { identifier, kind, standing: "live", version })
+        .match(VersionDocument, {
+          digest,
+          identifier,
+          kind,
+          number: version,
+          renames,
+          sourceIdentifier,
+        })
+        .match(Content, { digest, text: xml })
+        .find({ digest, identifier, kind, number: version, renames, sourceIdentifier, xml });
+    })
+    .attach("choiceRenames", (row) => gradingRenamesOf(row), "array"),
+);
+
+/**
+ * {@link gradingReadOf} of version `number`, any kept one: the old service graded `?version=N`
+ * against version N, also one a later write replaced or of a deleted item, so no standing is read.
+ * No row: no such key, or no version N kept (404).
+ */
+export const gradingReadAt = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const number = g.param("number", g.natural);
+      const { digest, renames, sourceIdentifier } = g.v(VersionDocument, "gradingVersion");
+      const { text: xml } = g.v(Content, "gradingVersionText");
+
+      return r
+        .match(VersionDocument, { digest, identifier, kind, number, renames, sourceIdentifier })
+        .match(Content, { digest, text: xml })
+        .find({ digest, identifier, kind, number, renames, sourceIdentifier, xml });
+    })
+    .attach("choiceRenames", (row) => gradingRenamesOf(row), "array"),
+);
+
+/**
  * The choice renames of one kept item version: what a grading and PowerPath's rewrite read.
  */
 export const choiceRenamesOf = g.answered(
@@ -839,11 +933,11 @@ export const choiceRenamesOf = g.answered(
     const kind = g.param("kind", g.closedId(DocumentRoot));
     const identifier = g.param("identifier", DocumentIdentifier);
     const number = g.param("number", g.natural);
-    const { forward, fresh, old, response, set } = g.v(ChoiceRename, "rename");
+    const { forward, fresh, old, response, set, shape } = g.v(ChoiceRename, "rename");
 
     return r
-      .match(ChoiceRename, { forward, fresh, identifier, kind, number, old, response, set })
-      .find({ forward, fresh, old, response, set });
+      .match(ChoiceRename, { forward, fresh, identifier, kind, number, old, response, set, shape })
+      .find({ forward, fresh, old, response, set, shape });
   }),
 );
 
@@ -873,7 +967,8 @@ const keyReads = {
 
 /**
  * The facts a change states beside its change row, each an array: the versions a change adds with
- * each kept one's document, body, source, choice renames and repairs, and the owner, metadata value
+ * each kept one's document, body, source, choice renames with their responses' shapes and repairs,
+ * and the owner, metadata value
  * with its strings, and a test's tools the change sets. A body already stored is an exact repeat,
  * which inserts nothing. Every fact names its change's key and seq, and the laws of
  * `#timeback/schema.ts` hold each to the change that writes it: a fact no change of this call names
@@ -887,6 +982,7 @@ const changeFacts = {
   DocumentOwner: [],
   DocumentVersion: [],
   MetadataString: [],
+  ResponseShape: [],
   SourceBytes: [],
   TestTool: [],
   TestTools: [],
@@ -1778,6 +1874,8 @@ export const timebackReaderOf = (limit: LoginLimit) =>
       g.workload(Reader, {
         ...listMembers,
         choiceRenamesOf,
+        gradingReadAt,
+        gradingReadOf,
         keysWithMetadata,
         replyAt,
         replyOf,

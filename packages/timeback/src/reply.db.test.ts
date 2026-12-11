@@ -309,6 +309,7 @@ const createdItem = (name: string, pkg: string) => {
         BodySlot: [{ ...slotOf(body, "jsonString"), bodyDigest }],
         Choice: [],
         ChoiceRename: [],
+        ResponseShape: [],
         Content: [{ text: xml }],
         ContentJson: [
           {
@@ -404,6 +405,7 @@ const createdItem = (name: string, pkg: string) => {
             path: itemPath,
             seq: 0n,
             source: xmlDigest,
+            sourceIdentifier: version.identifier,
           },
         ],
         VersionListing: [{ ...version, titleFolded: folded(name), titleOrder: titleOrderOf(name) }],
@@ -655,6 +657,7 @@ describe("a TimeBack GET", () => {
                   DocumentOwner: [],
                   DocumentVersion: [],
                   MetadataString: [],
+                  ResponseShape: [],
                   SourceBytes: [],
                   TestTool: [],
                   TestTools: [],

@@ -53,7 +53,11 @@
  *   A-10); the body it serves ({@link BodyContent}, by digest); and `source`, the digest of the
  *   source it was written from, as its writer sent it, raw, which a write compares with its own
  *   source's to tell whether its content changed, whatever the converter now makes of it (a revert
- *   copies its target's). The body and the source are fields of the version, not relations beside
+ *   copies its target's); and `sourceIdentifier`, the identifier its source's root carried as
+ *   written, which the old service seeded grading (shuffles) and posted `itemIdentifier` from, and
+ *   which may differ from the key and from the NCName the stored document carries (QTI-service's
+ *   G3: one of TimeBack's 3,474,331 items differs from its key; every one is a DocumentIdentifier).
+ *   The body, the source and its root's identifier are fields of the version, not relations beside
  *   it: each kept version has exactly one of each (Neon, timeback-indexes #4).
  * - **{@link DocumentOwner}**, **{@link DocumentMetadata}** (its value as RFC 8785 text) and
  *   **{@link TestTools}** (a test's `toolsEnabled`, its tools {@link TestTool}), each `(kind,
@@ -487,6 +491,7 @@ export const VersionDocument = named(
       repairs: g.drawn(g.natural),
       seq: g.natural,
       source: g.sha256,
+      sourceIdentifier: DocumentIdentifier,
     },
     ["identifier", "kind", "number"],
   ),
@@ -632,15 +637,47 @@ export const TestTool = named(
 export const ChoiceSet = g.closed.unordered("ChoiceSet", ["first", "only", "second"]);
 
 /**
+ * How a stored answer names a choice of a response: as a bare identifier (a choice, order, inline
+ * choice, hotspot, hottext or graphic order interaction's), or inside a pair (an associate or
+ * graphic associate interaction's `pair`, each of its two identifiers of its one set; a match, gap
+ * match or graphic gap match interaction's `directedPair`, one of each of its two sets). The
+ * converter writes it from the interaction it reads, so no reader derives it from a declared base
+ * type (QTI-service's G2).
+ */
+export const ChoiceShape = g.closed.unordered("ChoiceShape", ["identifier", "pair"]);
+
+/**
+ * Each response of a kept item version whose choices the conversion renamed, with the one shape a
+ * stored answer names them in ({@link ChoiceShape}): every rename of the response states it, held
+ * equal here, so no two renames of one response disagree on how an answer is read (Neon,
+ * TIMEBACK-STRUCT r1 s3 #3).
+ */
+export const ResponseShape = named(
+  "Choice rename",
+  g.relation(
+    "ResponseShape",
+    {
+      ...keyed,
+      number: g.natural,
+      response: DocumentName,
+      shape: g.closedId(ChoiceShape),
+    },
+    ["identifier", "kind", "number", "response"],
+  ),
+);
+
+/**
  * Each choice identifier the conversion renamed in one kept item version, per interaction (by its
  * `response`) and deterministic, keyed by the new identifier, which is unique in the version, so a
- * reply's choice maps back to the one source identifier it was. A source identifier the two sets
- * of a two-set interaction both use is two renames, told apart by `set`, which a stored answer's
- * pair position names. A source identifier duplicated within one set is one rename for each
- * duplicate the conversion renamed, and `forward` marks the one choice a stored answer naming that
- * identifier means: the choice production's grader resolves it to, proven by replay
- * (QTI-service's ruling, 2026-12-11). Where that choice kept its identifier, no rename is forward
- * and a stored answer's identifier stands as it is.
+ * reply's choice maps back to the one source identifier it was. A source identifier the two sets of
+ * a two-set interaction both use is two renames, told apart by `set`, which a stored answer's pair
+ * position names. A source identifier duplicated within one set is one rename for each duplicate
+ * the conversion renamed, and `forward` marks the one choice a stored answer naming that identifier
+ * means: the choice production's grader resolves it to, proven by replay (QTI-service's ruling,
+ * 2026-12-11). Where that choice kept its identifier, no rename is forward and a stored answer's
+ * identifier stands as it is. `shape` is how a stored answer names the choice, its response's
+ * ({@link ResponseShape}); a rename in a two-set interaction's first or second set is in a
+ * `directedPair`, so its shape is `pair`.
  */
 export const ChoiceRename = named(
   "Choice rename",
@@ -654,6 +691,7 @@ export const ChoiceRename = named(
       old: SourceChoice,
       response: DocumentName,
       set: g.closedId(ChoiceSet),
+      shape: g.closedId(ChoiceShape),
     },
     ["identifier", "kind", "number", "fresh"],
   ),
@@ -1062,6 +1100,8 @@ export const TimebackStored = g.schema.extend(
     TestTools,
     TestTool,
     ChoiceSet,
+    ChoiceShape,
+    ResponseShape,
     ChoiceRename,
     RepairId,
     VersionRepair,
@@ -1360,6 +1400,19 @@ export const TimebackStored = g.schema.extend(
     named(
       "Choice rename",
       g.check("Choice_rename_renames", ChoiceRename, (c) => g.Logic.ne(c.old, c.fresh)),
+    ),
+    named(
+      "Choice rename",
+      g.check("Two_set_rename_is_a_pair", ChoiceRename, (c) =>
+        g.Logic.or([g.Logic.eq(c.set, "only"), g.Logic.eq(c.shape, "pair")]),
+      ),
+    ),
+    named(
+      "Choice rename",
+      g.contained(
+        g.on(ChoiceRename, "kind", "identifier", "number", "response", "shape"),
+        g.on(ResponseShape, "kind", "identifier", "number", "response", "shape"),
+      ),
     ),
     named(
       "Repair of a version",
@@ -1703,6 +1756,21 @@ export const OutsideGradedSource = g.derived(
 );
 
 /**
+ * Each response a kept item version's renames name: every {@link ResponseShape} row is one, so no
+ * shape is stated of a response no rename reads ("Choice rename"). A law's side, read at COMMIT.
+ */
+export const RenamedResponse = g.derived(
+  "RenamedResponse",
+  g.query(TimebackStored).rule((r) => {
+    const { identifier, kind, number, response } = g.v(ChoiceRename, "renamedResponse");
+
+    return r
+      .match(ChoiceRename, { identifier, kind, number, response })
+      .find({ identifier, kind, number, response });
+  }),
+);
+
+/**
  * Each media file a kept version's texts name: a slot's target, of the version's package. Every one
  * is one of the document's own media references (pantry's `MediaReference`), so a GET's join to
  * `Media` never drops a slot ("Media slot"). A law's side, read at COMMIT.
@@ -1968,6 +2036,7 @@ export const Timeback = g.schema.extend(
     VersionReferenceSlot,
     VersionTarget,
     OutsideGradedSource,
+    RenamedResponse,
   ],
   [
     named(
@@ -2083,6 +2152,13 @@ export const Timeback = g.schema.extend(
     named(
       "Source kept",
       g.contained(g.on(OutsideGradedSource, "source"), g.on(SourceBytes, "digest")),
+    ),
+    named(
+      "Choice rename",
+      g.contained(
+        g.on(ResponseShape, "kind", "identifier", "number", "response"),
+        g.on(RenamedResponse, "kind", "identifier", "number", "response"),
+      ),
     ),
     named(
       "Reference slot",
