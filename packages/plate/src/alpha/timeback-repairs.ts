@@ -35,17 +35,23 @@ import {
   gapBins,
   repairedTree,
   repeatedGaps,
+  repeatedPoolChoices,
+  strayChoices,
   treeFallbacks,
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
 import type {
   BinRewrite,
+  ChoicesApart,
+  ChoicesListed,
   DrawnImage,
+  FeedbackRenames,
   GapRenames,
   KeyFate,
   ListedBins,
   RepeatedGaps,
   ResponseRenames,
   TreeFallbackId,
+  StrayChoice,
   XmlAttribute,
   XmlElement,
   XmlNode,
@@ -65,6 +71,20 @@ export interface ConvertedItem {
    */
   readonly binsListed: readonly ListedBins[];
   /**
+   * The identifiers `repeatedPoolChoices` wrote apart, each repeated within one interaction's
+   * choices, with how its copies were kept equivalent.
+   */
+  readonly choicesApart: readonly ChoicesApart[];
+  /**
+   * The identifiers `repeatedPoolChoices` left repeated, each with why no rename keeps every grade.
+   */
+  readonly choicesListed: readonly ChoicesListed[];
+  /**
+   * The outcomes `choiceIdentity` followed a renamed response into, only to show feedback by, with
+   * the renames their feedback identifiers and literals took.
+   */
+  readonly choiceFeedback: readonly FeedbackRenames[];
+  /**
    * The choice identifiers `choiceIdentity` renamed, by response: what a stored answer's
    * identifiers become (`renamedAnswers`).
    */
@@ -77,6 +97,11 @@ export interface ConvertedItem {
    * The repeated gaps `repeatedGaps` left as written, each with why.
    */
   readonly gapsListed: RepeatedGaps["listed"];
+  /**
+   * The hottexts `strayChoices` unwrapped (inside a hottext of their own identifier, or outside
+   * every hottext interaction) and the gaps outside every gap match it wrote as blanks.
+   */
+  readonly strayChoices: readonly StrayChoice[];
   /**
    * The images `gapBins` drew, each at its `media/<sha256>.svg` path, for the converter to store.
    */
@@ -482,13 +507,13 @@ const everyFallback: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ 
 /**
  * An item converted from TimeBack's store as the converter writes it, with every TimeBack repair:
  * STORE-DECLARE's text rules and shims (`codemodTimeBack`), then on the tree every fallback
- * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins`, `choiceIdentity` and
- * `enterableKeys`, in that order, each written against the output of those before it; then written
- * by crust. The text comes back as the text rules left it where no step of the tree changes the
- * item, so a converter writes, and records, exactly the repairs made. The document's prolog,
- * comments, processing instructions, CDATA sections, prefixes and entity references stand as read
- * where the repairs kept them; in an attribute value a repair rewrote, a reference is written as
- * its text, `&amp;name;`, which processing reads alike.
+ * (`repairedTree`, in `treeFallbacks`' order), `repeatedGaps`, `gapBins`, `strayChoices`,
+ * `repeatedPoolChoices`, `choiceIdentity` and `enterableKeys`, in that order, each written against
+ * the output of those before it; then written by crust. The text comes back as the text rules left
+ * it where no step of the tree changes the item, so a converter writes, and records, exactly the
+ * repairs made. The document's prolog, comments, processing instructions, CDATA sections, prefixes
+ * and entity references stand as read where the repairs kept them; in an attribute value a repair
+ * rewrote, a reference is written as its text, `&amp;name;`, which processing reads alike.
  *
  * @param xml - The item's text as TimeBack's store holds it.
  * @returns The converted item and its record; {@link TextRulesRefused} for a text no rule can read;
@@ -525,7 +550,9 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
   const repaired = repairedTree(root, everyFallback);
   const gaps = repeatedGaps(repaired.root);
   const bins = gapBins(gaps.root);
-  const choices = choiceIdentity(bins.root);
+  const stray = strayChoices(bins.root);
+  const pools = repeatedPoolChoices(stray.root);
+  const choices = choiceIdentity(pools.root);
   if (choices.kind === "refused") {
     return yield* new ChoiceIdentityRefused({ detail: choices.detail, place: choices.place });
   }
@@ -535,11 +562,15 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
   const record: Omit<ConvertedItem, "text"> = {
     binRewrites: bins.rewrites,
     binsListed: bins.listed,
+    choiceFeedback: choices.feedback,
     choiceRenames: choices.renames,
+    choicesApart: pools.apart,
+    choicesListed: pools.listed,
     gapRenames: gaps.renames,
     gapsListed: gaps.listed,
     images: bins.images,
     keyFates: keys.fates,
+    strayChoices: stray.repaired,
     textRules: ruled?.fired ?? [],
     treeFallbacks: repaired.fired,
   };
