@@ -4,7 +4,7 @@ CREATE INDEX "__test_member_ix_document_item_package_dnu2djfc5m" ON "qti"."test_
 
 CREATE INDEX "__typed_declaration_name_ix_package_path_base_type_raayld66ck" ON "qti"."typed_declaration_name" USING btree ("package", "path", "base_type");
 
-CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_4nlw2ykxps" USING btree ("document", "item_package", "trait");
+CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_ub2ta2fhfi" USING btree ("document", "item_package", "trait");
 
 COMMENT ON INDEX "qti"."__interaction_ix_package_path_kind_tqw32oupgu" IS 'btree index Interaction(package, path, kind)';
 
