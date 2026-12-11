@@ -115,13 +115,31 @@ export interface Point {
 }
 
 /**
- * A file value: its octets, its content type and its name where the candidate's client gave one.
- * Two files are the same file when all three agree.
+ * A SHA-256 digest.
+ */
+export interface Digest {
+  /**
+   * The digest, as 64 lowercase hexadecimal digits.
+   */
+  readonly sha256: string;
+}
+
+/**
+ * A file value: the SHA-256 digest of its octets, its content type and the name the candidate's
+ * client gave it (reading `file-value-reference`). Two files are the same file when all three
+ * agree, so two uploads of one octet string under two names are two values, and a container of
+ * files keeps both.
+ *
+ * A value names its octets and never holds them: the host stores them under their digest, so a
+ * value is a few characters however large the file, and evaluating, digesting and storing it read
+ * no octet. The name is required where QTI's Results Reporting calls it optional (§2.7.3,
+ * BaseTypeEnum): the one producer of a file value, an upload, always has one, and a value without
+ * one would give every stored file cell a second form for an absence nothing makes.
  */
 export interface QtiFile {
-  readonly bytes: Uint8Array;
   readonly contentType: Text;
-  readonly name: Text | undefined;
+  readonly digest: Digest;
+  readonly name: Text;
 }
 
 /**
@@ -339,16 +357,6 @@ export const recordOf = (fields: readonly RecordField[]): Null | RecordValue => 
 };
 
 /**
- * Whether two octet strings hold the same octets.
- *
- * @param left - One.
- * @param right - The other.
- * @returns Whether they are equal.
- */
-const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
-  left.length === right.length && left.every((octet, index) => octet === right[index]);
-
-/**
  * Whether two scalars of a base type are the same value, one comparison per base type.
  */
 type Sameness = { readonly [B in BaseType]: (left: Scalars[B], right: Scalars[B]) => boolean };
@@ -376,9 +384,9 @@ const sameness: Sameness = {
   directedPair: (left, right) => left.source === right.source && left.target === right.target,
   duration: sameNumber,
   file: (left, right) =>
+    left.digest.sha256 === right.digest.sha256 &&
     left.contentType === right.contentType &&
-    left.name === right.name &&
-    sameBytes(left.bytes, right.bytes),
+    left.name === right.name,
   float: sameNumber,
   identifier: sameText,
   integer: sameNumber,
@@ -419,9 +427,7 @@ const keying: Keying = {
   directedPair: (scalar) => framedKey(scalar.source) + framedKey(scalar.target),
   duration: numberKey,
   file: (scalar) =>
-    framedKey(scalar.contentType) +
-    (scalar.name === undefined ? "-" : `+${framedKey(scalar.name)}`) +
-    framedKey(scalar.bytes.join(",")),
+    framedKey(scalar.digest.sha256) + framedKey(scalar.contentType) + framedKey(scalar.name),
   float: numberKey,
   identifier: framedKey,
   integer: (scalar) => scalar.toString(10),
@@ -447,8 +453,8 @@ export const singleKey = <B extends BaseType>(member: SingleOf<B>): string | und
 };
 
 /**
- * Whether two scalars of one base type are the same value, as `qti-match` compares members:
- * numbers by `===` (NaN matches nothing, −0 matches 0), a pair unordered, a file by its octets,
+ * Whether two scalars of one base type are the same value, as `qti-match` compares members: numbers
+ * by `===` (NaN matches nothing, −0 matches 0), a pair unordered, a file by its octets' digest,
  * content type and name.
  *
  * @param base - The base type both scalars have.

@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { valueText } from "#processing/digest.ts";
 import { writeValue } from "#processing/lexical.ts";
 import {
   container,
@@ -14,7 +15,7 @@ import {
   singleKey,
   textValue,
 } from "#processing/value.ts";
-import type { Single, Text } from "#processing/value.ts";
+import type { QtiFile, Single, Text } from "#processing/value.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 
 /**
@@ -91,10 +92,10 @@ describe("values", () => {
     assert.isTrue(sameScalar("point", { x: 1n, y: 2n }, { x: 1n, y: 2n }));
     assert.isFalse(sameScalar("point", { x: 1n, y: 2n }, { x: 2n, y: 1n }));
 
-    const file = { bytes: new Uint8Array([1, 2]), contentType: text("text/plain"), name: a };
-    assert.isTrue(sameScalar("file", file, { ...file, bytes: new Uint8Array([1, 2]) }));
-    assert.isFalse(sameScalar("file", file, { ...file, name: undefined }));
-    assert.isFalse(sameScalar("file", file, { ...file, bytes: new Uint8Array([1, 3]) }));
+    const file = { contentType: text("text/plain"), digest: { sha256: "0".repeat(64) }, name: a };
+    assert.isTrue(sameScalar("file", file, { ...file, digest: { sha256: "0".repeat(64) } }));
+    assert.isFalse(sameScalar("file", file, { ...file, name: b }));
+    assert.isFalse(sameScalar("file", file, { ...file, digest: { sha256: "1".repeat(64) } }));
   });
 });
 
@@ -108,8 +109,8 @@ const keyText = (written: string): Text => (isText(written) ? written : assert.f
 
 /**
  * Singles of every base type at sameness's edges: a float's and a duration's −0 beside its 0, NaN,
- * a pair either way round, a directed pair reversed, one text under three base types, a file with
- * no name.
+ * a pair either way round, a directed pair reversed, one text under three base types, one file
+ * under two names.
  */
 const keyed: readonly [Single, ...Single[]] = [
   single("float", 0),
@@ -135,9 +136,14 @@ const keyed: readonly [Single, ...Single[]] = [
   single("point", { x: 1n, y: 2n }),
   single("point", { x: 2n, y: 1n }),
   single("file", {
-    bytes: new Uint8Array([1]),
     contentType: keyText("text/plain"),
-    name: undefined,
+    digest: { sha256: "0".repeat(64) },
+    name: keyText("a"),
+  }),
+  single("file", {
+    contentType: keyText("text/plain"),
+    digest: { sha256: "0".repeat(64) },
+    name: keyText("b"),
   }),
 ];
 
@@ -211,6 +217,57 @@ describe("a single's identity (edu-maintenance #3519, round 8)", () => {
           assert.strictEqual(
             identicalSingle(member, other),
             sameSingle(member, other) && writtenOf(member) === writtenOf(other),
+          );
+        },
+      ),
+  );
+});
+
+/**
+ * Files at each part's edges: two digests, and a content type and a name whose texts read the same
+ * run together (`a` then `1:b`, `a1:` then `b`), so a key or an encoding that joined the parts
+ * unframed would hold two of them one.
+ */
+const files = ((): readonly [QtiFile, ...QtiFile[]] => {
+  const [first, ...rest] = ["0", "f"].flatMap((nibble) =>
+    [keyText("a"), keyText("a1:")].flatMap((contentType) =>
+      [keyText("1:b"), keyText("b")].map((name): QtiFile => ({
+        contentType,
+        digest: { sha256: nibble.repeat(64) },
+        name,
+      })),
+    ),
+  );
+
+  return first === undefined ? assert.fail("the box holds files") : [first, ...rest];
+})();
+
+describe("a file's identity (reading `file-value-reference`)", () => {
+  it.effect(
+    "holds two files the same, keys them one and encodes them one for a grade's digest exactly where their digests, content types and names all agree",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "every pair of files over two digests, two content types and two names whose texts run together",
+          members: pairsOf(files),
+          oracle:
+            "the reading: a file is its digest, its content type and its name, compared part by part as strings",
+          suite: "processing/value/file-identity",
+        },
+        ([left, right]) => {
+          const same =
+            left.digest.sha256 === right.digest.sha256 &&
+            left.contentType === right.contentType &&
+            left.name === right.name;
+          assert.strictEqual(sameScalar("file", left, right), same);
+          assert.strictEqual(
+            singleKey(single("file", left)) === singleKey(single("file", right)),
+            same,
+          );
+          assert.strictEqual(
+            valueText(single("file", left)) === valueText(single("file", right)),
+            same,
           );
         },
       ),

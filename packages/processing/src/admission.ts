@@ -209,7 +209,7 @@ interface Posted {
  * and a duration's lexical form as `writeValue` writes it (`#processing/lexical.ts`, the one
  * writer plate's typed box matches a pattern mask against, so the player's hint and this admission
  * read one text: `INF`, `-INF`, `NaN` and `-0` by name, QTI 3.0.1 §5.162.5 and XSD's xs:double), a
- * pair's first member.
+ * pair's first member, a file's name.
  *
  * @param single - The value.
  * @returns Its text.
@@ -241,7 +241,7 @@ const textOf = (single: Single): string => {
       return `${String(single.value.x)} ${String(single.value.y)}`;
     }
     case "file": {
-      return single.value.name ?? "";
+      return single.value.name;
     }
   }
 };

@@ -12,6 +12,7 @@ export type {
   Container,
   ContainerCardinality,
   ContainerOf,
+  Digest,
   DirectedPair,
   NonEmpty,
   Null,

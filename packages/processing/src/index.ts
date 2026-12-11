@@ -6,7 +6,8 @@
  *
  * @module
  */
-export type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
+export type { GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
+export type { Digest } from "#processing/value.ts";
 
 export { admitSave, noFed, proofOf } from "#processing/grade.ts";
 

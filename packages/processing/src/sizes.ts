@@ -41,9 +41,9 @@ import type { Single, Value, ValueType } from "#processing/value.ts";
  * The most a value may hold: `members`, its members (0 for NULL alone, 1 for a single), at most
  * {@link containerMemberBound}; `bits`, the bits of an integer member's magnitude or of a point's
  * coordinate, at most {@link integerBitBound}; and `chars`, the UTF-16 code units of a text member
- * (an identifier, a string or a URI) or of either identifier of a pair, `Infinity` where nothing
- * bounds it. A size says nothing of a float, a duration or a boolean, whose printed text its base
- * type bounds alone.
+ * (an identifier, a string or a URI), of either identifier of a pair or of a file's longest part
+ * (its digest, its content type or its name), `Infinity` where nothing bounds it. A size says
+ * nothing of a float, a duration or a boolean, whose printed text its base type bounds alone.
  */
 export interface ValueSize {
   readonly bits: number;
@@ -158,7 +158,15 @@ const singleSize = (single: Single): ValueSize => {
       };
     }
     case "file": {
-      return { bits: 0, chars: Number.POSITIVE_INFINITY, members: 1 };
+      return {
+        bits: 0,
+        chars: Math.max(
+          single.value.digest.sha256.length,
+          single.value.contentType.length,
+          single.value.name.length,
+        ),
+        members: 1,
+      };
     }
     case "boolean":
     case "duration":

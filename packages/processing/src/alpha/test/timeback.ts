@@ -22,7 +22,7 @@ import { codemodTimeBack, repairedTree } from "#processing/alpha/timeback-repair
 import { repeatedChoice } from "#processing/compile/body.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { earningKey, enterableKey } from "#processing/compile/key.ts";
-import type { Digest } from "#processing/graded.ts";
+import type { Digest } from "#processing/value.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";

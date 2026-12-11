@@ -12,9 +12,8 @@ import type {
   VariableRole,
 } from "#processing/ir.ts";
 import type { Interaction } from "#processing/compile/body.ts";
-import type { Digest } from "#processing/graded.ts";
 import type { Demand } from "#processing/run.ts";
-import type { Null, Single, Value, ValueType } from "#processing/value.ts";
+import type { Digest, Null, Single, Value, ValueType } from "#processing/value.ts";
 
 /**
  * A lookup table (§5.78, §5.90): a match table's integer sources, or an interpolation table's

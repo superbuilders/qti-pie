@@ -33,14 +33,13 @@ import { texNormal } from "#processing/alpha/operators/tex-normal.ts";
 import { domainOf, equivalentDefinition, isMathDomain } from "#processing/alpha/response-domain.ts";
 import type { Arm, LetterE, ResponseDomain } from "#processing/alpha/response-domain.ts";
 import { compileItem, gradeAnswer, takeItem } from "#processing/entries.ts";
-import type { Digest } from "#processing/graded.ts";
 import type { RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import type { Rubrics } from "#processing/rubric.ts";
 import { customOperatorOf } from "#processing/registry.ts";
 import { processingSeed } from "#processing/stream.ts";
 import { textValue } from "#processing/value.ts";
-import type { Value } from "#processing/value.ts";
+import type { Digest, Value } from "#processing/value.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 

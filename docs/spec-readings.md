@@ -5057,6 +5057,23 @@ against it. A reading that is not an information-model-over-XSD case says which 
   (Decided 2026-11-16 by lane R3-RESULTS, from a probe of `fixtures/m5/items/adaptive.xml` in a test; bound to the
   ledger and `@qti-pie/processing` 2026-12-08, plate's results reports being deleted.)
 
+- [`file-value-reference`] **A file value is its octets' SHA-256 digest, its content type and its name, all three required, and two files are
+  the same exactly where all three agree.** Results Reporting says "A file value is any sequence of octets (bytes)
+  qualified by a content-type and an optional filename given to the file (for example, by the candidate when
+  uploading it as part of an interaction)" (QTI Results Reporting 3.0, section 2.7.3, BaseTypeEnum), and QTI gives a
+  file no lexical form. So a value never holds its octets: the host stores them under their digest, and the value
+  names them by it, so evaluating, digesting and storing a file reads no octet and a value is a few characters
+  however large the file. The name is required where the specification calls it optional: the one producer of a
+  file value is an upload, whose client gives a name, and a value without one would give every stored file cell a
+  second form, or a relation of its own, for an absence nothing makes. Sameness compares all three (`QtiFile`'s
+  `sameness`, `#processing/value.ts`), as does the cell the ledger stores (`QtiValue`'s `file` arm), so two uploads of
+  one octet string under two names are two values and a container of files keeps both. A file still has no lexical
+  form: `readValue` refuses one (`no-lexical-form`), so a posted text for a file response is NULL. This binds
+  `@qti-pie/processing`, which holds and compares the value, and the ledger, which stores it; pantry stores no
+  response. This is not a case of documents in conflict: it narrows an optional part the specification allows to
+  the form every producer makes. (Decided 2026-12-11 by lane UPLOAD-CORE, from the upload design round's naming
+  decision.)
+
 - [`standalone-item-session-control`] **Withdrawn.** It read the item session control plate's results report gave an item delivered alone, which no test
   governs. The placement cutover deleted plate's results reports with its test-delivery engine (plate, 2026-11-17),
   and a stage states its own delivery settings instead (the placement mandate, ruling 9), so no package this

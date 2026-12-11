@@ -7,12 +7,11 @@
  * @module
  */
 import type { PatternRead } from "#processing/pattern.ts";
-import type { Digest } from "#processing/graded.ts";
 import type { Rubric } from "#processing/rubric.ts";
 import type { Expression, ItemFilter, LiteralOr, VariableRef } from "#processing/ir.ts";
 import { toFloat } from "#processing/numbers.ts";
 import { single } from "#processing/value.ts";
-import type { Value, ValueType } from "#processing/value.ts";
+import type { Digest, Value, ValueType } from "#processing/value.ts";
 
 /**
  * Why a run failed: a stated limit reached, or a value no variable may hold. A failed run is never

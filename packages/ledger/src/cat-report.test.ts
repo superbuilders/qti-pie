@@ -178,12 +178,12 @@ const textOf = (written: string): Text =>
   isText(written) ? written : assert.fail("an empty text");
 
 /**
- * A file of one octet, unnamed: a file has no text, so what it holds is never read.
+ * A file: a file has no text, so what it holds is never read.
  */
 const fileScalar: Scalars["file"] = {
-  bytes: new Uint8Array([1]),
   contentType: textOf("text/plain"),
-  name: undefined,
+  digest: { sha256: "0".repeat(64) },
+  name: textOf("a.txt"),
 };
 
 /**

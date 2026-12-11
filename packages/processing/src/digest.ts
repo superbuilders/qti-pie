@@ -5,15 +5,14 @@
  *
  * The encoding: each variable by identifier in code-unit order, its identifier and its value
  * length-prefixed; a value its kind, type and members, a float by its IEEE 754 bits (so −0 and 0
- * differ and NaN is one NaN), an integer in decimal, a text length-prefixed, a file by its octets,
- * type and name.
+ * differ and NaN is one NaN), an integer in decimal, a text length-prefixed, a file by its octets'
+ * digest, its type and its name.
  *
  * @module
  */
-import type { Digest } from "#processing/graded.ts";
 import { hexOf, sha256, utf8Bytes } from "#processing/sha256.ts";
 import { singlesOf } from "#processing/value.ts";
-import type { Single, Value, ValueType } from "#processing/value.ts";
+import type { Digest, Single, Value, ValueType } from "#processing/value.ts";
 
 /**
  * Text, length-prefixed by its UTF-16 code units.
@@ -72,9 +71,9 @@ const singleText = (member: Single): string => {
     }
     case "file": {
       return (
-        framed(hexOf(member.value.bytes)) +
+        framed(member.value.digest.sha256) +
         framed(member.value.contentType) +
-        framed(member.value.name ?? "")
+        framed(member.value.name)
       );
     }
   }

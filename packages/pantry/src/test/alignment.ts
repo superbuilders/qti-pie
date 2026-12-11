@@ -757,6 +757,11 @@ const readingEntries = {
       "the census `ReferenceAttribute` (`src/grammar/references.ts`, `asiCensus`, `xiCensus`, `mathmlCensus`, `ssmlCensus`; installed by `src/grammar/install.ts`), each value resolved by `src/import/overlays/package.ts` `referenceRowsOf` with the `xml:base` in scope (`basesOf`), read by R6 `file-exists` over `Reference` and `ReferencePath` (`src/qti/package.ts`)",
     status: "P",
   },
+  "file-value-reference": {
+    owner:
+      "`@qti-pie/processing`'s `QtiFile` holds a file's digest, content type and name and compares all three (`#processing/value.ts`), and the ledger's `QtiValue` stores the three; pantry stores no response",
+    status: "G",
+  },
   "fixed-child-placement": {
     owner: "withdrawn: plate's test-delivery engine is deleted",
     status: "meta",
@@ -1710,7 +1715,7 @@ const readingEntries = {
   },
   "typed-value-one-reader": {
     owner:
-      "admission's \"Typed value\", \"Typed attribute value\" and \"Value cardinality\" (`typedValuesOf`, `src/import/admit.ts`) over processing's `readTypedText` and `readTypedAttribute` (`@qti-pie/processing/lexical.ts`), the readers plate's declarations read every value by (`#plate/model/declarations.ts`); held by `src/import/admit.test.ts`'s box against plate's `openAdmitted`",
+      'admission\'s "Typed value", "Typed attribute value" and "Value cardinality" (`typedValuesOf`, `src/import/admit.ts`) over processing\'s `readTypedText` and `readTypedAttribute` (`@qti-pie/processing/lexical.ts`), the readers plate\'s declarations read every value by (`#plate/model/declarations.ts`); held by `src/import/admit.test.ts`\'s box against plate\'s `openAdmitted`',
     status: "G",
   },
   "typed-value-whitespace": {

@@ -31,7 +31,6 @@ import type {
   SittingGrade,
   SittingInput,
 } from "#processing/grade.ts";
-import type { Digest } from "#processing/graded.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem, CompiledTest } from "#processing/program.ts";
@@ -39,7 +38,7 @@ import { takeWith } from "#processing/session.ts";
 import type { Failed, Take } from "#processing/session.ts";
 import type { Rubrics } from "#processing/rubric.ts";
 import type { Seed } from "#processing/stream.ts";
-import type { Value } from "#processing/value.ts";
+import type { Digest, Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**

@@ -26,7 +26,7 @@ import {
 } from "#processing/digest.ts";
 import type { Fields } from "#processing/digest.ts";
 import { evaluateExpression, runProcessing } from "#processing/engine.ts";
-import type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
+import type { GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 import type { ExpressionKind } from "#processing/ir.ts";
 import type { OperatorTable } from "#processing/operators/operator.ts";
 import { correctOrDeclared, declaredAs, orDeclared } from "#processing/program.ts";
@@ -44,7 +44,7 @@ import type { Attempt, Failed, ItemResult, Prior, Take } from "#processing/sessi
 import { drawStream, responseLabel, templateLabel } from "#processing/stream.ts";
 import type { Seed } from "#processing/stream.ts";
 import { nullOf, single, textValue } from "#processing/value.ts";
-import type { Value } from "#processing/value.ts";
+import type { Digest, Value } from "#processing/value.ts";
 
 /**
  * The grade's key: a symbol this module holds and never exports. The package's `exports` map lists

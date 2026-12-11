@@ -6,16 +6,7 @@
  *
  * @module
  */
-
-/**
- * A SHA-256 digest.
- */
-export interface Digest {
-  /**
-   * The digest, as 64 lowercase hexadecimal digits.
-   */
-  readonly sha256: string;
-}
+import type { Digest } from "#processing/value.ts";
 
 /**
  * An instant as the database stamps it.
