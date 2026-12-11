@@ -57,9 +57,10 @@
  *   mat's background that travels less than half a counter is a tap of the mat, which takes the
  *   chosen counter, while one that travels further moves nothing and keeps the choice.
  * - CT9 also: a press on a tray counter let go over the mat with no move between is a drag let go
- *   there, and a tap's drift is measured in CSS pixels on the screen, so on a page too narrow for
- *   the board's design size a finger drifting 18 px on the open mat, or 15 px on the ten frame,
- *   still taps.
+ *   there; a drag let go while the animation frame its last move asked for is still to run lands
+ *   there too, the frame cancelled; and a tap's drift is measured in CSS pixels on the screen, so
+ *   on a page too narrow for the board's design size a finger drifting 18 px on the open mat, or 15
+ *   px on the ten frame, still taps.
  * - CT10, completion ends the input: once the host completes the PCI, a drag under way moves nothing
  *   and leaves no counter following the pointer, and neither taps nor the keyboard move a counter
  *   or fire a change.
@@ -1630,6 +1631,39 @@ const jumped = (trays: Trays, played: Played) =>
   );
 
 /**
+ * Hold CT9's carry rule: a drag let go while the animation frame its last move asked for is still
+ * to run lands where it is let go, the frame cancelled, so the carry never draws the counter again
+ * after the drop.
+ *
+ * @param trays The trays.
+ * @param played The item as played.
+ * @returns The check.
+ */
+const releasedBeforeCarry = (trays: Trays, played: Played) =>
+  Effect.scoped(
+    Effect.gen(function* releaseBeforeCarry() {
+      const tray = yield* running(trays, played, empty);
+
+      const cancelled = yield* Effect.orDie(
+        tray.releaseBeforeCarry(
+          { at: 0, kind: "counter", zone: "tray" },
+          { kind: "zone", zone: "mat" },
+        ),
+      );
+      assert.strictEqual(
+        cancelled,
+        1,
+        "CT9: a drag let go before its carry's frame runs cancels that frame, once",
+      );
+      assert.strictEqual(
+        (yield* Effect.orDie(tray.look)).mat,
+        1,
+        "CT9: a drag let go before its carry's frame runs moves the counter",
+      );
+    }),
+  );
+
+/**
  * Hold CT9's screen rule: on a page `width` CSS pixels wide, where the board is drawn smaller, a
  * finger that drifts `drift` CSS pixels on a tray counter still chooses it.
  *
@@ -2130,7 +2164,6 @@ const reviewedUnrun: readonly string[] = [
   "(event              ) => {\n        if (event.button !== 0)  ⟨{\n          return;\n        }⟩",
   "s.pressable(event, at);\n\n        if (pressed === undefined)  ⟨{\n          return;\n        }⟩",
   "ndlers.onCarry(under.pressed, under.newest);\n            })  ⟨?? 0⟩",
-  "r = press;\n\n        if (under?.pointer !== event.pointerId)  ⟨{\n          return;\n        }⟩",
   ", supply        ) => {\n    if (bound === undefined)  ⟨{\n      return { count: 0, unreadable: false };\n    }⟩",
   'e) => node.nodeType === Node.TEXT_NODE && (node.textContent  ⟨?? ""⟩',
   ');\n    }\n\n    const width = img.getAttribute("width")  ⟨?? ""⟩',
@@ -2907,6 +2940,8 @@ layer(TraysLayer)("the counter tray", (it) => {
 
         yield* jumped(trays, openMat);
         yield* jumped(trays, tenFrame);
+        yield* releasedBeforeCarry(trays, openMat);
+        yield* releasedBeforeCarry(trays, tenFrame);
         yield* narrowDrift(trays, openMat, 200, 18);
         yield* narrowDrift(trays, tenFrame, 400, 15);
       }),

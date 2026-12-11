@@ -1767,6 +1767,19 @@ export interface Running {
    */
   readonly jump: (from: Spot, to: Spot) => Effect.Effect<void, GestureFailure>;
   /**
+   * Press the mouse on one spot, then, in one task of the page, carry the pointer to another spot
+   * and let it go there, so the release comes while the animation frame the carry's last move asked
+   * for is still to run, as a release Chrome delivers before the next frame does; then let the
+   * mouse itself go there and wait until the page has settled.
+   *
+   * A frame runs between two tasks, never inside one, so the frame is still to run at the release
+   * whatever the machine's load. The carry and its release in that task are the page's own pointer
+   * events, untrusted, which the harness's receipts never count: the press before them and the
+   * mouse's release after them are Chrome's own. Gives how many animation frames the release
+   * cancelled, counted at the page's own window.
+   */
+  readonly releaseBeforeCarry: (from: Spot, to: Spot) => Effect.Effect<number, GestureFailure>;
+  /**
    * Press the mouse on one spot, then move it toward another in `moves` steps with no button held,
    * as when something outside the page takes the release before the pointer first moves (one step:
    * straight to the other spot), then wait until the page has settled.
@@ -1833,6 +1846,57 @@ const settle = (page: Page): Effect.Effect<void, CounterTrayFailure> =>
         ? Effect.void
         : failed("waited for the page to settle", "the page has none of the harness's listeners"),
   );
+
+/**
+ * In the page, as one task: carry the mouse's held press halfway and then all the way to `end`, as
+ * two moves with the button held, and let it go there, each the pointer event the board listens
+ * for, at the page's own points, which are the board's document's client coordinates. The first
+ * move travels past the drag distance and lifts the counter; the second asks for the carry's
+ * animation frame; the release comes before that frame can run, since HTML's event loop runs
+ * animation-frame callbacks only between tasks. Runs in the page.
+ *
+ * @param points Where the press went down and where the release comes, on the page.
+ * @param points.end Where the carry ends and the release comes.
+ * @param points.start Where the press went down.
+ * @returns How many animation frames the window cancelled while the events were dispatched; -1
+ *   when the page holds no board.
+ */
+const carriedInOneTask = (points: { readonly end: Point; readonly start: Point }): number => {
+  const board = document.querySelector("svg[data-board]");
+  if (board === null) {
+    return -1;
+  }
+
+  const held = { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse" } as const;
+  const half = {
+    x: (points.start.x + points.end.x) / 2,
+    y: (points.start.y + points.end.y) / 2,
+  };
+  const cancel = window.cancelAnimationFrame.bind(window);
+  let cancelled = 0;
+  window.cancelAnimationFrame = (handle) => {
+    cancelled += 1;
+    cancel(handle);
+  };
+  for (const at of [half, points.end]) {
+    document.dispatchEvent(
+      new PointerEvent("pointermove", { ...held, buttons: 1, clientX: at.x, clientY: at.y }),
+    );
+  }
+
+  board.dispatchEvent(
+    new PointerEvent("pointerup", {
+      ...held,
+      button: 0,
+      buttons: 0,
+      clientX: points.end.x,
+      clientY: points.end.y,
+    }),
+  );
+  window.cancelAnimationFrame = cancel;
+
+  return cancelled;
+};
 
 /**
  * Send one of Chrome's own mouse events at a point, with the buttons held.
@@ -2226,6 +2290,37 @@ const startIn = (
           (changed) => changed.value,
         ),
       ),
+      releaseBeforeCarry: (from, to) =>
+        Effect.gen(function* releasedBeforeCarry() {
+          let cancelled = -1;
+
+          yield* cdpMouse(page, from, to, ({ end, mouse, start }) => ({
+            kind: "release",
+            sent: Effect.andThen(
+              Effect.tap(
+                attempt("carried the pointer and let it go in one task", () =>
+                  page.evaluate(carriedInOneTask, { end, start }),
+                ),
+                (counted) =>
+                  Effect.sync(() => {
+                    cancelled = counted;
+                  }),
+              ),
+              Effect.flatMap(aimOf(page, to), (drop) =>
+                releaseInto(
+                  page.mainFrame(),
+                  attempt,
+                  `let the mouse go over ${nameOf(drop.meant)}, after the carry's release`,
+                  drop,
+                  "mouse",
+                  (aim) => mouse("mouseReleased", aim, 0),
+                ),
+              ),
+            ).pipe(Effect.asVoid),
+          }));
+
+          return cancelled;
+        }),
       resize: (width) =>
         attempt("resized the page", () => page.setViewportSize({ height: 900, width })),
       rightClickMidDrag: (from, to) =>
