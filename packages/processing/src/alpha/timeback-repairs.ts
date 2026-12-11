@@ -62,6 +62,10 @@ export { enterableKeys } from "#processing/alpha/timeback/enterable-keys.ts";
 export { strayChoices } from "#processing/alpha/timeback/stray-choices.ts";
 export { repeatedPoolChoices } from "#processing/alpha/timeback/repeated-pool-choices.ts";
 export { apartAnswers, sharedResponses } from "#processing/alpha/timeback/shared-responses.ts";
+export { shiftedAnswers } from "#processing/alpha/timeback/shifted-answers.ts";
+export type { ResponseShift } from "#processing/alpha/timeback/shifted-answers.ts";
+export { convertedAnswers } from "#processing/alpha/timeback/converted-answers.ts";
+export type { AnswerTranslation } from "#processing/alpha/timeback/converted-answers.ts";
 export { unprefixedGaps } from "#processing/alpha/timeback/unprefixed-gaps.ts";
 export type { GapsNamed, UnprefixedGaps } from "#processing/alpha/timeback/unprefixed-gaps.ts";
 export type {
