@@ -2,10 +2,10 @@
  * A package's bundle text (`bundleTextOf` of `#timeback/bundle.ts`) against the two invariants a
  * reuse rests on, over every bundle of a small space that reaches each part: two digests, two
  * extractors, every set of media files over two paths and two file digests (a path at most once),
- * and every set of reference targets over two positions, two attributes and two keys (a reference
- * at most once). Equal bundles, as sets, have one text whatever order their parts are listed in,
- * and unequal bundles have different texts, so a stored bundle names one package and a package
- * that resolves to anything else is never reused.
+ * and every set of reference targets over two positions, two attributes, two keys and two served
+ * hrefs (a reference at most once). Equal bundles, as sets, have one text whatever order their
+ * parts are listed in, and unequal bundles have different texts, so a stored bundle names one
+ * package and a package that resolves to anything else is never reused.
  *
  * @module
  */
@@ -61,7 +61,7 @@ const mediaSets: readonly (readonly BundleMedia[])[] = subsets(["a.png", "b/c.pn
 
 /**
  * Every set of reference targets over two positions and two attributes, each reference at most
- * once, naming either of two keys.
+ * once, naming either of two keys, each served in either of two hrefs.
  */
 const targetSets: readonly (readonly BundleTarget[])[] = subsets([
   { name: "href", start: 2n },
@@ -71,8 +71,13 @@ const targetSets: readonly (readonly BundleTarget[])[] = subsets([
   references.reduce<readonly (readonly BundleTarget[])[]>(
     (sets, reference) =>
       sets.flatMap((set) => [
-        [...set, { ...reference, identifier: "k-1", kind: "item" }],
-        [...set, { ...reference, identifier: "k-2", kind: "stimulus" }],
+        [...set, { ...reference, identifier: "k-1", kind: "item", served: "stimuli/k-1" }],
+        [...set, { ...reference, identifier: "k-1", kind: "item", served: "https://x.test/k-1" }],
+        [...set, { ...reference, identifier: "k-2", kind: "stimulus", served: "stimuli/k-2" }],
+        [
+          ...set,
+          { ...reference, identifier: "k-2", kind: "stimulus", served: "https://x.test/k-2" },
+        ],
       ]),
     [[]],
   ),

@@ -162,6 +162,10 @@ export const documentLaws = {
     source:
       "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-16 range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text",
   },
+  "Reference slot": {
+    source:
+      "QTI-service via the coordinator (2026-12-11): each external reference's href is served as the source item had it, per reference; the stored text holds the urn, a slot holds its UTF-16 range in text order, and every reference of a version's document has its slot and its served href",
+  },
   "Reference target": {
     source:
       "plan §3 (tests across packages), timeback-layer-review F1-F3 and design T: each external reference of a bundled document names a key of its kind, as its bytes say, whether or not that key exists, keyed by pantry's DocumentReference row, and every one has its target",
@@ -612,6 +616,18 @@ export const VersionRepair = named(
 );
 
 /**
+ * An external reference's href as the source document had it, which every reply serves in its
+ * place: TimeBack's callers read it in the XML and the JSON, and its two shapes (`stimuli/<uuid>`,
+ * relative, and `https://qti.alpha-1edtech.ai/api/stimuli/<id>`, absolute: 8,706 in DEC31) are kept
+ * per reference, never derived from the stored `urn:timeback:stimulus:<identifier>`. Any nonempty
+ * text of no control character, within the bytes a URL of TimeBack's takes.
+ */
+export const ServedHref = g.str.and(
+  g.str.bytes(2048),
+  g.str.regex("^[^\\u{1}-\\u{1F}\\u{7F}]+$", "u"),
+);
+
+/**
  * The key each external reference of a bundled document names: a test's item ref, an item's
  * stimulus ref, keyed by pantry's `DocumentReference` row (its element and attribute), so the
  * target is a typed key, in document order, with no href parsed at read time. It is a fact of the
@@ -621,7 +637,8 @@ export const VersionRepair = named(
  * which the API checks before the write (TimeBack's 422) by `standingsOf`.
  * `refKind` and `scope` copy the reference's own, `scope` always `external` (a TimeBack package
  * holds one document, so every reference it makes leaves it), which a plain containment into
- * pantry's row then holds; `kind` is the root `refKind` names (`RefKindRoot`).
+ * pantry's row then holds; `kind` is the root `refKind` names (`RefKindRoot`). `served` is the href
+ * as the source item had it, which a reply writes in place of the stored one ({@link XmlRefSlot}).
  */
 export const ReferenceTarget = named(
   "Reference target",
@@ -635,6 +652,7 @@ export const ReferenceTarget = named(
       path: EntryPath,
       refKind: g.closedId(ReferenceKind),
       scope: g.closedId(ReferenceScope, { only: ["external"] }),
+      served: ServedHref,
       start: DocumentReference.fields.start,
     },
     ["package", "path", "start", "name"],
@@ -689,9 +707,11 @@ export const ContentJson = named(
     "ContentJson",
     {
       extractor: g.closedId(ExtractorVersion),
+      refSlots: g.natural,
       slots: g.natural,
       text: ReplyText,
       xml: g.sha256,
+      xmlRefSlots: g.natural,
       xmlSlots: g.natural,
     },
     ["xml", "extractor"],
@@ -758,6 +778,54 @@ export const JsonSlot = named(
   g.relation(
     "JsonSlot",
     { ...slotFields, extractor: g.closedId(ExtractorVersion), xml: g.sha256 },
+    ["xml", "extractor", "place"],
+  ),
+);
+
+/**
+ * The fields of a reference slot: where in its text an external reference's href stands (its value,
+ * `urn:timeback:stimulus:<identifier>` as the converter stores it), in UTF-16 code units from
+ * `from` up to `to`, how a reply writes the served href there (`encoding`), the end of the
+ * reference slot before it (`after`), its text's length and count of reference slots (`units` and
+ * `slots`), and the reference it is, pantry's `DocumentReference` row by its element's position and
+ * attribute (`start`, `name`), whose {@link ReferenceTarget} of the version's package gives the
+ * href served there. Reference slots are numbered apart from media slots: the two never share an
+ * attribute.
+ */
+const refSlotFields = {
+  after: g.natural,
+  encoding: g.closedId(SlotEncoding),
+  from: g.natural,
+  name: DocumentReference.fields.name,
+  place: g.natural,
+  slots: g.natural,
+  start: DocumentReference.fields.start,
+  to: g.natural,
+  units: g.natural,
+} as const;
+
+/**
+ * Each external reference of a stored XML text, numbered from 0 in text order, keyed by the text's
+ * digest and extractor, as {@link XmlSlot} numbers its media.
+ */
+export const XmlRefSlot = named(
+  "Reference slot",
+  g.relation(
+    "XmlRefSlot",
+    { ...refSlotFields, extractor: g.closedId(ExtractorVersion), xml: g.sha256 },
+    ["xml", "extractor", "place"],
+  ),
+);
+
+/**
+ * Each external reference of a stored text's JSON ({@link ContentJson}), as {@link XmlRefSlot}
+ * numbers the XML's.
+ */
+export const JsonRefSlot = named(
+  "Reference slot",
+  g.relation(
+    "JsonRefSlot",
+    { ...refSlotFields, extractor: g.closedId(ExtractorVersion), xml: g.sha256 },
     ["xml", "extractor", "place"],
   ),
 );
@@ -859,6 +927,8 @@ export const TimebackStored = g.schema.extend(
     SlotEncoding,
     XmlSlot,
     JsonSlot,
+    XmlRefSlot,
+    JsonRefSlot,
     BodyContent,
     VersionBody,
     BodySlot,
@@ -1206,6 +1276,80 @@ export const TimebackStored = g.schema.extend(
         g.on(JsonSlot, "xml", "extractor", "place"),
       ),
     ),
+    named("Reference slot", g.key(g.on(XmlRefSlot, "xml", "extractor", "place", "to"))),
+    named("Reference slot", g.key(g.on(XmlRefSlot, "xml", "extractor", "start", "name"))),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(XmlRefSlot, "xml", "extractor", g.pred("place"), "after"),
+        g.on(XmlRefSlot, "xml", "extractor", "place", "to"),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.check("Xml_ref_slot_within", XmlRefSlot, (s) =>
+        s.and([
+          s.le(s.after, s.from),
+          s.lt(s.from, s.to),
+          s.le(s.to, s.units),
+          s.lt(s.place, s.slots),
+          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        ]),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.contained(g.on(XmlRefSlot, "xml", "units"), g.on(Content, "digest", "units")),
+    ),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(XmlRefSlot, "xml", "extractor", "slots"),
+        g.on(ContentJson, "xml", "extractor", "xmlRefSlots"),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(ContentJson, "xml", "extractor", g.pred("xmlRefSlots")),
+        g.on(XmlRefSlot, "xml", "extractor", "place"),
+      ),
+    ),
+    named("Reference slot", g.key(g.on(JsonRefSlot, "xml", "extractor", "place", "to"))),
+    named("Reference slot", g.key(g.on(JsonRefSlot, "xml", "extractor", "start", "name"))),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(JsonRefSlot, "xml", "extractor", g.pred("place"), "after"),
+        g.on(JsonRefSlot, "xml", "extractor", "place", "to"),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.check("Json_ref_slot_within", JsonRefSlot, (s) =>
+        s.and([
+          s.le(s.after, s.from),
+          s.lt(s.from, s.to),
+          s.le(s.to, s.units),
+          s.lt(s.place, s.slots),
+          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        ]),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(JsonRefSlot, "xml", "extractor", "units", "slots"),
+        g.on(ContentJson, "xml", "extractor", "units", "refSlots"),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(ContentJson, "xml", "extractor", g.pred("refSlots")),
+        g.on(JsonRefSlot, "xml", "extractor", "place"),
+      ),
+    ),
     named("Media slot", g.key(g.on(BodySlot, "bodyDigest", "place", "to"))),
     named(
       "Media slot",
@@ -1288,6 +1432,53 @@ export const BundledExternalReference = g.derived(
       .match(DocumentReference, { name, package: pkg, path, scope: "external", start })
       .match(PackageBundle, { package: pkg })
       .find({ name, package: pkg, path, start });
+  }),
+);
+
+/**
+ * Each external reference a kept version's texts hold a slot for, of the version's package: every
+ * one is a {@link ReferenceTarget}, so a GET's join to the served href never drops a slot
+ * ("Reference slot"). A law's side, read at COMMIT.
+ */
+export const VersionReferenceSlot = g.derived(
+  "VersionReferenceSlot",
+  g
+    .query(TimebackStored)
+    .rule((r) => {
+      const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "xmlRefVersion");
+      const { name, start } = g.v(XmlRefSlot, "xmlRefSlot");
+
+      return r
+        .match(VersionDocument, { digest, extractor, package: pkg, path })
+        .match(XmlRefSlot, { extractor, name, start, xml: digest })
+        .find({ name, package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "jsonRefVersion");
+      const { name, start } = g.v(JsonRefSlot, "jsonRefSlot");
+
+      return r
+        .match(VersionDocument, { digest, extractor, package: pkg, path })
+        .match(JsonRefSlot, { extractor, name, start, xml: digest })
+        .find({ name, package: pkg, path, start });
+    }),
+);
+
+/**
+ * Each reference target of a kept version's document, by the version's text: every one has its
+ * slot in the stored XML ("Reference slot"), so no reply serves a stored urn. A law's side, read
+ * at COMMIT.
+ */
+export const VersionTarget = g.derived(
+  "VersionTarget",
+  g.query(TimebackStored).rule((r) => {
+    const { digest, extractor, package: pkg, path } = g.v(VersionDocument, "targetVersion");
+    const { name, start } = g.v(ReferenceTarget, "versionTarget");
+
+    return r
+      .match(VersionDocument, { digest, extractor, package: pkg, path })
+      .match(ReferenceTarget, { name, package: pkg, path, start })
+      .find({ extractor, name, start, xml: digest });
   }),
 );
 
@@ -1490,7 +1681,16 @@ export const VersionAfter = g.derived(
 export const Timeback = g.schema.extend(
   [TimebackStored],
   "Timeback",
-  [CurrentChange, ChangeStep, VersionAdded, VersionAfter, BundledExternalReference, VersionMedia],
+  [
+    CurrentChange,
+    ChangeStep,
+    VersionAdded,
+    VersionAfter,
+    BundledExternalReference,
+    VersionMedia,
+    VersionReferenceSlot,
+    VersionTarget,
+  ],
   [
     named(
       "Revisions rise",
@@ -1582,6 +1782,20 @@ export const Timeback = g.schema.extend(
       g.contained(
         g.on(VersionMedia, "package", "path", "target"),
         g.on(MediaReference, "package", "path", "target"),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(VersionReferenceSlot, "package", "path", "start", "name"),
+        g.on(ReferenceTarget, "package", "path", "start", "name"),
+      ),
+    ),
+    named(
+      "Reference slot",
+      g.contained(
+        g.on(VersionTarget, "xml", "extractor", "start", "name"),
+        g.on(XmlRefSlot, "xml", "extractor", "start", "name"),
       ),
     ),
   ],

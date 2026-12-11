@@ -76,13 +76,26 @@ const png = Buffer.from(
 const pngDigest = g.Sha256.ofBytes(png);
 
 /**
+ * The stimulus every item refers to, as the converter stores its ref, and the href the source item
+ * had, which every reply serves in its place.
+ */
+const stimulusUrn = "urn:timeback:stimulus:stim-1";
+const servedHref = "stimuli/stim-1";
+
+/**
+ * The item's stimulus ref, pantry's `DocumentReference` row by its element's preorder position
+ * (the root is 0, the ref its first child) and attribute.
+ */
+const stimulusRef = { name: "href", start: 1n } as const;
+
+/**
  * An item whose prompt shows the image: one media reference, at `src`.
  *
  * @param name - The item's identifier, the key's name.
  * @returns Its canonical XML.
  */
 const itemXml = (name: string) =>
-  `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-item-body><p>Which is even? <img src="${imagePath}" alt="a pixel"/></p></qti-item-body></qti-assessment-item>`;
+  `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-assessment-stimulus-ref identifier="s" href="${stimulusUrn}" title="s"/><qti-item-body><p>Which is even? <img src="${imagePath}" alt="a pixel"/></p></qti-item-body></qti-assessment-item>`;
 
 /**
  * A slot of `text` at the first occurrence of the image's path: its UTF-16 range, as the host
@@ -108,6 +121,59 @@ const slotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
 };
 
 /**
+ * QTI-service's JSON of an item's content, its stimulus ref's href as given.
+ *
+ * @param name - The item's identifier.
+ * @param href - The stimulus ref's href.
+ * @returns The JSON text.
+ */
+const contentOf = (name: string, href: string) =>
+  `{"body":{"img":{"src":"${imagePath}"}},"identifier":"${name}","stimulus":{"href":"${href}"}}`;
+
+/**
+ * The reference slot of `text` at its stimulus ref's urn: its UTF-16 range, the first and only
+ * reference slot of its text.
+ *
+ * @param text - The text.
+ * @param encoding - How the served href is written there.
+ * @returns The slot.
+ */
+const refSlotOf = (text: string, encoding: "jsonString" | "xmlAttribute") => {
+  const from = text.indexOf(stimulusUrn);
+
+  return {
+    ...stimulusRef,
+    after: 0n,
+    encoding,
+    from: BigInt(from),
+    place: 0n,
+    slots: 1n,
+    to: BigInt(from + stimulusUrn.length),
+    units: BigInt(text.length),
+  } as const;
+};
+
+/**
+ * A text with each reference slot's range replaced by its served href, as a GET's host writes it
+ * (the served href holds no character either encoding escapes).
+ *
+ * @param text - The stored text.
+ * @param slots - Its reference slots.
+ * @returns The served text.
+ */
+const served = (
+  text: string,
+  slots: readonly { readonly from: bigint; readonly served: string; readonly to: bigint }[],
+) =>
+  slots
+    .toSorted((a, b) => (a.from < b.from ? 1 : -1))
+    .reduce(
+      (out, slot) =>
+        `${out.slice(0, Number(slot.from))}${slot.served}${out.slice(Number(slot.to))}`,
+      text,
+    );
+
+/**
  * The relations the read names, each read at one key.
  */
 const readRelations = [
@@ -120,11 +186,14 @@ const readRelations = [
   "document_metadata",
   "document_owner",
   "json_slot",
+  "json_ref_slot",
   "media",
+  "reference_target",
   "test_tool",
   "test_tools",
   "version_body",
   "version_document",
+  "xml_ref_slot",
   "xml_slot",
 ] as const;
 
@@ -132,6 +201,11 @@ const readRelations = [
  * The slots one reply reads, each one probe of the package's media.
  */
 const slotsRead = 3;
+
+/**
+ * The reference slots one reply reads, each one probe of the version's reference targets.
+ */
+const refSlotsRead = 2;
 
 /**
  * The parameters and facts of a create that publishes a new item package: the key `name`, its
@@ -144,14 +218,14 @@ const slotsRead = 3;
 const createdItem = (name: string, pkg: string) => {
   const xml = itemXml(name);
   const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
-  const content = JSON.stringify({ body: { img: { src: imagePath } }, identifier: name });
+  const content = contentOf(name, stimulusUrn);
   const body = JSON.stringify({ media: imagePath, title: name });
   const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
   const bundle = bundleDigestOf({
     digest: xmlDigest,
     extractor: "t1",
     media: [{ mediaDigest: pngDigest, path: imagePath }],
-    targets: [],
+    targets: [{ ...stimulusRef, identifier: "stim-1", kind: "stimulus", served: servedHref }],
   });
   const packageDigest = g.Sha256.ofBytes(
     new TextEncoder().encode(
@@ -171,7 +245,17 @@ const createdItem = (name: string, pkg: string) => {
         Choice: [],
         ChoiceRename: [],
         Content: [{ text: xml }],
-        ContentJson: [{ extractor: "t1", slots: 1n, text: content, xml: xmlDigest, xmlSlots: 1n }],
+        ContentJson: [
+          {
+            extractor: "t1",
+            refSlots: 1n,
+            slots: 1n,
+            text: content,
+            xml: xmlDigest,
+            xmlRefSlots: 1n,
+            xmlSlots: 1n,
+          },
+        ],
         CustomOperatorCall: [],
         CustomOperatorDefinition: [],
         CustomOperatorOperand: [],
@@ -189,7 +273,9 @@ const createdItem = (name: string, pkg: string) => {
         ],
         DocumentMetadata: [],
         DocumentOwner: [],
-        DocumentReference: [],
+        DocumentReference: [
+          { ...stimulusRef, kind: "stimulusRef", package: pkg, path: itemPath, scope: "external" },
+        ],
         DocumentVersion: [{ ...version, content: "kept", seq: 0n }],
         Interaction: [],
         InteractionExpectedLength: [],
@@ -204,6 +290,7 @@ const createdItem = (name: string, pkg: string) => {
             timeDependent: false,
           },
         ],
+        JsonRefSlot: [{ ...refSlotOf(content, "jsonString"), extractor: "t1", xml: xmlDigest }],
         JsonSlot: [{ ...slotOf(content, "jsonString"), extractor: "t1", xml: xmlDigest }],
         Media: [{ mediaDigest: pngDigest, mediaType: "image/png", package: pkg, path: imagePath }],
         MediaReference: [{ package: pkg, path: itemPath, target: imagePath }],
@@ -215,7 +302,18 @@ const createdItem = (name: string, pkg: string) => {
         OutcomeHiddenFromCandidate: [],
         Package: [{ digest: packageDigest, package: pkg }],
         PackageBundle: [{ bundle, package: pkg }],
-        ReferenceTarget: [],
+        ReferenceTarget: [
+          {
+            ...stimulusRef,
+            identifier: "stim-1",
+            kind: "stimulus",
+            package: pkg,
+            path: itemPath,
+            refKind: "stimulusRef",
+            scope: "external",
+            served: servedHref,
+          },
+        ],
         RubricBlockView: [],
         Scope: [],
         ScorerRubric: [],
@@ -237,6 +335,7 @@ const createdItem = (name: string, pkg: string) => {
         ],
         VersionRepair: [],
         VersionSource: [{ ...version, digest: xmlDigest }],
+        XmlRefSlot: [{ ...refSlotOf(xml, "xmlAttribute"), extractor: "t1", xml: xmlDigest }],
         XmlSlot: [{ ...slotOf(xml, "xmlAttribute"), extractor: "t1", xml: xmlDigest }],
       },
     },
@@ -335,6 +434,16 @@ describe("a TimeBack GET", () => {
             assert.strictEqual(reply?.xmlSlots.length, 1, "the text's one slot");
             assert.strictEqual(reply?.jsonSlots.length, 1, "the JSON's one slot");
             assert.strictEqual(reply?.bodySlots.length, 1, "the body's one slot");
+            assert.strictEqual(
+              served(reply?.xml ?? "", reply?.xmlRefSlots ?? []),
+              itemXml(name).replace(stimulusUrn, servedHref),
+              "the XML serves the stimulus ref as the source item had it",
+            );
+            assert.strictEqual(
+              served(reply?.content ?? "", reply?.jsonRefSlots ?? []),
+              contentOf(name, servedHref),
+              "the JSON serves the stimulus ref as the source item had it",
+            );
 
             const { tables } = yield* db.workload.replyOf.measure(input);
             const touched = tables.filter((table) => table.scans > 0 || table.indexes.length > 0);
@@ -343,7 +452,11 @@ describe("a TimeBack GET", () => {
             for (const table of touched) {
               assert.strictEqual(table.scans, 0, `${table.table}: no sequential scan`);
               const searches = table.indexes.reduce((sum, index) => sum + index.searches, 0);
-              const bound = table.table.endsWith("media") ? slotsRead : 1;
+              const bound = table.table.endsWith("media")
+                ? slotsRead
+                : table.table.endsWith("reference_target")
+                  ? refSlotsRead
+                  : 1;
               assert.isAtMost(searches, bound, `${table.table}: ${bound} index descent(s)`);
             }
 

@@ -56,6 +56,10 @@ CREATE INDEX "__document_version_ix_identifier_kind_pred_number_alpdhpbycb" ON "
 
 CREATE INDEX "__document_version_ix_identifier_kind_seq_ak6y7al6il" ON "timeback_stored"."document_version" USING btree ("identifier", "kind", "seq");
 
+CREATE INDEX "__json_ref_slot_ix_after_extractor_xml_pred_place_qurv2dgowl" ON "timeback_stored"."json_ref_slot" USING btree ("after", "extractor", "xml", "__pred_place_py3ks2odc7");
+
+CREATE INDEX "__json_ref_slot_ix_slots_units_extractor_xml_jpg3564cjn" ON "timeback_stored"."json_ref_slot" USING btree ("slots", "units", "extractor", "xml");
+
 CREATE INDEX "__json_slot_ix_after_extractor_xml_pred_place_py_3_muxwwevlez" ON "timeback_stored"."json_slot" USING btree ("after", "extractor", "xml", "__pred_place_py3ks2odc7");
 
 CREATE INDEX "__json_slot_ix_slots_units_extractor_xml_7vxpvodoz4" ON "timeback_stored"."json_slot" USING btree ("slots", "units", "extractor", "xml");
@@ -72,7 +76,13 @@ CREATE INDEX "__version_document_ix_digest_extractor_kind_name_h7t7kksnwz" ON "t
 
 CREATE INDEX "__version_document_ix_identifier_kind_name_khgrvtygor" ON "timeback_stored"."version_document" USING btree ("identifier", "kind", "name");
 
-CREATE INDEX "__version_document_ix_package_vtngdx35a7" ON "timeback_stored"."version_document" USING btree ("package");
+CREATE INDEX "__version_document_ix_package_path_62wmqowa63" ON "timeback_stored"."version_document" USING btree ("package", "path");
+
+CREATE INDEX "__xml_ref_slot_ix_after_extractor_xml_pred_place_py_krvkrvwpds" ON "timeback_stored"."xml_ref_slot" USING btree ("after", "extractor", "xml", "__pred_place_py3ks2odc7");
+
+CREATE INDEX "__xml_ref_slot_ix_slots_extractor_xml_notadpvvye" ON "timeback_stored"."xml_ref_slot" USING btree ("slots", "extractor", "xml");
+
+CREATE INDEX "__xml_ref_slot_ix_units_xml_x76mezb2eb" ON "timeback_stored"."xml_ref_slot" USING btree ("units", "xml");
 
 CREATE INDEX "__xml_slot_ix_after_extractor_xml_pred_place_py_3_tcldgi5mlt" ON "timeback_stored"."xml_slot" USING btree ("after", "extractor", "xml", "__pred_place_py3ks2odc7");
 
@@ -142,6 +152,10 @@ COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_pred_n
 
 COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_seq_ak6y7al6il" IS 'btree index DocumentVersion(identifier, kind, seq)';
 
+COMMENT ON INDEX "timeback_stored"."__json_ref_slot_ix_after_extractor_xml_pred_place_qurv2dgowl" IS 'btree index JsonRefSlot(after, extractor, xml, __pred_place_py3ks2odc7)';
+
+COMMENT ON INDEX "timeback_stored"."__json_ref_slot_ix_slots_units_extractor_xml_jpg3564cjn" IS 'btree index JsonRefSlot(slots, units, extractor, xml)';
+
 COMMENT ON INDEX "timeback_stored"."__json_slot_ix_after_extractor_xml_pred_place_py_3_muxwwevlez" IS 'btree index JsonSlot(after, extractor, xml, __pred_place_py3ks2odc7)';
 
 COMMENT ON INDEX "timeback_stored"."__json_slot_ix_slots_units_extractor_xml_7vxpvodoz4" IS 'btree index JsonSlot(slots, units, extractor, xml)';
@@ -158,7 +172,13 @@ COMMENT ON INDEX "timeback_stored"."__version_document_ix_digest_extractor_kind_
 
 COMMENT ON INDEX "timeback_stored"."__version_document_ix_identifier_kind_name_khgrvtygor" IS 'btree index VersionDocument(identifier, kind, name)';
 
-COMMENT ON INDEX "timeback_stored"."__version_document_ix_package_vtngdx35a7" IS 'btree index VersionDocument(package)';
+COMMENT ON INDEX "timeback_stored"."__version_document_ix_package_path_62wmqowa63" IS 'btree index VersionDocument(package, path)';
+
+COMMENT ON INDEX "timeback_stored"."__xml_ref_slot_ix_after_extractor_xml_pred_place_py_krvkrvwpds" IS 'btree index XmlRefSlot(after, extractor, xml, __pred_place_py3ks2odc7)';
+
+COMMENT ON INDEX "timeback_stored"."__xml_ref_slot_ix_slots_extractor_xml_notadpvvye" IS 'btree index XmlRefSlot(slots, extractor, xml)';
+
+COMMENT ON INDEX "timeback_stored"."__xml_ref_slot_ix_units_xml_x76mezb2eb" IS 'btree index XmlRefSlot(units, xml)';
 
 COMMENT ON INDEX "timeback_stored"."__xml_slot_ix_after_extractor_xml_pred_place_py_3_tcldgi5mlt" IS 'btree index XmlSlot(after, extractor, xml, __pred_place_py3ks2odc7)';
 
