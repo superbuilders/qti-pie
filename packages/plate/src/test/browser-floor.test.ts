@@ -341,17 +341,18 @@ const guardedFindings: readonly string[] = [
  * - `overscroll-behavior` and `overscroll-behavior-inline`, which Safari and iOS implement only in
  *   part (no effect on a scroll container with no scrollable overflow; Chrome full from 144);
  * - `box-decoration-break` (Chrome 130; Safari only as `-webkit-box-decoration-break`, for inline
- *   elements), feedback's run of the sentence;
+ *   elements), feedback's run of the sentence and a highlighted or inverse run of the colour
+ *   vocabulary, whose fill a browser without it draws open at a line's break;
  * - `resize` on Extended Text's box, which iOS recognises and ignores.
  */
 const unguardedFindings: readonly string[] = [
   "alpha/styles/base.css: property forced-color-adjust",
   "alpha/styles/base.css: property overscroll-behavior-inline",
   "alpha/styles/theme.css: property forced-color-adjust",
+  "styles/base.css: property box-decoration-break",
   "styles/base.css: property overscroll-behavior",
   "styles/base.css: property overscroll-behavior-inline",
   "styles/theme.css: property box-decoration-break",
-  "styles/theme.css: property forced-color-adjust",
   "styles/theme.css: property resize",
 ];
 

@@ -16,6 +16,7 @@
  */
 import { regex } from "arkregex";
 import { Option } from "effect";
+import { colourClassMeanings } from "#plate/colour-vocabulary.ts";
 import { controlCap } from "#plate/control-cap.ts";
 import type { ModuleKind } from "#plate/interactions/contract.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
@@ -363,10 +364,6 @@ export const rendererClasses = {
    */
   "plate-graph-segment": "a segment between each gap text's two places",
   /**
-   * On a `span`: a highlighted run of text, filled as a highlighter marks it (theme.css).
-   */
-  "plate-highlight": "a highlighted run of text",
-  /**
    * On a `qti-graphic-gap-match-interaction`: a graph whose hotspots tile its plot, a cell about
    * each lattice point or tick, as AlphaTest's player let a tap anywhere snap to the nearest point.
    * The cells' outlines are not drawn at rest, only while one holds a choice, while a choice is
@@ -461,6 +458,7 @@ export const rendererClasses = {
    * The same, for the third quartile.
    */
   "plate-stat-q3": "a box plot's third quartile",
+  ...colourClassMeanings,
 } as const;
 
 /**

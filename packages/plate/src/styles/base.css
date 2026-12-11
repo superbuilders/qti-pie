@@ -15,8 +15,10 @@
  * inside a sentence at least 48 px (`--plate-control-size`), a hot text's choice 44 px
  * (`--plate-inline-target-size`). Text is 20 px (`--plate-text-size`), and every control takes the
  * text's font. Focus is the two-toned ring. Every control has its edge at 3:1, and a review's mark
- * is a glyph and words, never a colour alone (WCAG 1.4.1, 1.4.11). Everything else, colours,
- * spacing, each state's look and the shared vocabulary's classes, is the theme's.
+ * is a glyph and words, never a colour alone (WCAG 1.4.1, 1.4.11). The colours the content itself
+ * means are here too, plate's colour vocabulary (`#plate/colour-vocabulary.ts`): the word in red
+ * or the highlighted sentence an item's prose names is the item, so every host draws it. Everything
+ * else, colours, spacing, each state's look and the shared vocabulary's classes, is the theme's.
  *
  * Hooks. Every rule keys on a `data-slot`: plate's parts are `plate-<kind>-<part>`, and the UI SDK
  * components the islands use keep their own (`radio`, `checkbox`, `select-trigger`, `input`, ...).
@@ -131,6 +133,16 @@
      */
     --plate-focus-ring: 3px solid var(--ui-ring);
     --plate-focus-halo: 0 0 0 2px var(--ui-background);
+
+    /*
+     * The colour vocabulary's inks on the page (`#plate/colour-vocabulary.ts`): the shade of each
+     * colour of word that holds 4.5:1 on every light ground a host lays the body's text on, the
+     * darkest qti-app's recessed surface, #edf0f6. Each ground the vocabulary draws sets its own.
+     */
+    --plate-ink-red: #b91c1c;
+    --plate-ink-green: #047857;
+    --plate-ink-blue: #2969b0;
+    --plate-ink-purple: #7d619f;
   }
 
   /* == hidden parts == */
@@ -2853,6 +2865,162 @@
     content: "\2717" / "";
   }
 
+  /* == plate's colour vocabulary in the body (`#plate/colour-vocabulary.ts`) == */
+
+  /*
+   * A ground: a highlight, or the inverse's light words on a dark one. Each fill is AlphaTest's own
+   * and sets the four inks that hold 4.5:1 on it (WCAG 2.2, 1.4.3), each AlphaTest's colour of word
+   * shaded no further than that asks, so a coloured word keeps 4.5:1 however the classes nest. The
+   * fills, words and inks are fixed pairs, never tokens: a pair split by a host's token would lose
+   * its contrast, so a host that wants other colours writes its own rules for the classes, and its
+   * own forced colours' rules after them.
+   *
+   * A ground draws only on an element that holds no part of plate's but a formula, whose ink is
+   * its text's: a part paints its own surface and states in its own colours, which white words or
+   * a ground's ink would vanish on, under forced colours as outside them.
+   */
+  :where([data-plate-content])
+    .plate-highlight-yellow:where(:not(:has([data-slot]:not([data-slot^="plate-math"])))) {
+    --plate-ink-red: #b91c1c;
+    --plate-ink-green: #036e50;
+    --plate-ink-blue: #2061a8;
+    --plate-ink-purple: #705491;
+    background: #f7da64;
+    color: #111111;
+  }
+
+  :where([data-plate-content])
+    .plate-highlight-green:where(:not(:has([data-slot]:not([data-slot^="plate-math"])))) {
+    --plate-ink-red: #9a010b;
+    --plate-ink-green: #01553d;
+    --plate-ink-blue: #014a8e;
+    --plate-ink-purple: #593e78;
+    background: #70ce70;
+    color: #111111;
+  }
+
+  :where([data-plate-content])
+    .plate-highlight-blue:where(:not(:has([data-slot]:not([data-slot^="plate-math"])))) {
+    --plate-ink-red: #b91c1c;
+    --plate-ink-green: #007051;
+    --plate-ink-blue: #2363aa;
+    --plate-ink-purple: #715592;
+    background: #bee3f8;
+    color: #111111;
+  }
+
+  :where([data-plate-content])
+    .plate-inverse:where(:not(:has([data-slot]:not([data-slot^="plate-math"])))) {
+    --plate-ink-red: #de453d;
+    --plate-ink-green: #298c69;
+    --plate-ink-blue: #3f7ec7;
+    --plate-ink-purple: #8c70af;
+    background: #111111;
+    color: #ffffff;
+  }
+
+  /* A link on a ground in the ground's words, underlined as a link, where a link's blue may not hold. */
+  :where([data-plate-content])
+    :where(
+      .plate-highlight-yellow,
+      .plate-highlight-green,
+      .plate-highlight-blue,
+      .plate-inverse
+    ):where(:not(:has([data-slot]:not([data-slot^="plate-math"]))))
+    :any-link {
+    color: inherit;
+  }
+
+  /* An inverse list item's marker inside its dark ground, where its white shows. */
+  :where([data-plate-content]) li.plate-inverse {
+    list-style-position: inside;
+  }
+
+  /* A highlighted or inverse run of a sentence: snug to its words, filled whole on each line. */
+  :where([data-plate-content])
+    :is(span, strong, em, sup, sub):is(
+      .plate-highlight-yellow,
+      .plate-highlight-green,
+      .plate-highlight-blue,
+      .plate-inverse
+    ) {
+    padding-inline: 0.1em;
+    box-decoration-break: clone;
+  }
+
+  /*
+   * A highlight inside a coloured run keeps the run's colour, in the highlight's own ink of it, as
+   * AlphaTest's highlight, which set no colour, kept its text's: the nearest run's, never one past
+   * another coloured run or the inverse between them, which sets its words' white as AlphaTest's did.
+   */
+  :where([data-plate-content])
+    :where(.plate-text-red)
+    :is(.plate-highlight-yellow, .plate-highlight-green, .plate-highlight-blue):where(
+      :not(
+        :where(.plate-text-red)
+          :is(.plate-text-green, .plate-text-blue, .plate-text-purple, .plate-inverse)
+          *
+      )
+    ) {
+    color: var(--plate-ink-red);
+  }
+
+  :where([data-plate-content])
+    :where(.plate-text-green)
+    :is(.plate-highlight-yellow, .plate-highlight-green, .plate-highlight-blue):where(
+      :not(
+        :where(.plate-text-green)
+          :is(.plate-text-red, .plate-text-blue, .plate-text-purple, .plate-inverse)
+          *
+      )
+    ) {
+    color: var(--plate-ink-green);
+  }
+
+  :where([data-plate-content])
+    :where(.plate-text-blue)
+    :is(.plate-highlight-yellow, .plate-highlight-green, .plate-highlight-blue):where(
+      :not(
+        :where(.plate-text-blue)
+          :is(.plate-text-red, .plate-text-green, .plate-text-purple, .plate-inverse)
+          *
+      )
+    ) {
+    color: var(--plate-ink-blue);
+  }
+
+  :where([data-plate-content])
+    :where(.plate-text-purple)
+    :is(.plate-highlight-yellow, .plate-highlight-green, .plate-highlight-blue):where(
+      :not(
+        :where(.plate-text-purple)
+          :is(.plate-text-red, .plate-text-green, .plate-text-blue, .plate-inverse)
+          *
+      )
+    ) {
+    color: var(--plate-ink-purple);
+  }
+
+  /*
+   * A word's colour, after the grounds and the runs above, so one written on a ground's own element
+   * wins over the ground's words and over a run round it.
+   */
+  :where([data-plate-content]) .plate-text-red {
+    color: var(--plate-ink-red);
+  }
+
+  :where([data-plate-content]) .plate-text-green {
+    color: var(--plate-ink-green);
+  }
+
+  :where([data-plate-content]) .plate-text-blue {
+    color: var(--plate-ink-blue);
+  }
+
+  :where([data-plate-content]) .plate-text-purple {
+    color: var(--plate-ink-purple);
+  }
+
   /* == focus, and a disabled control == */
 
   /*
@@ -2911,6 +3079,44 @@
    * radio's dot and a mark's glyph are borders or text, which keep the system's colours already.
    */
   @media (forced-colors: active) {
+    /*
+     * The colour vocabulary in the user's colours, which forced colours keep where a rule names a
+     * system colour. A ground stands apart in the system's own pairs: a highlight in the mark
+     * colours, the inverse in the page's two swapped. A coloured word, and a link, takes its
+     * ground's text, the page's, a highlight's or the inverse's, since forced colours would give it
+     * the page's or the link's even on a highlight or the inverse. Forced colours keep no hue, so a
+     * coloured word reads as its ground's other words and the three highlights as one: a sentence
+     * that asks for the red word, or tells the yellow highlight from the green, has no answer there
+     * but the content's own words, which carry no underline or edge of plate's, since a hot text's
+     * choices and the shared vocabulary's `qti-underline` and `qti-bordered` already mean those.
+     */
+    :where([data-plate-content])
+      :is(.plate-text-red, .plate-text-green, .plate-text-blue, .plate-text-purple),
+    :where([data-plate-content])
+      :where(
+        .plate-highlight-yellow,
+        .plate-highlight-green,
+        .plate-highlight-blue,
+        .plate-inverse
+      ):where(:not(:has([data-slot]:not([data-slot^="plate-math"]))))
+      :any-link {
+      color: inherit;
+    }
+
+    :where([data-plate-content])
+      :is(.plate-highlight-yellow, .plate-highlight-green, .plate-highlight-blue):where(
+        :not(:has([data-slot]:not([data-slot^="plate-math"])))
+      ) {
+      background: Mark;
+      color: MarkText;
+    }
+
+    :where([data-plate-content])
+      .plate-inverse:where(:not(:has([data-slot]:not([data-slot^="plate-math"])))) {
+      background: CanvasText;
+      color: Canvas;
+    }
+
     /*
      * The stage's rings, checks and badges in the system's colours (A7): the light tone Canvas and
      * the ink CanvasText, and a picked, held or focused area's ink Highlight, its heavier ring the

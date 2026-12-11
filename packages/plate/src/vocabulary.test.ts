@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
+import { contrastRatio, parseColor } from "@ui-sdk/core/color";
+import type { Color } from "@ui-sdk/core/color";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, boolean, constant, element, int, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -11,6 +13,13 @@ import { Array as Arr, Duration, Effect, Formatter, Option, Schema } from "effec
 import { ZoomFactor, catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import { boxHolds } from "#plate/test/box.ts";
+import {
+  colourClasses,
+  groundClasses,
+  inverseClass,
+  textColourClasses,
+  textColours,
+} from "#plate/colour-vocabulary.ts";
 import { tables } from "#plate/validate/tables.ts";
 import { deliveredBaseTypes } from "#plate/model/values.ts";
 import {
@@ -366,6 +375,276 @@ describe("plate's renderer vocabulary", () => {
     assert.deepStrictEqual(
       unpresented([...Object.keys(rendererClasses), "plate-planted"], sourceModules(), sheets),
       ["plate-planted"],
+    );
+  });
+});
+
+/**
+ * Plate's base sheet, which draws the colour vocabulary.
+ */
+const base = readFileSync(new URL("styles/base.css", import.meta.url), "utf-8");
+
+/**
+ * Plate's theme, which declares the muted surface.
+ */
+const theme = readFileSync(new URL("styles/theme.css", import.meta.url), "utf-8");
+
+/**
+ * A rule a sheet writes: its selector, its comments gone and its white space collapsed, its
+ * declarations by property, and whether it stands under forced colours.
+ */
+interface SheetRule {
+  readonly declarations: ReadonlyMap<string, string>;
+  readonly forced: boolean;
+  readonly selector: string;
+}
+
+/**
+ * Read a sheet's rules in the sheet's order. A rule after the sheet's `@media (forced-colors:
+ * active)` stands under forced colours: plate's sheets write that block last.
+ *
+ * @param sheet The stylesheet.
+ * @returns Its rules.
+ */
+const rulesIn = (sheet: string): readonly SheetRule[] => {
+  const bare = sheet.replaceAll(regex("/\\*[^]*?\\*/", "gu"), "");
+  const forcedAt = bare.indexOf("@media (forced-colors: active)");
+
+  return [...bare.matchAll(regex("(?<selector>[^{}]+)\\{(?<body>[^{}]*)\\}", "gu"))].map(
+    (match) => ({
+      declarations: new Map(
+        [
+          ...(match.groups?.["body"] ?? "").matchAll(
+            regex("(?<name>[-a-z]+):\\s*(?<value>[^;]+)(?:;|$)", "gu"),
+          ),
+        ].map((declaration) => [
+          declaration.groups?.["name"] ?? "",
+          declaration.groups?.["value"]?.trim() ?? "",
+        ]),
+      ),
+      forced: forcedAt >= 0 && match.index > forcedAt,
+      selector: (match.groups?.["selector"] ?? "").replaceAll(regex("\\s+", "gu"), " ").trim(),
+    }),
+  );
+};
+
+/**
+ * Read the declarations a sheet's `:where(:root)` rules set, the later rule's winning.
+ *
+ * @param sheet The stylesheet.
+ * @returns The declarations, by property.
+ */
+const rootOf = (sheet: string): ReadonlyMap<string, string> =>
+  new Map(
+    rulesIn(sheet)
+      .filter((rule) => rule.selector === ":where(:root)")
+      .flatMap((rule) => [...rule.declarations]),
+  );
+
+/**
+ * Split a selector list at its top-level commas, or a selector at its top-level white space, the
+ * separators inside parentheses kept.
+ *
+ * @param text The selector list or selector.
+ * @param separator The separator: `,` or ` `.
+ * @returns Its parts, trimmed, the empty ones left out.
+ */
+const topLevel = (text: string, separator: "," | " "): readonly string[] =>
+  Array.from(text)
+    .reduce<{ readonly depth: number; readonly parts: readonly string[] }>(
+      (state, character) => {
+        const depth = state.depth + (character === "(" ? 1 : character === ")" ? -1 : 0);
+
+        return character === separator && state.depth === 0
+          ? { depth, parts: [...state.parts, ""] }
+          : {
+              depth,
+              parts: [...state.parts.slice(0, -1), `${state.parts.at(-1) ?? ""}${character}`],
+            };
+      },
+      { depth: 0, parts: [""] },
+    )
+    .parts.map((part) => part.trim())
+    .filter((part) => part !== "");
+
+/**
+ * Read what the base sheet declares on a class itself, in or out of forced colours, the later
+ * rule's winning: each rule one of whose selectors is the content root and then one compound that
+ * names the class, alone or in its `:is` list, so a rule that holds only inside another class
+ * (a highlight inside a coloured run) is not read as the class's own.
+ *
+ * @param name The class.
+ * @param forced Whether to read the rules under forced colours.
+ * @returns The declarations, by property.
+ */
+const declaredOn = (name: string, forced: boolean): ReadonlyMap<string, string> =>
+  new Map(
+    rulesIn(base)
+      .filter(
+        (rule) =>
+          rule.forced === forced &&
+          topLevel(rule.selector, ",").some((selector) => {
+            const [root, subject, ...rest] = topLevel(selector, " ");
+
+            return (
+              root === ":where([data-plate-content])" &&
+              rest.length === 0 &&
+              subject !== undefined &&
+              regex.as(`^(?:[a-z]*|:is\\([^)]*)\\.${name}(?![\\w-])`, "u").test(subject)
+            );
+          }),
+      )
+      .flatMap((rule) => [...rule.declarations]),
+  );
+
+/**
+ * The light grounds a host lays the body's text on: plate's background and its muted surface,
+ * and the darkest a host draws, qti-app's recessed surface, a well's and a table header's
+ * (`--plate-surface-recessed` in metis's `packages/nextjs-app/src/styles/plate/tokens.css`).
+ */
+const pages: readonly string[] = [
+  rootOf(base).get("--ui-background") ?? "",
+  rootOf(theme).get("--ui-muted") ?? "",
+  "oklch(0.955 0.008 264)",
+];
+
+/**
+ * What a pair of the contrast box stands on: a light page, a highlight or the inverse.
+ */
+const groundKinds = ["page", "highlight", "inverse"] as const;
+
+/**
+ * A {@link groundKinds} member.
+ */
+type GroundKind = (typeof groundKinds)[number];
+
+/**
+ * A word's colour and the ground it stands on, as the base sheet writes them.
+ */
+interface InkPair {
+  readonly ground: string;
+  readonly kind: GroundKind;
+  readonly word: string;
+}
+
+/**
+ * Every pair the colour vocabulary can draw outside forced colours: each page ink on each light
+ * page, and on each of the vocabulary's grounds its words and its four inks.
+ */
+const inkPairs: readonly InkPair[] = [
+  ...textColours.flatMap((ink) =>
+    pages.map((ground) => ({
+      ground,
+      kind: "page" as const,
+      word: rootOf(base).get(`--plate-ink-${ink}`) ?? "",
+    })),
+  ),
+  ...groundClasses.flatMap((ground) => {
+    const rule = declaredOn(ground, false);
+    const kind: GroundKind = ground === inverseClass ? "inverse" : "highlight";
+
+    return [
+      rule.get("color") ?? "",
+      ...textColours.map((ink) => rule.get(`--plate-ink-${ink}`) ?? ""),
+    ].map((word) => ({ ground: rule.get("background") ?? "", kind, word }));
+  }),
+];
+
+/**
+ * The pairs of the contrast box: 3 pages times 4 inks, and 3 highlights and the inverse times
+ * their words and 4 inks.
+ */
+const INK_CASES = 3 * 4 + 4 * 5;
+
+/**
+ * Read a colour a sheet writes as UI SDK reads it, failing the case where it reads none or one
+ * that lets its backdrop through, which no ratio of two colours decides.
+ *
+ * @param text The colour as written.
+ * @returns The colour.
+ */
+const colourOf = (text: string): Color => {
+  const colour = parseColor(text);
+
+  if (colour?.alpha !== 1) {
+    return assert.fail(`${text} is no opaque colour`);
+  }
+
+  return colour;
+};
+
+/**
+ * The contrast box's generator: one of {@link inkPairs}.
+ */
+const inkCase = Arr.isReadonlyArrayNonEmpty(inkPairs)
+  ? element(inkPairs)
+  : assert.fail("the base sheet draws the colour vocabulary");
+
+describe("plate's colour vocabulary", () => {
+  it.effect(
+    `holds every word at WCAG 2.2's 4.5:1 for text on its ground (1.4.3): ${String(INK_CASES)} pairs`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(inkCase, INK_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "each page ink on plate's background, its muted surface and qti-app's recessed one, and each highlight's and the inverse's words and inks on its fill, as the base sheet writes them",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<GroundKind>(groundKinds),
+              generator: inkCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "WCAG 2.2's 1.4.3 Contrast (Minimum), 4.5:1 for text, by WCAG 2's contrast ratio as UI SDK's contrastRatio computes it",
+              },
+              suite: "plate/vocabulary/colour-contrast",
+            },
+            (drawn, c) =>
+              Effect.sync(() => {
+                c.note(drawn.kind);
+
+                assert.isAtLeast(
+                  contrastRatio(colourOf(drawn.word), colourOf(drawn.ground)),
+                  4.5,
+                  `${drawn.word} on ${drawn.ground}`,
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it("draws each word in its ground's ink, and under forced colours in its ground's text", () => {
+    for (const ink of textColours) {
+      const name = textColourClasses[ink];
+
+      assert.strictEqual(declaredOn(name, false).get("color"), `var(--plate-ink-${ink})`, name);
+      assert.strictEqual(declaredOn(name, true).get("color"), "inherit", name);
+    }
+  });
+
+  it("lays each ground in the system's own pair under forced colours, never opting out of them (CSS Color Adjustment 1)", () => {
+    for (const ground of groundClasses) {
+      const forced = declaredOn(ground, true);
+
+      assert.deepStrictEqual(
+        [forced.get("background"), forced.get("color"), forced.has("forced-color-adjust")],
+        ground === inverseClass ? ["CanvasText", "Canvas", false] : ["Mark", "MarkText", false],
+        ground,
+      );
+    }
+  });
+
+  it("names every renderer class of a colour's prefix in the colour vocabulary", () => {
+    assert.deepStrictEqual(
+      Object.keys(rendererClasses).filter(
+        (name) =>
+          regex("^plate-(?:text|highlight)-|^plate-inverse$", "u").test(name) &&
+          !colourClasses.some((colour) => colour === name),
+      ),
+      [],
     );
   });
 });

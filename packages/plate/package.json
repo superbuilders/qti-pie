@@ -37,6 +37,7 @@
     "./alpha/test-part-modes": "./src/alpha/test-part-modes.ts",
     "./alpha/timeback-repairs": "./src/alpha/timeback-repairs.ts",
     "./codec": "./src/codec/values.ts",
+    "./colour-vocabulary": "./src/colour-vocabulary.ts",
     "./rich-text": "./src/rich-text/xhtml.ts",
     "./speech/qc": "./src/speech/qc.ts",
     "./speech/said": "./src/speech/said.ts",
