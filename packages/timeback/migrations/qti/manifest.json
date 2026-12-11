@@ -22066,7 +22066,7 @@
 			]
 		}
 	},
-	"seal": "b1a1a16ea06487df72d6a40408ba09939d13aab7fe28bca47a844c43a489ab42",
+	"seal": "ae5723659b8538dbb9ea3c48cb9ae1aff002313eca6433e3aa522dd45f558054",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -32162,6 +32162,10 @@
 								{
 									"dir": "asc",
 									"field": "kind"
+								},
+								{
+									"dir": "asc",
+									"field": "standing"
 								}
 							],
 							"ordered": []

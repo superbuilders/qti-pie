@@ -539,6 +539,7 @@ export const replyOf = g.answered(
           package: pkg,
           path,
         })
+        .where(r.eq(standing, "live"))
         .match(Content, { digest, text: xml })
         .match(ContentJson, {
           extractor,

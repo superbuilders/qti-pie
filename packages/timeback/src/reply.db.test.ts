@@ -345,6 +345,88 @@ const createdItem = (name: string, pkg: string) => {
 };
 
 /**
+ * The parameters and facts of a create that publishes an item of no slot: no media, no stimulus
+ * ref, a body of no media, so each of its texts' slot counts is 0 and a GET of it reads no slot,
+ * media or reference relation at all.
+ *
+ * @param name - The key's identifier and name.
+ * @param pkg - The package's name.
+ * @returns The write's input.
+ */
+const plainItem = (name: string, pkg: string) => {
+  const created = createdItem(name, pkg);
+  const xml = `<qti-assessment-item xmlns="${asi}" identifier="${name}" title="${name}" adaptive="false" time-dependent="false" xml:lang="en"><qti-item-body><p>Which is even?</p></qti-item-body></qti-assessment-item>`;
+  const xmlDigest = g.Sha256.ofBytes(new TextEncoder().encode(xml));
+  const body = `{"title":"${name}"}`;
+  const bodyDigest = g.Sha256.ofBytes(new TextEncoder().encode(body));
+  const key = { identifier: name, kind: "item" } as const;
+  const version = { ...key, number: 0n } as const;
+  const { insert } = created.facts;
+
+  return {
+    facts: {
+      insert: {
+        ...insert,
+        BodyContent: [{ body, slots: 0n }],
+        BodySlot: [],
+        Content: [{ text: xml }],
+        ContentJson: [
+          {
+            extractor: "t1",
+            refSlots: 0n,
+            slots: 0n,
+            text: `{"identifier":"${name}"}`,
+            xml: xmlDigest,
+            xmlRefSlots: 0n,
+            xmlSlots: 0n,
+          },
+        ],
+        Document: [{ ...insert.Document[0], digest: xmlDigest }],
+        DocumentReference: [],
+        JsonRefSlot: [],
+        JsonSlot: [],
+        Media: [],
+        MediaReference: [],
+        Package: [
+          {
+            digest: g.Sha256.ofBytes(
+              new TextEncoder().encode(`${itemPath} ${g.Sha256.toHex(xmlDigest)}`),
+            ),
+            package: pkg,
+          },
+        ],
+        PackageBundle: [
+          {
+            bundle: bundleDigestOf({ digest: xmlDigest, extractor: "t1", media: [], targets: [] }),
+            package: pkg,
+          },
+        ],
+        ReferenceTarget: [],
+        VersionBody: [{ ...version, bodyDigest }],
+        VersionDocument: [{ ...insert.VersionDocument[0], digest: xmlDigest }],
+        VersionSource: [{ ...version, digest: xmlDigest }],
+        XmlRefSlot: [],
+        XmlSlot: [],
+      },
+    },
+    params: created.params,
+  } as const;
+};
+
+/**
+ * The slot, media and reference relations a GET reads only where a text holds a slot.
+ */
+const slotRelations = [
+  "body_slot",
+  "json_ref_slot",
+  "json_slot",
+  "media",
+  "reference_target",
+  "xml_ref_slot",
+  "xml_slot",
+] as const;
+
+/**
  * The value at quantile `q` of ascending `sorted`.
  *
  * @param sorted - The values, ascending.
@@ -363,6 +445,8 @@ describe("a TimeBack GET", () => {
         const { connection } = yield* fileConnections("reply");
         const run = randomBytes(4).toString("hex");
         const name = `measured-${run}`;
+        const plainName = `plain-${run}`;
+        const withdrawnName = `key-${run}-0`;
         const writers = Math.min(availableParallelism(), timebackConnections.writer);
         const writer = gRuntime.DbLayer.make({
           ...connection,
@@ -411,6 +495,46 @@ describe("a TimeBack GET", () => {
                 ),
               { concurrency: writers, discard: true },
             );
+
+            const plain = yield* db.workload.createItemPublished.once(
+              plainItem(plainName, packageNameOf(keys + 1)),
+            );
+            assert.strictEqual(plain._tag, "accepted", "the plain item is published");
+
+            const withdrawn = yield* db.workload.continueWrite.once({
+              facts: {
+                insert: {
+                  BodyContent: [],
+                  BodySlot: [],
+                  ChoiceRename: [],
+                  DocumentMetadata: [],
+                  DocumentOwner: [],
+                  DocumentVersion: [],
+                  MetadataString: [],
+                  TestTool: [],
+                  TestTools: [],
+                  VersionBody: [],
+                  VersionDocument: [],
+                  VersionRepair: [],
+                  VersionSource: [],
+                },
+              },
+              params: {
+                hasMetadata: false,
+                hasOwner: false,
+                hasTools: false,
+                identifier: withdrawnName,
+                kind: "item",
+                read: 0n,
+                seq: 1n,
+                setsMetadata: false,
+                setsOwner: false,
+                setsTools: false,
+                standing: "withdrawn",
+                version: 0n,
+              },
+            });
+            assert.strictEqual(withdrawn._tag, "accepted", "a key is withdrawn");
           }),
           writer,
           { local: true },
@@ -467,6 +591,39 @@ describe("a TimeBack GET", () => {
                   : 1;
               assert.isAtMost(searches, bound, `${table.table}: ${bound} index descent(s)`);
             }
+
+            const plainInput = {
+              facts: {},
+              params: { identifier: plainName, kind: "item" },
+            } as const;
+            const plainRead = yield* db.workload.replyOf.measure(plainInput);
+            for (const table of plainRead.tables) {
+              const read = table.scans > 0 || table.indexes.some((index) => index.searches > 0);
+              assert.isFalse(
+                read && slotRelations.some((relation) => table.table.endsWith(relation)),
+                `${table.table}: a GET of a text of no slot reads no slot relation`,
+              );
+            }
+
+            const gone = {
+              facts: {},
+              params: { identifier: withdrawnName, kind: "item" },
+            } as const;
+            assert.lengthOf(
+              [...(yield* db.workload.replyOf.once(gone))],
+              0,
+              "a withdrawn key's plain GET is no row, a 404",
+            );
+            assert.lengthOf(
+              [
+                ...(yield* db.workload.replyAt.once({
+                  facts: {},
+                  params: { identifier: withdrawnName, kind: "item", number: 0n },
+                })),
+              ],
+              1,
+              "a withdrawn key's kept version stays readable by its number",
+            );
 
             const runs = yield* Effect.forEach(Array.from({ length: timedCalls }), () =>
               db.workload.replyOf.explainAnalyze(input),
