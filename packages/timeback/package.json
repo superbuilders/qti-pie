@@ -21,7 +21,9 @@
   },
   "dependencies": {
     "@bjornpagen/grizzle": "workspace:*",
+    "@qti-pie/crust": "workspace:*",
     "@qti-pie/pantry": "workspace:*",
+    "arkregex": "catalog:",
     "effect": "catalog:",
     "pg": "catalog:"
   },
