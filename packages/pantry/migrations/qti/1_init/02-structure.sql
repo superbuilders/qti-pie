@@ -139,6 +139,17 @@ CREATE TABLE "qti"."document_reference" (
   CONSTRAINT "__document_reference_key_package_path_start_name_djm4gwcfps" UNIQUE NULLS DISTINCT ("package", "path", "start", "name", "kind", "scope")
 );
 
+CREATE TABLE "qti"."foreign_prefixed_read" (
+  "document" "qti"."__text_viybvx6n34" NOT NULL,
+  "identifier" "qti"."__text_m67ef6lq5w" NOT NULL,
+  "item_package" "qti"."__text_223td4tbse" NOT NULL,
+  "member" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "package" "qti"."__text_223td4tbse" NOT NULL,
+  "path" "qti"."__text_viybvx6n34" NOT NULL,
+  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
+  CONSTRAINT "__foreign_prefixed_read_pk_nhv5fayhu2" PRIMARY KEY ("package", "path", "start", "member", "identifier")
+);
+
 CREATE TABLE "qti"."interaction" (
   "declaration_kind" "qti"."declaration_kind" NOT NULL,
   "kind" "qti"."interaction_kind" NOT NULL,
@@ -237,17 +248,6 @@ CREATE TABLE "qti"."media_reference" (
   CONSTRAINT "__media_reference_pk_xncuwxx7be" PRIMARY KEY ("package", "path", "target")
 );
 
-CREATE TABLE "qti"."member_variable_read" (
-  "document" "qti"."__text_viybvx6n34" NOT NULL,
-  "item_package" "qti"."__text_223td4tbse" NOT NULL,
-  "member" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "package" "qti"."__text_223td4tbse" NOT NULL,
-  "path" "qti"."__text_viybvx6n34" NOT NULL,
-  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "variable" "qti"."__text_m67ef6lq5w" NOT NULL,
-  CONSTRAINT "__member_variable_read_pk_lodudkizgr" PRIMARY KEY ("package", "path", "start", "variable")
-);
-
 CREATE TABLE "qti"."min_time" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
@@ -311,6 +311,7 @@ CREATE TABLE "qti"."outcome_hidden_from_candidate" (
 );
 
 CREATE TABLE "qti"."package" (
+  "digest" "qti"."__sha256" NOT NULL,
   "package" "qti"."__text_223td4tbse" NOT NULL,
   CONSTRAINT "__package_pk_sg2cyzxgtm" PRIMARY KEY ("package")
 );
@@ -596,9 +597,13 @@ ALTER TABLE "qti"."digital_material"
 
 ALTER TABLE "qti"."document"
   ADD CONSTRAINT "__document_fk_digest_5h5mtrze7p" FOREIGN KEY ("digest") REFERENCES "qti"."content" ("digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__document_fk_package_ltu3fu5ofn" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
+  ADD CONSTRAINT "__document_fk_package_ltu3fu5ofn" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."document_reference" ADD CONSTRAINT "__document_reference_fk_package_path_666ynlikwp" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "qti"."foreign_prefixed_read"
+  ADD CONSTRAINT "__foreign_prefixed_read_fk_item_package_document_e2alg44dz6" FOREIGN KEY ("item_package", "document", "identifier") REFERENCES "qti"."declaration_name" ("package", "path", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__foreign_prefixed_read_fk_package_path_member_item_4isbwo42tk" FOREIGN KEY ("package", "path", "member", "item_package", "document") REFERENCES "qti"."test_member" ("package", "path", "start", "item_package", "document") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."interaction" ADD CONSTRAINT "__interaction_fk_package_path_response_identifier_f5rfvqf2xs" FOREIGN KEY ("package", "path", "response_identifier", "declaration_kind") REFERENCES "qti"."declaration_name" ("package", "path", "identifier", "declaration_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
@@ -620,15 +625,11 @@ ALTER TABLE "qti"."max_attempts" ADD CONSTRAINT "__max_attempts_fk_package_path_
 
 ALTER TABLE "qti"."max_time" ADD CONSTRAINT "__max_time_fk_package_path_scope_navxqxqqff" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."media" ADD CONSTRAINT "__media_fk_package_tk3i6jhyqa" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
+ALTER TABLE "qti"."media" ADD CONSTRAINT "__media_fk_package_tk3i6jhyqa" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."media_reference"
   ADD CONSTRAINT "__media_reference_fk_package_path_p3y2jab3i6" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__media_reference_fk_package_target_fngqunnyzd" FOREIGN KEY ("package", "target") REFERENCES "qti"."media" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "qti"."member_variable_read"
-  ADD CONSTRAINT "__member_variable_read_fk_item_package_document_ocpmbkqh5p" FOREIGN KEY ("item_package", "document", "variable") REFERENCES "qti"."declaration_name" ("package", "path", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__member_variable_read_fk_package_path_member_item_ktowuiqwt6" FOREIGN KEY ("package", "path", "member", "item_package", "document") REFERENCES "qti"."test_member" ("package", "path", "start", "item_package", "document") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."min_time" ADD CONSTRAINT "__min_time_fk_package_path_scope_woogeeppyi" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
@@ -644,7 +645,7 @@ ALTER TABLE "qti"."outcome_hidden_from_candidate" ADD CONSTRAINT "__outcome_hidd
 
 ALTER TABLE "qti"."package_manifest"
   ADD CONSTRAINT "__package_manifest_fk_digest_fy6dznzqcg" FOREIGN KEY ("digest") REFERENCES "qti"."content" ("digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__package_manifest_fk_package_fvbzpefegd" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
+  ADD CONSTRAINT "__package_manifest_fk_package_fvbzpefegd" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."packaged_reference"
   ADD CONSTRAINT "__packaged_reference_fk_package_path_start_name_4p26764ezc" FOREIGN KEY ("package", "path", "start", "name", "kind", "scope") REFERENCES "qti"."document_reference" ("package", "path", "start", "name", "kind", "scope") MATCH SIMPLE,
@@ -741,6 +742,8 @@ COMMENT ON CONSTRAINT "__document_reference_key_package_path_start_name_ebl73s6b
 
 COMMENT ON CONSTRAINT "__document_reference_key_package_path_start_name_djm4gwcfps" ON "qti"."document_reference" IS 'key DocumentReference(package, path, start, name, kind, scope)';
 
+COMMENT ON CONSTRAINT "__foreign_prefixed_read_pk_nhv5fayhu2" ON "qti"."foreign_prefixed_read" IS 'primary key of ForeignPrefixedRead';
+
 COMMENT ON CONSTRAINT "__interaction_pk_6gsxu3brgo" ON "qti"."interaction" IS 'primary key of Interaction';
 
 COMMENT ON CONSTRAINT "__interaction_key_package_path_response_identifier_zr26m6jciu" ON "qti"."interaction" IS 'key Interaction(package, path, responseIdentifier)';
@@ -772,8 +775,6 @@ COMMENT ON CONSTRAINT "__max_time_pk_mp4yxnznsv" ON "qti"."max_time" IS 'primary
 COMMENT ON CONSTRAINT "__media_pk_scp4yymok4" ON "qti"."media" IS 'primary key of Media';
 
 COMMENT ON CONSTRAINT "__media_reference_pk_xncuwxx7be" ON "qti"."media_reference" IS 'primary key of MediaReference';
-
-COMMENT ON CONSTRAINT "__member_variable_read_pk_lodudkizgr" ON "qti"."member_variable_read" IS 'primary key of MemberVariableRead';
 
 COMMENT ON CONSTRAINT "__min_time_pk_u6lo4nrhad" ON "qti"."min_time" IS 'primary key of MinTime';
 
@@ -925,6 +926,10 @@ COMMENT ON CONSTRAINT "__document_fk_package_ltu3fu5ofn" ON "qti"."document" IS 
 
 COMMENT ON CONSTRAINT "__document_reference_fk_package_path_666ynlikwp" ON "qti"."document_reference" IS 'foreign key DocumentReference(package, path) to Document(package, path)';
 
+COMMENT ON CONSTRAINT "__foreign_prefixed_read_fk_item_package_document_e2alg44dz6" ON "qti"."foreign_prefixed_read" IS 'foreign key ForeignPrefixedRead(itemPackage, document, identifier) to DeclarationName(package, path, identifier)';
+
+COMMENT ON CONSTRAINT "__foreign_prefixed_read_fk_package_path_member_item_4isbwo42tk" ON "qti"."foreign_prefixed_read" IS 'foreign key ForeignPrefixedRead(package, path, member, itemPackage, document) to TestMember(package, path, start, itemPackage, document)';
+
 COMMENT ON CONSTRAINT "__interaction_fk_package_path_response_identifier_f5rfvqf2xs" ON "qti"."interaction" IS 'foreign key Interaction(package, path, responseIdentifier, declarationKind) to DeclarationName(package, path, identifier, declarationKind)';
 
 COMMENT ON CONSTRAINT "__interaction_expected_length_fk_package_path_start_2va57b53ok" ON "qti"."interaction_expected_length" IS 'foreign key InteractionExpectedLength(package, path, start) to Interaction(package, path, start)';
@@ -950,10 +955,6 @@ COMMENT ON CONSTRAINT "__media_fk_package_tk3i6jhyqa" ON "qti"."media" IS 'forei
 COMMENT ON CONSTRAINT "__media_reference_fk_package_path_p3y2jab3i6" ON "qti"."media_reference" IS 'foreign key MediaReference(package, path) to Document(package, path)';
 
 COMMENT ON CONSTRAINT "__media_reference_fk_package_target_fngqunnyzd" ON "qti"."media_reference" IS 'foreign key MediaReference(package, target) to Media(package, path)';
-
-COMMENT ON CONSTRAINT "__member_variable_read_fk_item_package_document_ocpmbkqh5p" ON "qti"."member_variable_read" IS 'foreign key MemberVariableRead(itemPackage, document, variable) to DeclarationName(package, path, identifier)';
-
-COMMENT ON CONSTRAINT "__member_variable_read_fk_package_path_member_item_ktowuiqwt6" ON "qti"."member_variable_read" IS 'foreign key MemberVariableRead(package, path, member, itemPackage, document) to TestMember(package, path, start, itemPackage, document)';
 
 COMMENT ON CONSTRAINT "__min_time_fk_package_path_scope_woogeeppyi" ON "qti"."min_time" IS 'foreign key MinTime(package, path, scope) to Scope(package, path, start)';
 
