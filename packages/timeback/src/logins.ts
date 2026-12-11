@@ -941,6 +941,29 @@ export const mediaExtensionsOf = g.answered(
 );
 
 /**
+ * The canonical text's digest of each stored version of the given keys (`keys`): what a load's
+ * pairing check compares with the converter's output digest after each phase (QTI-service,
+ * 2026-12-11). One probe of `VersionDocument`'s key a version; a version the store does not hold
+ * has no row.
+ */
+export const versionDigestsOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const keys = r.relation("keys", {
+      identifier: DocumentIdentifier,
+      kind: g.closedId(DocumentRoot),
+      number: g.natural,
+    });
+    const { identifier, kind, number } = g.v(keys, "key");
+    const { digest } = g.v(VersionDocument, "keyVersion");
+
+    return r
+      .match(keys, { identifier, kind, number })
+      .match(VersionDocument, { digest, identifier, kind, number })
+      .find({ digest, identifier, kind, number });
+  }),
+);
+
+/**
  * A key's version history, `(number, content)` for each number it holds: one range of the key's
  * versions.
  */
@@ -2328,6 +2351,30 @@ export const timebackMetadataOf = (limit: LoginLimit) =>
 export const timebackLoaderSla = { millis: 48319 } as const;
 
 /**
+ * What one key of {@link versionDigestsOf} costs, at most, as measured: 5,000 keys in 52.4 to
+ * 72.5 ms, client wall, four runs, at grizzle 47f03b72 on metis-box with a one-minute load average
+ * of 226 (lane TIMEBACK-STRUCT, 2026-12-11); the worst run's.
+ *
+ * @limitKind observed
+ * @unit microseconds of a call's client wall a key
+ * @scope one versionDigestsOf call
+ */
+const versionDigestMicrosPerKey = 14.5;
+
+/**
+ * The most keys one {@link versionDigestsOf} call asks, by the loader's own rule for its `sla`
+ * (twice the measured worst): its sla over twice the measured cost a key, so a call within it ends
+ * within the login's sla.
+ *
+ * @limitKind derived
+ * @derivation `timebackLoaderSla.millis * 1000 / (2 * versionDigestMicrosPerKey)`, 1,666,172 keys
+ *   at an sla of 48,319 ms
+ */
+export const versionDigestsMax = Math.floor(
+  (timebackLoaderSla.millis * 1000) / (2 * versionDigestMicrosPerKey),
+);
+
+/**
  * The loader's login: TimeBack's history as it was, its times and revisions stated, and the floor
  * at the freeze. Dropped from the installation once the freeze's last delta is loaded, so no loaded
  * change follows the store's.
@@ -2355,6 +2402,7 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         mediaUrlsOf,
         mediaUrlsWrite,
         storedContentOf,
+        versionDigestsOf,
       }),
     ],
   });
