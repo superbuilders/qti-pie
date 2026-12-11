@@ -987,7 +987,9 @@ const kindedByElement: ReadonlyMap<string, MediaType> = new Map([
 /**
  * Build every media entry: each entry that is neither the manifest nor a stored document, with its
  * digest and the type it is served as, refusing a referenced entry the policy does not serve
- * (`media-policy-type`) and a kinded entry whose references fix no one kind (`media-kind`).
+ * (`media-policy-type`) and a referenced kinded entry whose references fix no one kind
+ * (`media-kind`). An entry no document references is `withheld` where the policy serves no type
+ * of its extension alone, a kinded one (`.webm`) among them: no player loads it.
  *
  * @param entries - The package's entries.
  * @param named - The manifest's and the stored documents' paths.
@@ -1013,6 +1015,8 @@ const mediaOf = (
     let mediaType: MediaType;
     if (fixed !== undefined) {
       mediaType = fixed;
+    } else if (kindedExtensions.has(extension) && referenced === undefined) {
+      mediaType = "withheld";
     } else if (kindedExtensions.has(extension)) {
       const kinds = new Set(
         [...(referenced ?? [])].flatMap((kind) =>
