@@ -154,6 +154,12 @@ interface Run {
    * its CPUs slows the client's side of a call, and the server's where it shares the host.
    */
   readonly hostLoad: number;
+  /**
+   * The UTF-8 bytes of every text the call sends, where it publishes documents: each `Content`
+   * text, each `ContentJson` text (which holds its XML again as `rawXml`) and each body; the
+   * numerator of a loader call's ingest rate, input bytes a millisecond of server time.
+   */
+  readonly inputBytes?: number;
   readonly span: ServerSpan;
   readonly wallMs: number;
 }
@@ -238,6 +244,27 @@ const countsOf = (measure: gRuntime.CallMeasure) => {
     ),
     updated: total("updated"),
   };
+};
+
+/**
+ * The UTF-8 bytes of every text a publish of some documents sends: each `Content` text, each
+ * `ContentJson` text and each body.
+ *
+ * @param documents - The documents.
+ * @returns Their texts' bytes.
+ */
+const inputBytesOf = (documents: readonly Published[]) => {
+  const encoder = new TextEncoder();
+  const bytes = (text: string) => encoder.encode(text).length;
+
+  return documents.reduce(
+    (sum, one) =>
+      sum +
+      one.qti.Content.reduce((part, row) => part + bytes(row.text), 0) +
+      one.timeback.ContentJson.reduce((part, row) => part + bytes(row.text), 0) +
+      one.timeback.BodyContent.reduce((part, row) => part + bytes(row.body), 0),
+    0,
+  );
 };
 
 /**
@@ -600,7 +627,13 @@ const measureSlas = Effect.gen(function* measureSlas() {
           true,
         );
 
-        return [tally, samples] as const;
+        return [
+          tally,
+          samples.map((sample, k): Run => ({
+            ...sample,
+            inputBytes: inputBytesOf(batches[k] ?? []),
+          })),
+        ] as const;
       }),
       loaderLayer,
       { local: true },
