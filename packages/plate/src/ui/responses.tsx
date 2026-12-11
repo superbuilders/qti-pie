@@ -293,9 +293,12 @@ export const useResponse = <B extends DeliveredBaseType, V>(
 };
 
 /**
- * The values several responses hold, by identifier, and the held values they were read from.
+ * The values several responses hold, by identifier, and what they were read from: the held values,
+ * the declarations and the codec, each of which changes the values read.
  */
-interface Kept<V> {
+interface Kept<B extends DeliveredBaseType, V> {
+  readonly codec: SingleCodec<B, V>;
+  readonly declared: readonly Declared<B>[];
   readonly sources: readonly Value[];
   readonly values: ReadonlyMap<string, readonly V[]>;
 }
@@ -306,7 +309,9 @@ interface Kept<V> {
  * so a sibling the child never touched keeps its default untouched (spec reading
  * `response-default`).
  *
- * The values keep their identity while every response's value does, as {@link useResponse}'s do.
+ * The values keep their identity while every response's value, every declaration and the codec do,
+ * as {@link useResponse}'s keep theirs while its value, declaration and codec do: a declaration or a
+ * codec the island changes is read again, never answered with values read under the old one.
  *
  * @param declared The responses' declarations.
  * @param codec How the island reads and writes their singles.
@@ -326,7 +331,9 @@ export const useResponsesOf = <B extends DeliveredBaseType, V>(
 ] => {
   const { held, onChange } = useResponses();
   const sources = declared.map((each) => heldValue(held, each.identifier));
-  const read = (): Kept<V> => ({
+  const read = (): Kept<B, V> => ({
+    codec,
+    declared,
     sources,
     values: new Map(
       declared.flatMap((each, index) => {
@@ -338,6 +345,9 @@ export const useResponsesOf = <B extends DeliveredBaseType, V>(
   });
   const [kept, keep] = useState(read);
   const same =
+    kept.codec === codec &&
+    kept.declared.length === declared.length &&
+    kept.declared.every((each, index) => each === declared[index]) &&
     kept.sources.length === sources.length &&
     kept.sources.every((source, index) => source === sources[index]);
   const current = same ? kept : read();
