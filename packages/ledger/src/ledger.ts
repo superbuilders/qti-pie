@@ -359,8 +359,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * never pantry's `TestMember`, which the founding write states itself: grizzle's borrow proof
    * refuses a law that joins a founded base fact to a learner's rows at that write (`law`,
    * docs/grizzle-findings.md, "A law over a sealed unit's base fact is refused at its founding
-   * write", a defect grizzle fixes for PIN5), and accepts the same join over a stored derived
-   * relation of the unit. It goes at the PIN5 repin, the four laws then matching `TestMember`.
+   * write", a defect grizzle is fixing), and accepts the same join over a stored derived relation
+   * of the unit. It goes once a pin holds grizzle's fix, the four laws then matching `TestMember`.
    */
   const SittingMember = g.derived(
     "SittingMember",
