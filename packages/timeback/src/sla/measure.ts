@@ -15,6 +15,10 @@
  *   TimeBack stores, at the batch size the bulk load's caller sends: the loader writes TimeBack's
  *   history, so its worst batch is the census's, not the contract's.
  *
+ * With `TIMEBACK_SLA_COLD`, each call's first run is its session's first call, planned and
+ * compiled cold, as a fresh session's is: each call opens a session of its own, and the rolled-back
+ * measure, the explains and a read's check of its answer run after the timed runs, not before.
+ *
  * With `contention` among `TIMEBACK_SLA_CALLS`, the metadata call runs again as many times with
  * probes beside it: a reader looping on `replyOf` of one of its keys, a writer looping on
  * publishes of new items (another key of the same kind), and one metadata write of one of its keys
@@ -134,6 +138,7 @@ const settings = Config.all({
   calls: Config.String("TIMEBACK_SLA_CALLS").pipe(
     Config.withDefault("loadBatch,publishItem,replyAt,publishTest,testItems,metadata"),
   ),
+  cold: Config.Boolean("TIMEBACK_SLA_COLD").pipe(Config.withDefault(false)),
   itemBytes: Config.Int("TIMEBACK_SLA_ITEM_BYTES").pipe(Config.withDefault(documentBytesMax)),
   itemMedia: Config.Int("TIMEBACK_SLA_ITEM_MEDIA"),
   itemStimulusRefs: Config.Int("TIMEBACK_SLA_ITEM_STIMULUS_REFS"),
@@ -155,6 +160,10 @@ interface Run {
    * The harness host's one-minute load average when the run ended: on a shared host, a load past
    * its CPUs slows the client's side of a call, and the server's where it shares the host.
    */
+  /**
+   * Whether the call was its session's first, planned and compiled cold (`TIMEBACK_SLA_COLD`).
+   */
+  readonly cold: boolean;
   readonly hostLoad: number;
   /**
    * The UTF-8 bytes of every text the call sends, where it publishes documents: each `Content`
@@ -482,6 +491,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
       (k) =>
         Effect.map(observed(observer, role, call(k), wal), (seen): Run => ({
           ...seen,
+          cold: config.cold && k === 0,
           hostLoad: loadavg()[0] ?? 0,
         })),
     );
@@ -634,7 +644,9 @@ const measureSlas = Effect.gen(function* measureSlas() {
     const [counts, runs] = yield* Effect.provide(
       Effect.gen(function* loadBatch() {
         const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
-        const tally = countsOf(yield* db.workload.loadItemPublished.measure(loadInputOf(measured)));
+        const tally = config.cold
+          ? undefined
+          : countsOf(yield* db.workload.loadItemPublished.measure(loadInputOf(measured)));
         const samples = yield* timedRuns(
           roles.loader,
           (k) => db.workload.loadItemPublished.once(loadInputOf(batches[k] ?? [])),
@@ -668,13 +680,12 @@ const measureSlas = Effect.gen(function* measureSlas() {
     const [counts, runs] = yield* Effect.provide(
       Effect.gen(function* publishItem() {
         const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-        yield* db.workload.revisionFloor.once();
         const input = (document: Published) => ({
           facts: { insert: { ...itemQtiOf([document]), ...timebackFactsOf([document]) } },
           params: createParamsOf(document),
         });
         const tally =
-          measured === undefined
+          measured === undefined || config.cold
             ? undefined
             : countsOf(yield* db.workload.createItemPublished.measure(input(measured)));
         const samples = yield* timedRuns(
@@ -713,22 +724,29 @@ const measureSlas = Effect.gen(function* measureSlas() {
           facts: {},
           params: { identifier: document.identifier, kind: document.kind, number: 0n },
         } as const;
-        const rows = [...(yield* db.workload.replyAt.once(input))];
-        if (rows.length !== 1) {
-          return yield* Effect.die(
-            new Error(`replyAt of ${document.identifier}: ${String(rows.length)} rows`),
-          );
-        }
-        const tally = countsOf(yield* db.workload.replyAt.measure(input));
-        const explained = yield* Effect.forEach(
-          Array.from({ length: config.runs }, (_, k) => k),
-          () => db.workload.replyAt.explainAnalyze(input),
-        );
-        const samples = yield* timedRuns(
-          roles.reader,
-          () => db.workload.replyAt.once(input),
-          false,
-        );
+        const prepared = Effect.gen(function* preparedReply() {
+          const rows = [...(yield* db.workload.replyAt.once(input))];
+          if (rows.length !== 1) {
+            return yield* Effect.die(
+              new Error(`replyAt of ${document.identifier}: ${String(rows.length)} rows`),
+            );
+          }
+
+          return {
+            explained: yield* Effect.forEach(
+              Array.from({ length: config.runs }, (_, k) => k),
+              () => db.workload.replyAt.explainAnalyze(input),
+            ),
+            tally: countsOf(yield* db.workload.replyAt.measure(input)),
+          };
+        });
+        const timedReads = timedRuns(roles.reader, () => db.workload.replyAt.once(input), false);
+        const [{ explained, tally }, samples] = config.cold
+          ? yield* Effect.map(
+              Effect.zip(timedReads, prepared),
+              ([ran, made]) => [made, ran] as const,
+            )
+          : yield* Effect.zip(prepared, timedReads);
         yield* record({
           call,
           counts: {
@@ -764,7 +782,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
           params: createParamsOf(document),
         });
         const tally =
-          measured === undefined
+          measured === undefined || config.cold
             ? undefined
             : countsOf(yield* db.workload.createTestPublished.measure(input(measured)));
         const samples = yield* timedRuns(
@@ -799,24 +817,35 @@ const measureSlas = Effect.gen(function* measureSlas() {
         Effect.gen(function* testItems() {
           const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
           const input = { facts: {}, params: { identifier: test.identifier } } as const;
-          const [answer] = [...(yield* db.workload.testItemsOf.once(input))];
-          if (answer?.refs.length !== config.testItemRefs) {
-            return yield* Effect.die(
-              new Error(
-                `testItemsOf answered ${String(answer?.refs.length)} refs, not ${String(config.testItemRefs)}`,
+          const prepared = Effect.gen(function* preparedTestItems() {
+            const [answer] = [...(yield* db.workload.testItemsOf.once(input))];
+            if (answer?.refs.length !== config.testItemRefs) {
+              return yield* Effect.die(
+                new Error(
+                  `testItemsOf answered ${String(answer?.refs.length)} refs, not ${String(config.testItemRefs)}`,
+                ),
+              );
+            }
+
+            return {
+              explained: yield* Effect.forEach(
+                Array.from({ length: config.runs }, (_, k) => k),
+                () => db.workload.testItemsOf.explainAnalyze(input),
               ),
-            );
-          }
-          const tally = countsOf(yield* db.workload.testItemsOf.measure(input));
-          const explained = yield* Effect.forEach(
-            Array.from({ length: config.runs }, (_, k) => k),
-            () => db.workload.testItemsOf.explainAnalyze(input),
-          );
-          const samples = yield* timedRuns(
+              tally: countsOf(yield* db.workload.testItemsOf.measure(input)),
+            };
+          });
+          const timedReads = timedRuns(
             roles.reader,
             () => db.workload.testItemsOf.once(input),
             false,
           );
+          const [{ explained, tally }, samples] = config.cold
+            ? yield* Effect.map(
+                Effect.zip(timedReads, prepared),
+                ([ran, made]) => [made, ran] as const,
+              )
+            : yield* Effect.zip(prepared, timedReads);
           yield* record({
             call: "testItemsOf",
             counts: {
@@ -881,7 +910,9 @@ const measureSlas = Effect.gen(function* measureSlas() {
     const [counts, runs] = yield* Effect.provide(
       Effect.gen(function* metadata() {
         const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
-        const tally = countsOf(yield* db.workload.itemsMetadataWrite.measure(input(0n)));
+        const tally = config.cold
+          ? undefined
+          : countsOf(yield* db.workload.itemsMetadataWrite.measure(input(0n)));
         const samples = yield* timedRuns(
           roles.metadata,
           (k) => acceptedMetadata(db.workload.itemsMetadataWrite.once(input(BigInt(k)))),
