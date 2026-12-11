@@ -17,7 +17,7 @@
  */
 import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
-import { typedEntry, typedText } from "#plate/model/typed-text.ts";
+import { enteredReading, typedEntry, typedNumberOf, typedText } from "#plate/model/typed-text.ts";
 import type { Radix } from "#plate/model/typed-text.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { Paired } from "#plate/payload.ts";
@@ -54,8 +54,10 @@ const isDrill = (context: Pick<IslandContext, "className">): boolean =>
 /**
  * Give the keys plate shows for a Text Entry after the item's body: under the host's
  * `textEntryKeypad` `on-screen`, a drill's box's digits ({@link isDrill}), and any other box's the
- * keys its response holds, and whether they type every text the box takes, its `pattern-mask`
- * among what decides that (`keypadOf` in `#plate/ui/text-entry/keypad.ts`); none under `none`.
+ * keys its response holds, and whether they type every text the box takes, its `pattern-mask` among
+ * what decides that (`keypadOf` in `#plate/ui/text-entry/keypad.ts`); none under `none`. A box
+ * marked as typing a number (`typedNumberOf` in `#plate/model/typed-text.ts`) is keyed as a box of
+ * that number type, by that type's own entry, so its keys and keyboard are the number box's.
  *
  * @param paired The Text Entry.
  * @param paired.model Its model node: its `pattern-mask`.
@@ -68,7 +70,11 @@ const keysOf = (
   { model, payload: node }: Paired<"text-entry">,
   context: Pick<IslandContext, "className" | "textEntryKeypad">,
 ): Option.Option<Keypad> => {
-  const reading = { base: node.base, baseType: node.baseType, blankIsEmpty: true };
+  const typedNumber = typedNumberOf(node.baseType, context.className);
+  const reading = enteredReading(
+    { base: node.base, baseType: node.baseType, blankIsEmpty: true },
+    typedNumber,
+  );
 
   return keypadOf(
     context.textEntryKeypad,
@@ -111,6 +117,7 @@ export const box = (
     patternMask={Option.getOrUndefined(model.patternMask)}
     placeholder={Option.getOrUndefined(node.placeholder)}
     root={rootOf(model, context)}
+    typedNumber={Option.getOrUndefined(typedNumberOf(node.baseType, context.className))}
   />
 );
 

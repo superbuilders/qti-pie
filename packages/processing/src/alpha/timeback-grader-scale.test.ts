@@ -585,7 +585,7 @@ describe("an item's own threshold", () => {
           const item = typed(maximum, mastery);
           const grade = gradedOnce(
             item,
-            new Map([["RESPONSE", single("float", score)]]),
+            new Map([["RESPONSE", textValue("string", String(score))]]),
             new Map(),
           );
           const summary = summaryOf(

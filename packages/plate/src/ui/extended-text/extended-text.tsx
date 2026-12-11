@@ -29,7 +29,7 @@ import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
-import { asTyped, readingOf } from "#plate/model/typed-text.ts";
+import { asTyped, enteredReading, readingOf } from "#plate/model/typed-text.ts";
 import type { Radix, Written } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared } from "#plate/ui/typed.ts";
@@ -114,6 +114,12 @@ export interface ExtendedTextProps extends Authored<Named> {
    * Each box's size, a hint the author gives, never a limit.
    */
   readonly size: BoxSize;
+  /**
+   * The number type a `string` box is marked as typing (`typedNumberOf` in
+   * `#plate/model/typed-text.ts`): the box takes the texts, and asks for the keyboard, a box of
+   * that type does; undefined for any other box.
+   */
+  readonly typedNumber: "float" | "integer" | undefined;
 }
 
 /**
@@ -162,16 +168,31 @@ const asXhtml: Written = { read: textOfXhtml, write: xhtmlOfText };
  * @see https://ui-sdk.dev/docs/react/components/field
  */
 export const ExtendedText = (props: ExtendedTextProps) => {
-  const { base, format, labels, naming, patternMask, placeholder, prompt, response, root, size } =
-    props;
+  const {
+    base,
+    format,
+    labels,
+    naming,
+    patternMask,
+    placeholder,
+    prompt,
+    response,
+    root,
+    size,
+    typedNumber,
+  } = props;
   const boxReading = { base: Option.fromUndefinedOr(base), blankIsEmpty: format !== "xhtml" };
-  const reading = readingOf(response, boxReading);
+  const reading = enteredReading(
+    readingOf(response, boxReading),
+    Option.fromUndefinedOr(typedNumber),
+  );
   const written = format === "xhtml" ? asXhtml : asTyped;
   const [boxes, write, leave] = useBoxes({
     box: boxReading,
     counts: props.boxes,
     declared: response,
     patternMask,
+    typedNumber,
     typer: undefined,
     written,
   });

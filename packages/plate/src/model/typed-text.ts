@@ -30,6 +30,7 @@ import {
 } from "@qti-pie/crust/regex.ts";
 import type { Typed } from "#plate/held.ts";
 import type { Matcher, RegexNode } from "@qti-pie/crust/regex.ts";
+import { classTokensOf } from "#plate/vocabulary.ts";
 import { compileLanguage, languageOf, prefixesOf } from "#plate/model/regex.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { readDouble, readInteger, writeValue } from "@qti-pie/processing/lexical.ts";
@@ -113,6 +114,65 @@ export const readingOf = (declared: TypedDeclared, box: BoxReading): TypedReadin
   baseType: declared.cardinality === "record" ? "string" : declared.baseType,
   blankIsEmpty: box.blankIsEmpty,
 });
+
+/**
+ * The classes a converter writes on a Text Entry or Extended Text whose `integer` or `float`
+ * response it declared `string`, the text the box posts (TimeBack's `typed-number-reading`,
+ * `@qti-pie/processing/alpha/timeback-repairs.ts`): the box is entered, keyboarded and keyed as a
+ * box of that number type, and posts its text, which the item reads through `read-integer` or
+ * `read-number`. The box takes what a box of that number type takes, so a child types into it
+ * exactly as into the number box it was. In plate's own vocabulary, `plate-*`.
+ */
+export const typedNumberClasses = {
+  float: "plate-typed-float",
+  integer: "plate-typed-integer",
+} as const;
+
+/**
+ * The number type a box's author marked it as typing ({@link typedNumberClasses}), where its
+ * response is a `string`: none for any other box.
+ *
+ * @param baseType The base type the box's response is declared with.
+ * @param classes The interaction's `class` as written, none when absent.
+ * @returns The marked number type, or none.
+ */
+export const typedNumberOf = (
+  baseType: TypedReading["baseType"],
+  classes: Option.Option<string>,
+): Option.Option<"float" | "integer"> => {
+  const tokens = Option.match(classes, {
+    onNone: (): readonly string[] => [],
+    onSome: classTokensOf,
+  });
+  if (baseType !== "string") {
+    return Option.none();
+  }
+
+  return tokens.includes(typedNumberClasses.integer)
+    ? Option.some("integer")
+    : tokens.includes(typedNumberClasses.float)
+      ? Option.some("float")
+      : Option.none();
+};
+
+/**
+ * The reading a box is entered, keyboarded and keyed by: its own, or for a `string` box marked as
+ * typing a number ({@link typedNumberOf}), the reading of a box of that number type, so it takes
+ * the texts ({@link typedEntry}), asks for the keyboard and shows the keys a box of that type does.
+ * What it posts is still read by its own reading ({@link readingOf}): the text.
+ *
+ * @param reading The box's reading.
+ * @param typedNumber The number type it is marked as typing, if any.
+ * @returns The reading it is entered by.
+ */
+export const enteredReading = (
+  reading: TypedReading,
+  typedNumber: Option.Option<"float" | "integer">,
+): TypedReading =>
+  Option.match(typedNumber, {
+    onNone: () => reading,
+    onSome: (baseType) => ({ ...reading, baseType }),
+  });
 
 /**
  * Why a box's text is no value of its base type: `character`, it holds a character XML cannot

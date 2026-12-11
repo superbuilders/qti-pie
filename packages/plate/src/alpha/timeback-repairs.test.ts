@@ -28,13 +28,21 @@ const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 const every: ReadonlySet<TreeFallbackId> = new Set(treeFallbacks.map(({ id }) => id));
 
 /**
- * The fallbacks a converter writes into the content: every one but those tied to grading or to an
- * operator only TimeBack's entry knows.
+ * The typed readings: each writes an operator around every read of a typed response, so each fires
+ * on nearly every text-entry item here; they are written into a text apart, below.
+ */
+const typedReadings: ReadonlySet<TreeFallbackId> = new Set([
+  "string-number-comparison",
+  "text-entry-normalise",
+  "typed-number-reading",
+]);
+
+/**
+ * The fallbacks a converter writes into the content, the typed readings aside: every one but
+ * gap-capacity, tied to grading.
  */
 const content: ReadonlySet<TreeFallbackId> = new Set(
-  [...every].filter(
-    (id) => id !== "gap-capacity" && id !== "string-number-comparison" && id !== "text-entry-keys",
-  ),
+  [...every].filter((id) => id !== "gap-capacity" && !typedReadings.has(id)),
 );
 
 /**
@@ -237,7 +245,7 @@ describe("repairTimeBackText", () => {
   it.effect("gives an item no chosen fallback changes back as written", () =>
     Effect.gen(function* () {
       const before = `<?xml version='1.0'?>${plainItem(stringDeclarations, scoredIf(`<qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"></qti-correct></qti-match>`))}`;
-      const written = yield* repaired(before, every);
+      const written = yield* repaired(before, content);
       assert.deepStrictEqual(written, { fired: [], text: before });
 
       const literal = plainItem(
@@ -277,6 +285,35 @@ describe("repairTimeBackText", () => {
       const before = `<?xml version="1.0" encoding="ISO-8859-1"?>${plainItem(stringDeclarations, scoredIf(`<qti-match><qti-variable identifier="RESPONSE"/><qti-value base-type="string">7 × 2</qti-value></qti-match>`))}`;
       const refused = yield* Effect.flip(repairTimeBackText(before, content));
       assert.strictEqual(refused._tag, "DeclaredEncoding");
+    }),
+  );
+
+  it.effect("writes the typed readings into a text as they read the tree, and records each", () =>
+    Effect.gen(function* () {
+      const text = yield* repaired(
+        plainItem(
+          stringDeclarations,
+          scoredIf(
+            `<qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>`,
+          ),
+        ),
+        typedReadings,
+      );
+      assert.deepStrictEqual(text.fired, ["text-entry-normalise"]);
+      assert.isTrue(text.text.includes("custom-operator/normalize-text"));
+
+      const number = yield* repaired(
+        plainItem(
+          `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"><qti-correct-response><qti-value>7</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
+          scoredIf(
+            `<qti-gt><qti-variable identifier="RESPONSE"/><qti-base-value base-type="integer">5</qti-base-value></qti-gt>`,
+          ),
+        ),
+        typedReadings,
+      );
+      assert.deepStrictEqual(number.fired, ["typed-number-reading"]);
+      assert.isTrue(number.text.includes(`base-type="string"`));
+      assert.isTrue(number.text.includes("custom-operator/read-integer"));
     }),
   );
 });

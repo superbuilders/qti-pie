@@ -20,7 +20,6 @@
  * @module
  */
 import { noRubrics } from "#processing/rubric.ts";
-import { timeBackNumberOperator } from "#processing/alpha/operators/timeback-number.ts";
 import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
 import { handoffRefusal } from "#processing/alpha/timeback/class-keyed-operators.ts";
 import type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
@@ -52,11 +51,11 @@ export {
   replyFeedback,
 } from "#processing/alpha/operators/grader-replies.ts";
 
-export {
-  textEntryNormal,
-  timeBackResponses,
-  typedNumber,
-} from "#processing/alpha/timeback-responses.ts";
+export { textEntryNormal } from "#processing/alpha/operators/normalize-text.ts";
+
+export { typedNumber } from "#processing/alpha/operators/read-number.ts";
+
+export { timeBackResponses } from "#processing/alpha/timeback-responses.ts";
 
 export {
   asyncScoreClass,
@@ -68,11 +67,9 @@ export { handoffRefusal } from "#processing/alpha/timeback/class-keyed-operators
 export type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
 
 /**
- * The custom operators TimeBack's items compile against: the core's registry and the
- * fallbacks' own operator, `timeback-number`, which nothing else reaches (the core's registry does
- * not list it, so every other compile refuses it as an unknown operator).
+ * The custom operators TimeBack's items compile against: the core's registry.
  */
-const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator]);
+const timeBackOperator = customOperatorIn(registered);
 
 /**
  * Compile an item TimeBack's service grades, from the text its store holds: the core's compile of

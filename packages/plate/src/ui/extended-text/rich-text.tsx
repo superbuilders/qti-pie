@@ -252,6 +252,7 @@ export const RichText = (props: RichTextProps) => {
     counts: oneBox,
     declared: response,
     patternMask: undefined,
+    typedNumber: undefined,
     typer: undefined,
     written: asTyped,
   });

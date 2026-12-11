@@ -1,10 +1,12 @@
 /**
- * The TimeBack fallback `string-number-comparison`
- * (`#processing/alpha/timeback/string-number.ts`) and its operator `timeback-number`, through
- * TimeBack's entry point: an item that compares a string response as a number, refused by the core,
- * compiles on TimeBack's path and grades as beyond-qti-2 graded it (`comparison.ts:233-248`,
- * `values.ts:170-187`: `Number()` over each operand, NaN NULL). The items are synthetic look-alikes
- * of the store's class (a mapped string response, its feedback picked by a numeric comparison).
+ * The converter `string-number-comparison` (`#processing/alpha/timeback/string-number.ts`), after
+ * every tree converter before it (`text-entry-normalise` among them), through the core's own
+ * compile: an item that compares a string response as a number, refused by the core, compiles once
+ * converted and grades as beyond-qti-2 graded it (`comparison.ts:233-248`, `values.ts:170-187`:
+ * `Number()` over each operand, NaN NULL) wherever `read-number` and `Number()` read a typed text
+ * alike, and differs exactly where they do not (`1,000`, `0x10`, `Infinity`). The items are
+ * synthetic look-alikes of the store's class (a mapped string response, its feedback picked by a
+ * numeric comparison).
  */
 import { noRubrics } from "#processing/rubric.ts";
 import { exhaust, drawn, explore } from "@bjornpagen/testing/explore";
@@ -17,26 +19,18 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { stringNumberVectors } from "#processing/test/string-number.dictionary.ts";
+import { repairedTree, treeFallbacks } from "#processing/alpha/timeback-repairs.ts";
 import {
-  timeBackNumber,
-  timeBackNumberDefinition,
-} from "#processing/alpha/operators/timeback-number.ts";
-import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
-import { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
+  oldServiceNumber,
+  stringNumberComparison,
+} from "#processing/alpha/timeback/string-number.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { customOperatorOf } from "#processing/registry.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import { textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
+import { qtiChildren, textOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
-
-/**
- * A service that hands no attempt off: these items hold no AsyncScore.
- *
- * @returns No.
- */
-const noGraderHost = (): boolean => false;
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
@@ -60,13 +54,17 @@ const mappedItem = (comparison: string, declarations: string): string =>
 const greater = `<qti-gt><qti-variable identifier="RESPONSE"/><qti-base-value base-type="float">5</qti-base-value></qti-gt>`;
 
 /**
- * An item compiled on TimeBack's path, or the test failed.
+ * An item converted by every tree converter and compiled by the core, or the test failed.
  *
  * @param xml - The item's XML.
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);
+  const item = compileItem(
+    repairedTree(rootOf(xml), new Set(treeFallbacks.map(({ id }) => id))).root,
+    { sha256: "5".repeat(64) },
+    noRubrics,
+  );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };
@@ -260,8 +258,8 @@ const shapes: Gen<{
   second: source.draw(operandShapes),
 });
 
-describe("the TimeBack fallback string-number-comparison", () => {
-  it.effect("reads a text as JavaScript's Number() did, INF the infinity, NaN none", (ctx) =>
+describe("the converter string-number-comparison", () => {
+  it.effect("folds a literal as JavaScript's Number() read it, INF the infinity, NaN none", (ctx) =>
     searched(
       ctx,
       exhaust(
@@ -279,13 +277,13 @@ describe("the TimeBack fallback string-number-comparison", () => {
         },
         ({ number, text }) =>
           Effect.sync(() => {
-            assert.strictEqual(timeBackNumber(text), number, JSON.stringify(text));
+            assert.strictEqual(oldServiceNumber(text), number, JSON.stringify(text));
           }),
       ),
     ),
   );
 
-  it("compiles on TimeBack's path an item the core refuses for comparing a string", () => {
+  it("converts an item the core refuses for comparing a string into one the core compiles", () => {
     const core = compileItem(
       rootOf(mappedItem(greater, "")),
       { sha256: "5".repeat(64) },
@@ -293,26 +291,27 @@ describe("the TimeBack fallback string-number-comparison", () => {
     );
     assert.isFalse(core.ok);
     assert.strictEqual(core.refusal.code, "operand-type");
-    assert.isTrue(
-      compileTimeBackItem(mappedItem(greater, ""), rootOf, { sha256: "5".repeat(64) }, noGraderHost)
-        .ok,
-    );
+    assert.isDefined(timeBack(mappedItem(greater, "")));
   });
 
-  it("grades a numeric comparison of a string as the old service did, the mapping untouched", () => {
+  it("grades a numeric comparison of a string as the old service did where read-number reads as Number() did, the mapping untouched", () => {
     const item = timeBack(mappedItem(greater, ""));
     assert.strictEqual(graded(item, "7"), "1 high");
     assert.strictEqual(graded(item, "3"), "0 low");
     assert.strictEqual(graded(item, "5"), "0 low");
-    assert.strictEqual(graded(item, "0x10"), "0 high");
     assert.strictEqual(graded(item, " 6 "), "0 high");
-    assert.strictEqual(graded(item, "Infinity"), "0 high");
     assert.strictEqual(
       graded(item, "abc"),
       "0 low",
       "NaN is NULL: the comparison is NULL, its branch not taken",
     );
-    assert.strictEqual(graded(item, "1,000"), "0 low", "1,000 is NaN, so NULL");
+  });
+
+  it("differs from the old service exactly where read-number and Number() read a typed text apart", () => {
+    const item = timeBack(mappedItem(greater, ""));
+    assert.strictEqual(graded(item, "1,000"), "0 high", "Number() read 1,000 as NaN: low");
+    assert.strictEqual(graded(item, "0x10"), "0 low", "Number() read 0x10 as 16: high");
+    assert.strictEqual(graded(item, "Infinity"), "0 low", "Number() read Infinity: high");
   });
 
   it.effect(
@@ -403,17 +402,56 @@ describe("the TimeBack fallback string-number-comparison", () => {
     );
   });
 
-  it("is TimeBack's alone: the core's registry does not list timeback-number, and its compile refuses it", () => {
-    assert.isUndefined(
-      customOperatorOf({ class: undefined, definition: timeBackNumberDefinition }),
-    );
-
-    const written = mappedItem(
-      `<qti-gt><qti-custom-operator definition="${timeBackNumberDefinition}"><qti-variable identifier="RESPONSE"/></qti-custom-operator><qti-base-value base-type="float">5</qti-base-value></qti-gt>`,
-      "",
-    );
-    const core = compileItem(rootOf(written), { sha256: "5".repeat(64) }, noRubrics);
-    assert.strictEqual(core.ok ? undefined : core.refusal.code, "unknown-operator");
-    assert.strictEqual(graded(timeBack(written), "6"), "0 high");
-  });
+  it.effect(
+    "folds a string literal to the number the old service read, or qti-null where it read none, and the core compiles it",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every vector of STORE-DECLARE's handoff (handoff/string-number-vectors.json) written as a string literal compared with 5",
+            caseHang: Duration.seconds(30),
+            coverage: noCoverage,
+            generator: word(stringNumberVectors),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "beyond-qti-2 values.ts:170-187 `toNumberOrNull`, as the handoff's vectors record it: the folded literal is that number's float, INF for an infinity, or qti-null for NaN",
+            },
+            suite: "processing/alpha/string-number-folded",
+          },
+          ({ number, text }) =>
+            Effect.sync(() => {
+              const xml = mappedItem(
+                `<qti-gt><qti-base-value base-type="string">${text}</qti-base-value><qti-base-value base-type="float">5</qti-base-value></qti-gt>`,
+                "",
+              );
+              const comparison = elements(stringNumberComparison(rootOf(xml))).find(
+                (each) => each.local === "qti-gt",
+              );
+              const [folded] = comparison === undefined ? [] : qtiChildren(comparison);
+              const written =
+                number === undefined
+                  ? undefined
+                  : Number.isFinite(number)
+                    ? String(number)
+                    : number > 0
+                      ? "INF"
+                      : "-INF";
+              assert.strictEqual(
+                folded?.local,
+                written === undefined ? "qti-null" : "qti-base-value",
+                JSON.stringify(text),
+              );
+              if (written !== undefined && folded !== undefined) {
+                assert.strictEqual(
+                  Number(textOf(folded).replace("INF", "Infinity")),
+                  Number(written.replace("INF", "Infinity")),
+                );
+              }
+              assert.isDefined(timeBack(xml));
+            }),
+        ),
+      ),
+  );
 });

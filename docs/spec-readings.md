@@ -5912,8 +5912,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
   fallbacks the entry applies, so the lane that deletes a fallback deletes its row and cites its own count. A row holds
   two numbers: the items the fallback changes, and the items it is needed for, which the entry compiles with every
   fallback and refuses with that one skipped alone (refused, a child's answers to it go ungradable); a reading applied
-  as a response is bound or graded rather than to the item (`text-entry-normalise`, `typed-number-reading`,
-  `outside-grader-held-score`) refuses no item when skipped, so its second count is `unmeasured`. The rows are lane
+  as a response is bound or graded rather than to the item (`outside-grader-held-score`, and `text-entry-normalise`
+  and `typed-number-reading`, which the binding applied when the census was taken and the content now carries)
+  refuses no item when skipped, so its second count is `unmeasured`. The rows are lane
   DEC31's census of 2026-12-09 (alphatest, `tb-summary.txt`): 3,474,328 items of TimeBack's store, at this package's
   vendored codemod build. It found two fallbacks that changed no item, `async-score-handoff` (an item holding an
   AsyncScore was its hand-off alone, whatever else it held) and `match-operand-run` (a `qti-match` of more than two
@@ -5957,24 +5958,54 @@ against it. A reading that is not an information-model-over-XSD case says which 
     above): the item's SCORE decides. TimeBack's AP essays set
     SCORE from the record's field `score`, which the grader's record (`SCORE`, `feedback`, `FEEDBACK`) never
     holds, so the core failed every attempt (score-bound) or refused the item for its defaults.
-  - `text-entry-normalise` (DR-F1, DEV-RULINGS §1): a string response bound to a text-entry or extended-text
-    interaction is bound after the old service's text normalisation (zero-width characters deleted, white-space
-    runs one space and trimmed, curly quotes straight, dashes as `-`) and, where the whole text is arithmetic-like,
-    its arithmetic spelling (spaces around brackets and signs deleted, whole thousands groups without commas, `×`
-    and `·` as `*`, `÷` as `/`) (`normalize-text.ts:18-40`, `:85-110`); the core's comparison stays exact
-    (`timeBackResponses`, `src/alpha/timeback-responses.ts`). The old service normalised both operands, so the keys
-    such a response is compared with are read through the same function (`text-entry-keys`,
-    `src/alpha/timeback/text-entry-keys.ts`): its correct values, its map keys (the last of two keys that read as one
-    standing, as the old service's maps kept it) and the string literals beside it in match, string-match, member,
-    contains, delete and substring.
-  - `typed-number-reading` (DR-F2, DEV-RULINGS §2): an integer or float response's text is read as the old
-    service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
-    an all-zero fraction is that integer, a float is a finite decimal numeral (`1e400` is none, as `Number.isFinite`
-    read it), an integer stays inside xs:int (the old service kept digits at any size; no real answer past xs:int was
-    right); a text that is no such number refuses the answer (`typed-number`), never binds NULL. Measured over every
-    integer/float text TimeBack graded in 90 days (40,485 answer keys, 11,306 items; 285,270 fuzzed texts besides):
-    the reading disagrees with the old service's verdict on 20 gradings, every one of student weight 0 (19 on items
-    that do not compile); none lost partial credit.
+  - `text-entry-normalise` (DR-F1, DEV-RULINGS §1), a converter of the tree that writes the reading into the
+    content (`src/alpha/timeback/text-entry.ts`): every read in the response processing of a string response bound
+    to a text-entry or extended-text interaction (its `qti-variable`, and its `qti-correct`) is read through the
+    registered operator `normalize-text` (`src/alpha/operators/normalize-text.ts`): the old service's text
+    normalisation (zero-width characters deleted, white-space runs one space and trimmed, curly quotes straight,
+    dashes as `-`) and, where the whole text is arithmetic-like, its arithmetic spelling (spaces around brackets and
+    signs deleted, whole thousands groups without commas, `×` and `·` as `*`, `÷` as `/`) (`normalize-text.ts:18-40`,
+    `:85-110`); a text that is blank, zero-width or empty math boxes alone is NULL, as the binding bound it, so a
+    negated match or a null guard reads it as before; a container's texts are each read, the blank ones dropped. A
+    published template reading the response is written out as its rules first, so the reads are in the content. The
+    keys are normalised in the content (the old fallback `text-entry-keys`, now part of this converter): its map keys
+    (the last of two keys that read as one standing, as the old service's maps kept it) and the string literals
+    beside it in match, string-match (not a substring's), member, contains and delete; its correct response is left
+    as written, the answer key a child is shown, and read through `normalize-text` instead (where a correct value
+    is one `normalize-text` reads as no answer, an empty math box, each `qti-correct` is replaced by a literal of
+    the correct response as the fallback read it, since `normalize-text` would make that value NULL). The
+    operator's operand is a string, single or container (`single-or-container`, a `TypeSpec` of
+    `src/operator.ts`): the compile refuses it over any other type. A single response's
+    `qti-map-response`, which reads the response by identifier alone, is written as the rules that compute it from
+    the read text, entry by entry (`qti-match` for a case-sensitive key, `qti-string-match` without case for the
+    others, NULL 0, else the default, as the core maps a single); inside an expression it sets a new float outcome
+    `<response>_MAPPED` at the head of the processing. A container's mapping is left as written. The binding reads
+    no text (`timeBackResponses`): a converted item grades the posted text as the old binding graded it, held by a
+    replay of every answer class against `text-entry-keys` and the binding's reading
+    (`src/alpha/timeback/text-entry.test.ts`).
+  - `typed-number-reading` (DR-F2, DEV-RULINGS §2), a converter of the tree that writes the reading into the content
+    (`src/alpha/timeback/typed-number.ts`): a single integer or float response bound to a text-entry or
+    extended-text interaction is declared `string`, what the interaction posts (QTI 3.0.1's binding reads an integer
+    or float text by its lexical form, so `1,000` or `12.0` would be NULL before a rule ran), its correct response,
+    mapping and default as written; every read of it in the response processing (`qti-variable`, `qti-correct`,
+    `qti-default`) is read through `read-integer` or `read-number` (`src/alpha/operators/read-number.ts`, one
+    reader, two registry entries, exactly the old service's `canonicalNumeric`, `values.ts:294-315`: a whole
+    thousands grouping loses its commas, an integer with an all-zero fraction is that integer, a float is a finite
+    decimal numeral, `1e400` none as `Number.isFinite` read it, an integer stays inside xs:int, after the text
+    normalisation above); its `qti-map-response` is written as rules over the number read, as for a text; and at the
+    head of the processing, where its text is not blank and reads as no number, SCORE is set to 0 and the processing
+    ends: the old binding's refusal (`typed-number`, score 0, incorrect), never a NULL a negated match would credit.
+    Measured over every integer/float text TimeBack graded in 90 days (40,485 answer keys, 11,306 items; 285,270
+    fuzzed texts besides): the reading disagrees with the old service's verdict on 20 gradings, every one of student
+    weight 0 (19 on items that do not compile); none lost partial credit. Each converted interaction is marked
+    `plate-typed-integer` or `plate-typed-float`, so plate enters, keyboards and keys the string box as the number
+    box it was (`typedNumberOf`, `enteredReading` in `@qti-pie/plate`'s `model/typed-text.ts`): nothing changes for a
+    child. An item whose response processing would hold no rule to stand the refusal beside (none; a template the
+    package does not hold; a published template, which scores RESPONSE alone, beside another converted response)
+    is left as written: the core refuses each. The base type changes only where the
+    replay of the old service's handoff vectors and DEV-RULINGS §2's slack proves every verdict unchanged
+    (`src/alpha/timeback/typed-number.test.ts`). A container number response, and one no typed interaction binds (a
+    slider's), is left as written.
   - `choice-identity-per-interaction`: a choice's identifier is its class's alone within the nearest interaction
     holding it, not within the document (reading `choice-identifier-scope`), so an item whose interactions repeat
     one another's choice identifiers (`option_0`.. in each of several Inline Choice interactions) compiles, and
@@ -5985,18 +6016,22 @@ against it. A reading that is not an information-model-over-XSD case says which 
     takes no scope: QTI 3.0.1's document-wide law (`repeatedChoice`) is a step of the core's entry before it
     compiles, and TimeBack's entry checks `repeatedChoiceInInteraction` (`src/alpha/timeback/choice-scope.ts`) in
     its place, so removing the fallback leaves nothing behind in the core.
-  - `string-number-comparison`: an operand of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`, `qti-gte` or
-    `qti-lte` that is statically a single string (a `qti-variable`, `qti-correct` or `qti-default` naming a single
-    string declaration, or a string `qti-base-value`) is read through the `timeback-number` operator: JavaScript's
-    `Number()` over its text, `INF` and `-INF` the infinities, NaN NULL, as the old service read every numeric
-    comparison's operands (`comparison.ts:233-248`, `values.ts:170-187`). QTI 3.0.1 types those operands single float
-    or integer (IM 6.9.13-6.9.18), so the core refuses such an item; most of the store's compare a MAPPED string
-    response in a feedback branch, where retyping the declaration would break its mapping, so the operand is read,
-    never the declaration (`src/alpha/timeback/string-number.ts`). Only `compileTimeBackItem` lists the operator; the
-    core's registry does not. A posted text reaches `Number()` after `text-entry-normalise`, the old service's own
-    normalisation before its comparison; a `qti-equal` with a `tolerance-mode` keeps QTI 3.0.1's tolerance where the
-    old service compared exactly, so it is as lenient or more, never stricter. The permanent form is content: each such comparison written over a numeric response or
-    a `read-number` of the text.
+  - `string-number-comparison`, a converter of the tree that writes the reading into the content
+    (`src/alpha/timeback/string-number.ts`): an operand of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`,
+    `qti-gte` or `qti-lte` that is statically a single string is read as a number, as the old service read every
+    numeric comparison's operands (`comparison.ts:233-248`, `values.ts:170-187`: JavaScript's `Number()`, `INF` and
+    `-INF` the infinities, NaN NULL). A string `qti-base-value` is folded once, at conversion, to the float the old
+    service read it as (`INF`, `-INF`), or `qti-null` where it read NaN; any other such operand (a `qti-variable`,
+    `qti-correct` or `qti-default` naming a single string declaration, or `normalize-text` of one) is read through
+    the core's `read-number`, the one reading of a number a child types. QTI 3.0.1 types those operands single float
+    or integer (IM 6.9.13-6.9.18), so the core refuses such an item unconverted; most of the store's compare a MAPPED
+    string response in a feedback branch, where retyping the declaration would break its mapping, so the operand is
+    read, never the declaration. `read-number` and `Number()` read a typed text apart on these alone: `1,000` and a
+    typographic minus are numbers to `read-number` and NaN to `Number()`; `0x10`, `0b101`, `Infinity` and white
+    space alone (0) are numbers to `Number()` and none to `read-number` (a posted text reaches it after
+    `normalize-text`, which makes white space alone NULL already). The TimeBack-only operator `timeback-number` is
+    deleted. A `qti-equal` with a `tolerance-mode` keeps QTI 3.0.1's tolerance where the old service compared
+    exactly, so it is as lenient or more, never stricter.
   - The operand readings (`src/alpha/timeback/operand-readings.ts`), each a shape of a live item students
     answered that the old service graded and qti-pie refused (TB-QTI-BACKTEST run b3ecde2c, class `new-refused`;
     lane EDGE-4, 2026-11-29: 238 student gradings on 47 items, every verdict the old one's but those of

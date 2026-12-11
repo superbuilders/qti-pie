@@ -43,7 +43,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { typedNumber } from "#processing/alpha/timeback-responses.ts";
+import { typedNumber } from "#processing/alpha/operators/read-number.ts";
 import { isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { readValue, writeValue } from "#processing/lexical.ts";

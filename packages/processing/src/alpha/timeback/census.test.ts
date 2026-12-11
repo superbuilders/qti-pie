@@ -12,16 +12,10 @@ import { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
 
 /**
  * The readings TimeBack's entry applies outside the text's rules and the tree's fallbacks: a
- * choice's identifier scoped to its interaction (`repeatedChoiceInInteraction`, at compile), a
- * typed text's normalisation and a number's reading (`timeBackResponses`, as a response is bound),
- * and an outside grader's score held to its scale (`onScale`, as its reply is decoded).
+ * choice's identifier scoped to its interaction (`repeatedChoiceInInteraction`, at compile) and an
+ * outside grader's score held to its scale (`onScale`, as its reply is decoded).
  */
-const appliedElsewhere = [
-  "choice-identity-per-interaction",
-  "outside-grader-held-score",
-  "text-entry-normalise",
-  "typed-number-reading",
-] as const;
+const appliedElsewhere = ["choice-identity-per-interaction", "outside-grader-held-score"] as const;
 
 describe("the census of the TimeBack fallbacks", () => {
   it("counts each fallback the entry applies, once, and nothing else", () => {

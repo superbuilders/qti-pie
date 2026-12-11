@@ -114,12 +114,27 @@ const literalRefusal = (name: string): string =>
  * @param type - The declared type.
  * @returns Whether it does.
  */
-const declaredTakes = (operand: Expression, type: TypeSpec): boolean =>
-  type.cardinality === "any" ||
-  takes(operand.type, {
-    bases: type.cardinality === "record" ? "any" : [type.base],
-    cardinalities: [type.cardinality],
-  });
+const declaredTakes = (operand: Expression, type: TypeSpec): boolean => {
+  switch (type.cardinality) {
+    case "any": {
+      return true;
+    }
+    case "single-or-container": {
+      return takes(operand.type, {
+        bases: [type.base],
+        cardinalities: ["single", "multiple", "ordered"],
+      });
+    }
+    case "record": {
+      return takes(operand.type, { bases: "any", cardinalities: ["record"] });
+    }
+    case "multiple":
+    case "ordered":
+    case "single": {
+      return takes(operand.type, { bases: [type.base], cardinalities: [type.cardinality] });
+    }
+  }
+};
 
 /**
  * The identifiers every `qti-variable` at or under an element reads, in document order.

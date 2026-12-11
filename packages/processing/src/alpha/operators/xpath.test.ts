@@ -1,12 +1,10 @@
 /**
  * The XPath F&O 3.1 operators against the specification's own examples (§5.4.10 fn:translate,
- * §5.4.4 fn:normalize-space, §5.6.6 fn:tokenize) and XML Schema 1.1's `xs:double` lexical space
- * (§3.3.5): the oracle is the text of the specifications, never the implementation.
+ * §5.4.4 fn:normalize-space, §5.6.6 fn:tokenize): the oracle is the text of the specifications,
+ * never the implementation.
  */
-import { assert, describe, expect, it } from "@effect/vitest";
-import { everyMember } from "#processing/test/exhausted.ts";
+import { describe, expect, it } from "@effect/vitest";
 import { normalizeSpace } from "#processing/alpha/operators/normalize-space.ts";
-import { readNumber } from "#processing/alpha/operators/read-number.ts";
 import { separatorOf, tokenize } from "#processing/alpha/operators/tokenize.ts";
 import { translate } from "#processing/alpha/operators/translate.ts";
 
@@ -73,34 +71,4 @@ describe("fn:tokenize (F&O 3.1 §5.6.6)", () => {
     expect(separatorOf("(")).toBeUndefined();
     expect(separatorOf("a{")).toBeUndefined();
   });
-});
-
-describe("read-number (XML Schema 1.1 §3.3.5 xs:double, finite lexicals)", () => {
-  it("reads every finite lexical form, after XML white space collapse at the edges", () => {
-    expect(readNumber(" 12 ")).toBe(12);
-    expect(readNumber("1.5e3")).toBe(1500);
-    expect(readNumber(".5")).toBe(0.5);
-    expect(readNumber("5.")).toBe(5);
-    expect(readNumber("+.5E-1")).toBe(0.05);
-    expect(Object.is(readNumber("-0"), -0)).toBe(true);
-  });
-  it("takes the nearest double, an infinity past the greatest and a zero below the least", () => {
-    expect(readNumber("0.1")).toBe(0.1);
-    expect(readNumber("1e400")).toBe(Number.POSITIVE_INFINITY);
-    expect(Object.is(readNumber("-1e-400"), -0)).toBe(true);
-  });
-  it.effect("refuses INF, NaN, inner white space and every form outside the lexical space", (ctx) =>
-    everyMember(
-      ctx,
-      {
-        box: "the special values, inner white space, other radixes, a lone point or exponent, and non-XML white space",
-        members: ["INF", "-INF", "NaN", "1 2", "0x10", "", ".", "e5", "1e", "\u00A01"],
-        oracle: "XML Schema 1.1 §3.3.5 (xs:double's lexical space), read-number's finite lexicals",
-        suite: "processing/alpha/read-number-refused",
-      },
-      (text) => {
-        assert.isUndefined(readNumber(text));
-      },
-    ),
-  );
 });

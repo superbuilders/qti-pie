@@ -20,7 +20,13 @@ import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import { pressed } from "#plate/ui/text-entry/keypad.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
 import type { textEntryKeys } from "#plate/ui/text-entry/labels.ts";
-import { asTyped, digitsEntry, readingOf, takesTyped } from "#plate/model/typed-text.ts";
+import {
+  asTyped,
+  digitsEntry,
+  enteredReading,
+  readingOf,
+  takesTyped,
+} from "#plate/model/typed-text.ts";
 import type { Radix } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts";
@@ -78,6 +84,12 @@ export interface TextEntryProps extends Authored<Named> {
    * (5.162.6).
    */
   readonly placeholder: string | undefined;
+  /**
+   * The number type a `string` box is marked as typing (`typedNumberOf` in
+   * `#plate/model/typed-text.ts`): the box takes the texts, and asks for the keyboard, a box of
+   * that type does; undefined for any other box.
+   */
+  readonly typedNumber: "float" | "integer" | undefined;
 }
 
 /**
@@ -166,9 +178,13 @@ export const TextEntry = (props: TextEntryProps) => {
     placeholder,
     response,
     root,
+    typedNumber,
   } = props;
   const boxReading = { base: Option.fromUndefinedOr(base), blankIsEmpty: true };
-  const reading = readingOf(response, boxReading);
+  const reading = enteredReading(
+    readingOf(response, boxReading),
+    Option.fromUndefinedOr(typedNumber),
+  );
   const takes = entry === "digits" ? digitsEntry : Option.none();
   const [controller] = useState(createInputController);
   const input = useRef<HTMLInputElement>(null);
@@ -193,6 +209,7 @@ export const TextEntry = (props: TextEntryProps) => {
     counts: oneBox,
     declared: response,
     patternMask,
+    typedNumber,
     typer: press,
     written: asTyped,
   });

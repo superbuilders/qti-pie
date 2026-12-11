@@ -49,9 +49,13 @@ import type {
 
 /**
  * The type an expression operand or a result is declared with: a cardinality and base type, a
- * record, or any present value.
+ * record, a base type in any cardinality but a record's (`single-or-container`: a single, a
+ * multiple or an ordered of it), or any present value.
  */
-export type TypeSpec = ValueType | { readonly cardinality: "any" };
+export type TypeSpec =
+  | ValueType
+  | { readonly base: BaseType; readonly cardinality: "single-or-container" }
+  | { readonly cardinality: "any" };
 
 /**
  * An operand computed at run time, of a declared type.
@@ -117,11 +121,13 @@ type PresentOf<S extends TypeSpec> = S extends {
   readonly cardinality: "single";
 }
   ? SingleFor<B>
-  : S extends { readonly base: infer B; readonly cardinality: infer C }
-    ? ContainerFor<B, C>
-    : S extends { readonly cardinality: "record" }
-      ? RecordValue
-      : Present;
+  : S extends { readonly base: infer B; readonly cardinality: "single-or-container" }
+    ? SingleFor<B> | ContainerFor<B, ContainerCardinality>
+    : S extends { readonly base: infer B; readonly cardinality: infer C }
+      ? ContainerFor<B, C>
+      : S extends { readonly cardinality: "record" }
+        ? RecordValue
+        : Present;
 
 /**
  * What the function is handed for an operand: a literal's parsed value, or an expression operand's
@@ -460,8 +466,26 @@ export type CustomOperator<Key extends OperatorKey = OperatorKey> =
  * @param type - The declared type.
  * @returns Whether it is.
  */
-export const conforms = (value: Value, type: TypeSpec): value is Present =>
-  value.kind !== "null" && (type.cardinality === "any" || sameValueType(valueTypeOf(value), type));
+export const conforms = (value: Value, type: TypeSpec): value is Present => {
+  if (value.kind === "null") {
+    return false;
+  }
+
+  switch (type.cardinality) {
+    case "any": {
+      return true;
+    }
+    case "single-or-container": {
+      return value.kind !== "record" && value.base === type.base;
+    }
+    case "multiple":
+    case "ordered":
+    case "record":
+    case "single": {
+      return sameValueType(valueTypeOf(value), type);
+    }
+  }
+};
 
 /**
  * Whether arguments are the tuple an operator's function takes: one a position, and at each

@@ -1,7 +1,7 @@
 /**
- * TimeBack fallback `string-number-comparison` (docs/spec-readings.md, reading
- * `census-retired-timeback-fallbacks`): a numeric comparison's string operand read as a number, as
- * TimeBack's old service read it.
+ * Converter `string-number-comparison` (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`): a numeric comparison's string operand read as a number,
+ * written into the item.
  *
  * QTI 3.0.1 types the operands of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`, `qti-gte`
  * and `qti-lte` single float or integer (IM 6.9.13-6.9.18), so the core refuses an item that
@@ -10,18 +10,52 @@
  * graded them: it evaluates both operands and reads each with JavaScript's `Number()`, NaN as NULL
  * (`comparison.ts:233-248`, `numeric`; `values.ts:170-187`, `toNumberOrNull`). A content type
  * change is wrong for a mapped response (its mapping keys are strings), so this reads the operand,
- * never the declaration: each operand that is statically a single string (a `qti-variable`,
- * `qti-correct` or `qti-default` naming a single string declaration, or a string `qti-base-value`)
- * is wrapped in the `timeback-number` operator (`#processing/alpha/operators/timeback-number.ts`),
- * in memory, the stored item never written. Every other operand, and every other reading of the
- * same variable (its mapping, a match, a string comparison), stays as written.
+ * never the declaration:
+ *
+ * - A string `qti-base-value` is folded once, here, to the number the old service read it as: a float
+ *   `qti-base-value` (`INF` and `-INF` for the infinities), or `qti-null` where it read NaN or the
+ *   text is empty (the string's NULL).
+ * - Any other operand that is statically a single string (a `qti-variable`, `qti-correct` or
+ *   `qti-default` naming a single string declaration, or `normalize-text` of one, as
+ *   `text-entry-normalise` writes a typed response's read) is read through `read-number`
+ *   (`#processing/alpha/operators/read-number.ts`), the one reading of a number a child types,
+ *   which reads `1,000` and `−5` as numbers and `0x10`, `Infinity` and white space alone as none,
+ *   where `Number()` read the opposite.
+ *
+ * Every other operand, and every other reading of the same variable (its mapping, a match, a string
+ * comparison), stays as written; the item itself where it compares no string so.
  *
  * @module
  */
-import { timeBackNumberDefinition } from "#processing/alpha/operators/timeback-number.ts";
+import { readerDefinitions } from "#processing/alpha/timeback/response-reads.ts";
 import { placePast } from "#processing/alpha/timeback/tree.ts";
-import { attributeOf, qtiChildren, qtiNamespace } from "#processing/xml.ts";
+import { writeValue } from "#processing/lexical.ts";
+import { single } from "#processing/value.ts";
+import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
+
+/**
+ * A text's number as the old service read it (beyond-qti-2 `values.ts:170-187`,
+ * `toNumberOrNull`): `INF` and `-INF` the infinities, else JavaScript's `Number()`, NaN none. So
+ * 4.5 padded with spaces is 4.5, `0x10` is 16, `1e3` is 1000, `Infinity` an infinity, a text of
+ * white space alone 0, and `1,000`, `abc` and `NaN` none.
+ *
+ * @param text - The text, not empty.
+ * @returns Its number, or none.
+ */
+export const oldServiceNumber = (text: string): number | undefined => {
+  if (text === "INF") {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  if (text === "-INF") {
+    return Number.NEGATIVE_INFINITY;
+  }
+
+  const number = Number(text);
+
+  return Number.isNaN(number) ? undefined : number;
+};
 
 /**
  * The comparisons whose operands QTI 3.0.1 types single float or integer and the old service read
@@ -75,49 +109,84 @@ const singleStrings = (root: XmlElement): ReadonlySet<string> =>
  * @param strings - The identifiers of the item's single string variables.
  * @returns Whether it is.
  */
-const isSingleString = (element: XmlElement, strings: ReadonlySet<string>): boolean =>
-  element.namespace === qtiNamespace &&
-  (variableReads.has(element.local)
-    ? strings.has(attributeOf(element, "identifier") ?? "")
-    : element.local === "qti-base-value" && attributeOf(element, "base-type") === "string");
+const isSingleString = (element: XmlElement, strings: ReadonlySet<string>): boolean => {
+  if (element.namespace !== qtiNamespace) {
+    return false;
+  }
+
+  if (variableReads.has(element.local)) {
+    return strings.has(attributeOf(element, "identifier") ?? "");
+  }
+
+  if (element.local === "qti-base-value") {
+    return attributeOf(element, "base-type") === "string";
+  }
+
+  const [operand, ...rest] = qtiChildren(element);
+
+  return (
+    element.local === "qti-custom-operator" &&
+    attributeOf(element, "definition") === readerDefinitions.normalizeText &&
+    operand !== undefined &&
+    rest.length === 0 &&
+    isSingleString(operand, strings)
+  );
+};
 
 /**
- * Fallback `string-number-comparison`: every single-string operand of a numeric comparison read
- * through `timeback-number`.
+ * Converter `string-number-comparison`: every single-string operand of a numeric comparison read as
+ * a number, a literal folded here, any other through `read-number`.
  *
  * @param root - The item.
- * @returns The item, those operands wrapped; the item itself where it compares no string so.
+ * @returns The item, those operands read; the item itself where it compares no string so.
  */
 export const stringNumberComparison = (root: XmlElement): XmlElement => {
   const strings = singleStrings(root);
   let next = placePast(root);
-  const wrap = (operand: XmlElement): XmlElement => {
+  const element = (
+    local: string,
+    attributes: XmlElement["attributes"],
+    children: readonly XmlNode[],
+  ): XmlElement => {
     const start = next;
     next += 1;
 
-    return {
-      attributes: [{ local: "definition", namespace: "", value: timeBackNumberDefinition }],
-      children: [operand],
-      kind: "element",
-      local: "qti-custom-operator",
-      namespace: qtiNamespace,
-      start,
-    };
+    return { attributes, children, kind: "element", local, namespace: qtiNamespace, start };
   };
-  const visit = (element: XmlElement): XmlElement => {
-    const comparison = element.namespace === qtiNamespace && numericComparisons.has(element.local);
-    const children = element.children.map((child): XmlNode => {
+  const folded = (literal: XmlElement): XmlElement => {
+    const text = textOf(literal);
+    const number = text === "" ? undefined : oldServiceNumber(text);
+
+    return number === undefined
+      ? element("qti-null", [], [])
+      : element(
+          "qti-base-value",
+          [{ local: "base-type", namespace: "", value: "float" }],
+          [{ kind: "text", value: writeValue(single("float", number)) }],
+        );
+  };
+  const read = (operand: XmlElement): XmlElement =>
+    operand.local === "qti-base-value"
+      ? folded(operand)
+      : element(
+          "qti-custom-operator",
+          [{ local: "definition", namespace: "", value: readerDefinitions.readNumber }],
+          [operand],
+        );
+  const visit = (parent: XmlElement): XmlElement => {
+    const comparison = parent.namespace === qtiNamespace && numericComparisons.has(parent.local);
+    const children = parent.children.map((child): XmlNode => {
       if (child.kind !== "element") {
         return child;
       }
 
       const visited = visit(child);
 
-      return comparison && isSingleString(visited, strings) ? wrap(visited) : visited;
+      return comparison && isSingleString(visited, strings) ? read(visited) : visited;
     });
-    const changed = children.some((child, index) => child !== element.children[index]);
+    const changed = children.some((child, index) => child !== parent.children[index]);
 
-    return changed ? { ...element, children } : element;
+    return changed ? { ...parent, children } : parent;
   };
 
   return visit(root);

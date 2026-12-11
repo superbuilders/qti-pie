@@ -13,6 +13,12 @@
  *   ones that changed it. Each one's `apply` returns its argument itself where it changes nothing,
  *   so a fallback changed an item exactly where its result is another object.
  *
+ * The typed readings among the tree's fallbacks (`text-entry-normalise`,
+ * `string-number-comparison`, `typed-number-reading`) write the operators `normalize-text`,
+ * `read-number` and `read-integer` into the content; their functions ({@link normalizeText},
+ * {@link readNumber}, {@link readInteger}) are exported here too, the very ones the registry
+ * entries call, for a converter that reads a text as the content will.
+ *
  * Writing a repaired tree back as text needs a reader and writer of XML that keeps what this
  * package's `XmlElement` drops (comments, prefixes, the prolog); processing reads no text, so that
  * route lives with crust's reader and writer, in `@qti-pie/plate/alpha/timeback-repairs`.
@@ -27,6 +33,11 @@ export { codemodContent, codemodTimeBack, RULES } from "#processing/alpha/timeba
 export type { Codemodded, Rule } from "#processing/alpha/timeback-codemod.js";
 export { codemodSha256 } from "#processing/alpha/timeback-xml.ts";
 export { treeFallbacks } from "#processing/alpha/timeback/stored-tree.ts";
+export { normalizeText } from "#processing/alpha/operators/normalize-text.ts";
+export { readInteger, readNumber } from "#processing/alpha/operators/read-number.ts";
+export { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
+export { textEntryNormalise } from "#processing/alpha/timeback/text-entry.ts";
+export { typedNumberReading } from "#processing/alpha/timeback/typed-number.ts";
 export type { TreeFallback, TreeFallbackId } from "#processing/alpha/timeback/stored-tree.ts";
 export type { FallbackId } from "#processing/alpha/timeback/census.ts";
 export { qtiNamespace } from "#processing/xml.ts";

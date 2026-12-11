@@ -14,7 +14,8 @@ import {
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
-import { textEntryKeys } from "#processing/alpha/timeback/text-entry-keys.ts";
+import { textEntryNormalise } from "#processing/alpha/timeback/text-entry.ts";
+import { typedNumberReading } from "#processing/alpha/timeback/typed-number.ts";
 import { algebraicEquivalenceOperands } from "#processing/alpha/timeback/class-keyed-operators.ts";
 import type { FallbackId } from "#processing/alpha/timeback/census.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
@@ -94,8 +95,9 @@ export const treeFallbacks = [
   { apply: outsideGraderUnreadDefault, id: "outside-grader-unread-default" },
   { apply: outsideGraderNullScore, id: "outside-grader-null-score" },
   { apply: algebraicEquivalenceOperands, id: "algebraic-equivalence-operands" },
+  { apply: textEntryNormalise, id: "text-entry-normalise" },
   { apply: stringNumberComparison, id: "string-number-comparison" },
-  { apply: textEntryKeys, id: "text-entry-keys" },
+  { apply: typedNumberReading, id: "typed-number-reading" },
   { apply: gapCapacity, id: "gap-capacity" },
 ] as const satisfies readonly TreeFallback[];
 

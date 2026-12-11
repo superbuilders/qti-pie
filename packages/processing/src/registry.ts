@@ -38,7 +38,11 @@ import { normalizeSpaceOperator } from "#processing/alpha/operators/normalize-sp
 import { numeralNormalOperator } from "#processing/alpha/operators/numeral-normal.ts";
 import { phraseDistanceOperator } from "#processing/alpha/operators/phrase-distance.ts";
 import { quantityOperator } from "#processing/alpha/operators/quantity.ts";
-import { readNumberOperator } from "#processing/alpha/operators/read-number.ts";
+import { normalizeTextOperator } from "#processing/alpha/operators/normalize-text.ts";
+import {
+  readIntegerOperator,
+  readNumberOperator,
+} from "#processing/alpha/operators/read-number.ts";
 import { rubricScoreOperator } from "#processing/alpha/operators/rubric-score.ts";
 import { texNormalOperator } from "#processing/alpha/operators/tex-normal.ts";
 import { tokenizeOperator } from "#processing/alpha/operators/tokenize.ts";
@@ -76,6 +80,8 @@ export const customOperators = [
   markupTextOperator,
   whenPresentOperator,
   equivalentOperator,
+  normalizeTextOperator,
+  readIntegerOperator,
   algebraicEquivalenceOperator,
   frqGraderScoreOperator,
   asyncScoreOperator,

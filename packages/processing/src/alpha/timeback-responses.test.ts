@@ -1,6 +1,7 @@
 /**
- * TimeBack's posted-response binding with its TimeBack fallbacks DR-F1 (`text-entry-normalise`) and
- * DR-F2 (`typed-number-reading`), each against DEV-RULINGS' own cases (RULINGS §1-2) and the old
+ * TimeBack's posted-response binding and the item's own readings DR-F1 (`text-entry-normalise`) and
+ * DR-F2 (`typed-number-reading`), written into the content by TimeBack's entry, each against
+ * DEV-RULINGS' own cases (RULINGS §1-2) and the old
  * service's code they reproduce (beyond-qti-2 0f3d7b96, `normalize-text.ts`, `values.ts`
  * `canonicalNumeric`); and the overfull refusal (reading `timeback-overfull`), the old service's
  * any-of credit not reproduced. Synthetic items only.
@@ -104,33 +105,36 @@ describe("DR-F1 text-entry-normalise", () => {
 });
 
 describe("DR-F2 typed-number-reading", () => {
-  it.effect("reads a number's text as the old service did, and refuses what is no number", (ctx) =>
-    everyMember(
-      ctx,
-      {
-        box: "DEV-RULINGS §2's cases: a thousands grouping, an all-zero fraction, a fraction for an integer, a word, a bad grouping, white space, a float; an exponent, an infinite float, an integer past xs:int",
-        members: [
-          { base: "integer", key: "1331", text: "1,331", want: true },
-          { base: "integer", key: "12", text: "12.0", want: true },
-          { base: "integer", key: "7", text: " +007 ", want: true },
-          { base: "integer", key: "3", text: "3.5", want: "refused" },
-          { base: "integer", key: "3", text: "__WRONG__", want: "refused" },
-          { base: "integer", key: "1234567", text: "1234,567", want: "refused" },
-          { base: "float", key: "1200.5", text: "1,200.5", want: true },
-          { base: "float", key: "0.5", text: ".5", want: true },
-          { base: "float", key: "1", text: "INF", want: "refused" },
-          { base: "float", key: "1000", text: "1e3", want: true },
-          { base: "float", key: "1", text: "1e400", want: "refused" },
-          { base: "integer", key: "1000", text: "1e3", want: "refused" },
-          { base: "integer", key: "1", text: "99999999999", want: "refused" },
-        ],
-        oracle: "DEV-RULINGS §2; beyond-qti-2 values.ts:294-315 canonicalNumeric",
-        suite: "processing/alpha/timeback-typed-number",
-      },
-      ({ base, key, text, want }) => {
-        assert.strictEqual(verdict(itemOf(base, key), text), want, `${text} against ${key}`);
-      },
-    ),
+  it.effect(
+    "reads a number's text as the old service did, and scores what is no number 0, incorrect",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "DEV-RULINGS §2's cases: a thousands grouping, an all-zero fraction, a fraction for an integer, a word, a bad grouping, white space, a float; an exponent, an infinite float, an integer past xs:int",
+          members: [
+            { base: "integer", key: "1331", text: "1,331", want: true },
+            { base: "integer", key: "12", text: "12.0", want: true },
+            { base: "integer", key: "7", text: " +007 ", want: true },
+            { base: "integer", key: "3", text: "3.5", want: false },
+            { base: "integer", key: "3", text: "__WRONG__", want: false },
+            { base: "integer", key: "1234567", text: "1234,567", want: false },
+            { base: "float", key: "1200.5", text: "1,200.5", want: true },
+            { base: "float", key: "0.5", text: ".5", want: true },
+            { base: "float", key: "1", text: "INF", want: false },
+            { base: "float", key: "1000", text: "1e3", want: true },
+            { base: "float", key: "1", text: "1e400", want: false },
+            { base: "integer", key: "1000", text: "1e3", want: false },
+            { base: "integer", key: "1", text: "99999999999", want: false },
+          ],
+          oracle:
+            "DEV-RULINGS §2; beyond-qti-2 values.ts:294-315 canonicalNumeric, its refusal (score 0, incorrect) now the item's own rules' (typed-number-reading written into the content)",
+          suite: "processing/alpha/timeback-typed-number",
+        },
+        ({ base, key, text, want }) => {
+          assert.strictEqual(verdict(itemOf(base, key), text), want, `${text} against ${key}`);
+        },
+      ),
   );
 
   it("binds every declared response, NULL where not posted, and a blank text as no answer, zero-width characters blank as the old service deletes them", () => {
@@ -266,12 +270,16 @@ describe("timeback-overfull", () => {
       ),
   );
 
-  it("reads texts that read one value as one answer, and keeps a container's repeats", () => {
-    assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "12.0"] }), true);
-    assert.strictEqual(answered(itemOf("integer", "1200"), { RESPONSE: ["1,200", "1200"] }), true);
+  it("reads one text posted twice as one answer, and keeps a container's repeats", () => {
+    assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "12"] }), true);
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat"] }), true);
     assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "13"] }), "refused");
-    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat "] }), true);
-    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "Cat"] }), "refused");
+    assert.strictEqual(
+      answered(itemOf("integer", "12"), { RESPONSE: ["12", "12.0"] }),
+      "refused",
+      "two spellings are two texts: the reading is the content's, after binding",
+    );
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat "] }), "refused");
 
     const several = compileTimeBackItem(
       `<qti-assessment-item xmlns="${ns}" identifier="m" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"><qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-order-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-order-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
@@ -295,13 +303,14 @@ describe("timeback-overfull", () => {
     assert.strictEqual(answered(item, { R_HOUR: "3", R_MIN: "40" }), false);
     assert.strictEqual(answered(item, { R_HOUR: ["3", "4"], R_MIN: ["1", "2"] }), "refused");
     assert.strictEqual(answered(item, { R_HOUR: ["12", "3"], R_MIN: "40" }), "refused");
-    assert.strictEqual(answered(item, { R_HOUR: "abc", R_MIN: "40" }), "refused");
+    assert.strictEqual(
+      answered(item, { R_HOUR: "abc", R_MIN: "40" }),
+      false,
+      "a non-number is the item's own refusal: score 0, never the negated match's full marks",
+    );
     assert.deepStrictEqual<unknown>(timeBackResponses(item, { R_HOUR: ["3", "4"], R_MIN: "x" }), {
       kind: "refused",
-      refused: [
-        { code: "overfull", response: "R_HOUR" },
-        { code: "typed-number", response: "R_MIN" },
-      ],
+      refused: [{ code: "overfull", response: "R_HOUR" }],
     });
   });
 });

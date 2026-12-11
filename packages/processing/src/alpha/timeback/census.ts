@@ -44,9 +44,11 @@ export const censusItems = 3_474_328;
 /**
  * Each fallback TimeBack's entry applies, by its id, with its count: STORE-DECLARE's rules
  * (`RULES`, `#processing/alpha/timeback-codemod.js`), the tree's fallbacks
- * (`#processing/alpha/timeback/stored-tree.ts`), and the readings applied as an item is checked,
- * bound or graded (`choice-identity-per-interaction`, `text-entry-normalise`,
- * `typed-number-reading`, `outside-grader-held-score`).
+ * (`#processing/alpha/timeback/stored-tree.ts`, `text-entry-normalise` and `typed-number-reading`
+ * among them, which the binding applied before they were written into the content), and the
+ * readings applied as an item is checked or graded (`choice-identity-per-interaction`,
+ * `outside-grader-held-score`). `text-entry-keys` (13,218 items changed, none needing it) is part
+ * of `text-entry-normalise`, which writes its keys.
  */
 export const fallbackCensus = {
   "algebraic-equivalence-operands": { changes: 1601, needed: 0 },
@@ -91,7 +93,6 @@ export const fallbackCensus = {
   "string-number-comparison": { changes: 1527, needed: 1520 },
   "string-numeric": { changes: 99, needed: 0 },
   "template-url": { changes: 54_679, needed: 54_281 },
-  "text-entry-keys": { changes: 13_218, needed: 0 },
   "text-entry-normalise": { changes: 637_798, needed: "unmeasured" },
   "text-entry-single": { changes: 222, needed: 105 },
   "typed-number-reading": { changes: 43_327, needed: "unmeasured" },

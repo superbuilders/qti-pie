@@ -34,7 +34,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { textEntryNormal } from "#processing/alpha/timeback-responses.ts";
+import { textEntryNormal } from "#processing/alpha/operators/normalize-text.ts";
 import { mapped, withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
@@ -115,7 +115,7 @@ const isQti = (element: XmlElement, names: ReadonlySet<string>): boolean =>
  * @param text - The text as written.
  * @returns It, read.
  */
-const keyOf = (text: string): string | undefined => {
+export const keyOf = (text: string): string | undefined => {
   const read = textEntryNormal(text);
 
   return read === "" ? undefined : read;
@@ -255,12 +255,14 @@ const readMapping = (mapping: XmlElement): XmlElement => {
 };
 
 /**
- * A response declaration with its correct response and its mapping read as a text-entry's.
+ * A response declaration with its mapping, and where asked its correct response, read as a
+ * text-entry's.
  *
  * @param declaration - The declaration.
+ * @param correct - Whether its correct response is read too.
  * @returns It, read.
  */
-const readDeclaration = (declaration: XmlElement): XmlElement =>
+const readDeclaration = (declaration: XmlElement, correct: boolean): XmlElement =>
   withChildren(
     declaration,
     declaration.children.map((child): XmlNode => {
@@ -269,12 +271,16 @@ const readDeclaration = (declaration: XmlElement): XmlElement =>
       }
 
       if (child.local === "qti-correct-response") {
-        return withChildren(
-          child,
-          child.children.map((value): XmlNode =>
-            value.kind === "element" && isQti(value, correctValue) ? withReadText(value) : value,
-          ),
-        );
+        return correct
+          ? withChildren(
+              child,
+              child.children.map((value): XmlNode =>
+                value.kind === "element" && isQti(value, correctValue)
+                  ? withReadText(value)
+                  : value,
+              ),
+            )
+          : child;
       }
 
       return child.local === "qti-mapping" ? readMapping(child) : child;
@@ -314,31 +320,21 @@ const readLiteral = (operand: XmlElement): XmlElement => {
 };
 
 /**
- * Fallback `text-entry-keys`: the keys a text-entry's text is compared with read as that text is.
- * The interactions are the item body's alone, as the binding reads them (`compile/document.ts`,
- * `interactionsOf(childNamed(root, "qti-item-body"))`): one in a modal feedback binds nothing.
+ * An item with the keys some text-entry responses are compared with read as their texts are: each
+ * one's mapping (and, where asked, its correct response), and each string literal beside a read of
+ * one as an operand of a whole-value comparison.
  *
  * @param root - The item.
+ * @param responses - The responses, each a string response a text-entry or extended-text
+ *   interaction binds.
+ * @param correct - Whether their correct responses are read too.
  * @returns The item, those keys read.
  */
-export const textEntryKeys = (root: XmlElement): XmlElement => {
-  const bound = new Set(
-    qtiChildren(root)
-      .filter((child) => child.local === "qti-item-body")
-      .flatMap((body) => elementsOf(body))
-      .filter((element) => isQti(element, typedInteractions))
-      .map((element) => attributeOf(element, "response-identifier") ?? ""),
-  );
-  const responses: ReadonlySet<string> = new Set(
-    qtiChildren(root)
-      .filter(
-        (child) =>
-          child.local === "qti-response-declaration" &&
-          attributeOf(child, "base-type") === "string" &&
-          bound.has(attributeOf(child, "identifier") ?? ""),
-      )
-      .map((child) => attributeOf(child, "identifier") ?? ""),
-  );
+export const keysRead = (
+  root: XmlElement,
+  responses: ReadonlySet<string>,
+  correct: boolean,
+): XmlElement => {
   if (responses.size === 0) {
     return root;
   }
@@ -350,7 +346,7 @@ export const textEntryKeys = (root: XmlElement): XmlElement => {
       child.namespace === qtiNamespace &&
       child.local === "qti-response-declaration" &&
       responses.has(attributeOf(child, "identifier") ?? "")
-        ? readDeclaration(child)
+        ? readDeclaration(child, correct)
         : child,
     ),
   );
@@ -366,5 +362,40 @@ export const textEntryKeys = (root: XmlElement): XmlElement => {
           ),
         )
       : element,
+  );
+};
+
+/**
+ * Fallback `text-entry-keys` as TimeBack's binding read it, the converter's replay's oracle
+ * (`#processing/alpha/timeback/text-entry.test.ts`): the keys a text-entry's text is compared with
+ * read as that text is, its correct response among them. The interactions are the item body's
+ * alone, as the binding reads them (`compile/document.ts`,
+ * `interactionsOf(childNamed(root, "qti-item-body"))`): one in a modal feedback binds nothing.
+ *
+ * @param root - The item.
+ * @returns The item, those keys read.
+ */
+export const textEntryKeys = (root: XmlElement): XmlElement => {
+  const bound = new Set(
+    qtiChildren(root)
+      .filter((child) => child.local === "qti-item-body")
+      .flatMap((body) => elementsOf(body))
+      .filter((element) => isQti(element, typedInteractions))
+      .map((element) => attributeOf(element, "response-identifier") ?? ""),
+  );
+
+  return keysRead(
+    root,
+    new Set(
+      qtiChildren(root)
+        .filter(
+          (child) =>
+            child.local === "qti-response-declaration" &&
+            attributeOf(child, "base-type") === "string" &&
+            bound.has(attributeOf(child, "identifier") ?? ""),
+        )
+        .map((child) => attributeOf(child, "identifier") ?? ""),
+    ),
+    true,
   );
 };

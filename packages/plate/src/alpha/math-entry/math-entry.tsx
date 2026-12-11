@@ -158,6 +158,7 @@ export const MathEntry = (props: MathEntryProps) => {
     counts: oneBox,
     declared: response,
     patternMask: undefined,
+    typedNumber: undefined,
     typer: undefined,
     written: asTyped,
   });

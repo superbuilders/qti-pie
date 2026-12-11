@@ -1,29 +1,20 @@
 /**
  * TimeBack's posted responses, bound to an item's declarations: the binding TimeBack's QTI service
- * runs before grading, with two TimeBack fallbacks (docs/spec-readings.md, reading
- * `census-retired-timeback-fallbacks`) that read what a child types as the old service read it
- * (beyond-qti-2 0f3d7b96), until the content's own declarations carry the leniency:
+ * runs before grading. It reads no text as the old service read it: those readings are the
+ * content's (DR-F1 `text-entry-normalise`, `#processing/alpha/timeback/text-entry.ts`, and DR-F2
+ * `typed-number-reading`, `#processing/alpha/timeback/typed-number.ts`, each written into the item
+ * by the tree's converters), so a typed number's text that is no number is refused by the item's
+ * own rules (score 0, incorrect), never here.
  *
- * - DR-F1 `text-entry-normalise` (DEV-RULINGS §1): a string response bound to a text-entry or
- *   extended-text interaction is read after the old service's `normalizeTextForComparison`
- *   (`normalize-text.ts:18-40`) and, where the whole text looks like arithmetic, its
- *   `normalizeArithmeticExpressionForComparison` (`normalize-text.ts:85-110`). The core's
- *   comparison stays exact; only the response side is read so.
- * - DR-F2 `typed-number-reading` (DEV-RULINGS §2): an integer or float response's text is read as the
- *   old service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its
- *   commas, an integer with an all-zero fraction is that integer. A text that is no such number
- *   refuses the answer (`typed-number`), never binds NULL: a NULL may score full marks under a rule
- *   that negates a match.
- *
- * Several different texts for a single response refuse the answer (`overfull`), as a typed number's
- * non-number does: never NULL, for the same reason. The old service bound the list and its
- * `qti-match` credited it when ANY of the texts was the key (beyond-qti-2 0f3d7b96
+ * Several different texts for a single response refuse the answer (`overfull`): never NULL, since
+ * a NULL may score full marks under a rule that negates a match. The old service bound the list
+ * and its `qti-match` credited it when ANY of the texts was the key (beyond-qti-2 0f3d7b96
  * `comparison.ts:163-177`), so a child who marks every choice of a one-answer question got full
- * marks: not reproduced (reading `timeback-overfull`, docs/spec-readings.md). Texts that all read
- * the same value (`12` and `12.0`, a text entry's `cat` and `cat `) are one answer; beside a choice
- * the response's interaction offers, a posted identifier it does not offer is no answer (TimeBack's
- * client posts other items' choice identifiers beside the child's). A refused
- * answer carries no values, so no host can grade it.
+ * marks: not reproduced (reading `timeback-overfull`, docs/spec-readings.md). Texts that read the
+ * same value (`12` posted twice) are one answer; beside a choice the response's interaction
+ * offers, a posted identifier it does not offer is no answer (TimeBack's client posts other items'
+ * choice identifiers beside the child's). A refused answer carries no values, so no host can grade
+ * it.
  *
  * Everything else is the binding the service ran before (AlphaTest's typed box): a blank text, or
  * empty math boxes (U+25A2) alone, is no value; a record response is not posted; a duration takes
@@ -33,7 +24,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { comparedText, signsWritten } from "#processing/alpha/compared-text.ts";
+import { comparedText } from "#processing/alpha/compared-text.ts";
 import { slotsOf, slotted } from "#processing/alpha/timeback/gap-capacity.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
@@ -43,11 +34,10 @@ import { nullOf, sameSingle } from "#processing/value.ts";
 import type { BaseType, Single, Value } from "#processing/value.ts";
 
 /**
- * Why a posted response refuses the answer: several different texts for a single response, or a
- * number response's text that is no number.
+ * Why a posted response refuses the answer: several different texts for a single response.
  */
 export interface RefusedResponse {
-  readonly code: "overfull" | "typed-number";
+  readonly code: "overfull";
   readonly response: string;
 }
 
@@ -84,126 +74,6 @@ const noAnswer = regex("^[\\s\\u25A2]*$", "u");
 const numeral = regex("^\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*$", "u");
 
 /**
- * A digit, anywhere.
- */
-const anyDigit = regex("\\d", "u");
-
-/**
- * An arithmetic sign, anywhere.
- */
-const anySign = regex("[+\\-*/xX\\u00D7\\u00F7\\u00B7]", "u");
-
-/**
- * Text of nothing but digits, white space, brackets, arithmetic signs, points and commas.
- */
-const arithmeticOnly = regex("^[\\d\\s()+\\-*/xX\\u00D7\\u00F7\\u00B7.,]+$", "u");
-
-/**
- * White space around a bracket or an arithmetic sign.
- */
-const spacedSign = regex("\\s*([()+\\-*/xX\\u00D7\\u00F7\\u00B7])\\s*", "g");
-
-/**
- * A whole thousands group inside an expression: no digit, point or comma before it, no digit or
- * comma-digit after it.
- */
-const groupInExpression = regex("(?<![\\d.,])\\d{1,3}(?:,\\d{3})+(?!\\d|,\\d)", "g");
-
-/**
- * A comma.
- */
-const comma = regex(",", "g");
-
-/**
- * A whole number written in thousands groups, with any fraction after it.
- */
-const groupedDigits = regex("^[+-]?\\d{1,3}(?:,\\d{3})+(?=(?:\\.\\d*)?$)", "u");
-
-/**
- * An integer numeral, an all-zero fraction allowed: its sign and its digits without leading zeros.
- */
-const integerNumeral = regex("^([+-]?)0*(0|[1-9]\\d*)(?:\\.0*)?$", "u");
-
-/**
- * A decimal numeral, an exponent allowed.
- */
-const decimalNumeral = regex("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$", "u");
-
-/**
- * DR-F1: a text-entry's text as the old service compared it: normalised, and where the whole text
- * looks like arithmetic (a digit, a sign, and nothing but digits, white space, brackets, signs,
- * points and commas), the spaces around its brackets and signs deleted, the commas of each whole
- * thousands group dropped, `×` and `·` written `*` and `÷` written `/` (`x` itself never
- * rewritten).
- *
- * @param text - The text as posted.
- * @returns It, as the old service read it.
- */
-export const textEntryNormal = (text: string): string => {
-  const normal = comparedText(text);
-  if (!(anyDigit.test(normal) && anySign.test(normal) && arithmeticOnly.test(normal))) {
-    return normal;
-  }
-
-  return signsWritten(
-    normal
-      .replace(spacedSign, "$1")
-      .replace(groupInExpression, (group) => group.replace(comma, "")),
-  );
-};
-
-/**
- * Whether an integer numeral is inside xs:int (-2147483648 to 2147483647), read by its digits.
- *
- * @param sign - Its sign.
- * @param digits - Its digits, without leading zeros.
- * @returns Whether it is.
- */
-const withinInt = (sign: string, digits: string): boolean =>
-  digits.length < 10 ||
-  (digits.length === 10 && digits <= (sign === "-" ? "2147483648" : "2147483647"));
-
-/**
- * DR-F2: a number response's text as the old service read it (`canonicalNumeric`): normalised, a
- * whole thousands grouping without its commas; an integer `[+-]?digits` with an all-zero fraction,
- * inside xs:int; a float a decimal numeral whose value is finite (`1e400` is none, as the old
- * service's `Number.isFinite` read it). None where the text is no such number.
- *
- * @param base - The response's base type: integer or float.
- * @param text - The text as posted.
- * @returns The value, or `undefined` where the text is no number of the base type.
- */
-export const typedNumber = (base: "float" | "integer", text: string): Single | undefined => {
-  const normal = comparedText(text);
-  const ungrouped = groupedDigits.test(normal) ? normal.replace(comma, "") : normal;
-  if (base === "integer") {
-    const match = integerNumeral.exec(ungrouped);
-    const sign = match?.[1] ?? "";
-    const digits = match?.[2];
-    if (digits === undefined || !withinInt(sign, digits)) {
-      return undefined;
-    }
-
-    const read = readValue("integer", sign === "-" && digits !== "0" ? `-${digits}` : digits);
-
-    return read.kind === "read" && read.value.kind === "single" ? read.value : undefined;
-  }
-
-  if (!decimalNumeral.test(ungrouped)) {
-    return undefined;
-  }
-
-  const read = readValue("float", ungrouped);
-
-  return read.kind === "read" &&
-    read.value.kind === "single" &&
-    read.value.base === "float" &&
-    Number.isFinite(read.value.value)
-    ? read.value
-    : undefined;
-};
-
-/**
  * Texts read in a base type, as the service read them before: a duration a plain numeral; any other
  * base type by its lexical form; none where one is no value of it.
  *
@@ -225,39 +95,6 @@ const readTexts = (base: BaseType, texts: readonly string[]): readonly Single[] 
   }
 
   return read;
-};
-
-/**
- * One response's values from its texts: DR-F1's reading for a string response bound to a text-entry
- * or extended-text interaction, DR-F2's for an integer or float response, the lexical form for any
- * other.
- *
- * @param base - The response's base type.
- * @param typed - Whether it is bound to a text-entry or extended-text interaction.
- * @param texts - Its texts.
- * @returns The values; `typed-number` where a number's text is no number; `undefined` where a text
- *   is no value of the base type.
- */
-const valuesOf = (
-  base: BaseType,
-  typed: boolean,
-  texts: readonly string[],
-): readonly Single[] | "typed-number" | undefined => {
-  if (base === "integer" || base === "float") {
-    const read: Single[] = [];
-    for (const text of texts) {
-      const value = typedNumber(base, text);
-      if (value === undefined) {
-        return "typed-number";
-      }
-
-      read.push(value);
-    }
-
-    return read;
-  }
-
-  return readTexts(base, base === "string" && typed ? texts.map(textEntryNormal) : texts);
 };
 
 /**
@@ -289,14 +126,12 @@ const offeredChoices = (item: CompiledItem, response: string): ReadonlySet<strin
  * distinct text.
  *
  * @param base - The response's base type.
- * @param typed - Whether it is bound to a text-entry or extended-text interaction.
  * @param offered - The choice identifiers its interactions offer.
  * @param texts - Its texts.
  * @returns The texts, one where they are one answer.
  */
 const answersOf = (
   base: BaseType,
-  typed: boolean,
   offered: ReadonlySet<string>,
   texts: readonly string[],
 ): readonly string[] => {
@@ -309,9 +144,9 @@ const answersOf = (
   }
 
   const one = (text: string): Single | undefined => {
-    const read = valuesOf(base, typed, [text]);
+    const read = readTexts(base, [text]);
 
-    return read === undefined || read === "typed-number" || read.length !== 1 ? undefined : read[0];
+    return read?.length === 1 ? read[0] : undefined;
   };
   const value = one(first);
 
@@ -348,22 +183,13 @@ const postedTexts = (
  *
  * @param item - The item.
  * @param posted - Each response's text, or texts, by identifier.
- * @returns The values; or, where a single response is posted several different texts (`overfull`)
- *   or a number's text is no number (`typed-number`), the refusal: score 0, incorrect, never
- *   graded.
+ * @returns The values; or, where a single response is posted several different texts
+ *   (`overfull`), the refusal: score 0, incorrect, never graded.
  */
 export const timeBackResponses = (
   item: CompiledItem,
   posted: Readonly<Record<string, string | readonly string[]>>,
 ): TimeBackResponses => {
-  const typedResponses = new Set(
-    item.interactions
-      .filter(
-        (interaction: Interaction) =>
-          interaction.kind === "text-entry" || interaction.kind === "extended-text",
-      )
-      .map((interaction) => interaction.response),
-  );
   const gapSlots = new Map(
     item.interactions.flatMap((interaction: Interaction) =>
       interaction.kind === "gap-match"
@@ -386,12 +212,7 @@ export const timeBackResponses = (
     );
     const texts =
       type.cardinality === "single"
-        ? answersOf(
-            type.base,
-            typedResponses.has(identifier),
-            offeredChoices(item, identifier),
-            given,
-          )
+        ? answersOf(type.base, offeredChoices(item, identifier), given)
         : slotted(given, gapSlots.get(identifier) ?? new Map());
     if (type.cardinality === "record" || texts.length === 0) {
       continue;
@@ -402,10 +223,8 @@ export const timeBackResponses = (
       continue;
     }
 
-    const read = valuesOf(type.base, typedResponses.has(identifier), texts);
-    if (read === "typed-number") {
-      refused.push({ code: "typed-number", response: identifier });
-    } else if (read !== undefined && read.length > 0) {
+    const read = readTexts(type.base, texts);
+    if (read !== undefined && read.length > 0) {
       const [first] = read;
       values.set(
         identifier,

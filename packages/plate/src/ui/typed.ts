@@ -21,6 +21,7 @@ import { useMemo, useState } from "react";
 import { compile } from "#plate/model/regex.ts";
 import type { Matcher } from "@qti-pie/crust/regex.ts";
 import {
+  enteredReading,
   readingOf,
   readTyped,
   takesTyped,
@@ -245,6 +246,9 @@ const layoutOf = (
  *   (`readingOf` in `#plate/model/typed-text.ts`).
  * @param options.typer How a host keypad's key types into the box, a Text Entry's; none for an
  *   Extended Text.
+ * @param options.typedNumber The number type a `string` box is marked as typing (`typedNumberOf` in
+ *   `#plate/model/typed-text.ts`), which takes the texts a box of that type takes; none for any
+ *   other box.
  * @param options.written How a box's text is written into the response and read back from it: the
  *   text itself for typed text, the XHTML an `xhtml` Extended Text holds ({@link Written}). The
  *   hint judges the text the box shows.
@@ -259,6 +263,7 @@ export const useBoxes = (options: {
   readonly declared: TypedDeclared;
   readonly patternMask: string | undefined;
   readonly typer: ((key: Key) => void) | undefined;
+  readonly typedNumber: "float" | "integer" | undefined;
   readonly written: Written;
 }): readonly [
   boxes: Boxes,
@@ -266,9 +271,8 @@ export const useBoxes = (options: {
   leave: (index: number) => void,
   restored: Boxes,
 ] => {
-  const { box: boxReading, counts, declared, patternMask, typer, written } = options;
+  const { box: boxReading, counts, declared, patternMask, typedNumber, typer, written } = options;
   const reading = readingOf(declared, boxReading);
-  const { baseType } = reading;
   const radix = Option.getOrUndefined(reading.base);
   const [set, restoredHeld] = useTypedResponse(declared, typer);
   const [layout, setLayout] = useState<Laid>(() =>
@@ -278,9 +282,10 @@ export const useBoxes = (options: {
     () => Option.fromUndefinedOr(patternMask).pipe(Option.flatMap(compile)),
     [patternMask],
   );
+  const entered = enteredReading(reading, Option.fromUndefinedOr(typedNumber)).baseType;
   const entry = useMemo(
-    () => typedEntry({ base: Option.fromUndefinedOr(radix), baseType }, patternMask),
-    [radix, baseType, patternMask],
+    () => typedEntry({ base: Option.fromUndefinedOr(radix), baseType: entered }, patternMask),
+    [radix, entered, patternMask],
   );
   const failing = (text: string) =>
     Option.exists(matcher, (compiled) => fails(compiled, text, reading));

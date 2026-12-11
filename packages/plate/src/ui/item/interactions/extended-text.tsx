@@ -37,6 +37,7 @@ import type { BoxSize } from "#plate/ui/extended-text/extended-text.tsx";
 import { extendedTextKeys } from "#plate/ui/extended-text/labels.ts";
 import { noticeOf } from "#plate/ui/item/content.tsx";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
+import { typedNumberOf } from "#plate/model/typed-text.ts";
 import { hintOf } from "#plate/ui/item/interactions/facts.ts";
 import {
   controlNameOf,
@@ -153,6 +154,7 @@ export const island = (
         prompt={prompt}
         root={rootOf(model, context)}
         size={sizeOf(model, node)}
+        typedNumber={Option.getOrUndefined(typedNumberOf(node.baseType, context.className))}
       />
     ),
     onSome: (response) => (

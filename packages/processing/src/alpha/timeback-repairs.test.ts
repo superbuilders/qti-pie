@@ -195,7 +195,7 @@ const items = {
     `${scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`)}<qti-set-outcome-value identifier="FEEDBACK_INLINE">${variable}</qti-set-outcome-value>`,
   ),
   "string-number-comparison": `<qti-assessment-item xmlns="${ns}" identifier="item-1" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"><qti-correct-response><qti-value>7</qti-value></qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="7" mapped-value="1"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body>${textEntry}</qti-item-body><qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-gt>${variable}${literal("float", "5")}</qti-gt><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">high</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing></qti-assessment-item>`,
-  "text-entry-keys": item(
+  "text-entry-normalise": item(
     response("single", "string", ["  It’s  "]),
     textEntry,
     scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`),
@@ -315,8 +315,8 @@ describe("the TimeBack fallbacks as repairs", () => {
     const all = repairedTree(tree, everyFallback);
     assert.deepStrictEqual(
       all.fired,
-      ["numeric-match-literal"],
-      "a float response's literal alone",
+      ["numeric-match-literal", "typed-number-reading"],
+      "a float text-entry response's literal, then its reading",
     );
 
     const none = repairedTree(rootOf(items.none), everyFallback);
