@@ -1,11 +1,10 @@
 # qti-pie
 
-qti-pie is edullm's IMS QTI 3.0.1 stack: seven packages under `packages/qti-pie/packages/`. Follow edullm's root
-`AGENTS.md` for everything this file does not say.
+qti-pie is the IMS QTI 3.0.1 stack of metis and AlphaTest: the packages under `packages/`.
 
-This repository is `superbuilders/qti-pie`, a git submodule of edullm at `packages/qti-pie` (and of
-metis). Every qti-pie change is committed here and pushed to `main`; edullm then commits its
-`packages/qti-pie` pointer. No qti-pie change is committed in edullm's own tree.
+This repository is `superbuilders/qti-pie`. Every qti-pie change is committed here and pushed to `main`, and its
+downstreams take it from there: metis, which folds it in at `vendor/qti-pie`, and AlphaTest. No downstream commits a
+qti-pie change in its own tree.
 
 - `crust` (`@qti-pie/crust`) reads and writes XML, bytes to a tree and back. It depends only on `effect`, `saxes`,
   `arkregex` (the toolchain's one form of a regular expression, `regex()`, a typed `new RegExp` with no runtime of its
@@ -45,12 +44,13 @@ the specifications.
 ## Toolchain
 
 - Effect is pinned to `4.1.7`, one copy in the workspace. plate's UI SDK (`@ui-sdk/core`, `@ui-sdk/react`) is at
-  `0.1.0-beta.24`, the lockfile's resolution of the catalog's `>=0.1.0-beta.24`. Versions live in edullm's catalog.
-- grizzle is this repository's submodule `vendor/grizzle`, which edullm reaches through recursion (its
-  `submodule.recurse`), at its pinned commit. Move it one exact commit at a time, never
+  `0.1.0-beta.24`, the lockfile's resolution of the catalog's `>=0.1.0-beta.24`. Versions live in this repository's
+  catalog (`pnpm-workspace.yaml`).
+- grizzle is this repository's submodule `vendor/grizzle`, at its pinned commit. Move it one exact commit at a time, never
   floating, and run the whole gate on the bump before pushing it.
-- After an edit, run edullm's `pnpm types`, the incremental typecheck (`pnpm types --filter './packages/qti-pie/**'`
-  for qti-pie alone): each package checks its own tsconfig, as every edullm package does (crust, plate with its UI
+- After an edit, typecheck the packages it touches and what depends on them, each on its own (`pnpm --filter
+  <package> run typecheck`; `pnpm -r` skips every dependent of a package that failed): each package checks its own
+  tsconfig (crust, plate with its UI
   program, pantry, specimen with its UI program, and qti-pie's root over `tools/` and `oxlint.config.ts`), so an edit
   re-checks its package and what depends on it. Nothing gates a push: before pushing to `main`, run what the change
   needs. The whole gate is `pnpm trunk` at qti-pie's root: every package's typecheck, oxlint with qti-pie's own
@@ -67,11 +67,11 @@ when it is done.
 
 Roles are the server's, unlike databases, so two lanes must never share one. The database's name is its installation's
 role prefix (every role grizzle installs is `<database>__<role>`), so a lane names its database for itself
-(`edullm_<lane>`, `metis_<lane>`; never `qtitest_`, the test runs' mark), and its owner role sits under that prefix,
+(`qtipie_<lane>`, `metis_<lane>`; never `qtitest_`, the test runs' mark), and its owner role sits under that prefix,
 `<database>_owner`. Make the owner as `bjorn`, with a random password in a mode-600 file:
 
 ```sh
-db=edullm_<lane>; secrets=~/.local/var/qti-pie/$db; mkdir -p "$secrets"; chmod 700 "$secrets"
+db=qtipie_<lane>; secrets=~/.local/var/qti-pie/$db; mkdir -p "$secrets"; chmod 700 "$secrets"
 (umask 077 && openssl rand -hex 24 > "$secrets/owner.password")
 psql -h localhost -d postgres -c "CREATE ROLE ${db}_owner LOGIN CREATEDB CREATEROLE REPLICATION PASSWORD '$(cat "$secrets/owner.password")'"
 psql -h localhost -d postgres -c "GRANT SET ON PARAMETER session_preload_libraries TO ${db}_owner"
