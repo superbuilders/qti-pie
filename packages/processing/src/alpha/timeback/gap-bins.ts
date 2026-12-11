@@ -146,35 +146,54 @@ const withAncestors = (
 };
 
 /**
- * An element's text, its gaps' and every other element's text included, collapsed.
+ * The text before each gap of a block, back to the gap or line break before it or the block's
+ * start, collapsed, a trailing colon dropped: `Purse A: <gap/><br/>Purse B: <gap/>` labels the
+ * first gap Purse A and the second Purse B.
  *
- * @param element - The element.
- * @returns The text.
+ * @param block - The block.
+ * @returns Each gap's text before it, by the gap.
  */
-const textWithin = (element: XmlElement): string =>
-  collapsed(
-    element.children
-      .map((child) => {
-        if (child.kind === "text") {
-          return child.value;
-        }
+const textsBefore = (block: XmlElement): ReadonlyMap<XmlElement, string> => {
+  const before = new Map<XmlElement, string>();
+  let run = "";
+  const walk = (element: XmlElement): void => {
+    for (const child of element.children) {
+      if (child.kind === "text") {
+        run += child.value;
+      } else if (
+        child.kind === "element" &&
+        child.namespace === qtiNamespace &&
+        child.local === "qti-gap"
+      ) {
+        before.set(child, collapsed(run).replace(regex("\\s*:$"), ""));
+        run = "";
+      } else if (child.kind === "element" && isHtml(child, "br")) {
+        run = "";
+      } else if (child.kind === "element") {
+        run += " ";
+        walk(child);
+        run += " ";
+      }
+    }
+  };
+  walk(block);
 
-        return child.kind === "element" ? ` ${textWithin(child)} ` : "";
-      })
-      .join(""),
-  );
+  return before;
+};
 
 /**
- * A bin's label: the text of the nearest block holding its gap that holds any, a trailing colon
- * dropped (`Purse A:` is Purse A, a table row's first cell its label).
+ * A bin's label: the text before its gap in the nearest block holding it that gives it any (a
+ * paragraph's `Purse A:` is Purse A; a table cell holding the gap alone gives none, so its row's
+ * first cell gives it).
  *
+ * @param gap - The gap.
  * @param ancestors - The gap's ancestors, nearest first, up to its interaction.
- * @returns The label, or `""` where no block holds text.
+ * @returns The label, or `""` where no block gives one.
  */
-const labelOf = (ancestors: readonly XmlElement[]): string => {
+const labelOf = (gap: XmlElement, ancestors: readonly XmlElement[]): string => {
   for (const ancestor of ancestors) {
     if ([...labelBlocks].some((local) => isHtml(ancestor, local))) {
-      const text = textWithin(ancestor).replace(regex("\\s*:\\s*$"), "");
+      const text = textsBefore(ancestor).get(gap) ?? "";
       if (text !== "") {
         return text;
       }
@@ -491,7 +510,7 @@ const rewriteOf = (
   const bins = gaps.map((gap): Bin => ({
     capacity: capacities.get(gap.identifier) ?? 1,
     identifier: gap.identifier,
-    label: labelOf(gap.ancestors),
+    label: labelOf(gap.element, gap.ancestors),
   }));
   const widened = new Map<string, number>();
   for (const gap of gaps) {

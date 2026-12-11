@@ -343,6 +343,18 @@ describe("gapBins: TimeBack's gap bins written as QTI 3.0.1", () => {
     );
   });
 
+  it("labels each bin by the text just before its gap, two bins in one paragraph apart", () => {
+    const oneLine = purses.replace(
+      `<p>Purse A: <qti-gap identifier="A" match-max="5"/></p><p>Purse B: <qti-gap identifier="B" match-max="5"/></p>`,
+      `<p>Purse A: <qti-gap identifier="A" match-max="5"/><br/> Purse B: <qti-gap identifier="B" match-max="5"/></p>`,
+    );
+    assert.notStrictEqual(oneLine, purses);
+    assert.deepStrictEqual(
+      binsOf(oneLine).rewrites.flatMap((rewrite) => rewrite.bins.map((bin) => bin.label)),
+      ["Purse A", "Purse B"],
+    );
+  });
+
   it("is idempotent: a rewritten item is returned itself", () => {
     const once = binsOf(purses);
     const again = gapBins(once.root);
