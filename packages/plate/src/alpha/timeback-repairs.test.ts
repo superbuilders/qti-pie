@@ -379,6 +379,25 @@ describe("convertTimeBackItem", () => {
     }),
   );
 
+  it.effect(
+    "converts a text entry keyed several ways and read as a condition once: a second conversion changes nothing",
+    () =>
+      Effect.gen(function* () {
+        const before = textEntryItem(
+          `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"><qti-correct-response><qti-value>Magnetic resonance imaging</qti-value><qti-value>MRI</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-outcome-declaration identifier="FEEDBACK-INLINE" cardinality="single" base-type="string"/>`,
+          `<qti-response-condition><qti-response-if><qti-correct identifier="RESPONSE"/><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1.0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0.0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition><qti-set-outcome-value identifier="FEEDBACK-INLINE"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value>`,
+        );
+        const written = yield* converted(before);
+        assert.deepStrictEqual(written.treeFallbacks, ["text-entry-normalise"]);
+
+        const again = yield* converted(written.text);
+        assert.deepStrictEqual(
+          [again.textRules, again.treeFallbacks, again.keyFates, again.text],
+          [[], [], [], written.text],
+        );
+      }),
+  );
+
   it.effect("refuses a text whose declaration names an encoding other than UTF-8", () =>
     Effect.gen(function* () {
       const before = `<?xml version="1.0" encoding="ISO-8859-1"?>${plainItem(declarations, scoredIf(literal("qti-value")))}`;

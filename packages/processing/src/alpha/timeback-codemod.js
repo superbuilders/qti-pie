@@ -3682,6 +3682,20 @@ function numericSpelling(value, baseType) {
 }
 var LOCAL_OPERATOR = "com.alpha-1edtech.AlgebraicEquivalence";
 var OUTSIDE_GRADER = "com.alpha-1edtech.ExternalApiScore";
+var READINGS = new Set(["normalize-text", "read-integer", "read-number"].map((name) => `tag:superbuilders.school,2026:qti/custom-operator/${name}`));
+var isReading = (el) => el !== undefined && el !== null && el.local === "qti-custom-operator" && READINGS.has((attr4(el, "definition") ?? "").trim());
+var throughReadings = (el) => {
+  let op = el.parent;
+  while (isReading(op))
+    op = op.parent;
+  return op;
+};
+var unwrapped = (el) => {
+  let read = el;
+  while (isReading(read) && read.children.length === 1)
+    read = read.children[0];
+  return read;
+};
 function rewrite(xml, mode) {
   try {
     return run(xml, mode);
@@ -3713,7 +3727,7 @@ function run(xml, mode) {
     const affected = new Map;
     const multiple = new Set;
     const firstNumberKept = new Set;
-    const operators = [...descendants4(root)].filter((e) => e.local === "qti-custom-operator").map((e) => attr4(e, "class") ?? "");
+    const operators = [...descendants4(root)].filter((e) => e.local === "qti-custom-operator" && !isReading(e)).map((e) => attr4(e, "class") ?? "");
     const correctIsNull = operators.some((c) => c !== LOCAL_OPERATOR);
     if (mode === "store" && operators.includes(OUTSIDE_GRADER))
       return null;
@@ -3725,12 +3739,12 @@ function run(xml, mode) {
     const readsAsText = (id) => [...rp ? descendants4(rp) : []].every((el) => {
       if (attr4(el, "identifier") !== id || !["qti-variable", "qti-correct", "qti-map-response", "qti-default"].includes(el.local))
         return true;
-      const op = el.parent;
+      const op = throughReadings(el);
       if (op.local === "qti-is-null")
         return true;
       if (op.local !== "qti-match" && op.local !== "qti-string-match")
         return false;
-      return op.children.every((c) => (c.local === "qti-variable" || c.local === "qti-correct") && attr4(c, "identifier") === id || c.local === "qti-base-value" && collapse3(attr4(c, "base-type") ?? "") === "string");
+      return op.children.map(unwrapped).every((c) => (c.local === "qti-variable" || c.local === "qti-correct") && attr4(c, "identifier") === id || c.local === "qti-base-value" && collapse3(attr4(c, "base-type") ?? "") === "string");
     });
     for (const decl of decls) {
       if (collapse3(attr4(decl, "cardinality") ?? "") !== "single")
@@ -3825,8 +3839,9 @@ function run(xml, mode) {
       const id = attr4(el, "identifier") ?? "";
       if (!multiple.has(id) || el.local !== "qti-variable" && el.local !== "qti-correct" && el.local !== "qti-map-response")
         continue;
-      const op = el.parent;
-      const pair = op.children.length === 2 && op.children.every((c) => attr4(c, "identifier") === id) && op.children.some((c) => c.local === "qti-variable") && op.children.some((c) => c.local === "qti-correct");
+      const op = throughReadings(el);
+      const operands = op.children.map(unwrapped);
+      const pair = operands.length === 2 && operands.every((c) => attr4(c, "identifier") === id) && operands.some((c) => c.local === "qti-variable") && operands.some((c) => c.local === "qti-correct");
       if (!(op.local === "qti-is-null" || op.local === "qti-match" && pair))
         throw new Unhandled(`a multiple response read under ${op.local}`);
     }
@@ -3837,7 +3852,7 @@ function run(xml, mode) {
         const a = affected.get(attr4(el, "identifier") ?? "");
         if (!a)
           continue;
-        const op = el.parent;
+        const op = throughReadings(el);
         if (FIRST_VALUE.has(op.local)) {
           if (firstNumberKept.has(a.identifier))
             throw new Unhandled(`${op.local} read a text key first`);
