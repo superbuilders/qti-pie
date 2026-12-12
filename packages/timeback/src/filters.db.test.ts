@@ -35,6 +35,7 @@ import type { Json } from "#timeback/list-facts.ts";
 import { columnFacetsOf, listFactsOf, testModesOf } from "#timeback/list-facts.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import type { Published } from "#timeback/sla/documents.ts";
+import { nodesOf } from "#timeback/test/driven.ts";
 import { toolsFactsOf } from "#timeback/tools.ts";
 import {
   loadedChangeOf,
@@ -1979,6 +1980,141 @@ describe("a filtered list", () => {
             );
           }),
           Layer.merge(reader, scan),
+          { local: true },
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.live(
+    "drives an item's subject= beside type= from the item facet's tests, type= tested a key, never the type's keys",
+    (ctx) =>
+      Effect.gen(function* itemFacetBesideType() {
+        const { items, scan, tests } = yield* filtersStore("filters_item_type");
+        const all = [...items, ...tests];
+        const choice = items.filter((row) => row.live && row.type === "choice").length;
+        const heldBy = (row: Row, facet: "grade" | "subject", value: string) =>
+          all.some(
+            (test) =>
+              test.kind === "test" &&
+              test.live &&
+              test[facet] === value &&
+              test.refs.includes(row.identifier),
+          );
+        const facetTests = tests.filter((test) => test.live && test.subject === "Math");
+        const refs = facetTests.reduce((sum, test) => sum + test.refs.length, 0);
+        const reached = new Set(facetTests.flatMap((test) => test.refs)).size;
+        const wideReads = (plan: gRuntime.ExecutedPlan, bound: number) =>
+          nodesOf(plan)
+            .filter(
+              (node) =>
+                node.actual.loops > 0 &&
+                (node.on.kind === "relation" || node.on.kind === "index") &&
+                (node.node === "Seq Scan" || node.actual.rows * node.actual.loops > 2 * bound),
+            )
+            .map((node) => ({ node: node.node, on: node.on, rows: node.actual.rows }));
+
+        yield* Effect.provide(
+          Effect.gen(function* read() {
+            const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
+            const window = { anchor: { kind: "start" }, size: items.length } as const;
+
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "an item's subject=Math beside type=choice, with and without grade=5, the page, the general walk, the count and the reads",
+                  caseHang: Duration.minutes(2),
+                  coverage: requiredInSpace<"subject beside type" | "subject and grade beside type">([
+                    "subject beside type",
+                    "subject and grade beside type",
+                  ]),
+                  generator: (source) => ({ grade: source.draw(element(["", "5"] as const)) }),
+                  literal: Formatter.format,
+                  oracle: {
+                    kind: "second-implementation",
+                    name: "the loaded rows: each live choice item some live Math test names (and some live grade-5 test), and the general walk filter* sent the same clauses",
+                  },
+                  suite: "timeback/filters/item-facet-beside-type",
+                },
+                ({ grade }, c) =>
+                  Effect.gen(function* oneCase() {
+                    c.note(grade === "" ? "subject beside type" : "subject and grade beside type");
+                    const rows = noRows();
+                    rows.textAll.push({ field: "type", op: "eq", value: "choice" });
+                    if (grade !== "") {
+                      rows.itemFacets.push({ facet: "grade", value: grade });
+                    }
+                    const params = { ...rows, facet: "subject", kind: "item", value: "Math" } as const;
+                    const expected = items
+                      .filter(
+                        (row) =>
+                          row.live &&
+                          row.type === "choice" &&
+                          heldBy(row, "subject", "Math") &&
+                          (grade === "" || heldBy(row, "grade", grade)),
+                      )
+                      .map((row) => row.identifier);
+                    const listed = [
+                      ...(yield* scanDb.workload.filterItemFacetIdentifierAsc.once({
+                        facts: {},
+                        params,
+                        window,
+                      })),
+                    ].map((row) => row.identifier);
+                    assertThat(listed, setOf(expected), "the keys listed");
+                    const walked = [
+                      ...(yield* scanDb.workload.filterIdentifierAsc.once({
+                        facts: {},
+                        params: {
+                          ...rows,
+                          itemFacets: [...rows.itemFacets, { facet: "subject", value: "Math" }],
+                          kind: "item",
+                        },
+                        window,
+                      })),
+                    ].map((row) => row.identifier);
+                    assert.deepStrictEqual(
+                      listed,
+                      walked,
+                      "the general walk lists the same keys in the same order",
+                    );
+                    const [counted] = [
+                      ...(yield* scanDb.workload.filterItemFacetCountOf.once({ facts: {}, params })),
+                    ];
+                    assert.strictEqual(counted?.found ?? 0n, BigInt(expected.length), "the count");
+                    const bound = 1 + facetTests.length + refs + reached * (2 + (grade === "" ? 1 : 2));
+                    assert.isAbove(
+                      choice,
+                      2 * bound,
+                      `the type's ${String(choice)} live keys exceed the bound, so a read of them fails it`,
+                    );
+                    assert.deepStrictEqual(
+                      wideReads(
+                        (yield* scanDb.workload.filterItemFacetIdentifierAsc.explainAnalyze({
+                          facts: {},
+                          params,
+                          window,
+                        })).plan,
+                        bound,
+                      ),
+                      [],
+                      "the page: driven from the item facet's tests, type= tested a key, no read of the type's keys",
+                    );
+                    assert.deepStrictEqual(
+                      wideReads(
+                        (yield* scanDb.workload.filterItemFacetCountOf.explainAnalyze({
+                          facts: {},
+                          params,
+                        })).plan,
+                        bound,
+                      ),
+                      [],
+                      "the count: driven from the item facet's tests, type= tested a key, no read of the type's keys",
+                    );
+                  }),
+              ),
+            );
+          }),
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
