@@ -1,10 +1,10 @@
 /**
  * The census's judgement of a change's values (`factDomainBreachesOf` of `#timeback/domains.ts`)
- * held to the load's write: for every bounded text of a version's listing and prompt, at its bound,
- * a byte under it and a byte over it, spelled in characters of one to four UTF-8 bytes (so the
- * multibyte edge falls on, under and past the bound), a text holding NUL, and the shape of the
- * 143 T0 items whose folded prompt outgrew its column (a prompt of `İ`, whose lowercase `i̇` takes
- * three bytes for its two), the judgement refuses a change exactly where the load's write of it
+ * held to the load's write: for each distinct domain of a version's listing and prompt, at and over
+ * its declared bound (read from the constants the schema is declared by), a text across it ending
+ * in a two-byte character, a text holding NUL, and the shape of the 143 T0 items whose folded
+ * prompt outgrew its old column (a prompt of `İ`, whose lowercase `i̇` takes three bytes for its
+ * two), which the load stores, the judgement refuses a change exactly where the load's write of it
  * (`loadItemPublished`) is refused, by the field the write names. The oracle is the write itself:
  * PostgreSQL's domains, and grizzle's binding of the call for a value of no value of its type.
  *
@@ -24,18 +24,42 @@ import { Array as Arr, Duration, Effect, Exit, Formatter, Predicate } from "effe
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import { factDomainBreachesOf } from "#timeback/domains.ts";
 import { folded } from "#timeback/fold.ts";
-import { listOrderMaxBytes } from "#timeback/schema.ts";
+import { listFoldMaxBytes, listOrderMaxBytes, promptFoldMaxBytes } from "#timeback/schema.ts";
 import { loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
 
 /**
- * A bounded text of a version's facts the case sets: the listing's fold and order key, and the
- * prompt's fold, each with the bound its declaration states (`#timeback/schema.ts`: `ListFold` is
- * three times `listOrderMaxBytes`, `ListOrderKey` that many printable ASCII bytes).
+ * A bounded text of a version's facts the case sets, with the bound its declaration states, read
+ * from the constants the schema is declared by (`#timeback/schema.ts`), never restated: the
+ * listing's order key (`ListOrderKey`, `listOrderMaxBytes` printable ASCII bytes), its fold
+ * (`ListFold`, `listFoldMaxBytes`) and the prompt's fold (`PromptFold`, `promptFoldMaxBytes`), one
+ * field for each distinct domain. `offsets` are the field's cases about its bound and `widths` the
+ * characters each is spelled in: a byte under, at and over the order key's bound, a few kilobytes,
+ * in every UTF-8 width; at and over a fold's, `nfcTextMaxBytes`, in ASCII alone, since each case
+ * writes that many bytes and one under it proves nothing the one at it does not, its multibyte
+ * edge a case of its own ({@link straddling}).
  */
 const fields = [
-  { bound: 3 * listOrderMaxBytes, field: "titleFolded", relation: "VersionListing" },
-  { bound: listOrderMaxBytes, field: "titleOrder", relation: "VersionListing" },
-  { bound: 3 * listOrderMaxBytes, field: "promptFolded", relation: "VersionPrompt" },
+  {
+    bound: listOrderMaxBytes,
+    field: "titleOrder",
+    offsets: [-1, 0, 1],
+    relation: "VersionListing",
+    widths: ["a", "é", "€", "😀"],
+  },
+  {
+    bound: listFoldMaxBytes,
+    field: "titleFolded",
+    offsets: [0, 1],
+    relation: "VersionListing",
+    widths: ["a"],
+  },
+  {
+    bound: promptFoldMaxBytes,
+    field: "promptFolded",
+    offsets: [0, 1],
+    relation: "VersionPrompt",
+    widths: ["a"],
+  },
 ] as const;
 
 /**
@@ -53,12 +77,6 @@ interface DomainCase {
 }
 
 /**
- * A character of each UTF-8 width, from one byte to four, every one in NFC and lowercase, as a
- * stored fold is.
- */
-const widths = ["a", "é", "€", "😀"] as const;
-
-/**
  * A text of exactly `bytes` UTF-8 bytes in characters of one width, ASCII filling the remainder.
  *
  * @param bytes - The bytes.
@@ -72,20 +90,39 @@ const textOf = (bytes: number, character: string): string => {
 };
 
 /**
- * Every case: each field at its bound, a byte under and a byte over it, in each width; each field
- * holding NUL; and the prompt of the 143 T0 items, `İ` 2,048 times (folded to 6,144 bytes, the
- * bound) and 2,049 times (6,147, past it).
+ * A text whose last character, two bytes, starts on the bound's last byte, so it ends one byte past
+ * the bound: the multibyte edge, which a count of characters rather than bytes would admit.
+ *
+ * @param at - The field.
+ * @returns The case.
+ */
+const straddling = (at: Field): DomainCase => ({
+  at,
+  label: `${at.relation}.${at.field} ${String(at.bound - 1)} bytes of a and an é`,
+  text: `${"a".repeat(at.bound - 1)}é`,
+});
+
+/**
+ * The label of the 143 T0 items' shape, which the load must store.
+ */
+const shapeLabel = "VersionPrompt.promptFolded of a prompt of";
+
+/**
+ * Every case: each field at its offsets from its bound, in each of its widths, and its multibyte
+ * edge; each field holding NUL; and the prompt of the 143 T0 items, `İ` 2,048 and 2,049
+ * times (folded to 6,144 and 6,147 bytes), which the prompt fold's bound admits.
  */
 const caseList: readonly DomainCase[] = [
-  ...fields.flatMap((at) =>
-    [-1, 0, 1].flatMap((offset) =>
-      widths.map((character): DomainCase => ({
+  ...fields.flatMap((at) => [
+    ...at.offsets.flatMap((offset) =>
+      at.widths.map((character): DomainCase => ({
         at,
         label: `${at.relation}.${at.field} ${String(at.bound + offset)} bytes of ${character}`,
         text: textOf(at.bound + offset, character),
       })),
     ),
-  ),
+    straddling(at),
+  ]),
   ...fields.map((at): DomainCase => ({
     at,
     label: `${at.relation}.${at.field} holding NUL`,
@@ -93,7 +130,7 @@ const caseList: readonly DomainCase[] = [
   })),
   ...[2048, 2049].map((count): DomainCase => ({
     at: fields[2],
-    label: `VersionPrompt.promptFolded of a prompt of ${String(count)} İ`,
+    label: `${shapeLabel} ${String(count)} İ`,
     text: folded("İ".repeat(count)),
   })),
 ];
@@ -197,7 +234,7 @@ describe("domains.ts against the load's write", () => {
               ctx,
               exhaust(
                 {
-                  box: "each bounded text of a version's listing and prompt at its bound, a byte under and over it, in characters of one to four UTF-8 bytes; each holding NUL; and the 143 T0 items' folded prompt at and past its bound",
+                  box: "each distinct domain of a version's listing and prompt (the order key, the title's fold, the prompt's fold) at and over its declared bound, the order key a byte under it too, in characters of one to four UTF-8 bytes; each with a two-byte character across its bound; each holding NUL; and the 143 T0 items' folded prompt, which the load stores",
                   caseHang: Duration.minutes(1),
                   coverage: noCoverage,
                   generator: domainCase,
@@ -248,6 +285,10 @@ describe("domains.ts against the load's write", () => {
                     const exit = yield* Effect.exit(
                       db.workload.loadItemPublished.once({ ...input, facts: { insert } }),
                     );
+                    assert.isTrue(
+                      !label.startsWith(shapeLabel) || Exit.isSuccess(exit),
+                      `${label}: the 143 T0 items' shape is stored: ${String(exit)}`,
+                    );
                     if (Exit.isSuccess(exit)) {
                       verdicts.stored += 1;
                       assert.strictEqual(
@@ -272,7 +313,7 @@ describe("domains.ts against the load's write", () => {
                     verdicts.refused += 1;
                     assert.isTrue(
                       judged.size > 0,
-                      `${label}: the load refuses it, by ${[...named].join(", ")}`,
+                      `${label}: the load refuses it, by ${[...named].join(", ")}: ${String(exit).slice(0, 1500)}`,
                     );
                     for (const field of named) {
                       assert.isTrue(
