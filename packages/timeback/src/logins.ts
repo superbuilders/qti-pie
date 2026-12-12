@@ -3996,6 +3996,116 @@ export const searchCountOf = g.answered(
 );
 
 /**
+ * A tests' or stimuli's `query=`: a pattern the call states, read blind to case under `isu`
+ * (TimeBack's `~*`), the parameter `q`. A source grizzle's grammar refuses (`\s`, a POSIX class,
+ * lookaround, a backreference, an unbalanced group) fails the call before any SQL, grizzle's
+ * `PatternRefused` (stage `input`), served as the call's `input` error, its reason
+ * `{ _tag: "pattern", param: "q", refusal }`, which the host answers 400 "Invalid regular
+ * expression".
+ */
+const listPattern = g.Text.patternParam("q", "isu");
+
+/**
+ * A kind's live listing of the keys whose folded title or folded identifier holds a match of the
+ * call's pattern, unordered: the tests' and stimuli's `query=`, TimeBack's
+ * `lower(title) ~* q OR lower(identifier) ~* q` (beyond-qti-2 9d08345, `list-predicates.ts`),
+ * unanchored. Items keep {@link searchMatchesOf}'s folded substring. One rule over `LiveEntry`, the
+ * two matches its one disjunction, so each live key is read once and listed once, whichever field
+ * holds the match.
+ *
+ * Where it differs from upstream: the subject is `folded` of `#timeback/fold.ts`, Unicode's full
+ * lowercase mapping in NFC, not PostgreSQL's `lower` under `en_US.utf8`: a title in no NFC (236 of
+ * TimeBack's item titles) is matched in NFC, so `e` followed by U+0301 is the one character `é`;
+ * and grizzle folds the pattern by simple case folding, never as `~*` reads it, which differs on
+ * the 90 code points its documentation tables (`docs/reads-and-writes.md`, "Pattern parameters":
+ * `İ`, `ı`, the Kelvin sign, the long s, the titlecase digraphs among them).
+ *
+ * Cost: O(live keys of the kind) per call, each key's two folds tested in time linear in their
+ * bytes. No index serves an unanchored match, so it reads the kind's range of `LiveEntry` once and
+ * no other kind's rows and no other relation; each fold is proved within PostgreSQL's regex bound
+ * by its type (`ListFold`, `IdentifierFold`). `pattern-search.db.test.ts` holds it there.
+ */
+const patternMatchesOf = g.query(Timeback).rule((r) => {
+  const e = g.v(LiveEntry, "patterned");
+
+  return r
+    .match(LiveEntry, {
+      at: e.at,
+      createdAt: e.createdAt,
+      identifier: e.identifier,
+      identifierFolded: e.identifierFolded,
+      kind: listKind,
+      ordinal: e.ordinal,
+      titleFolded: e.titleFolded,
+      titleOrder: e.titleOrder,
+      updatedAt: e.updatedAt,
+    })
+    .where(
+      g.Logic.or([
+        g.Text.matches(e.titleFolded, listPattern),
+        g.Text.matches(e.identifierFolded, listPattern),
+      ]),
+    )
+    .find({
+      at: e.at,
+      createdAt: e.createdAt,
+      identifier: e.identifier,
+      kind: listKind,
+      ordinal: e.ordinal,
+      titleOrder: e.titleOrder,
+      updatedAt: e.updatedAt,
+    });
+});
+
+/**
+ * Build a kind's pattern search listing in one sort, its ties as a list's ({@link ListSort}).
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const patternListingOf = (sort: Exclude<ListSort, "identifier">, order: "asc" | "desc") =>
+  patternMatchesOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a kind's pattern search listing in identifier order, its ties, none, broken by `at`.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const identifierPatternListingOf = (order: "asc" | "desc") =>
+  patternMatchesOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A kind's count of the live keys its pattern search finds, the `query=` list's `total`: the rows
+ * of {@link patternMatchesOf}, the one rule every `pattern*` member pages, counted, its pattern
+ * passed through under its own name and flags. O(live keys of the kind), as the listing.
+ */
+export const patternCountOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const matches = patternMatchesOf.bind({ kind: listKind, q: listPattern });
+    const m = g.v(matches, "patternMatched");
+
+    return r
+      .match(matches, {
+        at: m.at,
+        createdAt: m.createdAt,
+        identifier: m.identifier,
+        kind: m.kind,
+        ordinal: m.ordinal,
+        titleOrder: m.titleOrder,
+        updatedAt: m.updatedAt,
+      })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
  * Each listed key's reply, as a GET of it answers ({@link replyOfKey}): the replies of one page of
  * a list, the keys its listing gave, in one statement. A key withdrawn since its listing was read
  * has no reply.
@@ -4016,8 +4126,9 @@ export const repliesOf = g.answered(
 );
 
 /**
- * The list members of the reader: each kind's live listing in every sort, and its search listing
- * (items' `query=`), each paged; their counts; and each page's replies.
+ * The list members of the reader: each kind's live listing in every sort, its search listing
+ * (items' `query=`) and its pattern search listing (tests' and stimuli's `query=`), each paged;
+ * their counts; and each page's replies.
  */
 export const listMembers = {
   listCreatedAtAsc: g.answered(g.paged(listingOf("createdAt", "asc"))),
@@ -4029,6 +4140,15 @@ export const listMembers = {
   listUpdatedAtAsc: g.answered(g.paged(listingOf("updatedAt", "asc"))),
   listUpdatedAtDesc: g.answered(g.paged(listingOf("updatedAt", "desc"))),
   liveCountOf,
+  patternCountOf,
+  patternCreatedAtAsc: g.answered(g.paged(patternListingOf("createdAt", "asc"))),
+  patternCreatedAtDesc: g.answered(g.paged(patternListingOf("createdAt", "desc"))),
+  patternIdentifierAsc: g.answered(g.paged(identifierPatternListingOf("asc"))),
+  patternIdentifierDesc: g.answered(g.paged(identifierPatternListingOf("desc"))),
+  patternTitleAsc: g.answered(g.paged(patternListingOf("titleOrder", "asc"))),
+  patternTitleDesc: g.answered(g.paged(patternListingOf("titleOrder", "desc"))),
+  patternUpdatedAtAsc: g.answered(g.paged(patternListingOf("updatedAt", "asc"))),
+  patternUpdatedAtDesc: g.answered(g.paged(patternListingOf("updatedAt", "desc"))),
   repliesOf,
   searchCountOf,
   searchCreatedAtAsc: g.answered(g.paged(searchListingOf("createdAt", "asc"))),
