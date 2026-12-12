@@ -4820,3 +4820,44 @@ of the same facts, so a census of the load's change judges it; the `SentKey`, th
 parameters as parameters stay the database's alone. What closes it: a host-side judgement of a member's input, facts and parameters alike, by the
 domains its installation holds (a `fit` that judges them, or a `callDecoder(login)` beside `factsDecoder`). No
 workaround here restates a domain. Sent to grizzle.
+
+## A rebuilt stored table's unchanged access indexes are created again under the names the old table's indexes still hold, so the incremental migration fails with 42P07 (grizzle defect; at grizzle v1.0.3 `96476c2c` and unchanged on trunk `d10bc52a`, so at L′'s pin `e832127c` between them, lane REBUILD-NAMES under TIMEBACK-PERF, 2026-12-12)
+
+A stored derived relation's table is named by the digest of its canonical form (`identity.view`,
+`packages/engine/src/core/identity.ts:1716` on trunk, `:1580` at v1.0.3), so any change to its definition makes a new
+table: the draft creates it in Structure and drops the old one in publish.removed. Its keys are renamed with it,
+because `identity.derivedKey` (`:2114`) hashes the table's ident. An access index is not: `identity.accessIndex`
+(`:2076`, called from `physical/indexes/engine.ts:1398`) hashes the logical relation, method, keys, filtered columns
+and predicate alone, so an index the change leaves as it was keeps its ident and its name. The diff sees it follow the
+previous one (no step takes it away, since `viewDropsOf` matches only a stored table of the same ident, and the target
+still holds it), and `Differ.index` (`deploy/diff/diff.ts:4152`, `:3609` at v1.0.3) finds its record changed (its
+table's name) on a table that holds no rows, so it drafts a plain `CREATE INDEX` under the old name into the indexes
+step, while the old table, still standing, holds that name until Publish drops it with its indexes. Migrate refuses:
+SQLSTATE 42P07. A from-scratch generate has no old table and is unaffected.
+
+Hit by an incremental draft that adds `titleOrder` to Timeback's `LiveFacet` (lane BASE-REDS's draft on `16f58960`):
+`02-indexes.sql` creates `__live_facet_ix_facet_kind_value_value_digest_5kzrk7wxun` and four sibling indexes of
+unchanged definition (`_7azjrpggyl`, `_3h3qgzskkb`, `_y5e7mvopn7`, `_pil7lkv5rj`) on `__stored_pg4wshu53i`, while
+`__stored_qdkkqon5ie`, dropped only in `04-publish.sql`, holds them. The two indexes whose keys changed and the keys
+take new names and do not clash.
+
+Scope: stored derived tables alone; a base table keeps its name and is altered in place, and a changed index on a
+table that may hold rows is built under a swap name. The trigger is any change of a stored relation's canonical form
+(an added field, a changed rule or key) that leaves one of its access indexes' identity as it was. The hash-row type a
+multi-column hash index casts to (`identity.hashRow`, `:2101`) is minted the same way and would clash alike, but no
+public read reaches it at either history: a read that binds a `bytea` field by equality, by a parameter or a join, is
+refused when the workload compiles (`column x is bytea, which has no equality`), so it was not reproduced.
+
+Reproduction (`~/.cache/qti-pie/rebuild-names-repro.tar`, sha256
+`43345bad9c6283763b1af264e965069cf1de63fe5bb4e693018f98b5dd680147`, needs nothing of qti-pie but a grizzle checkout
+and the shared server): `Parent(g, p, cap, note)` and `Toy(g, p, t)` under `unit("Family", { g })`, a stored
+`Toys(g, p, t, cap)` and a workload read of it by `(g, cap)`, which drafts `__toys_ix_cap_g_jgpdinzlax`; version 2
+adds `note` to `Toys`. `[REPRO_API=trunk] run.sh <grizzle checkout> <database>` makes its own owner and database,
+generates and migrates version 1, generates version 2 and migrates: `SQLSTATE 42P07: relation
+"__toys_ix_cap_g_jgpdinzlax" already exists` at `02-indexes.sql` statement 1, at v1.0.3 and at trunk; both drafts are
+in its `drafts/`. It drops what it made.
+
+Asked of grizzle: mint a stored relation's access indexes (and hash-row types) over its table's ident, as `derivedKey`
+does, or take a rebuilt table's old indexes away in Structure before its new ones are created. Sent to grizzle, which
+accepted it; the fix lands with its WRITE-COST lane, this reproduction its fuzz test's kept case. Our program carries no
+workaround: regenerate from scratch until the fix is vendored.
