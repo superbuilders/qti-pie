@@ -40,8 +40,9 @@ export const qtiRelations = [
 /**
  * Every module's laws by the law table's name each is stated under (`#pantry/vocab/laws.ts`), the
  * package module's sealed Package unit among them: the one table the schema states
- * ({@link storedLaws}) and admission judges a package's own facts by
- * (`#pantry/import/fact-laws.ts`), so admission refuses what these laws refuse, under their names.
+ * ({@link storedLaws}). Admission judges a package's own facts by the laws grizzle compiles from
+ * the schema (`lawsOf(QtiStored)`, `#pantry/import/fact-laws.ts`), these and every relation's
+ * primary key, so admission refuses what the database refuses, under the same names.
  */
 export const storedLawsByName = {
   ...packageLawsByName,

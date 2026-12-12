@@ -1,52 +1,36 @@
 /**
- * Admission's judgement of a package's own facts by the stored level's laws (`storedLawsByName` of
- * `#pantry/qti/stored.ts`), the one list the schema states: every key and every containment whose
- * sides are written relations projected onto fields, and whose containment keeps a row's package,
- * is judged over the facts admission extracted, so admission refuses a package these laws refuse
- * and the database never meets one.
+ * Admission's judgement of a package's own facts by the stored level's laws: every law of
+ * `#pantry/import/fact-laws.generated.ts`, the laws grizzle's `lawsOf(QtiStored)` lists that a
+ * package's own rows decide (`#pantry/import/fact-laws.derive.ts` says which), each relation's
+ * primary key, each key statement and each containment that keeps a row's package among them, is
+ * judged over the facts admission extracted. Admission so refuses a package these laws refuse,
+ * under the law the database would name and by its identity there, and the database never meets
+ * one. The table is derived from the one list the database installs, never listed by hand, and
+ * read as data, so no process that admits a package, no admission worker among them, loads
+ * grizzle's compiler.
  *
- * A law is judged here only where a package's own rows decide it: a key whose fields hold
- * `package`, and a containment whose source's `package` is its target's `package`. A law that
- * reads another package's rows (a test member's item, a foreign read's declaration), a stored
- * text's digest, a selection, a predecessor term (`pred`), a derived or closed relation, or a row
- * check is the database's alone: a package's rows cannot decide it. So are the rows the write adds
- * after admission, the `ItemRefTrait` rows of the package's foreign item refs, which the traits
- * level's laws judge at COMMIT.
+ * The rows the write adds after admission, the `ItemRefTrait` rows of the package's foreign item
+ * refs, are the database's alone: the traits level's laws judge them at COMMIT.
+ *
+ * A batch's write unions its packages' facts, each judged here alone: every key judged holds
+ * `package`, so no two packages' facts collide under one, and the keys of none (a text's `Content`,
+ * by its digest) meet only facts equal value for value, which a write reads as one fact.
  *
  * @module
  */
-import { Array as Arr, Option, Predicate } from "effect";
 import { tupleKey } from "#pantry/grammar/closed.ts";
-import { writtenRelations } from "#pantry/import/extract.ts";
+import type { FactLaw } from "#pantry/import/fact-laws.derive.ts";
+import { factLaws } from "#pantry/import/fact-laws.generated.ts";
 import type { Insert, WrittenRelation } from "#pantry/import/extract.ts";
-import { storedLawsByName } from "#pantry/qti/stored.ts";
 
 /**
- * A law side as admission judges it: a written relation's rows projected onto fields.
- */
-interface Projection {
-  readonly relation: WrittenRelation;
-  readonly terms: readonly string[];
-}
-
-/**
- * A law admission judges: a key over one projection, or a containment of one in another.
- */
-type Judged =
-  | { readonly kind: "key"; readonly law: string; readonly side: Projection }
-  | {
-      readonly kind: "contained";
-      readonly law: string;
-      readonly left: Projection;
-      readonly right: Projection;
-    };
-
-/**
- * One law a package's facts break: the law's name in the law table (`#pantry/vocab/laws.ts`), the
- * relation and document of the row that breaks it, the row's fields on the law's side, and what the
- * law asks that the facts lack.
+ * One law a package's facts break: the law's name, as the database's refusal names it (its catalog
+ * entry's, the law table's name, `#pantry/vocab/laws.ts`), and its identity there; the relation and
+ * document of the row that breaks it, the row's fields on the law's side and their values' texts;
+ * and what the law asks that the facts lack.
  */
 export interface LawBreach {
+  readonly id: string;
   readonly law: string;
   readonly missing: string;
   readonly path: string;
@@ -56,108 +40,28 @@ export interface LawBreach {
 }
 
 /**
- * Whether a name is a written relation's.
- *
- * @param name - The name.
- * @returns Whether admission writes rows of it.
- */
-const isWritten = (name: string): name is WrittenRelation =>
-  writtenRelations.some((written) => written === name);
-
-/**
- * Read a law side as a projection of a written relation onto plain fields, none for any other side.
- *
- * @param side - The side, as the statement holds it.
- * @returns The projection, or none.
- */
-const projectionOf = (side: unknown): Option.Option<Projection> => {
-  if (!Predicate.hasProperty(side, "source") || !Predicate.hasProperty(side, "terms")) {
-    return Option.none();
-  }
-
-  const { source, terms } = side;
-  if (
-    !Predicate.hasProperty(source, "name") ||
-    !Predicate.isString(source.name) ||
-    !isWritten(source.name) ||
-    !Arr.isArray(terms) ||
-    !terms.every(Predicate.isString)
-  ) {
-    return Option.none();
-  }
-
-  return Option.some({ relation: source.name, terms });
-};
-
-/**
- * Read a stored law as one admission judges, none for one a package's own rows cannot decide.
- *
- * @param law - The name the law is stated under.
- * @param statement - The law, as `storedLawsByName` states it.
- * @returns The judged law, or none.
- */
-const judgedOf = (law: string, statement: unknown): Option.Option<Judged> => {
-  if (!Predicate.hasProperty(statement, "kind")) {
-    return Option.none();
-  }
-
-  if (statement.kind === "key" && Predicate.hasProperty(statement, "side")) {
-    return Option.flatMap(projectionOf(statement.side), (side) =>
-      side.terms.includes("package")
-        ? Option.some<Judged>({ kind: "key", law, side })
-        : Option.none(),
-    );
-  }
-
-  if (
-    statement.kind === "contained" &&
-    Predicate.hasProperty(statement, "left") &&
-    Predicate.hasProperty(statement, "right")
-  ) {
-    return Option.flatMap(
-      Option.all({ left: projectionOf(statement.left), right: projectionOf(statement.right) }),
-      ({ left, right }) => {
-        const at = left.terms.indexOf("package");
-
-        return at >= 0 && right.terms[at] === "package"
-          ? Option.some<Judged>({ kind: "contained", law, left, right })
-          : Option.none();
-      },
-    );
-  }
-
-  return Option.none();
-};
-
-/**
- * The laws admission judges, read once from `storedLawsByName`.
- */
-const judgedLaws: readonly Judged[] = Object.entries(storedLawsByName).flatMap(
-  ([law, statements]: readonly [string, readonly unknown[]]) =>
-    statements.flatMap((statement) => Option.toArray(judgedOf(law, statement))),
-);
-
-/**
  * Spell a field's value as the text a projection's key is made of: a text as itself, a natural as
- * its digits, a digest (a package's name, grizzle's `Sha256`, its bytes) as its hex. grizzle holds
- * a law's sides to one carrier per field, and every field a judged law reads is one of these three,
- * so two values the database holds equal spell alike and two it holds unequal spell apart;
- * `tupleKey` joins them injectively.
+ * its digits, a digest (a package's name, grizzle's `Sha256`, its bytes) as its hex, a truth value
+ * as its word, a double as JavaScript's shortest round-trip spelling (`0` for both zeros and `NaN`
+ * for every NaN, which PostgreSQL's `float8` equality holds equal). A written row holds host
+ * values, a closed id its handle, a text, and every field of a written relation is of one of these
+ * carriers, so two values the database holds equal spell alike and two it holds unequal spell
+ * apart; `tupleKey` joins them injectively.
  *
  * @param relation - The value's relation, for the defect's message.
  * @param term - The value's field, for the defect's message.
  * @param value - The value.
  * @returns Its text.
- * @throws {Error} A field of another carrier, or one the row lacks: a judged law this module cannot
- *   compare, a defect of its selection, never a verdict.
+ * @throws {Error} A value of another carrier: a field this module cannot compare, a defect of its
+ *   spelling, never a verdict.
  */
 const valueText = (relation: string, term: string, value: unknown): string => {
-  if (Predicate.isString(value)) {
+  if (typeof value === "string") {
     return value;
   }
 
-  if (Predicate.isBigInt(value)) {
-    return value.toString();
+  if (typeof value === "bigint" || typeof value === "boolean" || typeof value === "number") {
+    return String(value);
   }
 
   if (value instanceof Uint8Array) {
@@ -165,17 +69,17 @@ const valueText = (relation: string, term: string, value: unknown): string => {
   }
 
   throw new Error(
-    `admission judges a stored law over ${relation}.${term}, which holds ${typeof value}, neither a text, a natural nor a digest: exclude the law in judgedOf or compare its carrier`,
+    `admission judges a stored law over ${relation}.${term}, which holds ${typeof value}, neither a text, a natural, a digest, a truth value nor a double: spell its carrier in valueText`,
   );
 };
 
 /**
- * A row's values on a projection's fields.
+ * A row's values on fields, each spelled by {@link valueText}.
  *
  * @param relation - The row's relation.
  * @param row - The row.
  * @param terms - The fields.
- * @returns The values' texts, in the fields' order.
+ * @returns The texts, in the fields' order.
  */
 const valuesOf = (relation: string, row: object, terms: readonly string[]): readonly string[] =>
   terms.map((term) =>
@@ -183,45 +87,69 @@ const valuesOf = (relation: string, row: object, terms: readonly string[]): read
   );
 
 /**
+ * The texts of every field of a row, by field name: the row's identity, two rows one fact exactly
+ * when theirs are one.
+ *
+ * @param relation - The row's relation.
+ * @param row - The row.
+ * @returns Its identity.
+ */
+const factOf = (relation: string, row: object): string => {
+  const fields = Object.keys(row).toSorted();
+
+  return tupleKey([...fields, ...valuesOf(relation, row, fields)]);
+};
+
+/**
  * A row's document path, where it has one.
  *
  * @param row - The row.
  * @returns Its path, or the empty text.
  */
-const pathOf = (row: object): string =>
-  Predicate.hasProperty(row, "path") && Predicate.isString(row.path) ? row.path : "";
+const pathOf = (row: object): string => {
+  const path: unknown = Object.hasOwn(row, "path") ? Reflect.get(row, "path") : undefined;
+
+  return typeof path === "string" ? path : "";
+};
 
 /**
- * Judge one law over a batch's facts.
+ * Judge one law over a batch's facts. A key is broken by two facts at one key that differ in some
+ * field: a write reads its rows as a set of facts, so a row repeated value for value is one fact
+ * and breaks no key.
  *
  * @param insert - The facts.
  * @param judged - The law.
  * @returns Each row that breaks it.
  */
-const breachesOf = (insert: Insert, judged: Judged): readonly LawBreach[] => {
+const breachesOf = (insert: Insert, judged: FactLaw): readonly LawBreach[] => {
+  const { id, law } = judged;
   if (judged.kind === "key") {
     const { relation, terms } = judged.side;
-    const seen = new Set<string>();
+    const seen = new Map<string, object>();
 
     return insert[relation].flatMap((row) => {
       const values = valuesOf(relation, row, terms);
       const key = tupleKey(values);
-      if (!seen.has(key)) {
-        seen.add(key);
+      const first = seen.get(key);
+      if (first === undefined) {
+        seen.set(key, row);
 
         return [];
       }
 
-      return [
-        {
-          law: judged.law,
-          missing: `no two ${relation} facts of a document at (${terms.join(", ")}), where this one repeats another`,
-          path: pathOf(row),
-          relation,
-          terms,
-          values,
-        },
-      ];
+      return factOf(relation, first) === factOf(relation, row)
+        ? []
+        : [
+            {
+              id,
+              law,
+              missing: `no two ${relation} facts at (${terms.join(", ")}) = (${values.join(", ")}), where this one repeats another`,
+              path: pathOf(row),
+              relation,
+              terms,
+              values,
+            },
+          ];
     });
   }
 
@@ -237,7 +165,8 @@ const breachesOf = (insert: Insert, judged: Judged): readonly LawBreach[] => {
       ? []
       : [
           {
-            law: judged.law,
+            id,
+            law,
             missing: `a ${right.relation} at (${right.terms.join(", ")}) = (${values.join(", ")})`,
             path: pathOf(row),
             relation: left.relation,
@@ -252,8 +181,8 @@ const breachesOf = (insert: Insert, judged: Judged): readonly LawBreach[] => {
  * Judge a batch's facts by every stored law a package's own rows decide.
  *
  * @param insert - The facts admission extracted.
- * @returns Each row that breaks a law, by law in `storedLaws`' order; none for facts every such law
+ * @returns Each row that breaks a law, by law in `lawsOf`'s order; none for facts every such law
  *   holds of.
  */
 export const lawBreachesOf = (insert: Insert): readonly LawBreach[] =>
-  judgedLaws.flatMap((judged) => breachesOf(insert, judged));
+  factLaws.flatMap((judged) => breachesOf(insert, judged));

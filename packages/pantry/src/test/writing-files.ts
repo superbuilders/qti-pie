@@ -17,6 +17,7 @@ export type WritingFile =
   | "admission"
   | "export"
   | "export_order"
+  | "fact_laws"
   | "output"
   | "package"
   | "package_bytes"
