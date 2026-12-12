@@ -1,22 +1,18 @@
 /**
  * Admission's judgement of a package's own facts by the stored level's laws
  * (`#pantry/import/fact-laws.ts`): a package the database's law would refuse is refused before any
- * SQL, under the law's name. Oracle: QTI's binding rule as spec reading `response-identifier-declared`
- * and the law "Binding unique" read it (`docs/spec-readings.md`): an interaction binds a response the
- * item declares, never a built-in, and no two interactions bind one response.
+ * SQL, under the law's name. Oracle: QTI's binding rule as spec reading
+ * `response-identifier-declared` and the law "Binding unique" read it (`docs/spec-readings.md`): an
+ * interaction binds a response the item declares, never a built-in, and no two interactions bind
+ * one response.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
 
 import { admitPackage } from "#pantry/import/program.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { packageNameOf } from "#pantry/import/extract.ts";
 import { admitInMemory, base, packageOf, withItem } from "#pantry/test/probe.ts";
-
-/**
- * The name every package here is admitted under.
- */
-const name = StoredName.make("f0000000");
 
 /**
  * Admit a package and build its rows: "admitted", or the stored laws its refusal names.
@@ -27,7 +23,9 @@ const name = StoredName.make("f0000000");
 const verdictOf = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* verdict() {
     const exit = yield* Effect.exit(
-      Effect.flatMap(admitInMemory(packageOf(files), name), admitPackage),
+      Effect.flatMap(admitInMemory(packageOf(files)), (pkg) =>
+        admitPackage(pkg, packageNameOf(pkg)),
+      ),
     );
     if (Exit.isSuccess(exit)) {
       return "admitted";

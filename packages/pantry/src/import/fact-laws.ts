@@ -139,9 +139,10 @@ const judgedLaws: readonly Judged[] = Object.entries(storedLawsByName).flatMap(
 
 /**
  * Spell a field's value as the text a projection's key is made of: a text as itself, a natural as
- * its digits. grizzle holds a law's sides to one carrier per field, and every field a judged law
- * reads is a text or a natural (`bigint`), so two values the database holds equal spell alike and
- * two it holds unequal spell apart; `tupleKey` joins them injectively.
+ * its digits, a digest (a package's name, grizzle's `Sha256`, its bytes) as its hex. grizzle holds
+ * a law's sides to one carrier per field, and every field a judged law reads is one of these three,
+ * so two values the database holds equal spell alike and two it holds unequal spell apart;
+ * `tupleKey` joins them injectively.
  *
  * @param relation - The value's relation, for the defect's message.
  * @param term - The value's field, for the defect's message.
@@ -159,8 +160,12 @@ const valueText = (relation: string, term: string, value: unknown): string => {
     return value.toString();
   }
 
+  if (value instanceof Uint8Array) {
+    return value.toHex();
+  }
+
   throw new Error(
-    `admission judges a stored law over ${relation}.${term}, which holds ${typeof value}, neither a text nor a natural: exclude the law in judgedOf or compare its carrier`,
+    `admission judges a stored law over ${relation}.${term}, which holds ${typeof value}, neither a text, a natural nor a digest: exclude the law in judgedOf or compare its carrier`,
   );
 };
 
@@ -221,7 +226,9 @@ const breachesOf = (insert: Insert, judged: Judged): readonly LawBreach[] => {
   }
 
   const { left, right } = judged;
-  const held = new Set(insert[right.relation].map((row) => tupleKey(valuesOf(right.relation, row, right.terms))));
+  const held = new Set(
+    insert[right.relation].map((row) => tupleKey(valuesOf(right.relation, row, right.terms))),
+  );
 
   return insert[left.relation].flatMap((row) => {
     const values = valuesOf(left.relation, row, left.terms);

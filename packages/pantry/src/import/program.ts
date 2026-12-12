@@ -82,7 +82,7 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
 
   const [lawBreach, ...moreBreaches] = lawBreachesOf(insert);
   if (lawBreach !== undefined) {
-    const entry = lawBreach.path === "" ? pkg.name : lawBreach.path;
+    const entry = lawBreach.path === "" ? nameHexOf(name) : lawBreach.path;
     const { law } = lawBreach;
 
     return yield* new ImportRefused({

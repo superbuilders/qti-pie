@@ -48,8 +48,8 @@ export const storedLawsByName = {
   "Declaration facts": declarationLaws,
   "Interaction facts": interactionLaws,
   "Operator facts": operatorLaws,
-  "Rubric facts": rubricLaws,
   "Reference facts": referenceLaws,
+  "Rubric facts": rubricLaws,
   ...testLawsByName,
 } as const;
 
