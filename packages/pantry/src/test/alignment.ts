@@ -1375,6 +1375,11 @@ const readingEntries = {
       "Q's `Quotation_punctuation` check over the query `QuotationEnd` (`src/qti/overlay-queries/quotation.ts`), each end a neighbour's own `Node.first` or `Node.last`, which `E1_derived` proves (`src/qti/node.ts`); the oracle's Quotation punctuation; a `’` that closes a quote is a known under-refusal",
     status: "G",
   },
+  "rawxml-scan-1": {
+    owner:
+      "`@qti-pie/timeback`'s rawXml~ clauses (`packages/timeback/src/filters.ts`, `sourceMatches`): a dated gap of the TimeBack list service, held by no pantry law",
+    status: "meta",
+  },
   "read-aloud-controls": {
     owner:
       "plate's read-aloud control before a body element at a flow position and an interaction, after a prompt, inside a Gap Match sentence's label and a said element in a table cell, and beside each choice kind's choice, playing each said part's recorded `spoken` card's one file (`#plate/ui/read-aloud/speech.ts`), every control of the page in one voice (`#plate/ui/voice.ts`); pantry stores the catalog as written",

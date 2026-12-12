@@ -6594,6 +6594,24 @@ against it. A reading that is not an information-model-over-XSD case says which 
   current row) 11 item titles have a key past the bound (the longest 6,313 bytes of key, `question_797972`'s), and no
   two distinct titles of one kind share a key (lane BASE-REDS, 2026-12-12; QTI-service's ruling, 2026-12-12).
 
+- [`rawxml-scan-1`] **An unnarrowed `rawXml~` over TimeBack's items, a filter of `rawXml~` clauses alone with no
+  `type=`, `subject=` or `grade=` beside it, reads every live item's stored source, so it is a dated gap after the
+  switch, recorded as a fate and blocking nothing.** Upstream's `(raw_xml COLLATE "en_US.utf8") ~* p` had no index
+  under it (beyond-qti-2 9d08345 indexes no `raw_xml`), and each list ran its page and `count(*)` under the same
+  predicate (`src/db/document-store.ts`, `list`), so upstream scanned too: its 61 GB of `raw_xml` TOAST, by a
+  parallel sequential scan. Ours tests each walked key's source (`@qti-pie/timeback/filters.ts`, `sourceMatches`),
+  4,692,725 live items and 77.9 GB, on one backend at the 100 to 190 MB/s measured on the full load
+  (`edullm_tbutf8`, lane UTF8-RAWXML-2): over 300 s, against upstream's 39 to 90 s for the four such calls its
+  access log timed at 200. In 90 days 111 calls had this shape (QTI-service, `~/.cache/qti-service/rawx/who.py`):
+  `timeback-mcp-qti-readonly` 51 (400 13, 503 38, no success), masterytrack's admin client 49 (200 7, 403 13, 503
+  29; its successes searched `math.equal`, `gapslot`, `tts-audio-option`, `max-choices="0"` and `enspace`), lukas 2
+  (200 1, 503 1), and 9 more refused 400 or 401: developer and admin markup hunts, never a learner's read. The plan:
+  grizzle's parallel-admissible count stream in F2a if it fits an hour there, else in F2b; otherwise stored trigram
+  facts over the raw source after the switch, which make a pattern holding a literal of three or more characters a
+  seek. Every narrowed `rawXml~` (a time or identifier range, `type=`, `subject=`, `grade=`, an owner) reads the sources
+  of the keys its other clauses keep alone, once grizzle's UNION-ALL-EXISTS runs an existence test's rules in order
+  (QTI-service's ruling, 2026-12-12, relayed by the release coordinator).
+
 ## TimeBack's metadata
 
 - [`metadata-nfc-at-write`] **A document's metadata is stored exactly as sent, in one text in NFC: a string or member
@@ -6646,7 +6664,6 @@ against it. A reading that is not an information-model-over-XSD case says which 
   (`PUT /api/assessment-items/aphg-frq-v2-wip3-3-6-prod-1`, 1,240,247 write records scanned; lane TIMEBACK-PERF's
   `ds3/putmeta.json`). `src/metadata.test.ts` holds the growth by token class, exhaustively (every number of at most
   five bytes, every scalar value raw and escaped), and the bound at its byte and one past it.
-
 ## The scoring law's reach
 
 - [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own
