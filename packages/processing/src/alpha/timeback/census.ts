@@ -43,13 +43,16 @@ export const censusTaken = "2026-12-09";
 export const censusItems = 3_474_328;
 
 /**
- * Each fallback, by its id, with its count: STORE-DECLARE's rules
- * (`RULES`, `#processing/alpha/timeback-codemod.js`), the tree's fallbacks
+ * Each fallback, by its id, with its count: STORE-DECLARE's rules (`RULES`,
+ * `#processing/alpha/timeback-codemod.js`), the tree's fallbacks
  * (`#processing/alpha/timeback/stored-tree.ts`, `text-entry-normalise` and `typed-number-reading`
  * among them, which the binding applied before they were written into the content), and the
  * readings applied as an item is checked or graded (`choice-identity-per-interaction`,
  * `outside-grader-held-score`). `text-entry-keys` (13,218 items changed, none needing it) is part
- * of `text-entry-normalise`, which writes its keys.
+ * of `text-entry-normalise`, which writes its keys. `rubric-essays` was counted after the census,
+ * by lane PARETO-RUBRIC over the same store (2026-12-12): its 198 items are the store's every item
+ * that calls `rubric-score`, each refused at compile without it, and each compiled with it against
+ * the version it derives.
  */
 export const fallbackCensus = {
   "algebraic-equivalence-operands": { changes: 1601, needed: 0 },
@@ -86,6 +89,7 @@ export const fallbackCensus = {
   "qti2-attribute-names": { changes: 150_067, needed: 149_829 },
   "rp-declare": { changes: 185_559, needed: 171_719 },
   "rp-placement": { changes: 3103, needed: 3101 },
+  "rubric-essays": { changes: 198, needed: 198 },
   "score-decl": { changes: 1_342_510, needed: 1_333_976 },
   "score-from-verdict": { changes: 935, needed: 1 },
   "single-into-container-outcome": { changes: 3244, needed: 3233 },

@@ -39,6 +39,7 @@ import {
   sharedResponses,
   strayChoices,
   unprefixedGaps,
+  timebackRubricsOf,
   treeFallbacks,
 } from "@qti-pie/processing/alpha/timeback-repairs.ts";
 import type {
@@ -55,6 +56,7 @@ import type {
   ResponseApart,
   ResponseListed,
   ResponseRenames,
+  TimebackRubric,
   TreeFallbackId,
   StrayChoice,
   XmlAttribute,
@@ -133,6 +135,12 @@ export interface ConvertedItem {
    * The responses `sharedResponses` left bound by several interactions, each with why.
    */
   readonly responsesListed: readonly ResponseListed[];
+  /**
+   * The rubric versions the converted item applies, each whole with its model, which a store
+   * publishes beside it (`timebackRubricsOf`: the version an essay `rubric-essays` wrote derives
+   * from its own scorer blocks); none for an item that applies none.
+   */
+  readonly rubrics: readonly TimebackRubric[];
   /**
    * The item's text: the text the text rules left where no step of the tree changed the item;
    * else the converted tree as crust writes it.
@@ -599,6 +607,7 @@ export const convertTimeBackItem = Effect.fn("timeback.convertItem")(function* c
     keyFates: keys.fates,
     responsesApart: shared.apart,
     responsesListed: shared.listed,
+    rubrics: timebackRubricsOf(keys.root),
     strayChoices: stray.repaired,
     textRules: ruled?.fired ?? [],
     treeFallbacks: repaired.fired,

@@ -16,9 +16,14 @@
  * The zero-checks are of two kinds (the design's "checks that can only give 0"):
  *
  * - Settled here, with no request, from the operands alone ({@link rubricSettle}): `blank`, a NULL
- *   response or one with nothing left once its markup's tags are read out (`markup-text`) and its
- *   white space normalised (`normalize-space`); and `repeat`, a response that, so read, is the
- *   `given` sentence exactly, so read too (a punctuation fix is no repeat);
+ *   response or one that is no answer as `normalize-text` reads a typed text (zero-width characters
+ *   deleted, white space alone or empty math boxes, U+25A2, alone), or that has nothing left once
+ *   so read, its markup's tags read out (`markup-text`) and its white space normalised
+ *   (`normalize-space`): the one reading of blank, which TimeBack's old service applied to an essay
+ *   (its binding's `normalize-text`, then the item's own guard, `markup-text` and
+ *   `normalize-space`), so an essay item needs no blank guard of its own; and `repeat`, a response
+ *   that, its markup's tags read out and its white space normalised, is the `given` sentence
+ *   exactly, so read too (a punctuation fix is no repeat);
  * - Judged by the grader: `refusal`, `copied` and `wrong-sentence` (`#processing/operator.ts`
  *   graderChecks).
  *
@@ -35,6 +40,7 @@
  */
 import { markupText } from "#processing/alpha/operators/markup-text.ts";
 import { normalizeSpace } from "#processing/alpha/operators/normalize-space.ts";
+import { normalizeText } from "#processing/alpha/operators/normalize-text.ts";
 import { invariant } from "#processing/invariant.ts";
 import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
 import type { GraderCheck, RecordedAnswer, RecordedReply, Settled } from "#processing/operator.ts";
@@ -111,6 +117,20 @@ const givenLiteral = (
 const readText = (text: string): string => normalizeSpace(markupText(text));
 
 /**
+ * Whether an essay is blank: no answer as `normalize-text` reads it, or nothing left once its
+ * reading's markup is read out and its white space normalised ({@link readText}), as TimeBack's old
+ * service read an essay before it graded one (its binding, then the item's guard).
+ *
+ * @param text - The essay as posted.
+ * @returns Whether it is blank.
+ */
+const isBlank = (text: string): boolean => {
+  const normal = normalizeText(text);
+
+  return normal === undefined || readText(normal) === "";
+};
+
+/**
  * The record a version's judgment is: each criterion's level, the score they give, the zero-check
  * that failed where one did, and the feedback where written.
  *
@@ -153,8 +173,8 @@ export const zeroCheckOf = (rubric: Rubric, check: ZeroCheck, feedback: string):
   judgmentOf(rubric, new Map(), check, feedback);
 
 /**
- * The zero-checks settled with no request: a NULL or blank response, `blank`; one that is the given
- * sentence typed back, `repeat`; else the grader is asked.
+ * The zero-checks settled with no request: a NULL or blank response ({@link isBlank}), `blank`; one
+ * that is the given sentence typed back, `repeat`; else the grader is asked.
  *
  * @param rubric - The version.
  * @param operands - The operands' values, the given sentence's as written.
@@ -163,11 +183,11 @@ export const zeroCheckOf = (rubric: Rubric, check: ZeroCheck, feedback: string):
 export const rubricSettle = (rubric: Rubric, operands: readonly Value[]): Settled => {
   const [response, , , given] = operands;
   const text = response?.kind === "single" && response.base === "string" ? response.value : "";
-  const read = readText(text);
-  if (read === "") {
+  if (isBlank(text)) {
     return { kind: "settled", value: zeroCheckOf(rubric, "blank", "") };
   }
 
+  const read = readText(text);
   const sentence = given === undefined ? undefined : givenLiteral(given);
 
   return sentence?.kind === "given" && read === readText(sentence.text)

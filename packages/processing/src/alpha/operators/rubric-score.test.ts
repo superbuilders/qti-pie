@@ -3,9 +3,12 @@
  * essay item of `#processing/test/rubric-item.ts`, graded against its rubric version (ideas top 2
  * weight 1, conventions top 1 weight 2, conventions capped at 0 while ideas is 0):
  *
- * - A blank essay (NULL, empty, white space alone, markup holding only white space) and the given
- *   sentence typed back (its markup and white space aside, its punctuation exact) score 0 with
- *   their zero-check and ask the grader nothing;
+ * - A blank essay (NULL, empty, white space alone, markup holding only white space, zero-width
+ *   characters alone, empty math boxes alone) and the given sentence typed back (its markup and
+ *   white space aside, its punctuation exact) score 0 with their zero-check and ask the grader
+ *   nothing; blank is read as TimeBack's old service read an essay, its binding's `normalize-text`
+ *   (beyond-qti-2 0f3d7b96 `normalize-text.ts`) before the item's `markup-text` and
+ *   `normalize-space`, so an empty math box inside markup is an essay, as it was there;
  * - Any other essay, a punctuation fix of the given sentence among them, is sent for grading: the
  *   attempt is pending on its one demand, which carries its rubric version;
  * - The grader's reply is a level for each criterion, scored by the version's arithmetic, or a
@@ -166,6 +169,30 @@ const cases: readonly (readonly [
     { kind: "done", score: 0, zeroCheck: "blank" },
   ],
   [
+    "zero-width characters alone, as normalize-text reads a typed text",
+    "\u200B\u200C\u200D\uFEFF",
+    undefined,
+    { kind: "done", score: 0, zeroCheck: "blank" },
+  ],
+  [
+    "empty math boxes and spaces alone, no answer to normalize-text",
+    "\u25A2 \u25A2",
+    undefined,
+    { kind: "done", score: 0, zeroCheck: "blank" },
+  ],
+  [
+    "markup holding a zero-width space",
+    "<p>\u200B</p>",
+    undefined,
+    { kind: "done", score: 0, zeroCheck: "blank" },
+  ],
+  [
+    "an empty math box in markup, which TimeBack's old service read as an essay",
+    "<p>\u25A2</p>",
+    undefined,
+    { kind: "pending", rubric: "essay 1" },
+  ],
+  [
     "the given sentence typed back",
     given,
     undefined,
@@ -290,7 +317,7 @@ describe("rubric-score through an answer", () => {
       return everyMember(
         ctx,
         {
-          box: "four blank essays, the given sentence typed back twice, its punctuation fix, a real essay over three replies, each grader zero-check, and seven malformed replies",
+          box: "seven blank essays, an empty math box in markup, the given sentence typed back twice, its punctuation fix, a real essay over three replies, each grader zero-check, and seven malformed replies",
           members: [first ?? assert.fail("a case"), ...rest],
           oracle:
             "the rubric design of 2026-12-09 with C6's answers: the zero-checks, the reply's tagged union, decline never clamp",

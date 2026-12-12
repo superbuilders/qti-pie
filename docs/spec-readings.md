@@ -6161,6 +6161,25 @@ against it. A reading that is not an information-model-over-XSD case says which 
     slider's), is left as written. A converted response, its interaction so marked, holds a number, not typed text:
     `text-entry-normalise` leaves it alone, and no read of it is left bare for a fallback that keys on a string
     declaration (`numeric-match-literal`), so a second pass of every repair changes nothing.
+  - `rubric-essays` (lane PARETO-RUBRIC, 2026-12-12; QTI-service's rubric option (B) with ruling (c)), a converter
+    of the tree (`src/alpha/timeback/rubric-essays.ts`): TimeBack's 198 AI-rubric essays (every item of the store
+    that calls `rubric-score`, one shape) call it in its older operands, `(response, rubric block id, qti-default
+    MAXSCORE, try)`, under a blank guard, `qti-is-null(normalize-space(markup-text(RESPONSE)))` sets SCORE 0, else the
+    draw's record, SCORE its `score` field, the feedback outcome its `feedback` field, and SCORE 0 where NULL; the old
+    service answered a blank essay 200 SCORE 0 of MAXSCORE 1 and any other 422, calling no grader. The core refuses
+    the older operands and a call under a condition (the rubric law, `undeclared-scoring`), so it is written as the
+    law's three top-level rules, the call in its current operands, `(response, family, 1, qti-null)`, against the
+    version the item's own scorer blocks derive: their body (as the compile reads them), in the form their `use`
+    names, one criterion `holistic` whose top is MAXSCORE's default (a whole number, SCORE's `normal-maximum` too),
+    weighted 1, no cap, model AlphaTest's grader's, in the family named by its content's SHA-256
+    (`timeback-rubric-<hex>`), so a content is one family whose one version is 1 and no store numbers one. The guard
+    and the NULL check go: `rubric-score`'s own blank zero-check reads an essay as the binding then the guard did
+    (`normalize-text`, then `markup-text` and `normalize-space`, the one reading of blank of `rubric-score.ts`), so
+    the essays it scores 0 with no request are exactly those the guard scored 0 (held over a box of blanks against
+    the guard compiled apart, `src/alpha/timeback/rubric-essays.test.ts`), and its score is never NULL. A store
+    publishes the version beside the item (`timebackRubricsOf`, `@qti-pie/timeback`'s `publishFactsOf`), which its
+    grading compiles the item against; an item of any other shape, or whose blocks derive no version that fits,
+    is left as it is.
   - `choice-identity-per-interaction`: an item whose interactions repeat one another's choice identifiers
     (`option_0`.. in each of several Inline Choice interactions), which QTI 3.0.1's document-wide law refuses
     (reading `choice-identifier-scope`, `repeatedChoice`), has every choice that repeats an earlier one's identifier

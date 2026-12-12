@@ -94,6 +94,14 @@ export { normalizeText } from "#processing/alpha/operators/normalize-text.ts";
 export { readInteger, readNumber } from "#processing/alpha/operators/read-number.ts";
 export { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
 export { textEntryNormalise } from "#processing/alpha/timeback/text-entry.ts";
+export {
+  rubricEssays,
+  timebackGradingModel,
+  timebackRubricFamilyOf,
+  timebackRubricPrefix,
+  timebackRubricsOf,
+} from "#processing/alpha/timeback/rubric-essays.ts";
+export type { TimebackRubric } from "#processing/alpha/timeback/rubric-essays.ts";
 export { typedNumberReading } from "#processing/alpha/timeback/typed-number.ts";
 export type { TreeFallback, TreeFallbackId } from "#processing/alpha/timeback/stored-tree.ts";
 export type { FallbackId } from "#processing/alpha/timeback/census.ts";

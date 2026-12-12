@@ -12,6 +12,7 @@ import {
   outsideGraderNullScore,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
+import { rubricEssays } from "#processing/alpha/timeback/rubric-essays.ts";
 import { textEntryNormalise } from "#processing/alpha/timeback/text-entry.ts";
 import { typedNumberReading } from "#processing/alpha/timeback/typed-number.ts";
 import { algebraicEquivalenceOperands } from "#processing/alpha/timeback/class-keyed-operators.ts";
@@ -93,6 +94,7 @@ export const treeFallbacks = [
   { apply: textEntryNormalise, id: "text-entry-normalise" },
   { apply: stringNumberComparison, id: "string-number-comparison" },
   { apply: typedNumberReading, id: "typed-number-reading" },
+  { apply: rubricEssays, id: "rubric-essays" },
 ] as const satisfies readonly TreeFallback[];
 
 /**

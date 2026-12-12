@@ -842,7 +842,7 @@ const rubricTextBlocksOf = (root: XmlElement): Checked<never> | undefined => {
  * @param root - The item.
  * @returns The blocks.
  */
-const rubricBlocksOf = (
+export const rubricBlocksOf = (
   root: XmlElement,
 ): readonly { readonly block: RubricBlock; readonly start: number }[] => {
   const found: { readonly block: RubricBlock; readonly start: number }[] = [];
