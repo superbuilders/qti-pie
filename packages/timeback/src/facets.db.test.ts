@@ -19,10 +19,14 @@
  * kind's unfiltered count (`liveCountOf`) is one range of its live keys, as TimeBack's was, until
  * grizzle's native striped count (row 75) keeps it in O(1): held to one descent and a row each of
  * the kind's live keys (and the one past them), no scan; measured at 300 live items, `LiveEntry`
- * 1 descent and 600 rows (each key's entry and its heap fetch). It holds on an analysed store too:
- * grizzle's kind-count fence (NO-ADVICE-LAW-2) gives the statement one plan only, the kind's index
- * range under a generic plan, whatever the statistics (without it, `kind = $1`'s generic estimate,
- * PostgreSQL's `var_eq_non_const` in `selfuncs.c`, seq-scans every kind's rows after ANALYZE).
+ * 1 descent and 600 rows (each key's entry and its heap fetch). Every production store is analysed,
+ * where the generic plan's estimate of `kind = $1` (PostgreSQL's `var_eq_non_const` in
+ * `selfuncs.c`) comes from statistics alone and, unfenced, scans every kind's rows; grizzle
+ * NO-ADVICE-LAW-2's kind-count fence plans the count as the kind's index range in every statistics
+ * state. So the count is held, over a store of {@link testCount} tests beside the items (kinds in
+ * skew, `kind = $1` never all of LiveEntry), analysed with no page all-visible and again vacuumed,
+ * to one Index (Only) Scan of a LiveEntry index `kind` leads, one search returning exactly the
+ * kind's live keys as the loader recorded loading them, and no sequential scan.
  *
  * @module
  */
@@ -37,7 +41,7 @@ import { Console, Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
-import { loadInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
+import { loadInputOf, loadTestInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
 
 /**
  * The live items the store holds, how many of them are of the matching type, and a page's size.
@@ -45,6 +49,18 @@ import { loadInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
 const itemCount = 300;
 const matchingEvery = 60;
 const pageSize = 4;
+
+/**
+ * The live tests loaded beside the items for the kind's count, so the store's kinds are in skew
+ * and `kind = $1` selects one of several values, never all of LiveEntry.
+ */
+const testCount = 12;
+
+/**
+ * The all-visible pages PostgreSQL's statistics count of LiveEntry's table, the one its kind-led
+ * indexes are on: 0 until a VACUUM sets its visibility map.
+ */
+const liveEntryVisibility = `SELECT DISTINCT t.relallvisible FROM pg_index i JOIN pg_class x ON x.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid WHERE starts_with(x.relname, '__live_entry_ix_kind_')`;
 
 /**
  * The step of the loaded items' `updatedAt` through the kind (coprime to {@link itemCount}, so
@@ -105,6 +121,36 @@ const walkSpine = [
 const nodesOf = (plan: PlanNode): readonly string[] => [
   plan.node,
   ...plan.children.flatMap((child) => nodesOf(child)),
+];
+
+/**
+ * A node of a plan EXPLAIN ANALYZE ran: what it reads, the rows it returned and the index searches
+ * it began.
+ */
+interface ExecutedNode {
+  readonly actual: { readonly rows: number; readonly searches: number };
+  readonly children: readonly ExecutedNode[];
+  readonly node: string;
+  readonly on:
+    | { readonly kind: "none" }
+    | { readonly kind: "relation"; readonly relation: string }
+    | {
+        readonly index: { readonly name: string };
+        readonly kind: "index";
+        readonly relation: string;
+      }
+    | { readonly kind: "function" };
+}
+
+/**
+ * The nodes of a plan that read a relation, an index or a function, root first.
+ *
+ * @param plan - The executed plan.
+ * @returns Each node that reads.
+ */
+const leavesOf = (plan: ExecutedNode): readonly ExecutedNode[] => [
+  ...(plan.on.kind === "none" ? [] : [plan]),
+  ...plan.children.flatMap((child) => leavesOf(child)),
 ];
 
 /**
@@ -207,18 +253,19 @@ const loadedStore = Effect.gen(function* loadedStore() {
     { local: true },
   );
 
-  const analyzed = Effect.acquireUseRelease(
-    Effect.flatMap(migrationClientOf(connection.database), (client) =>
-      Effect.as(
-        Effect.tryPromise(() => client.connect()),
-        client,
+  const maintained = (statement: string) =>
+    Effect.acquireUseRelease(
+      Effect.flatMap(migrationClientOf(connection.database), (client) =>
+        Effect.as(
+          Effect.tryPromise(() => client.connect()),
+          client,
+        ),
       ),
-    ),
-    (client) => Effect.tryPromise(() => client.query("ANALYZE")),
-    (client) => Effect.promise(() => client.end()),
-  );
+      (client) => Effect.tryPromise(() => client.query<Record<string, unknown>>(statement)),
+      (client) => Effect.promise(() => client.end()),
+    );
 
-  return { analyzed, reader, rows, run };
+  return { analyzed: maintained("ANALYZE"), loader, maintained, reader, rows, run };
 });
 
 describe("a list of one index range a page", () => {
@@ -512,30 +559,86 @@ describe("a list of one index range a page", () => {
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
   it.live(
-    "counts a kind's live keys by one range of them on an analysed store: one descent, a row each, no scan (grizzle NO-ADVICE-LAW-2's kind-count fence holds the kind's index range under a generic plan whatever the statistics)",
+    "counts a kind's live keys by one range of LiveEntry's kind-led index in every statistics state, analysed with no page all-visible and vacuumed, over kinds in skew (grizzle NO-ADVICE-LAW-2's kind-count fence): no scan, one descent, a row each",
     () =>
       Effect.gen(function* analysedLiveCount() {
-        const { analyzed, reader } = yield* loadedStore;
-        yield* analyzed;
-        const countReads = yield* Effect.provide(
-          Effect.gen(function* measure() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
-
-            return readsOf(
-              yield* db.workload.liveCountOf.measure({ facts: {}, params: { kind: "item" } }),
-            );
+        const { loader, maintained, reader, rows, run } = yield* loadedStore;
+        const tests = yield* Effect.forEach(
+          Array.from({ length: testCount }, (_, k) => `${run}-t${String(k).padStart(2, "0")}`),
+          (identifier) =>
+            publishedOf(identifier, { itemRefs: [rows[0]?.identifier ?? ""], kind: "test" }),
+        );
+        yield* Effect.provide(
+          Effect.gen(function* fillTests() {
+            const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+            for (const test of tests) {
+              const outcome = yield* db.workload.loadTestPublished.once(loadTestInputOf(test));
+              assert.strictEqual(outcome._tag, "accepted", `${test.identifier}: loaded`);
+            }
           }),
-          reader,
+          loader,
           { local: true },
         );
-        yield* Console.log(JSON.stringify({ analysedCountReads: countReads }));
+        const loaded = [
+          ["item", rows.length],
+          ["test", tests.length],
+        ] as const;
+
+        const countsIn = (state: string) =>
+          Effect.provide(
+            Effect.gen(function* measure() {
+              const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+              for (const [kind, keys] of loaded) {
+                const params = { kind } as const;
+                const [counted] = [...(yield* db.workload.liveCountOf.once({ facts: {}, params }))];
+                assert.strictEqual(counted?.live, BigInt(keys), `${state}: ${kind}'s live count`);
+                const plan = yield* db.workload.liveCountOf.explainAnalyze({ facts: {}, params });
+                const reads = readsOf(
+                  yield* db.workload.liveCountOf.measure({ facts: {}, params }),
+                );
+                const leaves = leavesOf(plan.plan);
+                yield* Console.log(JSON.stringify({ kind, leaves, reads, state }));
+                assert.deepStrictEqual(
+                  leaves.map((leaf) => ({
+                    kindLed:
+                      leaf.on.kind === "index" &&
+                      leaf.on.relation === "LiveEntry" &&
+                      leaf.on.index.name.startsWith("__live_entry_ix_kind_"),
+                    node: leaf.node.replace("Index Only Scan", "Index Scan"),
+                    rows: leaf.actual.rows,
+                    searches: leaf.actual.searches,
+                  })),
+                  [{ kindLed: true, node: "Index Scan", rows: keys, searches: 1 }],
+                  `${state}: ${kind}'s count reads one range of LiveEntry's kind-led index, its live keys, no scan`,
+                );
+                assert.deepStrictEqual(
+                  reads.filter(
+                    (one) => one.scans > 0 || one.descents > 1 || one.rows > 2 * keys + 1,
+                  ),
+                  [],
+                  `${state}: ${kind}'s count is one descent and a row each of its live keys, no scan`,
+                );
+              }
+            }),
+            reader,
+            { local: true },
+          );
+
+        yield* maintained("ANALYZE");
         assert.deepStrictEqual(
-          countReads.filter(
-            (one) => one.scans > 0 || one.descents > 1 || one.rows > 2 * itemCount + 1,
-          ),
-          [],
-          "a kind's live count on an analysed store is one range of its live keys: one descent, a row each, no scan",
+          (yield* maintained(liveEntryVisibility)).rows,
+          [{ relallvisible: 0 }],
+          "analysed with no vacuum: no page of LiveEntry is all-visible",
         );
+        yield* countsIn("ANALYZE");
+        yield* maintained("VACUUM ANALYZE");
+        const [vacuumed] = (yield* maintained(liveEntryVisibility)).rows;
+        assert.isAbove(
+          Number(vacuumed?.["relallvisible"]),
+          0,
+          "vacuumed: LiveEntry's pages are all-visible",
+        );
+        yield* countsIn("VACUUM ANALYZE");
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
