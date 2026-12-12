@@ -172,7 +172,7 @@ describe("STORE-DECLARE's codemod, as qti-pie owns it", () => {
     assert.strictEqual(compiled.ok ? "compiled" : compiled.refusal.code, "unknown-identifier");
   });
 
-  it("declares an item's response rules written outside any processing as its processing, never a second", () => {
+  it("gives an item whose response rules stand outside any processing the program the old service ran, its rules dropped", () => {
     const written =
       rule("rp-declare")(
         item(
@@ -188,6 +188,14 @@ describe("STORE-DECLARE's codemod, as qti-pie owns it", () => {
         "qti-item-body",
         "qti-response-processing",
       ],
+    );
+    const processing = qtiChildren(root).at(-1);
+    assert.deepStrictEqual(
+      [
+        processing === undefined ? undefined : attributeOf(processing, "template"),
+        processing?.children.length,
+      ],
+      ["https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml", 0],
     );
     const compiled = compiledFrom(written);
     const graded = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);

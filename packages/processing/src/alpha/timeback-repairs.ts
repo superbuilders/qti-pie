@@ -113,7 +113,7 @@ export type { XmlAttribute, XmlElement, XmlNode, XmlText } from "#processing/xml
  * 2026-12-11 (QTI-service: its source is in no repository) and edits in place, each edit a new pin
  * a converter records beside the repairs it wrote.
  */
-export const codemodSha256 = "580c0bccf7930fe4356b533dfeea232b76242fd628f89468f3c1f481e939dfb5";
+export const codemodSha256 = "e6b4e543be5d76c5d1140ed14dcbc372fa05d4718c284db84a27117c447f5451";
 
 /**
  * A tree after the fallbacks a converter chose, and the ones that changed it.

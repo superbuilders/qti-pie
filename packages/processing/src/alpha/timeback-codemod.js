@@ -1983,20 +1983,21 @@ function apply8(xml) {
   });
   if (ids.length === 0)
     return null;
-  const rules = root.children.flatMap((c, k) => RESPONSE_RULES.has(c.local) ? [k] : []);
-  const body = root.children.findIndex((c) => c.local === "qti-item-body");
-  const feedbackAt = root.children.findIndex((c) => c.local === "qti-modal-feedback");
-  if (rules.length > 0 && body !== -1 && rules[0] > body && rules.every((k, n) => k === rules[0] + n) && (feedbackAt === -1 || feedbackAt > rules[rules.length - 1])) {
-    const first = root.children[rules[0]];
-    const last = root.children[rules[rules.length - 1]];
-    return xml.slice(0, first.start) + `<${p}qti-response-processing>` + xml.slice(first.start, last.end) + `</${p}qti-response-processing>` + xml.slice(last.end);
-  }
   const program = ids.length === 1 && ids[0] === "RESPONSE" ? `<${p}qti-response-processing template="${MATCH_CORRECT}"/>` : generatedProgram(ids, p);
   const next = root.children.find((c) => c.local === "qti-modal-feedback");
   const target = next ? next.start : xml.lastIndexOf("</", root.end - 1);
   const ws = leadingSpace2(xml, target);
   const at = target - ws.length;
-  return xml.slice(0, at) + ws + program + xml.slice(at);
+  // A response rule written as the item's own child is in no processing, and the old service never
+  // ran it: it graded the program inserted here alone (beyond-qti-2 9d08345 over qti-pie 9b4f7067).
+  // Each such rule is dropped with its leading white space, so the item's one processing is that
+  // program and no outcome the rule sets is declared for it.
+  const edits = [{ at, to: at, text: ws + program }, ...root.children.filter((c) => RESPONSE_RULES.has(c.local)).map((c) => ({ at: c.start - leadingSpace2(xml, c.start).length, to: c.end, text: "" }))];
+  edits.sort((a, b) => b.at - a.at);
+  let out = xml;
+  for (const e of edits)
+    out = out.slice(0, e.at) + e.text + out.slice(e.to);
+  return out;
 }
 var rule11 = {
   id: "rp-declare",

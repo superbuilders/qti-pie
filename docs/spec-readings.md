@@ -6383,12 +6383,13 @@ against it. A reading that is not an information-model-over-XSD case says which 
     declared response is `RESPONSE`, else inline rules setting SCORE to 1 when every declared response matches its
     correct response and to 0 otherwise; QTI 3.0.1 ASI §5.113 (ResponseProcessing [0..1]: without one no rule runs
     and every answer scores 0) and §2.5.1 (the `match_correct` URI); the old service generated that program
-    (`process.ts:203-221`, `templates.ts:82-121`). An item that writes its response rules as its own children after
-    `qti-item-body` (a contiguous run, before any `qti-modal-feedback`) has them declared its
-    `qti-response-processing` instead, so it never holds two (QTICONVERT's two-processings list: the four such items
-    of DEC31's store, each a match of RESPONSE against its own key, so their rules and the generated program give
-    every answer one verdict, and each key grades as upstream replied: score 1, correct). (Lane HC-READINGS,
-    2026-12-11.)
+    (`process.ts:203-221`, `templates.ts:82-121`). An item that writes response rules as its own children, in no
+    `qti-response-processing`, has them dropped and gets that program: the old service never ran them (beyond-qti-2
+    9d08345 over qti-pie 9b4f7067 graded the program alone), so the item holds one processing and declares no
+    outcome its rules set. Declaring the rules its processing instead (lane HC-READINGS, 2026-12-11) gave the four
+    such items of DEC31's and T0's stores the score upstream replied, but `score-decl` then declared the
+    FEEDBACK-INLINE they set, and the reply reported the learner's answer back as an outcome upstream's never held
+    (QTI-service, 2026-12-12; lane SCORE-DECL).
   - `score-from-verdict`: an inline program that sets SCORE nowhere and conditions a branch on a `qti-and` or
     `qti-or` gets `SCORE = 1` (a float base value) right after each such branch's condition, where an abstract
     interpretation of the program proves that this reproduces the old verdict on every run; an item it cannot prove
