@@ -16,6 +16,7 @@ import type { Munged } from "#timeback/munged.ts";
 import type { PublishInput } from "#timeback/publish.ts";
 import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#timeback/publish.ts";
 import { encodedValue, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
+import { sentDocumentOf } from "#timeback/sent.ts";
 
 /**
  * The cases' seed, pinned.
@@ -375,7 +376,11 @@ const testInput: PublishInput = {
 describe("a publish's test structure", () => {
   it.effect("is munge's values at the admission's positions, paired by identifier", () =>
     Effect.gen(function* structure() {
-      const published = yield* publishFactsOf(testSent, testMunged, testInput);
+      const published = yield* publishFactsOf(
+        yield* sentDocumentOf(testSent),
+        testMunged,
+        testInput,
+      );
       const { qti, timeback } = published;
       const partStarts = qti.Scope.filter((row) => row.scopeKind === "part").map(
         (row) => row.start,
@@ -483,7 +488,7 @@ describe("a publish's test structure", () => {
     Effect.gen(function* missingSection() {
       const refused = yield* Effect.flip(
         publishFactsOf(
-          testSent,
+          yield* sentDocumentOf(testSent),
           {
             ...testMunged,
             structure: {
@@ -505,7 +510,7 @@ describe("a publish's test structure", () => {
     Effect.gen(function* missingReference() {
       const refused = yield* Effect.flip(
         publishFactsOf(
-          testSent,
+          yield* sentDocumentOf(testSent),
           { ...testMunged, references: testMunged.references.slice(0, 3) },
           testInput,
         ),
@@ -525,7 +530,7 @@ describe("a publish's test structure", () => {
       }
       const refused = yield* Effect.flip(
         publishFactsOf(
-          bytesOf(testSource),
+          yield* sentDocumentOf(bytesOf(testSource)),
           { ...testMunged, references: [{ ...first, identifier: "i9" }, ...rest] },
           testInput,
         ),
@@ -544,10 +549,12 @@ describe("a publish's test structure", () => {
       Effect.gen(function* renamedReference() {
         const refused = yield* Effect.flip(
           publishFactsOf(
-            bytesOf(
-              new TextDecoder()
-                .decode(testSent)
-                .replace('identifier="i3" href=', 'identifier="i9" href='),
+            yield* sentDocumentOf(
+              bytesOf(
+                new TextDecoder()
+                  .decode(testSent)
+                  .replace('identifier="i3" href=', 'identifier="i9" href='),
+              ),
             ),
             testMunged,
             testInput,
@@ -567,7 +574,11 @@ describe("a publish's test structure", () => {
       Effect.gen(function* mixedRenames() {
         const reasonOf = (responseRenames: Munged["responseRenames"]) =>
           Effect.map(
-            Effect.flip(publishFactsOf(testSent, { ...testMunged, responseRenames }, testInput)),
+            Effect.flip(
+              Effect.flatMap(sentDocumentOf(testSent), (sent) =>
+                publishFactsOf(sent, { ...testMunged, responseRenames }, testInput),
+              ),
+            ),
             (refused) => (refused._tag === "PublishRefused" ? refused.reason : refused._tag),
           );
 

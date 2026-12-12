@@ -125,9 +125,9 @@ const mungedOf = (sent: string, identifier: string, variant: Variant): Munged =>
 const versionOf = (identifier: string, choice: string, variant: Variant) =>
   Effect.gen(function* version() {
     const sent = sourceOf(identifier, choice);
-    const { content } = yield* readSentXml(sent);
+    const { content, document } = yield* readSentXml(sent);
 
-    return yield* publishFactsOf(utf8(sent), mungedOf(sent, identifier, variant), {
+    return yield* publishFactsOf(document, mungedOf(sent, identifier, variant), {
       columns: Option.none(),
       identifier,
       kind: "item",

@@ -52,7 +52,7 @@ import {
   testItemRefsOf,
 } from "#timeback/list-facts.ts";
 import type { MediaAbsentStatus } from "#timeback/schema.ts";
-import { attributeOf, readTree, sentKeyOf, withoutDeclaration } from "#timeback/sent.ts";
+import { attributeOf, type SentDocument, sentKeyOf } from "#timeback/sent.ts";
 import { referenceUrnOf } from "#timeback/urn.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
@@ -451,12 +451,22 @@ const storedSourceOf = (
 };
 
 /**
+ * Each token of a JSON text a walk of its value strings reads: a string (a member's name exactly
+ * where `:` follows it past whitespace, which the token takes with it), or one of the structural
+ * characters `{`, `}`, `[`, `]`, `:` and `,`. Numbers and literals are passed over: in a JSON text
+ * none stands just before a string, so none decides whether a string is a member's value.
+ */
+const JSON_TOKEN = regex('"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"([ \\t\\n\\r]*:)?|[{}\\[\\]:,]', "g");
+
+/**
  * Each string of a JSON text that stands as a value, never a member's name: its UTF-16 range,
  * quotes included, its decoded value, the name of the member it is the value of, if any (an array's
  * element is no member's), and its depth, how many objects and arrays enclose it (1 for a member of
- * the root object). A walk of the text's tokens (RFC 8259 §7): a string is a member's name exactly
- * where the next character past whitespace is `:`, and a string's end is the first `"` no backslash
- * escapes, so every escape form (`\/`, `\u0026`) is read as JSON reads it.
+ * the root object). A walk of the text's tokens (RFC 8259 §7) by native search
+ * ({@link JSON_TOKEN}): a string is a member's name exactly where the next character past
+ * whitespace is `:`, and a string's end is the first `"` no backslash escapes, so every escape form
+ * (`\/`, `\u0026`) is read as JSON reads it; a string with no backslash is its characters as
+ * written.
  *
  * @param text - A JSON text, already parsed once, so well formed.
  * @returns Its value strings, in text order.
@@ -469,37 +479,33 @@ const valueStringsOf = (text: string) => {
     readonly member: Option.Option<string>;
     readonly value: string;
   }[] = [];
-  const blank = (at: number) => " \t\n\r".includes(text[at] ?? "x");
   let member: Option.Option<string> = Option.none();
   let named = false;
   let depth = 0;
-  let at = 0;
-  while (at < text.length) {
-    if (text[at] !== '"') {
-      if (!blank(at)) {
-        named = text[at] === ":";
-        depth += "{[".includes(text[at] ?? "") ? 1 : "}]".includes(text[at] ?? "") ? -1 : 0;
-      }
-      at += 1;
+  const token = JSON_TOKEN;
+  token.lastIndex = 0;
+  for (let found = token.exec(text); found !== null; found = token.exec(text)) {
+    const [whole, characters, colon] = found;
+    if (characters === undefined) {
+      named = whole === ":";
+      depth += whole === "{" || whole === "[" ? 1 : whole === "}" || whole === "]" ? -1 : 0;
       continue;
     }
-    let end = at + 1;
-    while (text[end] !== '"') {
-      end += text[end] === "\\" ? 2 : 1;
-    }
-    end += 1;
-    const value = String(JSON.parse(text.slice(at, end)));
-    let next = end;
-    while (blank(next)) {
-      next += 1;
-    }
-    if (text[next] === ":") {
-      member = Option.some(value);
+    const value = characters.includes("\\") ? String(JSON.parse(`"${characters}"`)) : characters;
+    if (colon === undefined) {
+      const at = found.index;
+      values.push({
+        at,
+        depth,
+        end: at + characters.length + 2,
+        member: named ? member : Option.none(),
+        value,
+      });
+      named = false;
     } else {
-      values.push({ at, depth, end, member: named ? member : Option.none(), value });
+      member = Option.some(value);
+      named = true;
     }
-    named = false;
-    at = end;
   }
 
   return values;
@@ -802,30 +808,27 @@ const structureOf = (
 };
 
 /**
- * The tree of a sent text as the old service parsed it, and the title its XML names, as
- * beyond-qti-2 9d08345's `namedBy` (`src/routes/document-version.ts`) answered `?version=N`: its
- * root's `title` attribute as the parse reads it, entity references resolved and white space
- * normalized, or empty where the root has none. Where the parse refuses the text, as upstream's did
- * (its read answered 500: a whole document pasted into a body, its `<?xml ?>` declaration with it),
- * the title the conversion reads from the repaired text (QTI-service's ruling, 2026-12-12): an
- * answer where upstream gave none, never another one.
+ * The title a sent text's XML names, as beyond-qti-2 9d08345's `namedBy`
+ * (`src/routes/document-version.ts`) answered `?version=N`: its root's `title` attribute as the
+ * parse reads it, entity references resolved and white space normalized, or empty where the root
+ * has none. Where the parse refuses the text, as upstream's did (its read answered 500: a whole
+ * document pasted into a body, its `<?xml ?>` declaration with it), the title the conversion reads
+ * from the repaired text (QTI-service's ruling, 2026-12-12): an answer where upstream gave none,
+ * never another one.
  *
- * @param sent - The sent text, as stored.
+ * @param root - The sent text's tree as the old service parsed it (`SentDocument.root`), none where
+ *   the parse refuses the text.
  * @param converted - The title the conversion reads (munge's `rootTitle`).
- * @returns The root, none where the parse refuses the text, and the title's UTF-8 bytes.
+ * @returns The title's UTF-8 bytes.
  */
-export const namedOf = Effect.fn("timeback.namedOf")(function* namedOf(
-  sent: string,
+export const namedOf = (
+  root: Option.Option<Element>,
   converted: Uint8Array<ArrayBuffer>,
-) {
-  const root = yield* readTree(withoutDeclaration(sent)).pipe(Effect.option);
-  const title = Option.match(root, {
+): Uint8Array<ArrayBuffer> =>
+  Option.match(root, {
     onNone: () => converted,
     onSome: (element) => utf8(Option.getOrElse(attributeOf(element, "title"), () => "")),
   });
-
-  return { root, title };
-});
 
 /**
  * Every fact a publish of a new one-document package states of its version, from the bytes a writer
@@ -837,26 +840,28 @@ export const namedOf = Effect.fn("timeback.namedOf")(function* namedOf(
  * which reads the name), and the rows re-stated under the digest (`programNamed`), so two writers
  * of one bundle state one package's facts.
  *
- * @param sent - The bytes the writer sent (TimeBack's stored `raw_xml` for a loaded version).
+ * @param sent - The document the writer sent as a publish reads it (`readSentXml`'s `document` for a live
+ *   write, `sentDocumentOf` of TimeBack's stored `raw_xml` for a loaded version), parsed once.
  * @param munged - What munge made of them.
  * @param input - The version, its key and its texts beside the source.
  * @returns The facts, or {@link PublishRefused}, or pantry's refusal of the converted text.
  */
 export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* publishFactsOf(
-  sent: Uint8Array,
+  sent: SentDocument,
   munged: Munged,
   input: PublishInput,
 ) {
   const sentText = yield* Effect.try({
     catch: () => PublishRefused.make({ identifier: input.identifier, reason: "utf8" }),
-    try: () => strict.decode(sent),
+    try: () => strict.decode(sent.bytes),
   });
   const refused = (reason: PublishRefused["reason"]) =>
     PublishRefused.make({ identifier: input.identifier, reason });
   if (holdsPlaceholder(sentText)) {
     return yield* refused("reserved");
   }
-  const { root, title: named } = yield* namedOf(sentText, munged.rootTitle);
+  const { root } = sent;
+  const named = namedOf(root, munged.rootTitle);
   const title = Option.match(input.row, { onNone: () => named, onSome: (row) => row.title });
   const titleText = yield* Effect.try({
     catch: () => refused("utf8"),

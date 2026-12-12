@@ -107,10 +107,32 @@ const HTML_NAMES: ReadonlyMap<string, number> = new Map(
 );
 
 /**
- * A document a write sent, read: the text it stores, its tree, and that tree as its JSON
- * `content`.
+ * The key only this module writes on a {@link SentDocument}, so every one is a read of its bytes.
  */
-export type SentXml = Readonly<{ text: string; root: Element; content: MetadataValue }>;
+const sentRead: unique symbol = Symbol("SentDocument");
+
+/**
+ * A sent document as a publish reads it: the bytes its writer sent and their tree as upstream's
+ * parse reads it ({@link readTree}, its declaration cut), none where the parse refuses them or they
+ * are no UTF-8. Made only by {@link sentDocumentOf} and {@link readSentXml}, so its tree is the
+ * read of its bytes, and a publish parses no document a live write's read already parsed.
+ */
+export interface SentDocument {
+  readonly [sentRead]: true;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly root: Option.Option<Element>;
+}
+
+/**
+ * A document a write sent, read: the text it stores, its tree, that tree as its JSON `content`,
+ * and the document as a publish reads it.
+ */
+export type SentXml = Readonly<{
+  text: string;
+  root: Element;
+  content: MetadataValue;
+  document: SentDocument;
+}>;
 
 /**
  * One problem inside an otherwise well-formed write, as upstream's problem body lists it: its
@@ -238,76 +260,34 @@ export const sentDigestOf = (sent: string): g.Sha256 =>
   g.Sha256.ofBytes(new TextEncoder().encode(comparisonTextOf(sent)));
 
 /**
- * An ASCII letter.
+ * Each opener the markup pass acts on, in the order it tries them where several start at one place
+ * (a comment and a CDATA section before any other `<!`), so a search for the first of them finds
+ * the place and the opener a walk of the text one character at a time would.
  */
-const LETTER = regex("[A-Za-z]");
+const OPENER = regex("<!--|<!\\[CDATA\\[|<!DOCTYPE|<!|<\\?|&", "g");
 
 /**
- * An ASCII letter or digit.
+ * The entity reference at a place: `&`, a letter, then letters or digits, then `;`.
  */
-const LETTER_OR_DIGIT = regex("[A-Za-z0-9]");
+const ENTITY_AT = regex("&([A-Za-z][A-Za-z0-9]*);", "y");
 
 /**
- * Read the character at `at`.
- *
- * @param text - The text.
- * @param at - The UTF-16 index.
- * @returns The character, `""` past the end.
+ * A processing instruction's target at a place: everything before white space or `?`.
  */
-const charAt = (text: string, at: number): string =>
-  Option.getOrElse(Str.charAt(at)(text), () => "");
+const TARGET_AT = regex("[^\\t\\n\\r ?]*", "y");
 
 /**
- * Find the first place from `from` where `needle` starts.
- *
- * @param text - The text searched.
- * @param needle - What is sought.
- * @param from - Where the search starts.
- * @returns Where the needle starts, or the text's length where it does not.
- */
-const findFrom = (text: string, needle: string, from: number): number => {
-  let at = from;
-  while (at < text.length && !Str.startsWith(needle, at)(text)) {
-    at += 1;
-  }
-  return at;
-};
-
-/**
- * Read the entity name of a reference `&name;` at `at`: a letter, then letters or digits.
+ * Read the entity name of a reference `&name;` at `at`: a letter, then letters or digits. A
+ * character reference (`&#`) has none.
  *
  * @param xml - The markup.
  * @param at - Where the `&` stands.
  * @returns The name, or `""` where none stands.
  */
 const entityNameAt = (xml: string, at: number): string => {
-  if (!LETTER.test(charAt(xml, at + 1))) {
-    return "";
-  }
-  let end = at + 2;
-  while (LETTER_OR_DIGIT.test(charAt(xml, end))) {
-    end += 1;
-  }
-  return charAt(xml, end) === ";" ? Str.slice(at + 1, end)(xml) : "";
+  ENTITY_AT.lastIndex = at;
+  return ENTITY_AT.exec(xml)?.[1] ?? "";
 };
-
-/**
- * Tell whether `&` at `at` opens a character reference or one of XML's five references, which need
- * no name read.
- *
- * @param xml - The markup.
- * @param at - Where the `&` stands.
- * @returns Whether it does.
- */
-const isXmlReference = (xml: string, at: number): boolean =>
-  Arr.some(["&#", "&amp;", "&lt;", "&gt;", "&quot;", "&apos;"], (reference) =>
-    Str.startsWith(reference, at)(xml),
-  );
-
-/**
- * The characters that end a processing instruction's target.
- */
-const TARGET_ENDS = ["\t", "\n", "\r", " ", "?"] as const;
 
 /**
  * Read a processing instruction's target from `from`: everything before white space or `?`.
@@ -317,65 +297,73 @@ const TARGET_ENDS = ["\t", "\n", "\r", " ", "?"] as const;
  * @returns The target.
  */
 const targetAt = (xml: string, from: number): string => {
-  let end = from;
-  while (end < xml.length && !Arr.contains(TARGET_ENDS, charAt(xml, end))) {
-    end += 1;
-  }
-  return Str.slice(from, end)(xml);
+  TARGET_AT.lastIndex = from;
+  return TARGET_AT.exec(xml)?.[0] ?? "";
 };
 
 /**
  * Pass over the markup once, as upstream's `scanMarkup` did: outside comments, CDATA sections and
  * processing instructions, each of sax's HTML entity names becomes a character reference and a
  * DOCTYPE is refused; a processing-instruction target with a colon is refused wherever it stands.
- * Each opener is met in text order, and an unterminated one takes the rest of the text.
+ * Each opener is met in text order, and an unterminated one takes the rest of the text. The pass
+ * jumps from opener to opener by native search ({@link OPENER}, `indexOf`), never a character at a
+ * time.
  *
  * @param xml - The text, its declaration cut.
- * @returns The text the parse reads, or {@link XmlUnread}.
+ * @returns The text the parse reads, or upstream's sentence for the refusal ({@link XmlUnread}).
  */
-const scanned = Effect.fnUntraced(function* scanned(xml: string) {
-  const end = xml.length;
+export const markupPassOf = Effect.fnUntraced(function* markupPassOf(xml: string) {
   const past = (needle: string, from: number): number => {
-    const found = findFrom(xml, needle, from);
-    return found === end ? end : found + needle.length;
+    const found = xml.indexOf(needle, from);
+    return found === -1 ? xml.length : found + needle.length;
   };
-  let text = "";
+  const opener = OPENER;
+  opener.lastIndex = 0;
+  const pieces: string[] = [];
   let copied = 0;
-  let at = 0;
-  while (at < end) {
-    if (Str.startsWith("<!--", at)(xml)) {
-      at = past("-->", at + 4);
-    } else if (Str.startsWith("<![CDATA[", at)(xml)) {
-      at = past("]]>", at + 9);
-    } else if (Str.startsWith("<!DOCTYPE", at)(xml)) {
-      return yield* XmlUnread.make({
-        why: "The document has a DOCTYPE declaration, which is not allowed",
-      });
-    } else if (Str.startsWith("<!", at)(xml)) {
-      at += 2;
-    } else if (Str.startsWith("<?", at)(xml)) {
-      const target = targetAt(xml, at + 2);
-      if (Str.includes(":")(target)) {
+  for (let found = opener.exec(xml); found !== null; found = opener.exec(xml)) {
+    const at = found.index;
+    switch (found[0]) {
+      case "<!--": {
+        opener.lastIndex = past("-->", at + 4);
+        break;
+      }
+      case "<![CDATA[": {
+        opener.lastIndex = past("]]>", at + 9);
+        break;
+      }
+      case "<!DOCTYPE": {
         return yield* XmlUnread.make({
-          why: `The processing instruction target '${bounded(target)}' contains a colon`,
+          why: "The document has a DOCTYPE declaration, which is not allowed",
         });
       }
-      at = past("?>", at + 2);
-    } else if (charAt(xml, at) === "&") {
-      const name = isXmlReference(xml, at) ? "" : entityNameAt(xml, at);
-      const codePoint = HTML_NAMES.get(name);
-      if (codePoint === undefined) {
-        at += 1;
-      } else {
-        text += `${Str.slice(copied, at)(xml)}&#${String(codePoint)};`;
-        copied = at + name.length + 2;
-        at = copied;
+      case "<?": {
+        const target = targetAt(xml, at + 2);
+        if (target.includes(":")) {
+          return yield* XmlUnread.make({
+            why: `The processing instruction target '${bounded(target)}' contains a colon`,
+          });
+        }
+        opener.lastIndex = past("?>", at + 2);
+        break;
       }
-    } else {
-      at += 1;
+      case "&": {
+        const name = entityNameAt(xml, at);
+        const codePoint = HTML_NAMES.get(name);
+        if (codePoint !== undefined) {
+          pieces.push(xml.slice(copied, at), `&#${String(codePoint)};`);
+          copied = at + name.length + 2;
+          opener.lastIndex = copied;
+        }
+        break;
+      }
     }
   }
-  return copied === 0 ? xml : text + Str.slice(copied)(xml);
+  if (copied === 0) {
+    return xml;
+  }
+  pieces.push(xml.slice(copied));
+  return pieces.join("");
 });
 
 /**
@@ -385,7 +373,7 @@ const scanned = Effect.fnUntraced(function* scanned(xml: string) {
  * @returns The document's root, or {@link XmlUnread}.
  */
 const readOnce = Effect.fnUntraced(function* readOnce(xml: string) {
-  const text = yield* scanned(xml);
+  const text = yield* markupPassOf(xml);
   const document = yield* readXml(new TextEncoder().encode(text)).pipe(
     Effect.mapError((refusal) =>
       refusal._tag === "ReaderRefusal"
@@ -427,54 +415,66 @@ export const isJsonList = (value: MetadataValue | undefined): value is readonly 
   Arr.isArray(value);
 
 /**
+ * Find the first element named `_` or `_attributes` below the root, in document order: the one
+ * whose 400 upstream answered, since its JSON shape cannot hold it.
+ *
+ * @param root - The document's root.
+ * @returns The element's name, none where no element below the root carries either name.
+ */
+const unstorableOf = (root: Element): Option.Option<string> =>
+  Arr.findFirst(
+    Arr.map(elementsOf(root).slice(1), (element) => element.qname),
+    (qname) => qname === "_" || qname === "_attributes",
+  );
+
+/**
  * Build one element's value in the stored `content`'s shape (upstream's `value`): its trimmed text
  * when it holds only text, its white space when it holds nothing, else an object of its text under
  * `_`, its attributes under `_attributes` and each child element under its name as written, a
- * repeated name gathering its values in a list.
+ * repeated name gathering its values in a list. No element below it is named `_` or `_attributes`
+ * ({@link unstorableOf} has refused the document first).
  *
  * @param element - The element.
- * @returns Its value, or the 400 of a child named `_` or `_attributes`.
+ * @returns Its value.
  */
-const valueOf = (element: Element): Effect.Effect<MetadataValue, DocumentRefused> =>
-  Effect.gen(function* valueOfElement() {
-    const text = ownText(element);
-    const hasText = !BLANK.test(text);
-    const members: (readonly [string, MetadataValue])[] = [];
-    if (hasText) {
-      members.push(["_", Str.trim(text)]);
+const valueOf = (element: Element): MetadataValue => {
+  const text = ownText(element);
+  const hasText = !BLANK.test(text);
+  const members: (readonly [string, MetadataValue])[] = [];
+  if (hasText) {
+    members.push(["_", Str.trim(text)]);
+  }
+  if (element.attributes.length > 0) {
+    members.push([
+      "_attributes",
+      Rec.fromEntries(
+        Arr.map(element.attributes, (attribute) => [attribute.qname, attribute.value] as const),
+      ),
+    ]);
+  }
+  const places = new Map<string, number>();
+  for (const child of childElements(element)) {
+    const childValue = valueOf(child);
+    const earlier = places.get(child.qname);
+    if (earlier === undefined) {
+      places.set(child.qname, members.length);
+      members.push([child.qname, childValue]);
+    } else {
+      const [, held] = members[earlier] ?? [child.qname, null];
+      const gathered: readonly MetadataValue[] = isJsonList(held)
+        ? [...held, childValue]
+        : [held, childValue];
+      members[earlier] = [child.qname, gathered];
     }
-    if (element.attributes.length > 0) {
-      members.push([
-        "_attributes",
-        Rec.fromEntries(
-          Arr.map(element.attributes, (attribute) => [attribute.qname, attribute.value] as const),
-        ),
-      ]);
-    }
-    for (const child of childElements(element)) {
-      if (child.qname === "_" || child.qname === "_attributes") {
-        return yield* malformed(`An element named '${child.qname}' cannot be stored as content`);
-      }
-      const childValue = yield* valueOf(child);
-      const earlier = Arr.findFirstIndex(members, ([name]) => name === child.qname);
-      if (Option.isNone(earlier)) {
-        members.push([child.qname, childValue]);
-      } else {
-        const [, held] = members[earlier.value] ?? [child.qname, null];
-        const gathered: readonly MetadataValue[] = isJsonList(held)
-          ? [...held, childValue]
-          : [held, childValue];
-        members[earlier.value] = [child.qname, gathered];
-      }
-    }
-    if (hasText && members.length === 1) {
-      return Str.trim(text);
-    }
-    if (members.length === 0) {
-      return text;
-    }
-    return Rec.fromEntries(members);
-  });
+  }
+  if (hasText && members.length === 1) {
+    return Str.trim(text);
+  }
+  if (members.length === 0) {
+    return text;
+  }
+  return Rec.fromEntries(members);
+};
 
 /**
  * Build a document's stored `content`: `{ <root name>: <root's value> }`, as xml2js 0.5.0 shaped
@@ -484,8 +484,11 @@ const valueOf = (element: Element): Effect.Effect<MetadataValue, DocumentRefused
  * @returns The content, or the 400 of an element named `_` or `_attributes`.
  */
 export const contentOf = Effect.fn("timeback.sent.contentOf")(function* contentOf(root: Element) {
-  const value = yield* valueOf(root);
-  return { [root.qname]: value } satisfies MetadataValue;
+  const unstorable = unstorableOf(root);
+  if (Option.isSome(unstorable)) {
+    return yield* malformed(`An element named '${unstorable.value}' cannot be stored as content`);
+  }
+  return { [root.qname]: valueOf(root) } satisfies MetadataValue;
 });
 
 /**
@@ -526,7 +529,40 @@ export const readSentXml = Effect.fn("timeback.sent.readSentXml")(function* read
   const text = withoutDeclaration(xml);
   const root = yield* readTree(text).pipe(Effect.mapError((unread) => malformed(unread.why)));
   const content = yield* contentOf(root);
-  return { content, root, text } satisfies SentXml;
+  const document: SentDocument = {
+    bytes: new TextEncoder().encode(xml),
+    root: Option.some(root),
+    [sentRead]: true,
+  };
+  return { content, document, root, text } satisfies SentXml;
+});
+
+/**
+ * The UTF-8 decoder a sent document's bytes are read by: a malformed sequence is no text.
+ */
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/**
+ * Read the bytes a writer sent as a publish reads them, where no live write's read
+ * ({@link readSentXml}) parsed them first (a loaded version's `raw_xml`): their tree as upstream's
+ * parse reads it, none where it refuses them, as upstream's read answered 500 for a whole document
+ * pasted into a body, or where they are no UTF-8, which the publish refuses.
+ *
+ * @param bytes - The bytes the writer sent.
+ * @returns The document.
+ */
+export const sentDocumentOf = Effect.fn("timeback.sent.sentDocumentOf")(function* sentDocumentOf(
+  bytes: Uint8Array<ArrayBuffer>,
+) {
+  const root = yield* Effect.try({
+    catch: () => XmlUnread.make({ why: "The document is no UTF-8" }),
+    try: () => strictUtf8.decode(bytes),
+  }).pipe(
+    Effect.flatMap((text) => readTree(withoutDeclaration(text))),
+    Effect.option,
+  );
+  const document: SentDocument = { bytes, root, [sentRead]: true };
+  return document;
 });
 
 /**

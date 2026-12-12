@@ -43,7 +43,7 @@ import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
 import { itemFactsOf, noMediaVerdicts, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
-import { readSentXml } from "#timeback/sent.ts";
+import { readSentXml, sentDocumentOf } from "#timeback/sent.ts";
 import { servedTextsOf } from "#timeback/splice.ts";
 
 /**
@@ -281,7 +281,7 @@ describe("a loaded history", () => {
               assert.isTrue(Option.isNone(contentText), "a pasted declaration is no XML to read");
             }
             const published = yield* publishFactsOf(
-              utf8(sent),
+              yield* sentDocumentOf(utf8(sent)),
               mungedOf(converted, identifier, title),
               {
                 columns: Option.none(),

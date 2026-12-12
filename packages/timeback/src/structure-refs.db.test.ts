@@ -27,6 +27,7 @@ import type { Munged, MungedReference } from "#timeback/munged.ts";
 import { noMediaVerdicts, publishFactsOf, testFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
+import { sentDocumentOf } from "#timeback/sent.ts";
 
 /**
  * UTF-8 bytes of a text.
@@ -223,7 +224,7 @@ describe("a test's item refs", () => {
         const items = yield* Effect.forEach(["a", "b", "c", "d", "e", "f", "g", "h"], (item) =>
           publishedOf(item, { bytes: 1024, kind: "item", media: 0, stimulusRefs: 0 }),
         );
-        const test = yield* publishFactsOf(utf8(testSent), munged, {
+        const test = yield* publishFactsOf(yield* sentDocumentOf(utf8(testSent)), munged, {
           columns: Option.none(),
           identifier: "T",
           kind: "test",

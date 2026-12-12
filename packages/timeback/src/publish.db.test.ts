@@ -26,7 +26,7 @@ import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
 import { itemFactsOf, noMediaVerdicts, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
-import { readSentXml } from "#timeback/sent.ts";
+import { readSentXml, sentDocumentOf } from "#timeback/sent.ts";
 import { servedTextsOf, sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
@@ -147,7 +147,7 @@ describe("a publish", () => {
             verdicts: noMediaVerdicts,
           }));
         const first = yield* publishFactsOf(
-          new TextEncoder().encode(sent),
+          yield* sentDocumentOf(new TextEncoder().encode(sent)),
           mungedOf(sent, identifier),
           yield* input(sent),
         );
@@ -292,7 +292,7 @@ describe("a publish", () => {
         );
 
         const again = yield* publishFactsOf(
-          new TextEncoder().encode(served.rawXml),
+          yield* sentDocumentOf(new TextEncoder().encode(served.rawXml)),
           mungedOf(served.rawXml, identifier),
           yield* input(served.rawXml),
         );
@@ -323,7 +323,7 @@ describe("a publish", () => {
         });
         const sent = sourceOf(identifier, signedOf("first").replaceAll("&", "&amp;"));
         const published = yield* publishFactsOf(
-          new TextEncoder().encode(sent),
+          yield* sentDocumentOf(new TextEncoder().encode(sent)),
           mungedOf(sent, identifier),
           {
             columns: Option.none(),
