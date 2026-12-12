@@ -7,8 +7,10 @@
  * each, and two tests of {@link fewRefs} and {@link moreRefs} of those items, so a count's growth
  * per ref is the difference of the two calls' over the difference of their refs.
  *
- * - **`testItemsOf`** (F1, F5): at most one descent a ref of each relation it reads, whatever the
- *   plan: `replyOf`'s one-relation ranges, one probe of each item's latest change.
+ * - **`testItemsOf`** (F1, F5) and **`testItemListingsOf`**: at most one descent a ref of each
+ *   relation they read, whatever the plan (an item GET's one-relation ranges, one probe of each
+ *   item's latest change), at most eleven a ref for a whole item and five for a listing, which
+ *   reads no source and no content JSON (lane READ-SPLIT, Q2).
  * - **`replyAt` of a test**: one descent a relation, however many refs the test holds: its reference
  *   slots and their targets are each one range, joined by the host.
  * - **`createTestPublished`** (F3) and **`itemsMetadataWrite`** (F4): a ratchet. Their bound is no
@@ -55,6 +57,35 @@ const moreKeys = 6;
  * grizzle's OFFSET 0 (docs/grizzle-findings.md, row 72), so no relation is read twice a ref.
  */
 const testItemsPerRef = 1;
+
+/**
+ * The descents a `testItemsOf` call makes a ref, of every relation together: its bound from first
+ * principles, one probe of each of the item's `CurrentChange`, `VersionDocument`, `VersionJson`,
+ * `SourceBytes`, `ContentJson` and `BodyContent`, one of `DocumentMetadata` where it holds
+ * metadata, and one range of each of `SourceSlot`, `JsonSlot`, `JsonSlotMedia` and `BodySlot`
+ * where its texts hold slots (lane READ-SPLIT, Q2).
+ */
+const testItemsWholePerRef = 11;
+
+/**
+ * The descents a `testItemListingsOf` call makes a ref, of every relation together: its bound from
+ * first principles, one probe of each of the item's `CurrentChange`, `VersionJson` and
+ * `BodyContent`, one of `DocumentMetadata` where it holds metadata, and one range of `BodySlot`
+ * where its body holds slots (lane READ-SPLIT, Q2).
+ */
+const testItemListingsPerRef = 5;
+
+/**
+ * The relations only a whole item reads: its source, its content JSON, and their slots, which a
+ * listing never reads.
+ */
+const wholeOnly: readonly string[] = [
+  "content_json",
+  "json_slot",
+  "json_slot_media",
+  "source_bytes",
+  "source_slot",
+];
 
 /**
  * Each item's shape: a small text with two images, so each of its texts holds two media slots.
@@ -380,71 +411,57 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     { local: true },
   );
 
-  const [testItemsFew, testItemsMore, replyOfTest] = yield* Effect.provide(
-    Effect.gen(function* reads() {
-      const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
-      const [smaller, larger] = tests;
-      const inputOf = (test: Published | undefined) =>
-        ({ facts: {}, params: { identifier: test?.identifier ?? "" } }) as const;
-      const [answer] = [...(yield* db.workload.testItemsOf.once(inputOf(larger)))];
-      assert.strictEqual(answer?.refs.length, moreRefs, "each live item ref, with its item");
-      const [reply] = [
-        ...(yield* db.workload.replyOf.once({
-          facts: {},
-          params: { identifier: larger?.identifier ?? "", kind: "test" },
-        })),
-      ];
-      const shared = (
-        row:
-          | Pick<
-              NonNullable<typeof answer>,
-              | "body"
-              | "bodySlotCount"
-              | "createdAt"
-              | "number"
-              | "revision"
-              | "seq"
-              | "title"
-              | "updatedAt"
-            >
-          | undefined,
-      ) =>
-        row === undefined
-          ? undefined
-          : {
-              body: row.body,
-              bodySlotCount: row.bodySlotCount,
-              createdAt: row.createdAt,
-              number: row.number,
-              revision: row.revision,
-              seq: row.seq,
-              title: row.title,
-              updatedAt: row.updatedAt,
-            };
-      assert.deepStrictEqual(
-        shared(answer),
-        shared(reply),
-        "testItemsOf's test is replyOf's: its body, revision, times and title",
-      );
+  const [testItemsFew, testItemsMore, listingsFew, listingsMore, replyOfTest] =
+    yield* Effect.provide(
+      Effect.gen(function* reads() {
+        const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+        const [smaller, larger] = tests;
+        const inputOf = (test: Published | undefined) =>
+          ({ facts: {}, params: { identifier: test?.identifier ?? "" } }) as const;
+        const [answer] = [...(yield* db.workload.testItemsOf.once(inputOf(larger)))];
+        assert.strictEqual(answer?.refs.length, moreRefs, "each live item ref, with its item");
+        const [listed] = [...(yield* db.workload.testItemListingsOf.once(inputOf(larger)))];
+        const [reply] = [...(yield* db.workload.testReplyOf.once(inputOf(larger)))];
+        assert.deepStrictEqual(
+          [answer?.revision, listed?.revision],
+          [reply?.revision, reply?.revision],
+          "testItemsOf's and testItemListingsOf's test is testReplyOf's, at its revision",
+        );
+        assert.deepStrictEqual(
+          listed?.refs.map((ref) => [ref.identifier, ref.number, ref.revision, ref.body]),
+          answer?.refs.map((ref) => [ref.identifier, ref.number, ref.revision, ref.body]),
+          "a listing is its whole item's identifier, version, revision and body",
+        );
 
-      return [
-        yield* db.workload.testItemsOf.measure(inputOf(smaller)),
-        yield* db.workload.testItemsOf.measure(inputOf(larger)),
-        yield* db.workload.replyAt.measure({
-          facts: {},
-          params: { identifier: larger?.identifier ?? "", kind: "test", number: 0n },
-        }),
-      ] as const;
-    }),
-    reader,
-    { local: true },
-  );
+        return [
+          yield* db.workload.testItemsOf.measure(inputOf(smaller)),
+          yield* db.workload.testItemsOf.measure(inputOf(larger)),
+          yield* db.workload.testItemListingsOf.measure(inputOf(smaller)),
+          yield* db.workload.testItemListingsOf.measure(inputOf(larger)),
+          yield* db.workload.replyAt.measure({
+            facts: {},
+            params: { identifier: larger?.identifier ?? "", kind: "test", number: 0n },
+          }),
+        ] as const;
+      }),
+      reader,
+      { local: true },
+    );
 
   const testItemsSlopes = slopesOf(
     descentsOf(testItemsFew),
     descentsOf(testItemsMore),
     moreRefs - fewRefs,
   );
+
+  const listingsSlopes = slopesOf(
+    descentsOf(listingsFew),
+    descentsOf(listingsMore),
+    moreRefs - fewRefs,
+  );
+  const listingsRead = [...descentsOf(listingsMore)]
+    .filter(([, descents]) => descents > 0)
+    .map(([relation]) => relation);
 
   const publishSlopes = slopesOf(
     descentsOf(publishFew),
@@ -457,9 +474,18 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     moreKeys - fewKeys,
   );
   const ownedSlopes = slopesOf(descentsOf(ownedFew), descentsOf(ownedMore), moreKeys - fewKeys);
-  const measured = { metadataSlopes, ownedSlopes, publishSlopes, replyOfTest, testItemsSlopes };
+  const measured = {
+    listingsRead,
+    listingsSlopes,
+    metadataSlopes,
+    ownedSlopes,
+    publishSlopes,
+    replyOfTest,
+    testItemsSlopes,
+  };
   yield* Console.log(
     JSON.stringify({
+      listingsSlopes: Object.fromEntries(listingsSlopes),
       metadataSlopes: Object.fromEntries(metadataSlopes),
       ownedSlopes: Object.fromEntries(ownedSlopes),
       publishSlopes: Object.fromEntries(publishSlopes),
@@ -502,8 +528,15 @@ const replyAtKeys: ReadonlyMap<string, number> = new Map([["TitleBytes", 2]]);
 describe("Timeback's calls per ref and per key", () => {
   it.live("hold their index descents at this pin's counts a ref and a key", () =>
     Effect.gen(function* budgets() {
-      const { metadataSlopes, ownedSlopes, publishSlopes, replyOfTest, testItemsSlopes } =
-        yield* measuredBudgets;
+      const {
+        listingsRead,
+        listingsSlopes,
+        metadataSlopes,
+        ownedSlopes,
+        publishSlopes,
+        replyOfTest,
+        testItemsSlopes,
+      } = yield* measuredBudgets;
       for (const [relation, descents] of descentsOf(replyOfTest)) {
         assert.isAtMost(
           descents,
@@ -514,8 +547,18 @@ describe("Timeback's calls per ref and per key", () => {
       for (const [relation, slope] of testItemsSlopes) {
         assert.isAtMost(slope, testItemsPerRef, `testItemsOf, ${relation}: a ref`);
       }
+      for (const [relation, slope] of listingsSlopes) {
+        assert.isAtMost(slope, testItemsPerRef, `testItemListingsOf, ${relation}: a ref`);
+      }
       const total = (slopes: ReadonlyMap<string, number>) =>
         [...slopes.values()].reduce((sum, slope) => sum + slope, 0);
+      assert.isAtMost(total(testItemsSlopes), testItemsWholePerRef, "testItemsOf: a ref");
+      assert.isAtMost(total(listingsSlopes), testItemListingsPerRef, "testItemListingsOf: a ref");
+      assert.deepStrictEqual(
+        listingsRead.filter((relation) => wholeOnly.includes(relation)),
+        [],
+        "testItemListingsOf reads no item's source, content JSON or their slots",
+      );
       assert.isAtMost(total(publishSlopes), publishTestPerRef, "createTestPublished: a ref");
       for (const [relation, bound] of Object.entries(publishTestParentsPerRef)) {
         assert.isAtMost(

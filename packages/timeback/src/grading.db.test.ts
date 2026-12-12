@@ -266,7 +266,12 @@ describe("a grading read", () => {
             const [grading] = [
               ...(yield* db.workload.gradingReadOf.once({ facts: {}, params: key })),
             ];
-            const [reply] = [...(yield* db.workload.replyOf.once({ facts: {}, params: key }))];
+            const [reply] = [
+              ...(yield* db.workload.itemReplyOf.once({
+                facts: {},
+                params: { identifier: key.identifier },
+              })),
+            ];
             const renames = [
               ...(yield* db.workload.choiceRenamesOf.once({
                 facts: {},

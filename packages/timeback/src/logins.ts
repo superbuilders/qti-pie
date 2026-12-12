@@ -1,7 +1,8 @@
 /**
  * Timeback's three logins over its level and their programs: the reader's, which serves every GET
- * as one statement of key probes over the texts each write stores ({@link replyOf},
- * {@link replyAt}, {@link testItemsOf}); the writer's, which serves every live write as one keyed
+ * as one statement of key probes over the texts each write stores ({@link itemReplyOf},
+ * {@link stimulusReplyOf}, {@link testReplyOf}, {@link replyAt}, {@link testItemsOf},
+ * {@link testItemListingsOf}); the writer's, which serves every live write as one keyed
  * read, then one ChangeSet; and the loader's, which states TimeBack's history as it was, its times
  * and revisions included, and writes the revision floor at the freeze. The login is the trust
  * boundary: a process that serves reads holds no write, and a live writer states no time, no
@@ -260,13 +261,14 @@ const metadataOf = (at: MetadataTerms) =>
   });
 
 /**
- * Build a test's `toolsEnabled` the key's latest change names: one row, or none where it holds
- * none, its tools nested (an empty `toolsEnabled` is a row of no tool).
+ * Build a test's `toolsEnabled` the key's latest change names: a row a tool, read only where the
+ * change holds tools, so the parent's `hasTools` tells an empty `toolsEnabled` (true, no row) from
+ * none at all (false).
  *
  * @param at - The key's row.
  * @returns The tools.
  */
-const toolsOf = (at: KeyTerms) =>
+const toolsOf = (at: Pick<KeyTerms, "hasTools" | "identifier" | "kind" | "toolsSeq">) =>
   g.query(Timeback).rule((r) => {
     const { enabled, tool } = g.v(TestTool, "tool");
 
@@ -508,17 +510,17 @@ const bodySlotsOf = (at: Pick<ReplyTerms, "bodyDigest" | "bodySlotCount">) =>
   });
 
 /**
- * A test version's package and path, and its kind, as parent variables of its structure's reads.
+ * A test version's package and path, as parent variables of its structure's reads: only
+ * {@link testReplyOfKey} reads them, so no read is gated by its kind.
  */
 interface StructureTerms {
-  readonly kind: KindTerm;
   readonly package: g.TermOf<typeof VersionDocument.fields.package, unknown, g.InputOrigin>;
   readonly path: g.TermOf<typeof VersionDocument.fields.path, unknown, g.InputOrigin>;
 }
 
 /**
  * Build a test version's parts, each by its ordinal (`TestStructure`'s family of
- * `#timeback/schema.ts`), read only where the version is a test's.
+ * `#timeback/schema.ts`).
  *
  * @param at - The version's row.
  * @returns Each part.
@@ -531,7 +533,6 @@ const structurePartsOf = (at: StructureTerms) =>
 
       return r
         .match(StructurePart, { package: at.package, part, path: at.path, start })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ part, start });
     })
     .orderBy(["part", "asc"]);
@@ -562,14 +563,15 @@ const structureSectionsOf = (at: StructureTerms) =>
           start,
           visible,
         })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ fixed, ordinal, part, required, start, visible });
     })
     .orderBy(["part", "asc"], ["ordinal", "asc"]);
 
 /**
- * Build the attributes a test version's parts and direct sections carry, each by its element's
- * position and its name: one range, a row only for an attribute the source wrote.
+ * Build the attributes a test version's parts, direct sections and item refs carry, each by its
+ * element's position and its name (a part's identifier and modes, a section's identifier and
+ * title, an item ref's href): one range, a row only for an attribute the source wrote, so an
+ * absent row is an attribute left out and a row of no bytes one written empty.
  *
  * @param at - The version's row.
  * @returns Each attribute's element, name and value.
@@ -582,14 +584,14 @@ const structureAttributesOf = (at: StructureTerms) =>
 
       return r
         .match(StructureAttribute, { name, package: at.package, path: at.path, start, value })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ name, start, value });
     })
     .orderBy(["start", "asc"]);
 
 /**
  * Build a test version's item refs, each by its position, with the item key it names and where it
- * stands; the href each serves is its `ReferenceTarget`'s, among the version's targets.
+ * stands; the href each serves is its `href` attribute ({@link structureAttributesOf}) at its
+ * position.
  *
  * @param at - The version's row.
  * @returns Each item ref.
@@ -610,7 +612,6 @@ const structureRefsOf = (at: StructureTerms) =>
           section,
           start,
         })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ identifier, part, place, section, start });
     })
     .orderBy(["start", "asc"]);
@@ -630,7 +631,6 @@ const structureNestedRefsOf = (at: StructureTerms) =>
 
       return r
         .match(StructureNestedRef, { package: at.package, path: at.path, section, start })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ section, start });
     })
     .orderBy(["start", "asc"]);
@@ -657,7 +657,6 @@ const structureRulesOf = (at: StructureTerms) =>
           place,
           rule,
         })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ json, owner, ownerKind, place, rule });
     })
     .orderBy(["owner", "asc"], ["place", "asc"]);
@@ -676,90 +675,73 @@ const structureOutcomesOf = (at: StructureTerms) =>
 
       return r
         .match(StructureOutcome, { json, package: at.package, path: at.path, place })
-        .where(g.Logic.eq(at.kind, "test"))
         .find({ json, place });
     })
     .orderBy(["place", "asc"]);
 
 /**
- * A GET of a key's current document, one statement (Echo): the key's state (its name, latest change
- * with its revision, times, standing, version, and the changes whose owner, metadata and tools
- * hold) and its current version's served texts: its source (`rawXml`), the source's content JSON
- * and the version's body, each stored whole as bytes, with each text's slots, every one a range of
- * its relation at its key, joined by the host (`servedTextsOf` of `#timeback/splice.ts`), which
- * fills each slot with a fresh address of its digest; the version's column title; and a test's
- * structure. The converted text is not read: no reply serves it. No row: no such key, or the key
- * withdrawn, 404.
+ * The kinds whose reply is their texts and metadata alone: an item's and a stimulus's.
  */
-const replyOfKey = <PI, PK, O>(key: {
-  readonly identifier: g.TermOf<typeof DocumentIdentifier, PI, O>;
-  readonly kind: g.TermOf<ReturnType<typeof g.closedId<typeof DocumentRoot>>, PK, O>;
-}) =>
+type TextKind = "item" | "stimulus";
+
+/**
+ * A GET of an item's or a stimulus's current document, one statement (Echo): exactly what its reply
+ * serves (QTI-service's `items/reply.ts` and `stimuli/reply.ts` at wip/QTISVC-INT 90d2abd4): the
+ * key, its latest change's revision and times, its current version's number and sent digest
+ * (`sent`, ruling K's, which an unchanged PUT compares with its own in this one call), and that
+ * version's served texts: its source (`rawXml`), the source's content JSON and the version's body,
+ * each stored whole as bytes, with each text's slots, every one a range of its relation at its key,
+ * joined by the host (`servedTextsOf` of `#timeback/splice.ts`), which fills each slot with a fresh
+ * address of its digest; and the metadata the change names. The kind is fixed, so the plan holds no
+ * branch of another kind's: no owner, tools, interaction type, column title or test structure,
+ * which no reply of these kinds serves (lane READ-SPLIT, Q1). No row: no such key, or the key
+ * withdrawn, 404.
+ *
+ * Bound, first principles: one probe of each of `CurrentChange`, `VersionDocument`,
+ * `VersionJson`, `VersionSent`, `SourceBytes`, `ContentJson` and `BodyContent` by its key, one of
+ * `DocumentMetadata` where the change holds metadata, and one range of each slot relation where its
+ * text holds slots: at most twelve index descents and, for a media-free item, seven rows (eight
+ * with metadata).
+ *
+ * @param kind - The key's kind.
+ * @param key - The key's identifier.
+ * @returns The reply.
+ */
+const textReplyOfKey = <PI, O>(
+  kind: TextKind,
+  key: { readonly identifier: g.TermOf<typeof DocumentIdentifier, PI, O> },
+) =>
   g
     .query(Timeback)
     .rule((r) => {
-      const { identifier, kind } = key;
-      const {
-        createdAt,
-        hasMetadata,
-        hasOwner,
-        hasTools,
-        metadataSeq,
-        ownerSeq,
-        revision,
-        seq,
-        standing,
-        toolsSeq,
-        updatedAt,
-        version,
-      } = g.v(CurrentChange, "replyLatest");
-      const {
-        name,
-        package: pkg,
-        path,
-        source,
-        titleDigest,
-      } = g.v(VersionDocument, "replyDocument");
-      const { bytes: title } = g.v(TitleBytes, "replyDocumentTitle");
+      const { identifier } = key;
+      const { createdAt, hasMetadata, metadataSeq, revision, standing, updatedAt, version } = g.v(
+        CurrentChange,
+        "replyLatest",
+      );
+      const { source } = g.v(VersionDocument, "replyDocument");
+      const { bodyDigest, contentDigest } = g.v(VersionJson, "replyVersionJson");
+      const { sent } = g.v(VersionSent, "replySent");
       const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "replySource");
-      const {
-        contentDigest,
-        slots: jsonSlotCount,
-        text: content,
-        xmlSlots,
-      } = g.v(ContentJson, "replyJson");
-      const { body, bodyDigest, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
+      const { slots: jsonSlotCount, text: content, xmlSlots } = g.v(ContentJson, "replyJson");
+      const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
 
       return r
         .match(CurrentChange, {
           createdAt,
           hasMetadata,
-          hasOwner,
-          hasTools,
           identifier,
           kind,
           metadataSeq,
-          ownerSeq,
           revision,
-          seq,
           standing,
-          toolsSeq,
           updatedAt,
           version,
         })
-        .match(VersionDocument, {
-          identifier,
-          kind,
-          name,
-          number: version,
-          package: pkg,
-          path,
-          source,
-          titleDigest,
-        })
-        .match(VersionJson, { bodyDigest, contentDigest, identifier, kind, number: version })
-        .match(TitleBytes, { bytes: title, titleDigest })
         .where(g.Logic.eq(standing, "live"))
+        .match(VersionDocument, { identifier, kind, number: version, source })
+        .match(VersionJson, { bodyDigest, contentDigest, identifier, kind, number: version })
+        .match(VersionSent, { identifier, kind, number: version, sent })
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
         .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
@@ -771,24 +753,126 @@ const replyOfKey = <PI, PK, O>(key: {
           contentDigest,
           createdAt,
           hasMetadata,
-          hasOwner,
+          identifier,
+          jsonSlotCount,
+          kind: DocumentRoot.handle(kind),
+          metadataSeq,
+          number: version,
+          rawXml,
+          revision,
+          sent,
+          source,
+          sourceSlotCount,
+          updatedAt,
+          xmlSlots,
+        });
+    })
+    .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
+    .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+    .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
+    .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+    .attach("metadata", (row) => metadataOf(row), "array");
+
+/**
+ * A GET of a test's current document, one statement (Echo): exactly what its reply and its
+ * `/questions` read of it serve (QTI-service's `tests/reply.ts` and `tests/questions.ts`, GRADE's
+ * list at wip/QTISVC-INT 90d2abd4, relayed 2026-12-12): what {@link textReplyOfKey} reads of an
+ * item, the change's `toolsEnabled` where it holds tools, and the version's structure as its
+ * stored rows (GRADE reads the rows, never its XML again): its parts, their direct sections, the
+ * attributes of each part, section and item ref, every item ref in document order with its
+ * innermost nested section where it has one, every rule, and its outcome declarations. No owner:
+ * no reply serves it. No row: no such key, or the key withdrawn, 404.
+ *
+ * Bound, first principles: one probe of each of `CurrentChange`, `VersionDocument`,
+ * `VersionJson`, `VersionSent`, `SourceBytes`, `ContentJson` and `BodyContent`; one of
+ * `DocumentMetadata` and one range of `TestTool` where the change holds them; one range of each
+ * slot relation where its text holds slots; and one range of each of the seven structure relations
+ * at the version's `(package, path)`: at most twenty-one index descents, its rows the test's refs,
+ * sections, parts, rules, attributes and outcomes, each read once.
+ *
+ * @param key - The test's identifier.
+ * @returns The reply.
+ */
+const testReplyOfKey = <PI, O>(key: {
+  readonly identifier: g.TermOf<typeof DocumentIdentifier, PI, O>;
+}) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { identifier } = key;
+      const {
+        createdAt,
+        hasMetadata,
+        hasTools,
+        metadataSeq,
+        revision,
+        standing,
+        toolsSeq,
+        updatedAt,
+        version,
+      } = g.v(CurrentChange, "testReplyLatest");
+      const { package: pkg, path, source } = g.v(VersionDocument, "testReplyDocument");
+      const { bodyDigest, contentDigest } = g.v(VersionJson, "testReplyVersionJson");
+      const { sent } = g.v(VersionSent, "testReplySent");
+      const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "testReplySource");
+      const { slots: jsonSlotCount, text: content, xmlSlots } = g.v(ContentJson, "testReplyJson");
+      const { body, slots: bodySlotCount } = g.v(BodyContent, "testReplyBodyText");
+
+      return r
+        .match(CurrentChange, {
+          createdAt,
+          hasMetadata,
+          hasTools,
+          identifier,
+          kind: "test",
+          metadataSeq,
+          revision,
+          standing,
+          toolsSeq,
+          updatedAt,
+          version,
+        })
+        .where(g.Logic.eq(standing, "live"))
+        .match(VersionDocument, {
+          identifier,
+          kind: "test",
+          number: version,
+          package: pkg,
+          path,
+          source,
+        })
+        .match(VersionJson, {
+          bodyDigest,
+          contentDigest,
+          identifier,
+          kind: "test",
+          number: version,
+        })
+        .match(VersionSent, { identifier, kind: "test", number: version, sent })
+        .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
+        .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
+        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+        .find({
+          body,
+          bodyDigest,
+          bodySlotCount,
+          content,
+          contentDigest,
+          createdAt,
+          hasMetadata,
           hasTools,
           identifier,
           jsonSlotCount,
-          kind,
+          kind: DocumentRoot.handle("test"),
           metadataSeq,
-          name,
           number: version,
-          ownerSeq,
           package: pkg,
           path,
           rawXml,
           revision,
-          seq,
+          sent,
           source,
           sourceSlotCount,
-          standing,
-          title,
           toolsSeq,
           updatedAt,
           xmlSlots,
@@ -798,8 +882,6 @@ const replyOfKey = <PI, PK, O>(key: {
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
     .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-    .attach("interaction", (row) => interactionOf(row), "array")
-    .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
     .attach("tools", (row) => toolsOf(row), "array")
     .attach("attributes", (row) => structureAttributesOf(row), "array")
@@ -811,20 +893,42 @@ const replyOfKey = <PI, PK, O>(key: {
     .attach("outcomes", (row) => structureOutcomesOf(row), "array");
 
 /**
- * A GET's reply of the key its parameters name ({@link replyOfKey}).
+ * An item's GET's reply ({@link textReplyOfKey}), of the item its parameter names.
  */
-export const replyRead = replyOfKey({
+const itemReplyRead = textReplyOfKey("item", {
   identifier: g.param("identifier", DocumentIdentifier),
-  kind: g.param("kind", g.closedId(DocumentRoot)),
 });
 
 /**
- * A GET of a key's current document: {@link replyRead}, answered at its call's instant.
+ * A stimulus's GET's reply ({@link textReplyOfKey}), of the stimulus its parameter names.
  */
-export const replyOf = g.answered(replyRead);
+const stimulusReplyRead = textReplyOfKey("stimulus", {
+  identifier: g.param("identifier", DocumentIdentifier),
+});
 
 /**
- * `?version=N`, one statement: {@link replyOf}'s row with version `N`'s source in place of the
+ * A test's GET's reply ({@link testReplyOfKey}), of the test its parameter names.
+ */
+const testReplyRead = testReplyOfKey({ identifier: g.param("identifier", DocumentIdentifier) });
+
+/**
+ * `GET /api/assessment-items/{identifier}`: {@link itemReplyRead}, answered at its call's instant.
+ */
+export const itemReplyOf = g.answered(itemReplyRead);
+
+/**
+ * `GET /api/stimuli/{identifier}`: {@link stimulusReplyRead}, answered at its call's instant.
+ */
+export const stimulusReplyOf = g.answered(stimulusReplyRead);
+
+/**
+ * `GET /api/assessment-tests/{identifier}` and the test `/questions` reads:
+ * {@link testReplyRead}, answered at its call's instant.
+ */
+export const testReplyOf = g.answered(testReplyRead);
+
+/**
+ * `?version=N`, one statement: a GET's row with version `N`'s source in place of the
  * current one's, and the title its source's root names (`rootTitle`), which the old service served
  * for `?version=N` (`namedBy` of `src/routes/document-version.ts`). No content JSON and no body:
  * beyond-qti-2 9d08345 served neither for `?version=N` (`versionReply`, "No JSON copy of the XML"),
@@ -2036,7 +2140,7 @@ const testPublishFacts = g.ChangeSet.union(
 export const createItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, createWrite),
   itemPublishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => itemReplyRead);
 
 /**
  * A create that publishes a new stimulus package.
@@ -2044,7 +2148,7 @@ export const createItemPublished = g.ChangeSet.union(
 export const createStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, createWrite),
   publishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => stimulusReplyRead);
 
 /**
  * A create that publishes a new test package.
@@ -2052,7 +2156,7 @@ export const createStimulusPublished = g.ChangeSet.union(
 export const createTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, createWrite),
   testPublishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => testReplyRead);
 
 /**
  * A change of a live key that publishes a new item package.
@@ -2060,7 +2164,7 @@ export const createTestPublished = g.ChangeSet.union(
 export const continueItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, continueWrite),
   itemPublishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => itemReplyRead);
 
 /**
  * A change of a live key that publishes a new stimulus package.
@@ -2068,7 +2172,7 @@ export const continueItemPublished = g.ChangeSet.union(
 export const continueStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, continueWrite),
   publishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => stimulusReplyRead);
 
 /**
  * A change of a live key that publishes a new test package.
@@ -2076,7 +2180,7 @@ export const continueStimulusPublished = g.ChangeSet.union(
 export const continueTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, continueWrite),
   testPublishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => testReplyRead);
 
 /**
  * The key a PUT writes (D1, lane TIMEBACK-PERF): TimeBack's `PUT` of an item, a test or a stimulus,
@@ -3195,7 +3299,7 @@ export const putItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, putFacts),
   putItemPublishFacts,
 )
-  .read("reply", () => replyRead)
+  .read("reply", () => itemReplyRead)
   .bind(putUnconditional);
 
 /**
@@ -3207,7 +3311,7 @@ export const putIfMatchItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, putFacts),
   putItemPublishFacts,
 )
-  .read("reply", () => replyRead)
+  .read("reply", () => itemReplyRead)
   .bind(putConditional);
 
 /**
@@ -3217,7 +3321,7 @@ export const putStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, putFacts),
   putPublishFacts,
 )
-  .read("reply", () => replyRead)
+  .read("reply", () => stimulusReplyRead)
   .bind(putUnconditional);
 
 /**
@@ -3227,7 +3331,7 @@ export const putIfMatchStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, putFacts),
   putPublishFacts,
 )
-  .read("reply", () => replyRead)
+  .read("reply", () => stimulusReplyRead)
   .bind(putConditional);
 
 /**
@@ -3237,7 +3341,7 @@ export const putTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, putFacts),
   putTestPublishFacts,
 )
-  .read("reply", () => replyRead)
+  .read("reply", () => testReplyRead)
   .bind(putUnconditional);
 
 /**
@@ -3247,7 +3351,7 @@ export const putIfMatchTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, putFacts),
   putTestPublishFacts,
 )
-  .read("reply", () => replyRead)
+  .read("reply", () => testReplyRead)
   .bind(putConditional);
 
 /**
@@ -3256,7 +3360,7 @@ export const putIfMatchTestPublished = g.ChangeSet.union(
 export const reviveItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, reviveWrite),
   itemPublishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => itemReplyRead);
 
 /**
  * A revival that publishes a new stimulus package.
@@ -3264,7 +3368,7 @@ export const reviveItemPublished = g.ChangeSet.union(
 export const reviveStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, reviveWrite),
   publishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => stimulusReplyRead);
 
 /**
  * A revival that publishes a new test package.
@@ -3272,7 +3376,7 @@ export const reviveStimulusPublished = g.ChangeSet.union(
 export const reviveTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, reviveWrite),
   testPublishFacts,
-).read("reply", () => replyRead);
+).read("reply", () => testReplyRead);
 
 /**
  * A batch of loaded changes that publishes new item packages: {@link loadWrite} with pantry's item
@@ -3405,228 +3509,198 @@ export const standingsOf = g.answered(
 );
 
 /**
- * `/questions`' read in one statement, as TimeBack's `questions.ts` answers: the test's latest
- * change where the test is live (a withdrawn or missing test is no row, a 404) with every fact it
- * states, its column title and body with the body's slots, its owner, metadata and tools, and its
- * structure, so the test and its items are one snapshot and `/questions` reads no `replyOf` beside
- * it (QTI-service, 2026-12-11); and nested, each item ref of the test in document order whose item
- * is live, the ref by its identifier attribute ("Test item ref"), with that item as its GET gives
- * it: its current change's fields, its column title, its source, content JSON and body with their
- * slots, and its metadata; a ref whose item is missing or withdrawn is left out. Each ref reads its
- * item's `CurrentChange` once, by its key, in the one rule that finds the ref and its item (lane
- * TIMEBACK-PERF, F5), and each slot family as one relation's range at its key's prefix, joined by
- * the host: one descent of each relation a ref, whatever the plan (QTI-service, F1: production runs
- * no plan advice), each attachment child fenced by grizzle's OFFSET 0 (docs/grizzle-findings.md,
- * row 72). The refs read by `(package, path)`, `StructureItemRef`'s key.
+ * A live test's current version, as the parent of `/questions`' refs: the test's latest change
+ * where it is live (a withdrawn or missing test is no row, a 404), its revision, which the route
+ * compares with its {@link testReplyOf}'s, and its version's `(package, path)`, `StructureItemRef`'s
+ * key. Nothing else of the test: `/questions` serves the test's body from its {@link testReplyOf}.
+ *
+ * @returns The test's row.
  */
-export const testItemsOf = g.answered(
-  g
-    .query(Timeback)
-    .rule((r) => {
-      const identifier = g.param("identifier", DocumentIdentifier);
-      const {
-        createdAt,
-        hasMetadata,
-        hasOwner,
-        hasTools,
-        metadataSeq,
-        ownerSeq,
-        revision,
-        seq,
-        standing,
-        toolsSeq,
-        updatedAt,
-        version,
-      } = g.v(CurrentChange, "testLatest");
-      const {
-        name,
+const questionsTestOf = () =>
+  g.query(Timeback).rule((r) => {
+    const identifier = g.param("identifier", DocumentIdentifier);
+    const { revision, standing, version } = g.v(CurrentChange, "questionsLatest");
+    const { package: pkg, path } = g.v(VersionDocument, "questionsDocument");
+
+    return r
+      .match(CurrentChange, { identifier, kind: "test", revision, standing, version })
+      .where(g.Logic.eq(standing, "live"))
+      .match(VersionDocument, {
+        identifier,
+        kind: "test",
+        number: version,
         package: pkg,
         path,
-        source,
-        titleDigest,
-      } = g.v(VersionDocument, "testDocument");
-      const { bytes: title } = g.v(TitleBytes, "testDocumentTitle");
-      const { body, bodyDigest, slots: bodySlotCount } = g.v(BodyContent, "testBodyText");
+      })
+      .find({ identifier, package: pkg, path, revision });
+  });
 
-      return r
-        .match(CurrentChange, {
-          createdAt,
-          hasMetadata,
-          hasOwner,
-          hasTools,
-          identifier,
-          kind: "test",
-          metadataSeq,
-          ownerSeq,
-          revision,
-          seq,
-          standing,
-          toolsSeq,
-          updatedAt,
-          version,
-        })
-        .where(g.Logic.eq(standing, "live"))
-        .match(VersionDocument, {
-          identifier,
-          kind: "test",
-          name,
-          number: version,
-          package: pkg,
-          path,
-          source,
-          titleDigest,
-        })
-        .match(VersionJson, { bodyDigest, identifier, kind: "test", number: version })
-        .match(TitleBytes, { bytes: title, titleDigest })
-        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
-        .find({
-          body,
-          bodyDigest,
-          bodySlotCount,
-          createdAt,
-          hasMetadata,
-          hasOwner,
-          hasTools,
-          identifier,
-          kind: DocumentRoot.handle("test"),
-          metadataSeq,
-          name,
-          number: version,
-          ownerSeq,
-          package: pkg,
-          path,
-          revision,
-          seq,
-          source,
-          standing,
-          title,
-          toolsSeq,
-          updatedAt,
-        });
-    })
-    .attach("bodySlots", (test) => bodySlotsOf(test), "array")
-    .attach("owner", (test) => ownerOf(test), "array")
-    .attach("metadata", (test) => metadataOf(test), "array")
-    .attach("tools", (test) => toolsOf(test), "array")
-    .attach("attributes", (test) => structureAttributesOf(test), "array")
-    .attach("parts", (test) => structurePartsOf(test), "array")
-    .attach("sections", (test) => structureSectionsOf(test), "array")
-    .attach("rules", (test) => structureRulesOf(test), "array")
-    .attach("nestedRefs", (test) => structureNestedRefsOf(test), "array")
-    .attach(
-      "refs",
-      (test) =>
-        g
-          .query(Timeback)
-          .rule((r) => {
-            const { identifier, part, place, section, start } = g.v(StructureItemRef, "itemRef");
-            const {
+/**
+ * `/questions`' read of whole items in one statement, as TimeBack's `questions.ts` answers with no
+ * `?fields=`, or with fields naming `rawXml` or `content` ({@link questionsReadOf}): the test's row
+ * ({@link questionsTestOf}) and nested, each item ref of the test in document order whose item is
+ * live, the ref by its identifier attribute ("Test item ref"), with that item as its GET gives it
+ * ({@link itemReplyOf}) but for its sent digest: its current change's revision and times, its
+ * version's number, its source, content JSON and body with their slots, and its metadata; a ref
+ * whose item is missing or withdrawn is left out. Each ref reads its item's `CurrentChange` once,
+ * by its key, in the one rule that finds the ref and its item (lane TIMEBACK-PERF, F5), and each
+ * slot family as one relation's range at its key's prefix, joined by the host: one descent of each
+ * relation a ref, whatever the plan (QTI-service, F1: production runs no plan advice), each
+ * attachment child fenced by grizzle's OFFSET 0 (docs/grizzle-findings.md, row 72). The refs read
+ * by `(package, path)`, `StructureItemRef`'s key. The test's own structure is {@link testReplyOf}'s
+ * (lane READ-SPLIT, Q2).
+ *
+ * Bound, first principles, for a test of `n` refs: two probes for the test, one range of its refs,
+ * and for each ref one probe of each of `CurrentChange`, `VersionDocument`, `VersionJson`,
+ * `SourceBytes`, `ContentJson` and `BodyContent`, one of `DocumentMetadata` where the item holds
+ * metadata, and one range of each slot relation where its text holds slots: `3 + 6n` descents for
+ * media-free items of no metadata, at most `3 + 11n`.
+ */
+export const testItemsOf = g.answered(
+  questionsTestOf().attach(
+    "refs",
+    (test) =>
+      g
+        .query(Timeback)
+        .rule((r) => {
+          const { identifier, start } = g.v(StructureItemRef, "itemRef");
+          const { createdAt, hasMetadata, metadataSeq, revision, updatedAt, version } = g.v(
+            CurrentChange,
+            "itemLatest",
+          );
+          const { source } = g.v(VersionDocument, "itemDocument");
+          const { bodyDigest, contentDigest } = g.v(VersionJson, "itemVersionJson");
+          const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "itemSource");
+          const { slots: jsonSlotCount, text: content, xmlSlots } = g.v(ContentJson, "itemJson");
+          const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
+
+          return r
+            .match(StructureItemRef, {
+              identifier,
+              package: test.package,
+              path: test.path,
+              start,
+            })
+            .match(CurrentChange, {
               createdAt,
               hasMetadata,
+              identifier,
+              kind: "item",
               metadataSeq,
-              ownerSeq,
               revision,
-              toolsSeq,
+              standing: "live",
               updatedAt,
               version,
-            } = g.v(CurrentChange, "itemLatest");
-            const {
-              package: pkg,
-              path,
-              source,
-              titleDigest,
-            } = g.v(VersionDocument, "itemDocument");
-            const { bytes: title } = g.v(TitleBytes, "itemDocumentTitle");
-            const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "itemSource");
-            const {
+            })
+            .match(VersionDocument, { identifier, kind: "item", number: version, source })
+            .match(VersionJson, {
+              bodyDigest,
               contentDigest,
-              slots: jsonSlotCount,
-              text: content,
+              identifier,
+              kind: "item",
+              number: version,
+            })
+            .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
+            .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
+            .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+            .find({
+              body,
+              bodyDigest,
+              bodySlotCount,
+              content,
+              contentDigest,
+              createdAt,
+              hasMetadata,
+              identifier,
+              jsonSlotCount,
+              kind: DocumentRoot.handle("item"),
+              metadataSeq,
+              number: version,
+              rawXml,
+              revision,
+              source,
+              sourceSlotCount,
+              start,
+              updatedAt,
               xmlSlots,
-            } = g.v(ContentJson, "itemJson");
-            const { body, bodyDigest, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
+            });
+        })
+        .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
+        .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+        .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
+        .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+        .attach("metadata", (row) => metadataOf(row), "array")
+        .orderBy(["start", "asc"]),
+    "array",
+  ),
+);
 
-            return r
-              .match(StructureItemRef, {
-                identifier,
-                package: test.package,
-                part,
-                path: test.path,
-                place,
-                section,
-                start,
-              })
-              .match(CurrentChange, {
-                createdAt,
-                hasMetadata,
-                identifier,
-                kind: "item",
-                metadataSeq,
-                ownerSeq,
-                revision,
-                standing: "live",
-                toolsSeq,
-                updatedAt,
-                version,
-              })
-              .match(VersionDocument, {
-                identifier,
-                kind: "item",
-                number: version,
-                package: pkg,
-                path,
-                source,
-                titleDigest,
-              })
-              .match(VersionJson, {
-                bodyDigest,
-                contentDigest,
-                identifier,
-                kind: "item",
-                number: version,
-              })
-              .match(TitleBytes, { bytes: title, titleDigest })
-              .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
-              .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })
-              .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
-              .find({
-                body,
-                bodyDigest,
-                bodySlotCount,
-                content,
-                contentDigest,
-                createdAt,
-                hasMetadata,
-                identifier,
-                jsonSlotCount,
-                kind: DocumentRoot.handle("item"),
-                metadataSeq,
-                number: version,
-                ownerSeq,
-                package: pkg,
-                part,
-                path,
-                place,
-                rawXml,
-                revision,
-                section,
-                source,
-                sourceSlotCount,
-                start,
-                title,
-                toolsSeq,
-                updatedAt,
-                xmlSlots,
-              });
-          })
-          .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
-          .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
-          .attach("jsonMedia", (row) => jsonMediaOf(row), "array")
-          .attach("bodySlots", (row) => bodySlotsOf(row), "array")
-          .attach("metadata", (row) => metadataOf(row), "array")
-          .orderBy(["start", "asc"]),
-      "array",
-    ),
+/**
+ * `/questions`' read of item listings in one statement, as TimeBack's `questions.ts` answers a
+ * `?fields=` that names neither `rawXml` nor `content` ({@link questionsReadOf}; PowerPath's
+ * `fields=identifier,title,type,metadata`, 3.43M calls in 86 days): {@link testItemsOf}'s test and
+ * refs, each live item with only what its projection serves: its identifier, its version's number,
+ * its change's revision, its body with the body's slots (its `title` and `type` are the body's,
+ * as upstream's projected read took them) and its metadata. No source, no content JSON, no slot of
+ * either; its body's digest is its version's `VersionJson`'s, so it reads no `VersionDocument`.
+ *
+ * Bound, first principles, for a test of `n` refs: two probes for the test, one range of its refs,
+ * and for each ref one probe of each of `CurrentChange`, `VersionJson` and `BodyContent`, one of
+ * `DocumentMetadata` where the item holds metadata, and one range of `BodySlot` where its body
+ * holds slots: `3 + 3n` descents for items of no metadata, at most `3 + 5n`; the rows read are a
+ * body (p50 0.8 KB) and its metadata a ref, never its source (p50 4.3 KB) or content JSON.
+ */
+export const testItemListingsOf = g.answered(
+  questionsTestOf().attach(
+    "refs",
+    (test) =>
+      g
+        .query(Timeback)
+        .rule((r) => {
+          const { identifier, start } = g.v(StructureItemRef, "listedRef");
+          const { hasMetadata, metadataSeq, revision, version } = g.v(
+            CurrentChange,
+            "listedLatest",
+          );
+          const { bodyDigest } = g.v(VersionJson, "listedVersionJson");
+          const { body, slots: bodySlotCount } = g.v(BodyContent, "listedBodyText");
+
+          return r
+            .match(StructureItemRef, {
+              identifier,
+              package: test.package,
+              path: test.path,
+              start,
+            })
+            .match(CurrentChange, {
+              hasMetadata,
+              identifier,
+              kind: "item",
+              metadataSeq,
+              revision,
+              standing: "live",
+              version,
+            })
+            .match(VersionJson, { bodyDigest, identifier, kind: "item", number: version })
+            .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
+            .find({
+              body,
+              bodyDigest,
+              bodySlotCount,
+              hasMetadata,
+              identifier,
+              kind: DocumentRoot.handle("item"),
+              metadataSeq,
+              number: version,
+              revision,
+              start,
+            });
+        })
+        .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+        .attach("metadata", (row) => metadataOf(row), "array")
+        .orderBy(["start", "asc"]),
+    "array",
+  ),
 );
 
 /**
@@ -3680,13 +3754,16 @@ export const timebackReaderOf = (limit: LoginLimit) =>
         choiceRenamesOf,
         gradingReadAt,
         gradingReadOf,
+        itemReplyOf,
         keysOfKind,
         keysWithMetadata,
         replyAt,
-        replyOf,
         sourceOf,
         standingsOf,
+        stimulusReplyOf,
+        testItemListingsOf,
         testItemsOf,
+        testReplyOf,
         versionsOf,
         ...keyReads,
       }),
@@ -3725,9 +3802,10 @@ export const timebackWriterSla = { millis: 44326 } as const;
 
 /**
  * The writer's login: every live write, and the reads a write decides by, the current reply of a
- * key among them (`replyOf`, the XML a section edit or a partial update starts from), at the
- * connection limit its installation states. Every write it serves takes its times from the
- * database's clock and names this store: it states no time, no revision and no source.
+ * key among them (`itemReplyOf`, `stimulusReplyOf` and `testReplyOf`, the XML a section edit or a
+ * partial update starts from), at the connection limit its installation states. Every write it
+ * serves takes its times from the database's clock and names this store: it states no time, no
+ * revision and no source.
  *
  * @param limit - The installation's connection limit for the login.
  * @returns The login.
@@ -3743,17 +3821,11 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         continueItemPublished: g.clocked(continueItemPublished, clock),
         continueStimulusPublished: g.clocked(continueStimulusPublished, clock),
         continueTestPublished: g.clocked(continueTestPublished, clock),
-        continueWrite: g.clocked(
-          continueWrite.read("reply", () => replyRead),
-          clock,
-        ),
+        continueWrite: g.clocked(continueWrite, clock),
         createItemPublished: g.clocked(createItemPublished, clock),
         createStimulusPublished: g.clocked(createStimulusPublished, clock),
         createTestPublished: g.clocked(createTestPublished, clock),
-        createWrite: g.clocked(
-          createWrite.read("reply", () => replyRead),
-          clock,
-        ),
+        createWrite: g.clocked(createWrite, clock),
         documentOf,
         documentsOf,
         feedbackCreate: g.clocked(feedbackCreate, clock),
@@ -3761,6 +3833,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         feedbackWithdraw: g.clocked(feedbackWithdraw, clock),
         feedbackWithdrawClearing: g.clocked(feedbackWithdrawClearing, clock),
         feedbackWithdrawQuestion: g.clocked(feedbackWithdrawQuestion, clock),
+        itemReplyOf,
         itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
         keyOfName,
         liveFeedbackOf,
@@ -3774,17 +3847,15 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         putItemPublished: g.clocked(putItemPublished, clock),
         putStimulusPublished: g.clocked(putStimulusPublished, clock),
         putTestPublished: g.clocked(putTestPublished, clock),
-        replyOf,
         revisionFloor,
         reviveItemPublished: g.clocked(reviveItemPublished, clock),
         reviveStimulusPublished: g.clocked(reviveStimulusPublished, clock),
         reviveTestPublished: g.clocked(reviveTestPublished, clock),
-        reviveWrite: g.clocked(
-          reviveWrite.read("reply", () => replyRead),
-          clock,
-        ),
+        reviveWrite: g.clocked(reviveWrite, clock),
         sourceOf,
         standingsOf,
+        stimulusReplyOf,
+        testReplyOf,
         ...keyReads,
       }),
     ],
@@ -4026,14 +4097,13 @@ const listedOf = g.query(Timeback).rule((r) => {
 
 /**
  * Build a kind's live listing in one sort, each row its key and the fields lists sort by: what a
- * page of a list reads before its replies ({@link repliesOf}). Its rows carry `LiveEntry`'s whole
- * key (`at` with the document's key), so the read is a range of rows already distinct, never a
- * DISTINCT, which would sort every live key of the kind before a page. Its ties run against its
- * sort ({@link ListSort}), so one index, the sort ascending and its ties descending, serves a sort
- * read either way. A window
- * is one range of the index over its order and one key probe of `LiveEntry` a row it keeps, so a
- * window `after` a key costs its size, and a window `at` a position is an OFFSET over that index,
- * linear in the position (grizzle's `paged`).
+ * page of a list reads before its replies ({@link itemRepliesOf} and its kin). Its rows carry
+ * `LiveEntry`'s whole key (`at` with the document's key), so the read is a range of rows already
+ * distinct, never a DISTINCT, which would sort every live key of the kind before a page. Its ties
+ * run against its sort ({@link ListSort}), so one index, the sort ascending and its ties
+ * descending, serves a sort read either way. A window is one range of the index over its order and
+ * one key probe of `LiveEntry` a row it keeps, so a window `after` a key costs its size, and a
+ * window `at` a position is an OFFSET over that index, linear in the position (grizzle's `paged`).
  *
  * @param sort - The field.
  * @param order - The direction.
@@ -4293,23 +4363,40 @@ export const patternCountOf = g.answered(
 );
 
 /**
- * Each listed key's reply, as a GET of it answers ({@link replyOfKey}): the replies of one page of
- * a list, the keys its listing gave, in one statement. A key withdrawn since its listing was read
- * has no reply.
+ * The listed keys of one page of a list, all of its kind, as the parent of their replies.
+ *
+ * @returns The page's keys.
  */
-export const repliesOf = g.answered(
-  g
-    .query(Timeback)
-    .rule((r) => {
-      const keys = r.relation("keys", {
-        identifier: DocumentIdentifier,
-        kind: g.closedId(DocumentRoot),
-      });
-      const { identifier, kind } = g.v(keys, "listedKey");
+const listedKeysOf = () =>
+  g.query(Timeback).rule((r) => {
+    const keys = r.relation("keys", { identifier: DocumentIdentifier });
+    const { identifier } = g.v(keys, "listedKey");
 
-      return r.match(keys, { identifier, kind }).find({ identifier, kind });
-    })
-    .attach("reply", (key) => replyOfKey(key), "array"),
+    return r.match(keys, { identifier }).find({ identifier });
+  });
+
+/**
+ * Each listed item's reply, as its GET answers ({@link itemReplyOf}): the replies of one page of
+ * an item list, the keys its listing gave, in one statement. A key withdrawn since its listing was
+ * read has no reply.
+ */
+export const itemRepliesOf = g.answered(
+  listedKeysOf().attach("reply", (key) => textReplyOfKey("item", key), "array"),
+);
+
+/**
+ * Each listed stimulus's reply, as its GET answers ({@link stimulusReplyOf}), as
+ * {@link itemRepliesOf}.
+ */
+export const stimulusRepliesOf = g.answered(
+  listedKeysOf().attach("reply", (key) => textReplyOfKey("stimulus", key), "array"),
+);
+
+/**
+ * Each listed test's reply, as its GET answers ({@link testReplyOf}), as {@link itemRepliesOf}.
+ */
+export const testRepliesOf = g.answered(
+  listedKeysOf().attach("reply", (key) => testReplyOfKey(key), "array"),
 );
 
 /**
@@ -4318,6 +4405,7 @@ export const repliesOf = g.answered(
  * their counts; and each page's replies.
  */
 export const listMembers = {
+  itemRepliesOf,
   listCreatedAtAsc: g.answered(g.paged(listingOf("createdAt", "asc"))),
   listCreatedAtDesc: g.answered(g.paged(listingOf("createdAt", "desc"))),
   listIdentifierAsc: g.answered(g.paged(identifierListingOf("asc"))),
@@ -4336,7 +4424,6 @@ export const listMembers = {
   patternTitleDesc: g.answered(g.paged(patternListingOf("titleOrder", "desc"))),
   patternUpdatedAtAsc: g.answered(g.paged(patternListingOf("updatedAt", "asc"))),
   patternUpdatedAtDesc: g.answered(g.paged(patternListingOf("updatedAt", "desc"))),
-  repliesOf,
   searchCountOf,
   searchCreatedAtAsc: g.answered(g.paged(searchListingOf("createdAt", "asc"))),
   searchCreatedAtDesc: g.answered(g.paged(searchListingOf("createdAt", "desc"))),
@@ -4346,4 +4433,6 @@ export const listMembers = {
   searchTitleDesc: g.answered(g.paged(searchListingOf("titleOrder", "desc"))),
   searchUpdatedAtAsc: g.answered(g.paged(searchListingOf("updatedAt", "asc"))),
   searchUpdatedAtDesc: g.answered(g.paged(searchListingOf("updatedAt", "desc"))),
+  stimulusRepliesOf,
+  testRepliesOf,
 } as const;

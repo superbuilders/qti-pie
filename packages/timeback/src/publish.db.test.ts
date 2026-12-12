@@ -260,9 +260,9 @@ describe("a publish", () => {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
 
             return [
-              ...(yield* db.workload.replyOf.once({
+              ...(yield* db.workload.itemReplyOf.once({
                 facts: {},
-                params: { identifier, kind: "item" },
+                params: { identifier },
               })),
             ];
           }),
@@ -431,7 +431,7 @@ describe("a publish", () => {
         const [reply] = yield* Effect.provide(
           Effect.flatMap(gRuntime.Db.open(readerLogin.roles.reader, {}), (db) =>
             Effect.map(
-              db.workload.replyOf.once({ facts: {}, params: { identifier, kind: "item" } }),
+              db.workload.itemReplyOf.once({ facts: {}, params: { identifier } }),
               (rows) => [...rows],
             ),
           ),

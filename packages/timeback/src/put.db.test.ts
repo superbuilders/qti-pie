@@ -300,9 +300,9 @@ describe("a TimeBack PUT", () => {
             ) => outcome.reads.reply;
 
             const [atZero] = [
-              ...(yield* db.workload.replyOf.once({
+              ...(yield* db.workload.itemReplyOf.once({
                 facts: {},
-                params: { identifier: key, kind: "item" },
+                params: { identifier: key },
               })),
             ];
             assert.strictEqual(

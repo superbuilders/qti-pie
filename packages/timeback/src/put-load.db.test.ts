@@ -226,6 +226,11 @@ const loadCallOf = (
 const ownFields = ["revision", "seq", "updatedAt"] as const;
 
 /**
+ * Of {@link ownFields}, those a GET's reply serves: an item's GET names no change's seq.
+ */
+const ownCurrentFields = ["revision", "updatedAt"] as const;
+
+/**
  * Two stores of one installation, each a database of its own: one a write under test publishes in
  * (`put`), one the loader states the same facts in (`load`); each store's loader, reader and
  * writer, and the reads the property compares.
@@ -278,7 +283,12 @@ const storesOf = (stores: {
         const key = { identifier, kind: "item" as const };
 
         return {
-          current: [...(yield* db.workload.replyOf.once({ facts: {}, params: key }))],
+          current: [
+            ...(yield* db.workload.itemReplyOf.once({
+              facts: {},
+              params: { identifier: key.identifier },
+            })),
+          ],
           grading: [...(yield* db.workload.gradingReadOf.once({ facts: {}, params: key }))],
           versions: yield* Effect.forEach([0n, 1n], (number) =>
             Effect.map(
@@ -292,7 +302,7 @@ const storesOf = (stores: {
       { local: true },
     );
   const comparable = (read: Effect.Success<ReturnType<typeof readOf>>) => ({
-    current: read.current.map((row) => Struct.omit(row, ownFields)),
+    current: read.current.map((row) => Struct.omit(row, ownCurrentFields)),
     grading: read.grading,
     versions: read.versions.map((rows) => rows.map((row) => Struct.omit(row, ownFields))),
   });
@@ -391,6 +401,11 @@ const setsNothing = {
  * the property sets aside.
  */
 const writtenFields = ["createdAt", "revision", "seq", "updatedAt"] as const;
+
+/**
+ * Of {@link writtenFields}, those a GET's reply serves: an item's GET names no change's seq.
+ */
+const writtenCurrentFields = ["createdAt", "revision", "updatedAt"] as const;
 
 /**
  * A loader call withdrawing an item's key at change `seq`, its revision TimeBack's.
@@ -499,7 +514,7 @@ describe("a create or a revival of a publish's facts", () => {
             { local: true },
           );
         const comparable = (read: Effect.Success<ReturnType<typeof readOf>>) => ({
-          current: read.current.map((row) => Struct.omit(row, writtenFields)),
+          current: read.current.map((row) => Struct.omit(row, writtenCurrentFields)),
           grading: read.grading,
           versions: read.versions.map((rows) => rows.map((row) => Struct.omit(row, writtenFields))),
         });

@@ -466,9 +466,9 @@ describe("a list of live items", () => {
 
           const page = orderedOf(listed, "title", "asc").slice(0, pageSize);
           const replies = [
-            ...(yield* db.workload.repliesOf.once({
+            ...(yield* db.workload.itemRepliesOf.once({
               facts: {},
-              params: { keys: page.map((identifier) => ({ identifier, kind: "item" as const })) },
+              params: { keys: page.map((identifier) => ({ identifier })) },
             })),
           ];
           assert.strictEqual(replies.length, pageSize, "a reply a listed key");

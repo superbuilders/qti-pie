@@ -1,13 +1,13 @@
 /**
- * A test's item refs as the load stores them and `/questions` reads them (`testItemsOf` of
- * `#timeback/logins.ts`), the load driver's blocker of 2026-12-11 (306 of 330 converted tests
- * refused by "Test structure", each ref's section stated as its position among the test's refs): a
- * test of two parts, many refs across few direct sections, nested sections two deep among them and
- * a section that holds only a nested one, published through `publishFactsOf` and loaded through
- * `loadTestPublished` as the driver loads it, after its items. The oracle is a walk of the stated
- * layout, independent of the publish's reading of positions: each ref, in document order, its part,
- * the ordinal of its part's direct section holding it, its place among that section's refs, and
- * its innermost section where a nested one holds it.
+ * A test's item refs as the load stores them and `/questions` reads them (`testReplyOf`'s structure
+ * and `testItemsOf`'s items, of `#timeback/logins.ts`), the load driver's blocker of 2026-12-11
+ * (306 of 330 converted tests refused by "Test structure", each ref's section stated as its
+ * position among the test's refs): a test of two parts, many refs across few direct sections,
+ * nested sections two deep among them and a section that holds only a nested one, published through
+ * `publishFactsOf` and loaded through `loadTestPublished` as the driver loads it, after its items.
+ * The oracle is a walk of the stated layout, independent of the publish's reading of positions:
+ * each ref, in document order, its part, the ordinal of its part's direct section holding it, its
+ * place among that section's refs, and its innermost section where a nested one holds it.
  *
  * @module
  */
@@ -318,24 +318,25 @@ describe("a test's item refs", () => {
           { local: true },
         );
 
-        const [questions] = yield* Effect.provide(
+        const { questions, reply } = yield* Effect.provide(
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const input = { facts: {}, params: { identifier: "T" } } as const;
+            const [testItems] = [...(yield* db.workload.testItemsOf.once(input))];
+            const [testReply] = [...(yield* db.workload.testReplyOf.once(input))];
 
-            return [
-              ...(yield* db.workload.testItemsOf.once({ facts: {}, params: { identifier: "T" } })),
-            ];
+            return { questions: testItems, reply: testReply };
           }),
           reader,
           { local: true },
         );
         const innermost = new Map(
-          (questions?.nestedRefs ?? []).map(
+          (reply?.nestedRefs ?? []).map(
             (ref) => [ref.start, new TextDecoder().decode(ref.section)] as const,
           ),
         );
         assert.deepStrictEqual(
-          (questions?.refs ?? []).map((ref) => [
+          (reply?.itemRefs ?? []).map((ref) => [
             ref.identifier,
             ref.part,
             ref.section,
@@ -344,6 +345,11 @@ describe("a test's item refs", () => {
           ]),
           expected.map((ref) => [ref.item, ref.part, ref.section, ref.place, ref.innermost]),
           "every ref in document order: its part, its direct section, its place there and its innermost section",
+        );
+        assert.deepStrictEqual(
+          (questions?.refs ?? []).map((ref) => ref.identifier),
+          expected.map((ref) => ref.item),
+          "/questions' items, every ref's live item in document order",
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );

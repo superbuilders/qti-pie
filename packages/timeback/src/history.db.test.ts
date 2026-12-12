@@ -14,8 +14,8 @@
  * declaration with it, pasted into the body, which both upstream's parse (Bun.XML: "'<?xml' is
  * reserved for the XML declaration") and `readSentXml` refuse, so no content JSON is derivable from
  * it; it loads all the same. The oracle is that history and upstream's reply field list: read back,
- * the reader's `replyOf` serves `B`'s version 1 with its content JSON at its revival's change and
- * nothing of withdrawn `A`; `replyAt` serves each kept version's own source byte for byte and
+ * the reader's `itemReplyOf` serves `B`'s version 1 with its content JSON at its revival's change
+ * and nothing of withdrawn `A`; `replyAt` serves each kept version's own source byte for byte and
  * title, `A`'s with its withdrawn standing, and no content JSON; a key whose current row states no
  * content JSON is refused ("Current content JSON"); the lists, count and search hold `B` alone,
  * under its latest version's title; and the loader's `versionDigestsOf` answers each loaded
@@ -503,32 +503,26 @@ describe("a loaded history", () => {
               decoded(version.published.timeback.SourceBytes[0]?.bytes ?? new Uint8Array());
 
             const current = [
-              ...(yield* db.workload.replyOf.once({
+              ...(yield* db.workload.itemReplyOf.once({
                 facts: {},
-                params: { identifier: b, kind: "item" },
+                params: { identifier: b },
               })),
             ];
             assert.deepStrictEqual(
               current.map((row) => [
                 row.number,
-                row.seq,
                 row.revision,
-                row.standing,
                 row.createdAt,
                 row.updatedAt,
-                decoded(row.title),
                 decoded(row.rawXml),
                 servedTextsOf(row, () => "").content,
               ]),
               [
                 [
                   1n,
-                  2n,
                   3n,
-                  "live",
                   documentTime(at(3)),
                   documentTime(at(5)),
-                  b1.title,
                   sourceText(b1),
                   Option.getOrThrow(b1.contentText),
                 ],
@@ -537,9 +531,9 @@ describe("a loaded history", () => {
             );
             assert.lengthOf(
               [
-                ...(yield* db.workload.replyOf.once({
+                ...(yield* db.workload.itemReplyOf.once({
                   facts: {},
-                  params: { identifier: a, kind: "item" },
+                  params: { identifier: a },
                 })),
               ],
               0,

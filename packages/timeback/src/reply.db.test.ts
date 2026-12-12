@@ -1,26 +1,33 @@
 /**
- * The budget of a TimeBack GET (`replyOf`, the reader login's): one statement whose every read is a
- * probe of a primary key or of a key grizzle derives, or the range of one source's, one content
- * JSON's or one body's slots, and no sequential scan, however many keys and versions the store
- * holds. TimeBack serves about 4.6M item reads a day at a server p50 of 1.1 ms; before the reply
- * was stored, a GET read the document's shredded tree (a 69-node item: 1.7 ms warm, 1,964 buffers),
- * then the host wrote its XML and its JSON.
+ * The budget of a TimeBack GET (`itemReplyOf`, the reader login's): one statement whose every read
+ * is a probe of a primary key or of a key grizzle derives, or the range of one source's, one
+ * content JSON's or one body's slots, and no sequential scan, however many keys and versions the
+ * store holds. TimeBack serves about 4.6M item reads a day at a server p50 of 1.1 ms; before the
+ * reply was stored, a GET read the document's shredded tree (a 69-node item: 1.7 ms warm, 1,964
+ * buffers), then the host wrote its XML and its JSON.
  *
- * The oracle is the read's own relations: it names nineteen (the key's latest change, the version's
- * document and its interaction type, the source's bytes and slots, the source's content JSON with
- * its slots and their media, the body and its slots, the owner, the metadata, a test's tools and a
- * test's six structure relations, which an item's GET reads none of), each read at one key, so a
- * call descends at most one index of each from its root, whatever the store holds and however many
+ * The oracle is the read's own relations: an item's GET (`itemReplyOf`) names twelve (the key's
+ * latest change, the version's document, its JSON's digests and its sent digest, the source's bytes
+ * and slots, the source's content JSON with its slots and their media, the body and its slots, and
+ * the metadata), each read at one key, so a call
+ * descends at most one index of each from its root, whatever the store holds and however many
  * slots its texts hold: each slot relation is one range, joined by the host (`servedTextsOf` of
  * `#timeback/splice.ts`), so the measured item's three images cost what one does (lane
  * TIMEBACK-PERF, F1). The converted text is not read (Echo): every reply serves the version's
- * source. The key itself and a test's tool set are not read: the version names the key's name, and
- * the change says whether it holds tools. grizzle's `measure` counts what PostgreSQL did, in a
- * transaction rolled back. The store is filled first with `keys` keys, each a live item of one
- * version, each its own published package of its own text and source, so every index the read
- * descends holds that many entries beside the measured one's. Besides the counts, it logs the
- * server's execution and planning time of the read and the client's time of a whole call, so the
- * planning a prepared call pays is measured, not assumed.
+ * source. Nor are the key itself, its owner, its column title or interaction type, or any test's
+ * tools or structure: no item reply serves them (lane READ-SPLIT, Q1).
+ *
+ * Each student read's plan is held to its contract, the exact set of relations its generic plan
+ * reads, as grizzle's explain names them: an item's and a stimulus's GET their twelve, a test's
+ * GET those, its tools and its seven structure relations, `/questions`' whole items the test's key
+ * and refs with each item's twelve but its sent digest, and its listings the test's key and refs
+ * with each item's latest change, its version's JSON digests, its body, body slots and metadata, no
+ * source and no content JSON. grizzle's
+ * `measure` counts what PostgreSQL did, in a transaction rolled back. The store is filled first
+ * with `keys` keys, each a live item of one version, each its own published package of its own text
+ * and source, so every index the read descends holds that many entries beside the measured one's.
+ * Besides the counts, it logs the server's execution and planning time of the read and the client's
+ * time of a whole call, so the planning a prepared call pays is measured, not assumed.
  *
  * @module
  */
@@ -29,6 +36,7 @@ import { availableParallelism } from "node:os";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { agree, exact } from "@bjornpagen/testing/oracle";
 import { assert, describe, it } from "@effect/vitest";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
@@ -312,21 +320,116 @@ const readRelations = [
   "content_json",
   "current_change",
   "document_metadata",
-  "document_owner",
   "json_slot",
   "json_slot_media",
   "source_bytes",
   "source_slot",
-  "structure_item_ref",
-  "structure_nested_ref",
-  "structure_outcome",
-  "structure_part",
-  "structure_rule",
-  "structure_section",
-  "test_tool",
   "version_document",
-  "version_interaction",
+  "version_json",
+  "version_sent",
 ] as const;
+
+/**
+ * The relations an item's or a stimulus's GET reads, as grizzle's explain names them: its plan's
+ * contract.
+ */
+const textReplyPlan = [
+  "BodyContent",
+  "BodySlot",
+  "ContentJson",
+  "CurrentChange",
+  "DocumentMetadata",
+  "JsonSlot",
+  "JsonSlotMedia",
+  "SourceBytes",
+  "SourceSlot",
+  "VersionDocument",
+  "VersionJson",
+  "VersionSent",
+] as const;
+
+/**
+ * Each student read's plan contract: the exact relations its generic plan reads.
+ */
+const planContracts = {
+  itemReplyOf: textReplyPlan,
+  stimulusReplyOf: textReplyPlan,
+  testItemListingsOf: [
+    "BodyContent",
+    "BodySlot",
+    "CurrentChange",
+    "DocumentMetadata",
+    "StructureItemRef",
+    "VersionDocument",
+    "VersionJson",
+  ],
+  testItemsOf: [
+    "BodyContent",
+    "BodySlot",
+    "ContentJson",
+    "CurrentChange",
+    "DocumentMetadata",
+    "JsonSlot",
+    "JsonSlotMedia",
+    "SourceBytes",
+    "SourceSlot",
+    "StructureItemRef",
+    "VersionDocument",
+    "VersionJson",
+  ],
+  testReplyOf: [
+    ...textReplyPlan,
+    "StructureAttribute",
+    "StructureItemRef",
+    "StructureNestedRef",
+    "StructureOutcome",
+    "StructurePart",
+    "StructureRule",
+    "StructureSection",
+    "TestTool",
+  ],
+} as const;
+
+/**
+ * The relations a plan's nodes read, each once, in no promised order.
+ *
+ * @param plan - A statement's plan.
+ * @returns Its relations.
+ */
+const planRelationsOf = (plan: gRuntime.StatementPlan["plan"]): readonly string[] => [
+  ...new Set([
+    ...(plan.on.kind === "relation" || plan.on.kind === "index" ? [plan.on.relation] : []),
+    ...plan.children.flatMap(planRelationsOf),
+  ]),
+];
+
+/**
+ * Hold a read's plan to its contract: it reads exactly the contract's relations, by grizzle's
+ * explain of its generic plan, the plan every session serves it by.
+ *
+ * @param member - The read's member.
+ * @param explained - Its statement's plan.
+ * @param contract - The relations it reads.
+ */
+const holdsContract = (
+  member: string,
+  explained: gRuntime.StatementPlan,
+  contract: readonly string[],
+) =>
+  assertThat(
+    planRelationsOf(explained.plan),
+    setOf<string>(contract),
+    `${member}: its plan reads exactly its contract's relations`,
+  );
+
+/**
+ * How many nodes a plan holds.
+ *
+ * @param plan - A statement's plan.
+ * @returns Its nodes.
+ */
+const planNodesOf = (plan: gRuntime.StatementPlan["plan"]): number =>
+  1 + plan.children.reduce((sum, child) => sum + planNodesOf(child), 0);
 
 /**
  * The parameters and facts of a create that publishes a new item package: the key `name`, its
@@ -829,8 +932,8 @@ describe("a TimeBack GET", () => {
         yield* Effect.provide(
           Effect.gen(function* measure() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
-            const input = { facts: {}, params: { identifier: name, kind: "item" } } as const;
-            const replies = [...(yield* db.workload.replyOf.once(input))];
+            const input = { facts: {}, params: { identifier: name } } as const;
+            const replies = [...(yield* db.workload.itemReplyOf.once(input))];
             const measuredSource = itemXml(name, placeholders, stimulusUrn);
             const measuredJson = sourceFactsOf(
               measuredSource,
@@ -847,6 +950,11 @@ describe("a TimeBack GET", () => {
               Buffer.from(reply.rawXml).toString("utf8"),
               measuredSource,
               "the reply's rawXml is the version's source, never the converted text",
+            );
+            assert.deepStrictEqual(
+              g.Sha256.toHex(reply.sent),
+              g.Sha256.toHex(g.Sha256.ofBytes(utf8(measuredSource))),
+              "the reply's sent digest is the SHA-256 of the document its writer sent, which has no XML declaration to cut",
             );
             assert.strictEqual(reply.sourceSlots.length, imagePaths.length, "the source's slots");
             assert.strictEqual(
@@ -917,7 +1025,7 @@ describe("a TimeBack GET", () => {
               "the stored JSON holds no copy of its source: each text is stored once",
             );
 
-            const { tables } = yield* db.workload.replyOf.measure(input);
+            const { tables } = yield* db.workload.itemReplyOf.measure(input);
             const touched = tables.filter((table) => table.scans > 0 || table.indexes.length > 0);
 
             assert.isAtMost(touched.length, readRelations.length, "a table per relation it names");
@@ -927,16 +1035,13 @@ describe("a TimeBack GET", () => {
               assert.isAtMost(searches, 1, `${table.table}: one index descent`);
             }
 
-            const plainInput = {
-              facts: {},
-              params: { identifier: plainName, kind: "item" },
-            } as const;
+            const plainInput = { facts: {}, params: { identifier: plainName } } as const;
             assert.deepStrictEqual(
               writtenPlain,
-              [...(yield* db.workload.replyOf.once(plainInput))],
+              [...(yield* db.workload.itemReplyOf.once(plainInput))],
               "a create answers the reply a GET of its key answers, read in its own transaction",
             );
-            const plainRead = yield* db.workload.replyOf.measure(plainInput);
+            const plainRead = yield* db.workload.itemReplyOf.measure(plainInput);
             for (const table of plainRead.tables) {
               const read = table.scans > 0 || table.indexes.some((index) => index.searches > 0);
               assert.isFalse(
@@ -957,12 +1062,9 @@ describe("a TimeBack GET", () => {
               "the outside grader's handoff reads the source's exact bytes",
             );
 
-            const gone = {
-              facts: {},
-              params: { identifier: withdrawnName, kind: "item" },
-            } as const;
+            const gone = { facts: {}, params: { identifier: withdrawnName } } as const;
             assert.lengthOf(
-              [...(yield* db.workload.replyOf.once(gone))],
+              [...(yield* db.workload.itemReplyOf.once(gone))],
               0,
               "a withdrawn key's plain GET is no row, a 404",
             );
@@ -977,8 +1079,25 @@ describe("a TimeBack GET", () => {
               "a withdrawn key's kept version stays readable by its number",
             );
 
+            const plans = {
+              itemReplyOf: yield* db.workload.itemReplyOf.explain(input),
+              stimulusReplyOf: yield* db.workload.stimulusReplyOf.explain(input),
+              testItemListingsOf: yield* db.workload.testItemListingsOf.explain(input),
+              testItemsOf: yield* db.workload.testItemsOf.explain(input),
+              testReplyOf: yield* db.workload.testReplyOf.explain(input),
+            };
+            holdsContract("itemReplyOf", plans.itemReplyOf, planContracts.itemReplyOf);
+            holdsContract("stimulusReplyOf", plans.stimulusReplyOf, planContracts.stimulusReplyOf);
+            holdsContract("testReplyOf", plans.testReplyOf, planContracts.testReplyOf);
+            holdsContract("testItemsOf", plans.testItemsOf, planContracts.testItemsOf);
+            holdsContract(
+              "testItemListingsOf",
+              plans.testItemListingsOf,
+              planContracts.testItemListingsOf,
+            );
+
             const runs = yield* Effect.forEach(Array.from({ length: timedCalls }), () =>
-              db.workload.replyOf.explainAnalyze(input),
+              db.workload.itemReplyOf.explainAnalyze(input),
             );
             const execution = runs.map((one) => one.executionMs).toSorted((a, b) => a - b);
             const planning = runs.map((one) => one.planning.ms).toSorted((a, b) => a - b);
@@ -988,6 +1107,13 @@ describe("a TimeBack GET", () => {
                 executionP50: at(execution, 0.5),
                 executionP99: at(execution, 0.99),
                 keys,
+                planNodes: {
+                  itemReplyOf: planNodesOf(plans.itemReplyOf.plan),
+                  stimulusReplyOf: planNodesOf(plans.stimulusReplyOf.plan),
+                  testItemListingsOf: planNodesOf(plans.testItemListingsOf.plan),
+                  testItemsOf: planNodesOf(plans.testItemsOf.plan),
+                  testReplyOf: planNodesOf(plans.testReplyOf.plan),
+                },
                 planningP50: at(planning, 0.5),
                 touched: touched.map((table) => ({
                   searches: table.indexes.reduce((sum, index) => sum + index.searches, 0),

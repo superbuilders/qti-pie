@@ -6547,6 +6547,19 @@ against it. A reading that is not an information-model-over-XSD case says which 
   returns a refusal that carries no values, and no host can grade it: the host replies score 0, incorrect, full marks
   the item's maximum (`maximum`, `#processing/program.ts`). A blank or unposted response is NULL in both services, so such a rule credits it in both: a
   content defect of the item (DEV-RULINGS deviation 14), not a binding.
+- [`timeback-ref-identifier-key`] **A TimeBack test whose item ref's `identifier` is `""` or not in NFC is refused at publish,
+  the whole test, by a typed refusal; upstream kept such a ref.** Timeback stores a ref's identifier as the item key
+  `/questions` looks it up by (`StructureItemRef.identifier`, a `DocumentIdentifier`: non-empty, no C0 control, an NFC
+  store text), so it holds no such value. Upstream kept every ref whose `identifier` attribute is present, `""`
+  included, and never normalized it (beyond-qti-2 9d08345 `src/qti/assessment-test.ts`, `testStructure`). An
+  empty identifier is not valid QTI: a ref's `identifier` is required and an `IdentifierDType`, an `xs:NCName` (QTI
+  3.0.1 ASI XSD, `AssessmentItemRefDType`). A non-NFC one is valid QTI that this store refuses, a strict-subset refusal under Bjorn's
+  ruling of 2026-12-10 that refusing valid QTI is fine where the trust rests elsewhere. TimeBack's T0 export holds
+  none: 0 empty and 0 non-NFC ref identifiers among 1,334,400 live tests (QTI-service's GRADE census, 2026-12-12). A
+  live writer's such test is a typed refusal, never a 500; that is when this reading is revisited. Every other
+  upstream edge of a ref is kept: an absent `href` is no member and `""` stays `""`; a ref in an anonymous nested
+  section serves section `""`; a nested ref at any depth carries its own rules. (Coordinator's ruling, 2026-12-12, lane
+  READ-SPLIT.)
 
 - [`timeback-item-ref-key`] **A TimeBack test names its item by the item ref's `identifier` attribute, never by its
   `href`, and the store keys every stored ref by it.** Upstream (beyond-qti-2 9d08345) derives a test's

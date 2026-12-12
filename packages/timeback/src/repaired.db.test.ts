@@ -251,7 +251,12 @@ describe("a repaired current version", () => {
             const key = { identifier: fixed.identifier, kind: "item" as const };
 
             return [
-              [...(yield* db.workload.replyOf.once({ facts: {}, params: key }))],
+              [
+                ...(yield* db.workload.itemReplyOf.once({
+                  facts: {},
+                  params: { identifier: key.identifier },
+                })),
+              ],
               [
                 ...(yield* db.workload.replyAt.once({
                   facts: {},

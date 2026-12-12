@@ -848,9 +848,9 @@ describe("a filtered list", () => {
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
             const [toolsReply] = [
-              ...(yield* db.workload.replyOf.once({
+              ...(yield* db.workload.testReplyOf.once({
                 facts: {},
-                params: { identifier: tests[0]?.identifier ?? "", kind: "test" },
+                params: { identifier: tests[0]?.identifier ?? "" },
               })),
             ];
             assert.deepStrictEqual(

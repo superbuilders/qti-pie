@@ -79,7 +79,7 @@ export interface FilledSlot {
 }
 
 /**
- * A slot of a reply's text that a media file fills, as `replyOf` and `replyAt` of
+ * A slot of a reply's text that a media file fills, as a GET's reply and `replyAt` of
  * `#timeback/logins.ts` deliver a source's and a body's: its range and the digest of its file.
  */
 export interface DigestSlot extends ReplySlot {
@@ -110,7 +110,8 @@ export interface JsonMediaFill {
 export type AddressOf = (mediaDigest: g.Sha256) => string;
 
 /**
- * A reply as `replyOf` and `replyAt` of `#timeback/logins.ts` deliver it (Echo): its three stored
+ * A reply as a GET (`itemReplyOf`, `stimulusReplyOf`, `testReplyOf`) and `replyAt` of
+ * `#timeback/logins.ts` deliver it (Echo): its three stored
  * texts as bytes, the version's source (`rawXml`), its content JSON and its body, and each text's
  * slots, each one relation's range.
  */
@@ -134,6 +135,51 @@ export interface ServedTexts {
 }
 
 /**
+ * The host's address of a file's digest, made once a digest however many slots name it, so every
+ * slot of one reply holds the same grant.
+ *
+ * @param addressOf - The host's address of a file's digest.
+ * @returns The same, made once a digest.
+ */
+const onceEach = (addressOf: AddressOf): AddressOf => {
+  const addresses = new Map<string, string>();
+
+  return (digest) => {
+    const key = g.Sha256.toHex(digest);
+    const known = addresses.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const made = addressOf(digest);
+    addresses.set(key, made);
+
+    return made;
+  };
+};
+
+/**
+ * A reply's body as served: each media slot filled with the address of its file, one address a
+ * digest. A listing (`testItemListingsOf` of `#timeback/logins.ts`) serves its `title` and `type`
+ * from it, so a slot there is filled as an item's GET fills it.
+ *
+ * @param reply - The body and its slots.
+ * @param addressOf - The host's address of a file's digest.
+ * @returns The served body.
+ * @throws RangeError where the stored body is not UTF-8, or where {@link spliced} refuses a slot.
+ */
+export const servedBodyOf = (
+  reply: Pick<ReplyReads, "body" | "bodySlots">,
+  addressOf: AddressOf,
+): string => {
+  const address = onceEach(addressOf);
+
+  return spliced(
+    utf8.decode(reply.body),
+    reply.bodySlots.map((slot) => ({ slot, value: address(slot.mediaDigest) })),
+  );
+};
+
+/**
  * A reply's three texts as served (Echo): each media slot filled with the address of its file, one
  * address a digest however many texts and slots name it, so a reply's `rawXml`, its content JSON's
  * `rawXml` and its body agree on every grant (Neon, TIMEBACK-STRUCT r4 e2 #9); and the content
@@ -150,18 +196,7 @@ export interface ServedTexts {
  *   where {@link spliced} refuses a slot.
  */
 export const servedTextsOf = (reply: ReplyReads, addressOf: AddressOf): ServedTexts => {
-  const addresses = new Map<string, string>();
-  const address = (digest: g.Sha256): string => {
-    const key = g.Sha256.toHex(digest);
-    const known = addresses.get(key);
-    if (known !== undefined) {
-      return known;
-    }
-    const made = addressOf(digest);
-    addresses.set(key, made);
-
-    return made;
-  };
+  const address = onceEach(addressOf);
   const rawXml = spliced(
     utf8.decode(reply.rawXml),
     reply.sourceSlots.map((slot) => ({ slot, value: address(slot.mediaDigest) })),
@@ -169,10 +204,7 @@ export const servedTextsOf = (reply: ReplyReads, addressOf: AddressOf): ServedTe
   const media = new Map(reply.jsonMedia.map((fill) => [fill.place, fill.mediaDigest]));
 
   return {
-    body: spliced(
-      utf8.decode(reply.body),
-      reply.bodySlots.map((slot) => ({ slot, value: address(slot.mediaDigest) })),
-    ),
+    body: servedBodyOf(reply, address),
     content: spliced(
       utf8.decode(reply.content),
       reply.jsonSlots.map((slot): FilledSlot => {

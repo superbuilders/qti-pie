@@ -6,11 +6,11 @@
  * twice is two entries), and looks each up by its identifier attribute, never its href; and against
  * the laws that make a structure the source does not have unstorable.
  *
- * - A test's column title, not NFC and not its body's title, is served byte for byte (QTI-service's
- *   ask 4a), its body keeping its own.
+ * - A test's column title, not NFC and not its body's title, is served byte for byte by `?version=N`
+ *   (QTI-service's ask 4a), its body keeping its own.
  * - A test whose refs name A, B and A again (the canonical text's identifiers renamed `r0`, `r1`,
  *   `r2`, as pantry refuses a repeated one) answers `/questions` (`testItemsOf`) with A, B, A in
- *   document order, each its item's current reply, and its GET (`replyOf`) with its part, its
+ *   document order, each its item's current reply, and its GET (`testReplyOf`) with its part, its
  *   section, its refs, its rule and its outcome declaration as the publish stated them.
  * - A ref in a section nested in another names the nested one as its innermost section and is no
  *   direct ref of the outer one, and `?version=N` serves the source root's title.
@@ -326,9 +326,9 @@ describe("a test's structure", () => {
               })),
             ];
             const [reply] = [
-              ...(yield* db.workload.replyOf.once({
+              ...(yield* db.workload.testReplyOf.once({
                 facts: {},
-                params: { identifier: test.identifier, kind: "test" },
+                params: { identifier: test.identifier },
               })),
             ];
             const [version] = [
@@ -338,7 +338,7 @@ describe("a test's structure", () => {
               })),
             ];
             const [nested] = [
-              ...(yield* db.workload.testItemsOf.once({
+              ...(yield* db.workload.testReplyOf.once({
                 facts: {},
                 params: { identifier: nestedTest.identifier },
               })),
@@ -355,14 +355,14 @@ describe("a test's structure", () => {
           "every ref by its identifier, in document order, a repeat kept",
         );
         assert.deepStrictEqual(
-          read.questions?.refs.map((ref) => [ref.part, ref.section, ref.place]),
+          read.reply?.itemRefs.map((ref) => [ref.part, ref.section, ref.place]),
           [
             [0n, 0n, 0n],
             [0n, 0n, 1n],
             [0n, 0n, 2n],
           ],
         );
-        assert.deepStrictEqual(read.reply?.title, columnTitle, "the column title, byte for byte");
+        assert.deepStrictEqual(read.version?.title, columnTitle, "the column title, byte for byte");
         assert.strictEqual(
           textOf(read.version?.rootTitle ?? new Uint8Array()),
           test.identifier,
@@ -396,7 +396,7 @@ describe("a test's structure", () => {
             "identifier",
           );
         assert.deepStrictEqual(
-          read.nested?.refs.map((ref) => [ref.identifier, sectionOf(ref)]),
+          read.nested?.itemRefs.map((ref) => [ref.identifier, sectionOf(ref)]),
           [
             [a.identifier, "S"],
             [b.identifier, "N"],
@@ -408,7 +408,6 @@ describe("a test's structure", () => {
           "Quiz",
           "the body keeps its own title",
         );
-        assert.deepStrictEqual(read.questions?.title, columnTitle);
         assert.deepStrictEqual(
           read.reply?.parts.map((p) => [
             p.part,

@@ -1942,7 +1942,7 @@ export const filterItemFacetCountOf = g.answered(
  * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
  * window, and their count, driven by no clause (`filter*`), by an `owner=` clause the filter
  * requires (`filterOwner*`) or by one equality facet it requires (`filterFacet*`). A page's replies
- * are `repliesOf`'s.
+ * are its kind's `itemRepliesOf`, `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterMembers = {
   filterCountOf,

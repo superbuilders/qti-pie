@@ -20,7 +20,7 @@
  * measure, the explains and a read's check of its answer run after the timed runs, not before.
  *
  * With `contention` among `TIMEBACK_SLA_CALLS`, the metadata call runs again as many times with
- * probes beside it: a reader looping on `replyOf` of one of its keys, a writer looping on
+ * probes beside it: a reader looping on `itemReplyOf` of one of its keys, a writer looping on
  * publishes of new items (another key of the same kind), and one metadata write of one of its keys
  * sent once the bulk call is halfway through, each timed against a baseline of the same calls
  * before any bulk call: the wait a bulk call imposes on the calls of its keys and of their kind
@@ -1032,7 +1032,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
         const keyed = {
           facts: {},
           params: {
-            keys: [...page].map((row) => ({ identifier: row.identifier, kind: "item" as const })),
+            keys: [...page].map((row) => ({ identifier: row.identifier })),
           },
         };
         const timedRead = <A, B, E, R>(
@@ -1062,9 +1062,9 @@ const measureSlas = Effect.gen(function* measureSlas() {
           });
         const search = { facts: {}, params: { ...params, term: "\u{1f50e}none" } };
         yield* timedRead(
-          "repliesOf (a page's keys)",
-          () => db.workload.repliesOf.once(keyed),
-          () => db.workload.repliesOf.explainAnalyze(keyed),
+          "itemRepliesOf (a page's keys)",
+          () => db.workload.itemRepliesOf.once(keyed),
+          () => db.workload.itemRepliesOf.explainAnalyze(keyed),
         );
         yield* timedRead(
           "liveCountOf",
@@ -1164,7 +1164,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
       if (probed === undefined || sameKey === undefined) {
         return yield* Effect.die(new Error("a contention run needs the metadata call's keys"));
       }
-      const replyInput = { facts: {}, params: { identifier: probed, kind: "item" } } as const;
+      const replyInput = { facts: {}, params: { identifier: probed } } as const;
       const fresh = yield* documentsOf("probe", small, contentionWrites);
       let nextFresh = 0;
       const contention = yield* Effect.provide(
@@ -1196,7 +1196,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
             otherKeyWriteMs: yield* timesOf(contentionBaseline, publishFresh),
             readMs: yield* timesOf(
               contentionBaseline,
-              perCall(readerLogin)(reader.workload.replyOf.once(replyInput)),
+              perCall(readerLogin)(reader.workload.itemReplyOf.once(replyInput)),
             ),
           };
           const before = yield* Effect.forEach(
@@ -1216,7 +1216,10 @@ const measureSlas = Effect.gen(function* measureSlas() {
                 );
                 const bulkPid = yield* openTransactionOf(roles.metadata, bulkStart);
                 const readerLoop = yield* Effect.forkChild(
-                  loopUntil(done, perCall(readerLogin)(reader.workload.replyOf.once(replyInput))),
+                  loopUntil(
+                    done,
+                    perCall(readerLogin)(reader.workload.itemReplyOf.once(replyInput)),
+                  ),
                 );
                 const writerLoop = yield* Effect.forkChild(loopUntil(done, publishFresh));
                 yield* Effect.sleep(Duration.millis((summaryOf(runs).serverMedian ?? 0) / 2));

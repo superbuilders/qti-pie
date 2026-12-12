@@ -119,9 +119,9 @@ describe("a test's tools", () => {
           const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
 
           return [
-            ...(yield* db.workload.replyOf.once({
+            ...(yield* db.workload.testReplyOf.once({
               facts: {},
-              params: { identifier: "T", kind: "test" },
+              params: { identifier: "T" },
             })),
           ];
         }),
@@ -129,9 +129,9 @@ describe("a test's tools", () => {
         { local: true },
       );
       assert.deepStrictEqual(
-        [reply?.seq, reply?.number, reply?.toolsSeq],
-        [1n, 1n, 0n],
-        "the edit's change, its new version, its tools the loaded change's",
+        [reply?.number, reply?.toolsSeq],
+        [1n, 0n],
+        "the edit's new version, its tools the loaded change's",
       );
       assert.sameDeepMembers(
         (reply?.tools ?? []).map(({ enabled, tool }) => ({ enabled, tool })),
