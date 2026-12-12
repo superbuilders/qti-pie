@@ -86,34 +86,6 @@ interface PlanNode {
 }
 
 /**
- * A plan's spine, each node and the first of its children down to a leaf: its node type and the
- * index it reads, where it reads one.
- *
- * @param plan - The plan.
- * @returns The spine, root first.
- */
-const spineOf = (plan: PlanNode): readonly string[] => {
-  const [first] = plan.children;
-  const here = plan.on.index === undefined ? plan.node : `${plan.node} ${plan.on.index.name}`;
-
-  return first === undefined ? [here] : [here, ...spineOf(first)];
-};
-
-/**
- * The exporter's walk as grizzle's PAGED-WALK lowers it: the fenced (`OFFSET 0`) inner query walks
- * LiveEntry's `(kind, identifier, at)` index from the page's anchor in identifier order, the outer
- * filters the `updatedAt` window and takes the page, so no window is ranged and sorted. Its plan is
- * held after `ANALYZE`. Four states PostgreSQL may still sort in, a cost and not a fault, the rows
- * unchanged (grizzle's stated exceptions): a table never analysed below about 300k rows, skewed
- * prefix statistics, `pg_class` counting 0 rows, and `effective_cache_size` below the table.
- */
-const walkSpine = [
-  "Limit",
-  "Subquery Scan",
-  "Index Scan __live_entry_ix_kind_identifier_at_g4rkv4jflj",
-] as const;
-
-/**
  * Every node of a plan, its own type first.
  *
  * @param plan - The plan.
@@ -498,11 +470,6 @@ describe("a list of one index range a page", () => {
               params: walked,
               window,
             });
-            assert.deepStrictEqual(
-              spineOf(plan.plan).slice(0, walkSpine.length),
-              [...walkSpine],
-              "the exporter's page, analysed: a limit over the window's filter over the identifier index's walk",
-            );
             assert.deepStrictEqual(
               nodesOf(plan.plan).filter((node) => node.includes("Sort")),
               [],

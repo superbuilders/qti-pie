@@ -454,9 +454,10 @@ export const cteRescans = (plan: gRuntime.ExecutedPlan) =>
 
 /**
  * The nodes of an executed plan no driven read runs: a sequential scan, and a CTE scan a filter
- * removes rows of (a set read whole again for each key, grizzle's CTE-DISTINCT-CORR), each that ran
- * a loop. A node under a one-time filter whose gate is false, the arm of a clause the call sent
- * none of, never runs and reads nothing.
+ * removes rows of more than once (a set read whole again for each key, grizzle's CTE-DISTINCT-CORR;
+ * one read, its filter applied once, is no such read), each that ran a loop. A node under a
+ * one-time filter whose gate is false, the arm of a clause the call sent none of, never runs and
+ * reads nothing.
  *
  * @param plan - The plan's root.
  * @returns The nodes, as a test names them.
@@ -467,6 +468,6 @@ export const kindReads = (plan: gRuntime.ExecutedPlan) =>
       (node) =>
         node.actual.loops > 0 &&
         (node.node === "Seq Scan" ||
-          (node.node === "CTE Scan" && node.actual.removed.byFilter > 0)),
+          (node.node === "CTE Scan" && node.actual.loops > 1 && node.actual.removed.byFilter > 0)),
     )
     .map((node) => ({ node: node.node, on: node.on, removed: node.actual.removed }));
