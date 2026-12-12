@@ -2007,7 +2007,7 @@ const rowLocalFails = g.query(TimebackLists).rule((r) => {
       g.Logic.and([
         r.not(keyedMatchRows.bind({ rows }), { clause: c.clause }),
         r.not(
-          rowLocalHolds.bind({ rows, rowIdentifier: rowIdentifierParam, rowTitle: rowTitleParam }),
+          rowLocalHolds.bind({ rowIdentifier: rowIdentifierParam, rowTitle: rowTitleParam, rows }),
           { clause: c.clause },
         ),
       ]),
@@ -2248,31 +2248,39 @@ const rangeBefore = g.param("before", g.int8);
  * limit 1000) a window and sort page is 19–24 ms and a sweep about 1.5 s, the walk's sweep 23.7 s.
  * Never the kind's keys outside the
  * range. The range is the call's own parameters, not sent again among the clauses.
- *
- * @param field - The field the range is of.
- * @returns The query.
  */
-const rangeDrivenOf = (field: "createdAt" | "updatedAt") =>
-  g.query(TimebackLists).rule((r) => {
-    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
-      LiveEntry,
-      "rangeEntry",
-    );
-    const driving = g.Type.base(field === "createdAt" ? createdAt : updatedAt);
+const updatedInDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "rangeEntry");
 
-    return r
-      .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
-      .where(
-        g.Logic.and([
-          g.Logic.ge(driving, rangeFrom),
-          g.Logic.lt(driving, rangeBefore),
-          g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
-        ]),
-      )
-      .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
-  });
-const updatedInDrivenOf = rangeDrivenOf("updatedAt");
-const createdInDrivenOf = rangeDrivenOf("createdAt");
+  return r
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .where(
+      g.Logic.and([
+        g.Logic.ge(g.Type.base(updatedAt), rangeFrom),
+        g.Logic.lt(g.Type.base(updatedAt), rangeBefore),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * The listing driven by a `createdAt` range, as {@link updatedInDrivenOf} is by an `updatedAt` one.
+ */
+const createdInDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "rangeEntry");
+
+  return r
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .where(
+      g.Logic.and([
+        g.Logic.ge(g.Type.base(createdAt), rangeFrom),
+        g.Logic.lt(g.Type.base(createdAt), rangeBefore),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
 
 /**
  * The folded term a prompt-driven filter's `search=` clause names, TimeBack's items' `search=`

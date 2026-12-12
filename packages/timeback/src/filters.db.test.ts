@@ -2057,7 +2057,10 @@ describe("a filtered list", () => {
                       .map((row) => row.identifier);
                     const walkRows = noRows();
                     walkRows.textAll.push({ field: "type", op: "eq", value: "choice" });
-                    walkRows.itemFacets.push(...rows.itemFacets, { facet: "subject", value: "Math" });
+                    for (const facet of rows.itemFacets) {
+                      walkRows.itemFacets.push(facet);
+                    }
+                    walkRows.itemFacets.push({ facet: "subject", value: "Math" });
                     const listed = [
                       ...(yield* scanDb.workload.filterItemFacetIdentifierAsc.once({
                         facts: {},
@@ -2168,11 +2171,11 @@ describe("a filtered list", () => {
                       rows.matchAll.push({ clause: "0", field: "identifier", pattern });
                     }
                     const params = { ...rows, facet: "type", kind: "item", value: "choice" } as const;
-                    const holds = (text: string) => regex.as(pattern, "isu").test(text);
+                    const matchesText = (text: string) => regex.as(pattern, "isu").test(text);
                     const expected = choices
                       .filter(
                         (row) =>
-                          holds(folded(row.title)) || (query && holds(row.identifier)),
+                          matchesText(folded(row.title)) || (query && matchesText(row.identifier)),
                       )
                       .map((row) => row.identifier);
                     const listed = [

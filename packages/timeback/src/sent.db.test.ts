@@ -35,7 +35,6 @@ import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
-import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { folded } from "#timeback/fold.ts";
@@ -616,9 +615,9 @@ describe("a metadata value in no NFC", () => {
           login: writerLogin,
           pool: { instances: 1, kind: "kept" },
         });
-        const reader = gRuntime.DbLayer.make({
+        const scan = gRuntime.DbLayer.make({
           ...connection,
-          login: readerLogin,
+          login: scanLogin,
           pool: { instances: 1, kind: "kept" },
         });
         yield* Effect.provide(

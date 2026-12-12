@@ -269,10 +269,10 @@ describe("a filter driven by a time range", () => {
                     | "createdAt"
                     | "updatedAt"
                   >([
-                    ...besides.map((one) => one.name),
-                    ...ranges.map((one) => one.name),
                     "createdAt",
                     "updatedAt",
+                    ...besides.map((one) => one.name),
+                    ...ranges.map((one) => one.name),
                   ]),
                   generator: (source) => ({
                     beside: source.draw(element(besides)),
