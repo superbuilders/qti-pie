@@ -1708,6 +1708,11 @@ const readingEntries = {
       "processing's `Text` and `textOf` (`packages/processing/src/value.ts`), plate's `PostedResponses` (`packages/plate/src/codec/values.ts`), the ledger's `feedbackOf` (`packages/ledger/src/evaluation-programs.ts`) and CAT's text readers (`packages/ledger/src/cat/validate.ts`); grizzle's NFC CHECK on every stored text column refuses the rest",
     status: "reading",
   },
+  "timeback-item-ref-key": {
+    owner:
+      "`@qti-pie/timeback`'s publish refuses under `references` a converted document whose item or stimulus ref's `href` is not `referenceUrnOf` the key munge states for it, the source's `identifier` (`src/publish.ts`, `src/munged.ts`, `src/urn.ts`), so every stored ref is keyed by its `identifier` as upstream reads it, held by `src/publish.test.ts`; pantry stores items as written",
+    status: "G",
+  },
   "timeback-overfull": {
     owner:
       "`@qti-pie/processing/alpha/service.ts`'s `timeBackResponses` (`src/alpha/timeback-responses.ts`), which refuses several different texts for a single response in TimeBack's binding alone; pantry stores items as written",
