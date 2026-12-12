@@ -73,7 +73,12 @@
  * matches none of its field's values (no value among them), the negation of each key and clause
  * some value matches (grizzle's EVERY over a pattern column); an alternative one holds where some
  * clause's pattern matches. A time or a count is no `~` field, so the host refuses `~` there before
- * any call (upstream's matched nothing), and `rawXml~` is out of scope (RAWXML-SEARCH-DEFERRED). An
+ * any call (upstream's matched nothing). A `rawXml~` clause (`rawXmlAll`, `rawXmlAny`) carries its
+ * own pattern too, read under `isu` as upstream's `raw_xml ~*`, over the text of the key's stored
+ * source; it is no field of `ListTextField`, so no other comparison of `rawXml` can be sent, and it
+ * never drives a page: every family binds it as a check at each key its driver reads, the key's
+ * `VersionDocument` row and its `SourceBytes` row probed by their keys and k patterns tested over
+ * the source's bytes, O(the bytes of the keys read), each rule stated after every cheaper one. An
  * unanchored match is no seek: each clause's pattern is tested once per call against each live key
  * of the kind's value it reads, the list's rows driving the read so PostgreSQL compiles each
  * pattern once however many the call sends (grizzle's pattern sets), O(clauses × live keys of the
@@ -102,6 +107,7 @@ import {
   MetadataString,
   MetadataText,
   ReferenceTarget,
+  SourceBytes,
   TestModeKind,
   Timeback,
   TimebackLists,
@@ -180,6 +186,17 @@ const metaMatchClause = {
   path: MetadataPath,
   pattern: g.Text.patternColumn("iu"),
 } as const;
+
+/**
+ * A `rawXml~` clause: its own pattern, read as upstream's `(raw_xml COLLATE "en_US.utf8") ~*
+ * pattern` reads it (`isu`), over the text a live key's stored source spells (`SourceBytes.bytes`,
+ * UTF-8 by its column's CHECK, so `Bytes.utf8Text` never raises). The stored source is TimeBack's
+ * `raw_xml` but for its media addresses, each written as its placeholder
+ * (`urn:timeback:media:<64 hex>`), so a pattern that reads an address matches the placeholder where
+ * upstream's matched the address. A source grizzle's grammar refuses fails the call before any
+ * SQL, its `input` error naming its row (`rawXmlAll[1].pattern`).
+ */
+const rawXmlClause = { clause: ClauseNumber, pattern: g.Text.patternColumn("isu") } as const;
 
 /**
  * Each live key of the kind and each positive text clause its field's value meets.
@@ -1045,6 +1062,28 @@ const metaMatches = g.query(Timeback).rule((r) => {
 });
 
 /**
+ * Each live key of the kind and each `rawXml~` clause whose pattern matches the text of the key's
+ * live version's stored source: the version's `VersionDocument` row and its source's `SourceBytes`
+ * row, each read by its key, the pattern run once over the bytes.
+ */
+const sourceMatches = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", rawXmlClause);
+  const c = g.v(clauses, "sourceMatchesClause");
+  const e = g.v(LiveEntry, "sourceMatches");
+  const { source } = g.v(VersionDocument, "sourceMatchesVersion");
+  const { bytes } = g.v(SourceBytes, "sourceMatchesSource");
+
+  return r
+    .match(clauses, { clause: c.clause, pattern: c.pattern })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+    .match(VersionDocument, { identifier: e.identifier, kind: listKind, number: e.version, source })
+    .match(SourceBytes, { bytes, source })
+    .where(g.Text.matches(g.Bytes.utf8Text(bytes), c.pattern))
+    .find({ clause: c.clause, identifier: e.identifier });
+});
+
+/**
  * Each live key of the kind a required clause or facet fails: a positive clause its field meets
  * with no value, a `!=` clause whose bound its field holds, a facet it does not have. Each rule is
  * of one field, gated by an uncorrelated `EXISTS` of its clauses of that field, PostgreSQL's
@@ -1371,6 +1410,19 @@ const allFails = g
       .match(LiveEntry, { identifier: e.identifier, kind: listKind })
       .where(r.not(matched, { clause: c.clause, identifier: e.identifier }))
       .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("rawXmlAll", rawXmlClause);
+    const matched = sourceMatches.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "rawXmlAllClause");
+    const e = g.v(LiveEntry, "rawXmlAllKey");
+
+    return r
+      .match(clauses, { clause: c.clause })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(r.not(matched, { clause: c.clause, identifier: e.identifier }))
+      .find({ identifier: e.identifier });
   });
 
 /**
@@ -1397,6 +1449,28 @@ const metaHeld = g.query(Timeback).rule((r) => {
   const { identifier } = g.v(matched, "metaMatchAnyMet");
 
   return r.match(matched, { identifier }).find({ identifier });
+});
+
+/**
+ * Each live key of the kind some alternative `rawXml~` clause matches: at each clause row, the
+ * existence of {@link sourceMatches}' row at the key, the same shape as {@link allFails}' `r.not`
+ * of it, so each is tested at the key a page or a count reads, its `SourceBytes` row probed by the
+ * key's own source and k patterns tested over it: one shape for EVERY and ANY. (Read as the rows
+ * of the bound query instead, as {@link textHeld} reads its own, grizzle before `22ffa2b2` lowered
+ * the source as a read of every stored source at each key; docs/grizzle-findings.md.)
+ */
+const sourceHeld = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("rawXmlAny", rawXmlClause);
+  const matched = sourceMatches.bind({ clauses, kind: listKind });
+  const c = g.v(clauses, "rawXmlAnyClause");
+  const e = g.v(LiveEntry, "rawXmlAnyKey");
+
+  return r
+    .match(clauses, { clause: c.clause })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+    .where(r.exists(matched, { clause: c.clause, identifier: e.identifier }))
+    .find({ identifier: e.identifier });
 });
 
 /**
@@ -1591,6 +1665,15 @@ const anyHolds = g
     const { identifier } = g.v(held, "metaMatchAnyHeld");
 
     return r.match(held, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const held = sourceHeld.bind({
+      kind: listKind,
+      rawXmlAny: r.relation("rawXmlAny", rawXmlClause),
+    });
+    const { identifier } = g.v(held, "rawXmlAnyHeld");
+
+    return r.match(held, { identifier }).find({ identifier });
   });
 
 /**
@@ -1610,6 +1693,7 @@ const requiredOf = (r: g.Rule<typeof TimebackLists>) => ({
   metaMatchAll: r.relation("metaMatchAll", metaMatchClause),
   modes: r.relation("modes", modeClause),
   prompts: r.relation("prompts", promptClause),
+  rawXmlAll: r.relation("rawXmlAll", rawXmlClause),
   textAll: r.relation("textAll", textClause),
   textAllNe: r.relation("textAllNe", textNeClause),
   timeAll: r.relation("timeAll", timeClause),
@@ -1630,6 +1714,7 @@ const alternativesOf = (r: g.Rule<typeof TimebackLists>) => ({
   metaAny: r.relation("metaAny", metaClause),
   metaAnyNe: r.relation("metaAnyNe", metaNeClause),
   metaMatchAny: r.relation("metaMatchAny", metaMatchClause),
+  rawXmlAny: r.relation("rawXmlAny", rawXmlClause),
   textAny: r.relation("textAny", textClause),
   textAnyNe: r.relation("textAnyNe", textNeClause),
   timeAny: r.relation("timeAny", timeClause),
@@ -1673,6 +1758,7 @@ const matching = g.query(TimebackLists).rule((r) => {
               r.exists(alternatives.metaAny, {}),
               r.exists(alternatives.metaAnyNe, {}),
               r.exists(alternatives.metaMatchAny, {}),
+              r.exists(alternatives.rawXmlAny, {}),
               r.exists(alternatives.textAny, {}),
               r.exists(alternatives.textAnyNe, {}),
               r.exists(alternatives.timeAny, {}),
@@ -1726,7 +1812,9 @@ const noClauseOf = (r: g.Rule<typeof TimebackLists>) => {
       r.exists(clauses.metaAny, {}),
       r.exists(clauses.metaAnyNe, {}),
       r.exists(clauses.metaMatchAll, {}),
+      r.exists(clauses.rawXmlAll, {}),
       r.exists(clauses.metaMatchAny, {}),
+      r.exists(clauses.rawXmlAny, {}),
       r.exists(clauses.modes, {}),
       r.exists(clauses.prompts, {}),
       r.exists(clauses.textAll, {}),

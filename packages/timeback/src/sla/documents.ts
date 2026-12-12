@@ -52,6 +52,11 @@ export type DocumentShape =
       readonly bytes: number;
       readonly kind: "item";
       readonly media: number;
+      /**
+       * The body's paragraph in place of its filler, a text of no markup, so a test stores a
+       * source of the characters it chooses; `bytes` is then not read.
+       */
+      readonly prose?: string;
       readonly stimulusRefs: number;
     }
   | {
@@ -486,9 +491,10 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
         ? itemText(
             identifier,
             shape,
-            fillerOf(
-              Math.max(0, shape.bytes - new TextEncoder().encode(itemText("", shape, "")).length),
-            ),
+            shape.prose ??
+              fillerOf(
+                Math.max(0, shape.bytes - new TextEncoder().encode(itemText("", shape, "")).length),
+              ),
           )
         : testText(identifier, shape.itemRefs, shape.refNames ?? [], shape.nested === true);
     const program = yield* admitted(path, type, text, media);

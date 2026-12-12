@@ -4916,3 +4916,68 @@ driven by `LiveEntry`, an index probe a live key (124 loops), its rows then hash
 pattern tested per string and clause, never a read driven by the clause rows (at most 79 loops). Bound: one range of
 `MetadataString`'s `(kind, depth, path, value_digest)` index a clause row, each pattern compiled once a call. Grizzle's
 PATTERN-PERKEY (driving a pattern clause's read by its rows) is the fix; the law stays red, not marked, until it lands.
+
+## A pattern list's match read as the rows of a filter query, an ANY of `r.match(held)`, lowers its stored source as an uncorrelated LATERAL over the whole table, the key's equality applied after the regex (grizzle defect; at `e09f6a89`, PATTERN-PERKEY; fixed by `22ffa2b2`, where the source is read at each walked key through its version; lane UTF8-RAWXML-2, 2026-12-12)
+
+Timeback's `rawXml~` clauses (`packages/timeback/src/filters.ts`, `rawXmlClause`, `sourceMatches`)
+test each clause row's pattern (`Text.patternColumn("isu")`) against the text of a live key's
+stored source: `LiveEntry(identifier, kind, version)` → `VersionDocument(identifier, kind,
+number).source` → `SourceBytes(source).bytes`, `Text.matches(Bytes.utf8Text(bytes), c.pattern)`.
+EVERY (`rawXmlAll`) reads it as `r.not(sourceMatches.bind(…), { clause, identifier })` under each
+clause row and lowers per key: one `version_document` probe, one `source_bytes` probe by the
+key's source inside the pattern-major fence, k tests.
+
+ANY spelled as the rows of the bound query, `r.match(sourceMatches.bind({ clauses: rawXmlAny,
+… }), { identifier })` (as `textHeld` and `metaHeld` read theirs), lowers in `filter<Sort><Dir>`'s
+`anyHolds` arm to
+
+```sql
+CROSS JOIN LATERAL (SELECT "r236"."bytes", "r236"."source" FROM "timeback_stored"."source_bytes" AS "r236" OFFSET 0) AS "r235"("c1201", "c1202")
+… ORDER BY "r234"."c1198" OFFSET 0) AS "r233"(…)
+WHERE "r230"."identifier" = "r43"."identifier"
+  AND ("pg_catalog"."convert_from"("r233"."c1208", 'UTF8') ~ "r233"."c1206" AND "r231"."source" = "r233"."c1207" …)
+```
+
+every stored source (every kind and every kept version, 138 GiB on the full load) tested against
+every row's pattern at each walked key, the key's `source` equality applied above the fence. The
+cause is the filter shape's rule "a pattern filter's match runs over its own sources before any
+probe of the rest" (docs/reads-and-writes.md, the pattern-column paragraph at `e09f6a89`; the
+fence of lower/conservative/filter/index.ts): the match's own source is `SourceBytes`, keyed by
+`source`, which only the joined `VersionDocument` row binds, so the restriction never enters the
+fence. The same read spelled as an existence at each clause row, `match(clauses c).match(LiveEntry
+e).where(r.exists(sourceMatches.bind(…), { clause: c.clause, identifier: e.identifier }))`, lowers
+like EVERY, `source_bytes` probed by the key's source inside the fence.
+
+Reproduction, needing nothing of this repository: a schema of `Doc(id, version)`, `Ver(id,
+number, blob)` keyed `(id, number)` and `Blob(blob, body)` keyed `blob`; a read
+`q = query(S).rule(r => r.match(clauses{clause, pattern: patternColumn("isu")}, …).match(Doc{id,
+version}).match(Ver{id, number: version, blob}).match(Blob{blob, body}).where(Text.matches(body,
+c.pattern)).find({ clause, id }))`; and a page over `Doc` whose ANY arm is `r.match(q.bind(…),
+{ id })`. Its served SQL holds `Blob` as an uncorrelated LATERAL with `OFFSET 0`, the `blob`
+equality outside it.
+
+Workaround: none needed; ANY is spelled as the existence at each clause row, one shape for EVERY
+and ANY (the coordinator's ruling, 2026-12-12).
+
+Recorded beside it, not built: an unnarrowed `rawXml~` (alone, or beside `subject=`/`grade=`
+params) reads every live item's source, 77.9 GB a count, the floor of an unanchored regex over
+unindexed text and upstream's own (beyond-qti-2 9d08345 has no index on `raw_xml`; its every list
+ran `count(*)` under the same predicate, `src/db/document-store.ts:333`). Stored trigram facts
+over the sources would make a literal-bearing pattern a seek; a post-switch question.
+
+## An existence test over a query of several rules reads them as a `UNION` (distinct), so every rule runs at every key and a costly rule stated last is never spared (grizzle defect; at `e09f6a89` and `22ffa2b2`; fixed by `a0047237`, UNION-ALL-EXISTS: a set union only an existence test reads is `UNION ALL`, stopping at the first arm that yields a row; lane UTF8-RAWXML-2, 2026-12-12)
+
+Timeback's `allFails` (`packages/timeback/src/filters.ts`) is one query of a rule a clause family,
+read by every family as `r.not(fails, { identifier })` at each key its driver or walk reaches. grizzle
+lowers its rules as arms joined by `UNION` inside the `NOT EXISTS` at the key, so PostgreSQL evaluates
+every arm, deduplicating, before the existence test sees a row. The `rawXml~` rule, stated last, then
+reads the source of every walked key, even a key an earlier, cheap rule already failed.
+
+Measured (`packages/timeback/src/raw-xml.db.test.ts`, the `it.fails` case; repro with its served SQL and
+executed plan at `~/.cache/qti-pie/rawxml-budget/`): `filterCountOf` of `rawXmlAll` beside `identifier >=`
+the last 50 of 1,000 analysed items walks the kind's 1,000 keys (the general family's count), the
+identifier rule at loops 1,000 (0.95 rows a loop: 950 keys fail it), and the `rawXml~` rule's SourceBytes
+probe at loops 1,000, rows 1, correlated to the walked key through its `VersionDocument.source`: 1,000
+sources read where 50 suffice. Fix sought: an existence test over a union of rules reads its arms in rule
+order as `UNION ALL` and stops at the first row. Workaround: none. At `a0047237` the count reads at most the range's 51 sources, a live assertion of
+`raw-xml.db.test.ts`.
