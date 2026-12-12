@@ -108,6 +108,7 @@ const facetCountOf = g.answered(
         identifier: f.identifier,
         kind: listKind,
         ordinal: f.ordinal,
+        titleFolded: f.titleFolded,
         titleOrder: f.titleOrder,
         updatedAt: f.updatedAt,
         value: facetValue,
