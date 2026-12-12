@@ -452,17 +452,20 @@ export const DocumentTime = g.domain(documentTimeKey, "DocumentTime", g.int8, (t
 );
 
 /**
- * A metadata value: any JSON value (RFC 8259) a document's `metadata` holds, a scalar, an array
- * and `null` among them, as its RFC 8785 canonical form (JCS: members sorted by their names' UTF-16
+ * A metadata value: any JSON value (RFC 8259) a document's `metadata` holds, a scalar, an array and
+ * `null` among them, as its RFC 8785 canonical form (JCS: members sorted by their names' UTF-16
  * code units, no insignificant whitespace, numbers in ECMAScript's shortest form), UTF-8: the text
  * leads with a JSON value's first character and holds no control character, which JCS escapes. The
  * writer canonicalizes; equal values are equal texts. A number is the double TimeBack's own reply
  * served (its driver reads `jsonb` with `JSON.parse`), so JCS loses nothing a caller saw. A list
  * filters on its strings, every one of them stored beside it ({@link MetadataString}), so a path a
- * write adds is filterable at once. DRAFT bound, set from the census.
+ * write adds is filterable at once. Within the most bytes PostgreSQL checks as NFC
+ * (`nfcTextMaxBytes`, 178,956,971), the stored text's own bound, so every metadata source of at
+ * most `metadataSourceBytesMax` bytes is stored (`#timeback/metadata.ts`, fate
+ * metadata-nfc-at-write).
  */
 export const MetadataJson = g.str.and(
-  g.str.bytes(1_048_576),
+  g.str.bytes(g.nfcTextMaxBytes),
   g.str.regex('^["\\-0-9\\[ftn{][^\\u{1}-\\u{1F}]*$', "u"),
 );
 

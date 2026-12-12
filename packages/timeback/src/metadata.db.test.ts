@@ -3,15 +3,16 @@
  *
  * - **The strings a list filter finds**: PostgreSQL's own `jsonb_path_exists`, the old service's
  *   filter (beyond-qti-2 `src/db/list-predicates.ts` `jsonPredicate`, lax mode, `$."k1"…."kn" ? (@
- *   == "v")`): over every value built from a string by up to four of seven steps (wrapped in an
- *   array of one or of two, or as the member of an object under `a`, `b`, the empty name or `a.b`,
- *   or beside a second member), and every path of up to four keys of `a`, `b` and the empty name
- *   with each of two strings, the filter finds the string at the path exactly where the facts hold
- *   a row of that path, depth and string.
+ *   == "v")`), over the value's JSON text in NFC, as the store holds it (fate
+ *   metadata-nfc-at-write): over every value built from `x` or a decomposed `é` by up to four of
+ *   seven steps (wrapped in an array of one or of two, or as the member of an object under `a`,
+ *   `b`, the empty name or `a.b`, or beside a second member), and every path of up to four keys of
+ *   `a`, `b` and the empty name with each of `x`, `y` and `é`, the filter finds the string at the
+ *   path exactly where the facts hold a row of that path, depth and string.
  * - **The canonical text**: RFC 8785's own examples (§3.2.3's sort of member names by UTF-16 code
  *   units and §3.2.4's whole value).
  * - **A value the store cannot hold** is refused, where PostgreSQL's `jsonb` refuses it (U+0000, an
- *   unpaired surrogate) and where grizzle does (a text not in NFC).
+ *   unpaired surrogate). A text in no NFC is stored as its NFC (`#timeback/metadata.test.ts`).
  *
  * @module
  */
@@ -52,10 +53,11 @@ const steps = dictionary<(value: MetadataValue) => MetadataValue>([
 ]);
 
 /**
- * Every value built from the string `x` by up to four steps, each step any of {@link steps}.
+ * Every value built from the string `x`, or `é` decomposed (`e` and a combining acute, not in NFC,
+ * which the store holds as its NFC), by up to four steps, each step any of {@link steps}.
  */
 const valueSpace: Gen<MetadataValue> = (source) => {
-  let value: MetadataValue = "x";
+  let value: MetadataValue = source.draw(word(dictionary(["x", "e\u0301"])));
   for (let step = source.draw(int(0, 4)); step > 0; step -= 1) {
     value = source.draw(word(steps))(value);
   }
@@ -80,7 +82,7 @@ const pathsOf = (depth: number): readonly (readonly string[])[] =>
 const probes: readonly { readonly path: readonly string[]; readonly text: string }[] = [
   ...new Map(
     pathsOf(4).flatMap((path) =>
-      ["x", "y"].map((text) => [JSON.stringify([path, text]), { path, text }] as const),
+      ["x", "y", "\u00e9"].map((text) => [JSON.stringify([path, text]), { path, text }] as const),
     ),
   ).values(),
 ];
@@ -96,13 +98,12 @@ const jsonPathOf = (probe: (typeof probes)[number]) =>
 
 /**
  * Each text the store cannot hold, with the reason a refusal names: U+0000, a lone surrogate of
- * either half, a text not in NFC (`e` and a combining acute).
+ * either half.
  */
-const faults = dictionary<readonly [string, "nfc" | "nul" | "surrogate"]>([
+const faults = dictionary<readonly [string, "nul" | "surrogate"]>([
   ["x\u0000", "nul"],
   ["\ud800", "surrogate"],
   ["\udc00", "surrogate"],
-  ["e\u0301", "nfc"],
 ]);
 
 /**
@@ -120,7 +121,7 @@ const placements = dictionary<(text: string) => MetadataValue>([
 /**
  * Every refused value: each fault at each placement, with the fault's reason.
  */
-const refusedSpace: Gen<readonly [MetadataValue, "nfc" | "nul" | "surrogate"]> = (source) => {
+const refusedSpace: Gen<readonly [MetadataValue, "nul" | "surrogate"]> = (source) => {
   const [text, reason] = source.draw(word(faults));
 
   return [source.draw(word(placements))(text), reason];
@@ -140,14 +141,14 @@ describe("metadataFactsOf", () => {
         ctx,
         exhaust(
           {
-            box: "every value built from a string by up to four steps (wrapped in an array of one or of two, the member of an object under a, b, the empty name or a.b, or beside a second member), each against every path of up to four keys of a, b and the empty name with each of two strings",
+            box: "every value built from x or a decomposed é by up to four steps (wrapped in an array of one or of two, the member of an object under a, b, the empty name or a.b, or beside a second member), each against every path of up to four keys of a, b and the empty name with each of x, y and é",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"found" | "missed">(["found", "missed"]),
             generator: valueSpace,
             literal: (value) => JSON.stringify(value),
             oracle: {
               kind: "postgresql",
-              name: "jsonb_path_exists in lax mode, the old service's list filter",
+              name: "jsonb_path_exists in lax mode, the old service's list filter, over the value's JSON text in NFC",
             },
             suite: "timeback/metadata/filter",
           },
@@ -166,7 +167,7 @@ describe("metadataFactsOf", () => {
               const oracle = yield* Effect.promise(() =>
                 client.query<{ found: boolean }>(
                   "SELECT pg_catalog.jsonb_path_exists($1::jsonb, p::jsonpath) AS found FROM pg_catalog.unnest($2::text[]) WITH ORDINALITY AS u(p, n) ORDER BY n",
-                  [JSON.stringify(value), paths],
+                  [JSON.stringify(value).normalize("NFC"), paths],
                 ),
               );
               probes.forEach((probe, k) => {
@@ -181,42 +182,50 @@ describe("metadataFactsOf", () => {
                   `${JSON.stringify(value)} at ${jsonPathOf(probe)}: facts ${String(held)}, jsonb_path_exists ${String(exists)}`,
                 );
               });
-              assert.strictEqual(facts.success.DocumentMetadata[0]?.value, metadataTextOf(value));
+              const sentNfc: unknown = JSON.parse(JSON.stringify(value).normalize("NFC"));
+              assert.strictEqual(
+                facts.success.DocumentMetadata[0]?.value,
+                metadataTextOf(isMetadataValue(sentNfc) ? sentNfc : null),
+              );
             }),
         ),
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect(
-    "refuses U+0000 and an unpaired surrogate as PostgreSQL's jsonb does, and text not in NFC",
-    (ctx) =>
-      searched(
-        ctx,
-        exhaust(
-          {
-            box: "U+0000, a lone high or low surrogate and a text not in NFC, each as a member's value, a member's name, an array's element, a nested member's name and the value of a dotted name",
-            caseHang: Duration.seconds(10),
-            coverage: requiredInSpace<"nfc" | "nul" | "surrogate">(["nfc", "nul", "surrogate"]),
-            generator: refusedSpace,
-            literal: ([value]) => JSON.stringify(value),
-            oracle: {
-              kind: "specification",
-              name: "PostgreSQL's jsonb input (no U+0000, no unpaired surrogate) and grizzle's text (NFC)",
-            },
-            suite: "timeback/metadata/refused",
+  it.effect("refuses U+0000 and an unpaired surrogate as PostgreSQL's jsonb does", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "U+0000 and a lone high or low surrogate, each as a member's value, a member's name, an array's element, a nested member's name and the value of a dotted name",
+          caseHang: Duration.seconds(10),
+          coverage: requiredInSpace<"nul" | "surrogate">(["nul", "surrogate"]),
+          generator: refusedSpace,
+          literal: ([value]) => JSON.stringify(value),
+          oracle: {
+            kind: "specification",
+            name: "PostgreSQL's jsonb input (no U+0000, no unpaired surrogate)",
           },
-          ([value, reason], c) =>
-            Effect.sync(() => {
-              c.note(reason);
-              const facts = metadataFactsOf(change, value);
-              assert.isTrue(Result.isFailure(facts), JSON.stringify(value));
-              if (Result.isFailure(facts)) {
-                assert.strictEqual(facts.failure.reason, reason, JSON.stringify(value));
-              }
-            }),
-        ),
+          suite: "timeback/metadata/refused",
+        },
+        ([value, reason], c) =>
+          Effect.sync(() => {
+            c.note(reason);
+            const facts = metadataFactsOf(change, value);
+            assert.isTrue(Result.isFailure(facts), JSON.stringify(value));
+            if (Result.isFailure(facts)) {
+              assert.strictEqual(
+                facts.failure._tag === "MetadataRefused"
+                  ? facts.failure.reason
+                  : facts.failure._tag,
+                reason,
+                JSON.stringify(value),
+              );
+            }
+          }),
       ),
+    ),
   );
 });
 

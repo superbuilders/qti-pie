@@ -6575,6 +6575,53 @@ against it. A reading that is not an information-model-over-XSD case says which 
   current row) 11 item titles have a key past the bound (the longest 6,313 bytes of key, `question_797972`'s), and no
   two distinct titles of one kind share a key (lane BASE-REDS, 2026-12-12; QTI-service's ruling, 2026-12-12).
 
+## TimeBack's metadata
+
+- [`metadata-nfc-at-write`] **A document's metadata is stored with every string and member name in NFC: a value sent
+  in another form reads back canonically equivalent, not byte for byte, and one whose object holds two member names
+  of one NFC is refused.** TimeBack stored `metadata` as `jsonb` and normalized nothing (beyond-qti-2
+  `src/db/document-store.ts`), so a PUT of a string in no NFC answered 200 and read back as sent; the store holds every
+  text in NFC (grizzle refuses any other form and normalizes none), so `metadataFactsOf`
+  (`@qti-pie/timeback/metadata.ts`), the one builder of every write's metadata facts, the loader's and the live PUT's
+  alike, first takes the value through `metadataNfcOf`, the one normalization of metadata: each string and each
+  member name becomes its NFC (UAX #15), and a value of no text outside NFC is stored as it was sent. Its read
+  (`DocumentMetadata.value`, every reply's `metadata`) is then the NFC of the sent value: its strings canonically
+  equivalent to what was sent, and different bytes only where the sent text was in no NFC. `metadata.<path>=` and
+  every comparison of a list's filter read the stored strings, so a bound finds a string by its NFC, which is the only
+  form a bound can take (a filter's bound is a text parameter). An object two of whose member names have one NFC,
+  which TimeBack stored as two members, is refused whole as `MetadataNamesCollide` (exported by
+  `@qti-pie/timeback/metadata.ts`), naming the object and the name, rather than merged. The evidence (lane META-NFC,
+  2026-12-12): in T0 (`dump-t0-1212`, all six document tables, 10,055,415 rows, 3,874,200 holding metadata) 254 item
+  versions of 254 identifiers hold 255 strings in no NFC (at `title` 236, `explanation` 16, `old-xml` 2,
+  `xml-from-2026-03-02` 1; each an `o`, `y` or `u` and a combining macron, circumflex or diaeresis), sub21's full scan
+  finds the same, and no object holds two member names of one NFC; over the 86-day replay
+  (`~/.cache/qti-service/replay/requests`, 596 parts, 430,475,941 requests) 0 requests carried a text in no NFC in any
+  query parameter's name or value (580 carried non-ASCII text, all NFC; 10,495 named `metadata.`, `subject` or
+  `grade`), and of the 2,274,461 writes (`PUT` or `POST` to `/api/assessment-items`, `-tests` or `-stimuli`) whose body
+  carried `metadata`, 8 held a text in no NFC (4 answered 200, 4 409) and 0 an object with two member names of one
+  NFC. `src/metadata.test.ts` holds the normalization against the NFC of the value's whole JSON text, T0's 255
+  shapes, and the refusal; `src/sent.db.test.ts` holds that the loader and a PUT store the same value as its NFC and
+  that `metadata.<path>=` finds both keys by it; `src/metadata.db.test.ts` holds the strings a filter finds against
+  PostgreSQL's `jsonb_path_exists` over the NFC of the value's text (QTI-service's ruling and the release coordinator's,
+  2026-12-12).
+
+- [`metadata-source-bound`] **A metadata value is stored whenever its canonical text fits the store's text,
+  178,956,971 bytes; every value sent as at most 34,087,042 bytes of JSON fits, below upstream's 50 MiB request
+  body.** TimeBack stored `metadata` as `jsonb` within a request body of at most 52,428,800 bytes
+  (beyond-qti-2 9d08345 `src/http/request.ts` `MAX_BODY_BYTES`); the store holds a value's RFC 8785 canonical text
+  in NFC (`DocumentMetadata.value`, `MetadataJson`), a stored text, so within grizzle's `nfcTextMaxBytes`, the most
+  PostgreSQL checks as NFC. A canonical text grows at most 21/4 over any JSON source of its value (`canonicalGrowth`
+  of `@qti-pie/timeback/metadata.ts`: the number `1e20`, four bytes written as 21 digits; a string's character at
+  most threefold, by NFC alone), so every source of at most ⌊178,956,971 × 4 / 21⌋ = 34,087,042 bytes
+  (`metadataSourceBytesMax`) is stored, and a value whose canonical text is longer is refused whole as
+  `MetadataTooLong` (exported by `@qti-pie/timeback/metadata.ts`, naming its bytes and both bounds), where upstream
+  could have stored a source up to 50 MiB. The evidence (lane META-NFC, 2026-12-12): T0's largest metadata is
+  1,998,714 bytes as canonical text (sub21's full scan, a test of `playcademy`'s, refused under the 1 MiB bound this
+  replaced), and over the 86-day replay the largest metadata a write carried is 161,233 bytes of compact JSON
+  (`PUT /api/assessment-items/aphg-frq-v2-wip3-3-6-prod-1`, 1,240,247 write records scanned; lane TIMEBACK-PERF's
+  `ds3/putmeta.json`). `src/metadata.test.ts` holds the growth by token class, exhaustively (every number of at most
+  five bytes, every scalar value raw and escaped), and the bound at its byte and one past it.
+
 ## The scoring law's reach
 
 - [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own

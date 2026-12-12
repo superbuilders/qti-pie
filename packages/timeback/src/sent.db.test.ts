@@ -13,6 +13,11 @@
  * XML 1.0 excludes, is refused, typed, before any row. The no-op's read, `documentOf`, is held to
  * one probe of each relation it reads.
  *
+ * A metadata value in no NFC (fate metadata-nfc-at-write) is stored as its NFC by the loader and by
+ * a PUT alike, both building their facts by `metadataFactsOf` of `#timeback/metadata.ts`: each
+ * key's stored value is the NFC of the sent value's JSON text, and `metadata.<path>=` finds both
+ * keys at each of its strings in NFC.
+ *
  * @module
  */
 import { randomBytes } from "node:crypto";
@@ -22,15 +27,18 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { folded } from "#timeback/fold.ts";
-import { metadataFactsOf } from "#timeback/metadata.ts";
+import type { MetadataValue } from "#timeback/metadata.ts";
+import { metadataFactsOf, metadataTextOf } from "#timeback/metadata.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
@@ -532,3 +540,211 @@ describe("a version's sent digest", () => {
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
+
+/**
+ * The metadata values the loader and a PUT both store: T0's shapes in no NFC (a title's `o` and a
+ * macron, an explanation's `y` with a circumflex and a macron), member names in no NFC beside an
+ * array of `Å` as `A` and a ring and as the Angstrom sign, a test-shaped subject of conjoining
+ * jamo, and a plain title.
+ */
+const metadataCases = {
+  explanation: { explanation: "y\u0302 y\u0304" },
+  names: { "e\u0301": "x", tags: ["A\u030a", "\u212b"] },
+  plain: { title: "plain" },
+  subject: { grade: "3", subject: "\u1100\u1161" },
+  title: { title: "o\u0304" },
+} as const satisfies Readonly<Record<string, MetadataValue>>;
+
+/**
+ * Each metadata case's name.
+ */
+const metadataSpace = [
+  "explanation",
+  "names",
+  "plain",
+  "subject",
+  "title",
+] as const satisfies readonly (keyof typeof metadataCases)[];
+
+describe("a metadata value in no NFC", () => {
+  it.live(
+    "is stored as its NFC alike by the loader and by a PUT, and found at each of its strings' paths by that NFC",
+    (ctx) =>
+      Effect.gen(function* metadataPaths() {
+        const { connection } = yield* fileConnections("sent");
+        const run = `m${randomBytes(4).toString("hex")}`;
+        const loader = gRuntime.DbLayer.make({
+          ...connection,
+          login: loaderLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        const writer = gRuntime.DbLayer.make({
+          ...connection,
+          login: writerLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        const reader = gRuntime.DbLayer.make({
+          ...connection,
+          login: readerLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        yield* Effect.provide(
+          Effect.gen(function* floor() {
+            const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+            yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { feedbackOrdinal: 0n, floor: floorAtFreeze, ordinal: 0n },
+            });
+          }),
+          loader,
+          { local: true },
+        );
+
+        yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "T0's metadata shapes in no NFC (a title, an explanation), member names in no NFC beside an array of \u00c5 in two forms, a subject of conjoining jamo, and a plain title",
+              caseHang: Duration.minutes(2),
+              coverage: requiredInSpace<(typeof metadataSpace)[number]>(metadataSpace),
+              generator: (source) => source.draw(element(metadataSpace)),
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "UAX #15's NFC of the value's JSON text (RFC 8259), stored by both write paths",
+              },
+              suite: "timeback/metadata/write-paths",
+            },
+            (name, c) =>
+              Effect.gen(function* oneValue() {
+                c.note(name);
+                const sent: MetadataValue = metadataCases[name];
+                const tag = `${run}-${name}-${randomBytes(2).toString("hex")}`;
+                const loadedKey = `${tag}-l`;
+                const putKey = `${tag}-p`;
+                const documentOfKey = (identifier: string) =>
+                  sentOf({
+                    address: addressOf("v0"),
+                    choice: "A",
+                    declared: false,
+                    identifier,
+                    text: "",
+                  });
+                const loadedVersion = yield* versionOf(
+                  loadedKey,
+                  documentOfKey(loadedKey),
+                  documentOfKey(loadedKey),
+                );
+                const putVersion = yield* versionOf(
+                  putKey,
+                  documentOfKey(putKey),
+                  documentOfKey(putKey),
+                );
+                const loadedFacts = Result.getOrThrow(
+                  metadataFactsOf({ identifier: loadedKey, kind: "item", seq: 0n }, sent),
+                );
+                yield* Effect.provide(
+                  Effect.gen(function* load() {
+                    const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+                    const withMetadata = loadOf(loadedVersion);
+                    const loaded = yield* db.workload.loadItemPublished.once({
+                      ...withMetadata,
+                      facts: {
+                        insert: {
+                          ...withMetadata.facts.insert,
+                          DocumentChange: withMetadata.facts.insert.DocumentChange.map(
+                            (change) => ({ ...change, hasMetadata: true }),
+                          ),
+                          DocumentMetadata: loadedFacts.DocumentMetadata,
+                          MetadataFacet: loadedFacts.MetadataFacet,
+                          MetadataString: loadedFacts.MetadataString,
+                        },
+                      },
+                    });
+                    assert.strictEqual(loaded._tag, "accepted", `${name}: loaded with metadata`);
+                    const bare = yield* db.workload.loadItemPublished.once(loadOf(putVersion));
+                    assert.strictEqual(bare._tag, "accepted", `${name}: loaded without metadata`);
+                  }),
+                  loader,
+                  { local: true },
+                );
+                const stored = yield* Effect.provide(
+                  Effect.gen(function* put() {
+                    const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+                    const input = putInputOf(putVersion, admin, {
+                      metadata: Option.some(
+                        Result.getOrThrow(
+                          metadataFactsOf({ identifier: putKey, kind: "item", seq: 1n }, sent),
+                        ),
+                      ),
+                      tools: Option.none(),
+                    });
+                    const outcome =
+                      input.kind === "item"
+                        ? yield* db.workload.putItemPublished.once(input.input)
+                        : assert.fail("an item's PUT");
+                    assert.strictEqual(outcome._tag, "accepted", `${name}: the PUT is admitted`);
+                    const metadataOfKey = (identifier: string) =>
+                      Effect.map(
+                        db.workload.documentOf.once({
+                          facts: {},
+                          params: { identifier, kind: "item" },
+                        }),
+                        (rows) => [...rows][0]?.metadata.map(({ value }) => value),
+                      );
+
+                    return {
+                      loaded: yield* metadataOfKey(loadedKey),
+                      put: yield* metadataOfKey(putKey),
+                    };
+                  }),
+                  writer,
+                  { local: true },
+                );
+                const oracle: unknown = JSON.parse(JSON.stringify(sent).normalize("NFC"));
+                const expected = metadataTextOf(isMetadataValue(oracle) ? oracle : null);
+                assert.deepStrictEqual(stored.loaded, [expected], `${name}: the loader's value`);
+                assert.deepStrictEqual(stored.put, [expected], `${name}: the PUT's value`);
+                yield* Effect.provide(
+                  Effect.gen(function* found() {
+                    const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+                    for (const row of loadedFacts.MetadataString) {
+                      assert.strictEqual(row.value, row.value.normalize("NFC"));
+                      const keys = yield* db.workload.keysWithMetadata.once({
+                        facts: {},
+                        params: {
+                          depth: row.depth,
+                          kind: "item",
+                          path: row.path,
+                          value: row.value,
+                        },
+                      });
+                      assertThat(
+                        [...keys].map(({ identifier }) => identifier),
+                        setOf([loadedKey, putKey]),
+                      );
+                    }
+                  }),
+                  reader,
+                  { local: true },
+                );
+              }),
+          ),
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
+/**
+ * Whether a parsed JSON value is one a metadata value is.
+ *
+ * @param value - The value.
+ * @returns Whether it is.
+ */
+const isMetadataValue = (value: unknown): value is MetadataValue =>
+  value === null ||
+  typeof value === "boolean" ||
+  typeof value === "number" ||
+  typeof value === "string" ||
+  (Array.isArray(value) && value.every(isMetadataValue)) ||
+  (typeof value === "object" && Object.values(value).every(isMetadataValue));

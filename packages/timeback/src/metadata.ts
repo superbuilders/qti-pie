@@ -2,8 +2,10 @@
  * A document's metadata as Timeback stores it, the one builder every write of it uses (the item
  * writes, the bulk metadata call and the loader, QTI-service's M1): its value as RFC 8785 canonical
  * text, `DocumentMetadata.value`, and each string a list filter finds in it, `MetadataString`'s
- * rows, by the walk `#timeback/schema.ts`'s `MetadataString` states. A value Timeback cannot store
- * is refused, naming where in it and why, never stored with a row dropped.
+ * rows, by the walk `#timeback/schema.ts`'s `MetadataString` states. Every string and member name
+ * is stored in Unicode Normalization Form C, normalized here and nowhere else ({@link
+ * metadataNfcOf}, fate metadata-nfc-at-write, `docs/spec-readings.md`). A value Timeback cannot
+ * store is refused, naming where in it and why, never stored with a row dropped.
  *
  * @module
  */
@@ -25,9 +27,39 @@ export type MetadataValue =
   | { readonly [member: string]: MetadataValue };
 
 /**
- * The most UTF-8 bytes of a metadata value's canonical text, `MetadataJson`'s bound.
+ * The most UTF-8 bytes of a metadata value's canonical text, `MetadataJson`'s bound: the most bytes
+ * of a stored text PostgreSQL checks as NFC (grizzle's `nfcTextMaxBytes`, 178,956,971).
  */
-export const metadataTextMaxBytes = 1_048_576;
+export const metadataTextMaxBytes = g.nfcTextMaxBytes;
+
+/**
+ * The most a stored value's canonical text, the RFC 8785 text of its NFC ({@link metadataNfcOf}),
+ * grows over any JSON source text of it (RFC 8259), as a fraction: 21/4, the growth of the number
+ * `1e20`, four bytes a canonical text writes as its 21 digits. By the source's tokens: a number is
+ * ECMAScript's shortest form, at most 25 bytes (`-0.0000012345678901234567`), so only a source
+ * number of at most four bytes outgrows 25/6, and of those `1e20` most; a string's character grows
+ * at most threefold, by NFC alone (U+1D160, four bytes, is three characters of four in NFC, the
+ * most UAX #15 lets NFC lengthen a text), since JCS escapes only `"`, `\` and the control
+ * characters, none of which a source holds unescaped, and writes each with no more bytes than any
+ * escape a source spells it with; `true`, `false` and `null` are themselves; and white space, a
+ * repeated member's name with its value, and each structural character never grow
+ * (`#timeback/metadata.test.ts` holds the classes over every code point, raw and escaped, and
+ * every number of at most five bytes).
+ */
+export const canonicalGrowth = {
+  denominator: "1e20".length,
+  numerator: String(1e20).length,
+} as const;
+
+/**
+ * The most bytes of a metadata value's JSON source that is always stored: the canonical bound over
+ * {@link canonicalGrowth}, ⌊178,956,971 × 4 / 21⌋ = 34,087,042. A longer source is stored where its
+ * canonical text fits, and refused as {@link MetadataTooLong} where it does not; upstream read a
+ * request's body up to 50 MiB (`maxBodyBytes` of `#timeback/source-bound.ts`).
+ */
+export const metadataSourceBytesMax = Math.floor(
+  (metadataTextMaxBytes * canonicalGrowth.denominator) / canonicalGrowth.numerator,
+);
 
 /**
  * The most UTF-8 bytes of a metadata path, `MetadataPath`'s bound.
@@ -48,10 +80,9 @@ const objectArrayDepthMax = 1;
 
 /**
  * Why a value cannot be stored: a text PostgreSQL's `jsonb` refuses (`nul`, a U+0000, or
- * `surrogate`, an unpaired surrogate), one grizzle refuses (`nfc`, a text not in Unicode
- * Normalization Form C), or one past a bound (`path`, `string`, `value`).
+ * `surrogate`, an unpaired surrogate), or one past a bound (`path`, `string`).
  */
-export type MetadataRefusalReason = "nfc" | "nul" | "path" | "string" | "surrogate" | "value";
+export type MetadataRefusalReason = "nul" | "path" | "string" | "surrogate";
 
 /**
  * A metadata value Timeback cannot store, refused whole: where in it (`at`, its keys from the root
@@ -59,22 +90,57 @@ export type MetadataRefusalReason = "nfc" | "nul" | "path" | "string" | "surroga
  */
 export class MetadataRefused extends Schema.TaggedError<MetadataRefused>()("MetadataRefused", {
   at: Schema.String,
-  reason: Schema.Literals(["nfc", "nul", "path", "string", "surrogate", "value"]),
+  reason: Schema.Literals(["nul", "path", "string", "surrogate"]),
 }) {
   /**
    * The place and the reason, in one sentence.
    */
   override get message(): string {
     const why: Record<MetadataRefusalReason, string> = {
-      nfc: "holds a text not in Unicode Normalization Form C, which the store refuses",
       nul: "holds U+0000, which PostgreSQL's jsonb refuses",
       path: `names a path of more than ${String(metadataPathMaxBytes)} UTF-8 bytes`,
       string: `holds a string of more than ${String(g.regexTextMaxBytes)} UTF-8 bytes`,
       surrogate: "holds an unpaired surrogate, which PostgreSQL's jsonb refuses",
-      value: `is more than ${String(metadataTextMaxBytes)} UTF-8 bytes as canonical JSON`,
     };
 
     return `The metadata at "${this.at}" ${why[this.reason]}. Repair the value before writing it.`;
+  }
+}
+
+/**
+ * A metadata value whose canonical text is longer than the store holds, refused whole, with its
+ * bytes, the bound, and the longest JSON source always stored. Shorten the value; nothing of it is
+ * stored.
+ */
+export class MetadataTooLong extends Schema.TaggedError<MetadataTooLong>()("MetadataTooLong", {
+  canonicalBytes: Schema.Number,
+  canonicalBytesMax: Schema.Number,
+  sourceBytesMax: Schema.Number,
+}) {
+  /**
+   * The value's canonical bytes against the bound, and the source bound.
+   */
+  override get message(): string {
+    return `The metadata is ${String(this.canonicalBytes)} UTF-8 bytes as canonical JSON, more than the ${String(this.canonicalBytesMax)} the store holds; a metadata value sent as at most ${String(this.sourceBytesMax)} bytes of JSON is always stored. Shorten the value before writing it.`;
+  }
+}
+
+/**
+ * A metadata value one of whose objects holds two member names that differ and have one
+ * Normalization Form C, `name`, which the store, holding every name in NFC, would make one member:
+ * refused whole, where the object is (`at`, its keys from the root joined by `.`, the root `""`).
+ * TimeBack stored both members; rename one of them before writing the value (fate
+ * metadata-nfc-at-write).
+ */
+export class MetadataNamesCollide extends Schema.TaggedError<MetadataNamesCollide>()(
+  "MetadataNamesCollide",
+  { at: Schema.String, name: Schema.String },
+) {
+  /**
+   * The object and the name its members share in NFC.
+   */
+  override get message(): string {
+    return `The metadata at "${this.at}" holds two member names whose Unicode Normalization Form C is "${this.name}", which the store would make one member. Rename one of them before writing the value.`;
   }
 }
 
@@ -93,13 +159,7 @@ const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
  * @returns The reason, or none.
  */
 const textRefusal = (text: string): MetadataRefusalReason | undefined =>
-  text.includes("\u0000")
-    ? "nul"
-    : !text.isWellFormed()
-      ? "surrogate"
-      : text.normalize("NFC") !== text
-        ? "nfc"
-        : undefined;
+  text.includes("\u0000") ? "nul" : !text.isWellFormed() ? "surrogate" : undefined;
 
 /**
  * Whether a value is an array, told apart from an object.
@@ -110,6 +170,61 @@ const textRefusal = (text: string): MetadataRefusalReason | undefined =>
 const isList = (
   value: readonly MetadataValue[] | { readonly [member: string]: MetadataValue },
 ): value is readonly MetadataValue[] => Array.isArray(value);
+
+/**
+ * A metadata value with every string and every member name in Unicode Normalization Form C (UAX
+ * #15), as the store holds every text: the one normalization of metadata, which every write's facts
+ * pass through ({@link metadataFactsOf}), the loader's and the live PUT's alike. A text already in
+ * NFC is itself, so a value of no other text is returned as it is written; a text in another form
+ * becomes its canonically equivalent NFC. An object two of whose member names have one NFC is
+ * refused ({@link MetadataNamesCollide}), never merged.
+ *
+ * @param value - The value as its writer sent it.
+ * @returns The value in NFC, or the collision.
+ */
+export const metadataNfcOf = (
+  value: MetadataValue,
+): Result.Result<MetadataValue, MetadataNamesCollide> => {
+  const nfcOf = (
+    node: MetadataValue,
+    keys: readonly string[],
+  ): Result.Result<MetadataValue, MetadataNamesCollide> => {
+    if (typeof node === "string") {
+      return Result.succeed(node.normalize("NFC"));
+    }
+    if (node === null || typeof node !== "object") {
+      return Result.succeed(node);
+    }
+    if (isList(node)) {
+      const elements: MetadataValue[] = [];
+      for (const element of node) {
+        const done = nfcOf(element, keys);
+        if (Result.isFailure(done)) {
+          return done;
+        }
+        elements.push(done.success);
+      }
+
+      return Result.succeed(elements);
+    }
+    const members = new Map<string, MetadataValue>();
+    for (const [member, each] of Object.entries(node)) {
+      const name = member.normalize("NFC");
+      if (members.has(name)) {
+        return Result.fail(MetadataNamesCollide.make({ at: keys.join("."), name }));
+      }
+      const done = nfcOf(each, [...keys, name]);
+      if (Result.isFailure(done)) {
+        return done;
+      }
+      members.set(name, done.success);
+    }
+
+    return Result.succeed(Object.fromEntries(members));
+  };
+
+  return nfcOf(value, []);
+};
 
 /**
  * A value's RFC 8785 canonical text (JCS): no insignificant whitespace, each string and number as
@@ -246,24 +361,39 @@ export interface MetadataFacts {
 
 /**
  * The facts of a change's metadata value: its canonical text and every string a list filter finds
- * in it. `null` is a value like any other (a row whose text is `null`); a change that leaves the
- * document with no metadata writes none of these facts.
+ * in it, of the value in NFC ({@link metadataNfcOf}). `null` is a value like any other (a row whose
+ * text is `null`); a change that leaves the document with no metadata writes none of these facts.
+ * Every write of metadata builds its facts here, the loader's and the live PUT's alike.
  *
  * @param change - The document's key and the change's seq.
- * @param value - The metadata value.
- * @returns The facts, or {@link MetadataRefused} for a value the store cannot hold.
+ * @param sent - The metadata value as its writer sent it.
+ * @returns The facts, {@link MetadataNamesCollide} for a value two of whose member names one
+ *   object holds have one NFC, {@link MetadataRefused} for a value holding a text the store cannot
+ *   hold, or {@link MetadataTooLong} for one whose canonical text is past the store's bound.
  */
 export const metadataFactsOf = (
   change: MetadataChange,
-  value: MetadataValue,
-): Result.Result<MetadataFacts, MetadataRefused> => {
+  sent: MetadataValue,
+): Result.Result<MetadataFacts, MetadataNamesCollide | MetadataRefused | MetadataTooLong> => {
+  const normal = metadataNfcOf(sent);
+  if (Result.isFailure(normal)) {
+    return Result.fail(normal.failure);
+  }
+  const value = normal.success;
   const strings = stringsOf(value);
   if (Result.isFailure(strings)) {
     return Result.fail(strings.failure);
   }
   const text = metadataTextOf(value);
-  if (bytesOf(text) > metadataTextMaxBytes) {
-    return Result.fail(MetadataRefused.make({ at: "", reason: "value" }));
+  const canonicalBytes = bytesOf(text);
+  if (canonicalBytes > metadataTextMaxBytes) {
+    return Result.fail(
+      MetadataTooLong.make({
+        canonicalBytes,
+        canonicalBytesMax: metadataTextMaxBytes,
+        sourceBytesMax: metadataSourceBytesMax,
+      }),
+    );
   }
 
   const count = BigInt(strings.success.length);

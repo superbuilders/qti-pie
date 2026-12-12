@@ -1125,6 +1125,16 @@ const readingEntries = {
       "plate's Media module gives no `absentValue`, so a Media whose island posted no count leaves its response NULL, or at the default reading `response-default` starts it at, while its validation reads NULL as no play (`#plate/interactions/media.ts`); pantry stores no response",
     status: "G",
   },
+  "metadata-nfc-at-write": {
+    owner:
+      "`@qti-pie/timeback`'s metadata builder (`packages/timeback/src/metadata.ts` `metadataNfcOf`, inside `metadataFactsOf`, every write's metadata facts), held by `src/metadata.test.ts` against the NFC of the value's JSON text and by `src/sent.db.test.ts` over the loader and a PUT; pantry stores no metadata",
+    status: "G",
+  },
+  "metadata-source-bound": {
+    owner:
+      "`@qti-pie/timeback`'s metadata builder (`packages/timeback/src/metadata.ts` `metadataFactsOf`, `MetadataTooLong` past `metadataTextMaxBytes`, `nfcTextMaxBytes`) and `MetadataJson`'s bound, held by `src/metadata.test.ts` (the growth by token class, the bound at its byte and one past it); pantry stores no metadata",
+    status: "G",
+  },
   "mime-type": {
     owner:
       "AL1 (`mediaType` through `mediaTypeReadings`, `src/grammar/attributes.ts`: every MimeTypeDType attribute, and each item of the upload interaction's list, RFC 2045's two tokens and a slash); IANA registration is the stated limit",
