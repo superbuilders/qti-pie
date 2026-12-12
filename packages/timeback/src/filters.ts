@@ -19,23 +19,30 @@
  * whatever the filter's junction, so it binds in every family's {@link allFails} and never drives a
  * page; a `query=` alone is the pattern search's and the items' search's.
  *
- * A page is driven (lane FILTER-KEYED): it reads the keys one clause the filter requires admits, by
- * that clause's index, and tests each such key at its own key ({@link allFails} and
- * {@link anyHolds}), never the kind. Each driver is its own family of members, so no statement
- * reads another driver's rows: an `owner=` clause's (`filterOwner*`, one range of
- * `#timeback/schema.ts`'s `LiveOwner` in the page's order), an `owner=` clause's beside an
- * `updatedAt>=` clause in another sort (`filterOwnerSince*`, one range of `LiveOwner`'s `(kind,
- * owner, ownerDigest, updatedAt)` index from the instant, each key's `LiveEntry` row by a probe,
- * sorted: O(log n + w) and a sort of the w, w the owner's keys updated in the window) and an
- * equality facet's
- * (`filterFacet*`, one range of `LiveFacet` in the page's order: a test's `subject=` or `grade=`,
- * an item's `type=`). Such a page costs O(log n + offset + size) reads when its rows pass, at most
- * O(log n + d), d the driver's live keys, plus a probe a clause a key read. An item's `subject=` or
- * `grade=` (`filterItemFacet*`) is read outward from the facet's tests, each item once, and sorted:
- * its population, the facet's refs and items, a page (lane ITEM-FACET). The driving clause is the
- * driver's own parameters and is not sent again among the clauses. A filter that requires no
- * clause a driver reads (`!=` clauses alone, counts, `metadata.*`, `search=`, or an `OR`) is the
- * general family's (`filter*`),
+ * A page is driven (lanes FILTER-KEYED, FILTER-F, ITEM-FACET): it reads the keys one clause the
+ * filter requires admits, by that clause's index, and tests each such key at its own key
+ * ({@link keptOf}, the one composition point), never the kind. Each driver is its own family of
+ * members, so no statement reads another driver's rows:
+ *
+ * - The keys a filter of `identifier=` clauses names (`filterIdentifiers*`): one `LiveEntry` probe a
+ *   name, O(k log n);
+ * - An `owner=` clause's (`filterOwner*`): one range of `#timeback/schema.ts`'s `LiveOwner` in the
+ *   page's order, O(log n + offset + size) reads when its rows pass, at most O(log n + d), d the
+ *   owner's live keys;
+ * - An `owner=` clause beside an `updatedAt>=` clause, in a sort other than `updatedAt`'s
+ *   (`filterOwnerSince*`): one range of `LiveOwner`'s `(kind, owner, ownerDigest, updatedAt)` index
+ *   from the instant, each key's `LiveEntry` row by a probe, sorted into the page's order, O(log n +
+ *   w) and a sort of the w, w the owner's live keys updated in the window;
+ * - An equality facet's (`filterFacet*`): one range of `LiveFacet` in the page's order, a test's
+ *   `subject=` or `grade=`, an item's `type=`, O(log n + offset + size) reads when its rows pass,
+ *   at most O(log n + d), d the facet's live keys;
+ * - An item's `subject=` or `grade=` (`filterItemFacet*`): read outward from the facet's tests, each
+ *   item once, and sorted: its population, the facet's refs and items, a page (lane ITEM-FACET).
+ *
+ * An `AND` of several keyed clauses is driven by the first of that list it holds; the rest are
+ * sent as clauses. Each adds a probe a clause a key read; the driving clause is the driver's own
+ * parameters and is not sent again among the clauses. A filter that requires no clause a driver
+ * reads (`!=` clauses alone, counts, `search=`, or an `OR`) is the general family's (`filter*`),
  * answered, never refused, by a walk of the kind's live keys in the page's order, each tested:
  * O(offset + size / s) keys, s the share the filter keeps, at most the kind's live keys, which its
  * count reads. Each rule of {@link allFails} and {@link anyHolds} is of one field and reads nothing
@@ -64,6 +71,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import {
+  DocumentIdentifier,
   DocumentOwner,
   DocumentTime,
   ListFacet,
@@ -2069,6 +2077,7 @@ export const filterCountOf = g.answered(
     const listed = matching.bind({
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
     });
     const { identifier } = g.v(listed, "counted");
@@ -2083,6 +2092,7 @@ export const filterCountOf = g.answered(
 export const filterOwnerSinceCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = ownerSinceDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       kind: listKind,
@@ -2108,6 +2118,7 @@ export const filterOwnerCountOf = g.answered(
     const listed = ownerDrivenOf.bind({
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
       owner: ownerParam,
     });
@@ -2128,6 +2139,7 @@ export const filterOwnerCountOf = g.answered(
 export const filterFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = facetDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       facet: facetParam,
@@ -2153,6 +2165,7 @@ export const filterItemFacetCountOf = g.answered(
     const listed = itemFacetDrivenOf.bind({
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       facet: itemFacetParam,
       kind: listKind,
       value: itemFacetValueParam,
@@ -2169,11 +2182,90 @@ export const filterItemFacetCountOf = g.answered(
 );
 
 /**
+ * The keys a filter of `identifier=` clauses names (TimeBack's `identifier = 'a' OR identifier =
+ * 'b' OR …`, or one such clause), any number of them (241 at the most one call sent in 86 days of
+ * traffic), each as a stored identifier is: a value no stored identifier can be names no key, and
+ * the caller leaves it out.
+ */
+const keyClause = { identifier: DocumentIdentifier } as const;
+
+/**
+ * A kind's filtered listing driven by the keys its `identifier=` clauses name, unordered: each
+ * named key's `LiveEntry` row, one probe a key at its `(kind, identifier)`, live keys alone, each
+ * tested at its own key by {@link allFails} and {@link anyHolds} for the facets and any other
+ * clause sent. The `identifier=` clauses are its `keys` parameter alone, sent in neither `textAll`
+ * nor `textAny`. Its bound is O(k log n) reads for any k, the keys named (a name sent twice read
+ * as one), plus a probe a clause a key and a sort of the k rows; never the kind's other keys. It
+ * drives before every other keyed clause of an `AND`: at most k rows, fixed by the call.
+ */
+const identifiersDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { identifier } = g.v(r.relation("keys", keyClause), "named");
+  const { at, createdAt, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "namedEntry");
+
+  return r
+    .match(r.relation("keys", keyClause), { identifier })
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .where(g.Logic.and([g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })])]))
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * Build a filtered listing driven by the keys its `identifier=` clauses name in one sort, its ties
+ * as an unfiltered list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const identifiersListingOf = (
+  sort: "createdAt" | "titleOrder" | "updatedAt",
+  order: "asc" | "desc",
+) =>
+  identifiersDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by the keys its `identifier=` clauses name in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const identifiersIdentifierListingOf = (order: "asc" | "desc") =>
+  identifiersDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A filtered list's `total` driven by the keys its `identifier=` clauses name.
+ */
+export const filterIdentifiersCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = identifiersDrivenOf.bind({
+      ...clausesOf(r),
+      keys: r.relation("keys", keyClause),
+      kind: listKind,
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "identifiersCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
  * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
- * window, and their count, driven by no clause (`filter*`), by an `owner=` clause the filter
- * requires (`filterOwner*`), by it and an `updatedAt>=` clause beside it (`filterOwnerSince*`),
- * or by one equality facet it requires (`filterFacet*`). A page's replies are its kind's
- * `itemRepliesOf`, `stimulusRepliesOf` or `testRepliesOf`.
+ * window, and their count, driven by no clause (`filter*`), by the keys a filter of `identifier=`
+ * clauses names (`filterIdentifiers*`), by an `owner=` clause the filter requires (`filterOwner*`),
+ * by it and an `updatedAt>=` clause beside it (`filterOwnerSince*`), by one equality facet it
+ * requires (`filterFacet*`), or by an item's test facet (`filterItemFacet*`). A page's replies are
+ * its kind's `itemRepliesOf`,
+ * `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterMembers = {
   filterCountOf,
@@ -2190,6 +2282,15 @@ export const filterMembers = {
   filterFacetUpdatedAtDesc: g.answered(g.paged(facetListingOf("updatedAt", "desc"))),
   filterIdentifierAsc: g.answered(g.paged(filteredIdentifierListingOf("asc"))),
   filterIdentifierDesc: g.answered(g.paged(filteredIdentifierListingOf("desc"))),
+  filterIdentifiersCountOf,
+  filterIdentifiersCreatedAtAsc: g.answered(g.paged(identifiersListingOf("createdAt", "asc"))),
+  filterIdentifiersCreatedAtDesc: g.answered(g.paged(identifiersListingOf("createdAt", "desc"))),
+  filterIdentifiersIdentifierAsc: g.answered(g.paged(identifiersIdentifierListingOf("asc"))),
+  filterIdentifiersIdentifierDesc: g.answered(g.paged(identifiersIdentifierListingOf("desc"))),
+  filterIdentifiersTitleAsc: g.answered(g.paged(identifiersListingOf("titleOrder", "asc"))),
+  filterIdentifiersTitleDesc: g.answered(g.paged(identifiersListingOf("titleOrder", "desc"))),
+  filterIdentifiersUpdatedAtAsc: g.answered(g.paged(identifiersListingOf("updatedAt", "asc"))),
+  filterIdentifiersUpdatedAtDesc: g.answered(g.paged(identifiersListingOf("updatedAt", "desc"))),
   filterItemFacetCountOf,
   filterItemFacetCreatedAtAsc: g.answered(g.paged(itemFacetListingOf("createdAt", "asc"))),
   filterItemFacetCreatedAtDesc: g.answered(g.paged(itemFacetListingOf("createdAt", "desc"))),
