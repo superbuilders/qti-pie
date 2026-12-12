@@ -28597,7 +28597,7 @@
 			]
 		}
 	},
-	"seal": "0e0bfa69646ffdd29ae2f0c1b43fd9ac4b90b3efbdfca667eb7c3e1f49376b4f",
+	"seal": "f4466871a971a6afeb067048b599a3af7973dfe0b2924754951b691d9654238d",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -38286,7 +38286,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -38309,7 +38309,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -46962,7 +46962,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47005,7 +47005,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47082,7 +47082,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47125,7 +47125,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47202,7 +47202,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47245,7 +47245,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47322,7 +47322,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47365,7 +47365,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47468,7 +47468,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47503,7 +47503,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47606,7 +47606,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47641,7 +47641,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47752,7 +47752,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47795,7 +47795,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47838,7 +47838,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47881,7 +47881,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -47992,7 +47992,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48035,7 +48035,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48078,7 +48078,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48121,7 +48121,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48232,7 +48232,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48275,7 +48275,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48318,7 +48318,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48361,7 +48361,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48472,7 +48472,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48515,7 +48515,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48558,7 +48558,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48601,7 +48601,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -48772,88 +48772,6 @@
 						},
 						"method": "btree",
 						"relation": "DocumentOwner",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
 						"rows": {
 							"kind": "every"
 						},
@@ -49508,7 +49426,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -49539,89 +49457,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -49726,7 +49562,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -49757,7 +49593,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -50307,7 +50143,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -50338,89 +50174,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -50525,7 +50279,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -50556,7 +50310,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -51979,7 +51733,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52022,7 +51776,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52065,7 +51819,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52108,7 +51862,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52856,7 +52610,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52899,7 +52653,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52942,7 +52696,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -52985,7 +52739,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -53725,7 +53479,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -53760,7 +53514,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -54500,7 +54254,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -54535,7 +54289,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -55283,7 +55037,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -55326,7 +55080,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -55369,7 +55123,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -55412,7 +55166,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -56160,7 +55914,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -56203,7 +55957,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -56246,7 +56000,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -56289,7 +56043,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -57037,7 +56791,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -57080,7 +56834,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -57123,7 +56877,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -57166,7 +56920,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -57914,7 +57668,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -57957,7 +57711,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -58000,7 +57754,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -58043,7 +57797,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -58600,88 +58354,6 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
 									"field": "identifier"
 								},
 								{
@@ -58771,7 +58443,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -58794,7 +58466,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -59321,88 +58993,6 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
 									"field": "identifier"
 								},
 								{
@@ -59492,7 +59082,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -59515,7 +59105,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -67917,7 +67507,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -67956,7 +67546,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -67995,7 +67585,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -68034,7 +67624,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -68774,7 +68364,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -68813,7 +68403,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -68852,7 +68442,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -68891,7 +68481,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -69623,7 +69213,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -69654,7 +69244,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -70386,7 +69976,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -70417,7 +70007,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -71157,7 +70747,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -71196,7 +70786,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -71235,7 +70825,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -71274,7 +70864,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72014,7 +71604,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72053,7 +71643,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72092,7 +71682,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72131,7 +71721,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72871,7 +72461,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72910,7 +72500,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72949,7 +72539,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -72988,7 +72578,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -73728,7 +73318,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -73767,7 +73357,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -73806,7 +73396,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -73845,7 +73435,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -74398,88 +73988,6 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
 									"field": "identifier"
 								},
 								{
@@ -74577,7 +74085,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -74608,7 +74116,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -74639,7 +74147,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -74670,7 +74178,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -75197,88 +74705,6 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
 									"field": "identifier"
 								},
 								{
@@ -75376,7 +74802,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -75407,7 +74833,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -75438,7 +74864,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -75469,7 +74895,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -75996,88 +75422,6 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
 									"field": "identifier"
 								},
 								{
@@ -76175,7 +75519,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -76206,7 +75550,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -76237,7 +75581,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -76268,7 +75612,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -76795,88 +76139,6 @@
 							"equality": [
 								{
 									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "metadataSeq"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasMetadata"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "hasOwner"
-								},
-								{
-									"dir": "asc",
-									"field": "identifier"
-								},
-								{
-									"dir": "asc",
-									"field": "kind"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "LiveEntry",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					},
-					{
-						"derived": true,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
 									"field": "identifier"
 								},
 								{
@@ -76974,7 +76236,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -77005,7 +76267,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -77036,7 +76298,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -77067,7 +76329,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -78881,7 +78143,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": false,
@@ -78904,7 +78166,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79003,7 +78265,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79034,7 +78296,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79087,7 +78349,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79118,7 +78380,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79153,7 +78415,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79184,7 +78446,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79237,7 +78499,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79268,7 +78530,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79317,7 +78579,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79340,7 +78602,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79389,7 +78651,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79412,7 +78674,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79469,7 +78731,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79500,7 +78762,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79531,7 +78793,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79562,7 +78824,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79619,7 +78881,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79650,7 +78912,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79681,7 +78943,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79712,7 +78974,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79769,7 +79031,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79800,7 +79062,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79831,7 +79093,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79862,7 +79124,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -79919,7 +79181,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79950,7 +79212,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -79981,7 +79243,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80012,7 +79274,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80293,7 +79555,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80324,7 +79586,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80355,7 +79617,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80386,7 +79648,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80421,7 +79683,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80452,7 +79714,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80483,7 +79745,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80514,7 +79776,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80541,7 +79803,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80564,7 +79826,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80591,7 +79853,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80614,7 +79876,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80649,7 +79911,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80680,7 +79942,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80711,7 +79973,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80742,7 +80004,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80777,7 +80039,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80808,7 +80070,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80839,7 +80101,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80870,7 +80132,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -80905,7 +80167,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80936,7 +80198,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80967,7 +80229,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -80998,7 +80260,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81033,7 +80295,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81064,7 +80326,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81095,7 +80357,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81126,7 +80388,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81161,7 +80423,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81192,7 +80454,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81245,7 +80507,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81299,7 +80561,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81361,7 +80623,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81392,7 +80654,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81445,7 +80707,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81499,7 +80761,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81548,7 +80810,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "prefix search"
 					},
 					{
 						"derived": true,
@@ -81571,7 +80833,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "prefix search"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81594,7 +80856,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81670,7 +80932,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "prefix search"
 					},
 					{
 						"derived": true,
@@ -81693,7 +80955,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "prefix search"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81716,7 +80978,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81773,7 +81035,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81804,7 +81066,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81835,7 +81097,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -81889,7 +81151,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -81973,7 +81235,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82004,7 +81266,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82035,7 +81297,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82089,7 +81351,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -82146,7 +81408,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82177,7 +81439,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82208,7 +81470,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82262,7 +81524,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -82346,7 +81608,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82377,7 +81639,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82408,7 +81670,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82462,7 +81724,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -82772,7 +82034,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82803,7 +82065,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82834,7 +82096,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82865,7 +82127,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82927,7 +82189,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82958,7 +82220,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -82989,7 +82251,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83020,7 +82282,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83101,7 +82363,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83124,7 +82386,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -83204,7 +82466,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83227,7 +82489,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -83323,7 +82585,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83354,7 +82616,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83385,7 +82647,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83416,7 +82678,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -83478,7 +82740,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83509,7 +82771,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83540,7 +82802,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83571,7 +82833,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -83667,7 +82929,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83698,7 +82960,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83729,7 +82991,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83760,7 +83022,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -83822,7 +83084,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83853,7 +83115,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83884,7 +83146,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -83915,7 +83177,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					}
 				]
 			},
@@ -86322,7 +85584,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -86345,7 +85607,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -86395,7 +85657,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
@@ -86418,7 +85680,7 @@
 						"rows": {
 							"kind": "every"
 						},
-						"use": "page seek"
+						"use": "take seek"
 					},
 					{
 						"derived": true,
