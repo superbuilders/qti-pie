@@ -10,6 +10,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { Result, Schema } from "effect";
 import { metadataFacetsOf } from "#timeback/list-facts.ts";
+import type { DocumentMetadata, MetadataFacet, MetadataString } from "#timeback/schema.ts";
 
 /**
  * A JSON value (RFC 8259), as a document's `metadata` holds one: a scalar, an array, an object or
@@ -238,16 +239,9 @@ export interface MetadataChange {
  * and seq, as a ChangeSet inserts them.
  */
 export interface MetadataFacts {
-  readonly DocumentMetadata: readonly (MetadataChange & {
-    readonly strings: bigint;
-    readonly value: string;
-  })[];
-  readonly MetadataFacet: readonly (MetadataChange & {
-    readonly facet: "grade" | "subject";
-    readonly value: string;
-  })[];
-  readonly MetadataString: readonly (MetadataChange &
-    MetadataStringRow & { readonly place: bigint; readonly strings: bigint })[];
+  readonly DocumentMetadata: readonly g.Addition<typeof DocumentMetadata>[];
+  readonly MetadataFacet: readonly g.Addition<typeof MetadataFacet>[];
+  readonly MetadataString: readonly g.Addition<typeof MetadataString>[];
 }
 
 /**

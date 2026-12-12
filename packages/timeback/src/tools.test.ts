@@ -10,6 +10,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -129,7 +130,17 @@ describe("toolsFactsOf", () => {
               const facts = toolsFactsOf(change, tools);
               assert.isTrue(Result.isSuccess(facts), JSON.stringify(tools));
               if (Result.isSuccess(facts)) {
-                assert.deepStrictEqual(facts.success.TestTools, [change]);
+                const count = BigInt(values.length);
+                assert.deepStrictEqual(facts.success.TestTools, [{ ...change, tools: count }]);
+                assertThat(
+                  facts.success.TestTool.map((row) => row.place),
+                  setOf(values.map((_, place) => BigInt(place))),
+                  "each tool placed below the count, once",
+                );
+                assert.isTrue(
+                  facts.success.TestTool.every((row) => row.tools === count),
+                  "each tool row names the count of tools",
+                );
                 assert.deepStrictEqual(
                   Object.fromEntries(facts.success.TestTool.map((row) => [row.tool, row.enabled])),
                   tools,

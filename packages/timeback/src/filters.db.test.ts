@@ -23,7 +23,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Duration, Effect, Formatter } from "effect";
+import { Duration, Effect, Formatter, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
@@ -31,6 +31,7 @@ import type { Json } from "#timeback/list-facts.ts";
 import { metadataFacetsOf, promptFoldOf, testModesOf } from "#timeback/list-facts.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import type { Published } from "#timeback/sla/documents.ts";
+import { toolsFactsOf } from "#timeback/tools.ts";
 import {
   loadedChangeOf,
   loadInputOf,
@@ -74,6 +75,12 @@ interface Row {
  * The first microsecond of the loaded times.
  */
 const epoch = 1_700_000_000_000_000n;
+
+/**
+ * The first test's `toolsEnabled`, loaded as the driver loads it (`toolsFactsOf` of
+ * `#timeback/tools.ts`).
+ */
+const testTools = { calculator: true, protractor: false } as const;
 
 /**
  * A loaded change's time, as the store's domain holds it.
@@ -644,6 +651,15 @@ describe("a filtered list", () => {
                   refNames: row.refs.map((_, place) => `r${String(place)}`),
                 });
                 const { change, facts, key, revision } = factsOf(row, doc, 20 + k);
+                const tools =
+                  k === 0
+                    ? Result.getOrThrow(
+                        toolsFactsOf(
+                          { identifier: row.identifier, kind: "test", seq: 0n },
+                          testTools,
+                        ),
+                      )
+                    : undefined;
                 const timeback = timebackFactsOf([doc]);
                 const outcome = yield* db.workload.loadTestPublished.once({
                   facts: {
@@ -652,8 +668,9 @@ describe("a filtered list", () => {
                       ...timeback,
                       ...structureFactsOf(doc),
                       ...facts,
+                      ...tools,
                       ChangeRevision: [revision],
-                      DocumentChange: [change],
+                      DocumentChange: [{ ...change, hasTools: tools !== undefined }],
                       DocumentKey: [key],
                     },
                   },
@@ -762,6 +779,17 @@ describe("a filtered list", () => {
         yield* Effect.provide(
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const [toolsReply] = [
+              ...(yield* db.workload.replyOf.once({
+                facts: {},
+                params: { identifier: tests[0]?.identifier ?? "", kind: "test" },
+              })),
+            ];
+            assert.deepStrictEqual(
+              Object.fromEntries((toolsReply?.tools ?? []).map((one) => [one.tool, one.enabled])),
+              testTools,
+              "a test's toolsEnabled, loaded through toolsFactsOf as the driver loads it, served back whole",
+            );
             const levelled = [
               ...(yield* db.workload.keysWithMetadata.once({
                 facts: {},

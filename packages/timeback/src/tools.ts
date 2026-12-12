@@ -9,8 +9,10 @@
  *
  * @module
  */
+import * as g from "@bjornpagen/grizzle";
 import { Result, Schema } from "effect";
 import type { MetadataValue } from "#timeback/metadata.ts";
+import type { TestTool, TestTools } from "#timeback/schema.ts";
 
 /**
  * The most UTF-8 bytes of a tool's name, `ToolName`'s bound.
@@ -58,19 +60,18 @@ export interface ToolsChange {
 }
 
 /**
- * The facts a test's `toolsEnabled` is stored as, as a ChangeSet inserts them.
+ * The facts a test's `toolsEnabled` is stored as, each its relation's own fact as a ChangeSet
+ * inserts it, so a field the schema adds or drops fails this module's type, not a load.
  */
 export interface ToolsFacts {
-  readonly TestTool: readonly (ToolsChange & {
-    readonly enabled: boolean;
-    readonly tool: string;
-  })[];
-  readonly TestTools: readonly ToolsChange[];
+  readonly TestTool: readonly g.Addition<typeof TestTool>[];
+  readonly TestTools: readonly g.Addition<typeof TestTools>[];
 }
 
 /**
- * The facts of a test's `toolsEnabled`: one `TestTools` row (an empty object is a row of no tool)
- * and a `TestTool` row a member, or the refusal of a value the store cannot hold.
+ * The facts of a test's `toolsEnabled`: one `TestTools` row with its count of tools (an empty
+ * object is a row of none) and a `TestTool` row a member, placed below that count in the object's
+ * order, or the refusal of a value the store cannot hold.
  *
  * @param change - The test's key and the change's seq.
  * @param toolsEnabled - The test's `toolsEnabled` member's value.
@@ -83,7 +84,7 @@ export const toolsFactsOf = (
   if (toolsEnabled === null || typeof toolsEnabled !== "object" || Array.isArray(toolsEnabled)) {
     return Result.fail(ToolsRefused.make({ reason: "shape", tool: "" }));
   }
-  const tools: (ToolsChange & { readonly enabled: boolean; readonly tool: string })[] = [];
+  const tools: { readonly enabled: boolean; readonly tool: string }[] = [];
   for (const [tool, enabled] of Object.entries(toolsEnabled)) {
     if (
       tool.includes("\u0000") ||
@@ -96,8 +97,17 @@ export const toolsFactsOf = (
     if (typeof enabled !== "boolean") {
       return Result.fail(ToolsRefused.make({ reason: "enabled", tool }));
     }
-    tools.push({ ...change, enabled, tool });
+    tools.push({ enabled, tool });
   }
+  const count = BigInt(tools.length);
 
-  return Result.succeed({ TestTool: tools, TestTools: [change] });
+  return Result.succeed({
+    TestTool: tools.map((one, place) => ({
+      ...change,
+      ...one,
+      place: BigInt(place),
+      tools: count,
+    })),
+    TestTools: [{ ...change, tools: count }],
+  });
 };
