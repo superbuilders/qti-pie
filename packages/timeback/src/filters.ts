@@ -2127,16 +2127,16 @@ const rangeDrivenOf = (field: "createdAt" | "updatedAt") =>
   g.query(TimebackLists).rule((r) => {
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
       LiveEntry,
-      field === "createdAt" ? "createdIn" : "updatedIn",
+      "rangeEntry",
     );
-    const driving = field === "createdAt" ? createdAt : updatedAt;
+    const driving = g.Type.base(field === "createdAt" ? createdAt : updatedAt);
 
     return r
       .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
       .where(
         g.Logic.and([
-          g.Logic.ge(g.Type.base(driving), rangeFrom),
-          g.Logic.lt(g.Type.base(driving), rangeBefore),
+          g.Logic.ge(driving, rangeFrom),
+          g.Logic.lt(driving, rangeBefore),
           g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
         ]),
       )

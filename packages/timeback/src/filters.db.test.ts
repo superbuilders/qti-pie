@@ -2053,6 +2053,9 @@ describe("a filtered list", () => {
                           (grade === "" || heldBy(row, "grade", grade)),
                       )
                       .map((row) => row.identifier);
+                    const walkRows = noRows();
+                    walkRows.textAll.push({ field: "type", op: "eq", value: "choice" });
+                    walkRows.itemFacets.push(...rows.itemFacets, { facet: "subject", value: "Math" });
                     const listed = [
                       ...(yield* scanDb.workload.filterItemFacetIdentifierAsc.once({
                         facts: {},
@@ -2064,11 +2067,7 @@ describe("a filtered list", () => {
                     const walked = [
                       ...(yield* scanDb.workload.filterIdentifierAsc.once({
                         facts: {},
-                        params: {
-                          ...rows,
-                          itemFacets: [...rows.itemFacets, { facet: "subject", value: "Math" }],
-                          kind: "item",
-                        },
+                        params: { ...walkRows, kind: "item" },
                         window,
                       })),
                     ].map((row) => row.identifier);

@@ -36,6 +36,7 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { folded } from "#timeback/fold.ts";
 import type { MetadataValue } from "#timeback/metadata.ts";
@@ -299,6 +300,35 @@ const drawnSpace = [
   "plain bare",
   "plain declared",
 ] as const satisfies readonly Drawn[];
+
+/**
+ * A filtered list's clause relations, none sent: a `metadata.<path>=` lookup by `filterMetadata*` alone.
+ */
+const noClauses = {
+  countAll: [],
+  countAllNe: [],
+  countAny: [],
+  countAnyNe: [],
+  itemFacets: [],
+  matchAll: [],
+  matchAny: [],
+  metaAll: [],
+  metaAllNe: [],
+  metaAny: [],
+  metaAnyNe: [],
+  metaMatchAll: [],
+  metaMatchAny: [],
+  modes: [],
+  prompts: [],
+  textAll: [],
+  textAllNe: [],
+  textAny: [],
+  textAnyNe: [],
+  timeAll: [],
+  timeAllNe: [],
+  timeAny: [],
+  timeAnyNe: [],
+} as const;
 
 describe("a version's sent digest", () => {
   it.live(
@@ -710,17 +740,19 @@ describe("a metadata value in no NFC", () => {
                 assert.deepStrictEqual(JSON.parse(expected), sent, `${name}: read back as sent`);
                 yield* Effect.provide(
                   Effect.gen(function* found() {
-                    const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+                    const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
                     for (const row of loadedFacts.MetadataString) {
                       assert.strictEqual(row.value, row.value.normalize("NFC"));
-                      const keys = yield* db.workload.keysWithMetadata.once({
+                      const keys = yield* db.workload.filterMetadataIdentifierAsc.once({
                         facts: {},
                         params: {
-                          depth: row.depth,
+                          ...noClauses,
                           kind: "item",
-                          path: row.path,
-                          value: row.value,
+                          metaDepth: row.depth,
+                          metaPath: row.path,
+                          metaValue: row.value,
                         },
+                        window: { anchor: { kind: "start" }, size: 1000 },
                       });
                       assertThat(
                         [...keys]
@@ -730,7 +762,7 @@ describe("a metadata value in no NFC", () => {
                       );
                     }
                   }),
-                  reader,
+                  scan,
                   { local: true },
                 );
               }),
