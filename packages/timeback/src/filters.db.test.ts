@@ -878,6 +878,161 @@ describe("a filtered list", () => {
                 );
               });
 
+            const ops = ["eq", "ge", "gt", "le", "lt", "ne"] as const;
+            const textFieldNames = [
+              "grade",
+              "identifier",
+              "owner",
+              "subject",
+              "title",
+              "type",
+            ] as const;
+            const timeFieldNames = ["createdAt", "updatedAt"] as const;
+            const listFacetNames = [
+              "grade",
+              "navigation",
+              "subject",
+              "submission",
+              "type",
+            ] as const;
+            const rostersWhole: [
+              Exclude<Op | "ne", (typeof ops)[number]>,
+              Exclude<TextField, (typeof textFieldNames)[number]>,
+              Exclude<
+                "grade" | "navigation" | "subject" | "submission" | "type",
+                (typeof listFacetNames)[number]
+              >,
+            ] extends [never, never, never]
+              ? true
+              : never = true;
+            assert.isTrue(rostersWhole, "every roster value has a case");
+            const textFields = {
+              grade: { column: (row: Row) => row.grade, kinds: ["test"] },
+              identifier: { column: (row: Row) => row.identifier, kinds: ["item", "test"] },
+              owner: { column: (row: Row) => row.owner, kinds: ["item", "test"] },
+              subject: { column: (row: Row) => row.subject, kinds: ["test"] },
+              title: { column: (row: Row) => row.title, kinds: ["item", "test"] },
+              type: { column: (row: Row) => row.type, kinds: ["item"] },
+            } as const;
+            const listFacets = {
+              grade: { keeps: (row: Row) => row.grade === "5", kind: "test", value: "5" },
+              navigation: {
+                keeps: (row: Row) => row.modes.navigation.includes("linear"),
+                kind: "test",
+                value: "linear",
+              },
+              subject: { keeps: (row: Row) => row.subject === "Math", kind: "test", value: "Math" },
+              submission: {
+                keeps: (row: Row) => row.modes.submission.includes("individual"),
+                kind: "test",
+                value: "individual",
+              },
+              type: { keeps: (row: Row) => row.type === "choice", kind: "item", value: "choice" },
+            } as const;
+            const anyKey = textClause("identifier", (row) => row.identifier, "ne", "", "");
+            const noFacet: Facet = { label: "none", oracle: () => true };
+            const rosterCases = [
+              ...textFieldNames.flatMap((field) =>
+                textFields[field].kinds.flatMap((kind) =>
+                  ops.map((op) => ({ field, kind, op, shape: "text" }) as const),
+                ),
+              ),
+              ...timeFieldNames.flatMap((field) =>
+                ops.map((op) => ({ field, op, shape: "time" }) as const),
+              ),
+              ...itemFacets.map((facet) => ({ facet, kind: "item", shape: "facet" }) as const),
+              ...testFacets.map((facet) => ({ facet, kind: "test", shape: "facet" }) as const),
+              ...listFacetNames.map((facet) => ({ facet, shape: "list" }) as const),
+            ];
+            const [firstCase, ...moreCases] = rosterCases;
+            if (firstCase === undefined) {
+              return yield* Effect.die(new Error("the rosters hold cases"));
+            }
+            const quiet = (situation: Situation) => {
+              rosterReached.push(situation);
+            };
+            const rosterReached: Situation[] = [];
+
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "every value of ListTextField on each kind it filters, ListTimeField and ListOp with !=, each alone; every facet of the filters; every value of ListFacet",
+                  caseHang: Duration.minutes(1),
+                  coverage: requiredInSpace<"facet" | "list" | "text" | "time">([
+                    "facet",
+                    "list",
+                    "text",
+                    "time",
+                  ]),
+                  generator: (source) => source.draw(element([firstCase, ...moreCases])),
+                  literal: (one) =>
+                    one.shape === "text" || one.shape === "time"
+                      ? `${one.shape} ${one.field} ${one.op}`
+                      : one.shape === "facet"
+                        ? `facet ${one.kind} ${one.facet.label}`
+                        : `list facet ${one.facet}`,
+                  oracle: {
+                    kind: "specification",
+                    name: "upstream's WHERE clause and facet over the loaded rows, live keys alone",
+                  },
+                  suite: "timeback/filters/roster",
+                },
+                (one, c) =>
+                  Effect.gen(function* rosterCase() {
+                    c.note(one.shape);
+                    if (one.shape === "text") {
+                      const { column } = textFields[one.field];
+                      const bound =
+                        loadedRows
+                          .filter((row) => row.kind === one.kind && row.live)
+                          .map(column)
+                          .find((value) => value !== undefined) ?? "m";
+                      const stored =
+                        one.field === "title"
+                          ? titleOrderOf(new TextEncoder().encode(bound))
+                          : bound;
+                      yield* caseOf(
+                        one.kind,
+                        "AND",
+                        [textClause(one.field, column, one.op, bound, stored)],
+                        noFacet,
+                        quiet,
+                      );
+                    } else if (one.shape === "time") {
+                      const bound =
+                        loadedRows.find((row) => row.kind === "item" && row.live)?.[one.field] ??
+                        epoch;
+                      yield* caseOf(
+                        "item",
+                        "AND",
+                        [timeClause(one.field, one.op, bound)],
+                        noFacet,
+                        quiet,
+                      );
+                    } else if (one.shape === "facet") {
+                      yield* caseOf(one.kind, "AND", [anyKey], one.facet, quiet);
+                    } else {
+                      const { keeps, kind, value } = listFacets[one.facet];
+                      const [counted] = [
+                        ...(yield* db.workload.facetCountOf.once({
+                          facts: {},
+                          params: { facet: one.facet, kind, value },
+                        })),
+                      ];
+                      assert.strictEqual(
+                        counted?.found ?? 0n,
+                        BigInt(
+                          loadedRows.filter((row) => row.kind === kind && row.live && keeps(row))
+                            .length,
+                        ),
+                        `facet ${one.facet}=${value}: the live keys holding it`,
+                      );
+                    }
+                  }),
+              ),
+            );
+
             yield* searched(
               ctx,
               exhaust(
