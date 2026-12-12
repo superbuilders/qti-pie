@@ -195,6 +195,10 @@ export const documentLaws = {
     source:
       "plan §3, Neon round (d) 8 and design T: a kept version is a pantry document whose root is its key's kind, whose identifier is its key's name and whose text is the digest it carries",
   },
+  "Entry live once": {
+    source:
+      "lane ENTRY-KEY, by construction: a change's prior is generated as its seq less one (DocumentChange), \"Changes gapless\" makes (kind, identifier, seq) a key and holds each seq's predecessor, so each key's changes are the one chain 0..n, and LiveEntry, its head (the change no change names as prior), is at most one row a key; declared so that grizzle's same-row fold, which folds identifier~, title~ and metadata~ onto the listed row only over a declared key, may read LiveEntry by it",
+  },
   "Fact of a change": {
     source:
       "Neon DOC-LEVEL review 2, timeback-layer-review D1, B2 and timeback-review-fold 4: an owner, a metadata value and a test's tools stand exactly where the change that writes them says they are present, and a version's renames, repairs and tools are families fixed at insert, so nothing is attached to a change after it",
@@ -3387,7 +3391,10 @@ export const CurrentChange = g.derived(
  * {@link CurrentChange} is, a key's change no change follows, over the changes, the keys and the
  * listings, all insert-only, so it is derived and stored, kept by each write at its own key: a list
  * reads live keys alone, by an index over the order it sorts by, never a withdrawn key, an older
- * version or a version's text.
+ * version or a version's text. A key holds one row at most ("Entry live once"), by construction: a
+ * key's changes are one gapless chain ("Changes gapless", each `prior` its `seq` less one), and
+ * this is its head, the one change no change follows; the law declares it, a unique index on
+ * `(identifier, kind)`, so grizzle's same-row fold reads a key's listing by it.
  */
 export const LiveEntry = g.derived(
   "LiveEntry",
@@ -3731,6 +3738,7 @@ export const Timeback = g.schema.extend(
       ),
     ),
     named("Current change", g.key(g.on(CurrentChange, "identifier", "kind"))),
+    named("Entry live once", g.key(g.on(LiveEntry, "identifier", "kind"))),
     named(
       "Current content JSON",
       g.contained(
