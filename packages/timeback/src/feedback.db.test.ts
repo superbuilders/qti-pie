@@ -317,6 +317,7 @@ describe("the feedback store", () => {
                         VersionItemCount: [],
                         VersionItemRef: [],
                         VersionItemType: [],
+                        VersionJson: [],
                         VersionListing: [],
                         VersionPrompt: [],
                         VersionRepair: [],

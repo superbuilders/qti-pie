@@ -399,7 +399,6 @@ export interface Published {
     readonly TitleBytes: readonly { readonly bytes: Uint8Array<ArrayBuffer> }[];
     readonly VersionDocument: readonly {
       readonly bodyDigest: g.Sha256;
-      readonly contentDigest: g.Sha256;
       readonly digest: g.Sha256;
       readonly extractor: typeof extractorVersion;
       readonly identifier: string;
@@ -416,6 +415,12 @@ export interface Published {
       readonly source: g.Sha256;
       readonly sourceIdentifier: string;
       readonly titleDigest: g.Sha256;
+    }[];
+    readonly VersionJson: readonly {
+      readonly contentDigest: g.Sha256;
+      readonly identifier: string;
+      readonly kind: "item" | "test";
+      readonly number: bigint;
     }[];
     readonly VersionInteraction: readonly {
       readonly identifier: string;
@@ -661,7 +666,6 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
           {
             ...key,
             bodyDigest,
-            contentDigest: json.contentDigest,
             digest,
             extractor: extractorVersion,
             name: identifier,
@@ -683,6 +687,7 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
         VersionItemCount: listFacts.itemCounts.map((count) => ({ ...key, ...count, number: 0n })),
         VersionItemRef: listFacts.itemRefs.map((ref) => ({ ...key, ...ref, number: 0n })),
         VersionItemType: listFacts.itemTypes.map((one) => ({ ...key, ...one, number: 0n })),
+        VersionJson: [{ ...key, contentDigest: json.contentDigest, number: 0n }],
         VersionListing: [
           {
             ...key,
@@ -818,7 +823,6 @@ export const rekeyed = (template: Published, identifier: string): Published => {
       VersionDocument: template.timeback.VersionDocument.map((row) => ({
         ...row,
         bodyDigest,
-        contentDigest: json.contentDigest,
         digest,
         identifier,
         name: identifier,
@@ -835,6 +839,11 @@ export const rekeyed = (template: Published, identifier: string): Published => {
       VersionItemCount: template.timeback.VersionItemCount.map((row) => ({ ...row, identifier })),
       VersionItemRef: template.timeback.VersionItemRef.map((row) => ({ ...row, identifier })),
       VersionItemType: template.timeback.VersionItemType.map((row) => ({ ...row, identifier })),
+      VersionJson: template.timeback.VersionJson.map((row) => ({
+        ...row,
+        contentDigest: json.contentDigest,
+        identifier,
+      })),
       VersionListing: template.timeback.VersionListing.map((row) => ({
         ...row,
         identifier,
@@ -897,6 +906,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   VersionItemCount: documents.flatMap((one) => one.timeback.VersionItemCount),
   VersionItemRef: documents.flatMap((one) => one.timeback.VersionItemRef),
   VersionItemType: documents.flatMap((one) => one.timeback.VersionItemType),
+  VersionJson: documents.flatMap((one) => one.timeback.VersionJson),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
   VersionPrompt: documents.flatMap((one) => one.timeback.VersionPrompt),
   VersionRepair: documents.flatMap((one) => one.timeback.VersionRepair),
@@ -1181,6 +1191,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
       itemCounts: timeback.VersionItemCount.map(({ items }) => ({ items })),
       itemRefs: timeback.VersionItemRef.map(({ item }) => ({ item })),
       itemTypes: timeback.VersionItemType.map(({ itemType }) => ({ itemType })),
+      json: timeback.VersionJson.map(({ contentDigest }) => ({ contentDigest })),
       prompts: [],
       renames: [],
       repairs: [],

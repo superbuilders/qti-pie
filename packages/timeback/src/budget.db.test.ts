@@ -114,10 +114,12 @@ const metadataPerKey = 31;
  * stored rows one fewer (lane TIMEBACK-PERF). The stored tables are named by grizzle's digests:
  * `__stored_dqocumdrd6` is `CurrentChange`'s, `__stored_phdvanga7z` `LiveEntry`'s,
  * `__stored_g56marvqho` `LiveFacet`'s (renamed from `__stored_n437c4f6um` when its subject and
- * grade rules stopped reading `hasMetadata`, lane SOURCE-LISTS).
+ * grade rules stopped reading `hasMetadata`, lane SOURCE-LISTS). "Current content JSON" costs 2
+ * (the changed `CurrentChange` row read and one probe of `VersionJson`'s key, the containment's
+ * bound: one B-tree descent a changed row, lane HIST-CONTENT).
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
-  __stored_dqocumdrd6: 2,
+  __stored_dqocumdrd6: 3,
   __stored_g56marvqho: 3,
   __stored_phdvanga7z: 3,
   __timeback_key_head_2rcllqvhhn: 2,
@@ -130,6 +132,7 @@ const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   revision_floor: 1,
   version_document: 1,
   version_item_type: 1,
+  version_json: 1,
   version_listing: 3,
 };
 

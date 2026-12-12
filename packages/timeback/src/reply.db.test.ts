@@ -483,7 +483,6 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
           {
             ...version,
             bodyDigest,
-            contentDigest: sourced.contentDigest,
             digest: xmlDigest,
             extractor: "t1",
             name,
@@ -503,6 +502,7 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
         VersionItemCount: [],
         VersionItemRef: [],
         VersionItemType: [{ ...version, itemType: "unknown" }],
+        VersionJson: [{ ...version, contentDigest: sourced.contentDigest }],
         VersionListing: [
           {
             ...version,
@@ -574,11 +574,14 @@ const plainItem = (name: string) => {
           {
             ...insert.VersionDocument[0],
             bodyDigest,
-            contentDigest: sourced.contentDigest,
             digest: xmlDigest,
             source: sourced.source,
           },
         ],
+        VersionJson: insert.VersionJson.map((row) => ({
+          ...row,
+          contentDigest: sourced.contentDigest,
+        })),
       },
     },
     params: created.params,
@@ -639,10 +642,13 @@ const gradedItem = (name: string, kept: boolean) => {
         VersionDocument: [
           {
             ...insert.VersionDocument[0],
-            contentDigest: sourced.contentDigest,
             source: sourced.source,
           },
         ],
+        VersionJson: insert.VersionJson.map((row) => ({
+          ...row,
+          contentDigest: sourced.contentDigest,
+        })),
       },
     },
     params: created.params,
@@ -777,6 +783,7 @@ describe("a TimeBack GET", () => {
                   VersionItemCount: [],
                   VersionItemRef: [],
                   VersionItemType: [],
+                  VersionJson: [],
                   VersionListing: [],
                   VersionPrompt: [],
                   VersionRepair: [],

@@ -21,7 +21,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Duration, Effect, Formatter, Option, Struct } from "effect";
+import { Duration, Effect, Formatter, Struct } from "effect";
 import * as g from "@bjornpagen/grizzle";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
@@ -128,7 +128,7 @@ const versionOf = (identifier: string, choice: string, variant: Variant) =>
     return yield* publishFactsOf(utf8(sent), mungedOf(sent, identifier, variant), {
       body: utf8(JSON.stringify({ identifier, title: identifier })),
       columns: Option.none(),
-      content: utf8(JSON.stringify(content)),
+      content: Option.some(utf8(JSON.stringify(content))),
       identifier,
       kind: "item",
       name: identifier,
@@ -452,6 +452,7 @@ const withdrawalOf = (identifier: string, seq: bigint) => {
         VersionInteraction: [],
         VersionItemCount: [],
         VersionItemType: [],
+        VersionJson: [],
         VersionListing: [],
         VersionPrompt: [],
         VersionRepair: [],

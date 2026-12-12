@@ -346,7 +346,7 @@ const testMunged: Munged = {
 const testInput: PublishInput = {
   body: bytesOf("{}"),
   columns: Option.none(),
-  content: bytesOf("{}"),
+  content: Option.some(bytesOf("{}")),
   identifier: "T",
   kind: "test",
   name: "T",

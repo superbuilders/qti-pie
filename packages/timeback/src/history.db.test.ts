@@ -5,13 +5,21 @@
  * listing, a withdrawal's call `loadWrite` of its change alone; a key's current row, its last,
  * carries TimeBack's revision (`ChangeRevision`), a history row none. Key `A` loads version 0,
  * version 1 and its withdrawal; key `B` loads version 0, its withdrawal and version 1 reviving it.
- * The oracle is the history the test states, each content JSON as TimeBack holds it, with no
- * `rawXml` member (none of E2E-SMOKE's 4,000 sampled rows has one): read back, the reader's
- * `replyOf` serves `B`'s version 1 at its revival's change and nothing of withdrawn `A`; `replyAt`
- * serves each kept version's own source, title and content JSON byte for byte, `A`'s with its
- * withdrawn standing; the lists, count and search hold `B` alone, under its latest version's title;
- * and the loader's `versionDigestsOf` answers each loaded version's admission digest and no row for
- * a version never loaded.
+ * Each key's current row carries its content JSON as TimeBack holds it, with no `rawXml` member
+ * (none of E2E-SMOKE's 4,000 sampled rows has one); a history row carries none, since beyond-qti-2
+ * 9d08345 kept none (its `assessment_*_history` tables hold `raw_xml` and `saved_at`) and served
+ * none for `?version=N` (`src/routes/document-version.ts` `versionReplySchema`: identifier,
+ * version, title, an item's type, metadata, rawXml and the times). `B`'s version 0 is sent as lane
+ * HIST-CONTENT found 4,451 of 4,452 sampled stimulus history rows: a whole document, its `<?xml ?>`
+ * declaration with it, pasted into the body, which both upstream's parse (Bun.XML: "'<?xml' is
+ * reserved for the XML declaration") and `readSentXml` refuse, so no content JSON is derivable from
+ * it; it loads all the same. The oracle is that history and upstream's reply field list: read back,
+ * the reader's `replyOf` serves `B`'s version 1 with its content JSON at its revival's change and
+ * nothing of withdrawn `A`; `replyAt` serves each kept version's own source byte for byte and
+ * title, `A`'s with its withdrawn standing, and no content JSON; a key whose current row states no
+ * content JSON is refused ("Current content JSON"); the lists, count and search hold `B` alone,
+ * under its latest version's title; and the loader's `versionDigestsOf` answers each loaded
+ * version's admission digest and no row for a version never loaded.
  *
  * @module
  */
@@ -210,6 +218,7 @@ const emptyLoad = {
   VersionItemCount: [],
   VersionItemRef: [],
   VersionItemType: [],
+  VersionJson: [],
   VersionListing: [],
   VersionPrompt: [],
   VersionRepair: [],
@@ -246,37 +255,61 @@ describe("a loaded history", () => {
         const a = `${run}-a`;
         const b = `${run}-b`;
 
-        const versionOf = (identifier: string, number: bigint, title: string) =>
+        const versionOf = (
+          identifier: string,
+          number: bigint,
+          title: string,
+          row: "current" | "history" | "pasted",
+        ) =>
           Effect.gen(function* version() {
-            const sent = sourceOf(identifier, title, `${title} choice`);
-            const { content } = yield* readSentXml(sent);
-            const contentText = JSON.stringify(content);
-            const published = yield* publishFactsOf(utf8(sent), mungedOf(sent, identifier, title), {
-              body: utf8(JSON.stringify({ identifier, title })),
-              columns: Option.none(),
-              content: utf8(contentText),
-              identifier,
-              kind: "item",
-              name: identifier,
-              title: utf8(title),
-            });
+            const converted = sourceOf(identifier, title, `${title} choice`);
+            const sent =
+              row === "pasted"
+                ? converted.replace(
+                    `<qti-simple-choice identifier="A">`,
+                    `<qti-simple-choice identifier="A"><?xml version="1.0" encoding="UTF-8"?>\n`,
+                  )
+                : converted;
+            const read = yield* Effect.result(readSentXml(sent));
+            const contentText =
+              read._tag === "Success"
+                ? Option.some(JSON.stringify(read.success.content))
+                : Option.none();
+            if (row === "pasted") {
+              assert.isTrue(Option.isNone(contentText), "a pasted declaration is no XML to read");
+            }
+            const published = yield* publishFactsOf(
+              utf8(sent),
+              mungedOf(converted, identifier, title),
+              {
+                body: utf8(JSON.stringify({ identifier, title })),
+                columns: Option.none(),
+                content: row === "current" ? Option.map(contentText, utf8) : Option.none(),
+                identifier,
+                kind: "item",
+                name: identifier,
+                title: utf8(title),
+              },
+            );
 
             return { contentText, identifier, number, published, title };
           });
         type Version = Effect.Success<ReturnType<typeof versionOf>>;
 
-        const a0 = yield* versionOf(a, 0n, "Alpha first");
+        const a0 = yield* versionOf(a, 0n, "Alpha first", "history");
+        const a1 = yield* versionOf(a, 1n, "Alpha second", "current");
         assert.notProperty(
-          JSON.parse(a0.contentText),
+          JSON.parse(Option.getOrThrow(a1.contentText)),
           "rawXml",
           "TimeBack's content JSON holds no rawXml member (E2E-SMOKE's 4,000 sampled rows)",
         );
-        const a1 = yield* versionOf(a, 1n, "Alpha second");
-        const b0 = yield* versionOf(b, 0n, "Bravo first");
-        const b1 = yield* versionOf(b, 1n, "Bravo revived");
+        const b0 = yield* versionOf(b, 0n, "Bravo first", "pasted");
+        const b1 = yield* versionOf(b, 1n, "Bravo revived", "current");
+        const c0 = yield* versionOf(`${run}-c`, 0n, "Charlie", "history");
         const ordinals = new Map([
           [a, 1n],
           [b, 2n],
+          [c0.identifier, 3n],
         ]);
 
         const versionCall = (version: Version, step: Step) => ({
@@ -403,6 +436,29 @@ describe("a loaded history", () => {
               const outcome = yield* call;
               assert.strictEqual(outcome._tag, "accepted", `load call ${String(k)} is accepted`);
             }
+            const unserved = yield* Effect.flip(
+              db.workload.loadItemPublished.once(
+                versionCall(c0, {
+                  createdAt: at(6),
+                  factsSeq: 0n,
+                  identifier: c0.identifier,
+                  revision: Option.some(3n),
+                  seq: 0n,
+                  standing: "live",
+                  updatedAt: at(6),
+                  version: 0n,
+                }),
+              ),
+            );
+            assert.deepStrictEqual(
+              unserved._tag === "refused" &&
+                unserved.refused.kind !== "above" &&
+                unserved.refused.kind !== "missing"
+                ? unserved.refused.laws.map(({ law }) => law.entry.name)
+                : [],
+              ["Current content JSON"],
+              "a current row with no content JSON is refused: a read without ?version= serves one",
+            );
 
             const digests = [
               ...(yield* db.workload.versionDigestsOf.once({
@@ -453,6 +509,7 @@ describe("a loaded history", () => {
                 row.updatedAt,
                 decoded(row.title),
                 decoded(row.rawXml),
+                servedTextsOf(row, () => "").content,
               ]),
               [
                 [
@@ -464,9 +521,10 @@ describe("a loaded history", () => {
                   documentTime(at(5)),
                   b1.title,
                   sourceText(b1),
+                  Option.getOrThrow(b1.contentText),
                 ],
               ],
-              "the revived key serves its reviving version at the revival's change",
+              "the revived key serves its reviving version and its content JSON at the revival's change",
             );
             assert.lengthOf(
               [
@@ -491,7 +549,7 @@ describe("a loaded history", () => {
                   literal: Formatter.format,
                   oracle: {
                     kind: "specification",
-                    name: "the history the test loads: each version's own source, title and content JSON, at its key's standing",
+                    name: "the history the test loads, read as beyond-qti-2 9d08345's versionReply answers ?version=N: each version's own source and title at its key's standing, and no content JSON",
                   },
                   suite: "timeback/history",
                 },
@@ -516,7 +574,7 @@ describe("a loaded history", () => {
                         decoded(row.title),
                         decoded(row.rootTitle),
                         decoded(row.rawXml),
-                        servedTextsOf(row, () => "").content,
+                        "content" in row,
                       ]),
                       [
                         [
@@ -525,10 +583,10 @@ describe("a loaded history", () => {
                           version.title,
                           version.title,
                           sourceText(version),
-                          version.contentText,
+                          false,
                         ],
                       ],
-                      `${note}: its own source, title and content JSON as TimeBack held it`,
+                      `${note}: its own source and title as TimeBack held them, and no content JSON`,
                     );
                   }),
               ),

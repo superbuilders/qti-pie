@@ -669,6 +669,7 @@ describe("a filtered list", () => {
                   VersionItemCount: [],
                   VersionItemRef: [],
                   VersionItemType: [],
+                  VersionJson: [],
                   VersionListing: [],
                   VersionPrompt: [],
                   VersionRepair: [],

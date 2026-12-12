@@ -50,26 +50,26 @@
  *   Timeback does), and the change that added it, numbered above its predecessor's version and at
  *   most its own ("Version of a change"), so no version is added without its change, nor later.
  * - **{@link VersionDocument}** `(kind, identifier, number) → name, package, path, digest, extractor,
- *   bodyDigest, contentDigest, source, sourceIdentifier, title`: the kept arm, the pantry document
- *   a kept version is: its root is the key's kind, its identifier the key's name, and its text's
- *   digest and extractor are carried, held equal to the document's, so a GET goes from the version
- *   straight to `Content` (Neon round 2 A-10); the body and content JSON it serves
- *   ({@link BodyContent}, {@link ContentJson}, each by digest); and `source`, the digest of the
- *   source it was written from, as its writer sent it, raw, which a write compares with its own
- *   source's to tell whether its content changed, whatever the converter now makes of it (a revert
- *   copies its target's); and `sourceIdentifier`, the identifier its source's root carried as
- *   written, which the old service seeded grading (shuffles) and posted `itemIdentifier` from, and
- *   which may differ from the key and from the NCName the stored document carries (QTI-service's
- *   G3: one of TimeBack's 3,474,331 items differs from its key; every one is a DocumentIdentifier).
- *   And `title`, the version's column title as its writer stated it (TimeBack's `title` column),
- *   its UTF-8 bytes, which `/questions`' `fields=title` serves and a list sorts by (its fold,
- *   `VersionListing`), apart from any `title` member the body holds, which a GET serves in its
- *   place as the old service did (QTI-service's ask 4a: a body title of 0.25 beside a text column);
- *   bytes, since 236 of TimeBack's item titles are not NFC. `rootTitle` is the `title` attribute
- *   its source's root carried as normalized, its bytes, empty where the root has none, which the
- *   old service served for `?version=N` of a test and of a stimulus (the TESTS lane's field list).
- *   The body, the source, its root's identifier and the titles are fields of the version, not
- *   relations beside it: each kept version has exactly one of each (Neon, timeback-indexes #4).
+ *   bodyDigest, source, sourceIdentifier, title`: the kept arm, the pantry document a kept version
+ *   is: its root is the key's kind, its identifier the key's name, and its text's digest and
+ *   extractor are carried, held equal to the document's, so a GET goes from the version straight to
+ *   `Content` (Neon round 2 A-10); the body it serves ({@link BodyContent}, by digest); and
+ *   `source`, the digest of the source it was written from, as its writer sent it, raw, which a
+ *   write compares with its own source's to tell whether its content changed, whatever the
+ *   converter now makes of it (a revert copies its target's); and `sourceIdentifier`, the
+ *   identifier its source's root carried as written, which the old service seeded grading
+ *   (shuffles) and posted `itemIdentifier` from, and which may differ from the key and from the
+ *   NCName the stored document carries (QTI-service's G3: one of TimeBack's 3,474,331 items differs
+ *   from its key; every one is a DocumentIdentifier). And `title`, the version's column title as
+ *   its writer stated it (TimeBack's `title` column), its UTF-8 bytes, which `/questions`'
+ *   `fields=title` serves and a list sorts by (its fold, `VersionListing`), apart from any `title`
+ *   member the body holds, which a GET serves in its place as the old service did (QTI-service's
+ *   ask 4a: a body title of 0.25 beside a text column); bytes, since 236 of TimeBack's item titles
+ *   are not NFC. `rootTitle` is the `title` attribute its source's root carried as normalized, its
+ *   bytes, empty where the root has none, which the old service served for `?version=N` of a test
+ *   and of a stimulus (the TESTS lane's field list). The body, the source, its root's identifier
+ *   and the titles are fields of the version, not relations beside it: each kept version has
+ *   exactly one of each (Neon, timeback-indexes #4).
  * - **{@link DocumentOwner}**, **{@link DocumentMetadata}** (its value as RFC 8785 text) and
  *   **{@link TestTools}** (a test's `toolsEnabled`, its tools {@link TestTool}), each `(kind,
  *   identifier, seq)`: closed, a row exactly where that change says it set the fact present ("Fact
@@ -165,7 +165,7 @@ export const documentLaws = {
   },
   "Content JSON": {
     source:
-      "Echo (QTI-service, 2026-12-11): QTI-service's JSON of a source is a function of the source, so it is keyed by the source's digest, stored once, and every kept version's source has one; T-ADMIT: it carries the source as rawXml through one slot, filled with the served source, so each source is sent and stored once",
+      "Echo (QTI-service, 2026-12-11): QTI-service's JSON of a source is a function of the source, so it is keyed by the source's digest, stored once; a version TimeBack kept only in its history has none, since beyond-qti-2 9d08345 kept no JSON there and served none for ?version=N (lane HIST-CONTENT); T-ADMIT: it carries the source as rawXml through one slot, filled with the served source, so each source is sent and stored once",
   },
   "Created after the load": {
     source:
@@ -174,6 +174,10 @@ export const documentLaws = {
   "Current change": {
     source:
       "every key has a change, and its latest, with its revision, is derived and stored: a key whose latest change is a loaded history row (TimeBack's history holds no revision) has no current change until the load states its current row, so no read serves a revision that is not TimeBack's (the coordinator's ruling of 2026-12-11, option 2)",
+  },
+  "Current content JSON": {
+    source:
+      'beyond-qti-2 9d08345: a read without ?version= serves the current row\'s content column, and a version only its history keeps has no JSON (its history tables hold raw_xml alone; versionReply: "No JSON copy of the XML"); lane HIST-CONTENT',
   },
   "Current version kept": {
     source:
@@ -588,7 +592,6 @@ export const VersionDocument = named(
     {
       ...keyed,
       bodyDigest: g.sha256,
-      contentDigest: g.sha256,
       digest: g.sha256,
       extractor: g.closedId(ExtractorVersion),
       name: QtiIdentifier,
@@ -1281,16 +1284,16 @@ const sourceXmlSlotOctets = BigInt(new TextEncoder().encode(sourceXmlPlaceholder
 /**
  * A version's content JSON as the writer sent it (TimeBack's stored JSON for a loaded version, the
  * xml2js-shaped tree `#timeback/sent.ts` reads of the source for a live write), stored once by its
- * own SHA-256, which PostgreSQL computes, and named by each version that carries it
- * (`VersionDocument.contentDigest`): not by its source, since two writes of one source may send
- * different JSON (Neon, TIMEBACK-STRUCT r5 e3), which a unit sealed by the source would refuse. Its
- * bytes, as the source's are, of no NFC; their length and count of slots as the writer states them.
- * Where it carries the version's source whole as its `rawXml` member, that member is stored as
+ * own SHA-256, which PostgreSQL computes, and named by each version that carries it ({@link
+ * VersionJson}): not by its source, since two writes of one source may send different JSON (Neon,
+ * TIMEBACK-STRUCT r5 e3), which a unit sealed by the source would refuse. Its bytes, as the
+ * source's are, of no NFC; their length and count of slots as the writer states them. Where it
+ * carries the version's source whole as its `rawXml` member, that member is stored as
  * `sourceXmlPlaceholder`, the slot {@link ContentRawXml} names, filled with the version's served
  * source (`storedJsonOf` of `#timeback/publish.ts`), so each source is sent and stored once, and
  * the stored JSON depends on no source; `xmlSlots` counts that slot, 0 or 1, so a read knows,
  * without reading {@link ContentRawXml}, whether a slot beyond that one is a media slot (NEON-T #3).
- * Every kept version has one ("Content JSON").
+ * Every version that has one names it ("Content JSON").
  */
 export const ContentJson = named(
   "Content JSON",
@@ -1300,6 +1303,25 @@ export const ContentJson = named(
     ["contentDigest"],
     (c) => ({ contentDigest: g.generated(g.sha256, g.Crypto.sha256(c.text)) }),
   ),
+);
+
+/**
+ * The content JSON of a kept version that has one, by its digest ({@link ContentJson}): a version
+ * a write of this store made (`contentOf` of the source it sent), and the version TimeBack served
+ * as a key's current row (its `content` column). A version TimeBack kept only in its history has
+ * none: beyond-qti-2 9d08345's history tables hold `raw_xml` and no JSON
+ * (`assessment_*_history`: `raw_xml`, `saved_at`), and its read of `?version=N`
+ * (`src/routes/document-version.ts` `versionReply`) answers the version's XML, the title its XML
+ * names and the document's own fields, "No JSON copy of the XML". The key's current version has
+ * one ("Current content JSON"), which a read without `?version=` serves.
+ */
+export const VersionJson = named(
+  "Content JSON",
+  g.relation("VersionJson", { ...keyed, contentDigest: g.sha256, number: g.natural }, [
+    "identifier",
+    "kind",
+    "number",
+  ]),
 );
 
 /**
@@ -1804,6 +1826,7 @@ export const TimebackStored = g.schema.extend(
     PutAttempt,
     DocumentVersion,
     VersionDocument,
+    VersionJson,
     VersionListing,
     InteractionType,
     VersionInteraction,
@@ -2596,7 +2619,14 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Content JSON",
-      g.contained(g.on(VersionDocument, "contentDigest"), g.on(ContentJson, "contentDigest")),
+      g.contained(g.on(VersionJson, "contentDigest"), g.on(ContentJson, "contentDigest")),
+    ),
+    named(
+      "Content JSON",
+      g.contained(
+        g.on(VersionJson, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
+      ),
     ),
     named(
       "Content JSON",
@@ -3501,6 +3531,13 @@ export const Timeback = g.schema.extend(
       ),
     ),
     named("Current change", g.key(g.on(CurrentChange, "identifier", "kind"))),
+    named(
+      "Current content JSON",
+      g.contained(
+        g.on(CurrentChange, "kind", "identifier", "version"),
+        g.on(VersionJson, "kind", "identifier", "number"),
+      ),
+    ),
 
     named(
       "Reference target",

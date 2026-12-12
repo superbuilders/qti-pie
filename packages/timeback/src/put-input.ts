@@ -87,6 +87,7 @@ const paramsOf = (published: PublishedFacts, caller: PutCaller, sets: PutSets) =
     versionItemCount: version.itemCounts,
     versionItemRefs: version.itemRefs,
     versionItemType: version.itemTypes,
+    versionJson: version.json,
     versionPrompt: version.prompts,
     versionRepairs: version.repairs,
     versionTestModes: version.testModes,

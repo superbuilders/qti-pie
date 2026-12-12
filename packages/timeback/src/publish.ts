@@ -114,17 +114,19 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
 
 /**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
- * refusal), kind and name, the version's column title, the caller's content JSON and body texts,
- * and a loaded current row's own list columns (`columns`: TimeBack's `type` or `item_identifiers`
- * where it stored them, none for a history row and a live write; `listFactsOf` of
- * `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a live write's
- * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
- * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does).
+ * refusal), kind and name, the version's column title, the caller's body text and content JSON text
+ * (none for a version TimeBack kept only in its history, which holds no JSON: `VersionJson` of
+ * `#timeback/schema.ts`), and a loaded current row's own list columns (`columns`: TimeBack's `type`
+ * or `item_identifiers` where it stored them, none for a history row and a live write;
+ * `listFactsOf` of `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a
+ * live write's statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's
+ * facts come back key-free ({@link versionFactsAt} states them where the host knows them, as the
+ * loader does).
  */
 export interface PublishInput {
   readonly body: Uint8Array<ArrayBuffer>;
   readonly columns: Option.Option<StoredColumns>;
-  readonly content: Uint8Array<ArrayBuffer>;
+  readonly content: Option.Option<Uint8Array<ArrayBuffer>>;
   readonly identifier: string;
   readonly kind: "item" | "stimulus" | "test";
   readonly name: string;
@@ -655,7 +657,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       ),
       Effect.map((json) => storedJsonOf(json, addresses, rawXml)),
     );
-  const content = yield* jsonOf(input.content, Option.some(text));
+  const json = yield* Option.match(input.content, {
+    onNone: () => Effect.succeed(Option.none()),
+    onSome: (bytes) => Effect.map(jsonOf(bytes, Option.some(text)), Option.some),
+  });
   const body = yield* jsonOf(input.body, Option.none());
   const bodyValue: unknown = JSON.parse(strict.decode(input.body));
   const listFacts = listFactsOf({
@@ -665,7 +670,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     root: yield* readTree(text).pipe(Effect.option),
   });
   const bodyDigest = g.Sha256.ofBytes(body.bytes);
-  const contentDigest = g.Sha256.ofBytes(content.bytes);
+  const contents = Option.toArray(json).map((content) => ({
+    content,
+    contentDigest: g.Sha256.ofBytes(content.bytes),
+  }));
 
   const path = documentPaths[input.kind];
   const entries: PackageFile[] = [
@@ -842,35 +850,39 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         ),
         body.bytes.length,
       ).map((row) => ({ ...row, bodyDigest, encoding: "jsonString" as const })),
-      ContentJson: [
-        {
-          octets: BigInt(content.bytes.length),
-          slots: BigInt(content.slots.length),
-          text: content.bytes,
-          xmlSlots: BigInt(content.slots.filter((slot) => Option.isNone(slot.digest)).length),
-        },
-      ],
-      ContentRawXml: content.slots.flatMap((slot, place) =>
-        Option.isNone(slot.digest) ? [{ contentDigest, place: BigInt(place) }] : [],
-      ),
-      JsonSlot: content.slots.map((slot, place) => ({
-        after: place === 0 ? 0n : BigInt(content.slots[place - 1]?.to ?? 0),
-        contentDigest,
-        encoding: Option.isNone(slot.digest) ? ("jsonValue" as const) : ("jsonString" as const),
-        fill: Option.isNone(slot.digest) ? ("xml" as const) : ("media" as const),
-        from: BigInt(slot.from),
+      ContentJson: contents.map(({ content }) => ({
         octets: BigInt(content.bytes.length),
-        place: BigInt(place),
         slots: BigInt(content.slots.length),
-        to: BigInt(slot.to),
+        text: content.bytes,
+        xmlSlots: BigInt(content.slots.filter((slot) => Option.isNone(slot.digest)).length),
       })),
-      JsonSlotMedia: content.slots.flatMap((slot, place) =>
-        Option.match(slot.digest, {
-          onNone: () => [],
-          onSome: (mediaDigest) => [
-            { contentDigest, fill: "media" as const, mediaDigest, place: BigInt(place) },
-          ],
-        }),
+      ContentRawXml: contents.flatMap(({ content, contentDigest }) =>
+        content.slots.flatMap((slot, place) =>
+          Option.isNone(slot.digest) ? [{ contentDigest, place: BigInt(place) }] : [],
+        ),
+      ),
+      JsonSlot: contents.flatMap(({ content, contentDigest }) =>
+        content.slots.map((slot, place) => ({
+          after: place === 0 ? 0n : BigInt(content.slots[place - 1]?.to ?? 0),
+          contentDigest,
+          encoding: Option.isNone(slot.digest) ? ("jsonValue" as const) : ("jsonString" as const),
+          fill: Option.isNone(slot.digest) ? ("xml" as const) : ("media" as const),
+          from: BigInt(slot.from),
+          octets: BigInt(content.bytes.length),
+          place: BigInt(place),
+          slots: BigInt(content.slots.length),
+          to: BigInt(slot.to),
+        })),
+      ),
+      JsonSlotMedia: contents.flatMap(({ content, contentDigest }) =>
+        content.slots.flatMap((slot, place) =>
+          Option.match(slot.digest, {
+            onNone: () => [],
+            onSome: (mediaDigest) => [
+              { contentDigest, fill: "media" as const, mediaDigest, place: BigInt(place) },
+            ],
+          }),
+        ),
       ),
       MediaFile: files,
       ReferenceTarget: targets.map((target) => ({ ...target, package: bundle })),
@@ -920,7 +932,6 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     version: {
       document: {
         bodyDigest,
-        contentDigest,
         digest: document.digest,
         extractor,
         name: input.name,
@@ -946,6 +957,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       itemCounts: listFacts.itemCounts,
       itemRefs: listFacts.itemRefs,
       itemTypes: listFacts.itemTypes,
+      json: contents.map(({ contentDigest }) => ({ contentDigest })),
       prompts: listFacts.prompts,
       renames,
       repairs,
@@ -971,10 +983,10 @@ export type VersionFacts = Effect.Success<ReturnType<typeof publishFactsOf>>["ve
 
 /**
  * A published version's facts at its key, number and change: its `VersionDocument`, its
- * `DocumentVersion` (kept), its choice renames and their responses' shapes, its response renames,
- * an item's interaction type and its repairs, each at the version's key. The loader and a create
- * state them on the host; a live update's statement states its number and seq itself
- * (TIMEBACK-PERF's D1).
+ * `DocumentVersion` (kept), its `VersionJson` where it has a content JSON, its choice renames and
+ * their responses' shapes, its response renames, an item's interaction type and its repairs, each
+ * at the version's key. The loader and a create state them on the host; a live update's statement
+ * states its number and seq itself (TIMEBACK-PERF's D1).
  *
  * @param version - The version's key-free facts.
  * @param at - The version's key, number and the seq of the change that adds it.
@@ -1007,6 +1019,7 @@ export const versionFactsAt = (
     VersionItemCount: version.itemCounts.map((count) => ({ ...key, ...count })),
     VersionItemRef: version.itemRefs.map((ref) => ({ ...key, ...ref })),
     VersionItemType: version.itemTypes.map((type) => ({ ...key, ...type })),
+    VersionJson: version.json.map((json) => ({ ...key, ...json })),
     VersionPrompt: version.prompts.map((prompt) => ({ ...key, ...prompt })),
     VersionRepair: version.repairs.map((repair) => ({ ...key, ...repair })),
     VersionTestMode: version.testModes.map((mode) => ({ ...key, ...mode })),

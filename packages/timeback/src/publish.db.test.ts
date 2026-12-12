@@ -134,7 +134,7 @@ describe("a publish", () => {
           Effect.map(contentOf(text), (content) => ({
             body: new TextEncoder().encode(JSON.stringify({ identifier, title: "Café" })),
             columns: Option.none(),
-            content,
+            content: Option.some(content),
             identifier,
             kind: "item" as const,
             name: identifier,
@@ -321,8 +321,8 @@ describe("a publish", () => {
           {
             body: new TextEncoder().encode(JSON.stringify({ identifier })),
             columns: Option.none(),
-            content: new TextEncoder().encode(
-              JSON.stringify({ identifier, src: signedOf("first") }),
+            content: Option.some(
+              new TextEncoder().encode(JSON.stringify({ identifier, src: signedOf("first") })),
             ),
             identifier,
             kind: "item",
