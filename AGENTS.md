@@ -89,6 +89,7 @@ Every setting is required, and a missing one is refused, naming it:
 
 ```sh
 export QTI_PIE_PG_HOST=localhost QTI_PIE_PG_PORT=5432 QTI_PIE_PG_CA="$PGSSLROOTCERT"
+export QTI_PIE_PG_ROUTING=direct   # how each connection names its role: direct here; branch:<id> on PlanetScale
 export QTI_PIE_PG_DATABASE=$db QTI_PIE_PG_MIGRATION_ROLE=${db}_owner
 export QTI_PIE_PG_MIGRATION_PASSWORD_FILE=$secrets/owner.password
 export QTI_PIE_PG_SECRETS=$secrets QTI_PIE_MEDIA=$secrets/media-store QTI_PIE_PG_PROCESSES=1

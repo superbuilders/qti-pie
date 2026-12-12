@@ -25,6 +25,7 @@ import {
   clusterDatabase,
   installationConnection,
   migrationConnection,
+  startupUserOf,
 } from "#pantry/db/connection.ts";
 import { databaseCopied, databaseDropped, deploymentOf } from "#pantry/db/lifecycle.ts";
 import config from "#grizzle.config.ts";
@@ -46,8 +47,9 @@ const deploymentAt = (template: string) => ({
 
 /**
  * A client of a database as the run's migration identity, which owns every schema the run's
- * installation holds: verify-full TLS to the server's host against its CA, the role and the
- * password the migration connection reads. The caller connects it and ends it.
+ * installation holds: verify-full TLS to the server's host against its CA, the role, named in the
+ * startup packet as the connection's routing names it (`startupUserOf`), and the password the
+ * migration connection reads. The caller connects it and ends it.
  *
  * @param database - The database it connects to.
  * @returns The client, not yet connected.
@@ -57,6 +59,7 @@ export const migrationClientOf = (database: string) =>
     const connection = yield* migrationConnection;
     const { ca, host, port, servername } = connection.transport;
     const password = yield* connection.transport.credential.password(connection.role);
+    const user = yield* startupUserOf(connection, connection.role);
 
     return new Client({
       database,
@@ -64,7 +67,7 @@ export const migrationClientOf = (database: string) =>
       password: Redacted.value(password),
       port,
       ssl: { ca: Arr.ensure(ca), servername },
-      user: connection.role,
+      user,
     });
   });
 

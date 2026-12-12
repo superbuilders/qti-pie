@@ -38,6 +38,7 @@ import {
   PasswordCommandTimedOut,
   PasswordFileEmpty,
   primedConnection,
+  startupUserOf,
 } from "#pantry/db/connection.ts";
 import type {
   MigrationConnection,
@@ -165,6 +166,7 @@ const serverSettings = {
   QTI_PIE_PG_HOST: "localhost",
   QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
   QTI_PIE_PG_PORT: "5435",
+  QTI_PIE_PG_ROUTING: "direct",
 } as const;
 
 /**
@@ -262,6 +264,35 @@ const ports = [
 ] as const;
 
 /**
+ * The production branch of PlanetScale's PS-1280, whose sessions sign in as `<role>.<id>`.
+ */
+const productionBranch = "0emd77qoyua9";
+
+/**
+ * `QTI_PIE_PG_ROUTING`: `direct`, or `branch:` and a branch's id, lowercase ASCII letters and
+ * digits, nonempty, as grizzle's `Routing` states it; unset, empty and every other text is refused.
+ */
+const routings = [
+  kept<gRuntime.Routing>("direct", "direct", { kind: "direct" }),
+  missing<gRuntime.Routing>(),
+  refused<gRuntime.Routing>("empty", ""),
+  kept<gRuntime.Routing>("PS-1280's production branch", `branch:${productionBranch}`, {
+    branch: productionBranch,
+    kind: "branch",
+  }),
+  kept<gRuntime.Routing>("a one-digit branch id", "branch:7", { branch: "7", kind: "branch" }),
+  refused<gRuntime.Routing>("a branch with no id", "branch:"),
+  refused<gRuntime.Routing>("an uppercase branch id", `branch:${productionBranch.toUpperCase()}`),
+  refused<gRuntime.Routing>("a hyphen in the branch id", "branch:main-1"),
+  refused<gRuntime.Routing>("a period in the branch id", "branch:a.b"),
+  refused<gRuntime.Routing>("a space before the branch id", `branch: ${productionBranch}`),
+  refused<gRuntime.Routing>("a bare branch id", productionBranch),
+  refused<gRuntime.Routing>("the kind alone", "branch"),
+  refused<gRuntime.Routing>("direct capitalized", "Direct"),
+  refused<gRuntime.Routing>("direct with an id", `direct:${productionBranch}`),
+] as const;
+
+/**
  * The longest database whose name is a role prefix grizzle admits (at most `maxRolePrefixBytes`)
  * and, as the scratch login's role prefix, leaves its role within PostgreSQL's 63 bytes.
  */
@@ -320,6 +351,7 @@ interface Settings {
   readonly database: Variant<string>;
   readonly host: Variant<string>;
   readonly port: Variant<number>;
+  readonly routing: Variant<gRuntime.Routing>;
   readonly secrets: (typeof secretFolders)[number];
 }
 
@@ -327,12 +359,12 @@ interface Settings {
  * The settings that meet in a case: the database name meets the CA and the secrets folder, since a
  * refused name is refused before the CA is read and a login's password file is named by its role,
  * whose prefix is the name; the port meets the CA, since a refused port is refused before the CA is
- * read; and the host meets nothing, each setting read apart from the others. So each case varies
- * one of them over those it meets, the others at their first, kept variant (the host's CA a file,
- * so both connections build), the small box in which every interaction the connections have
- * occurs.
+ * read; and the host and the routing meet nothing, each setting read apart from the others. So each
+ * case varies one of them over those it meets, the others at their first, kept variant (the host's
+ * CA a file, so both connections build), the small box in which every interaction the connections
+ * have occurs.
  */
-const settingsAxes = ["database", "port", "host"] as const;
+const settingsAxes = ["database", "port", "host", "routing"] as const;
 
 /**
  * Draw a case: one axis of {@link settingsAxes}, and every variant of that axis's settings.
@@ -342,10 +374,11 @@ const settingsOf: Gen<Settings> = (source) => {
   const database = axis === "database" ? source.draw(element(databases)) : databases[0];
   const port = axis === "port" ? source.draw(element(ports)) : ports[0];
   const host = axis === "host" ? source.draw(element(hosts)) : hosts[0];
-  const ca = axis === "host" ? cas[1] : source.draw(element(cas));
+  const routing = axis === "routing" ? source.draw(element(routings)) : routings[0];
+  const ca = axis === "host" || axis === "routing" ? cas[1] : source.draw(element(cas));
   const secrets = axis === "database" ? source.draw(element(secretFolders)) : secretFolders[0];
 
-  return { ca, database, host, port, secrets };
+  return { ca, database, host, port, routing, secrets };
 };
 
 /**
@@ -437,6 +470,7 @@ interface Environment {
   QTI_PIE_PG_PASSWORD_COMMAND?: string;
   QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT?: string;
   QTI_PIE_PG_PORT?: string;
+  QTI_PIE_PG_ROUTING?: string;
   QTI_PIE_PG_SECRETS?: string;
 }
 
@@ -456,6 +490,7 @@ const environmentOf = (settings: Settings, scratch: Scratch): Environment => {
     ["QTI_PIE_PG_DATABASE", settings.database.text],
     ["QTI_PIE_PG_HOST", settings.host.text],
     ["QTI_PIE_PG_PORT", settings.port.text],
+    ["QTI_PIE_PG_ROUTING", settings.routing.text],
   ] as const;
 
   for (const [name, text] of texts) {
@@ -664,7 +699,21 @@ interface Expected {
   readonly database: string;
   readonly host: string;
   readonly port: number;
+  readonly routing: gRuntime.Routing;
 }
+
+/**
+ * The startup user PlanetScale's documentation states for a role under a routing: the role itself
+ * over `direct`, `<role>.<branch>` over a branch's ("the user `matt.nk35mx55qq` routes to the
+ * PlanetScale database with branch id `nk35mx55qq`").
+ *
+ * @param routing - The routing.
+ * @param role - The role.
+ * @returns The startup user.
+ * @see https://planetscale.com/docs/postgres/connecting/roles
+ */
+const documentedUser = (routing: gRuntime.Routing, role: string): string =>
+  routing.kind === "branch" ? `${role}.${routing.branch}` : role;
 
 /**
  * Assert that a connection is the server's where a case expects it, over node-postgres, opening a
@@ -682,6 +731,12 @@ const assertAt = (connection: PantryConnection, expected: Expected): void => {
   assert.strictEqual(connection.transport.servername, expected.host);
   assert.strictEqual(connection.transport.port, expected.port);
   assert.strictEqual(connection.transport.ca, expected.ca);
+  assert.deepStrictEqual(connection.transport.routing, expected.routing);
+  assert.deepStrictEqual(
+    gRuntime.startupUserFor(connection.transport.routing, loginRole),
+    Result.succeed(documentedUser(expected.routing, loginRole)),
+    "grizzle names the login's role in the startup packet as the routing documents",
+  );
 
   const socket = connection.transport.open();
 
@@ -758,6 +813,7 @@ const loginReached = Effect.fnUntraced(function* loginReached(
       database,
       host: Option.getOrThrow(settings.host.value),
       port: Option.getOrThrow(settings.port.value),
+      routing: Option.getOrThrow(settings.routing.value),
     });
     assert.notProperty(built.success, "role");
     assert.strictEqual(
@@ -800,8 +856,13 @@ const migrationReached = Effect.fnUntraced(function* migrationReached(
       database: Option.getOrThrow(settings.database.value),
       host: Option.getOrThrow(settings.host.value),
       port: Option.getOrThrow(settings.port.value),
+      routing: Option.getOrThrow(settings.routing.value),
     });
     assert.strictEqual(built.success.role, migrationRole);
+    assert.strictEqual(
+      yield* startupUserOf(built.success, migrationRole),
+      documentedUser(Option.getOrThrow(settings.routing.value), migrationRole),
+    );
     assert.strictEqual(
       yield* passwordText(built.success).pipe(Effect.provide(provider)),
       migrationPassword,
@@ -822,7 +883,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           ctx,
           exhaust(
             {
-              box: "the 13 database variants under 3 CA settings and 2 secrets folders, the 10 port variants under 3 CA settings, and the 5 host variants under a CA file, each other setting at its first, kept variant",
+              box: "the 13 database variants under 3 CA settings and 2 secrets folders, the 10 port variants under 3 CA settings, and the 5 host variants and the 14 routing variants under a CA file, each other setting at its first, kept variant",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<Reached>(["built", "malformed", "no CA"]),
               generator: settingsOf,
@@ -852,7 +913,26 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   ...(Option.isNone(settings.port.value) ? ["QTI_PIE_PG_PORT"] : []),
                   ...(Option.isNone(settings.database.value) ? ["QTI_PIE_PG_DATABASE"] : []),
                   ...(settings.ca === "unset" ? ["QTI_PIE_PG_CA"] : []),
+                  ...(Option.isNone(settings.routing.value) ? ["QTI_PIE_PG_ROUTING"] : []),
                 ];
+
+                if (
+                  Option.isNone(settings.routing.value) &&
+                  Option.exists(settings.routing.text, (text) => text.startsWith("branch:"))
+                ) {
+                  assert.isTrue(
+                    Result.isFailure(
+                      gRuntime.startupUserFor(
+                        {
+                          branch: Option.getOrThrow(settings.routing.text).slice("branch:".length),
+                          kind: "branch",
+                        },
+                        loginRole,
+                      ),
+                    ),
+                    "grizzle refuses the branch id the setting refuses",
+                  );
+                }
 
                 if (malformed.length > 0) {
                   c.note("malformed");
@@ -1019,6 +1099,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   QTI_PIE_PG_HOST: serverSettings.QTI_PIE_PG_HOST,
                   QTI_PIE_PG_MIGRATION_PASSWORD: migrationPassword,
                   QTI_PIE_PG_PORT: serverSettings.QTI_PIE_PG_PORT,
+                  QTI_PIE_PG_ROUTING: serverSettings.QTI_PIE_PG_ROUTING,
                   QTI_PIE_PG_SECRETS: scratch.secrets,
                 };
 

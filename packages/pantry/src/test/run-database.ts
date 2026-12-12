@@ -510,6 +510,7 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
     QTI_PIE_PG_MIGRATION_ROLE: owner,
     QTI_PIE_PG_PORT: String(server.port),
     QTI_PIE_PG_PROCESSES: String(processes),
+    QTI_PIE_PG_ROUTING: "direct",
     QTI_PIE_PG_SECRETS: secrets,
   };
   const installed = installations.map(({ config, settingsOf }) => ({

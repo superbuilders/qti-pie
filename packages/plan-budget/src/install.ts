@@ -218,6 +218,7 @@ export const migrationEnvOf = (
   QTI_PIE_PG_MIGRATION_PASSWORD: password,
   QTI_PIE_PG_MIGRATION_ROLE: owner,
   QTI_PIE_PG_PORT: String(install.port),
+  QTI_PIE_PG_ROUTING: "direct",
   QTI_PIE_PG_SECRETS: install.secrets,
 });
 

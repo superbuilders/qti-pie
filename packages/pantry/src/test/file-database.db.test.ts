@@ -23,8 +23,10 @@ import { Client, DatabaseError } from "pg";
 import * as gDeploy from "@bjornpagen/grizzle/deploy";
 import {
   clusterDatabase,
+  clusterRouting,
   installationConnection,
   migrationConnection,
+  startupUserOf,
 } from "#pantry/db/connection.ts";
 import { fileDatabase, migrationClientOf } from "#pantry/test/file-database.ts";
 import type { WritingFile } from "#pantry/test/writing-files.ts";
@@ -91,9 +93,11 @@ const standing = (name: string) =>
  */
 const loginClientOf = (login: string, database: string) =>
   Effect.gen(function* loginClient() {
-    const { transport } = yield* migrationConnection;
+    const connection = yield* migrationConnection;
+    const { transport } = connection;
     const { password } = (yield* installationConnection).transport.credential;
     const secret = yield* password(login);
+    const user = yield* startupUserOf(connection, login);
 
     return new Client({
       database,
@@ -101,7 +105,7 @@ const loginClientOf = (login: string, database: string) =>
       password: Redacted.value(secret),
       port: transport.port,
       ssl: { ca: Arr.ensure(transport.ca), servername: transport.servername },
-      user: login,
+      user,
     });
   });
 
@@ -293,6 +297,30 @@ const rolelessAwaited = (client: Client, database: string, relation: number) =>
 
 describe("A test file's database, on the run's database", () => {
   it.effect(
+    "signs the migration identity in on the shared server under QTI_PIE_PG_ROUTING direct, its startup user the role itself, which the server signs the session in as",
+    () =>
+      Effect.gen(function* signedInDirect() {
+        const routing = yield* clusterRouting;
+        const { role } = yield* migrationConnection;
+        const signedIn = yield* Effect.acquireUseRelease(
+          migrationClientOf("postgres").pipe(
+            Effect.tap((client) => Effect.promise(() => client.connect())),
+          ),
+          (client) =>
+            Effect.promise(() =>
+              client.query<{ current: string; session: string }>(
+                "SELECT session_user AS session, current_user AS current",
+              ),
+            ),
+          (client) => Effect.promise(() => client.end()),
+        );
+
+        assert.deepStrictEqual(routing, { kind: "direct" });
+        assert.deepStrictEqual(signedIn.rows, [{ current: role, session: role }]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
     "preloads pg_plan_advice in every fresh session, set on the copy itself, which CREATE DATABASE … TEMPLATE never copies",
     () =>
       Effect.scoped(
@@ -384,7 +412,9 @@ describe("A test file's database, on the run's database", () => {
           "the owner holds the privileges of a role it made after the reset, from its making (createrole_self_grant)",
         );
 
-        const { transport } = yield* migrationConnection;
+        const connection = yield* migrationConnection;
+        const { transport } = connection;
+        const user = yield* startupUserOf(connection, probe);
         const { database, session } = yield* Effect.scoped(
           Effect.gen(function* open() {
             const named = yield* fileDatabase(file);
@@ -396,7 +426,7 @@ describe("A test file's database, on the run's database", () => {
               password,
               port: transport.port,
               ssl: { ca: Arr.ensure(transport.ca), servername: transport.servername },
-              user: probe,
+              user,
             });
             client.on("error", Function.constVoid);
             yield* Effect.promise(() => client.connect());

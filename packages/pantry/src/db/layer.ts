@@ -88,8 +88,8 @@ export const AuthorAppLayer = Layer.unwrap(
  *
  * It is built from the process's settings, read through Effect `Config`: the cluster's
  * (`QTI_PIE_PG_HOST`, `QTI_PIE_PG_PORT`, `QTI_PIE_PG_DATABASE`, `QTI_PIE_PG_CA`,
- * `QTI_PIE_PG_SECRETS`), and it opens the committed served file. Building it fails as
- * {@link UploaderAppLayer} fails.
+ * `QTI_PIE_PG_ROUTING`, `QTI_PIE_PG_SECRETS`), and it opens the committed served file. Building it
+ * fails as {@link UploaderAppLayer} fails.
  */
 export const ImportLive = Layer.merge(UploaderAppLayer, NodeFileSystem.layer);
 

@@ -238,18 +238,69 @@ export type DatabaseName = typeof DatabaseName.Type;
 export const clusterDatabase = Config.schema(DatabaseName, "QTI_PIE_PG_DATABASE");
 
 /**
+ * The text of a branch routing, `branch:` and the branch's id.
+ */
+const branchRoutingPrefix = "branch:";
+
+/**
+ * The routing a {@link RoutingText} names: `direct`, or a branch's, its id the text after
+ * `branch:`.
+ *
+ * @param text - The text, as {@link RoutingText} admits it.
+ * @returns Grizzle's routing.
+ */
+const routingOfText = (text: string): gRuntime.Routing =>
+  text.startsWith(branchRoutingPrefix)
+    ? { branch: text.slice(branchRoutingPrefix.length), kind: "branch" }
+    : { kind: "direct" };
+
+/**
+ * How every connection names its role in the startup packet's `user`, as text: grizzle's `Routing`
+ * (`@bjornpagen/grizzle/runtime`), `direct` for the role's own name, which a server reached with no
+ * router in front reads (the machine's shared server), or `branch:<id>` for `<role>.<id>`, which
+ * PlanetScale's proxy routes to the branch whose id `<id>` is, stripping the suffix before the
+ * server signs the session in as the role (production's PS-1280, `branch:0emd77qoyua9`). grizzle
+ * judges the branch's id, as its transport parses a routing (`startupUserFor`): lowercase ASCII
+ * letters and digits, nonempty. Any other text is refused.
+ *
+ * @see https://planetscale.com/docs/postgres/connecting/roles
+ */
+export const RoutingText = Schema.String.check(
+  Schema.makeFilter((text: string) =>
+    text === "direct" ||
+    (text.startsWith(branchRoutingPrefix) &&
+      Result.isSuccess(gRuntime.startupUserFor(routingOfText(text), "role")))
+      ? true
+      : `${text} names no routing: write direct, for a server reached with no router in front of it, or branch:<id>, for a PlanetScale branch, its id lowercase ASCII letters and digits, nonempty, as grizzle admits a branch's id`,
+  ),
+);
+
+/**
+ * The routing of every connection, `QTI_PIE_PG_ROUTING` ({@link RoutingText}), required: the
+ * migration identity's, each login's and a primed login's alike, and the startup user of each
+ * client of pantry's own ({@link startupUserOf}).
+ */
+export const clusterRouting = Config.map(
+  Config.schema(RoutingText, "QTI_PIE_PG_ROUTING"),
+  routingOfText,
+);
+
+/**
  * The server's settings, read from the same variables scripts/db.sh reads, each required: a
  * missing one fails with Effect's `ConfigError`, naming the variable, before any file is read.
  *
  * - `ca` is the CA file a connection verifies the server against, `QTI_PIE_PG_CA`.
  * - `host` is the server's host, `QTI_PIE_PG_HOST`, which its certificate must name.
  * - `port` is the server's port, `QTI_PIE_PG_PORT`.
+ * - `routing` is how each connection names its role to the server, `QTI_PIE_PG_ROUTING`
+ *   ({@link clusterRouting}).
  */
 const clusterSettings = Config.all({
   ca: Config.String("QTI_PIE_PG_CA"),
   database: clusterDatabase,
   host: Config.String("QTI_PIE_PG_HOST"),
   port: Config.Port("QTI_PIE_PG_PORT"),
+  routing: clusterRouting,
 });
 
 /**
@@ -567,6 +618,7 @@ export const FileDatabase = Context.Reference<Option.Option<DatabaseCopyName>>(
  * @param settings.database - The database, which is the installation's role prefix too.
  * @param settings.host - The server's host.
  * @param settings.port - The server's port.
+ * @param settings.routing - How the startup packet names each role, `QTI_PIE_PG_ROUTING`.
  * @param password - Each role's password, at each connection attempt.
  * @returns The connection.
  * @see https://github.com/bjornpagen/grizzle/blob/dcde2643547fdff6b3ad79fb7661765c15c4099f/packages/grizzle/src/adapter/types/layer.ts#L62-L77
@@ -592,7 +644,7 @@ const connectionAt = (
       kind: "directTls",
       open: () => new net.Socket(),
       port: settings.port,
-      routing: { kind: "direct" },
+      routing: settings.routing,
       servername: settings.host,
     };
     const connection: PantryConnection = {
@@ -604,6 +656,20 @@ const connectionAt = (
 
     return connection;
   });
+
+/**
+ * The startup packet's `user` a client of pantry's own (a `pg.Client` over a connection's
+ * transport, such as the migration identity's) names a role by, under the connection's routing:
+ * grizzle's own naming (`startupUserFor`), the role itself over `direct`, `<role>.<branch>` over a
+ * branch's. The server signs the session in as the role either way. The routing was judged by
+ * grizzle when the settings were read ({@link RoutingText}), so its refusal here is a defect.
+ *
+ * @param connection - The connection whose transport the client opens.
+ * @param role - The role the client signs in as.
+ * @returns The startup user.
+ */
+export const startupUserOf = (connection: PantryConnection, role: string) =>
+  Effect.fromResult(gRuntime.startupUserFor(connection.transport.routing, role)).pipe(Effect.orDie);
 
 /**
  * The one transport pantry connects by: grizzle's verify-full TLS transport, signed in by each

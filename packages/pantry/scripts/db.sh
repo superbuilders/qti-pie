@@ -15,7 +15,8 @@
 # QTI_PIE_PG_DATABASE (the lane's database), QTI_PIE_PG_MIGRATION_ROLE (the lane's owner role, which owns the database
 # and every schema grizzle migrate installs), QTI_PIE_PG_MIGRATION_PASSWORD_FILE (the owner's password, a mode-600
 # file) and QTI_PIE_PG_SECRETS (the folder of the logins' password files) unless QTI_PIE_PG_PASSWORD_COMMAND gives
-# every password.
+# every password, and QTI_PIE_PG_ROUTING (how every connection names its role to the server: direct, the role itself,
+# for a server with no router in front of it, this machine's; or branch:<id>, <role>.<id>, for a PlanetScale branch).
 #
 # The database's name is its installation's role prefix (src/db/connection.ts), so grizzle names every role here.
 # QTI_PIE_PG_DATABASE must be a role prefix grizzle admits (rolePrefixOf, scripts/role-prefix.ts), or every command
@@ -53,6 +54,7 @@ required QTI_PIE_PG_PORT
 required QTI_PIE_PG_CA
 required QTI_PIE_PG_DATABASE
 required QTI_PIE_PG_MIGRATION_ROLE
+required QTI_PIE_PG_ROUTING
 if [[ -z "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
 	required QTI_PIE_PG_MIGRATION_PASSWORD_FILE
 	required QTI_PIE_PG_SECRETS
@@ -64,8 +66,12 @@ node scripts/role-prefix.ts "$QTI_PIE_PG_DATABASE" || exit 2
 # The settings are exported, so the grizzle config connects where this script does (src/db/connection.ts reads the same
 # variables).
 export QTI_PIE_PG_HOST QTI_PIE_PG_PORT QTI_PIE_PG_CA QTI_PIE_PG_DATABASE QTI_PIE_PG_SECRETS QTI_PIE_PG_MIGRATION_ROLE
+export QTI_PIE_PG_ROUTING
 
 owner="$QTI_PIE_PG_MIGRATION_ROLE"
+# The startup user psql signs the owner in by, as every connection of src/db/connection.ts names it under
+# QTI_PIE_PG_ROUTING (scripts/startup-user.ts): the owner itself over direct, <owner>.<id> over a branch's.
+owner_user="$(node scripts/startup-user.ts "$owner")" || exit 2
 
 # Prints the migration identity's password for one connection: QTI_PIE_PG_PASSWORD_COMMAND's output for it, trimmed,
 # where the command is set, else the password file QTI_PIE_PG_MIGRATION_PASSWORD_FILE names. Fails, printing nothing,
@@ -98,7 +104,7 @@ as_owner() {
 	local password
 	password="$(owner_password)" || return
 	PGPASSWORD="$password" "$GRIZZLE_PG_BIN/psql" -X -q -v ON_ERROR_STOP=1 -At \
-		"host=$QTI_PIE_PG_HOST port=$QTI_PIE_PG_PORT dbname=$db user=$owner sslmode=verify-full sslrootcert=$QTI_PIE_PG_CA" "$@"
+		"host=$QTI_PIE_PG_HOST port=$QTI_PIE_PG_PORT dbname=$db user=$owner_user sslmode=verify-full sslrootcert=$QTI_PIE_PG_CA" "$@"
 }
 
 # Usage: as_migration migrate. Only this is given the migration identity's password, unless

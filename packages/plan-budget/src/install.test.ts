@@ -249,6 +249,7 @@ describe("a fresh installation's secrets folder", () => {
                 QTI_PIE_PG_MIGRATION_PASSWORD: "secret",
                 QTI_PIE_PG_MIGRATION_ROLE: "pb_owner",
                 QTI_PIE_PG_PORT: "5493",
+                QTI_PIE_PG_ROUTING: "direct",
                 QTI_PIE_PG_SECRETS: "/secrets/pb",
                 ...(composition === "overlapping" ? { QTI_PIE_X: "1" } : {}),
               });

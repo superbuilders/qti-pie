@@ -61,6 +61,7 @@ import {
   clusterDatabase,
   migrationConnection,
   primedConnection,
+  startupUserOf,
 } from "@qti-pie/pantry/db/connection.ts";
 import {
   Array as Arr,
@@ -442,13 +443,14 @@ const measureSlas = Effect.gen(function* measureSlas() {
   const run = `sla${randomBytes(4).toString("hex")}`;
   const migration = yield* migrationConnection;
   const ownerPassword = yield* migration.transport.credential.password(migration.role);
+  const ownerUser = yield* startupUserOf(migration, migration.role);
   const observer = new Client({
     database,
     host: migration.transport.host,
     password: Redacted.value(ownerPassword),
     port: migration.transport.port,
     ssl: { ca: Arr.ensure(migration.transport.ca), servername: migration.transport.servername },
-    user: migration.role,
+    user: ownerUser,
   });
   yield* Effect.acquireRelease(
     Effect.promise(() => observer.connect()),

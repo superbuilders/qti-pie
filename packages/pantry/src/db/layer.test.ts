@@ -59,6 +59,7 @@ const unusedServer = {
   QTI_PIE_PG_HOST: "localhost",
   QTI_PIE_PG_PORT: "1",
   QTI_PIE_PG_PROCESSES: "1",
+  QTI_PIE_PG_ROUTING: "direct",
 } as const;
 
 /**
