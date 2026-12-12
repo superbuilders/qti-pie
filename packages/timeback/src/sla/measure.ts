@@ -84,15 +84,12 @@ import { timebackConnections } from "#timeback/installations.ts";
 import { itemsMetadataMax, testItemRefsMax } from "#timeback/logins.ts";
 import type { DocumentShape, Published } from "#timeback/sla/documents.ts";
 import {
-  createParamsOf,
+  itemCreateOf,
+  testCreateOf,
   factsText,
-  itemQtiOf,
   loadInputOf,
   publishedOf,
   rekeyed,
-  testQtiOf,
-  structureFactsOf,
-  timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { ServerSpan } from "#timeback/sla/observer.ts";
 import { observed } from "#timeback/sla/observer.ts";
@@ -743,10 +740,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
     const [counts, runs] = yield* Effect.provide(
       Effect.gen(function* publishItem() {
         const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-        const input = (document: Published) => ({
-          facts: { insert: { ...itemQtiOf([document]), ...timebackFactsOf([document]) } },
-          params: createParamsOf(document),
-        });
+        const input = (document: Published) => itemCreateOf(document);
         const tally =
           measured === undefined || config.cold
             ? undefined
@@ -843,16 +837,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
     const items = yield* documentsOf("ref", small, config.testItemRefs);
     yield* loadAll(items);
     const refs = items.map((one) => one.identifier);
-    const publishInput = (document: Published) => ({
-      facts: {
-        insert: {
-          ...testQtiOf(document),
-          ...timebackFactsOf([document]),
-          ...structureFactsOf(document),
-        },
-      },
-      params: createParamsOf(document),
-    });
+    const publishInput = (document: Published) => testCreateOf(document);
     const tests = yield* documentsOf(
       "test",
       { itemRefs: refs, kind: "test" },
@@ -1217,10 +1202,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
             return document === undefined
               ? Effect.die(new Error("the contention probe ran out of fresh items"))
               : perCall(writerLogin)(
-                  probeWriter.workload.createItemPublished.once({
-                    facts: { insert: { ...itemQtiOf([document]), ...timebackFactsOf([document]) } },
-                    params: createParamsOf(document),
-                  }),
+                  probeWriter.workload.createItemPublished.once(itemCreateOf(document)),
                 );
           });
           const baseline = {

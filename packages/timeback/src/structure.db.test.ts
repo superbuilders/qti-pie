@@ -34,12 +34,10 @@ import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import type { Published } from "#timeback/sla/documents.ts";
 import {
-  createParamsOf,
   loadInputOf,
   publishedOf,
   structureFactsOf,
-  testQtiOf,
-  timebackFactsOf,
+  testCreateOf,
 } from "#timeback/sla/documents.ts";
 
 /**
@@ -79,12 +77,14 @@ const columnTitle = new TextEncoder().encode("Quiz cafe\u0301");
 const publishOf = (
   test: Published,
   alter: (facts: ReturnType<typeof structureFactsOf>) => ReturnType<typeof structureFactsOf>,
-) => ({
-  facts: {
-    insert: { ...testQtiOf(test), ...timebackFactsOf([test]), ...alter(structureFactsOf(test)) },
-  },
-  params: createParamsOf(test),
-});
+) => {
+  const create = testCreateOf(test);
+
+  return {
+    ...create,
+    facts: { insert: { ...create.facts.insert, ...alter(structureFactsOf(test)) } },
+  };
+};
 
 describe("a test's structure", () => {
   it.live(

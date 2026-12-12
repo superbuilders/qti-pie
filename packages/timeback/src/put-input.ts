@@ -1,7 +1,9 @@
 /**
- * The one mapping from a publish's facts ({@link publishFactsOf}) to a PUT of the writer's login
- * (`put<Kind>Published` and `putIfMatch<Kind>Published` of `#timeback/logins.ts`, through
- * {@link putInputOf} and {@link putIfMatchInputOf}): the live
+ * The one mapping from a publish's facts ({@link publishFactsOf}) to a write of the writer's login
+ * that publishes a version: a PUT (`put<Kind>Published` and `putIfMatch<Kind>Published` of
+ * `#timeback/logins.ts`, through {@link putInputOf} and {@link putIfMatchInputOf}), a create
+ * (`create<Kind>Published`, {@link createInputOf}) and a revival (`revive<Kind>Published`,
+ * {@link reviveInputOf}): the live
  * service's PUT and the load's corrections phase both state a new version through it, so a version
  * a PUT stores is the version a load of the same facts stores (QTI-service, 2026-12-11). Pantry's
  * facts of its package and Timeback's facts of its texts are host rows; its version, listing,
@@ -11,9 +13,10 @@
  * @module
  */
 import { Option } from "effect";
+import { folded } from "#timeback/fold.ts";
 import type { MetadataFacts } from "#timeback/metadata.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
-import { itemFactsOf, stimulusFactsOf, testFactsOf } from "#timeback/publish.ts";
+import { itemFactsOf, stimulusFactsOf, testFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import type { ToolsFacts } from "#timeback/tools.ts";
 
 /**
@@ -151,3 +154,155 @@ export const putIfMatchInputOf = (
     ...paramsOf(published, caller, sets),
     expected: ifMatch.map((revision) => ({ revision })),
   });
+
+/**
+ * What a create or a revival sets with its change: its owner, the subject its caller claims with,
+ * or none; its metadata value's facts, or none; a test's `toolsEnabled` facts, or none.
+ */
+export interface ChangeSets {
+  readonly metadata: Option.Option<MetadataFacts>;
+  readonly owner: Option.Option<string>;
+  readonly tools: Option.Option<ToolsFacts>;
+}
+
+/**
+ * The facts a create or a revival states at its change `seq`: the version's own, its key and
+ * number at it ({@link versionFactsAt}), its listing, and the owner, metadata and tools it sets,
+ * each restated at the change, whatever change the caller built them for.
+ *
+ * @param published - The version's facts.
+ * @param at - The version's number and its change's seq.
+ * @param sets - What the change sets.
+ * @returns The facts.
+ */
+const changeFactsOf = (
+  published: PublishedFacts,
+  at: { readonly number: bigint; readonly seq: bigint },
+  sets: ChangeSets,
+) => {
+  const { identifier, kind } = published.key;
+  const change = { identifier, kind, seq: at.seq };
+  const metadata = Option.getOrUndefined(sets.metadata);
+  const tools = Option.match(sets.tools, {
+    onNone: () => [],
+    onSome: (facts) => (kind === "test" ? [facts.TestTool] : []),
+  });
+
+  return {
+    ...versionFactsAt(published.version, { identifier, kind, number: at.number, seq: at.seq }),
+    DocumentMetadata: (metadata?.DocumentMetadata ?? []).map(({ strings, value }) => ({
+      ...change,
+      strings,
+      value,
+    })),
+    DocumentOwner: Option.match(sets.owner, {
+      onNone: () => [],
+      onSome: (owner) => [{ ...change, owner }],
+    }),
+    MetadataFacet: (metadata?.MetadataFacet ?? []).map(({ facet, value }) => ({
+      ...change,
+      facet,
+      value,
+    })),
+    MetadataString: (metadata?.MetadataString ?? []).map(
+      ({ depth, path, place, strings, value }) => ({
+        ...change,
+        depth,
+        path,
+        place,
+        strings,
+        value,
+      }),
+    ),
+    TestTool: tools.flatMap((rows) =>
+      rows.map(({ enabled, tool }, place) => ({
+        ...change,
+        enabled,
+        place: BigInt(place),
+        tool,
+        tools: BigInt(rows.length),
+      })),
+    ),
+    TestTools: tools.map((rows) => ({ ...change, tools: BigInt(rows.length) })),
+    VersionListing: [{ identifier, kind, number: at.number, ...published.listing }],
+  };
+};
+
+/**
+ * A write's input of a version's facts, by its document's kind: the version's package and texts
+ * (pantry's facts and Timeback's), the change's facts, and its parameters.
+ *
+ * @param published - The version's facts.
+ * @param facts - The change's facts.
+ * @param params - Its parameters.
+ * @returns The input, tagged by kind.
+ */
+const withKind = <F, P>(published: PublishedFacts, facts: F, params: P) => {
+  switch (published.key.kind) {
+    case "item":
+      return {
+        input: { facts: { insert: { ...itemFactsOf(published), ...facts } }, params },
+        kind: "item",
+      } as const;
+    case "stimulus":
+      return {
+        input: { facts: { insert: { ...stimulusFactsOf(published), ...facts } }, params },
+        kind: "stimulus",
+      } as const;
+    case "test":
+      return {
+        input: { facts: { insert: { ...testFactsOf(published), ...facts } }, params },
+        kind: "test",
+      } as const;
+  }
+};
+
+/**
+ * The input of a create (TimeBack's POST) that publishes `published` as version 0 of a new key, at
+ * its change 0, as `create<Kind>Published` takes it.
+ *
+ * @param published - The version's facts, as {@link publishFactsOf} made them.
+ * @param sets - What the create sets with its change.
+ * @returns The input, tagged by its document's kind.
+ */
+export const createInputOf = (published: PublishedFacts, sets: ChangeSets) =>
+  withKind(published, changeFactsOf(published, { number: 0n, seq: 0n }, sets), {
+    hasMetadata: Option.isSome(sets.metadata),
+    hasOwner: Option.isSome(sets.owner),
+    hasTools: Option.isSome(sets.tools) && published.key.kind === "test",
+    identifier: published.key.identifier,
+    identifierFolded: folded(published.key.identifier),
+    kind: published.key.kind,
+    name: published.version.document.name,
+    version: 0n,
+  });
+
+/**
+ * The input of a revival (a POST of a withdrawn key) that publishes `published` as version `number`
+ * of its key, at the change after the withdrawn one it read (`read`), as `revive<Kind>Published`
+ * takes it.
+ *
+ * @param published - The version's facts, as {@link publishFactsOf} made them.
+ * @param at - The withdrawn change it read and the new version's number, the next above the key's
+ *   greatest.
+ * @param sets - What the revival sets with its change.
+ * @returns The input, tagged by its document's kind.
+ */
+export const reviveInputOf = (
+  published: PublishedFacts,
+  at: { readonly number: bigint; readonly read: bigint },
+  sets: ChangeSets,
+) => {
+  const seq = at.read + 1n;
+
+  return withKind(published, changeFactsOf(published, { number: at.number, seq }, sets), {
+    hasMetadata: Option.isSome(sets.metadata),
+    hasOwner: Option.isSome(sets.owner),
+    hasTools: Option.isSome(sets.tools) && published.key.kind === "test",
+    identifier: published.key.identifier,
+    kind: published.key.kind,
+    read: at.read,
+    seq,
+    version: at.number,
+  });
+};

@@ -33,6 +33,7 @@ import { documentTimeKey } from "#timeback/schema.ts";
 import { itemTypeOf, testItemCountOf } from "#timeback/list-facts.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
 import { documentPaths, storedJsonOf } from "#timeback/publish.ts";
+import { createInputOf } from "#timeback/put-input.ts";
 import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
@@ -1077,22 +1078,44 @@ export const loadTestInputOf = (test: Published) => {
 };
 
 /**
- * The parameters of a create that publishes a document: its key and version 0, of no owner,
- * metadata or tools.
+ * The input of a create of `document`, through the one mapping (`createInputOf` of
+ * `#timeback/put-input.ts`), setting nothing beside its version: an item's.
  *
- * @param document - The document.
- * @returns The parameters.
+ * @param document - The item.
+ * @returns Its create's input.
  */
-export const createParamsOf = (document: Published) => ({
-  hasMetadata: false,
-  hasOwner: false,
-  hasTools: false,
-  identifier: document.identifier,
-  identifierFolded: folded(document.identifier),
-  kind: document.kind,
-  name: document.identifier,
-  version: 0n,
-});
+export const itemCreateOf = (document: Published) => {
+  const create = createInputOf(publishedFactsOf(document), setsNothing);
+  if (create.kind !== "item") {
+    throw new Error(`${document.identifier}: an item's create`);
+  }
+
+  return create.input;
+};
+
+/**
+ * {@link itemCreateOf} for a test.
+ *
+ * @param document - The test.
+ * @returns Its create's input.
+ */
+export const testCreateOf = (document: Published) => {
+  const create = createInputOf(publishedFactsOf(document), setsNothing);
+  if (create.kind !== "test") {
+    throw new Error(`${document.identifier}: a test's create`);
+  }
+
+  return create.input;
+};
+
+/**
+ * What a harness create sets beside its version: nothing.
+ */
+const setsNothing = {
+  metadata: Option.none(),
+  owner: Option.none(),
+  tools: Option.none(),
+} as const;
 
 /**
  * A harness document as {@link publishFactsOf} states a publish's facts, so a PUT of it takes the

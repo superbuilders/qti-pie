@@ -22,15 +22,12 @@ import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { testItemRefsMax } from "#timeback/logins.ts";
 import {
-  createParamsOf,
+  testCreateOf,
   factsText,
   loadInputOf,
   loadTestInputOf,
   publishedOf,
   rekeyed,
-  structureFactsOf,
-  testQtiOf,
-  timebackFactsOf,
 } from "#timeback/sla/documents.ts";
 import type { DocumentShape } from "#timeback/sla/documents.ts";
 
@@ -162,18 +159,9 @@ const largestTest = (refs: number) =>
 
     const outcome = yield* Effect.provide(
       Effect.flatMap(gRuntime.Db.open(writerLogin.roles.writer, {}), (db) =>
-        bySla(writerLogin)(
-          db.workload.createTestPublished.once({
-            facts: {
-              insert: {
-                ...testQtiOf(test),
-                ...timebackFactsOf([test]),
-                ...structureFactsOf(test),
-              },
-            },
-            params: createParamsOf(test),
-          }),
-        ).pipe(Effect.mapError((error) => ({ call: "createTestPublished", error }))),
+        bySla(writerLogin)(db.workload.createTestPublished.once(testCreateOf(test))).pipe(
+          Effect.mapError((error) => ({ call: "createTestPublished", error })),
+        ),
       ),
       writer,
       { local: true },

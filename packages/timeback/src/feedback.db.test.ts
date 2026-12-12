@@ -34,12 +34,7 @@ import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import type { TimebackFeedbackRow, WithdrawalRead } from "#timeback/feedback.ts";
 import { feedbackFactsOf, withdrawalOf } from "#timeback/feedback.ts";
 import { metadataFactsOf, metadataTextOf } from "#timeback/metadata.ts";
-import {
-  createParamsOf,
-  itemQtiOf,
-  publishedOf,
-  timebackFactsOf,
-} from "#timeback/sla/documents.ts";
+import { itemCreateOf, publishedOf } from "#timeback/sla/documents.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 
 /**
@@ -267,11 +262,11 @@ describe("the feedback store", () => {
                   media: 0,
                   stimulusRefs: 0,
                 });
+                const create = itemCreateOf(published);
                 const created = yield* db.workload.createItemPublished.once({
                   facts: {
                     insert: {
-                      ...itemQtiOf([published]),
-                      ...timebackFactsOf([published]),
+                      ...create.facts.insert,
                       DocumentMetadata:
                         metadata === undefined
                           ? []
@@ -288,7 +283,7 @@ describe("the feedback store", () => {
                         metadata === undefined ? [] : stringsOf(identifier, 0n, metadata),
                     },
                   },
-                  params: { ...createParamsOf(published), hasMetadata: metadata !== undefined },
+                  params: { ...create.params, hasMetadata: metadata !== undefined },
                 });
                 assert.strictEqual(created._tag, "accepted", `${identifier}: published`);
                 if (standing === "withdrawn") {

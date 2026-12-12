@@ -29,14 +29,7 @@ import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
-import {
-  createParamsOf,
-  loadInputOf,
-  publishedOf,
-  testQtiOf,
-  structureFactsOf,
-  timebackFactsOf,
-} from "#timeback/sla/documents.ts";
+import { testCreateOf, loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
 import type { Published } from "#timeback/sla/documents.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 
@@ -231,12 +224,7 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
   const [publishFew, publishMore] = yield* Effect.provide(
     Effect.gen(function* writes() {
       const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
-      const publishOf = (test: Published) => ({
-        facts: {
-          insert: { ...testQtiOf(test), ...timebackFactsOf([test]), ...structureFactsOf(test) },
-        },
-        params: createParamsOf(test),
-      });
+      const publishOf = (test: Published) => testCreateOf(test);
       const [fewTest, moreTest] = tests;
       if (fewTest === undefined || moreTest === undefined) {
         return yield* Effect.die(new Error("the two tests are built"));
