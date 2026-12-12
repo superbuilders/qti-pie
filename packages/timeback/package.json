@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@bjornpagen/grizzle": "workspace:*",
+    "@bjornpagen/grizzle-text": "workspace:*",
     "@qti-pie/crust": "workspace:*",
     "@qti-pie/pantry": "workspace:*",
     "@qti-pie/processing": "workspace:*",

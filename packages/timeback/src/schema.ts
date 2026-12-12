@@ -491,9 +491,9 @@ export const ToolName = g.str.and(g.str.bytes(255), g.str.regex("^.*$", "su"));
 const keyed = { identifier: DocumentIdentifier, kind: g.closedId(DocumentRoot) } as const;
 
 /**
- * An identifier folded for a list's search (`folded` of `#timeback/fold.ts`): Unicode's lowercase
- * mapping lengthens a character's UTF-8 by at most half (`İ`, 2 bytes, to `i̇`, 3), so three times
- * an identifier's bytes bound it with room.
+ * An identifier folded for a list's search (`folded` of `#timeback/fold.ts`): Aurora's lowercase
+ * maps one code point to one and lengthens a character's UTF-8 by at most half (U+023A and U+023E,
+ * 2 bytes, to 3), so three times an identifier's bytes bound it with room.
  */
 export const IdentifierFold = g.str.bytes(3 * identifierMaxBytes);
 
@@ -747,8 +747,8 @@ export const ListOrderKey = g.str.and(
 
 /**
  * A title folded for a list's search (`folded` of `#timeback/fold.ts`, in NFC, as every stored
- * text is): Unicode's lowercase mapping and NFC may lengthen a title, so three times its order
- * key's bound. No index holds it: a search tests every live key of the kind.
+ * text is): NFC and Aurora's lowercase may lengthen a title, so three times its order key's bound.
+ * No index holds it: a search tests every live key of the kind.
  */
 export const ListFold = g.str.bytes(3 * listOrderMaxBytes);
 
