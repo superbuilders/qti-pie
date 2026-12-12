@@ -6556,7 +6556,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   before a combining mark its lowercase composes with: `H` `J` `T` `W` `Y` `Ĥ` `İ` `Ȟ` `Ά` `Ή` `Ώ` `Α` `Η` `Ι` `Ρ` `Υ`
   `Ω` `Ϊ` `Ϋ` `Ḣ` `Ḧ` `Ὰ` `ᾼ` `Ὴ` `ῌ` `Ὼ` `ῼ` (`T` and U+0308 lowers to `t` and U+0308, whose NFC is `ẗ`;
   `src/fold-lower.test.ts` finds the set over every mark). There a pattern or term written decomposed misses a title
-  upstream's matched, and one written composed matches where upstream's did not. A write is never refused for its
+  upstream's matched, and one written composed matches where upstream's did not. In T0 (`dump-t0-1212`, every live
+  key's current row: 4,692,725 items, 322,972 stimuli and 1,334,400 tests) no title, identifier or item prompt holds
+  such a pair, and the fold differs from the one it replaced, JavaScript's `toLowerCase`, in one value: an item's
+  prompt holding `İ` (lane BASE-REDS, 2026-12-12). A write is never refused for its
   fold, which refusing a document upstream stores would be (QTI-service, 2026-12-12, relayed by the release
   coordinator).
 
