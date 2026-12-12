@@ -102,8 +102,10 @@
  *   **{@link FeedbackQuestionWithdrawn}**: reviewers' feedback on a question or a lesson, its
  *   question, and its withdrawal, kept for good, the question's side keyed under the question
  *   (`#timeback/feedback.ts`).
- * - **{@link MediaUrl}** `urlDigest → url, mediaDigest`: MEDIA-CRAWL's manifest, which the loader
- *   writes and a live write resolves its source's addresses against.
+ * - **{@link MediaAddress}** `urlDigest → url, verdict`, with **{@link MediaUrl}** `urlDigest →
+ *   mediaDigest, extension` or **{@link MediaAbsent}** `urlDigest → status`: each outside media
+ *   address's one verdict, which the loader writes from MEDIA-CRAWL, a live write states for each
+ *   address it fetched, and a live write resolves its source's addresses against.
  *
  * No manifest is stored: a one-document package's manifest is derived on export (design T).
  *
@@ -229,9 +231,17 @@ export const documentLaws = {
     source:
       "plan §2 (bulk load): TimeBack's loaded changes are a prefix of the key's history, before every change this store makes",
   },
+  "Media absent": {
+    source:
+      "QTI-service and the coordinator (2026-12-12): an outside media address definitively absent is a verdict the store holds, which the crawl states at load and a live write's fetch states, so a write naming it is admitted as the load admits it (C-MEDIA-ABSENT-BODY), never refused",
+  },
   "Media address": {
     source:
-      "QTI-service and the coordinator (2026-12-11): MEDIA-CRAWL's manifest, each TimeBack-hosted address and the digest of its file in the media bucket, is loaded into the store, and a live write resolves against it, so the loader and the writer share one mapping",
+      "QTI-service and the coordinator (2026-12-11, 2026-12-12): each outside media address the store knows holds exactly one verdict, a file in the media bucket by its digest or an absence, stated by MEDIA-CRAWL at load and by a live write's fetch, so the loader and the writer share one mapping",
+  },
+  "Media content name": {
+    source:
+      "QTI-service, relayed by the coordinator and T-ADMIT (2026-12-12): an address's content name is stated by every writer of the address, so C-MEDIA-CONTENT-NAME's one-file test is read over stored names and no stored key goes stale",
   },
   "Media slot": {
     source:
@@ -1420,22 +1430,100 @@ export const BodySlot = named(
 export const MediaExtension = g.str.and(g.str.bytes(16), g.str.regex("^[a-z0-9]+$", "u"));
 
 /**
- * Each TimeBack-hosted media address MEDIA-CRAWL copied into the media bucket, by the SHA-256 of
- * its bytes (an address may pass a key's bound): the address as TimeBack's documents write it, and
- * the digest of the file, `media/<sha256>` in the bucket, and the extension its package entry path
- * takes (`mediaPathOf` of `#timeback/munged.ts`), which pantry's media policy reads: munge derives
- * it from the crawled file's content type once. The loader writes the manifest before any document;
- * a live write's publish resolves its source's addresses against it, as the loader's munge does, so
- * the two share one mapping by construction (QTI-service, 2026-12-11).
+ * What fetching an outside media address found: a file, whose bytes the media bucket holds by
+ * their digest ({@link MediaUrl}), or a definitive absence ({@link MediaAbsent}).
  */
-export const MediaUrl = named(
+export const MediaVerdict = g.closed.unordered("MediaVerdict", ["absent", "file"]);
+
+/**
+ * Why an outside media address is definitively absent (QTI-service's roster for release L,
+ * 2026-12-12): HTTP's 400 (mathpix's CDN, for an image whose signed name expired), 404 and 410; a
+ * host with no DNS record (`dnsNotFound`); an S3 GET answered NoSuchKey (`s3NoSuchKey`); any other
+ * definitive 4xx an outside host answers, 401, 402, 403, 405 or 406, or 400 off mathpix
+ * (`refusedOutside`); an address no fetch can name, loopback or malformed (`unaddressable`); and a
+ * connect, TLS, empty-reply, 429 or 5xx failure that persisted across two fetches hours apart
+ * (`unreachable`). A live write states only `http404`, `http410` and `dnsNotFound`; any transient
+ * failure of a live fetch is answered 503 and states nothing. No arm names a host.
+ */
+export const MediaAbsentStatus = g.closed.unordered("MediaAbsentStatus", [
+  "dnsNotFound",
+  "http400",
+  "http404",
+  "http410",
+  "refusedOutside",
+  "s3NoSuchKey",
+  "unaddressable",
+  "unreachable",
+]);
+
+/**
+ * Each outside media address the store has a verdict on, by the SHA-256 of its bytes (an address
+ * may pass a key's bound): the address as documents write it, and what fetching it found, exactly
+ * one verdict an address ("Media address"), whose fact is its {@link MediaUrl} or its
+ * {@link MediaAbsent} row, held both ways by containments. The loader writes MEDIA-CRAWL's
+ * verdicts before any document; a live write states the verdict of each address it fetched that
+ * the store held none of (LIVE-MEDIA, 2026-12-12), so the loader and the writer resolve through one
+ * mapping (QTI-service, 2026-12-11). A verdict is the first one stated: an address is fetched once.
+ */
+export const MediaAddress = named(
   "Media address",
   g.relation.generated(
-    "MediaUrl",
-    { extension: MediaExtension, mediaDigest: g.sha256, url: g.bytea },
+    "MediaAddress",
+    { url: g.bytea, verdict: g.closedId(MediaVerdict) },
     ["urlDigest"],
     (m) => ({ urlDigest: g.generated(g.sha256, g.Crypto.sha256(m.url)) }),
   ),
+);
+
+/**
+ * Each outside media address whose verdict is a file, by its address's digest: the digest of the
+ * file, `media/<sha256>` in the bucket, and the extension its package entry path takes
+ * (`mediaPathOf` of `#timeback/munged.ts`), which pantry's media policy reads. A live write's
+ * publish resolves its source's addresses against it, as the loader's munge does.
+ */
+export const MediaUrl = named(
+  "Media address",
+  g.relation(
+    "MediaUrl",
+    { extension: MediaExtension, mediaDigest: g.sha256, urlDigest: g.sha256 },
+    ["urlDigest"],
+  ),
+);
+
+/**
+ * Each outside media address whose verdict is an absence, by its address's digest, and why
+ * ({@link MediaAbsentStatus}): munge admits a document naming it as the load does
+ * (C-MEDIA-ABSENT-BODY), never refusing it ("Media absent").
+ */
+export const MediaAbsent = named(
+  "Media absent",
+  g.relation("MediaAbsent", { status: g.closedId(MediaAbsentStatus), urlDigest: g.sha256 }, [
+    "urlDigest",
+  ]),
+);
+
+/**
+ * A media address's content name, as munge's one pure `contentNameOf` spells it: the host and a
+ * content-derived file name, `<host>/<40 hex digits>.<extension>` (a DNS name is at most 253
+ * bytes, an extension at most 16).
+ */
+export const MediaContentNameText = g.str.and(
+  g.str.bytes(320),
+  g.str.regex("^[^/]+/[0-9a-f]{40}\\.[a-z0-9]+$", "u"),
+);
+
+/**
+ * Each outside media address that has a content name, by its address's digest, and the name
+ * ("Media content name"): every writer states it wherever `contentNameOf` names the address, the
+ * loader from the manifest and a live write's fetch, so a second file under a name makes the name
+ * ambiguous by construction and no stored key goes stale. Whether every copy of a name is one file
+ * is read, never stored: a name's addresses, by the candidate key, and their files' digests.
+ */
+export const MediaContentName = named(
+  "Media content name",
+  g.relation("MediaContentName", { contentName: MediaContentNameText, urlDigest: g.sha256 }, [
+    "urlDigest",
+  ]),
 );
 
 /**
@@ -1883,7 +1971,12 @@ export const TimebackStored = g.schema.extend(
     JsonSlotMedia,
     BodyContent,
     BodySlot,
+    MediaVerdict,
+    MediaAbsentStatus,
+    MediaAddress,
     MediaUrl,
+    MediaAbsent,
+    MediaContentName,
     MediaFile,
     StructureRuleKind,
     TestStructure,
@@ -2598,6 +2691,31 @@ export const TimebackStored = g.schema.extend(
     timebackContent,
     timebackBody,
     timebackMedia,
+    named(
+      "Media address",
+      g.mirrors(
+        g.on(MediaUrl, "urlDigest"),
+        g.on(
+          g.select(MediaAddress, (a) => g.Logic.eq(a.verdict, "file")),
+          "urlDigest",
+        ),
+      ),
+    ),
+    named(
+      "Media content name",
+      g.contained(g.on(MediaContentName, "urlDigest"), g.on(MediaAddress, "urlDigest")),
+    ),
+    named("Media content name", g.key(g.on(MediaContentName, "contentName", "urlDigest"))),
+    named(
+      "Media absent",
+      g.mirrors(
+        g.on(MediaAbsent, "urlDigest"),
+        g.on(
+          g.select(MediaAddress, (a) => g.Logic.eq(a.verdict, "absent")),
+          "urlDigest",
+        ),
+      ),
+    ),
     named("Source kept", g.contained(g.on(VersionDocument, "source"), g.on(SourceBytes, "source"))),
     named("Media slot", g.key(g.on(SourceSlot, "source", "place", "to"))),
     named(

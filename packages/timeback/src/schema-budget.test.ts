@@ -60,11 +60,13 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * facts of L1b, `VersionItemType`, `VersionItemCount`, `VersionTestMode`, `VersionPrompt` and
  * `MetadataFacet`, and the stored `LiveFacet`; and the revision cut's `ChangeRevision` (lane
  * TIMEBACK-PERF); and `VersionJson`, the content JSON of a version that has one, which a version
- * TimeBack kept only in its history does not (lane HIST-CONTENT); and `VersionSent`, each kept
- * version's sent digest, which a PUT's no-op compares (lane PUT-LOAD, QTI-service's ruling K), as
- * generated.
+ * TimeBack kept only in its history does not (lane HIST-CONTENT); `VersionSent`, each kept
+ * version's sent digest, which a PUT's no-op compares (lane PUT-LOAD, QTI-service's ruling K); and
+ * each outside media
+ * address's one verdict, `MediaAddress` with `MediaAbsent` beside `MediaUrl`, and its
+ * `MediaContentName` (lane LIVE-MEDIA), as generated.
  */
-const tableBudget = 59;
+const tableBudget = 62;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -82,10 +84,12 @@ const tableBudget = 59;
  * `kind`, `metadataSeq`), which a test's subject and grade facts are read through whether or not it
  * holds metadata, as upstream's columns stood (lane SOURCE-LISTS); and `VersionJson`'s key, whose
  * prefix also serves its containment in its version and "Current content JSON"'s probe (lane
- * HIST-CONTENT); and `VersionSent`'s key, whose prefix serves both its containments with
- * `VersionDocument` (lane PUT-LOAD), as generated.
+ * HIST-CONTENT); `VersionSent`'s key, whose prefix serves both its containments with
+ * `VersionDocument` (lane PUT-LOAD); and the media verdicts' keys, `MediaAddress`'s, `MediaAbsent`'s and
+ * `MediaContentName`'s, its (`contentName`, `urlDigest`) key a name's probe, and one index of the
+ * verdict mirrors (lane LIVE-MEDIA), as generated.
  */
-const indexBudget = 122;
+const indexBudget = 126;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

@@ -41,7 +41,7 @@ import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
-import { itemFactsOf, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
+import { itemFactsOf, noMediaVerdicts, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { readSentXml } from "#timeback/sent.ts";
 import { servedTextsOf } from "#timeback/splice.ts";
@@ -295,6 +295,7 @@ describe("a loaded history", () => {
                         title: utf8(title),
                       }))
                     : Option.none(),
+                verdicts: noMediaVerdicts,
               },
             );
 

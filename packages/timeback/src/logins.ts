@@ -84,6 +84,7 @@ import {
   ListFactValue,
   ListFold,
   LiveEntry,
+  MediaAbsent,
   MediaFile,
   MediaUrl,
   MetadataFacet,
@@ -945,10 +946,10 @@ export const sourceOf = g.answered(
 );
 
 /**
- * Each address a live write's source names that MEDIA-CRAWL's manifest holds, by the SHA-256 of the
+ * Each address a live write's source names whose verdict is a file, by the SHA-256 of the
  * address's bytes (`urls`): its file's digest and extension, so the writer slots it and names its
- * package entry (`mediaPathOf` of `#timeback/munged.ts`) as the loader's munge did ("Media
- * address"). One probe of `MediaUrl`'s key an address.
+ * package entry (`mediaPathOf` of `#timeback/munged.ts`) as the loader's munge did, and fetches no
+ * address it answers ("Media address"). One probe of `MediaUrl`'s key an address.
  */
 export const mediaUrlsOf = g.answered(
   g.query(Timeback).rule((r) => {
@@ -960,6 +961,26 @@ export const mediaUrlsOf = g.answered(
       .match(urls, { urlDigest })
       .match(MediaUrl, { extension, mediaDigest, urlDigest })
       .find({ extension, mediaDigest, urlDigest });
+  }),
+);
+
+/**
+ * Each address a live write's source names whose verdict is an absence, by the SHA-256 of the
+ * address's bytes (`urls`), and why: munge admits the document as the load does
+ * (C-MEDIA-ABSENT-BODY, `absentAt` of the live `Publish`), and the writer fetches no address it
+ * answers ("Media absent"). With {@link mediaUrlsOf}, every address the store holds a verdict on;
+ * the writer states a verdict for no other. One probe of `MediaAbsent`'s key an address.
+ */
+export const mediaAbsentOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const urls = r.relation("urls", { urlDigest: g.sha256 });
+    const { urlDigest } = g.v(urls, "url");
+    const { status } = g.v(MediaAbsent, "absent");
+
+    return r
+      .match(urls, { urlDigest })
+      .match(MediaAbsent, { status, urlDigest })
+      .find({ status, urlDigest });
   }),
 );
 
@@ -1668,10 +1689,20 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
 });
 
 /**
- * MEDIA-CRAWL's manifest, each TimeBack-hosted address and its file's digest, written by the loader
- * before any document ("Media address"); an address already stored is an exact repeat.
+ * Outside media addresses' verdicts ("Media address", "Media absent"): each address
+ * (`MediaAddress`, its `url` bytes, the key their SHA-256) with its one verdict, `file` with its
+ * `MediaUrl` row or `absent` with its `MediaAbsent` row, and its `MediaContentName` row wherever
+ * `contentNameOf` names it. The loader writes MEDIA-CRAWL's before any
+ * document; every published write carries it for the addresses its fetch found, which the store
+ * held no verdict on ({@link mediaUrlsOf}, {@link mediaAbsentOf}). A verdict repeated exactly is no
+ * change; another verdict of a stored address is refused, the write with it.
  */
-export const mediaUrlsWrite = g.ChangeSet.empty(Timeback).insertAll({ MediaUrl: [] });
+export const mediaVerdictsWrite = g.ChangeSet.empty(Timeback).insertAll({
+  MediaAbsent: [],
+  MediaAddress: [],
+  MediaContentName: [],
+  MediaUrl: [],
+});
 
 /**
  * The revision floor, written once at the freeze, after TimeBack takes its last write: the
@@ -1838,28 +1869,32 @@ const SentKey = g.str.bytes(10 * 1024 * 1024);
 /**
  * The facts a publish states beside pantry's package: the package's bundle, the key each of its
  * external references names, and each version's sent digest, which PostgreSQL computes from the
- * text the writer passes for it (`sentKeys`, one row a version the call states, `sentKeyOf`).
+ * text the writer passes for it (`sentKeys`, one row a version the call states, `sentKeyOf`); and
+ * every outside media address's verdict (`mediaVerdictsWrite`, lane LIVE-MEDIA).
  */
-const publishFacts = g.ChangeSet.empty(Timeback)
-  .insertAll({
-    ReferenceTarget: [],
-  })
-  .insert(
-    VersionSent,
-    g.query(Timeback).rule((r) => {
-      const sentKeys = r.relation("sentKeys", {
-        identifier: DocumentIdentifier,
-        key: SentKey,
-        kind: g.closedId(DocumentRoot),
-        number: g.natural,
-      });
-      const { identifier, key, kind, number } = g.v(sentKeys, "sentKey");
+const publishFacts = g.ChangeSet.union(
+  g.ChangeSet.empty(Timeback)
+    .insertAll({
+      ReferenceTarget: [],
+    })
+    .insert(
+      VersionSent,
+      g.query(Timeback).rule((r) => {
+        const sentKeys = r.relation("sentKeys", {
+          identifier: DocumentIdentifier,
+          key: SentKey,
+          kind: g.closedId(DocumentRoot),
+          number: g.natural,
+        });
+        const { identifier, key, kind, number } = g.v(sentKeys, "sentKey");
 
-      return r
-        .match(sentKeys, { identifier, key, kind, number })
-        .find({ identifier, kind, number, sent: g.Crypto.sha256(key) });
-    }),
-  );
+        return r
+          .match(sentKeys, { identifier, key, kind, number })
+          .find({ identifier, kind, number, sent: g.Crypto.sha256(key) });
+      }),
+    ),
+  mediaVerdictsWrite,
+);
 
 /**
  * A test publish's facts: {@link publishFacts}, and the test's structure as its source holds it,
@@ -2921,19 +2956,22 @@ const putFacts = g.ChangeSet.empty(Timeback)
  * media files and titles, each stored by its digest (a stored one is an exact repeat, which inserts
  * nothing), and the key each external reference names.
  */
-const putPublishFacts = g.ChangeSet.empty(Timeback).insertAll({
-  BodyContent: [],
-  BodySlot: [],
-  ContentJson: [],
-  ContentRawXml: [],
-  JsonSlot: [],
-  JsonSlotMedia: [],
-  MediaFile: [],
-  ReferenceTarget: [],
-  SourceBytes: [],
-  SourceSlot: [],
-  TitleBytes: [],
-});
+const putPublishFacts = g.ChangeSet.union(
+  g.ChangeSet.empty(Timeback).insertAll({
+    BodyContent: [],
+    BodySlot: [],
+    ContentJson: [],
+    ContentRawXml: [],
+    JsonSlot: [],
+    JsonSlotMedia: [],
+    MediaFile: [],
+    ReferenceTarget: [],
+    SourceBytes: [],
+    SourceSlot: [],
+    TitleBytes: [],
+  }),
+  mediaVerdictsWrite,
+);
 
 /**
  * A test PUT's facts: {@link putPublishFacts}, and the test's structure as its source holds it.
@@ -3605,6 +3643,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
         keyOfName,
         liveFeedbackOf,
+        mediaAbsentOf,
         mediaExtensionsOf,
         mediaUrlsOf,
         putIfMatchItemPublished: g.clocked(putIfMatchItemPublished, clock),
@@ -3795,9 +3834,10 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         loadStimulusPublished,
         loadTestPublished,
         loadWrite,
+        mediaAbsentOf,
         mediaExtensionsOf,
         mediaUrlsOf,
-        mediaUrlsWrite,
+        mediaVerdictsWrite,
         storedContentOf,
         versionDigestsOf,
       }),

@@ -14,7 +14,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#timeback/munged.ts";
 import type { PublishInput } from "#timeback/publish.ts";
-import { publishFactsOf, storedJsonOf } from "#timeback/publish.ts";
+import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#timeback/publish.ts";
 import { encodedValue, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -368,6 +368,7 @@ const testInput: PublishInput = {
   name: "T",
   received: testSource,
   row: Option.some({ body: bytesOf("{}"), content: bytesOf("{}"), title: bytesOf("T") }),
+  verdicts: noMediaVerdicts,
 };
 
 describe("a publish's test structure", () => {

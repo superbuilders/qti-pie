@@ -41,6 +41,7 @@ import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
 import { listFactsOf, type StoredColumns, testItemRefsOf } from "#timeback/list-facts.ts";
+import type { MediaAbsentStatus } from "#timeback/schema.ts";
 import { attributeOf, readTree, sentKeyOf, withoutDeclaration } from "#timeback/sent.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
@@ -133,13 +134,43 @@ export interface RowColumns {
 }
 
 /**
+ * The verdicts a publish states of outside media addresses ("Media address", "Media absent",
+ * "Media content name" of `#timeback/schema.ts`): each address the writer fetched that the store
+ * held no verdict on, by its bytes as documents write it (`url`), either a file (`files`: its
+ * digest and extension) or an absence (`absent`: why), and each such address's content name
+ * where `contentNameOf` names one (`names`). The loader states MEDIA-CRAWL's beforehand through
+ * `mediaVerdictsWrite`, and a load's publish none ({@link noMediaVerdicts}).
+ */
+export interface MediaVerdicts {
+  readonly absent: readonly {
+    readonly status: (typeof MediaAbsentStatus.handles)[number];
+    readonly url: Uint8Array<ArrayBuffer>;
+  }[];
+  readonly files: readonly {
+    readonly extension: string;
+    readonly mediaDigest: g.Sha256;
+    readonly url: Uint8Array<ArrayBuffer>;
+  }[];
+  readonly names: readonly {
+    readonly contentName: string;
+    readonly url: Uint8Array<ArrayBuffer>;
+  }[];
+}
+
+/**
+ * No verdicts: a load's publish, whose addresses the loader stated before any document.
+ */
+export const noMediaVerdicts: MediaVerdicts = { absent: [], files: [], names: [] };
+
+/**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
  * refusal), kind and name, the version's row columns (`row`, none for a version TimeBack kept only
  * in its history), and a loaded current row's own list columns (`columns`: TimeBack's `type` or
  * `item_identifiers` where it stored them, none for a history row and a live write; `listFactsOf`
  * of `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a live write's
  * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
- * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does).
+ * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does);
+ * and the outside media verdicts the writer's fetch found ({@link MediaVerdicts}).
  */
 export interface PublishInput {
   readonly columns: Option.Option<StoredColumns>;
@@ -155,6 +186,7 @@ export interface PublishInput {
    */
   readonly received: string;
   readonly row: Option.Option<RowColumns>;
+  readonly verdicts: MediaVerdicts;
 }
 
 /**
@@ -957,7 +989,24 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
           }),
         ),
       ),
+      MediaAbsent: input.verdicts.absent.map(({ status, url }) => ({
+        status,
+        urlDigest: g.Sha256.ofBytes(url),
+      })),
+      MediaAddress: [
+        ...input.verdicts.files.map(({ url }) => ({ url, verdict: "file" as const })),
+        ...input.verdicts.absent.map(({ url }) => ({ url, verdict: "absent" as const })),
+      ],
+      MediaContentName: input.verdicts.names.map(({ contentName, url }) => ({
+        contentName,
+        urlDigest: g.Sha256.ofBytes(url),
+      })),
       MediaFile: files,
+      MediaUrl: input.verdicts.files.map(({ extension, mediaDigest, url }) => ({
+        extension,
+        mediaDigest,
+        urlDigest: g.Sha256.ofBytes(url),
+      })),
       ReferenceTarget: targets.map((target) => ({ ...target, package: bundle })),
       SourceBytes: [
         {

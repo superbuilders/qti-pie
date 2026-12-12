@@ -24,7 +24,7 @@ import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference } from "#timeback/munged.ts";
-import { publishFactsOf, testFactsOf, versionFactsAt } from "#timeback/publish.ts";
+import { noMediaVerdicts, publishFactsOf, testFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
 
@@ -229,6 +229,7 @@ describe("a test's item refs", () => {
           name: "T",
           received: testText,
           row: Option.some({ body: utf8("{}"), content: utf8("{}"), title: utf8("T") }),
+          verdicts: noMediaVerdicts,
         });
 
         yield* Effect.provide(

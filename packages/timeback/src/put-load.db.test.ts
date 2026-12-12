@@ -30,7 +30,7 @@ import { folded } from "#timeback/fold.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
-import { itemFactsOf, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
+import { itemFactsOf, noMediaVerdicts, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { Option } from "effect";
 import {
   createInputOf,
@@ -137,6 +137,7 @@ const versionOf = (identifier: string, choice: string, variant: Variant) =>
         content: utf8(JSON.stringify(content)),
         title: utf8(identifier),
       }),
+      verdicts: noMediaVerdicts,
     });
   });
 
