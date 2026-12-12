@@ -20,15 +20,17 @@
  * @module
  */
 import { randomBytes } from "node:crypto";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
-import { Console, Effect } from "effect";
+import { Console, Effect, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
+import snapshot from "#migrations/qti/snapshot.json" with { type: "json" };
 import { testCreateOf, loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
 import type { Published } from "#timeback/sla/documents.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
@@ -77,11 +79,11 @@ const publishTestPerRef = 34;
  * (lane PKG-NAMING), where it checked `PackageBundle`, which a version's package also checked, at 2.
  */
 const publishTestParentsPerRef: Readonly<Record<string, number>> = {
-  content: 1,
-  content_json: 2,
-  document: 2,
-  package: 1,
-  structure_section: 1,
+  Content: 1,
+  ContentJson: 2,
+  Document: 2,
+  Package: 1,
+  StructureSection: 1,
 };
 
 /**
@@ -104,11 +106,10 @@ const metadataPerKey = 31;
  * `LiveFacet`, kept from `LiveEntry`'s moved row, costs 5 (its own stored rows 3, `LiveEntry`'s one
  * more, and one `VersionItemType` probe of an item's rule); and the revision cut's `ChangeRevision`
  * 4 (the change it follows read, its own row, and `CurrentChange`'s join), `CurrentChange`'s own
- * stored rows one fewer (lane TIMEBACK-PERF). The stored tables are named by grizzle's digests:
- * `__stored_dqocumdrd6` is `CurrentChange`'s, `__stored_phdvanga7z` `LiveEntry`'s,
- * `__stored_ur2orzr5mw` `LiveOwner`'s, `__stored_g56marvqho` `LiveFacet`'s (renamed from
- * `__stored_n437c4f6um` when its subject and grade rules stopped reading `hasMetadata`, lane
- * SOURCE-LISTS). "Current content JSON" costs 2 (the changed `CurrentChange` row read and one probe
+ * stored rows one fewer (lane TIMEBACK-PERF). Each relation is counted under its declared name
+ * ({@link relationOf}), a derived relation's stored table among them, whose hidden name a
+ * regeneration renames, and a law's own table under its readable part (`__timeback_key_head`).
+ * "Current content JSON" costs 2 (the changed `CurrentChange` row read and one probe
  * of `VersionJson`'s key, the containment's bound: one B-tree descent a changed row, lane
  * HIST-CONTENT). At L′'s from-scratch regeneration (qti-pie 27202996) a key costs 56, owned 61, at
  * grizzle e832127c and e09f6a89 alike (lane BASE-REDS, 2026-12-12): `DocumentChange` 25 where it
@@ -116,20 +117,20 @@ const metadataPerKey = 31;
  * was 1.
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
-  __stored_dqocumdrd6: 2,
-  __stored_g56marvqho: 3,
-  __stored_phdvanga7z: 3,
-  __timeback_key_head_2rcllqvhhn: 2,
-  change_revision: 4,
-  document_change: 25,
-  document_key: 4,
-  document_metadata: 3,
-  metadata_string: 3,
-  revision_floor: 1,
-  version_document: 1,
-  version_item_type: 1,
-  version_json: 1,
-  version_listing: 3,
+  ChangeRevision: 4,
+  CurrentChange: 2,
+  DocumentChange: 25,
+  DocumentKey: 4,
+  DocumentMetadata: 3,
+  LiveEntry: 3,
+  LiveFacet: 3,
+  MetadataString: 3,
+  RevisionFloor: 1,
+  VersionDocument: 1,
+  VersionItemType: 1,
+  VersionJson: 1,
+  VersionListing: 3,
+  __timeback_key_head: 2,
 };
 
 /**
@@ -144,9 +145,9 @@ const metadataRegressedPerKey: Readonly<Record<string, number>> = {
  */
 const ownedRegressedPerKey: Readonly<Record<string, number>> = {
   ...metadataRegressedPerKey,
-  __stored_phdvanga7z: (metadataRegressedPerKey["__stored_phdvanga7z"] ?? 0) + 1,
-  __stored_ur2orzr5mw: 3,
-  document_owner: 1,
+  DocumentOwner: 1,
+  LiveEntry: (metadataRegressedPerKey["LiveEntry"] ?? 0) + 1,
+  LiveOwner: 3,
 };
 
 /**
@@ -154,20 +155,61 @@ const ownedRegressedPerKey: Readonly<Record<string, number>> = {
  * floor"'s foreign-key check, once a change (row 71; lane SLA-MEASURE's F4). The bound is none a
  * key: lower it to 0 when a pin checks a containment once a distinct key.
  */
-const metadataParentsPerKey: Readonly<Record<string, number>> = { revision_floor: 1 };
+const metadataParentsPerKey: Readonly<Record<string, number>> = { RevisionFloor: 1 };
 
 /**
- * Each relation's index descents in a measured call, by its table's name.
+ * The declared relation each installed index belongs to, read from the committed snapshot through
+ * grizzle's `indexesOf`, so a relation is named as its schema declares it, never by the hidden
+ * table name a regeneration may rename (a derived relation's `__stored_<digest>`).
+ */
+const relationOfIndex: ReadonlyMap<string, string> = new Map(
+  [...Result.getOrThrow(gCompile.indexesOf(snapshot))].flatMap(([relation, indexes]) =>
+    [...indexes.keys()].map((index) => [index, relation] as const),
+  ),
+);
+
+/**
+ * The length of a hidden name's digest and the `_` before it (`__<readable part>_<digest>`).
+ */
+const digestSuffix = "_0123456789".length;
+
+/**
+ * The name a measured table is counted under: the declared relation its touched indexes belong to,
+ * or, for a table of no declared relation (a law's own table, `__<readable part>_<digest>`), its
+ * readable part, so no count is keyed by a digest.
+ *
+ * @param table - The table's measure.
+ * @returns Its name.
+ */
+const relationOf = (table: gRuntime.TableMeasure): string => {
+  const declared = table.indexes
+    .map((index) => relationOfIndex.get(index.index))
+    .find((relation) => relation !== undefined);
+  if (declared !== undefined) {
+    return declared;
+  }
+  const name = table.table.split(".").at(-1) ?? table.table;
+
+  return name.startsWith("__") && name.at(-digestSuffix) === "_"
+    ? name.slice(0, -digestSuffix)
+    : name;
+};
+
+/**
+ * Each relation's index descents in a measured call, by its declared name ({@link relationOf}).
  *
  * @param measure - The call's measure.
  * @returns The descents of each relation it touched.
  */
 const descentsOf = (measure: gRuntime.CallMeasure): ReadonlyMap<string, number> =>
-  new Map(
-    measure.tables.map((table) => [
-      table.table.split(".").at(-1) ?? table.table,
-      table.indexes.reduce((sum, index) => sum + index.searches, 0),
-    ]),
+  measure.tables.reduce(
+    (descents, table) =>
+      new Map(descents).set(
+        relationOf(table),
+        (descents.get(relationOf(table)) ?? 0) +
+          table.indexes.reduce((sum, index) => sum + index.searches, 0),
+      ),
+    new Map<string, number>(),
   );
 
 /**
@@ -455,7 +497,7 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
  * the column title's digest and the source root's (`titleDigest`, `rootTitleDigest`), one key probe
  * each. Every other relation it reads is one key.
  */
-const replyAtKeys: ReadonlyMap<string, number> = new Map([["title_bytes", 2]]);
+const replyAtKeys: ReadonlyMap<string, number> = new Map([["TitleBytes", 2]]);
 
 describe("Timeback's calls per ref and per key", () => {
   it.live("hold their index descents at this pin's counts a ref and a key", () =>
