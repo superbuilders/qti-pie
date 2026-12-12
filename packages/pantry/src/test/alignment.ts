@@ -776,6 +776,11 @@ const readingEntries = {
       "the float base type's values read by `Text.parseFloat8` where a law compares them (`src/qti/operators.ts` `doublePattern`); a float map key is its lexical form judged by `Typed_attribute_value`, and no law compares two keys (reading `map-key-repeats`); the oracle's `numberOf` (`src/test/oracle.ts`)",
     status: "G",
   },
+  "fold-nfc-1": {
+    owner:
+      "`@qti-pie/timeback`'s list fold (`packages/timeback/src/fold.ts` `folded`, NFC of Aurora's en_US lowercase of the text's NFC), held exhaustively by `src/fold-lower.test.ts` over every code point and the 27 combining pairs it names; pantry stores titles as written",
+    status: "G",
+  },
   "foreign-in-mathml-and-cards": { owner: "N5", status: "G" },
   "foreign-root-under-strict": {
     owner:

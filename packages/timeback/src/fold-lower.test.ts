@@ -10,7 +10,7 @@
  * Beside the table: texts whose fold turns on what no code point alone shows (a final `Σ`, `İ`,
  * a Georgian Mtavruli letter glibc 2.26 does not case), and the code points whose lowering can
  * leave NFC beside a following mark, where the fold's NFC departs from Aurora's lowercase (fate
- * FOLD-NFC-1, `docs/spec-readings.md`), found by an exhaustive search over every combining mark.
+ * fold-nfc-1, `docs/spec-readings.md`), found by an exhaustive search over every combining mark.
  *
  * @module
  */
@@ -83,7 +83,7 @@ const lowercasesOf = (text: string): ReadonlyMap<number, number> => {
 /**
  * The code points whose lowercase can leave NFC beside a mark that follows: each, in NFC with some
  * combining mark after it, lowers to a letter that composes with that mark. A fold of a text
- * holding one such pair is its lowercase composed, where Aurora's was not (FOLD-NFC-1).
+ * holding one such pair is its lowercase composed, where Aurora's was not (fold-nfc-1).
  */
 const leavesNfc = [
   0x48, 0x4a, 0x54, 0x57, 0x59, 0x124, 0x130, 0x21e, 0x386, 0x389, 0x38f, 0x391, 0x397, 0x399,

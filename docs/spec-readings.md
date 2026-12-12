@@ -6547,7 +6547,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
 
 ## TimeBack's list search
 
-- [`FOLD-NFC-1`] **A list's fold is Aurora's lowercase of the text's NFC, in NFC: it departs from upstream's
+- [`fold-nfc-1`] **A list's fold is Aurora's lowercase of the text's NFC, in NFC: it departs from upstream's
   `lower()` only where lowering composes a letter with a mark that follows.** TimeBack's `query=` and `search=` read
   `lower(title COLLATE "en_US.utf8")` (beyond-qti-2 `src/db/list-predicates.ts`), which Aurora computed by glibc
   2.26's `towlower`, one code point to one, and normalized nothing; the store holds every text in NFC, so a fold

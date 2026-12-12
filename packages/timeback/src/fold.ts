@@ -16,7 +16,7 @@
  * A text is folded in NFC, as the store holds every text and admission holds a title, and its
  * lowercase is normalized to NFC again, as the store holds every text: upstream lowered its texts
  * and normalized none, so the fold departs from upstream's lowercase exactly where lowering a code
- * point composes it with a mark that follows (fate FOLD-NFC-1, `docs/spec-readings.md`: 27 code
+ * point composes it with a mark that follows (fate fold-nfc-1, `docs/spec-readings.md`: 27 code
  * points, `fold-lower.test.ts`; `T` and U+0308 is in NFC, `t` and U+0308 composes to `ẗ`). There a
  * pattern written decomposed misses the title upstream's matched, and one written composed matches
  * where upstream's did not. A write is never refused for its fold (QTI-service, 2026-12-12).
