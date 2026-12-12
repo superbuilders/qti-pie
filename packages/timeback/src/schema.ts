@@ -50,24 +50,26 @@
  *   Timeback does), and the change that added it, numbered above its predecessor's version and at
  *   most its own ("Version of a change"), so no version is added without its change, nor later.
  * - **{@link VersionDocument}** `(kind, identifier, number) → name, package, path, digest, extractor,
- *   bodyDigest, source, sourceIdentifier, title`: the kept arm, the pantry document a kept version
- *   is: its root is the key's kind, its identifier the key's name, and its text's digest and
- *   extractor are carried, held equal to the document's, so a GET goes from the version straight to
- *   `Content` (Neon round 2 A-10); the body it serves ({@link BodyContent}, by digest); and
- *   `source`, the digest of the source it was written from, as its writer sent it, raw, which a
- *   write compares with its own source's to tell whether its content changed, whatever the
- *   converter now makes of it (a revert copies its target's); and `sourceIdentifier`, the
- *   identifier its source's root carried as written, which the old service seeded grading
+ *   source, sourceIdentifier, title`: the kept arm, the pantry document a kept version is: its root
+ *   is the key's kind, its identifier the key's name, and its text's digest and extractor are
+ *   carried, held equal to the document's, so a GET goes from the version straight to `Content`
+ *   (Neon round 2 A-10); and `source`, the digest of the source it was written from, as its writer
+ *   sent it, raw, which a write compares with its own source's to tell whether its content changed,
+ *   whatever the converter now makes of it (a revert copies its target's); and `sourceIdentifier`,
+ *   the identifier its source's root carried as written, which the old service seeded grading
  *   (shuffles) and posted `itemIdentifier` from, and which may differ from the key and from the
  *   NCName the stored document carries (QTI-service's G3: one of TimeBack's 3,474,331 items differs
  *   from its key; every one is a DocumentIdentifier). And `title`, the version's column title as
- *   its writer stated it (TimeBack's `title` column), its UTF-8 bytes, which `/questions`'
- *   `fields=title` serves and a list sorts by (its fold, `VersionListing`), apart from any `title`
- *   member the body holds, which a GET serves in its place as the old service did (QTI-service's
- *   ask 4a: a body title of 0.25 beside a text column); bytes, since 236 of TimeBack's item titles
- *   are not NFC. `rootTitle` is the `title` attribute its source's root carried as normalized, its
- *   bytes, empty where the root has none, which the old service served for `?version=N` of a test
- *   and of a stimulus (the TESTS lane's field list). The body, the source, its root's identifier
+ *   its writer stated it (TimeBack's `title` column), or, for a version TimeBack kept only in its
+ *   history, which has no columns, the title its own XML names (`rootTitle`), its UTF-8 bytes,
+ *   which `/questions`' `fields=title` serves and a list sorts by (its fold, `VersionListing`),
+ *   apart from any `title` member the body holds, which a GET serves in its place as the old
+ *   service did (QTI-service's ask 4a: a body title of 0.25 beside a text column); bytes, since 236
+ *   of TimeBack's item titles are not NFC. `rootTitle` is the title the version's XML names, as
+ *   beyond-qti-2 9d08345's `namedBy` reads it for `?version=N` of every kind: its root's `title`
+ *   attribute as the sent text's parse reads it (`readTree` of `#timeback/sent.ts`), empty where
+ *   the root has none; where that parse refuses the text, as upstream's did (its read answered
+ *   500), the title the conversion reads from the repaired text. The source, its root's identifier
  *   and the titles are fields of the version, not relations beside it: each kept version has
  *   exactly one of each (Neon, timeback-indexes #4).
  * - **{@link DocumentOwner}**, **{@link DocumentMetadata}** (its value as RFC 8785 text) and
@@ -591,7 +593,6 @@ export const VersionDocument = named(
     "VersionDocument",
     {
       ...keyed,
-      bodyDigest: g.sha256,
       digest: g.sha256,
       extractor: g.closedId(ExtractorVersion),
       name: QtiIdentifier,
@@ -1306,22 +1307,23 @@ export const ContentJson = named(
 );
 
 /**
- * The content JSON of a kept version that has one, by its digest ({@link ContentJson}): a version
- * a write of this store made (`contentOf` of the source it sent), and the version TimeBack served
- * as a key's current row (its `content` column). A version TimeBack kept only in its history has
- * none: beyond-qti-2 9d08345's history tables hold `raw_xml` and no JSON
- * (`assessment_*_history`: `raw_xml`, `saved_at`), and its read of `?version=N`
+ * The JSON copies of a kept version's XML, where it has them, each by its digest: its content JSON
+ * ({@link ContentJson}) and its body ({@link BodyContent}). A version a write of this store made
+ * has them (`contentOf` of the source it sent, and the body it built), and so does the version
+ * TimeBack served as a key's current row (its `content` and `body` columns). A version TimeBack
+ * kept only in its history has neither: beyond-qti-2 9d08345's history tables hold `raw_xml` and no
+ * JSON (`assessment_*_history`: `raw_xml`, `saved_at`), and its read of `?version=N`
  * (`src/routes/document-version.ts` `versionReply`) answers the version's XML, the title its XML
  * names and the document's own fields, "No JSON copy of the XML". The key's current version has
- * one ("Current content JSON"), which a read without `?version=` serves.
+ * them ("Current content JSON"), which a read without `?version=` serves.
  */
 export const VersionJson = named(
   "Content JSON",
-  g.relation("VersionJson", { ...keyed, contentDigest: g.sha256, number: g.natural }, [
-    "identifier",
-    "kind",
-    "number",
-  ]),
+  g.relation(
+    "VersionJson",
+    { ...keyed, bodyDigest: g.sha256, contentDigest: g.sha256, number: g.natural },
+    ["identifier", "kind", "number"],
+  ),
 );
 
 /**
@@ -2778,7 +2780,7 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Version body",
-      g.contained(g.on(VersionDocument, "bodyDigest"), g.on(BodyContent, "bodyDigest")),
+      g.contained(g.on(VersionJson, "bodyDigest"), g.on(BodyContent, "bodyDigest")),
     ),
     named(
       "Test structure",

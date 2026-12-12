@@ -282,17 +282,22 @@ describe("a loaded history", () => {
               utf8(sent),
               mungedOf(converted, identifier, title),
               {
-                body: utf8(JSON.stringify({ identifier, title })),
                 columns: Option.none(),
-                content: row === "current" ? Option.map(contentText, utf8) : Option.none(),
                 identifier,
                 kind: "item",
                 name: identifier,
-                title: utf8(title),
+                row:
+                  row === "current"
+                    ? Option.map(contentText, (text) => ({
+                        body: utf8(JSON.stringify({ identifier, title })),
+                        content: utf8(text),
+                        title: utf8(title),
+                      }))
+                    : Option.none(),
               },
             );
 
-            return { contentText, identifier, number, published, title };
+            return { contentText, identifier, number, published, sent, title };
           });
         type Version = Effect.Success<ReturnType<typeof versionOf>>;
 
@@ -575,6 +580,8 @@ describe("a loaded history", () => {
                         decoded(row.rootTitle),
                         decoded(row.rawXml),
                         "content" in row,
+                        "body" in row,
+                        row.revision,
                       ]),
                       [
                         [
@@ -582,11 +589,13 @@ describe("a loaded history", () => {
                           version.identifier === a ? "withdrawn" : "live",
                           version.title,
                           version.title,
-                          sourceText(version),
+                          version.sent,
                           false,
+                          false,
+                          3n,
                         ],
                       ],
-                      `${note}: its own source and title as TimeBack held them, and no content JSON`,
+                      `${note}: its own source byte for byte and the title its XML names, no content JSON and no body, tagged with its key's current revision as upstream tagged a version read`,
                     );
                   }),
               ),

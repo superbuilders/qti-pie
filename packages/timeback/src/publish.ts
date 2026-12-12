@@ -7,14 +7,17 @@
  * change's own facts (its row, owner, metadata) are the caller's (`metadataFactsOf` of
  * `#timeback/metadata.ts` for the metadata).
  *
- * The version's source (Echo) is the sent text with its XML declaration cut, as the old service
- * stored `raw_xml`, each media address munge resolved written as its digest's placeholder
- * (`sourcePlaceholderOf` of `#timeback/splice.ts`), so the stored bytes name each slot's file and a
- * written-back reply stores the very source it was served from. Its content JSON and its body are
- * the caller's texts (upstream's `content` column and body for a loaded version, `contentOf` and
- * `createdBodyOf` for a live write), each address in them that munge resolved written as its
- * placeholder and slotted; a content JSON whose `rawXml` member is the version's source stores it
- * as its one `xml` slot.
+ * The version's source (Echo) is the sent text as sent, its XML declaration with it: a load sends
+ * TimeBack's stored `raw_xml`, served back byte for byte, and a live write the text upstream's
+ * `readXmlBody` stored, its declaration cut; each media address munge resolved written as its
+ * digest's placeholder (`sourcePlaceholderOf` of `#timeback/splice.ts`), so the stored bytes name
+ * each slot's file and a written-back reply stores the very source it was served from. Its content
+ * JSON and its body are the caller's texts (upstream's `content` column and body for a loaded
+ * current version, `contentOf` and `createdBodyOf` for a live write; a version TimeBack kept only
+ * in its history has neither, and its title is the one its own XML's root names, `namedBy` of
+ * upstream's `src/routes/document-version.ts`), each address in them that munge resolved written as
+ * its placeholder and slotted; a content JSON whose `rawXml` member is the version's source stores
+ * it as its one `xml` slot.
  *
  * @module
  */
@@ -38,7 +41,7 @@ import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
 import { listFactsOf, type StoredColumns } from "#timeback/list-facts.ts";
-import { readTree, withoutDeclaration } from "#timeback/sent.ts";
+import { attributeOf, readTree, withoutDeclaration } from "#timeback/sent.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -113,24 +116,33 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
 }
 
 /**
+ * The columns a version has beside its XML where it is a key's current row: its column title, its
+ * body text and its content JSON text, as TimeBack's current row stored them for a loaded version,
+ * or as a live write builds them. A version TimeBack kept only in its history has none: its history
+ * tables hold `raw_xml` and `saved_at` alone (beyond-qti-2 9d08345), so its title is the one its
+ * own XML names and it has no JSON (`VersionJson` of `#timeback/schema.ts`).
+ */
+export interface RowColumns {
+  readonly body: Uint8Array<ArrayBuffer>;
+  readonly content: Uint8Array<ArrayBuffer>;
+  readonly title: Uint8Array<ArrayBuffer>;
+}
+
+/**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
- * refusal), kind and name, the version's column title, the caller's body text and content JSON text
- * (none for a version TimeBack kept only in its history, which holds no JSON: `VersionJson` of
- * `#timeback/schema.ts`), and a loaded current row's own list columns (`columns`: TimeBack's `type`
- * or `item_identifiers` where it stored them, none for a history row and a live write;
- * `listFactsOf` of `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a
- * live write's statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's
- * facts come back key-free ({@link versionFactsAt} states them where the host knows them, as the
- * loader does).
+ * refusal), kind and name, the version's row columns (`row`, none for a version TimeBack kept only
+ * in its history), and a loaded current row's own list columns (`columns`: TimeBack's `type` or
+ * `item_identifiers` where it stored them, none for a history row and a live write; `listFactsOf`
+ * of `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a live write's
+ * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
+ * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does).
  */
 export interface PublishInput {
-  readonly body: Uint8Array<ArrayBuffer>;
   readonly columns: Option.Option<StoredColumns>;
-  readonly content: Option.Option<Uint8Array<ArrayBuffer>>;
   readonly identifier: string;
   readonly kind: "item" | "stimulus" | "test";
   readonly name: string;
-  readonly title: Uint8Array<ArrayBuffer>;
+  readonly row: Option.Option<RowColumns>;
 }
 
 /**
@@ -193,11 +205,12 @@ const slotRowsOf = (placed: readonly Placed[], octets: number) =>
   }));
 
 /**
- * The stored source: the sent text, its declaration cut, each of munge's source slots written as
- * its digest's placeholder, and each placeholder's octet range.
+ * The stored source: the sent text as sent, its XML declaration with it (TimeBack's `raw_xml` is
+ * what a load sends, served back byte for byte; a live write sends the text upstream's
+ * `readXmlBody` stored, its declaration cut), each of munge's source slots written as its digest's
+ * placeholder, and each placeholder's octet range.
  *
- * @param text - The sent text, its declaration cut.
- * @param cut - How many octets the declaration took from the sent bytes, which munge's slots count.
+ * @param text - The sent text.
  * @param slots - Munge's source slots, in the sent bytes' octets.
  * @returns The stored bytes and their slots, or none where two slots overlap or a slot leaves the
  *   text or cuts a character (Neon, TIMEBACK-STRUCT r5 e5-1); munge's slots are taken in byte order
@@ -205,7 +218,6 @@ const slotRowsOf = (placed: readonly Placed[], octets: number) =>
  */
 const storedSourceOf = (
   text: string,
-  cut: number,
   slots: readonly MungedSourceSlot[],
 ): Option.Option<{
   readonly bytes: Uint8Array<ArrayBuffer>;
@@ -219,8 +231,7 @@ const storedSourceOf = (
   let cursor = 0;
   let written = 0;
   for (const slot of slots.toSorted((left, right) => left.from - right.from)) {
-    const from = slot.from - cut;
-    const to = slot.to - cut;
+    const { from, to } = slot;
     if (
       from < cursor ||
       to <= from ||
@@ -315,7 +326,7 @@ const valueStringsOf = (text: string) => {
  *
  * @param text - The JSON text, well formed.
  * @param addresses - Each resolved address, as its attribute's value reads, and its digest.
- * @param rawXml - The version's source as the JSON would hold it, its declaration cut, or none.
+ * @param rawXml - The version's stored source, as the JSON would hold it, or none.
  * @returns The stored bytes, its media slots and its `xml` slot, if any.
  */
 export const storedJsonOf = (
@@ -600,6 +611,32 @@ const structureOf = (
 };
 
 /**
+ * The tree of a sent text as the old service parsed it, and the title its XML names, as
+ * beyond-qti-2 9d08345's `namedBy` (`src/routes/document-version.ts`) answered `?version=N`: its
+ * root's `title` attribute as the parse reads it, entity references resolved and white space
+ * normalized, or empty where the root has none. Where the parse refuses the text, as upstream's did
+ * (its read answered 500: a whole document pasted into a body, its `<?xml ?>` declaration with it),
+ * the title the conversion reads from the repaired text (QTI-service's ruling, 2026-12-12): an
+ * answer where upstream gave none, never another one.
+ *
+ * @param sent - The sent text, as stored.
+ * @param converted - The title the conversion reads (munge's `rootTitle`).
+ * @returns The root, none where the parse refuses the text, and the title's UTF-8 bytes.
+ */
+export const namedOf = Effect.fn("timeback.namedOf")(function* namedOf(
+  sent: string,
+  converted: Uint8Array<ArrayBuffer>,
+) {
+  const root = yield* readTree(withoutDeclaration(sent)).pipe(Effect.option);
+  const title = Option.match(root, {
+    onNone: () => converted,
+    onSome: (element) => utf8(Option.getOrElse(attributeOf(element, "title"), () => "")),
+  });
+
+  return { root, title };
+});
+
+/**
  * Every fact a publish of a new one-document package states of its version, from the bytes a writer
  * sent and munge's value of them: pantry's admission of the converted text (`qti`), the version's
  * Timeback facts (`timeback`), and the media bytes the caller puts in the bucket before the write
@@ -625,16 +662,16 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   });
   const refused = (reason: PublishRefused["reason"]) =>
     PublishRefused.make({ identifier: input.identifier, reason });
-  const titleText = yield* Effect.try({
-    catch: () => refused("utf8"),
-    try: () => strict.decode(input.title),
-  });
-  const text = withoutDeclaration(sentText);
-  if (holdsPlaceholder(text)) {
+  if (holdsPlaceholder(sentText)) {
     return yield* refused("reserved");
   }
-  const cut = utf8(sentText).length - utf8(text).length;
-  const source = yield* Option.match(storedSourceOf(text, cut, munged.sourceSlots), {
+  const { root, title: named } = yield* namedOf(sentText, munged.rootTitle);
+  const title = Option.match(input.row, { onNone: () => named, onSome: (row) => row.title });
+  const titleText = yield* Effect.try({
+    catch: () => refused("utf8"),
+    try: () => strict.decode(title),
+  });
+  const source = yield* Option.match(storedSourceOf(sentText, munged.sourceSlots), {
     onNone: () =>
       Effect.fail(PublishRefused.make({ identifier: input.identifier, reason: "slots" })),
     onSome: Effect.succeed,
@@ -657,23 +694,30 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       ),
       Effect.map((json) => storedJsonOf(json, addresses, rawXml)),
     );
-  const json = yield* Option.match(input.content, {
-    onNone: () => Effect.succeed(Option.none()),
-    onSome: (bytes) => Effect.map(jsonOf(bytes, Option.some(text)), Option.some),
-  });
-  const body = yield* jsonOf(input.body, Option.none());
-  const bodyValue: unknown = JSON.parse(strict.decode(input.body));
+  const rows = yield* Effect.forEach(Option.toArray(input.row), (row) =>
+    Effect.all({
+      body: jsonOf(row.body, Option.none()),
+      content: jsonOf(row.content, Option.some(sentText)),
+    }).pipe(
+      Effect.map(({ body, content }) => {
+        const bodyValue: unknown = JSON.parse(strict.decode(row.body));
+
+        return {
+          body,
+          bodyDigest: g.Sha256.ofBytes(body.bytes),
+          bodyValue,
+          content,
+          contentDigest: g.Sha256.ofBytes(content.bytes),
+        };
+      }),
+    ),
+  );
   const listFacts = listFactsOf({
-    body: bodyValue,
+    body: rows[0]?.bodyValue,
     columns: input.columns,
     kind: input.kind,
-    root: yield* readTree(text).pipe(Effect.option),
+    root,
   });
-  const bodyDigest = g.Sha256.ofBytes(body.bytes);
-  const contents = Option.toArray(json).map((content) => ({
-    content,
-    contentDigest: g.Sha256.ofBytes(content.bytes),
-  }));
 
   const path = documentPaths[input.kind];
   const entries: PackageFile[] = [
@@ -829,7 +873,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
 
   return {
     key: { identifier: input.identifier, kind: input.kind },
-    listing: { titleFolded: folded(titleText), titleOrder: titleOrderOf(input.title) },
+    listing: { titleFolded: folded(titleText), titleOrder: titleOrderOf(title) },
     puts: munged.media.flatMap((file) =>
       Option.match(file.put, {
         onNone: () => [],
@@ -838,30 +882,34 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     ),
     qti,
     timeback: {
-      BodyContent: [
-        { body: body.bytes, octets: BigInt(body.bytes.length), slots: BigInt(body.slots.length) },
-      ],
-      BodySlot: slotRowsOf(
-        body.slots.flatMap((slot) =>
-          Option.match(slot.digest, {
-            onNone: () => [],
-            onSome: (digest) => [{ ...slot, digest }],
-          }),
-        ),
-        body.bytes.length,
-      ).map((row) => ({ ...row, bodyDigest, encoding: "jsonString" as const })),
-      ContentJson: contents.map(({ content }) => ({
+      BodyContent: rows.map(({ body }) => ({
+        body: body.bytes,
+        octets: BigInt(body.bytes.length),
+        slots: BigInt(body.slots.length),
+      })),
+      BodySlot: rows.flatMap(({ body, bodyDigest }) =>
+        slotRowsOf(
+          body.slots.flatMap((slot) =>
+            Option.match(slot.digest, {
+              onNone: () => [],
+              onSome: (digest) => [{ ...slot, digest }],
+            }),
+          ),
+          body.bytes.length,
+        ).map((row) => ({ ...row, bodyDigest, encoding: "jsonString" as const })),
+      ),
+      ContentJson: rows.map(({ content }) => ({
         octets: BigInt(content.bytes.length),
         slots: BigInt(content.slots.length),
         text: content.bytes,
         xmlSlots: BigInt(content.slots.filter((slot) => Option.isNone(slot.digest)).length),
       })),
-      ContentRawXml: contents.flatMap(({ content, contentDigest }) =>
+      ContentRawXml: rows.flatMap(({ content, contentDigest }) =>
         content.slots.flatMap((slot, place) =>
           Option.isNone(slot.digest) ? [{ contentDigest, place: BigInt(place) }] : [],
         ),
       ),
-      JsonSlot: contents.flatMap(({ content, contentDigest }) =>
+      JsonSlot: rows.flatMap(({ content, contentDigest }) =>
         content.slots.map((slot, place) => ({
           after: place === 0 ? 0n : BigInt(content.slots[place - 1]?.to ?? 0),
           contentDigest,
@@ -874,7 +922,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
           to: BigInt(slot.to),
         })),
       ),
-      JsonSlotMedia: contents.flatMap(({ content, contentDigest }) =>
+      JsonSlotMedia: rows.flatMap(({ content, contentDigest }) =>
         content.slots.flatMap((slot, place) =>
           Option.match(slot.digest, {
             onNone: () => [],
@@ -922,16 +970,12 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       TestStructure: input.kind === "test" ? [{ ...at, root: "test" as const }] : [],
       TitleBytes: [
         ...new Map(
-          [input.title, munged.rootTitle].map((bytes) => [
-            Buffer.from(bytes).toString("base64"),
-            { bytes },
-          ]),
+          [title, named].map((bytes) => [Buffer.from(bytes).toString("base64"), { bytes }]),
         ).values(),
       ],
     },
     version: {
       document: {
-        bodyDigest,
         digest: document.digest,
         extractor,
         name: input.name,
@@ -940,10 +984,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         renamedResponses: BigInt(responseRenames.length),
         renames: BigInt(renames.length),
         repairs: BigInt(repairs.length),
-        rootTitleDigest: g.Sha256.ofBytes(munged.rootTitle),
+        rootTitleDigest: g.Sha256.ofBytes(named),
         source: sourceDigest,
         sourceIdentifier: munged.sourceRoot,
-        titleDigest: g.Sha256.ofBytes(input.title),
+        titleDigest: g.Sha256.ofBytes(title),
       },
       gapRenames: munged.gapRenames.flatMap((rename) =>
         rename.gaps.map((copy, place) => ({
@@ -957,7 +1001,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       itemCounts: listFacts.itemCounts,
       itemRefs: listFacts.itemRefs,
       itemTypes: listFacts.itemTypes,
-      json: contents.map(({ contentDigest }) => ({ contentDigest })),
+      json: rows.map(({ bodyDigest, contentDigest }) => ({ bodyDigest, contentDigest })),
       prompts: listFacts.prompts,
       renames,
       repairs,

@@ -482,7 +482,6 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
         VersionDocument: [
           {
             ...version,
-            bodyDigest,
             digest: xmlDigest,
             extractor: "t1",
             name,
@@ -502,7 +501,7 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
         VersionItemCount: [],
         VersionItemRef: [],
         VersionItemType: [{ ...version, itemType: "unknown" }],
-        VersionJson: [{ ...version, contentDigest: sourced.contentDigest }],
+        VersionJson: [{ ...version, bodyDigest, contentDigest: sourced.contentDigest }],
         VersionListing: [
           {
             ...version,
@@ -573,13 +572,13 @@ const plainItem = (name: string) => {
         VersionDocument: [
           {
             ...insert.VersionDocument[0],
-            bodyDigest,
             digest: xmlDigest,
             source: sourced.source,
           },
         ],
         VersionJson: insert.VersionJson.map((row) => ({
           ...row,
+          bodyDigest,
           contentDigest: sourced.contentDigest,
         })),
       },

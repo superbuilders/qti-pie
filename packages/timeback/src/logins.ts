@@ -702,7 +702,6 @@ const replyOfKey = <PI, PK, O>(key: {
         version,
       } = g.v(CurrentChange, "replyLatest");
       const {
-        bodyDigest,
         name,
         package: pkg,
         path,
@@ -717,7 +716,7 @@ const replyOfKey = <PI, PK, O>(key: {
         text: content,
         xmlSlots,
       } = g.v(ContentJson, "replyJson");
-      const { body, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
+      const { body, bodyDigest, slots: bodySlotCount } = g.v(BodyContent, "replyBodyText");
 
       return r
         .match(CurrentChange, {
@@ -737,7 +736,6 @@ const replyOfKey = <PI, PK, O>(key: {
           version,
         })
         .match(VersionDocument, {
-          bodyDigest,
           identifier,
           kind,
           name,
@@ -747,7 +745,7 @@ const replyOfKey = <PI, PK, O>(key: {
           source,
           titleDigest,
         })
-        .match(VersionJson, { contentDigest, identifier, kind, number: version })
+        .match(VersionJson, { bodyDigest, contentDigest, identifier, kind, number: version })
         .match(TitleBytes, { bytes: title, titleDigest })
         .where(g.Logic.eq(standing, "live"))
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
@@ -814,12 +812,13 @@ export const replyRead = replyOfKey({
 export const replyOf = g.answered(replyRead);
 
 /**
- * `?version=N`, one statement: {@link replyOf}'s row with version `N`'s source and body in place of
- * the current one's, and the title its source's root carried (`rootTitle`), which the old service
- * served for a test's and a stimulus's `?version=N`. No content JSON: beyond-qti-2 9d08345 served
- * none for `?version=N` (`src/routes/document-version.ts` `versionReply`, "No JSON copy of the
- * XML"), and a version TimeBack kept only in its history has none ({@link VersionJson}). No row: no
- * such key, or a version lost or never held, 404.
+ * `?version=N`, one statement: {@link replyOf}'s row with version `N`'s source in place of the
+ * current one's, and the title its source's root names (`rootTitle`), which the old service served
+ * for `?version=N` (`namedBy` of `src/routes/document-version.ts`). No content JSON and no body:
+ * beyond-qti-2 9d08345 served neither for `?version=N` (`versionReply`, "No JSON copy of the XML"),
+ * and a version TimeBack kept only in its history has neither ({@link VersionJson}). Tagged with
+ * the key's current revision, as upstream tagged a version read. No row: no such key, or a version
+ * lost or never held, 404.
  */
 export const replyAt = g.answered(
   g
@@ -842,7 +841,6 @@ export const replyAt = g.answered(
         updatedAt,
       } = g.v(CurrentChange, "atLatest");
       const {
-        bodyDigest,
         name,
         package: pkg,
         path,
@@ -853,7 +851,6 @@ export const replyAt = g.answered(
       const { bytes: title } = g.v(TitleBytes, "atDocumentTitle");
       const { bytes: rootTitle } = g.v(TitleBytes, "atDocumentRootTitle");
       const { bytes: rawXml, slots: sourceSlotCount } = g.v(SourceBytes, "atSource");
-      const { body, slots: bodySlotCount } = g.v(BodyContent, "atBodyText");
 
       return r
         .match(CurrentChange, {
@@ -872,7 +869,6 @@ export const replyAt = g.answered(
           updatedAt,
         })
         .match(VersionDocument, {
-          bodyDigest,
           identifier,
           kind,
           name,
@@ -886,11 +882,7 @@ export const replyAt = g.answered(
         .match(TitleBytes, { bytes: title, titleDigest })
         .match(TitleBytes, { bytes: rootTitle, titleDigest: rootTitleDigest })
         .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
-        .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
-          body,
-          bodyDigest,
-          bodySlotCount,
           createdAt,
           hasMetadata,
           hasOwner,
@@ -916,7 +908,6 @@ export const replyAt = g.answered(
         });
     })
     .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
-    .attach("bodySlots", (row) => bodySlotsOf(row), "array")
     .attach("interaction", (row) => interactionOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
     .attach("metadata", (row) => metadataOf(row), "array")
@@ -2204,7 +2195,6 @@ const putToolsChange = g
  * digest names, its counts of renames and repairs, its source and body, and its titles.
  */
 const putVersion = {
-  bodyDigest: g.param("bodyDigest", g.sha256),
   digest: g.param("digest", g.sha256),
   extractor: g.param("extractor", VersionDocument.fields.extractor),
   name: g.param("name", QtiIdentifier),
@@ -2436,7 +2426,6 @@ const putFacts = g.ChangeSet.empty(Timeback)
       return r
         .match(r.relation("advanced", advancedFields), { newVersion: true, number, seq })
         .find({
-          bodyDigest: putVersion.bodyDigest,
           digest: putVersion.digest,
           extractor: putVersion.extractor,
           identifier: putIdentifier,
@@ -2459,14 +2448,14 @@ const putFacts = g.ChangeSet.empty(Timeback)
   .insert(
     VersionJson,
     g.query(Timeback).rule((r) => {
-      const sent = r.relation("versionJson", { contentDigest: g.sha256 });
+      const sent = r.relation("versionJson", { bodyDigest: g.sha256, contentDigest: g.sha256 });
       const { number } = g.v(r.relation("advanced", advancedFields), "jsonOf");
-      const { contentDigest } = g.v(sent, "contentDigest");
+      const { bodyDigest, contentDigest } = g.v(sent, "json");
 
       return r
         .match(r.relation("advanced", advancedFields), { newVersion: true, number })
-        .match(sent, { contentDigest })
-        .find({ contentDigest, identifier: putIdentifier, kind: putKind, number });
+        .match(sent, { bodyDigest, contentDigest })
+        .find({ bodyDigest, contentDigest, identifier: putIdentifier, kind: putKind, number });
     }),
   )
   .insert(
@@ -3260,7 +3249,6 @@ export const testItemsOf = g.answered(
         version,
       } = g.v(CurrentChange, "testLatest");
       const {
-        bodyDigest,
         name,
         package: pkg,
         path,
@@ -3268,7 +3256,7 @@ export const testItemsOf = g.answered(
         titleDigest,
       } = g.v(VersionDocument, "testDocument");
       const { bytes: title } = g.v(TitleBytes, "testDocumentTitle");
-      const { body, slots: bodySlotCount } = g.v(BodyContent, "testBodyText");
+      const { body, bodyDigest, slots: bodySlotCount } = g.v(BodyContent, "testBodyText");
 
       return r
         .match(CurrentChange, {
@@ -3289,7 +3277,6 @@ export const testItemsOf = g.answered(
         })
         .where(g.Logic.eq(standing, "live"))
         .match(VersionDocument, {
-          bodyDigest,
           identifier,
           kind: "test",
           name,
@@ -3299,6 +3286,7 @@ export const testItemsOf = g.answered(
           source,
           titleDigest,
         })
+        .match(VersionJson, { bodyDigest, identifier, kind: "test", number: version })
         .match(TitleBytes, { bytes: title, titleDigest })
         .match(BodyContent, { body, bodyDigest, slots: bodySlotCount })
         .find({
@@ -3353,7 +3341,6 @@ export const testItemsOf = g.answered(
               version,
             } = g.v(CurrentChange, "itemLatest");
             const {
-              bodyDigest,
               package: pkg,
               path,
               source,
@@ -3367,7 +3354,7 @@ export const testItemsOf = g.answered(
               text: content,
               xmlSlots,
             } = g.v(ContentJson, "itemJson");
-            const { body, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
+            const { body, bodyDigest, slots: bodySlotCount } = g.v(BodyContent, "itemBodyText");
 
             return r
               .match(StructureItemRef, {
@@ -3393,7 +3380,6 @@ export const testItemsOf = g.answered(
                 version,
               })
               .match(VersionDocument, {
-                bodyDigest,
                 identifier,
                 kind: "item",
                 number: version,
@@ -3402,7 +3388,13 @@ export const testItemsOf = g.answered(
                 source,
                 titleDigest,
               })
-              .match(VersionJson, { contentDigest, identifier, kind: "item", number: version })
+              .match(VersionJson, {
+                bodyDigest,
+                contentDigest,
+                identifier,
+                kind: "item",
+                number: version,
+              })
               .match(TitleBytes, { bytes: title, titleDigest })
               .match(SourceBytes, { bytes: rawXml, slots: sourceSlotCount, source })
               .match(ContentJson, { contentDigest, slots: jsonSlotCount, text: content, xmlSlots })

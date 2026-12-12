@@ -213,13 +213,11 @@ describe("a test's item refs", () => {
           publishedOf(item, { bytes: 1024, kind: "item", media: 0, stimulusRefs: 0 }),
         );
         const test = yield* publishFactsOf(utf8(testText), munged, {
-          body: utf8("{}"),
           columns: Option.none(),
-          content: Option.some(utf8("{}")),
           identifier: "T",
           kind: "test",
           name: "T",
-          title: utf8("T"),
+          row: Option.some({ body: utf8("{}"), content: utf8("{}"), title: utf8("T") }),
         });
 
         yield* Effect.provide(

@@ -344,13 +344,11 @@ const testMunged: Munged = {
 };
 
 const testInput: PublishInput = {
-  body: bytesOf("{}"),
   columns: Option.none(),
-  content: Option.some(bytesOf("{}")),
   identifier: "T",
   kind: "test",
   name: "T",
-  title: bytesOf("T"),
+  row: Option.some({ body: bytesOf("{}"), content: bytesOf("{}"), title: bytesOf("T") }),
 };
 
 describe("a publish's test structure", () => {

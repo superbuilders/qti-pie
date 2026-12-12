@@ -327,6 +327,7 @@ describe("a pattern search of live tests", () => {
                       VersionInteraction: [],
                       VersionItemCount: [],
                       VersionItemType: [],
+                      VersionJson: [],
                       VersionListing: [],
                       VersionPrompt: [],
                       VersionRepair: [],

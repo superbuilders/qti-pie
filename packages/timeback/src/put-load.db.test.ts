@@ -126,13 +126,15 @@ const versionOf = (identifier: string, choice: string, variant: Variant) =>
     const { content } = yield* readSentXml(sent);
 
     return yield* publishFactsOf(utf8(sent), mungedOf(sent, identifier, variant), {
-      body: utf8(JSON.stringify({ identifier, title: identifier })),
       columns: Option.none(),
-      content: Option.some(utf8(JSON.stringify(content))),
       identifier,
       kind: "item",
       name: identifier,
-      title: utf8(identifier),
+      row: Option.some({
+        body: utf8(JSON.stringify({ identifier, title: identifier })),
+        content: utf8(JSON.stringify(content)),
+        title: utf8(identifier),
+      }),
     });
   });
 

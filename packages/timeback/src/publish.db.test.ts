@@ -132,13 +132,15 @@ describe("a publish", () => {
           );
         const input = (text: string) =>
           Effect.map(contentOf(text), (content) => ({
-            body: new TextEncoder().encode(JSON.stringify({ identifier, title: "Café" })),
             columns: Option.none(),
-            content: Option.some(content),
             identifier,
             kind: "item" as const,
             name: identifier,
-            title: new TextEncoder().encode("Café"),
+            row: Option.some({
+              body: new TextEncoder().encode(JSON.stringify({ identifier, title: "Café" })),
+              content,
+              title: new TextEncoder().encode("Café"),
+            }),
           }));
         const first = yield* publishFactsOf(
           new TextEncoder().encode(sent),
@@ -319,15 +321,17 @@ describe("a publish", () => {
           new TextEncoder().encode(sent),
           mungedOf(sent, identifier),
           {
-            body: new TextEncoder().encode(JSON.stringify({ identifier })),
             columns: Option.none(),
-            content: Option.some(
-              new TextEncoder().encode(JSON.stringify({ identifier, src: signedOf("first") })),
-            ),
             identifier,
             kind: "item",
             name: identifier,
-            title: new TextEncoder().encode("Café"),
+            row: Option.some({
+              body: new TextEncoder().encode(JSON.stringify({ identifier })),
+              content: new TextEncoder().encode(
+                JSON.stringify({ identifier, src: signedOf("first") }),
+              ),
+              title: new TextEncoder().encode("Café"),
+            }),
           },
         );
         assert.deepStrictEqual(
