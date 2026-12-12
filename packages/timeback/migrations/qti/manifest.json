@@ -28597,7 +28597,7 @@
 			]
 		}
 	},
-	"seal": "20227f7a82ba1a7d556452c792eb9e1aa6122d9dabc24c6ae9c4cc89c7f8fb8e",
+	"seal": "0e0bfa69646ffdd29ae2f0c1b43fd9ac4b90b3efbdfca667eb7c3e1f49376b4f",
 	"theory": {
 		"laws": {
 			"__adaptive_pool_item_in_adaptive_section_2rh5lolxti": {
@@ -38186,32 +38186,6 @@
 							"kind": "every"
 						},
 						"use": "equality lookup"
-					}
-				]
-			},
-			"keyOfName": {
-				"paths": [
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "name"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "DocumentKey",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
 					}
 				]
 			},
@@ -105132,32 +105106,6 @@
 						},
 						"method": "btree",
 						"relation": "RevisionFloor",
-						"rows": {
-							"kind": "every"
-						},
-						"use": "key lookup"
-					}
-				]
-			},
-			"keyOfName": {
-				"paths": [
-					{
-						"derived": false,
-						"keys": {
-							"equality": [
-								{
-									"dir": "asc",
-									"field": "kind"
-								},
-								{
-									"dir": "asc",
-									"field": "name"
-								}
-							],
-							"ordered": []
-						},
-						"method": "btree",
-						"relation": "DocumentKey",
 						"rows": {
 							"kind": "every"
 						},
