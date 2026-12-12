@@ -276,6 +276,7 @@ describe("a pattern search of live tests", () => {
                         },
                       ],
                       DocumentKey: [key],
+                      RepairedRevision: [],
                       VersionListing: timeback.VersionListing.map((listing) => ({
                         ...listing,
                         titleFolded: folded(row.title),
@@ -316,6 +317,7 @@ describe("a pattern search of live tests", () => {
                       MediaFile: [],
                       MetadataFacet: [],
                       MetadataString: [],
+                      RepairedRevision: [],
                       ResponseRename: [],
                       ResponseShape: [],
                       ResponseValueShift: [],

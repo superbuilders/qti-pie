@@ -22,6 +22,8 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { readXml } from "@qti-pie/crust/read.ts";
+import type { Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
 import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
 import type { Insert } from "@qti-pie/pantry/import/extract.ts";
@@ -43,6 +45,7 @@ import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#tim
 import { listFactsOf, type StoredColumns, testItemRefsOf } from "#timeback/list-facts.ts";
 import type { MediaAbsentStatus } from "#timeback/schema.ts";
 import { attributeOf, readTree, sentKeyOf, withoutDeclaration } from "#timeback/sent.ts";
+import { referenceUrnOf } from "#timeback/urn.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -103,7 +106,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
       case "media":
         return `A media path of ${this.identifier} is not media/<64 hex>.<extension> of its digest, or names one file by two extensions. Repair the converter's media paths.`;
       case "references":
-        return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text. Repair the converter's references.`;
+        return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text, or a ref's href is not the URN of the key munge stores for it (urn:timeback:<kind>:<identifier>). Repair the converter's references.`;
       case "renames":
         return `The renames of ${this.identifier} do not fit: a choice rename names a gap copy, which only its gap renames state, or one source response's renames are of more than one kind, or a response renamed by rule has more than one new identifier. Repair the converter's renames.`;
       case "reserved":
@@ -194,6 +197,39 @@ export interface PublishInput {
  * at its place must name.
  */
 const referenceRoots = { itemRef: "item", stimulusRef: "stimulus" } as const;
+
+/**
+ * QTI 3.0.1's namespace, the converted text's elements'.
+ */
+const qtiNamespace = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+
+/**
+ * The elements whose `href` is an external reference of a TimeBack document.
+ */
+const referenceElements: ReadonlySet<string> = new Set([
+  "qti-assessment-item-ref",
+  "qti-assessment-stimulus-ref",
+]);
+
+/**
+ * Each item and stimulus ref's `href` of a converted text, in its document order: the URN the
+ * converter wrote, none where the ref carries no `href`.
+ *
+ * @param element - An element of the text, its root to begin.
+ * @returns Each ref's href, in document order.
+ */
+const referenceHrefsOf = (element: Element): readonly Option.Option<string>[] => [
+  ...(element.namespace === qtiNamespace && referenceElements.has(element.local)
+    ? [
+        Option.fromNullishOr(
+          element.attributes.find(
+            (attribute) => attribute.namespace === "" && attribute.local === "href",
+          )?.value,
+        ),
+      ]
+    : []),
+  ...element.children.flatMap((child) => (child.kind === "element" ? referenceHrefsOf(child) : [])),
+];
 
 /**
  * An `xs:decimal`'s lexical form (XML Schema 1.1 Part 2, §3.3.3), which names no NaN and no
@@ -802,6 +838,21 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         ];
   });
   if (targets.length !== externals.length || targets.length !== munged.references.length) {
+    return yield* refused("references");
+  }
+  const converted = yield* readXml(utf8(munged.text)).pipe(
+    Effect.mapError(() => refused("references")),
+  );
+  const hrefs = referenceHrefsOf(converted.root);
+  if (
+    hrefs.length !== targets.length ||
+    targets.some(
+      (target, k) =>
+        !Option.exists(hrefs[k] ?? Option.none(), (href) =>
+          Option.contains(referenceUrnOf(target.kind, target.identifier), href),
+        ),
+    )
+  ) {
     return yield* refused("references");
   }
   const structure = yield* Option.match(

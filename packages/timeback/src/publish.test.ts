@@ -516,25 +516,46 @@ describe("a publish's test structure", () => {
     }),
   );
 
+  it.effect("refuses a reference whose href names another key than munge stores for it", () =>
+    Effect.gen(function* hrefMismatch() {
+      const [first, ...rest] = testMunged.references;
+      if (first === undefined) {
+        return assert.fail("the test has references");
+      }
+      const refused = yield* Effect.flip(
+        publishFactsOf(
+          bytesOf(testSource),
+          { ...testMunged, references: [{ ...first, identifier: "i9" }, ...rest] },
+          testInput,
+        ),
+      );
+      assert.strictEqual(
+        refused._tag === "PublishRefused" ? refused.reason : refused._tag,
+        "references",
+        "the converted text's href names i1, munge's key i9",
+      );
+    }),
+  );
+
   it.effect(
     "refuses munge's references where their identifiers are not the source's item refs, upstream's item_identifiers",
     () =>
       Effect.gen(function* renamedReference() {
         const refused = yield* Effect.flip(
           publishFactsOf(
-            testSent,
-            {
-              ...testMunged,
-              references: testMunged.references.map((reference, k) =>
-                k === 2 ? { ...reference, identifier: "i9" } : reference,
-              ),
-            },
+            bytesOf(
+              new TextDecoder()
+                .decode(testSent)
+                .replace('identifier="i3" href=', 'identifier="i9" href='),
+            ),
+            testMunged,
             testInput,
           ),
         );
         assert.strictEqual(
           refused._tag === "PublishRefused" ? refused.reason : refused._tag,
           "itemRefs",
+          "the source's third ref is i9, munge's and the converted href's i3",
         );
       }),
   );

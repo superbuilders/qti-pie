@@ -216,6 +216,7 @@ const loadOf = (published: PublishedFacts) => {
         DocumentOwner: [],
         MetadataFacet: [],
         MetadataString: [],
+        RepairedRevision: [],
         TestTool: [],
         TestTools: [],
         VersionListing: [{ identifier, kind: "item" as const, number: 0n, ...published.listing }],

@@ -64,9 +64,10 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * version's sent digest, which a PUT's no-op compares (lane PUT-LOAD, QTI-service's ruling K); and
  * each outside media
  * address's one verdict, `MediaAddress` with `MediaAbsent` beside `MediaUrl`, and its
- * `MediaContentName` (lane LIVE-MEDIA), as generated.
+ * `MediaContentName` (lane LIVE-MEDIA); and `RepairedRevision`, a repaired current change's mark
+ * (lane TIMEBACK-STRUCT; its law side `RepairedAtFloor` is derived and not stored), as generated.
  */
-const tableBudget = 62;
+const tableBudget = 63;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -87,9 +88,10 @@ const tableBudget = 62;
  * HIST-CONTENT); `VersionSent`'s key, whose prefix serves both its containments with
  * `VersionDocument` (lane PUT-LOAD); and the media verdicts' keys, `MediaAddress`'s, `MediaAbsent`'s and
  * `MediaContentName`'s, its (`contentName`, `urlDigest`) key a name's probe, and one index of the
- * verdict mirrors (lane LIVE-MEDIA), as generated.
+ * verdict mirrors (lane LIVE-MEDIA); and a repaired change's mark, its key (lane TIMEBACK-STRUCT),
+ * as generated.
  */
-const indexBudget = 126;
+const indexBudget = 127;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

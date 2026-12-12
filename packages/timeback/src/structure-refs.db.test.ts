@@ -294,6 +294,7 @@ describe("a test's item refs", () => {
                   DocumentOwner: [],
                   MetadataFacet: [],
                   MetadataString: [],
+                  RepairedRevision: [],
                   TestTool: [],
                   TestTools: [],
                   VersionListing: [

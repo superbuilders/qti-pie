@@ -271,6 +271,10 @@ export const documentLaws = {
     source:
       "plan §2, FALLBACK-CENSUS and timeback-layer-review B11: each repair the converter writes into a kept version is recorded by the step's id as the converter's munge records it",
   },
+  "Repaired at the store's revision": {
+    source:
+      "QTI-service's ruling of 2026-12-12 (sub18): a current version repaired by hand is stored as its version with the repaired text and carries a store revision above the floor, never TimeBack's, so a cached ETag sees the change, If-Match on TimeBack's revision is 412, and ?version=N serves the repaired text; the load states it after the floor at the store's first revision, floor + 1, beside a mark of its repair, and a law holds that revision to exactly one past the floor",
+  },
   "Response rename": {
     source:
       "QTICONVERT's C-ID-NCNAME and sharedResponses, QTI-service's question of 2026-12-11: a stored answer's key is the source's response identifier, fed to every response renamed from it (QTISVC-GRADE's probe); each new identifier one source identifier's, never the identity",
@@ -591,6 +595,18 @@ export const ChangeRevision = named(
     },
     ["identifier", "kind", "seq"],
   ),
+);
+
+/**
+ * A loaded current change whose version was repaired by hand ("Repaired at the store's revision"):
+ * stored as its version with the repaired text, its revision the store's first, `floor + 1`, never
+ * TimeBack's, which no longer names its text. The loader states it after the freeze's floor, with
+ * that revision ({@link ChangeRevision}); a law holds the revision to exactly one past the floor,
+ * so a cached ETag of TimeBack's revision sees the change and an If-Match of it is 412.
+ */
+export const RepairedRevision = named(
+  "Repaired at the store's revision",
+  g.relation("RepairedRevision", { ...keyed, seq: g.natural }, ["identifier", "kind", "seq"]),
 );
 
 export const DocumentVersion = named(
@@ -1922,6 +1938,7 @@ export const TimebackStored = g.schema.extend(
     ChangeSource,
     DocumentKey,
     RevisionFloor,
+    RepairedRevision,
     Standing,
     DocumentChange,
     ChangeRevision,
@@ -2134,6 +2151,25 @@ export const TimebackStored = g.schema.extend(
       g.contained(
         g.on(DocumentChange, "kind", "identifier", g.pred("seq")),
         g.on(DocumentChange, "kind", "identifier", "seq"),
+      ),
+    ),
+    named(
+      "Repaired at the store's revision",
+      g.contained(
+        g.on(RepairedRevision, "kind", "identifier", "seq"),
+        g.on(ChangeRevision, "kind", "identifier", "seq"),
+      ),
+    ),
+    named(
+      "Repaired at the store's revision",
+      g.contained(
+        g.on(RepairedRevision, "kind", "identifier", "seq"),
+        g.on(
+          g.select(DocumentChange, (c) => g.Logic.eq(c.source, "timeback")),
+          "kind",
+          "identifier",
+          "seq",
+        ),
       ),
     ),
     named(
@@ -3571,6 +3607,34 @@ export const WithdrawnQuestionFeedback = g.derived(
  * key has a latest change, every external reference of a bundled document names its target, and
  * every media file a version's texts name is one of its document's media references.
  */
+/**
+ * Each repaired change with the floor its revision is one past ("Repaired at the store's
+ * revision"): its revision less one, which the floor must be. A law's side, read at COMMIT.
+ */
+export const RepairedAtFloor = g.derived(
+  "RepairedAtFloor",
+  g.query(TimebackStored).rule((r) => {
+    const { identifier, kind, seq } = g.v(RepairedRevision, "repairedChange");
+    const { revision } = g.v(ChangeRevision, "repairedRevision");
+
+    return r
+      .match(RepairedRevision, { identifier, kind, seq })
+      .match(ChangeRevision, { identifier, kind, revision, seq })
+      .find({
+        floor: g.Logic.when(
+          g.Num.within(g.Num.sub(g.Type.base(revision), 1n), 0n, 9_223_372_036_854_775_807n),
+          (y) => g.Type.cast(y, g.natural),
+          revision,
+        ),
+        identifier,
+        kind,
+        revision,
+        seq,
+        source: ChangeSource.handle("store"),
+      });
+  }),
+);
+
 export const Timeback = g.schema.extend(
   [TimebackStored],
   "Timeback",
@@ -3581,6 +3645,7 @@ export const Timeback = g.schema.extend(
     VersionAdded,
     VersionAfter,
     BundledExternalReference,
+    RepairedAtFloor,
     RenamedResponse,
     StructuredTestPart,
     StructuredTestSection,
@@ -3672,6 +3737,14 @@ export const Timeback = g.schema.extend(
         g.on(CurrentChange, "kind", "identifier", "version"),
         g.on(VersionJson, "kind", "identifier", "number"),
       ),
+    ),
+    named(
+      "Repaired at the store's revision",
+      g.check("Repaired_after_the_floor", RepairedAtFloor, (c) => g.Logic.gt(c.revision, 0n)),
+    ),
+    named(
+      "Repaired at the store's revision",
+      g.contained(g.on(RepairedAtFloor, "source", "floor"), g.on(RevisionFloor, "source", "floor")),
     ),
 
     named(

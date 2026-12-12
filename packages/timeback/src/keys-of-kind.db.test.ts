@@ -102,6 +102,7 @@ describe("keysOfKind", () => {
                     MediaFile: [],
                     MetadataFacet: [],
                     MetadataString: [],
+                    RepairedRevision: [],
                     ResponseRename: [],
                     ResponseShape: [],
                     ResponseValueShift: [],

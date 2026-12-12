@@ -186,6 +186,7 @@ const noFacts = {
   DocumentOwner: [],
   MetadataFacet: [],
   MetadataString: [],
+  RepairedRevision: [],
   TestTool: [],
   TestTools: [],
 } as const;

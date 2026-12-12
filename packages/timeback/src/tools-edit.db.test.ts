@@ -83,6 +83,7 @@ describe("a test's tools", () => {
                 ChangeRevision: [revision],
                 DocumentChange: [{ ...change, hasTools: true }],
                 DocumentKey: [key],
+                RepairedRevision: [],
                 TestTool: tools.map((tool, place) => ({
                   ...toolsAt,
                   ...tool,

@@ -1686,6 +1686,7 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
   ChangeRevision: [],
   DocumentChange: [],
   DocumentKey: [],
+  RepairedRevision: [],
 });
 
 /**

@@ -293,6 +293,7 @@ describe("a list of live items", () => {
                 MediaFile: [],
                 MetadataFacet: [],
                 MetadataString: [],
+                RepairedRevision: [],
                 ResponseRename: [],
                 ResponseShape: [],
                 ResponseValueShift: [],

@@ -221,6 +221,7 @@ describe("a publish", () => {
                   DocumentOwner: [],
                   MetadataFacet: [],
                   MetadataString: [],
+                  RepairedRevision: [],
                   TestTool: [],
                   TestTools: [],
                   VersionListing: [
@@ -405,6 +406,7 @@ describe("a publish", () => {
                   DocumentOwner: [],
                   MetadataFacet: [],
                   MetadataString: [],
+                  RepairedRevision: [],
                   TestTool: [],
                   TestTools: [],
                   VersionListing: [

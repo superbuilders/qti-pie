@@ -6529,6 +6529,22 @@ against it. A reading that is not an information-model-over-XSD case says which 
   the item's maximum (`maximum`, `#processing/program.ts`). A blank or unposted response is NULL in both services, so such a rule credits it in both: a
   content defect of the item (DEV-RULINGS deviation 14), not a binding.
 
+- [`timeback-item-ref-key`] **A TimeBack test names its item by the item ref's `identifier` attribute, never by its
+  `href`, and the store keys every stored ref by it.** Upstream (beyond-qti-2 9d08345) derives a test's
+  `item_identifiers` from each ref's `identifier` (`src/db/document-store.ts` 502-504), filters items' `subject=` and
+  `grade=` by them (`src/db/list-predicates.ts` 225, 230), counts them (`qti-assessment-item-count`, `hasQuestions`),
+  and maps `/questions` by them (`src/routes/assessment-tests/questions.ts` 130-141); it serves `href` and reads it for
+  nothing. They differ often: over the census of record (dump-1211, every test and test-history shard, reconciled per
+  shard), of 64,108,904 item refs in 1,374,633 test rows, 19,682 refs in 730 tests carry an `identifier` other than the
+  key their `href` names (all in `assessment_tests`, none in history), and 21 refs carry no `identifier` (upstream
+  skips them; the converter drops them, C-REF-NO-IDENTIFIER). Munge states each ref's key as the source's `identifier`
+  (the converter's renames mapped back) and writes the converted text's `href` as that key's URN
+  (`urn:timeback:<kind>:<identifier>`), and a publish refuses a document whose converted `href` is not the URN of the
+  key munge states for it ("references"), so no stored ref can name another key than the one its text names, and a
+  source whose `href` names another key loads keyed as upstream read it. Over the census converter's output
+  (census-1211, every admitted item, test and history document, reconciled per shard) the check refuses 0 of
+  2,834,580 refs; of the 730 tests, 663 were admitted and pass, 67 that converter refused.
+
 ## The scoring law's reach
 
 - [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own
