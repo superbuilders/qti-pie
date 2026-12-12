@@ -31,7 +31,8 @@ import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { itemTypeOf, testItemCountOf } from "#timeback/list-facts.ts";
-import { storedJsonOf } from "#timeback/publish.ts";
+import type { PublishedFacts } from "#timeback/publish.ts";
+import { documentPaths, storedJsonOf } from "#timeback/publish.ts";
 import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
@@ -1094,27 +1095,15 @@ export const createParamsOf = (document: Published) => ({
 });
 
 /**
- * A PUT's caller as its token reads (`#timeback/logins.ts`'s PUT members): whether it holds QTI's
- * `admin` scope, whether it is restricted to its own documents, and its subject, where it has one.
- */
-export interface PutCaller {
-  readonly admin: boolean;
-  readonly ownOnly: boolean;
-  readonly subject?: string;
-}
-
-/**
- * The input of a PUT of an item that publishes `document` as its key's next version
- * (`putItemPublished` and `putIfMatchItemPublished` of `#timeback/logins.ts`): pantry's facts of
- * its package and the texts its version names, each a host row; and its version, its listing, its
- * caller and the facts it sets, the parameters its rules read. It sets no metadata or tools, and
- * renames and repairs nothing.
+ * A harness document as {@link publishFactsOf} states a publish's facts, so a PUT of it takes the
+ * one mapping (`putInputOf` of `#timeback/put-input.ts`): its key and listing, pantry's facts, its
+ * texts' facts (a test's with its structure), and its version's facts, of no rename, repair, shape
+ * or shift.
  *
- * @param document - The version it publishes.
- * @param caller - Its caller.
- * @returns The PUT's input.
+ * @param document - The document.
+ * @returns Its facts as a publish states them.
  */
-export const putInputOf = (document: Published, caller: PutCaller) => {
+export const publishedFactsOf = (document: Published): PublishedFacts => {
   const [version] = document.timeback.VersionDocument;
   const [listing] = document.timeback.VersionListing;
   if (version === undefined || listing === undefined) {
@@ -1122,49 +1111,55 @@ export const putInputOf = (document: Published, caller: PutCaller) => {
   }
   const { timeback } = document;
   const { identifier: _identifier, kind: _kind, number: _number, seq: _seq, ...stated } = version;
+  const structure =
+    document.kind === "test"
+      ? structureFactsOf(document)
+      : {
+          StructureAttribute: [],
+          StructureItemRef: [],
+          StructureNestedRef: [],
+          StructureOutcome: [],
+          StructurePart: [],
+          StructureRule: [],
+          StructureSection: [],
+          TestStructure: [],
+        };
 
   return {
-    facts: {
-      insert: {
-        ...itemQtiOf([document]),
-        BodyContent: timeback.BodyContent,
-        BodySlot: timeback.BodySlot,
-        ContentJson: timeback.ContentJson,
-        ContentRawXml: timeback.ContentRawXml,
-        JsonSlot: timeback.JsonSlot,
-        JsonSlotMedia: timeback.JsonSlotMedia,
-        MediaFile: timeback.MediaFile,
-        ReferenceTarget: timeback.ReferenceTarget,
-        SourceBytes: timeback.SourceBytes,
-        SourceSlot: timeback.SourceSlot,
-        TitleBytes: timeback.TitleBytes,
-      },
+    key: { identifier: document.identifier, kind: document.kind },
+    listing: { titleFolded: listing.titleFolded, titleOrder: listing.titleOrder },
+    puts: [],
+    qti: document.qti,
+    timeback: {
+      ...structure,
+      BodyContent: [...timeback.BodyContent],
+      BodySlot: [...timeback.BodySlot],
+      ContentJson: [...timeback.ContentJson],
+      ContentRawXml: [...timeback.ContentRawXml],
+      JsonSlot: [...timeback.JsonSlot],
+      JsonSlotMedia: [...timeback.JsonSlotMedia],
+      MediaFile: [...timeback.MediaFile],
+      ReferenceTarget: timeback.ReferenceTarget.map((target) => ({
+        ...target,
+        path: documentPaths[document.kind],
+      })),
+      SourceBytes: [...timeback.SourceBytes],
+      SourceSlot: [...timeback.SourceSlot],
+      TitleBytes: [...timeback.TitleBytes],
     },
-    params: {
-      ...stated,
-      admin: caller.admin,
-      choiceRenames: [],
+    version: {
+      document: { ...stated, path: documentPaths[document.kind] },
       gapRenames: [],
-      identifier: document.identifier,
-      kind: "item" as const,
-      metadataFacets: [],
-      metadataStrings: [],
-      ownOnly: caller.ownOnly,
+      interactions: timeback.VersionInteraction.map(({ type }) => ({ type })),
+      itemCounts: timeback.VersionItemCount.map(({ items }) => ({ items })),
+      itemTypes: timeback.VersionItemType.map(({ itemType }) => ({ itemType })),
+      prompts: [],
+      renames: [],
+      repairs: [],
       responseRenames: [],
-      responseShapes: [],
       responseShifts: [],
-      setMetadata: [],
-      setTools: [],
-      subject: caller.subject === undefined ? [] : [{ subject: caller.subject }],
-      testTools: [],
-      titleFolded: listing.titleFolded,
-      titleOrder: listing.titleOrder,
-      versionInteractions: timeback.VersionInteraction.map(({ kind, type }) => ({ kind, type })),
-      versionItemCount: document.timeback.VersionItemCount.map(({ items }) => ({ items })),
-      versionItemType: document.timeback.VersionItemType.map(({ itemType }) => ({ itemType })),
-      versionPrompt: [],
-      versionRepairs: [],
-      versionTestModes: [],
+      shapes: [],
+      testModes: [],
     },
   };
 };

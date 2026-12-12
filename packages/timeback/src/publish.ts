@@ -35,6 +35,7 @@ import { PackagePath } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option, Schema, Struct } from "effect";
 import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
+import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
 import { itemTypeOf, testItemCountOf, testModesOf } from "#timeback/list-facts.ts";
 import { withoutDeclaration } from "#timeback/sent.ts";
@@ -619,6 +620,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   });
   const refused = (reason: PublishRefused["reason"]) =>
     PublishRefused.make({ identifier: input.identifier, reason });
+  const titleText = yield* Effect.try({
+    catch: () => refused("utf8"),
+    try: () => strict.decode(input.title),
+  });
   const text = withoutDeclaration(sentText);
   if (holdsPlaceholder(text)) {
     return yield* refused("reserved");
@@ -806,6 +811,8 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     }));
 
   return {
+    key: { identifier: input.identifier, kind: input.kind },
+    listing: { titleFolded: folded(titleText), titleOrder: titleOrderOf(input.title) },
     puts: munged.media.flatMap((file) =>
       Option.match(file.put, {
         onNone: () => [],
@@ -1013,9 +1020,10 @@ export const versionFactsAt = (
 };
 
 /**
- * A publish's facts.
+ * A publish's facts: its key and listing, the media to put, pantry's facts, Timeback's facts of
+ * its package and texts, and its version's own facts.
  */
-type Published = Effect.Success<ReturnType<typeof publishFactsOf>>;
+export type PublishedFacts = Effect.Success<ReturnType<typeof publishFactsOf>>;
 
 /**
  * Pantry's facts of an admission, only the relations a write of a kind inserts (pantry's own lists,
@@ -1056,7 +1064,7 @@ const structureRelations = [
  * @param published - The publish's facts.
  * @returns The facts.
  */
-export const itemFactsOf = ({ qti, timeback }: Published) => ({
+export const itemFactsOf = ({ qti, timeback }: PublishedFacts) => ({
   ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...itemRelations }, qti),
   ...Struct.omit(timeback, structureRelations),
 });
@@ -1067,7 +1075,7 @@ export const itemFactsOf = ({ qti, timeback }: Published) => ({
  * @param published - The publish's facts.
  * @returns The facts.
  */
-export const stimulusFactsOf = ({ qti, timeback }: Published) => ({
+export const stimulusFactsOf = ({ qti, timeback }: PublishedFacts) => ({
   ...pantryFactsOf(packageRelations, qti),
   ...Struct.omit(timeback, structureRelations),
 });
@@ -1078,7 +1086,7 @@ export const stimulusFactsOf = ({ qti, timeback }: Published) => ({
  * @param published - The publish's facts.
  * @returns The facts.
  */
-export const testFactsOf = ({ qti, timeback }: Published) => ({
+export const testFactsOf = ({ qti, timeback }: PublishedFacts) => ({
   ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...testRelations }, qti),
   ...timeback,
 });

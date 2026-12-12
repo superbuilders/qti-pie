@@ -21,7 +21,10 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
-import { loadInputOf, publishedOf, putInputOf } from "#timeback/sla/documents.ts";
+import type { PutCaller } from "#timeback/put-input.ts";
+import { keepsStored, putIfMatchInputOf, putInputOf } from "#timeback/put-input.ts";
+import type { Published } from "#timeback/sla/documents.ts";
+import { loadInputOf, publishedFactsOf, publishedOf } from "#timeback/sla/documents.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import * as g from "@bjornpagen/grizzle";
 
@@ -37,6 +40,33 @@ const itemOf = (bytes: number) => ({ bytes, kind: "item", media: 0, stimulusRefs
  * The caller of every PUT but the ownership cases: QTI's admin, which claims nothing.
  */
 const admin = { admin: true, ownOnly: false } as const;
+
+/**
+ * An unconditional PUT of an item, through the one mapping.
+ *
+ * @param document - The item's version.
+ * @param caller - Its caller.
+ * @returns The PUT's input.
+ */
+const itemPut = (document: Published, caller: PutCaller) => {
+  const put = putInputOf(publishedFactsOf(document), caller, keepsStored);
+
+  return put.kind === "item" ? put.input : assert.fail("an item's PUT");
+};
+
+/**
+ * A PUT of an item conditional on its key's revision, through the one mapping.
+ *
+ * @param document - The item's version.
+ * @param caller - Its caller.
+ * @param revision - The revision it is conditional on.
+ * @returns The PUT's input.
+ */
+const itemPutIfMatch = (document: Published, caller: PutCaller, revision: bigint) => {
+  const put = putIfMatchInputOf(publishedFactsOf(document), caller, [revision], keepsStored);
+
+  return put.kind === "item" ? put.input : assert.fail("an item's PUT");
+};
 
 /**
  * A loaded change's time, as the store's domain holds it.
@@ -245,10 +275,7 @@ describe("a TimeBack PUT", () => {
             );
             const second = yield* publishedOf(key, itemOf(2048));
             const notAtOne = yield* Effect.flip(
-              db.workload.putIfMatchItemPublished.once({
-                ...putInputOf(second, admin),
-                params: { ...putInputOf(second, admin).params, expected: [{ revision: 1n }] },
-              }),
+              db.workload.putIfMatchItemPublished.once(itemPutIfMatch(second, admin, 1n)),
             );
             assert.include(
               JSON.stringify(notAtOne),
@@ -256,10 +283,7 @@ describe("a TimeBack PUT", () => {
               'If-Match "1" on a document at revision 0 is 412',
             );
             const [changed] = replyOf(
-              yield* db.workload.putIfMatchItemPublished.once({
-                ...putInputOf(second, admin),
-                params: { ...putInputOf(second, admin).params, expected: [{ revision: 0n }] },
-              }),
+              yield* db.workload.putIfMatchItemPublished.once(itemPutIfMatch(second, admin, 0n)),
             );
             assert.strictEqual(changed?.number, 1n, 'If-Match "0" writes the key\'s next version');
             assert.strictEqual(
@@ -269,7 +293,7 @@ describe("a TimeBack PUT", () => {
             );
 
             const [same] = replyOf(
-              yield* db.workload.putItemPublished.once(putInputOf(second, admin)),
+              yield* db.workload.putItemPublished.once(itemPut(second, admin)),
             );
             assert.deepStrictEqual(
               [same?.number, same?.revision],
@@ -279,7 +303,7 @@ describe("a TimeBack PUT", () => {
 
             const missing = yield* Effect.flip(
               db.workload.putItemPublished.once(
-                putInputOf(yield* publishedOf(`${run}-none`, itemOf(16)), admin),
+                itemPut(yield* publishedOf(`${run}-none`, itemOf(16)), admin),
               ),
             );
             assert.include(
@@ -289,7 +313,7 @@ describe("a TimeBack PUT", () => {
             );
             const absent = yield* Effect.flip(
               db.workload.putItemPublished.once(
-                putInputOf(yield* publishedOf(withdrawn, itemOf(16)), admin),
+                itemPut(yield* publishedOf(withdrawn, itemOf(16)), admin),
               ),
             );
             assert.include(
@@ -301,14 +325,14 @@ describe("a TimeBack PUT", () => {
             const claimed = yield* publishedOf(key, itemOf(4096));
             const [byAlice] = replyOf(
               yield* db.workload.putItemPublished.once(
-                putInputOf(claimed, { admin: false, ownOnly: false, subject: "alice" }),
+                itemPut(claimed, { admin: false, ownOnly: false, subject: "alice" }),
               ),
             );
             assert.strictEqual(byAlice?.number, 2n, "the claiming PUT writes its version");
             const third = yield* publishedOf(key, itemOf(8192));
             const byBob = yield* Effect.flip(
               db.workload.putItemPublished.once(
-                putInputOf(third, { admin: false, ownOnly: true, subject: "bob" }),
+                itemPut(third, { admin: false, ownOnly: true, subject: "bob" }),
               ),
             );
             assert.include(
@@ -317,7 +341,7 @@ describe("a TimeBack PUT", () => {
               "a caller restricted to its own may not write another's: 403",
             );
             const bySubjectless = yield* Effect.flip(
-              db.workload.putItemPublished.once(putInputOf(third, { admin: false, ownOnly: true })),
+              db.workload.putItemPublished.once(itemPut(third, { admin: false, ownOnly: true })),
             );
             assert.include(
               JSON.stringify(bySubjectless),
@@ -326,10 +350,7 @@ describe("a TimeBack PUT", () => {
             );
 
             const stale = yield* Effect.flip(
-              db.workload.putIfMatchItemPublished.once({
-                ...putInputOf(third, admin),
-                params: { ...putInputOf(third, admin).params, expected: [{ revision: 1n }] },
-              }),
+              db.workload.putIfMatchItemPublished.once(itemPutIfMatch(third, admin, 1n)),
             );
             assert.include(
               JSON.stringify(stale),
@@ -337,23 +358,19 @@ describe("a TimeBack PUT", () => {
               "a stale If-Match is 412",
             );
             const [matched] = replyOf(
-              yield* db.workload.putIfMatchItemPublished.once({
-                ...putInputOf(third, admin),
-                params: {
-                  ...putInputOf(third, admin).params,
-                  expected: [{ revision: byAlice?.revision ?? 0n }],
-                },
-              }),
+              yield* db.workload.putIfMatchItemPublished.once(
+                itemPutIfMatch(third, admin, byAlice?.revision ?? 0n),
+              ),
             );
             assert.strictEqual(matched?.number, 3n, "an If-Match at the current revision writes");
 
             const [left, right] = yield* Effect.all(
               [
                 db.workload.putItemPublished.once(
-                  putInputOf(yield* publishedOf(key, itemOf(16384)), admin),
+                  itemPut(yield* publishedOf(key, itemOf(16384)), admin),
                 ),
                 db.workload.putItemPublished.once(
-                  putInputOf(yield* publishedOf(key, itemOf(24576)), admin),
+                  itemPut(yield* publishedOf(key, itemOf(24576)), admin),
                 ),
               ],
               { concurrency: 2 },
@@ -367,10 +384,10 @@ describe("a TimeBack PUT", () => {
             const [twinA, twinB] = yield* Effect.all(
               [
                 db.workload.putItemPublished.once(
-                  putInputOf(yield* publishedOf(key, itemOf(49152)), admin),
+                  itemPut(yield* publishedOf(key, itemOf(49152)), admin),
                 ),
                 db.workload.putItemPublished.once(
-                  putInputOf(yield* publishedOf(key, itemOf(49152)), admin),
+                  itemPut(yield* publishedOf(key, itemOf(49152)), admin),
                 ),
               ],
               { concurrency: 2 },
