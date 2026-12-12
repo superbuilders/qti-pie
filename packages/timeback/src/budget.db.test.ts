@@ -23,7 +23,7 @@ import { randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
+import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Console, Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
@@ -191,10 +191,14 @@ const slopesOf = (
 /**
  * Measure, on the file's database, each budgeted call's index descents a ref or a key: the slopes
  * of `testItemsOf`, `createTestPublished` and `itemsMetadataWrite` between two sizes of their
- * input, and one `replyAt` of a test's descents.
+ * input, and one `replyAt` of a test's descents. Every count is taken with no statistics: an
+ * `ANALYZE` turns these few rows' probes into sequential scans no descent counts, so the measure
+ * ends by asserting that no table's changes reached autovacuum's analyze threshold, which holds by
+ * the store's size (its largest, 48 changes, against a threshold of at least 50; lane
+ * FILTER-KEYED-2), not by how soon the measure ends. A larger load fails there, naming the table.
  */
 const measuredBudgets = Effect.gen(function* measuredBudgets() {
-  const { connection } = yield* fileConnections("budget");
+  const { connection, database } = yield* fileConnections("budget");
   const run = `b${randomBytes(4).toString("hex")}`;
   const loader = gRuntime.DbLayer.make({
     ...connection,
@@ -418,6 +422,27 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
       replyOfTest: Object.fromEntries(descentsOf(replyOfTest)),
       testItemsSlopes: Object.fromEntries(testItemsSlopes),
     }),
+  );
+
+  const analyzable = yield* Effect.acquireUseRelease(
+    Effect.flatMap(migrationClientOf(database), (client) =>
+      Effect.as(
+        Effect.promise(() => client.connect()),
+        client,
+      ),
+    ),
+    (client) =>
+      Effect.promise(() =>
+        client.query<{ changes: string; table: string; threshold: string }>(
+          "SELECT s.schemaname || '.' || s.relname AS table, s.n_mod_since_analyze::text AS changes, (current_setting('autovacuum_analyze_threshold')::float8 + current_setting('autovacuum_analyze_scale_factor')::float8 * greatest(c.reltuples, 0))::text AS threshold FROM pg_catalog.pg_stat_user_tables AS s JOIN pg_catalog.pg_class AS c ON c.oid = s.relid WHERE s.n_mod_since_analyze >= current_setting('autovacuum_analyze_threshold')::float8 + current_setting('autovacuum_analyze_scale_factor')::float8 * greatest(c.reltuples, 0) ORDER BY 1",
+        ),
+      ),
+    (client) => Effect.promise(() => client.end()),
+  );
+  assert.deepStrictEqual(
+    analyzable.rows,
+    [],
+    "no table the budgets read has changed enough for autovacuum to analyze it (its threshold, autovacuum_analyze_threshold + autovacuum_analyze_scale_factor of its rows), so every count is measured with no statistics, the one state each record was taken in",
   );
 
   return measured;
