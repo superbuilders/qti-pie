@@ -110,18 +110,20 @@ const metadataPerKey = 31;
  * `__stored_n437c4f6um` when its subject and grade rules stopped reading `hasMetadata`, lane
  * SOURCE-LISTS). "Current content JSON" costs 2 (the changed `CurrentChange` row read and one probe
  * of `VersionJson`'s key, the containment's bound: one B-tree descent a changed row, lane
- * HIST-CONTENT).
+ * HIST-CONTENT). At L′'s from-scratch regeneration (qti-pie 27202996) a key costs 56, owned 61, at
+ * grizzle e832127c and e09f6a89 alike (lane BASE-REDS, 2026-12-12): `DocumentChange` 25 where it
+ * was 30, `CurrentChange`'s stored rows 2 where they were 3, and `DocumentVersion` none where it
+ * was 1.
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
-  __stored_dqocumdrd6: 3,
+  __stored_dqocumdrd6: 2,
   __stored_g56marvqho: 3,
   __stored_phdvanga7z: 3,
   __timeback_key_head_2rcllqvhhn: 2,
   change_revision: 4,
-  document_change: 30,
+  document_change: 25,
   document_key: 4,
   document_metadata: 3,
-  document_version: 1,
   metadata_string: 3,
   revision_floor: 1,
   version_document: 1,
