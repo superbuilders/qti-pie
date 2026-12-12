@@ -6,7 +6,7 @@
  *
  * - **reader** (`timeback_reader_app`): `testItemsOf` of a test of the most item refs a write may
  *   hold ({@link testItemRefsMax}), each item live; and `replyAt` of the largest item a write may
- *   publish ({@link documentBytesMax}) and of that test.
+ *   publish ({@link maxDocumentBytes}) and of that test.
  * - **writer** (`timeback_writer_app`): the largest publishes, `createItemPublished` of the largest
  *   item and `createTestPublished` of the test of the most item refs.
  * - **metadata** (`timeback_metadata_app`): `itemsMetadataWrite` of {@link itemsMetadataMax} live
@@ -83,6 +83,7 @@ import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { itemsMetadataMax, testItemRefsMax } from "#timeback/logins.ts";
+import { maxDocumentBytes } from "#timeback/source-bound.ts";
 import type { DocumentShape, Published } from "#timeback/sla/documents.ts";
 import {
   itemCreateOf,
@@ -109,22 +110,6 @@ const perCall = (login: { readonly file: { readonly sla: { readonly millis: numb
   gRuntime.Deadline.provide(
     Result.getOrThrow(gRuntime.Sla.parse(Duration.millis(login.file.sla.millis))),
   );
-
-/**
- * The largest document TimeBack's parser admits: an item's text, the writer's largest publish and
- * the reader's largest reply. Its census of stored items holds at most 3,076,598 bytes once
- * inlined `data:` media are lifted into package files, but the contract admits this.
- *
- * @limitKind published
- * @owner TimeBack's API (beyond-qti-2 `src/qti/xml/parse.ts`)
- * @unit UTF-8 bytes of a document's XML
- * @scope one document a write sends
- * @constraint hard quota
- * @source beyond-qti-2 9d08345 `src/qti/xml/parse.ts` line 29
- * @quote const MAX_BYTES = 10 * 1024 * 1024;
- * @verified 2026-12-11
- */
-const documentBytesMax = 10 * 1024 * 1024;
 
 /**
  * A fill of the harness, a call no SLA is measured on, bound by what the bulk load is allowed for
@@ -205,7 +190,7 @@ const settings = Config.all({
     Config.withDefault("loadBatch,publishItem,replyAt,publishTest,testItems,metadata"),
   ),
   cold: Config.Boolean("TIMEBACK_SLA_COLD").pipe(Config.withDefault(false)),
-  itemBytes: Config.Int("TIMEBACK_SLA_ITEM_BYTES").pipe(Config.withDefault(documentBytesMax)),
+  itemBytes: Config.Int("TIMEBACK_SLA_ITEM_BYTES").pipe(Config.withDefault(maxDocumentBytes)),
   itemMedia: Config.Int("TIMEBACK_SLA_ITEM_MEDIA"),
   itemStimulusRefs: Config.Int("TIMEBACK_SLA_ITEM_STIMULUS_REFS"),
   listItems: Config.Int("TIMEBACK_SLA_LIST_ITEMS").pipe(Config.withDefault(listItemsMax)),

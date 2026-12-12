@@ -138,6 +138,7 @@ import {
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { Rubrics } from "@qti-pie/ledger/rubrics.ts";
 import { foldGrowth, listOrderMaxBytes, titleFoldMaxBytes } from "#timeback/fold.ts";
+import { sourceBytesMax } from "#timeback/source-bound.ts";
 import { sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -1300,13 +1301,16 @@ export const TitleBytes = named(
  * addresses, stores the source it was served from, so the write sees no change of content, and no
  * address of ours is ever stored. `octets` is the bytes' length as the writer states it (grizzle
  * reads no bytea's length; the splice refuses a slot past the bytes), `slots` its count of slots.
- * Kept for every kept version ("Source kept").
+ * Kept for every kept version ("Source kept"). The bytes are UTF-8 of at most
+ * {@link sourceBytesMax} (`#timeback/source-bound.ts`), the most a sent document upstream admits
+ * can store, by the column's CHECK (grizzle `bytea.utf8`), so `Bytes.utf8Text` reads every source
+ * as text and no admitted write is refused by it.
  */
 export const SourceBytes = named(
   "Source kept",
   g.relation.generated(
     "SourceBytes",
-    { bytes: g.bytea, octets: g.natural, slots: g.natural },
+    { bytes: g.bytea.utf8(sourceBytesMax), octets: g.natural, slots: g.natural },
     ["source"],
     (b) => ({ source: g.generated(g.sha256, g.Crypto.sha256(b.bytes)) }),
   ),
