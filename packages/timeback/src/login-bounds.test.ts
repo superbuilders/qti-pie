@@ -213,8 +213,6 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
   filterUpdatedAtDesc:
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
-  keysWithMetadata:
-    "one range of MetadataString (kind, depth, path, value_digest), every string the value holds, each probed at its key's current change",
   liveCountOf: "count(*) over the kind's whole range of LiveEntry (kind, identifier, at)",
   patternCountOf:
     "count(*) over a residual regex test (~*) of each key of the kind's LiveEntry range",

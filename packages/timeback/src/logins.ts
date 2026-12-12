@@ -3495,34 +3495,6 @@ export const documentsOf = g.answered(
 );
 
 /**
- * The keys of a kind whose current metadata holds a string at a path, the equality a list filter
- * `metadata.<path>='<value>'` asks: any path, the moment a write adds it. One probe of the strings
- * by path and digest, then one of each key's latest change, which keeps the key only where that
- * change is live and names the metadata the string belongs to: a list sees live keys alone, as
- * upstream's every list predicate is `deleted_at IS NULL AND …` (beyond-qti-2 document-store.ts).
- */
-export const keysWithMetadata = g.answered(
-  g.query(Timeback).rule((r) => {
-    const kind = g.param("kind", g.closedId(DocumentRoot));
-    const depth = g.param("depth", g.natural);
-    const path = g.param("path", MetadataPath);
-    const { identifier, seq } = g.v(MetadataString, "held");
-
-    return r
-      .match(MetadataString, {
-        depth,
-        identifier,
-        kind,
-        path,
-        seq,
-        valueDigest: g.Crypto.sha256(g.param("value", MetadataText)),
-      })
-      .match(CurrentChange, { identifier, kind, metadataSeq: seq, standing: "live" })
-      .find({ identifier });
-  }),
-);
-
-/**
  * The standing of each of several keys of one kind, one statement: an item write's check that each
  * stimulus it names is live (TimeBack's 422), and a section edit's that each item it adds is.
  */
@@ -4553,12 +4525,11 @@ export const readerMembers = {
 
 /**
  * The scan login's members: every list read whose cost the store's data bounds, up to the kind's
- * live keys: the facet and range counts and the exporter's walk, every filter, the keys holding a
- * metadata string ({@link keysWithMetadata}), and the live count, search and pattern lists.
+ * live keys: the facet and range counts and the exporter's walk, every filter, and the live count,
+ * search and pattern lists.
  */
 export const scanMembers = {
   ...facetScanMembers,
   ...filterScanMembers,
   ...listScanMembers,
-  keysWithMetadata,
 } as const;

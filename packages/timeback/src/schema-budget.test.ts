@@ -9,7 +9,7 @@
  * derived ones (`ChangeStep`, `VersionAdded`, `VersionAfter`) are stored only because laws read
  * them, which grizzle's F-UPKEEP step 1 makes live (DESIGN-T-REVIEW T3): when the pin carries it,
  * regenerate and lower each budget to what it produces. `testItemsOf` reads its refs from
- * `StructureItemRef`'s key, so it drafts no index on `ReferenceTarget`; the one `keysWithMetadata`
+ * `StructureItemRef`'s key, so it drafts no index on `ReferenceTarget`; the one `filterMetadata*`
  * drafts on `MetadataString(kind, depth, path, valueDigest)`, and `CurrentChange`'s declared key
  * `(identifier, kind)`, which serves every probe of a key's latest change (R1).
  *

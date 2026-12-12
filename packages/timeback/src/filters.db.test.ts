@@ -19,7 +19,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
-import { assertThat, multisetOf, setOf } from "@bjornpagen/testing/matcher";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -1061,17 +1061,8 @@ describe("a filtered list", () => {
     "lists and counts exactly the live keys upstream's WHERE clause keeps, under each junction and facet",
     (ctx) =>
       Effect.gen(function* filters() {
-        const {
-          itemFacets,
-          itemPool,
-          items,
-          loadedRows,
-          reader,
-          scan,
-          testFacets,
-          testPool,
-          tests,
-        } = yield* filtersStore("filters");
+        const { itemFacets, itemPool, items, loadedRows, reader, scan, testFacets, testPool, tests } =
+          yield* filtersStore("filters");
 
         yield* Effect.provide(
           Effect.gen(function* read() {
@@ -1087,21 +1078,6 @@ describe("a filtered list", () => {
               Object.fromEntries((toolsReply?.tools ?? []).map((one) => [one.tool, one.enabled])),
               testTools,
               "a test's toolsEnabled, loaded through toolsFactsOf as the driver loads it, served back whole",
-            );
-            const levelled = [
-              ...(yield* scanDb.workload.keysWithMetadata.once({
-                facts: {},
-                params: { depth: 1n, kind: "item", path: "level", value: "x1" },
-              })),
-            ].map((row) => row.identifier);
-            assertThat(
-              levelled,
-              multisetOf(
-                items
-                  .filter((row) => row.live && row.metadata?.["level"] === "x1")
-                  .map((row) => row.identifier),
-              ),
-              "metadata.level='x1' finds live keys alone, as upstream's deleted_at IS NULL: the withdrawn key holding it is absent",
             );
             const listWindow = 2 * (items.length + tests.length);
             const listOf = (
