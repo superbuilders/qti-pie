@@ -82,6 +82,24 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
   filterCreatedAtDesc:
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterCreatedInCountOf:
+    "count(*) over one LiveEntry (kind, created_at, …) range of the window's live keys, the other clauses per key",
+  filterCreatedInCreatedAtAsc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInCreatedAtDesc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInIdentifierAsc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInIdentifierDesc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInTitleAsc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInTitleDesc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInUpdatedAtAsc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterCreatedInUpdatedAtDesc:
+    "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
   filterFacetCountOf: "count(*) over one LiveFacet range of the facet value's live keys",
   filterFacetCreatedAtAsc:
     "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
@@ -213,6 +231,24 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
   filterUpdatedAtDesc:
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterUpdatedInCountOf:
+    "count(*) over one LiveEntry (kind, updated_at, …) range of the window's live keys, the other clauses per key",
+  filterUpdatedInCreatedAtAsc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInCreatedAtDesc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInIdentifierAsc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInIdentifierDesc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInTitleAsc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInTitleDesc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInUpdatedAtAsc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
+  filterUpdatedInUpdatedAtDesc:
+    "one LiveEntry (kind, updated_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
   liveCountOf: "count(*) over the kind's whole range of LiveEntry (kind, identifier, at)",
   patternCountOf:
     "count(*) over a residual regex test (~*) of each key of the kind's LiveEntry range",

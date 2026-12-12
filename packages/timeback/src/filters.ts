@@ -1946,6 +1946,60 @@ const ownerSinceDrivenOf = g.query(TimebackLists).rule((r) => {
     .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
 });
 
+
+/**
+ * The half-open range a time-range driver reads, in microseconds since the epoch, a document
+ * time's base: `from` inclusive, `before` exclusive. TimeBack's comparisons map onto it exactly,
+ * its times being whole microseconds: `>t` is `from` t+1, `>=t` `from` t, `<t` `before` t, `<=t`
+ * `before` t+1, and an open side the int8 bound.
+ */
+const rangeFrom = g.param("from", g.int8);
+const rangeBefore = g.param("before", g.int8);
+
+/**
+ * A kind's filtered listing driven by its `updatedAt` (or `createdAt`) range when no other
+ * driver's clause is required (TimeBack's `updatedAt>'…'`, `updatedAt>='…' AND updatedAt<'…'`,
+ * `createdAt` the same, beside `type=`, a `~`, a `rawXml~` or nothing), unordered: the live keys of
+ * the kind whose field lies in `[from, before)`, one range of `LiveEntry`'s `(kind, <field>,
+ * ordinal, identifier)` index, each tested at its own key by {@link keptOf} when the call sent a
+ * clause besides ({@link noClauseOf}). A page in the field's own order reads the range in that
+ * order and stops at its window: O(log n + offset + size / s), s the share of the range the other
+ * clauses keep; a page in any other order (the other time field, the title, or identifier:
+ * primer's keyset `after=` sweep) reads the range whole, index-only, and sorts its top window:
+ * O(log n + w) and a sort of the w, w the range's live keys, the same at any cursor; a count reads
+ * the w. A sweep of k pages reads k w; the general walk in identifier order would instead read the
+ * kind's keys from the anchor and each row's heap, O(size / s) a page, s the range's share,
+ * cheaper only where w far exceeds size / s (a small limit over a wide window): the choice
+ * grizzle's walk-or-driven gate makes by construction. At primer's shape (w 70,587 of 4.69M items,
+ * limit 1000) a window and sort page is 19–24 ms and a sweep about 1.5 s, the walk's sweep 23.7 s.
+ * Never the kind's keys outside the
+ * range. The range is the call's own parameters, not sent again among the clauses.
+ *
+ * @param field - The field the range is of.
+ * @returns The query.
+ */
+const rangeDrivenOf = (field: "createdAt" | "updatedAt") =>
+  g.query(TimebackLists).rule((r) => {
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      LiveEntry,
+      field === "createdAt" ? "createdIn" : "updatedIn",
+    );
+    const driving = field === "createdAt" ? createdAt : updatedAt;
+
+    return r
+      .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .where(
+        g.Logic.and([
+          g.Logic.ge(g.Type.base(driving), rangeFrom),
+          g.Logic.lt(g.Type.base(driving), rangeBefore),
+          g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+        ]),
+      )
+      .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+  });
+const updatedInDrivenOf = rangeDrivenOf("updatedAt");
+const createdInDrivenOf = rangeDrivenOf("createdAt");
+
 /**
  * The direction a list's ties run in, against its sort's (TimeBack's `column ASC, id DESC`).
  */
@@ -2027,6 +2081,37 @@ const ownerSinceIdentifierListingOf = (order: "asc" | "desc") =>
   ownerSinceDrivenOf.orderBy(["identifier", order], ["at", order]);
 
 /**
+ * Build a filtered listing driven by a time range in one sort, its ties as an unfiltered list's.
+ *
+ * @param driven - The range's driven query.
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const rangeListingOf = (
+  driven: typeof updatedInDrivenOf,
+  sort: "createdAt" | "titleOrder" | "updatedAt",
+  order: "asc" | "desc",
+) =>
+  driven.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by a time range in identifier order.
+ *
+ * @param driven - The range's driven query.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const rangeIdentifierListingOf = (driven: typeof updatedInDrivenOf, order: "asc" | "desc") =>
+  driven.orderBy(["identifier", order], ["at", order]);
+
+
+/**
  * Build a filtered listing driven by one facet it requires in one sort, its ties as an unfiltered
  * list's.
  *
@@ -2098,6 +2183,46 @@ export const filterCountOf = g.answered(
     return r.match(listed, { identifier }).find({ found: r.count() });
   }),
 );
+
+/**
+ * A filtered list's `total` driven by a time range: the range's live keys the other clauses keep.
+ *
+ * @param driven - The range's driven query.
+ * @returns The member.
+ */
+const rangeCountOf = (driven: typeof updatedInDrivenOf) =>
+  g.answered(
+    g.query(TimebackLists).rule((r) => {
+      const listed = driven.bind({
+        ...clausesOf(r),
+        before: rangeBefore,
+        from: rangeFrom,
+        kind: listKind,
+      });
+      const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+        listed,
+        "rangeCounted",
+      );
+
+      return r
+        .match(listed, {
+          at,
+          createdAt,
+          identifier,
+          kind: listKind,
+          ordinal,
+          titleOrder,
+          updatedAt,
+        })
+        .find({ found: r.count() });
+    }),
+  );
+
+/**
+ * A filtered list's `total` driven by an `updatedAt` range, and by a `createdAt` range.
+ */
+export const filterUpdatedInCountOf = rangeCountOf(updatedInDrivenOf);
+export const filterCreatedInCountOf = rangeCountOf(createdInDrivenOf);
 
 /**
  * A filtered list's `total` driven by its `owner=` and `updatedAt>=` clauses.
@@ -2631,8 +2756,9 @@ export const filterPageMembers = {
  * for the owner's w keys in the window, sorted), by one equality facet it requires (`filterFacet*`)
  * by an item's test facet (`filterItemFacet*`), O(d) for the value's d keys, each tested by the
  * other clauses, by a `metadata.<path>=` clause (`filterMetadata*`), O(log n + h), h the value's
- * strings of every change, or by `metadata.<path>~` clauses (`filterMetaPattern*`), O(log n + p) a
- * row, p its path's strings of every change; each count reads every key the filter admits, at worst the kind's live
+ * strings of every change, by `metadata.<path>~` clauses (`filterMetaPattern*`), O(log n + p) a
+ * row, p its path's strings of every change, or by an `updatedAt` or `createdAt` range
+ * (`filterUpdatedIn*`, `filterCreatedIn*`), O(log n + w), w the range's live keys; each count reads every key the filter admits, at worst the kind's live
  * keys. A page's replies are its kind's `itemRepliesOf`,
  * `stimulusRepliesOf` or `testRepliesOf`.
  */
@@ -2640,6 +2766,15 @@ export const filterScanMembers = {
   filterCountOf,
   filterCreatedAtAsc: g.answered(g.paged(filteredListingOf("createdAt", "asc"))),
   filterCreatedAtDesc: g.answered(g.paged(filteredListingOf("createdAt", "desc"))),
+  filterCreatedInCountOf,
+  filterCreatedInCreatedAtAsc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "createdAt", "asc"))),
+  filterCreatedInCreatedAtDesc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "createdAt", "desc"))),
+  filterCreatedInIdentifierAsc: g.answered(g.paged(rangeIdentifierListingOf(createdInDrivenOf, "asc"))),
+  filterCreatedInIdentifierDesc: g.answered(g.paged(rangeIdentifierListingOf(createdInDrivenOf, "desc"))),
+  filterCreatedInTitleAsc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "titleOrder", "asc"))),
+  filterCreatedInTitleDesc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "titleOrder", "desc"))),
+  filterCreatedInUpdatedAtAsc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "updatedAt", "asc"))),
+  filterCreatedInUpdatedAtDesc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "updatedAt", "desc"))),
   filterFacetCountOf,
   filterFacetCreatedAtAsc: g.answered(g.paged(facetListingOf("createdAt", "asc"))),
   filterFacetCreatedAtDesc: g.answered(g.paged(facetListingOf("createdAt", "desc"))),
@@ -2707,4 +2842,13 @@ export const filterScanMembers = {
   filterTitledUpdatedAtDesc: g.answered(g.paged(titledListingOf("updatedAt", "desc"))),
   filterUpdatedAtAsc: g.answered(g.paged(filteredListingOf("updatedAt", "asc"))),
   filterUpdatedAtDesc: g.answered(g.paged(filteredListingOf("updatedAt", "desc"))),
+  filterUpdatedInCountOf,
+  filterUpdatedInCreatedAtAsc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "createdAt", "asc"))),
+  filterUpdatedInCreatedAtDesc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "createdAt", "desc"))),
+  filterUpdatedInIdentifierAsc: g.answered(g.paged(rangeIdentifierListingOf(updatedInDrivenOf, "asc"))),
+  filterUpdatedInIdentifierDesc: g.answered(g.paged(rangeIdentifierListingOf(updatedInDrivenOf, "desc"))),
+  filterUpdatedInTitleAsc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "titleOrder", "asc"))),
+  filterUpdatedInTitleDesc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "titleOrder", "desc"))),
+  filterUpdatedInUpdatedAtAsc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "updatedAt", "asc"))),
+  filterUpdatedInUpdatedAtDesc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "updatedAt", "desc"))),
 } as const;
