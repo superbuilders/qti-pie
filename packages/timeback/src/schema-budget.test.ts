@@ -103,9 +103,13 @@ const tableBudget = 65;
  * `VersionItemType` gains `(identifier, kind, itemType)`, which the `filter*` members' item-type
  * probe of a live key reads once the key is declared (+1). `ModulePath`'s key `(configDigest,
  * module)`, whose prefix serves its containment in `MediaFile` and `modulePathsOf`'s range a digest
- * (lane CONTENT-NAMES, +1). As generated.
+ * (lane CONTENT-NAMES, +1). `ReferenceTarget`'s item-side index `(identifier, kind, package, path,
+ * refKind)` gives way to two (lane ITEM-FACET, +1): `(identifier, kind, refKind)`, an item's refs,
+ * which an item facet's check at a key reads, and `(kind, package, path, refKind, identifier)`, a
+ * test document's item refs, which `filterItemFacet*` reads outward from the facet's tests. As
+ * generated.
  */
-const indexBudget = 131;
+const indexBudget = 132;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

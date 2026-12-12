@@ -16,11 +16,15 @@
  * that clause's index, and tests each such key at its own key ({@link allFails} and
  * {@link anyHolds}), never the kind. Each driver is its own family of members, so no statement
  * reads another driver's rows: an `owner=` clause's (`filterOwner*`, one range of
- * `#timeback/schema.ts`'s `LiveOwner` in the page's order). Its page costs O(log n + offset + size)
- * reads when its rows pass, at most O(log n + d), d the owner's live keys, plus a probe a clause a
- * key read; the driving clause is the driver's own parameters and is not sent again among the
- * clauses. A filter that requires no clause a driver reads (`!=` clauses alone, counts,
- * `metadata.*`, an item's test facets, `search=`, or an `OR`) is the general family's (`filter*`),
+ * `#timeback/schema.ts`'s `LiveOwner` in the page's order) and an equality facet's
+ * (`filterFacet*`, one range of `LiveFacet` in the page's order: a test's `subject=` or `grade=`,
+ * an item's `type=`). Such a page costs O(log n + offset + size) reads when its rows pass, at most
+ * O(log n + d), d the driver's live keys, plus a probe a clause a key read. An item's `subject=` or
+ * `grade=` (`filterItemFacet*`) is read outward from the facet's tests, each item once, and sorted:
+ * its population, the facet's refs and items, a page (lane ITEM-FACET). The driving clause is the
+ * driver's own parameters and is not sent again among the clauses. A filter that requires no
+ * clause a driver reads (`!=` clauses alone, counts, `metadata.*`, `search=`, or an `OR`) is the
+ * general family's (`filter*`),
  * answered, never refused, by a walk of the kind's live keys in the page's order, each tested:
  * O(offset + size / s) keys, s the share the filter keeps, at most the kind's live keys, which its
  * count reads. Each rule of {@link allFails} and {@link anyHolds} is of one field and reads nothing
@@ -37,12 +41,14 @@ import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import {
   DocumentOwner,
   DocumentTime,
+  ListFacet,
   ListFactValue,
   ListFold,
   ListOp,
   ListTextField,
   ListTimeField,
   LiveEntry,
+  LiveFacet,
   LiveOwner,
   MetadataFacet,
   MetadataFacetKind,
@@ -543,40 +549,52 @@ const metaEquals = g.query(Timeback).rule((r) => {
 });
 
 /**
- * Each live item and each `subject=` or `grade=` facet some live test naming it has: TimeBack's
- * items' facets (`identifier IN (SELECT unnest(item_identifiers) …)`).
+ * Each item of the kind and each `subject=` or `grade=` clause some live test naming it holds:
+ * TimeBack's items' facets (`identifier IN (SELECT unnest(item_identifiers) FROM assessment_tests
+ * WHERE deleted_at IS NULL AND subject = $v)`), read outward from the item at its own key (lane
+ * ITEM-FACET): its refs by `ReferenceTarget`'s item index, each ref's document by its place, the
+ * document's key's live change by its key, and that change's facet by `MetadataFacet`'s key. A key
+ * costs O(f) descents, f the refs naming it, never the tests of the kind. No match states a kind:
+ * the referencing document's is its `VersionDocument`'s, and only a test holds a facet ("Facet of
+ * a test").
  */
-const itemFacetHolds = g.query(Timeback).rule((r) => {
+const itemFacetHeldBy = g.query(Timeback).rule((r) => {
   const clauses = r.relation("clauses", itemFacetClause);
-  const c = g.v(clauses, "itemFacetClause");
-  const test = g.v(LiveEntry, "itemFacetTest");
-  const { package: pkg, path } = g.v(VersionDocument, "itemFacetDocument");
-  const { identifier } = g.v(ReferenceTarget, "itemFacetRef");
+  const c = g.v(clauses, "heldByClause");
+  const { identifier } = g.v(ReferenceTarget, "heldByRef");
+  const d = g.v(VersionDocument, "heldByDocument");
+  const { metadataSeq } = g.v(LiveEntry, "heldByTest");
 
   return r
     .match(clauses, { facet: c.facet, value: c.value })
     .where(r.exists(clauses, {}))
+    .match(ReferenceTarget, {
+      identifier,
+      kind: listKind,
+      package: d.package,
+      path: d.path,
+      refKind: "itemRef",
+    })
+    .match(VersionDocument, {
+      identifier: d.identifier,
+      kind: d.kind,
+      number: d.number,
+      package: d.package,
+      path: d.path,
+    })
     .match(LiveEntry, {
-      identifier: test.identifier,
-      kind: "test",
-      metadataSeq: test.metadataSeq,
-      version: test.version,
+      identifier: d.identifier,
+      kind: d.kind,
+      metadataSeq,
+      version: d.number,
     })
     .match(MetadataFacet, {
       facet: c.facet,
-      identifier: test.identifier,
-      kind: "test",
-      seq: test.metadataSeq,
+      identifier: d.identifier,
+      kind: d.kind,
+      seq: metadataSeq,
       value: c.value,
     })
-    .match(VersionDocument, {
-      identifier: test.identifier,
-      kind: "test",
-      number: test.version,
-      package: pkg,
-      path,
-    })
-    .match(ReferenceTarget, { identifier, kind: listKind, package: pkg, path, refKind: "itemRef" })
     .find({ facet: c.facet, identifier, value: c.value });
 });
 
@@ -1072,7 +1090,7 @@ const allFails = g
   })
   .rule((r) => {
     const clauses = r.relation("itemFacets", itemFacetClause);
-    const holds = itemFacetHolds.bind({ clauses, kind: listKind });
+    const held = itemFacetHeldBy.bind({ clauses, kind: listKind });
     const c = g.v(clauses, "itemFacetsClause");
     const e = g.v(LiveEntry, "itemFacetsKey");
 
@@ -1080,7 +1098,7 @@ const allFails = g
       .match(clauses, { facet: c.facet, value: c.value })
       .where(r.exists(clauses, {}))
       .match(LiveEntry, { identifier: e.identifier, kind: listKind })
-      .where(r.not(holds, { facet: c.facet, identifier: e.identifier, value: c.value }))
+      .where(r.not(held, { facet: c.facet, identifier: e.identifier, value: c.value }))
       .find({ identifier: e.identifier });
   })
   .rule((r) => {
@@ -1477,6 +1495,191 @@ const ownerDrivenOf = g.query(TimebackLists).rule((r) => {
 });
 
 /**
+ * The facet and value a facet-driven filter requires (`filterFacet*`): any value a clause's may
+ * be, so a value no key holds lists nothing. It is read by its digest, and compared whole.
+ */
+const facetParam = g.param("facet", g.closedId(ListFacet));
+const facetValueParam = g.param("value", ListFactValue);
+
+/**
+ * A kind's filtered listing driven by one equality facet it requires (lane ITEM-FACET): the live
+ * keys of the kind holding the facet's value, one range of a {@link LiveFacet} index over the
+ * page's sort (the value read by its digest), each tested at its own key by {@link allFails} and
+ * {@link anyHolds}. An item's `subject=` or `grade=` is the items some live test of that subject
+ * or grade names (LiveFacet's item rows of those facets); a test's is its own current metadata's;
+ * an item's `type=` its version's. A page reads the range in its order and stops once its window's
+ * rows pass: O(log n + w) reads, w the facet's keys up to the window's end, at most d, the
+ * facet's live keys of the kind, plus a probe a clause a key read; a count reads the d. Never the
+ * kind's other keys, a test's refs or a withdrawn key. The driving facet is the call's own
+ * parameters and is not sent again among the clauses.
+ */
+const facetDrivenOf = g.query(TimebackLists).rule((r) => {
+  const fails = allFails.bind({
+    countAll: r.relation("countAll", countClause),
+    countAllNe: r.relation("countAllNe", countNeClause),
+    itemFacets: r.relation("itemFacets", itemFacetClause),
+    kind: listKind,
+    metaAll: r.relation("metaAll", metaClause),
+    metaAllNe: r.relation("metaAllNe", metaNeClause),
+    modes: r.relation("modes", modeClause),
+    prompts: r.relation("prompts", promptClause),
+    textAll: r.relation("textAll", textClause),
+    textAllNe: r.relation("textAllNe", textNeClause),
+    timeAll: r.relation("timeAll", timeClause),
+    timeAllNe: r.relation("timeAllNe", timeNeClause),
+  });
+  const holds = anyHolds.bind({
+    countAny: r.relation("countAny", countClause),
+    countAnyNe: r.relation("countAnyNe", countNeClause),
+    kind: listKind,
+    metaAny: r.relation("metaAny", metaClause),
+    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+    textAny: r.relation("textAny", textClause),
+    textAnyNe: r.relation("textAnyNe", textNeClause),
+    timeAny: r.relation("timeAny", timeClause),
+    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+  });
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt, value } = g.v(
+    LiveFacet,
+    "faceted",
+  );
+
+  return r
+    .match(LiveFacet, {
+      at,
+      createdAt,
+      facet: facetParam,
+      identifier,
+      kind: listKind,
+      ordinal,
+      titleOrder,
+      updatedAt,
+      value,
+      valueDigest: g.Crypto.sha256(facetValueParam),
+    })
+    .where(
+      g.Logic.and([
+        g.Logic.eq(value, facetValueParam),
+        r.not(fails, { identifier }),
+        g.Logic.or([
+          r.exists(holds, { identifier }),
+          g.Logic.not(
+            g.Logic.or([
+              r.exists(r.relation("countAny", countClause), {}),
+              r.exists(r.relation("countAnyNe", countNeClause), {}),
+              r.exists(r.relation("metaAny", metaClause), {}),
+              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
+              r.exists(r.relation("textAny", textClause), {}),
+              r.exists(r.relation("textAnyNe", textNeClause), {}),
+              r.exists(r.relation("timeAny", timeClause), {}),
+              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
+            ]),
+          ),
+        ]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * The facet and value an item-facet-driven filter requires (`filterItemFacet*`): a test's
+ * `subject` or `grade`, any value a clause's may be. It is read by its digest, and compared whole.
+ */
+const itemFacetParam = g.param("facet", g.closedId(ListFacet, { only: ["grade", "subject"] }));
+const itemFacetValueParam = g.param("value", ListFactValue);
+
+/**
+ * The items' filtered listing driven by a `subject=` or `grade=` facet it requires (lane
+ * ITEM-FACET), unordered: each live item some live test holding the facet's value names, read
+ * outward from the facet's tests, one range of a {@link LiveFacet} index (the value read by its
+ * digest), each test's live version by its key, its document by its key, its item refs by
+ * `ReferenceTarget`'s key prefix, and each item's `LiveEntry` row by its key, each item once
+ * whatever the number of tests naming it; and each tested at its own key by {@link allFails} and
+ * {@link anyHolds}. No stored fact keeps the facet's items in an item's order (grizzle holds such a
+ * fact live: it joins a test's unit to an item's, and no key reaches the tests that hold an item,
+ * docs/grizzle-findings.md), so a page reads the facet's population, r refs of t tests, and orders
+ * its d items: O(t + r + d log d) reads and a sort a page, a count O(t + r). Never the kind's
+ * other keys or the tests of other values. The driving facet is the call's own parameters and is
+ * not sent again among the clauses.
+ */
+const itemFacetDrivenOf = g.query(TimebackLists).rule((r) => {
+  const fails = allFails.bind({
+    countAll: r.relation("countAll", countClause),
+    countAllNe: r.relation("countAllNe", countNeClause),
+    itemFacets: r.relation("itemFacets", itemFacetClause),
+    kind: listKind,
+    metaAll: r.relation("metaAll", metaClause),
+    metaAllNe: r.relation("metaAllNe", metaNeClause),
+    modes: r.relation("modes", modeClause),
+    prompts: r.relation("prompts", promptClause),
+    textAll: r.relation("textAll", textClause),
+    textAllNe: r.relation("textAllNe", textNeClause),
+    timeAll: r.relation("timeAll", timeClause),
+    timeAllNe: r.relation("timeAllNe", timeNeClause),
+  });
+  const holds = anyHolds.bind({
+    countAny: r.relation("countAny", countClause),
+    countAnyNe: r.relation("countAnyNe", countNeClause),
+    kind: listKind,
+    metaAny: r.relation("metaAny", metaClause),
+    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+    textAny: r.relation("textAny", textClause),
+    textAnyNe: r.relation("textAnyNe", textNeClause),
+    timeAny: r.relation("timeAny", timeClause),
+    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+  });
+  const test = g.v(LiveFacet, "itemFacetDriver");
+  const { version } = g.v(LiveEntry, "itemFacetDriverTest");
+  const { package: pkg, path } = g.v(VersionDocument, "itemFacetDriverDocument");
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+    LiveEntry,
+    "itemFacetDriven",
+  );
+
+  return r
+    .match(LiveFacet, {
+      facet: itemFacetParam,
+      identifier: test.identifier,
+      kind: test.kind,
+      value: test.value,
+      valueDigest: g.Crypto.sha256(itemFacetValueParam),
+    })
+    .match(LiveEntry, { identifier: test.identifier, kind: test.kind, version })
+    .match(VersionDocument, {
+      identifier: test.identifier,
+      kind: test.kind,
+      number: version,
+      package: pkg,
+      path,
+    })
+    .match(ReferenceTarget, { identifier, kind: listKind, package: pkg, path, refKind: "itemRef" })
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .where(
+      g.Logic.and([
+        g.Logic.eq(test.kind, "test"),
+        g.Logic.eq(test.value, itemFacetValueParam),
+        r.not(fails, { identifier }),
+        g.Logic.or([
+          r.exists(holds, { identifier }),
+          g.Logic.not(
+            g.Logic.or([
+              r.exists(r.relation("countAny", countClause), {}),
+              r.exists(r.relation("countAnyNe", countNeClause), {}),
+              r.exists(r.relation("metaAny", metaClause), {}),
+              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
+              r.exists(r.relation("textAny", textClause), {}),
+              r.exists(r.relation("textAnyNe", textNeClause), {}),
+              r.exists(r.relation("timeAny", timeClause), {}),
+              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
+            ]),
+          ),
+        ]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
  * The direction a list's ties run in, against its sort's (TimeBack's `column ASC, id DESC`).
  */
 const against = { asc: "desc", desc: "asc" } as const;
@@ -1529,6 +1732,59 @@ const ownerListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "
  */
 const ownerIdentifierListingOf = (order: "asc" | "desc") =>
   ownerDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * Build a filtered listing driven by one facet it requires in one sort, its ties as an unfiltered
+ * list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const facetListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "asc" | "desc") =>
+  facetDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by one facet it requires in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const facetIdentifierListingOf = (order: "asc" | "desc") =>
+  facetDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * Build an items' filtered listing driven by a test facet in one sort, its ties as an unfiltered
+ * list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const itemFacetListingOf = (
+  sort: "createdAt" | "titleOrder" | "updatedAt",
+  order: "asc" | "desc",
+) =>
+  itemFacetDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build an items' filtered listing driven by a test facet in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const itemFacetIdentifierListingOf = (order: "asc" | "desc") =>
+  itemFacetDrivenOf.orderBy(["identifier", order], ["at", order]);
 
 /**
  * A filtered list's `total` driven by no clause: the count of the keys it lists.
@@ -1603,16 +1859,115 @@ export const filterOwnerCountOf = g.answered(
 );
 
 /**
+ * A filtered list's `total` driven by one facet it requires.
+ */
+export const filterFacetCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = facetDrivenOf.bind({
+      countAll: r.relation("countAll", countClause),
+      countAllNe: r.relation("countAllNe", countNeClause),
+      countAny: r.relation("countAny", countClause),
+      countAnyNe: r.relation("countAnyNe", countNeClause),
+      facet: facetParam,
+      itemFacets: r.relation("itemFacets", itemFacetClause),
+      kind: listKind,
+      metaAll: r.relation("metaAll", metaClause),
+      metaAllNe: r.relation("metaAllNe", metaNeClause),
+      metaAny: r.relation("metaAny", metaClause),
+      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+      modes: r.relation("modes", modeClause),
+      prompts: r.relation("prompts", promptClause),
+      textAll: r.relation("textAll", textClause),
+      textAllNe: r.relation("textAllNe", textNeClause),
+      textAny: r.relation("textAny", textClause),
+      textAnyNe: r.relation("textAnyNe", textNeClause),
+      timeAll: r.relation("timeAll", timeClause),
+      timeAllNe: r.relation("timeAllNe", timeNeClause),
+      timeAny: r.relation("timeAny", timeClause),
+      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+      value: facetValueParam,
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "facetCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
+ * A filtered list's `total` driven by a test facet its items require.
+ */
+export const filterItemFacetCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = itemFacetDrivenOf.bind({
+      countAll: r.relation("countAll", countClause),
+      countAllNe: r.relation("countAllNe", countNeClause),
+      countAny: r.relation("countAny", countClause),
+      countAnyNe: r.relation("countAnyNe", countNeClause),
+      facet: itemFacetParam,
+      itemFacets: r.relation("itemFacets", itemFacetClause),
+      kind: listKind,
+      metaAll: r.relation("metaAll", metaClause),
+      metaAllNe: r.relation("metaAllNe", metaNeClause),
+      metaAny: r.relation("metaAny", metaClause),
+      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+      modes: r.relation("modes", modeClause),
+      prompts: r.relation("prompts", promptClause),
+      textAll: r.relation("textAll", textClause),
+      textAllNe: r.relation("textAllNe", textNeClause),
+      textAny: r.relation("textAny", textClause),
+      textAnyNe: r.relation("textAnyNe", textNeClause),
+      timeAll: r.relation("timeAll", timeClause),
+      timeAllNe: r.relation("timeAllNe", timeNeClause),
+      timeAny: r.relation("timeAny", timeClause),
+      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+      value: itemFacetValueParam,
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "itemFacetCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
  * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
- * window, and their count, driven by no clause (`filter*`) or by an `owner=` clause the filter
- * requires (`filterOwner*`). A page's replies are `repliesOf`'s.
+ * window, and their count, driven by no clause (`filter*`), by an `owner=` clause the filter
+ * requires (`filterOwner*`) or by one equality facet it requires (`filterFacet*`). A page's replies
+ * are `repliesOf`'s.
  */
 export const filterMembers = {
   filterCountOf,
   filterCreatedAtAsc: g.answered(g.paged(filteredListingOf("createdAt", "asc"))),
   filterCreatedAtDesc: g.answered(g.paged(filteredListingOf("createdAt", "desc"))),
+  filterFacetCountOf,
+  filterFacetCreatedAtAsc: g.answered(g.paged(facetListingOf("createdAt", "asc"))),
+  filterFacetCreatedAtDesc: g.answered(g.paged(facetListingOf("createdAt", "desc"))),
+  filterFacetIdentifierAsc: g.answered(g.paged(facetIdentifierListingOf("asc"))),
+  filterFacetIdentifierDesc: g.answered(g.paged(facetIdentifierListingOf("desc"))),
+  filterFacetTitleAsc: g.answered(g.paged(facetListingOf("titleOrder", "asc"))),
+  filterFacetTitleDesc: g.answered(g.paged(facetListingOf("titleOrder", "desc"))),
+  filterFacetUpdatedAtAsc: g.answered(g.paged(facetListingOf("updatedAt", "asc"))),
+  filterFacetUpdatedAtDesc: g.answered(g.paged(facetListingOf("updatedAt", "desc"))),
   filterIdentifierAsc: g.answered(g.paged(filteredIdentifierListingOf("asc"))),
   filterIdentifierDesc: g.answered(g.paged(filteredIdentifierListingOf("desc"))),
+  filterItemFacetCountOf,
+  filterItemFacetCreatedAtAsc: g.answered(g.paged(itemFacetListingOf("createdAt", "asc"))),
+  filterItemFacetCreatedAtDesc: g.answered(g.paged(itemFacetListingOf("createdAt", "desc"))),
+  filterItemFacetIdentifierAsc: g.answered(g.paged(itemFacetIdentifierListingOf("asc"))),
+  filterItemFacetIdentifierDesc: g.answered(g.paged(itemFacetIdentifierListingOf("desc"))),
+  filterItemFacetTitleAsc: g.answered(g.paged(itemFacetListingOf("titleOrder", "asc"))),
+  filterItemFacetTitleDesc: g.answered(g.paged(itemFacetListingOf("titleOrder", "desc"))),
+  filterItemFacetUpdatedAtAsc: g.answered(g.paged(itemFacetListingOf("updatedAt", "asc"))),
+  filterItemFacetUpdatedAtDesc: g.answered(g.paged(itemFacetListingOf("updatedAt", "desc"))),
   filterOwnerCountOf,
   filterOwnerCreatedAtAsc: g.answered(g.paged(ownerListingOf("createdAt", "asc"))),
   filterOwnerCreatedAtDesc: g.answered(g.paged(ownerListingOf("createdAt", "desc"))),

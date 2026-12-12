@@ -50,7 +50,9 @@ CREATE INDEX "__metadata_facet_ix_identifier_kind_facet_value_zi3m4eyghs" ON "ti
 
 CREATE INDEX "__metadata_string_ix_kind_depth_path_value_digest_hlq2mwrcac" ON "timeback_stored"."metadata_string" USING btree ("kind", "depth", "path", "value_digest", "identifier");
 
-CREATE INDEX "__reference_target_ix_identifier_kind_package_path_tqabkqe5pj" ON "timeback_stored"."reference_target" USING btree ("identifier", "kind", "package", "path", "ref_kind");
+CREATE INDEX "__reference_target_ix_identifier_kind_ref_kind_lsibpqqv5e" ON "timeback_stored"."reference_target" USING btree ("identifier", "kind", "ref_kind");
+
+CREATE INDEX "__reference_target_ix_kind_package_path_ref_kind_buumi57bwk" ON "timeback_stored"."reference_target" USING btree ("kind", "package", "path", "ref_kind", "identifier");
 
 CREATE INDEX "__version_document_ix_package_path_62wmqowa63" ON "timeback_stored"."version_document" USING btree ("package", "path");
 
@@ -108,7 +110,9 @@ COMMENT ON INDEX "timeback_stored"."__metadata_facet_ix_identifier_kind_facet_va
 
 COMMENT ON INDEX "timeback_stored"."__metadata_string_ix_kind_depth_path_value_digest_hlq2mwrcac" IS 'btree index MetadataString(kind, depth, path, valueDigest, identifier), value filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "timeback_stored"."__reference_target_ix_identifier_kind_package_path_tqabkqe5pj" IS 'btree index ReferenceTarget(identifier, kind, package, path, refKind)';
+COMMENT ON INDEX "timeback_stored"."__reference_target_ix_identifier_kind_ref_kind_lsibpqqv5e" IS 'btree index ReferenceTarget(identifier, kind, refKind)';
+
+COMMENT ON INDEX "timeback_stored"."__reference_target_ix_kind_package_path_ref_kind_buumi57bwk" IS 'btree index ReferenceTarget(kind, package, path, refKind, identifier)';
 
 COMMENT ON INDEX "timeback_stored"."__version_document_ix_package_path_62wmqowa63" IS 'btree index VersionDocument(package, path)';
 

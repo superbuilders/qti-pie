@@ -138,6 +138,11 @@ interface Clause {
    * (`filterOwner*`), which then sends it as its own parameter rather than among the clauses.
    */
   readonly drivesOwner?: string;
+  /**
+   * The test facet a driver reads off `LiveFacet`'s range where the clause is a test's `subject=`
+   * or `grade=` (`filterFacet*`), which then sends it as its own parameters.
+   */
+  readonly drivesFacet?: { readonly facet: "grade" | "subject"; readonly value: string };
   readonly label: string;
   readonly ne: boolean;
   readonly oracle: (row: Row) => boolean;
@@ -250,6 +255,9 @@ const textClause = (
   stored: string,
 ): Clause => ({
   ...(field === "owner" && op === "eq" ? { drivesOwner: bound } : {}),
+  ...((field === "subject" || field === "grade") && op === "eq"
+    ? { drivesFacet: { facet: field, value: stored } }
+    : {}),
   label: `${field} ${op} ${bound}`,
   ne: op === "ne",
   oracle: (row) => {
@@ -352,6 +360,11 @@ const countClause = (op: Op | "ne", bound: number): Clause => ({
  * relation and row.
  */
 interface Facet {
+  /**
+   * The items' test facet a driver reads outward from the facet's tests (`filterItemFacet*`), which
+   * then sends it as its own parameters rather than among the facets.
+   */
+  readonly drivesItems?: { readonly facet: "grade" | "subject"; readonly value: string };
   readonly label: string;
   readonly oracle: (row: Row, rows: readonly Row[]) => boolean;
   readonly relation?: (rows: Rows) => void;
@@ -374,7 +387,9 @@ type Situation =
   | "a facet"
   | "an absent value"
   | "a value of many"
-  | "an owner driver";
+  | "an owner driver"
+  | "a facet driver"
+  | "an item facet driver";
 
 describe("a filtered list", () => {
   it.live(
@@ -784,6 +799,7 @@ describe("a filtered list", () => {
         const itemFacets: readonly Facet[] = [
           { label: "none", oracle: () => true },
           {
+            drivesItems: { facet: "subject", value: "Math" },
             label: "subject=Math",
             oracle: (row, all) =>
               all.some(
@@ -796,6 +812,7 @@ describe("a filtered list", () => {
             relation: (rows) => rows.itemFacets.push({ facet: "subject", value: "Math" }),
           },
           {
+            drivesItems: { facet: "grade", value: "0" },
             label: "grade=0",
             oracle: (row, all) =>
               all.some(
@@ -902,6 +919,34 @@ describe("a filtered list", () => {
                 db.workload.filterOwnerCountOf.once({ facts: {}, params }),
               ]);
             };
+            const facetDrivenOf = (
+              kind: "item" | "test",
+              driving: { readonly facet: "grade" | "subject"; readonly value: string },
+              clauses: readonly Clause[],
+              facet: Facet,
+            ) => {
+              const rows = noRows();
+              for (const clause of clauses) {
+                if (clause.drivesFacet !== driving) {
+                  clause.program(rows, true);
+                }
+              }
+              if (facet.drivesItems !== driving) {
+                facet.relation?.(rows);
+              }
+              const params = { ...rows, facet: driving.facet, kind, value: driving.value };
+              const window = { anchor: { kind: "start" }, size: 100 } as const;
+
+              return kind === "item"
+                ? Effect.all([
+                    db.workload.filterItemFacetIdentifierAsc.once({ facts: {}, params, window }),
+                    db.workload.filterItemFacetCountOf.once({ facts: {}, params }),
+                  ])
+                : Effect.all([
+                    db.workload.filterFacetIdentifierAsc.once({ facts: {}, params, window }),
+                    db.workload.filterFacetCountOf.once({ facts: {}, params }),
+                  ]);
+            };
             const caseOf = (
               kind: "item" | "test",
               junction: "AND" | "OR",
@@ -972,6 +1017,38 @@ describe("a filtered list", () => {
                     [...drivenCount][0]?.found ?? 0n,
                     BigInt(expected.length),
                     `${label}: the owner driver's count`,
+                  );
+                }
+                const driving =
+                  kind === "item"
+                    ? facet.drivesItems
+                    : clauses.find((clause) => clause.drivesFacet !== undefined)?.drivesFacet;
+                if (
+                  driving !== undefined &&
+                  (junction === "AND" || clauses.length === 0 || kind === "item")
+                ) {
+                  note(kind === "item" ? "an item facet driver" : "a facet driver");
+                  const [driven, drivenCount] = yield* facetDrivenOf(
+                    kind,
+                    driving,
+                    junction === "AND" || kind === "test" ? clauses : [],
+                    facet,
+                  );
+                  const drivenExpected =
+                    junction === "AND" || kind === "test"
+                      ? expected
+                      : live
+                          .filter((row) => facet.oracle(row, loadedRows))
+                          .map((row) => row.identifier);
+                  assertThat(
+                    [...driven].map((row) => row.identifier),
+                    setOf(drivenExpected),
+                    `${label}: the keys the facet driver lists`,
+                  );
+                  assert.strictEqual(
+                    [...drivenCount][0]?.found ?? 0n,
+                    BigInt(drivenExpected.length),
+                    `${label}: the facet driver's count`,
                   );
                 }
               });
@@ -1144,6 +1221,7 @@ describe("a filtered list", () => {
                     "an absent value",
                     "a value of many",
                     "an owner driver",
+                    "an item facet driver",
                   ]),
                   generator: (source) => ({
                     facet: source.draw(element(itemFacetTemplates)),
@@ -1180,6 +1258,7 @@ describe("a filtered list", () => {
                     "a facet",
                     "an absent value",
                     "a value of many",
+                    "a facet driver",
                   ]),
                   generator: (source) => ({
                     facet: source.draw(element(testFacetTemplates)),
