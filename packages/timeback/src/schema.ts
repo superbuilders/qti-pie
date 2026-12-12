@@ -105,7 +105,10 @@
  * - **{@link MediaAddress}** `urlDigest → url, verdict`, with **{@link MediaUrl}** `urlDigest →
  *   mediaDigest, extension` or **{@link MediaAbsent}** `urlDigest → status`: each outside media
  *   address's one verdict, which the loader writes from MEDIA-CRAWL, a live write states for each
- *   address it fetched, and a live write resolves its source's addresses against.
+ *   address it fetched, and a live write resolves its source's addresses against; with
+ *   **{@link MediaContentName}** where `contentNameOf` names the address, and
+ *   **{@link ModulePath}** `(configDigest, module) → path`, a PCI module resolution file's
+ *   `paths`.
  *
  * No manifest is stored: a one-document package's manifest is derived on export (design T).
  *
@@ -250,6 +253,10 @@ export const documentLaws = {
   "Media slot": {
     source:
       "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-8 byte range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text",
+  },
+  "Module path": {
+    source:
+      "QTI-service and the coordinator (2026-12-12, lane CONTENT-NAMES): a PCI module resolution file's `paths` are facts of its stored file, by its digest, stated by the loader from MEDIA-CRAWL's configurations and by a live write's fetch of the file in the same write, so a live write resolves a PCI's entry module as the load does",
   },
   "No PUT at another revision": {
     source:
@@ -1566,6 +1573,35 @@ export const MediaFile = named(
 );
 
 /**
+ * A PCI module's id as a module resolution file's `paths` names it (`configurationPathsOf` of
+ * metis's `pci-modules.ts`), as written.
+ */
+export const ModuleId = g.str.bytes(256);
+
+/**
+ * The path a module resolution file's `paths` names a module at, as written, which C-FIX-PCI-ENTRY
+ * resolves beside the file.
+ */
+export const ModulePathText = g.str.bytes(2048);
+
+/**
+ * Each PCI module resolution file's `paths` ("Module path"), by the file's digest (`configDigest`,
+ * a stored {@link MediaFile}) and the module's id: the path the file names it at. A file's paths are
+ * each id its `paths` names with a string, as `configurationPathsOf` reads them; a file whose
+ * `paths` name none has no row, exactly as MEDIA-CRAWL's `configurations.tsv` lists it, so munge's
+ * `configurationsOf` answers the store as it answers the manifest. The loader states them with
+ * MEDIA-CRAWL's verdicts, and a live write that fetched the file states them in the same write
+ * (`mediaVerdictRowsOf` of `#timeback/publish.ts`).
+ */
+export const ModulePath = named(
+  "Module path",
+  g.relation("ModulePath", { configDigest: g.sha256, module: ModuleId, path: ModulePathText }, [
+    "configDigest",
+    "module",
+  ]),
+);
+
+/**
  * A served text of a test's structure as its source holds it, exactly: its UTF-8 bytes (a part's
  * modes, a section's title, a rule's or an outcome declaration's JSON). Bytes, not a text, since a
  * text the store holds is NFC and these are served as the old service served them, whatever their
@@ -1999,6 +2035,7 @@ export const TimebackStored = g.schema.extend(
     MediaAbsent,
     MediaContentName,
     MediaFile,
+    ModulePath,
     StructureRuleKind,
     TestStructure,
     StructurePart,
@@ -2746,6 +2783,10 @@ export const TimebackStored = g.schema.extend(
       g.contained(g.on(MediaContentName, "urlDigest"), g.on(MediaAddress, "urlDigest")),
     ),
     named("Media content name", g.key(g.on(MediaContentName, "contentName", "urlDigest"))),
+    named(
+      "Module path",
+      g.contained(g.on(ModulePath, "configDigest"), g.on(MediaFile, "mediaDigest")),
+    ),
     named(
       "Media absent",
       g.mirrors(

@@ -137,25 +137,82 @@ export interface RowColumns {
 }
 
 /**
+ * A content-derived file name's address, `<scheme>://<host>/[<path>/]<40 hex digits>.<extension>`:
+ * AlphaTest's uploads name a file by a digest, never by a person's choice, so one name under two
+ * prefixes is one file wherever every copy holds one digest (munge's `CONTENT_NAME` of metis's
+ * `alphatest-import/src/media.ts`, ported exactly).
+ */
+const contentNamed = regex("^https?://([^/?#]+)/(?:[^?#]*/)?([0-9a-f]{40}\\.[a-z0-9]+)$");
+
+/**
+ * An address's content name, its host and file name, where its file name is content-derived:
+ * munge's one rule (`contentNameOf` of metis's `alphatest-import/src/media.ts`,
+ * C-MEDIA-CONTENT-NAME), which every writer of an address states its `MediaContentName` row by,
+ * through {@link mediaVerdictRowsOf}.
+ *
+ * @param address - The address as documents write it.
+ * @returns Its content name, none where its file name is not content-derived.
+ */
+export const contentNameOf = (address: string): Option.Option<string> =>
+  Option.map(
+    Option.fromNullishOr(contentNamed.exec(address)),
+    (match) => `${match[1]}/${match[2]}`,
+  );
+
+/**
+ * An address's bytes as text: documents write an address as text, whose UTF-8 bytes the store
+ * keeps.
+ */
+const addressText = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/**
+ * The one address each content name is held under, where every copy of it is one file: munge's
+ * `indexMedia` rule (metis's `alphatest-import/src/media.ts`, C-MEDIA-CONTENT-NAME), the least
+ * address in JavaScript's string order among the name's copies, and none where two copies hold
+ * different files. Folds `contentNameKeysOf`'s rows of `#timeback/logins.ts`, the stored copies of
+ * the asked names, into `contentNameKeys` of metis's `StoreReads`.
+ *
+ * @param copies - Every stored copy of some names: its name, its address's bytes and its file.
+ * @returns Each name held by one file, with the least address holding it.
+ */
+export const contentNameKeysFrom = (
+  copies: readonly {
+    readonly contentName: string;
+    readonly mediaDigest: g.Sha256;
+    readonly url: Uint8Array;
+  }[],
+): readonly (readonly [string, string])[] =>
+  [...Map.groupBy(copies, ({ contentName }) => contentName)].flatMap(([name, held]) => {
+    const files = new Set(held.map(({ mediaDigest }) => g.Sha256.toHex(mediaDigest)));
+    const addresses = held.map(({ url }) => addressText.decode(url)).toSorted();
+
+    return files.size === 1 && addresses[0] !== undefined ? [[name, addresses[0]] as const] : [];
+  });
+
+/**
  * The verdicts a publish states of outside media addresses ("Media address", "Media absent",
- * "Media content name" of `#timeback/schema.ts`): each address the writer fetched that the store
- * held no verdict on, by its bytes as documents write it (`url`), either a file (`files`: its
- * digest and extension) or an absence (`absent`: why), and each such address's content name
- * where `contentNameOf` names one (`names`). The loader states MEDIA-CRAWL's beforehand through
- * `mediaVerdictsWrite`, and a load's publish none ({@link noMediaVerdicts}).
+ * "Media content name", "Module path" of `#timeback/schema.ts`): each address the writer fetched
+ * that the store held no verdict on, by its bytes as documents write it (`url`), either a file
+ * (`files`: its digest and extension) or an absence (`absent`: why); and each PCI module resolution
+ * file the writer fetched (`configurations`: its digest, its extension and its `paths`, each module
+ * id it names with a string, as munge's `configurationPathsOf` reads the file's text). No content
+ * name is passed: {@link mediaVerdictRowsOf} states each by {@link contentNameOf}. The loader
+ * states MEDIA-CRAWL's beforehand through `mediaVerdictsWrite`, and a load's publish none
+ * ({@link noMediaVerdicts}).
  */
 export interface MediaVerdicts {
   readonly absent: readonly {
     readonly status: (typeof MediaAbsentStatus.handles)[number];
     readonly url: Uint8Array<ArrayBuffer>;
   }[];
+  readonly configurations: readonly {
+    readonly extension: string;
+    readonly mediaDigest: g.Sha256;
+    readonly paths: readonly { readonly module: string; readonly path: string }[];
+  }[];
   readonly files: readonly {
     readonly extension: string;
     readonly mediaDigest: g.Sha256;
-    readonly url: Uint8Array<ArrayBuffer>;
-  }[];
-  readonly names: readonly {
-    readonly contentName: string;
     readonly url: Uint8Array<ArrayBuffer>;
   }[];
 }
@@ -163,7 +220,47 @@ export interface MediaVerdicts {
 /**
  * No verdicts: a load's publish, whose addresses the loader stated before any document.
  */
-export const noMediaVerdicts: MediaVerdicts = { absent: [], files: [], names: [] };
+export const noMediaVerdicts: MediaVerdicts = { absent: [], configurations: [], files: [] };
+
+/**
+ * The rows every writer of outside media verdicts states, the loader's `mediaVerdictsWrite` and
+ * every published write alike: each address with its verdict, its file or its absence, its content
+ * name wherever {@link contentNameOf} names it (so no writer states a name of its own, and every
+ * copy of a name is read over stored rows, `contentNameKeysOf` of `#timeback/logins.ts`), and each
+ * configuration's file with its module paths. A file's rows are a function of its digest, so a
+ * repeat of them is no change.
+ *
+ * @param verdicts - The verdicts to state.
+ * @returns The rows, by relation; `MediaFile` holds each configuration's file.
+ */
+export const mediaVerdictRowsOf = (verdicts: MediaVerdicts) => ({
+  MediaAbsent: verdicts.absent.map(({ status, url }) => ({
+    status,
+    urlDigest: g.Sha256.ofBytes(url),
+  })),
+  MediaAddress: [
+    ...verdicts.files.map(({ url }) => ({ url, verdict: "file" as const })),
+    ...verdicts.absent.map(({ url }) => ({ url, verdict: "absent" as const })),
+  ],
+  MediaContentName: [...verdicts.files, ...verdicts.absent].flatMap(({ url }) =>
+    Option.match(contentNameOf(addressText.decode(url)), {
+      onNone: () => [],
+      onSome: (contentName) => [{ contentName, urlDigest: g.Sha256.ofBytes(url) }],
+    }),
+  ),
+  MediaFile: verdicts.configurations.map(({ extension, mediaDigest }) => ({
+    extension,
+    mediaDigest,
+  })),
+  MediaUrl: verdicts.files.map(({ extension, mediaDigest, url }) => ({
+    extension,
+    mediaDigest,
+    urlDigest: g.Sha256.ofBytes(url),
+  })),
+  ModulePath: verdicts.configurations.flatMap(({ mediaDigest, paths }) =>
+    paths.map(({ module, path }) => ({ configDigest: mediaDigest, module, path })),
+  ),
+});
 
 /**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
@@ -899,6 +996,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   });
   const qti: Insert = programNamed(program, bundle).insert;
   const at = { package: bundle, path } as const;
+  const verdictRows = mediaVerdictRowsOf(input.verdicts);
   const files = [
     ...new Map(
       munged.media.flatMap((file) => {
@@ -1040,24 +1138,18 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
           }),
         ),
       ),
-      MediaAbsent: input.verdicts.absent.map(({ status, url }) => ({
-        status,
-        urlDigest: g.Sha256.ofBytes(url),
-      })),
-      MediaAddress: [
-        ...input.verdicts.files.map(({ url }) => ({ url, verdict: "file" as const })),
-        ...input.verdicts.absent.map(({ url }) => ({ url, verdict: "absent" as const })),
+      MediaAbsent: verdictRows.MediaAbsent,
+      MediaAddress: verdictRows.MediaAddress,
+      MediaContentName: verdictRows.MediaContentName,
+      MediaFile: [
+        ...new Map(
+          [...files, ...verdictRows.MediaFile].map(
+            (file) => [`${g.Sha256.toHex(file.mediaDigest)} ${file.extension}`, file] as const,
+          ),
+        ).values(),
       ],
-      MediaContentName: input.verdicts.names.map(({ contentName, url }) => ({
-        contentName,
-        urlDigest: g.Sha256.ofBytes(url),
-      })),
-      MediaFile: files,
-      MediaUrl: input.verdicts.files.map(({ extension, mediaDigest, url }) => ({
-        extension,
-        mediaDigest,
-        urlDigest: g.Sha256.ofBytes(url),
-      })),
+      MediaUrl: verdictRows.MediaUrl,
+      ModulePath: verdictRows.ModulePath,
       ReferenceTarget: targets.map((target) => ({ ...target, package: bundle })),
       SourceBytes: [
         {

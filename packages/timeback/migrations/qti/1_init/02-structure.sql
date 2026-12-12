@@ -940,6 +940,15 @@ CREATE TABLE "timeback_stored"."metadata_string" (
   CONSTRAINT "__metadata_string_nfc_value_mfdzl2hklu" CHECK (("pg_catalog"."octet_length"("value") = "pg_catalog"."char_length"("value") OR "qti"."__row_yrg6mxx4xk"("value")) IS TRUE)
 );
 
+CREATE TABLE "timeback_stored"."module_path" (
+  "config_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
+  "module" "qti"."__text_mb4mzfzd2y" COMPRESSION lz4 NOT NULL,
+  "path" "qti"."__text_avfs7tfm26" COMPRESSION lz4 NOT NULL,
+  CONSTRAINT "__module_path_pk_buwzlzj4n6" PRIMARY KEY ("config_digest", "module"),
+  CONSTRAINT "__module_path_nfc_module_zvjj4bwrud" CHECK (("pg_catalog"."octet_length"("module") = "pg_catalog"."char_length"("module") OR "qti"."__row_mw47szc45z"("module")) IS TRUE),
+  CONSTRAINT "__module_path_nfc_path_6d2w3jepgy" CHECK (("pg_catalog"."octet_length"("path") = "pg_catalog"."char_length"("path") OR "qti"."__row_ufvgqluvhw"("path")) IS TRUE)
+);
+
 CREATE TABLE "timeback_stored"."put_attempt" (
   "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
@@ -1654,6 +1663,10 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "timeback_stored"."module_path"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "timeback_stored"."put_attempt"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
@@ -1924,6 +1937,8 @@ ALTER TABLE "timeback_stored"."media_url" SET (autovacuum_freeze_min_age = 0, to
 ALTER TABLE "timeback_stored"."metadata_facet" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "timeback_stored"."metadata_string" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "timeback_stored"."module_path" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "timeback_stored"."put_attempt" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
@@ -2628,6 +2643,8 @@ ALTER TABLE "timeback_stored"."metadata_string"
   ADD CONSTRAINT "__metadata_string_fk_identifier_kind_seq_strings_exkpmkidwd" FOREIGN KEY ("identifier", "kind", "seq", "strings") REFERENCES "timeback_stored"."document_metadata" ("identifier", "kind", "seq", "strings") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__metadata_string_fk_identifier_kind_seq_pred_place_ykr35ocxzv" FOREIGN KEY ("identifier", "kind", "seq", "__pred_place_py3ks2odc7") REFERENCES "timeback_stored"."metadata_string" ("identifier", "kind", "seq", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
+ALTER TABLE "timeback_stored"."module_path" ADD CONSTRAINT "__module_path_fk_config_digest_c3la4tbwuv" FOREIGN KEY ("config_digest") REFERENCES "timeback_stored"."media_file" ("media_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
 ALTER TABLE "timeback_stored"."reference_target"
   ADD CONSTRAINT "__reference_target_fk_package_v4d3hyfw3d" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__reference_target_fk_package_path_start_name_ref_apwtx3c6tz" FOREIGN KEY ("package", "path", "start", "name", "ref_kind", "scope") REFERENCES "qti"."document_reference" ("package", "path", "start", "name", "kind", "scope") MATCH SIMPLE;
@@ -3221,6 +3238,12 @@ COMMENT ON CONSTRAINT "__metadata_string_nfc_path_3y7uxbyy3m" ON "timeback_store
 
 COMMENT ON CONSTRAINT "__metadata_string_nfc_value_mfdzl2hklu" ON "timeback_stored"."metadata_string" IS 'NFC check of MetadataString.value';
 
+COMMENT ON CONSTRAINT "__module_path_pk_buwzlzj4n6" ON "timeback_stored"."module_path" IS 'primary key of ModulePath';
+
+COMMENT ON CONSTRAINT "__module_path_nfc_module_zvjj4bwrud" ON "timeback_stored"."module_path" IS 'NFC check of ModulePath.module';
+
+COMMENT ON CONSTRAINT "__module_path_nfc_path_6d2w3jepgy" ON "timeback_stored"."module_path" IS 'NFC check of ModulePath.path';
+
 COMMENT ON CONSTRAINT "__put_attempt_pk_dsgtnaifml" ON "timeback_stored"."put_attempt" IS 'primary key of PutAttempt';
 
 COMMENT ON CONSTRAINT "__put_attempt_nfc_identifier_qwkdcn44fa" ON "timeback_stored"."put_attempt" IS 'NFC check of PutAttempt.identifier';
@@ -3694,6 +3717,8 @@ COMMENT ON CONSTRAINT "__media_content_name_fk_url_digest_66sija5nag" ON "timeba
 COMMENT ON CONSTRAINT "__metadata_string_fk_identifier_kind_seq_strings_exkpmkidwd" ON "timeback_stored"."metadata_string" IS 'foreign key MetadataString(identifier, kind, seq, strings) to DocumentMetadata(identifier, kind, seq, strings)';
 
 COMMENT ON CONSTRAINT "__metadata_string_fk_identifier_kind_seq_pred_place_ykr35ocxzv" ON "timeback_stored"."metadata_string" IS 'foreign key MetadataString(identifier, kind, seq, pred(place)) to MetadataString(identifier, kind, seq, place)';
+
+COMMENT ON CONSTRAINT "__module_path_fk_config_digest_c3la4tbwuv" ON "timeback_stored"."module_path" IS 'foreign key ModulePath(configDigest) to MediaFile(mediaDigest)';
 
 COMMENT ON CONSTRAINT "__reference_target_fk_package_v4d3hyfw3d" ON "timeback_stored"."reference_target" IS 'foreign key ReferenceTarget(package) to Package(package)';
 

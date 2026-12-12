@@ -456,6 +456,7 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
         MediaUrl: [],
         MetadataFacet: [],
         MetadataString: [],
+        ModulePath: [],
         NormalMaximum: [],
         OperandLiteral: [],
         OperandVariable: [],

@@ -888,6 +888,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   MediaUrl: [],
   MetadataFacet: documents.flatMap((one) => one.timeback.MetadataFacet),
   MetadataString: documents.flatMap((one) => one.timeback.MetadataString),
+  ModulePath: [],
   ReferenceTarget: documents.flatMap((one) => one.timeback.ReferenceTarget),
   ResponseRename: documents.flatMap((one) => one.timeback.ResponseRename),
   ResponseShape: documents.flatMap((one) => one.timeback.ResponseShape),
@@ -1201,6 +1202,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
       MediaContentName: [],
       MediaFile: [...timeback.MediaFile],
       MediaUrl: [],
+      ModulePath: [],
       ReferenceTarget: timeback.ReferenceTarget.map((target) => ({
         ...target,
         path: documentPaths[document.kind],

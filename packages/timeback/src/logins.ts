@@ -85,6 +85,9 @@ import {
   ListFold,
   LiveEntry,
   MediaAbsent,
+  MediaAddress,
+  MediaContentName,
+  MediaContentNameText,
   MediaFile,
   MediaUrl,
   MetadataFacet,
@@ -93,6 +96,7 @@ import {
   MetadataPath,
   MetadataString,
   MetadataText,
+  ModulePath,
   OwnerSub,
   ResponseRename,
   ResponseValueShift,
@@ -1004,6 +1008,52 @@ export const mediaExtensionsOf = g.answered(
 );
 
 /**
+ * Every stored copy of the given content names (`names`): each address whose verdict is a file and
+ * whose `MediaContentName` is one of them, its bytes (`url`) and its file's digest, read over the
+ * name each writer stated by `contentNameOf`, never a stored key ("Media content name").
+ * `contentNameKeysFrom` of `#timeback/publish.ts` folds them into the one address each name is held
+ * under, as munge's `indexMedia` does. grizzle reads no `min` of an address's bytes or a digest,
+ * so the fold is that pure function. One range of `MediaContentName`'s (`contentName`, `urlDigest`)
+ * key a name and two key probes a copy.
+ */
+export const contentNameKeysOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const names = r.relation("names", { contentName: MediaContentNameText });
+    const { contentName } = g.v(names, "name");
+    const { urlDigest } = g.v(MediaContentName, "copy");
+    const { mediaDigest } = g.v(MediaUrl, "copyFile");
+    const { url } = g.v(MediaAddress, "copyAddress");
+
+    return r
+      .match(names, { contentName })
+      .match(MediaContentName, { contentName, urlDigest })
+      .match(MediaUrl, { mediaDigest, urlDigest })
+      .match(MediaAddress, { url, urlDigest })
+      .find({ contentName, mediaDigest, url, urlDigest });
+  }),
+);
+
+/**
+ * Each stored PCI module resolution file of the given digests (`digests`), its module paths: each
+ * module id its `paths` names with a string and the path it names, as munge's
+ * `configurationPathsOf` read it ("Module path"). A digest the store holds no configuration of has
+ * no row, as a file MEDIA-CRAWL's `configurations.tsv` lists no path of. One range of
+ * `ModulePath`'s key a digest.
+ */
+export const modulePathsOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const digests = r.relation("digests", { configDigest: g.sha256 });
+    const { configDigest } = g.v(digests, "digest");
+    const { module, path } = g.v(ModulePath, "modulePath");
+
+    return r
+      .match(digests, { configDigest })
+      .match(ModulePath, { configDigest, module, path })
+      .find({ configDigest, module, path });
+  }),
+);
+
+/**
  * The canonical text's digest of each stored version of the given keys (`keys`): what a load's
  * pairing check compares with the converter's output digest after each phase (QTI-service,
  * 2026-12-11). One probe of `VersionDocument`'s key a version; a version the store does not hold
@@ -1690,20 +1740,33 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
 });
 
 /**
- * Outside media addresses' verdicts ("Media address", "Media absent"): each address
- * (`MediaAddress`, its `url` bytes, the key their SHA-256) with its one verdict, `file` with its
- * `MediaUrl` row or `absent` with its `MediaAbsent` row, and its `MediaContentName` row wherever
- * `contentNameOf` names it. The loader writes MEDIA-CRAWL's before any
- * document; every published write carries it for the addresses its fetch found, which the store
- * held no verdict on ({@link mediaUrlsOf}, {@link mediaAbsentOf}). A verdict repeated exactly is no
- * change; another verdict of a stored address is refused, the write with it.
+ * Outside media addresses' verdicts as a published write states them ("Media address", "Media
+ * absent", "Media content name", "Module path"): each address (`MediaAddress`, its `url` bytes, the
+ * key their SHA-256) with its one verdict, `file` with its `MediaUrl` row or `absent` with its
+ * `MediaAbsent` row, its `MediaContentName` row wherever `contentNameOf` names it, and each PCI
+ * module resolution file's `ModulePath` rows, all of them `mediaVerdictRowsOf`'s of
+ * `#timeback/publish.ts`. The write's own `MediaFile` rows hold each configuration's file. A
+ * published write carries them for the addresses its fetch found, which the store held no verdict
+ * on ({@link mediaUrlsOf}, {@link mediaAbsentOf}). A verdict repeated exactly is no change; another
+ * verdict of a stored address is refused, the write with it.
  */
-export const mediaVerdictsWrite = g.ChangeSet.empty(Timeback).insertAll({
+const mediaVerdictFacts = g.ChangeSet.empty(Timeback).insertAll({
   MediaAbsent: [],
   MediaAddress: [],
   MediaContentName: [],
   MediaUrl: [],
+  ModulePath: [],
 });
+
+/**
+ * The loader's statement of MEDIA-CRAWL's verdicts, before any document: {@link mediaVerdictFacts}
+ * and each configuration's `MediaFile`, every row `mediaVerdictRowsOf`'s of `#timeback/publish.ts`
+ * over the manifest's addresses and its configurations.
+ */
+export const mediaVerdictsWrite = g.ChangeSet.union(
+  mediaVerdictFacts,
+  g.ChangeSet.empty(Timeback).insertAll({ MediaFile: [] }),
+);
 
 /**
  * The revision floor, written once at the freeze, after TimeBack takes its last write: the
@@ -1872,7 +1935,7 @@ const SentKey = g.str.matches(g.base64Text);
  * The facts a publish states beside pantry's package: the package's bundle, the key each of its
  * external references names, and each version's sent digest, which PostgreSQL computes from the
  * text the writer passes for it (`sentKeys`, one row a version the call states, `sentKeyOf`); and
- * every outside media address's verdict (`mediaVerdictsWrite`, lane LIVE-MEDIA).
+ * every outside media address's verdict (`mediaVerdictFacts`, lanes LIVE-MEDIA and CONTENT-NAMES).
  */
 const publishFacts = g.ChangeSet.union(
   g.ChangeSet.empty(Timeback)
@@ -1895,7 +1958,7 @@ const publishFacts = g.ChangeSet.union(
           .find({ identifier, kind, number, sent: g.Crypto.sha256(g.Bytes.fromBase64(key)) });
       }),
     ),
-  mediaVerdictsWrite,
+  mediaVerdictFacts,
 );
 
 /**
@@ -2972,7 +3035,7 @@ const putPublishFacts = g.ChangeSet.union(
     SourceSlot: [],
     TitleBytes: [],
   }),
-  mediaVerdictsWrite,
+  mediaVerdictFacts,
 );
 
 /**
@@ -3621,6 +3684,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
     workload: [
       g.workload(Writer, {
         choiceRenamesOf,
+        contentNameKeysOf,
         continueItemPublished: g.clocked(continueItemPublished, clock),
         continueStimulusPublished: g.clocked(continueStimulusPublished, clock),
         continueTestPublished: g.clocked(continueTestPublished, clock),
@@ -3648,6 +3712,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         mediaAbsentOf,
         mediaExtensionsOf,
         mediaUrlsOf,
+        modulePathsOf,
         putIfMatchItemPublished: g.clocked(putIfMatchItemPublished, clock),
         putIfMatchStimulusPublished: g.clocked(putIfMatchStimulusPublished, clock),
         putIfMatchTestPublished: g.clocked(putIfMatchTestPublished, clock),

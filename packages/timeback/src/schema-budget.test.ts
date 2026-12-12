@@ -67,9 +67,10 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * `MediaContentName` (lane LIVE-MEDIA); and `RepairedRevision`, a repaired current change's mark
  * (lane TIMEBACK-STRUCT; its law side `RepairedAtFloor` is derived and not stored); and the stored
  * `LiveOwner`, each live key's current owner, which the reader's `filterOwner*` members read
- * (lane FILTER-KEYED), as generated.
+ * (lane FILTER-KEYED); and `ModulePath`, each PCI module resolution file's `paths` by the file's
+ * digest (lane CONTENT-NAMES), as generated.
  */
-const tableBudget = 64;
+const tableBudget = 65;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -100,9 +101,11 @@ const tableBudget = 64;
  * `(identifier, kind)` or `(hasMetadata | hasOwner, identifier, kind)` to reach a key's row, since
  * a key now holds one row its key index finds, and its sort ranges drop their trailing `at` (-4);
  * `VersionItemType` gains `(identifier, kind, itemType)`, which the `filter*` members' item-type
- * probe of a live key reads once the key is declared (+1). As generated.
+ * probe of a live key reads once the key is declared (+1). `ModulePath`'s key `(configDigest,
+ * module)`, whose prefix serves its containment in `MediaFile` and `modulePathsOf`'s range a digest
+ * (lane CONTENT-NAMES, +1). As generated.
  */
-const indexBudget = 130;
+const indexBudget = 131;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
