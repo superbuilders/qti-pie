@@ -458,7 +458,7 @@ describe("a filter driven by a time range", () => {
             );
             const w = listed.length;
             const pageSize = 37;
-            const everyKey: string[] = [];
+            let everyKey: readonly string[] = [];
             let window = yield* db.workload.filterUpdatedInIdentifierAsc.once({
               facts: {},
               params,
@@ -466,7 +466,7 @@ describe("a filter driven by a time range", () => {
             });
             for (;;) {
               const rows = [...window];
-              everyKey.push(...rows.map((row) => row.identifier));
+              everyKey = everyKey.concat(rows.map((row) => row.identifier));
               const ends = window.ends;
               if (ends.kind === "empty" || rows.length < pageSize) {
                 break;
