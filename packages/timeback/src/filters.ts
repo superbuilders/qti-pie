@@ -43,13 +43,12 @@
  * - A `metadata.<path>=` clause's (`filterMetadata*`): one range of `MetadataString`'s `(kind, depth,
  *   path, value_digest)` index, each string joined to its key's `LiveEntry` row at its
  *   `metadataSeq`, O(log n + h), h the equal strings of every change;
- * - An item's or a test's `metadata.<path>~` clauses, one or an `OR` of them
- *   (`filterMetaPattern*`): each row's path's strings in `MetadataString`, one range of its
- *   `(kind, depth, path, …)` index a row, each tested by the row's pattern and joined to its
- *   key's `LiveEntry` row at its `metadataSeq`, O(log n + p) a row, p its path's strings of
- *   every change;
- * - An item's `search=` clause's (`filterPrompt*`): one pass over `VersionPrompt` for the folded
- *   term as a substring, each match joined to its key's `LiveEntry` row at its version and sorted,
+ * - An item's or a test's `metadata.<path>~` clauses, one or an `OR` of them (`filterMetaPattern*`):
+ *   each row's path's strings in `MetadataString`, one range of its `(kind, depth, path, …)` index
+ *   a row, each tested by the row's pattern and joined to its key's `LiveEntry` row at its
+ *   `metadataSeq`, O(log n + p) a row, p its path's strings of every change;
+ * - An item's `search=` clause's (`filterPrompt*`): one pass over `VersionPrompt` for the folded term
+ *   as a substring, each match joined to its key's `LiveEntry` row at its version and sorted,
  *   O(|VersionPrompt| + m log m), m the term's live items.
  *
  * An `AND` of several keyed clauses is driven by the first of that list it holds; the rest are
@@ -1949,9 +1948,9 @@ const rowIdentifierParam = g.param("rowIdentifier", DocumentIdentifier);
 const rowTitleParam = g.param("rowTitle", ListFold);
 
 /**
- * Each row of a `~` clause list whose clause number holds a row of another field than the key's
- * own text, its identifier or its title (an owner's, a type's, a subject's or a grade's): the clauses {@link keptOf} tests at the
- * key, whole, every row of such a clause among them.
+ * Each row of a `~` clause list whose clause number holds a row of another field than the key's own
+ * text, its identifier or its title (an owner's, a type's, a subject's or a grade's): the clauses
+ * {@link keptOf} tests at the key, whole, every row of such a clause among them.
  */
 const keyedMatchRows = g.query(TimebackLists).rule((r) => {
   const rows = r.relation("rows", matchClause);
@@ -2220,7 +2219,6 @@ const ownerSinceDrivenOf = g.query(TimebackLists).rule((r) => {
     .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
 });
 
-
 /**
  * The half-open range a time-range driver reads, in microseconds since the epoch, a document
  * time's base: `from` inclusive, `before` exclusive. TimeBack's comparisons map onto it exactly,
@@ -2250,7 +2248,10 @@ const rangeBefore = g.param("before", g.int8);
  * range. The range is the call's own parameters, not sent again among the clauses.
  */
 const updatedInDrivenOf = g.query(TimebackLists).rule((r) => {
-  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "rangeEntry");
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+    LiveEntry,
+    "rangeEntry",
+  );
 
   return r
     .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
@@ -2268,7 +2269,10 @@ const updatedInDrivenOf = g.query(TimebackLists).rule((r) => {
  * The listing driven by a `createdAt` range, as {@link updatedInDrivenOf} is by an `updatedAt` one.
  */
 const createdInDrivenOf = g.query(TimebackLists).rule((r) => {
-  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "rangeEntry");
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+    LiveEntry,
+    "rangeEntry",
+  );
 
   return r
     .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
@@ -2289,17 +2293,17 @@ const createdInDrivenOf = g.query(TimebackLists).rule((r) => {
 const promptTermParam = g.param("term", ListFold);
 
 /**
- * An item filter's listing driven by a `search=` clause it requires (lane FILTER-F, c10), unordered:
- * each item version whose folded prompt holds the term as a substring, upstream's `lower(body->>
- * 'qti-prompt-text') LIKE '%' || term || '%'` with `%`, `_` and `\\` escaped, which `g.Text.contains`
- * states literally, read in one pass over `VersionPrompt`, joined to its key's `LiveEntry` row at
- * that row's own version, so an earlier version's prompt drops out there; each key then tested at
- * its own key by {@link keptOf} when the call sent a clause besides ({@link noClauseOf}), the rest
- * of the `search=` terms among them. Its bound is O(|VersionPrompt| + m log m), m the live keys the
- * term matches: the order of upstream's sequential scan of its items, and never a walk of the
- * kind's keys in page order testing each key's prompt through its `LiveEntry` row. A test's kind
- * holds no prompt, so its listing is empty. The term is the call's own parameter, not sent again
- * among the clauses.
+ * An item filter's listing driven by a `search=` clause it requires (lane FILTER-F, c10),
+ * unordered: each item version whose folded prompt holds the term as a substring, upstream's
+ * `lower(body->> 'qti-prompt-text') LIKE '%' || term || '%'` with `%`, `_` and `\\` escaped, which
+ * `g.Text.contains` states literally, read in one pass over `VersionPrompt`, joined to its key's
+ * `LiveEntry` row at that row's own version, so an earlier version's prompt drops out there; each
+ * key then tested at its own key by {@link keptOf} when the call sent a clause besides
+ * ({@link noClauseOf}), the rest of the `search=` terms among them. Its bound is O(|VersionPrompt| +
+ * m log m), m the live keys the term matches: the order of upstream's sequential scan of its items,
+ * and never a walk of the kind's keys in page order testing each key's prompt through its
+ * `LiveEntry` row. A test's kind holds no prompt, so its listing is empty. The term is the call's
+ * own parameter, not sent again among the clauses.
  */
 const promptDrivenOf = g.query(TimebackLists).rule((r) => {
   const { identifier, number, promptFolded } = g.v(VersionPrompt, "promptDriver");
@@ -2440,10 +2444,7 @@ const rangeIdentifierListingOf = (driven: typeof updatedInDrivenOf, order: "asc"
  * @param order - The direction.
  * @returns The ordered query.
  */
-const promptListingOf = (
-  sort: "createdAt" | "titleOrder" | "updatedAt",
-  order: "asc" | "desc",
-) =>
+const promptListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "asc" | "desc") =>
   promptDrivenOf.orderBy(
     [sort, order],
     ["ordinal", against[order]],
@@ -2459,7 +2460,6 @@ const promptListingOf = (
  */
 const promptIdentifierListingOf = (order: "asc" | "desc") =>
   promptDrivenOf.orderBy(["identifier", order], ["at", order]);
-
 
 /**
  * Build a filtered listing driven by one facet it requires in one sort, its ties as an unfiltered
@@ -3090,7 +3090,15 @@ export const filterMetaPatternCountOf = g.answered(
     );
 
     return r
-      .match(listed, { at, createdAt, identifier, kind: patternKind, ordinal, titleOrder, updatedAt })
+      .match(listed, {
+        at,
+        createdAt,
+        identifier,
+        kind: patternKind,
+        ordinal,
+        titleOrder,
+        updatedAt,
+      })
       .find({ found: r.count() });
   }),
 );
@@ -3099,8 +3107,8 @@ export const filterMetaPatternCountOf = g.answered(
  * The filtered lists whose cost the call's input bounds, the reader's (`#timeback/logins.ts`
  * `timebackReaderOf`): the keys a filter of `identifier=` clauses names (`filterIdentifiers*`),
  * every sort a keyed and numbered window, and their count, O(k log n) reads for the k keys named
- * and a probe a clause a key, never the kind's other keys. A page's replies are its kind's `itemRepliesOf`,
- * `stimulusRepliesOf` or `testRepliesOf`.
+ * and a probe a clause a key, never the kind's other keys. A page's replies are its kind's
+ * `itemRepliesOf`, `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterPageMembers = {
   filterIdentifiersCountOf,
@@ -3126,24 +3134,40 @@ export const filterPageMembers = {
  * other clauses, by a `metadata.<path>=` clause (`filterMetadata*`), O(log n + h), h the value's
  * strings of every change, by `metadata.<path>~` clauses (`filterMetaPattern*`), O(log n + p) a
  * row, p its path's strings of every change, or by an `updatedAt` or `createdAt` range
- * (`filterUpdatedIn*`, `filterCreatedIn*`), O(log n + w), w the range's live keys, or by an
- * items' `search=` term (`filterPrompt*`), one pass over `VersionPrompt`, O(|VersionPrompt| + m log m); each count reads every key the filter admits, at worst the kind's live
- * keys. A page's replies are its kind's `itemRepliesOf`,
- * `stimulusRepliesOf` or `testRepliesOf`.
+ * (`filterUpdatedIn*`, `filterCreatedIn*`), O(log n + w), w the range's live keys, or by an items'
+ * `search=` term (`filterPrompt*`), one pass over `VersionPrompt`, O(|VersionPrompt| + m log m);
+ * each count reads every key the filter admits, at worst the kind's live keys. A page's replies are
+ * its kind's `itemRepliesOf`, `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterScanMembers = {
   filterCountOf,
   filterCreatedAtAsc: g.answered(g.paged(filteredListingOf("createdAt", "asc"))),
   filterCreatedAtDesc: g.answered(g.paged(filteredListingOf("createdAt", "desc"))),
   filterCreatedInCountOf,
-  filterCreatedInCreatedAtAsc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "createdAt", "asc"))),
-  filterCreatedInCreatedAtDesc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "createdAt", "desc"))),
-  filterCreatedInIdentifierAsc: g.answered(g.paged(rangeIdentifierListingOf(createdInDrivenOf, "asc"))),
-  filterCreatedInIdentifierDesc: g.answered(g.paged(rangeIdentifierListingOf(createdInDrivenOf, "desc"))),
-  filterCreatedInTitleAsc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "titleOrder", "asc"))),
-  filterCreatedInTitleDesc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "titleOrder", "desc"))),
-  filterCreatedInUpdatedAtAsc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "updatedAt", "asc"))),
-  filterCreatedInUpdatedAtDesc: g.answered(g.paged(rangeListingOf(createdInDrivenOf, "updatedAt", "desc"))),
+  filterCreatedInCreatedAtAsc: g.answered(
+    g.paged(rangeListingOf(createdInDrivenOf, "createdAt", "asc")),
+  ),
+  filterCreatedInCreatedAtDesc: g.answered(
+    g.paged(rangeListingOf(createdInDrivenOf, "createdAt", "desc")),
+  ),
+  filterCreatedInIdentifierAsc: g.answered(
+    g.paged(rangeIdentifierListingOf(createdInDrivenOf, "asc")),
+  ),
+  filterCreatedInIdentifierDesc: g.answered(
+    g.paged(rangeIdentifierListingOf(createdInDrivenOf, "desc")),
+  ),
+  filterCreatedInTitleAsc: g.answered(
+    g.paged(rangeListingOf(createdInDrivenOf, "titleOrder", "asc")),
+  ),
+  filterCreatedInTitleDesc: g.answered(
+    g.paged(rangeListingOf(createdInDrivenOf, "titleOrder", "desc")),
+  ),
+  filterCreatedInUpdatedAtAsc: g.answered(
+    g.paged(rangeListingOf(createdInDrivenOf, "updatedAt", "asc")),
+  ),
+  filterCreatedInUpdatedAtDesc: g.answered(
+    g.paged(rangeListingOf(createdInDrivenOf, "updatedAt", "desc")),
+  ),
   filterFacetCountOf,
   filterFacetCreatedAtAsc: g.answered(g.paged(facetListingOf("createdAt", "asc"))),
   filterFacetCreatedAtDesc: g.answered(g.paged(facetListingOf("createdAt", "desc"))),
@@ -3221,12 +3245,28 @@ export const filterScanMembers = {
   filterUpdatedAtAsc: g.answered(g.paged(filteredListingOf("updatedAt", "asc"))),
   filterUpdatedAtDesc: g.answered(g.paged(filteredListingOf("updatedAt", "desc"))),
   filterUpdatedInCountOf,
-  filterUpdatedInCreatedAtAsc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "createdAt", "asc"))),
-  filterUpdatedInCreatedAtDesc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "createdAt", "desc"))),
-  filterUpdatedInIdentifierAsc: g.answered(g.paged(rangeIdentifierListingOf(updatedInDrivenOf, "asc"))),
-  filterUpdatedInIdentifierDesc: g.answered(g.paged(rangeIdentifierListingOf(updatedInDrivenOf, "desc"))),
-  filterUpdatedInTitleAsc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "titleOrder", "asc"))),
-  filterUpdatedInTitleDesc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "titleOrder", "desc"))),
-  filterUpdatedInUpdatedAtAsc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "updatedAt", "asc"))),
-  filterUpdatedInUpdatedAtDesc: g.answered(g.paged(rangeListingOf(updatedInDrivenOf, "updatedAt", "desc"))),
+  filterUpdatedInCreatedAtAsc: g.answered(
+    g.paged(rangeListingOf(updatedInDrivenOf, "createdAt", "asc")),
+  ),
+  filterUpdatedInCreatedAtDesc: g.answered(
+    g.paged(rangeListingOf(updatedInDrivenOf, "createdAt", "desc")),
+  ),
+  filterUpdatedInIdentifierAsc: g.answered(
+    g.paged(rangeIdentifierListingOf(updatedInDrivenOf, "asc")),
+  ),
+  filterUpdatedInIdentifierDesc: g.answered(
+    g.paged(rangeIdentifierListingOf(updatedInDrivenOf, "desc")),
+  ),
+  filterUpdatedInTitleAsc: g.answered(
+    g.paged(rangeListingOf(updatedInDrivenOf, "titleOrder", "asc")),
+  ),
+  filterUpdatedInTitleDesc: g.answered(
+    g.paged(rangeListingOf(updatedInDrivenOf, "titleOrder", "desc")),
+  ),
+  filterUpdatedInUpdatedAtAsc: g.answered(
+    g.paged(rangeListingOf(updatedInDrivenOf, "updatedAt", "asc")),
+  ),
+  filterUpdatedInUpdatedAtDesc: g.answered(
+    g.paged(rangeListingOf(updatedInDrivenOf, "updatedAt", "desc")),
+  ),
 } as const;

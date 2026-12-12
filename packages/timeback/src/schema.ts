@@ -143,7 +143,8 @@ import {
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { Rubrics } from "@qti-pie/ledger/rubrics.ts";
 import { foldGrowth, listOrderMaxBytes, titleFoldMaxBytes } from "#timeback/fold.ts";
-import { maxBodyBytes, sourceBytesMax } from "#timeback/source-bound.ts";import { sourceXmlPlaceholder } from "#timeback/splice.ts";
+import { maxBodyBytes, sourceBytesMax } from "#timeback/source-bound.ts";
+import { sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
  * Pantry's relations the level reaches: a version's document, its package, the external references

@@ -1064,8 +1064,17 @@ describe("a filtered list", () => {
     "lists and counts exactly the live keys upstream's WHERE clause keeps, under each junction and facet",
     (ctx) =>
       Effect.gen(function* filters() {
-        const { itemFacets, itemPool, items, loadedRows, reader, scan, testFacets, testPool, tests } =
-          yield* filtersStore("filters");
+        const {
+          itemFacets,
+          itemPool,
+          items,
+          loadedRows,
+          reader,
+          scan,
+          testFacets,
+          testPool,
+          tests,
+        } = yield* filtersStore("filters");
 
         yield* Effect.provide(
           Effect.gen(function* read() {
@@ -2025,10 +2034,9 @@ describe("a filtered list", () => {
                 {
                   box: "an item's subject=Math beside type=choice, with and without grade=5, the page, the general walk, the count and the reads",
                   caseHang: Duration.minutes(2),
-                  coverage: requiredInSpace<"subject beside type" | "subject and grade beside type">([
-                    "subject beside type",
-                    "subject and grade beside type",
-                  ]),
+                  coverage: requiredInSpace<
+                    "subject beside type" | "subject and grade beside type"
+                  >(["subject beside type", "subject and grade beside type"]),
                   generator: (source) => ({ grade: source.draw(element(["", "5"] as const)) }),
                   literal: Formatter.format,
                   oracle: {
@@ -2045,7 +2053,12 @@ describe("a filtered list", () => {
                     if (grade !== "") {
                       rows.itemFacets.push({ facet: "grade", value: grade });
                     }
-                    const params = { ...rows, facet: "subject", kind: "item", value: "Math" } as const;
+                    const params = {
+                      ...rows,
+                      facet: "subject",
+                      kind: "item",
+                      value: "Math",
+                    } as const;
                     const expected = items
                       .filter(
                         (row) =>
@@ -2082,10 +2095,14 @@ describe("a filtered list", () => {
                       "the general walk lists the same keys in the same order",
                     );
                     const [counted] = [
-                      ...(yield* scanDb.workload.filterItemFacetCountOf.once({ facts: {}, params })),
+                      ...(yield* scanDb.workload.filterItemFacetCountOf.once({
+                        facts: {},
+                        params,
+                      })),
                     ];
                     assert.strictEqual(counted?.found ?? 0n, BigInt(expected.length), "the count");
-                    const bound = 1 + facetTests.length + refs + reached * (2 + (grade === "" ? 1 : 2));
+                    const bound =
+                      1 + facetTests.length + refs + reached * (2 + (grade === "" ? 1 : 2));
                     assert.isAbove(
                       choice,
                       2 * bound,
@@ -2152,7 +2169,9 @@ describe("a filtered list", () => {
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<"a title~" | "a query=">(["a title~", "a query="]),
                   generator: (source) => ({
-                    pattern: source.draw(element(["o0", "-o0[0-4]", "Essay", "^nothing$"] as const)),
+                    pattern: source.draw(
+                      element(["o0", "-o0[0-4]", "Essay", "^nothing$"] as const),
+                    ),
                     query: source.draw(element([false, true] as const)),
                   }),
                   literal: Formatter.format,
@@ -2170,7 +2189,12 @@ describe("a filtered list", () => {
                     if (query) {
                       rows.matchAll.push({ clause: "0", field: "identifier", pattern });
                     }
-                    const params = { ...rows, facet: "type", kind: "item", value: "choice" } as const;
+                    const params = {
+                      ...rows,
+                      facet: "type",
+                      kind: "item",
+                      value: "choice",
+                    } as const;
                     const matchesText = (text: string) => regex.as(pattern, "isu").test(text);
                     const expected = choices
                       .filter(

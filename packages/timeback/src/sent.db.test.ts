@@ -301,7 +301,8 @@ const drawnSpace = [
 ] as const satisfies readonly Drawn[];
 
 /**
- * A filtered list's clause relations, none sent: a `metadata.<path>=` lookup by `filterMetadata*` alone.
+ * A filtered list's clause relations, none sent: a `metadata.<path>=` lookup by `filterMetadata*`
+ * alone.
  */
 const noClauses = {
   countAll: [],

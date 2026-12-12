@@ -1,8 +1,8 @@
 /**
  * The filter of an items' `search=` clause (`filterPrompt*` of `#timeback/filters.ts`, lane
  * FILTER-F, c10): TimeBack's `lower(body->>'qti-prompt-text') LIKE '%' || term || '%'`, its term's
- * `%`, `_` and `\` escaped, so a substring of the folded prompt, never a pattern. Its pages list, in
- * each sort, and its count counts, exactly the live items whose folded prompt holds the folded
+ * `%`, `_` and `\` escaped, so a substring of the folded prompt, never a pattern. Its pages list,
+ * in each sort, and its count counts, exactly the live items whose folded prompt holds the folded
  * term (an oracle over the loaded rows: `folded(prompt).includes(folded(term))`) that pass every
  * other clause sent: never an item without a prompt, never a withdrawn item, and never an item a
  * `%` or `_` of the term would match as a pattern but not as text.
@@ -12,10 +12,11 @@
  * order of upstream's sequential scan of its items, then probes `LiveEntry` once per match at the
  * match's own version and sorts the m live matches, O(m log m). So a page and a count read
  * `VersionPrompt` in one pass and no other table sequentially, each other read held to the m
- * matches: `1 + m · (1 + c)` probes, c a key's probes for the clauses sent, each match's `LiveEntry`
- * row by its `(kind, identifier)` key, O(m log n), never a hash join that reads `LiveEntry` whole
- * (SEARCH-EQ's raw bounds on the full store: a top-N page 1.0–5.4 s by that hash join, about 1–2 s by
- * a keyed probe a match), and never the kind's keys in page order testing each key's prompt.
+ * matches: `1 + m · (1 + c)` probes, c a key's probes for the clauses sent, each match's
+ * `LiveEntry` row by its `(kind, identifier)` key, O(m log n), never a hash join that reads
+ * `LiveEntry` whole (SEARCH-EQ's raw bounds on the full store: a top-N page 1.0–5.4 s by that hash
+ * join, about 1–2 s by a keyed probe a match), and never the kind's keys in page order testing each
+ * key's prompt.
  *
  * @module
  */
@@ -139,8 +140,7 @@ const besideOptions = [
   },
   {
     keeps: (row: Row) =>
-      regex.as("-0[0-4]", "isu").test(row.identifier) ||
-      regex.as("-0[0-4]", "isu").test(row.title),
+      regex.as("-0[0-4]", "isu").test(row.identifier) || regex.as("-0[0-4]", "isu").test(row.title),
     name: "a query= besides the term",
     params: {
       matchAll: [
@@ -387,7 +387,10 @@ describe("a filter of an items' search= clause", () => {
                             node.actual.rows * node.actual.loops > 2 * bound),
                       );
                       assert.deepStrictEqual(
-                        wide.map((node) => ({ loops: node.actual.loops, prompts: ofPrompts(node) })),
+                        wide.map((node) => ({
+                          loops: node.actual.loops,
+                          prompts: ofPrompts(node),
+                        })),
                         wide.length === 0 ? [] : [{ loops: 1, prompts: true }],
                         `${member}: VersionPrompt read once in one pass, LiveEntry probed per match by key, no LiveEntry seq scan or read whole for a hash join, every other read held to the term's matches`,
                       );

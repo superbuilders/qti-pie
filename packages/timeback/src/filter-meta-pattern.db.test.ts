@@ -652,7 +652,9 @@ describe("a filter of a metadata.<path>~ clause", () => {
                       metaDrive: driveOf(lookup),
                     } as const;
                     const strings = stringsAt([...new Set(lookup.map(([path]) => path))]);
-                    const bound = lookup.length * (1 + strings * (1 + beside.reads + (beside.reads > 0 ? 1 : 0)));
+                    const bound =
+                      lookup.length *
+                      (1 + strings * (1 + beside.reads + (beside.reads > 0 ? 1 : 0)));
                     const measured = {
                       count: readsOf(
                         yield* db.workload.filterMetaPatternCountOf.measure({ facts: {}, params }),

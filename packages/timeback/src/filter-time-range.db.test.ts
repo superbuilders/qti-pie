@@ -70,8 +70,8 @@ const open = 9_223_372_036_854_775_807n;
 
 /**
  * The comparisons a case's range is made of, each as upstream's SQL read it and as the family's
- * half-open bounds take it: `>t` `from` t+1, `>=t` `from` t, `<t` `before` t, `<=t` `before` t+1, on
- * a time a loaded key holds exactly, so each edge is decided.
+ * half-open bounds take it: `>t` `from` t+1, `>=t` `from` t, `<t` `before` t, `<=t` `before` t+1,
+ * on a time a loaded key holds exactly, so each edge is decided.
  */
 const ranges = [
   { before: open, from: at(2000) + 1n, holds: (t: bigint) => t > at(2000), name: ">t" },
@@ -412,9 +412,9 @@ describe("a filter driven by a time range", () => {
                     );
                     assert.deepStrictEqual(
                       ran.filter((node) => node.node === "Sort").map((node) => node.actual.rows),
-                      ran.filter((node) => node.node === "Sort" && node.actual.rows <= 1).map(
-                        (node) => node.actual.rows,
-                      ),
+                      ran
+                        .filter((node) => node.node === "Sort" && node.actual.rows <= 1)
+                        .map((node) => node.actual.rows),
                       "no sort over the range's rows",
                     );
                     const walked = ran
