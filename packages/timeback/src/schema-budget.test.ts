@@ -108,10 +108,14 @@ const tableBudget = 65;
  * which an item facet's check at a key reads, and `(kind, package, path, refKind, identifier)`, a
  * test document's item refs, which `filterItemFacet*` reads outward from the facet's tests.
  * `DocumentVersion`'s `(identifier, kind, seq, number)`, which grizzle's delta judge (WRITE-COST,
- * at grizzle 1eb9408d) reads a write's version rows by, at most four searches a write (+1). As
- * generated.
+ * at grizzle 1eb9408d) reads a write's version rows by, at most four searches a write (+1).
+ * `MetadataString`'s `(identifier, kind, depth, path, valueDigest)`, the per-key probe grizzle
+ * e09f6a89 reads a `metadata.<path>~` clause's strings at a key by (PATTERN-F-2's car P, +1; its
+ * `(kind, depth, path, valueDigest)` narrows the old one in place). `LiveEntry`'s three ranges of a
+ * title at `(kind, titleOrder)`, by `createdAt`, `identifier` and `updatedAt`, which
+ * `filterTitled*` reads in the page's order (lane FILTER-F, +3). As generated.
  */
-const indexBudget = 133;
+const indexBudget = 137;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
