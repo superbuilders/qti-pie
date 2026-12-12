@@ -25,6 +25,7 @@ import { patternRepair } from "#processing/pattern.ts";
 import type { PatternRead } from "#processing/pattern.ts";
 import type { Declaration } from "#processing/program.ts";
 import type { BaseType } from "#processing/value.ts";
+import { isToolTypeIdentifier } from "#processing/pci-roles.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -170,7 +171,13 @@ export type Interaction =
       readonly maxChoices: bigint | undefined;
       readonly minChoices: bigint | undefined;
     })
-  | Common<"portable-custom">
+  | (Common<"portable-custom"> & {
+      /**
+       * Whether its module is a tool's (`#processing/pci-roles.ts`), which the scoring law
+       * counts as no scored part.
+       */
+      readonly tool: boolean;
+    })
   | (Common<"position-object"> & {
       readonly maxChoices: bigint;
       readonly minChoices: bigint;
@@ -1005,7 +1012,11 @@ const readEndAttempt: Reader = ({ common, element }) => ({
 /**
  * Read `qti-portable-custom-interaction`.
  */
-const readPortableCustom: Reader = ({ common }) => ({ ...common, kind: "portable-custom" });
+const readPortableCustom: Reader = ({ common, element }) => ({
+  ...common,
+  kind: "portable-custom",
+  tool: isToolTypeIdentifier(attributeOf(element, "custom-interaction-type-identifier") ?? ""),
+});
 
 /**
  * Each interaction element's reader.

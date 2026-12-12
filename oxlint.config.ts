@@ -591,10 +591,20 @@ const placed: ReadonlyArray<Restriction> = [
     ["packages/plate/src/alpha/math-entry/mathlive.ts"],
     joined(plateCore, pageLoads(["mathlive"])),
   ),
-  importsOn(
-    ["packages/plate/src/alpha/pci-modules.ts"],
+  importsOn(["packages/plate/src/alpha/pci-modules.ts"], {
+    paths: [],
+    patterns: [
+      {
+        group: ["*", "**", "!@qti-pie/processing/pci-roles.ts"],
+        message:
+          "The index of Alpha's PCI modules is a leaf a host outside qti-pie imports: it imports processing's table of the modules' roles alone, itself a leaf.",
+      },
+    ],
+  }),
+  effectFreeOn(
+    ["packages/processing/src/pci-roles.ts"],
     leafImports(
-      "The index of Alpha's PCI modules is a leaf a host outside qti-pie imports: it imports nothing.",
+      "Processing's table of Alpha's PCI modules' roles is a leaf the index of the modules imports: it imports nothing.",
     ),
   ),
   importsOn(

@@ -43,6 +43,7 @@ import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import type { AlphaPciRoleId } from "@qti-pie/processing/pci-roles.ts";
 import { alphaPciBoardStyle, alphaPciModules } from "#plate/alpha/pci-modules.ts";
 import type {
   AlphaPciGrammar,
@@ -52,7 +53,13 @@ import type {
 } from "#plate/alpha/pci-modules.ts";
 import { pinned } from "#plate/alpha/pci-module-pins.generated.ts";
 import { propertiesBlockOf } from "#plate/alpha/pci-properties.ts";
-import { pressMarks, propertiesMarks, writtenBetween } from "#plate/alpha/pci-sources.ts";
+import {
+  evaluatorBlockOf,
+  evaluatorMarks,
+  pressMarks,
+  propertiesMarks,
+  writtenBetween,
+} from "#plate/alpha/pci-sources.ts";
 import { lackedIn } from "#plate/test/browser-floor.ts";
 import { refusedCalls } from "#plate/test/refusals.ts";
 
@@ -63,6 +70,7 @@ import { refusedCalls } from "#plate/test/refusals.ts";
  */
 const board: Readonly<Record<AlphaPciModuleId, string>> = {
   "build-with-blocks": "svg {",
+  calculator: `\${part("whole")}{`,
   "count-placements": "[data-board] {",
   "enter-numbers": `\${part("whole")}{`,
   "mark-objects": `\${part("object")}{`,
@@ -221,6 +229,10 @@ const registeredBy = ({ factory }: Defined): readonly Registration[] => {
  */
 const needing: Readonly<Record<AlphaPciModuleId, readonly Readonly<Record<string, string>>[]>> = {
   "build-with-blocks": [{ "data-supply-cubes": "9", "data-supply-rods": "9" }],
+  calculator: [
+    { "data-expression": "a", "data-output": "number", "data-sig-figs": "4" },
+    { "data-expression": "a", "data-output": "formula" },
+  ],
   "count-placements": [{ "data-mat": "open", "data-supply": "5" }],
   "enter-numbers": [{ "data-digits": "2", "data-entry": "whole" }],
   "mark-objects": [
@@ -416,11 +428,13 @@ describe("Alpha's PCI modules", () => {
           readonly yTitle: string;
         }
     >();
+    expectTypeOf<AlphaPciModuleId>().toEqualTypeOf<AlphaPciRoleId>();
     expectTypeOf<Hosted>().toEqualTypeOf<
       | {
           readonly module: "build-with-blocks";
           readonly properties: PropertiesOf<"build-with-blocks">;
         }
+      | { readonly module: "calculator"; readonly properties: PropertiesOf<"calculator"> }
       | {
           readonly module: "count-placements";
           readonly properties: PropertiesOf<"count-placements">;
@@ -599,6 +613,23 @@ describe("Alpha's PCI modules", () => {
     });
 
     assert.deepStrictEqual(held, ["build-with-blocks", "count-placements"]);
+  });
+
+  it("hold the calculator's evaluator byte for byte, so the module runs the evaluator its suite tests", () => {
+    const evaluator = evaluatorBlockOf(
+      "calculator.ts",
+      readFileSync(path.join(import.meta.dirname, "calculator.ts"), "utf-8"),
+    );
+    const source = readFileSync(
+      path.join(import.meta.dirname, "pci-modules", "calculator.ts"),
+      "utf-8",
+    );
+
+    assert.strictEqual(
+      writtenBetween("pci-modules/calculator.ts", source, evaluatorMarks, evaluator, "every"),
+      source,
+      "the calculator's evaluator is not calculator.ts's: run `pnpm run generate:alpha-pci-modules` in packages/plate.",
+    );
   });
 
   it("each give their board the shared board style", () => {

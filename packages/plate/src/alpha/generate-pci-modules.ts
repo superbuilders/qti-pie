@@ -1,15 +1,16 @@
 /**
- * Generate Alpha's PCI modules: for each module's entry in `#plate/alpha/pci-modules.ts`, its
- * typed source `pci-modules/<id>.ts`, with the reader of its properties written from the entry
- * between its `/// <properties>` marks (`#plate/alpha/pci-properties.ts`) and, in each source that
- * holds the marks, the shared press recognizer (`pci-press.part`) written between its
- * `/// <shared press>` marks; its file `pci-modules/<id>.js`, the source with the types stripped by
- * the machine's Node (`stripTypeScriptTypes`, strip mode), as `#plate/alpha/pci-modules.ts` says
- * why; and `pci-module-pins.generated.ts`, each file's SHA-256 as Subresource Integrity writes it,
- * which `#plate/alpha/pci-modules.test.ts` holds every file to. All are generated, so a car that
- * changes a module or its record never edits a reader or a pin by hand, and two cars that change
- * different modules regenerate the table rather than conflict on it. A source that holds one mark
- * of a pair without the other, or no properties marks, fails the run, naming it.
+ * Generate Alpha's PCI modules: for each module's entry in `#plate/alpha/pci-modules.ts`, its typed
+ * source `pci-modules/<id>.ts`, with the reader of its properties written from the entry between
+ * its `/// <properties>` marks (`#plate/alpha/pci-properties.ts`) and, in each source that holds
+ * the marks, the shared press recognizer (`pci-press.part`) written between its `/// <shared
+ * press>` marks, and the calculator's evaluator (`calculator.ts`) between its `/// <calculator
+ * evaluator>` marks; its file `pci-modules/<id>.js`, the source with the types stripped by the
+ * machine's Node (`stripTypeScriptTypes`, strip mode), as `#plate/alpha/pci-modules.ts` says why;
+ * and `pci-module-pins.generated.ts`, each file's SHA-256 as Subresource Integrity writes it, which
+ * `#plate/alpha/pci-modules.test.ts` holds every file to. All are generated, so a car that changes
+ * a module or its record never edits a reader or a pin by hand, and two cars that change different
+ * modules regenerate the table rather than conflict on it. A source that holds one mark of a pair
+ * without the other, or no properties marks, fails the run, naming it.
  *
  * Run from plate's directory: `pnpm run generate:alpha-pci-modules`.
  *
@@ -21,7 +22,13 @@ import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
 import { alphaPciModules } from "#plate/alpha/pci-modules.ts";
 import { propertiesBlockOf } from "#plate/alpha/pci-properties.ts";
-import { pressMarks, propertiesMarks, writtenBetween } from "#plate/alpha/pci-sources.ts";
+import {
+  evaluatorBlockOf,
+  evaluatorMarks,
+  pressMarks,
+  propertiesMarks,
+  writtenBetween,
+} from "#plate/alpha/pci-sources.ts";
 
 /**
  * The shared press recognizer, `pci-press.part`: a fragment of the factory's body, not a module,
@@ -37,6 +44,15 @@ const sharedPress = readFileSync(new URL("pci-press.part", import.meta.url), "ut
 const propertiesPart = readFileSync(new URL("pci-properties.part", import.meta.url), "utf-8");
 
 /**
+ * The calculator's evaluator, which the calculator module's source holds between
+ * {@link evaluatorMarks}, so the module runs the very evaluator its suite tests.
+ */
+const evaluator = evaluatorBlockOf(
+  "calculator.ts",
+  readFileSync(new URL("calculator.ts", import.meta.url), "utf-8"),
+);
+
+/**
  * Each module's pin, by its id, in the modules' order.
  */
 const pins = alphaPciModules.map((module) => {
@@ -47,13 +63,19 @@ const pins = alphaPciModules.map((module) => {
     file,
     writtenBetween(
       file,
-      readFileSync(typed, "utf-8"),
-      propertiesMarks,
-      propertiesBlockOf(module, propertiesPart),
-      "every",
+      writtenBetween(
+        file,
+        readFileSync(typed, "utf-8"),
+        propertiesMarks,
+        propertiesBlockOf(module, propertiesPart),
+        "every",
+      ),
+      pressMarks,
+      sharedPress,
+      "some",
     ),
-    pressMarks,
-    sharedPress,
+    evaluatorMarks,
+    evaluator,
     "some",
   );
 

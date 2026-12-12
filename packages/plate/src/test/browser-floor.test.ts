@@ -279,6 +279,13 @@ const reviewedPartialReach: readonly string[] = [
   "build-with-blocks.js: FontFaceSet.values",
   "build-with-blocks.js: SourceBuffer.abort",
   "build-with-blocks.js: SourceBufferList.length",
+  "calculator.js: CustomElementRegistry.get",
+  "calculator.js: FontFaceSet.entries",
+  "calculator.js: FontFaceSet.keys",
+  "calculator.js: HTMLOptGroupElement.disabled",
+  "calculator.js: KeyboardEvent.repeat",
+  "calculator.js: SourceBufferList.length",
+  "calculator.js: WakeLockSentinel.type",
   "count-placements.js: CustomElementRegistry.get",
   "count-placements.js: FontFaceSet.entries",
   "count-placements.js: FontFaceSet.keys",
@@ -319,6 +326,7 @@ const reviewedPartialReach: readonly string[] = [
  */
 const guardedFindings: readonly string[] = [
   "build-with-blocks.js: property user-select",
+  "calculator.js: property user-select",
   "count-placements.js: property user-select",
   "enter-numbers.js: property user-select",
   "mark-objects.js: property user-select",

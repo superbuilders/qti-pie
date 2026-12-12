@@ -28,6 +28,7 @@ const madeUpOf = (properties: AlphaPciModule<string>["properties"]): AlphaPciMod
   id: "made-up",
   path: "modules/made-up.js",
   properties,
+  role: "interaction",
   script: new URL("file:///made-up.js"),
   typeIdentifier: "urn:fdc:alpha.school:2026:made-up",
 });

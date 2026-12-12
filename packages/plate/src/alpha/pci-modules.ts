@@ -42,7 +42,8 @@
  * entry here, written with {@link alphaPciModule} and listed in {@link alphaPciModules}; the
  * generator writes its reader, its file and its pin.
  *
- * **Why a leaf.** This module imports nothing, so a host outside qti-pie (AlphaTest's player,
+ * **Why a leaf.** This module imports no value (its one import, processing's table of the
+ * modules' roles, is a type, erased), so a host outside qti-pie (AlphaTest's player,
  * through its qti-pie submodule) imports it as TypeScript from its path, with none of plate's
  * dependencies installed, and reads each module's file from its {@link AlphaPciModule.script}.
  *
@@ -50,6 +51,8 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  * @see https://www.rfc-editor.org/rfc/rfc4198
  */
+
+import type { AlphaPciRole, AlphaPciRoleId, alphaPciRoles } from "@qti-pie/processing/pci-roles.ts";
 
 /**
  * The text a property's value may be, as the module reading it accepts it alone: one of an
@@ -127,6 +130,12 @@ export interface AlphaPciModule<
    */
   readonly path: `modules/${Id}.js`;
   /**
+   * What the module is to its item: an `interaction`, whose response the item scores, or a `tool`,
+   * which the scoring law counts as no scored part; stated here, typed against processing's table
+   * of the roles (`@qti-pie/processing/pci-roles.ts`), which the law reads.
+   */
+  readonly role: AlphaPciRole;
+  /**
    * Every property the module reads ({@link AlphaPciProperties}), from which the generator writes
    * the reader in its source.
    */
@@ -154,6 +163,7 @@ export interface AlphaPciModule<
  * export const countPlacements = alphaPciModule(
  *   "count-placements",
  *   new URL("pci-modules/count-placements.js", import.meta.url),
+ *   "interaction",
  *   {
  *     mat: {
  *       grammar: { kind: "enumeration", values: ["double-ten-frame", "open"] },
@@ -169,24 +179,56 @@ export interface AlphaPciModule<
  *
  * @param id The module's id.
  * @param script The URL of `pci-modules/<id>.js` beside this module.
+ * @param role What the module is to its item, as processing's table of the roles states it.
  * @param properties Every property the module reads, at most one of them deciding the others'
  *   presence ({@link OneDecider}).
  * @returns The module.
  */
 export const alphaPciModule = <
-  const Id extends string,
+  const Id extends AlphaPciRoleId,
   const Properties extends AlphaPciProperties,
 >(
   id: Id,
   script: URL,
+  role: (typeof alphaPciRoles)[Id],
   properties: Properties & OneDecider<Properties>,
 ): AlphaPciModule<Id, Properties> => ({
   id,
   path: `modules/${id}.js`,
   properties,
+  role,
   script,
   typeIdentifier: `urn:fdc:alpha.school:2026:${id}`,
 });
+
+/**
+ * The formula calculator: a formula's result shown as a learner fills its inputs, exactly, rounded
+ * once, half up, to its significant figures; or an empirical formula from mass percentages
+ * (`#plate/alpha/pci-modules/calculator.ts`, its evaluator `#plate/alpha/calculator.ts`). The AP
+ * Chemistry lessons' calculators; its items score nothing.
+ *
+ * Its properties: the expression, the output's kind, and for a number its significant figures. Its
+ * inputs, their labels and units are the markup's (the module's own rules).
+ *
+ * A package carries its file at `media/<its SHA-256, hex>.js`, the one convention of every carried
+ * module, not at {@link AlphaPciModule.path}.
+ */
+export const calculator = alphaPciModule(
+  "calculator",
+  new URL("pci-modules/calculator.js", import.meta.url),
+  "tool",
+  {
+    expression: { grammar: { kind: "text", least: 1, most: 600 }, presence: { kind: "required" } },
+    output: {
+      grammar: { kind: "enumeration", values: ["number", "formula"] },
+      presence: { kind: "required" },
+    },
+    sigFigs: {
+      grammar: { kind: "integer", least: 1, most: 10 },
+      presence: { kind: "required-when", property: "output", values: ["number"] },
+    },
+  },
+);
 
 /**
  * Base-ten blocks: a number built from flats, rods and cubes, its response the count of each kind
@@ -198,6 +240,7 @@ export const alphaPciModule = <
 export const buildWithBlocks = alphaPciModule(
   "build-with-blocks",
   new URL("pci-modules/build-with-blocks.js", import.meta.url),
+  "interaction",
   {
     supplyCubes: {
       grammar: { kind: "integer", least: 1, most: 19 },
@@ -223,6 +266,7 @@ export const buildWithBlocks = alphaPciModule(
 export const countPlacements = alphaPciModule(
   "count-placements",
   new URL("pci-modules/count-placements.js", import.meta.url),
+  "interaction",
   {
     mat: {
       grammar: { kind: "enumeration", values: ["open", "double-ten-frame"] },
@@ -243,6 +287,7 @@ export const countPlacements = alphaPciModule(
 export const enterNumbers = alphaPciModule(
   "enter-numbers",
   new URL("pci-modules/enter-numbers.js", import.meta.url),
+  "interaction",
   {
     digits: { grammar: { kind: "integer", least: 1, most: 9 }, presence: { kind: "required" } },
     entry: {
@@ -262,6 +307,7 @@ export const enterNumbers = alphaPciModule(
 export const markObjects = alphaPciModule(
   "mark-objects",
   new URL("pci-modules/mark-objects.js", import.meta.url),
+  "interaction",
   {
     layout: {
       grammar: { kind: "enumeration", values: ["rows", "scatter"] },
@@ -288,6 +334,7 @@ export const markObjects = alphaPciModule(
 export const shadeParts = alphaPciModule(
   "shade-parts",
   new URL("pci-modules/shade-parts.js", import.meta.url),
+  "interaction",
   {
     parts: {
       grammar: { kind: "enumeration", values: ["2", "3", "4", "6", "8"] },
@@ -337,6 +384,7 @@ export const shadeParts = alphaPciModule(
 export const tapPoint = alphaPciModule(
   "tap-point",
   new URL("pci-modules/tap-point.js", import.meta.url),
+  "interaction",
   {
     end: {
       grammar: { kind: "integer", least: 1, most: 1_000_000 },
@@ -374,6 +422,7 @@ export const tapPoint = alphaPciModule(
  */
 export const alphaPciModules = [
   buildWithBlocks,
+  calculator,
   countPlacements,
   enterNumbers,
   markObjects,

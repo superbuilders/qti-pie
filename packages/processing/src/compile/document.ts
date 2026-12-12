@@ -890,8 +890,10 @@ const rubricBlocksOf = (
  *   assign values to outcome variables"): rules written inline or a published template. Without one
  *   no outcome is assigned and the item would be served at its defaults, so it is refused.
  * - A scored item, one with a response bound to an interaction that is scored (an End Attempt's,
- *   which ends an attempt, and a Media interaction's, which counts plays, are not), declares a
- *   single numeric SCORE; an item that scores no response has no maximum.
+ *   which ends an attempt, a Media interaction's, which counts plays, and a tool's Portable Custom
+ *   Interaction, which computes for the learner, are not: a tool is a module whose role Alpha's
+ *   registry states as `tool`, `#processing/pci-roles.ts`, Bjorn's extension of 2026-12-12),
+ *   declares a single numeric SCORE; an item that scores no response has no maximum.
  * - A multi-part item, two scored responses or more, declares how every part scores: its rules are
  *   written inline, since every published template reads `RESPONSE` alone and would leave a part
  *   unscored, and they read each part; an operator answered from the item whole (a recorded one
@@ -940,7 +942,12 @@ const scoringOf = (
   const parts = [
     ...new Set(
       interactions
-        .filter((interaction) => interaction.kind !== "end-attempt" && interaction.kind !== "media")
+        .filter(
+          (interaction) =>
+            interaction.kind !== "end-attempt" &&
+            interaction.kind !== "media" &&
+            !(interaction.kind === "portable-custom" && interaction.tool),
+        )
         .map((interaction) => interaction.response),
     ),
   ];

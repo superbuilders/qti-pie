@@ -18,7 +18,8 @@
     "./completion.ts": "./src/completion.ts",
     "./lexical.ts": "./src/lexical-entry.ts",
     "./testing.ts": "./src/testing.ts",
-    "./value.ts": "./src/value-entry.ts"
+    "./value.ts": "./src/value-entry.ts",
+    "./pci-roles.ts": "./src/pci-roles.ts"
   },
   "scripts": {
     "generate:templates": "node tools/generate-templates.ts && oxfmt src/templates.generated.ts",

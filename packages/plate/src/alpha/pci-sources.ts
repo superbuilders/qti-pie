@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import { Data } from "effect";
 
 /**
@@ -39,6 +40,16 @@ export const pressMarks: Marks = {
  * A module's source cannot be generated: it holds a mark twice, one mark of a pair without the
  * other after it, or neither mark of a pair every source holds.
  */
+/**
+ * The lines that open and close the calculator's evaluator (`#plate/alpha/calculator.ts`) in the
+ * calculator module's source, which `generate-pci-modules.ts` writes between them, each `export `
+ * removed and each line indented into the factory.
+ */
+export const evaluatorMarks: Marks = {
+  close: "  /// </calculator evaluator>\n",
+  open: "  /// <calculator evaluator>\n",
+};
+
 export class PciModuleSourceBroken extends Data.TaggedError("PciModuleSourceBroken")<{
   readonly message: string;
 }> {}
@@ -89,4 +100,47 @@ export const writtenBetween = (
   }
 
   return source.slice(0, open + marks.open.length) + text + source.slice(close);
+};
+
+/**
+ * Write the calculator's evaluator as the calculator module's source holds it between
+ * {@link evaluatorMarks}: its module comment dropped, each top-level `export ` removed, and each
+ * line indented two spaces into the factory, so the module runs the evaluator its suite tests. A
+ * leaf that imports, or exports in any other form, cannot be written into a factory and is refused,
+ * naming the line.
+ *
+ * @param file The evaluator's path, which a refusal names.
+ * @param source The evaluator's source.
+ * @returns Its text between the marks.
+ * @throws {PciModuleSourceBroken} When it imports or exports otherwise than `export const`,
+ *   `export type` or `export interface`.
+ */
+export const evaluatorBlockOf = (file: string, source: string): string => {
+  const lines = source.split("\n");
+  const end = lines.findIndex((line) => line === " */");
+  const body =
+    lines[0] === "/**" && lines.slice(0, end).includes(" * @module") ? lines.slice(end + 1) : lines;
+  const broken = body.find(
+    (line) =>
+      line.startsWith("import ") ||
+      line.startsWith("export {") ||
+      line.startsWith("export default") ||
+      (line.startsWith("export ") &&
+        !line.startsWith("export const ") &&
+        !line.startsWith("export type ") &&
+        !line.startsWith("export interface ")),
+  );
+
+  if (broken !== undefined) {
+    throw new PciModuleSourceBroken({
+      message: `${file} holds "${broken}", which a module's factory cannot hold: the evaluator imports nothing and exports with export const, export type and export interface alone.`,
+    });
+  }
+
+  return `${body
+    .map((line) => (line.startsWith("export ") ? line.slice("export ".length) : line))
+    .map((line) => (line === "" ? line : `  ${line}`))
+    .join("\n")
+    .replace(regex("^\n+", "u"), "")
+    .trimEnd()}\n`;
 };
