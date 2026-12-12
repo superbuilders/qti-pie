@@ -1150,6 +1150,15 @@ describe("a TimeBack GET", () => {
           { local: true },
         );
         assert.lengthOf(onWriter, 3, "the three stored keys; the missing one has no row");
+        assertThat(
+          onReader.map((row) => [row.identifier, row.version, row.standing]),
+          setOf([
+            [name, 0n, "live"],
+            [plainName, 0n, "live"],
+            [withdrawnName, 0n, "withdrawn"],
+          ]),
+          "each key's version, the one its create wrote, which a withdrawal and a revival state",
+        );
         assert.sameDeepMembers(
           onReader,
           onWriter,

@@ -57,6 +57,7 @@ import { stampedNow } from "#timeback/stamp.ts";
 import {
   feedbackCreate,
   feedbackLoad,
+  feedbackOf,
   feedbackQuestionOf,
   feedbackRowsOf,
   feedbackWithdraw,
@@ -3417,8 +3418,8 @@ export const revisionFloor = g.answered(
 
 /**
  * Many keys of one kind as a batch write decides by them, one statement in one snapshot: each
- * key's latest change, and nested the owner and the metadata value in force. A key with no row is
- * missing.
+ * key's latest change with its version (which a withdrawal and a revival state), and nested the
+ * owner and the metadata value in force. A key with no row is missing.
  */
 export const documentsOf = g.answered(
   g
@@ -3427,8 +3428,17 @@ export const documentsOf = g.answered(
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const keys = r.relation("keys", { identifier: DocumentIdentifier });
       const { identifier } = g.v(keys, "batchKey");
-      const { hasMetadata, hasOwner, metadataSeq, ownerSeq, revision, seq, standing, toolsSeq } =
-        g.v(CurrentChange, "batchLatest");
+      const {
+        hasMetadata,
+        hasOwner,
+        metadataSeq,
+        ownerSeq,
+        revision,
+        seq,
+        standing,
+        toolsSeq,
+        version,
+      } = g.v(CurrentChange, "batchLatest");
 
       return r
         .match(keys, { identifier })
@@ -3443,6 +3453,7 @@ export const documentsOf = g.answered(
           seq,
           standing,
           toolsSeq,
+          version,
         })
         .find({
           hasMetadata,
@@ -3456,6 +3467,7 @@ export const documentsOf = g.answered(
           seq,
           standing,
           toolsSeq,
+          version,
         });
     })
     .attach("owner", (key) => ownerOf(key), "array")
@@ -3763,6 +3775,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
         choiceRenamesOf,
         contentNameKeysOf,
         documentsOf,
+        feedbackOf,
         gradingReadAt,
         gradingReadOf,
         itemReplyOf,

@@ -567,6 +567,78 @@ export const liveFeedbackOf = g.answered(
 );
 
 /**
+ * An identifier's live feedback row by its natural key, every stored field (its ordinal, writer,
+ * text's digest and bytes, type, lesson, times, `__v`, the floor it was created over, whether it
+ * names a question) and its question where it names one: what a create stored, read back on the
+ * reader. A create whose call ended `commitUnknown` is settled by it: the service mints the
+ * identifier before the store call (QTI-service's `feedback.ts`, `uuidV4`), and a retry that reuses
+ * it is either the only write of that identifier, the first having stored nothing, or refused by
+ * "Feedback live once", which holds one live row an identifier under the identifier's unit, the
+ * first having stored the live row this read answers; so no retry stores a second feedback. A
+ * retry that mints a new identifier is a new feedback, which the store cannot tell from one. No
+ * row: no live row of the identifier. One probe of `LiveFeedback`'s key, one of `Feedback`'s, one
+ * of `FeedbackText`'s, and one of `FeedbackQuestion`'s `(identifier, ordinal)` where it names a
+ * question (QTI-service's GRADE, 2026-12-12).
+ */
+export const feedbackOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { ordinal: live } = g.v(LiveFeedback, "liveOf");
+      const stored = g.v(Feedback, "liveStored");
+      const { text } = g.v(FeedbackText, "liveText");
+
+      return r
+        .match(LiveFeedback, { identifier: feedbackId, ordinal: live })
+        .match(Feedback, {
+          createdAt: stored.createdAt,
+          hasQuestion: stored.hasQuestion,
+          identifier: feedbackId,
+          lessonId: stored.lessonId,
+          ordinal: live,
+          ordinalFloor: stored.ordinalFloor,
+          textDigest: stored.textDigest,
+          type: stored.type,
+          updatedAt: stored.updatedAt,
+          userId: stored.userId,
+          version: stored.version,
+        })
+        .match(FeedbackText, { digest: stored.textDigest, text })
+        .find({
+          createdAt: stored.createdAt,
+          feedback: text,
+          hasQuestion: stored.hasQuestion,
+          identifier: feedbackId,
+          lessonId: stored.lessonId,
+          ordinal: live,
+          ordinalFloor: stored.ordinalFloor,
+          textDigest: stored.textDigest,
+          type: stored.type,
+          updatedAt: stored.updatedAt,
+          userId: stored.userId,
+          version: stored.version,
+        });
+    })
+    .attach(
+      "question",
+      (row) =>
+        g.query(Timeback).rule((r) => {
+          const { questionId: named } = g.v(FeedbackQuestion, "liveOfQuestion");
+
+          return r
+            .match(FeedbackQuestion, {
+              identifier: row.identifier,
+              ordinal: row.ordinal,
+              questionId: named,
+            })
+            .where(row.hasQuestion)
+            .find({ questionId: named });
+        }),
+      "array",
+    ),
+);
+
+/**
  * The question a feedback row names, and how many live QUESTION feedback name it, that row among
  * them where it is one: no row where it names none.
  */

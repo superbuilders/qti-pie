@@ -30,6 +30,7 @@ import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Effect, Exit, Result, Schema } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import type { TimebackFeedbackRow, WithdrawalRead } from "#timeback/feedback.ts";
 import { feedbackFactsOf, withdrawalOf } from "#timeback/feedback.ts";
@@ -229,6 +230,25 @@ describe("the feedback store", () => {
           login: loaderLogin,
           pool: { instances: 1, kind: "kept" },
         });
+        const reader = gRuntime.DbLayer.make({
+          ...connection,
+          login: readerLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        /**
+         * An identifier's live feedback as the reader answers it: a create's read-back.
+         */
+        const liveRowsOf = (identifier: string) =>
+          Effect.provide(
+            Effect.flatMap(gRuntime.Db.open(readerLogin.roles.reader, {}), (read) =>
+              Effect.map(
+                read.workload.feedbackOf.once({ facts: {}, params: { identifier } }),
+                (rows) => [...rows],
+              ),
+            ),
+            reader,
+            { local: true },
+          );
 
         yield* Effect.provide(
           Effect.gen(function* freeze() {
@@ -900,6 +920,36 @@ describe("the feedback store", () => {
               };
               const again = yield* Effect.exit(createdOf(`${race}-plain`, false));
               assert.isTrue(Exit.isFailure(again), "a second live row of an identifier is refused");
+              const plain = yield* liveRowsOf(`${race}-plain`);
+              assert.deepStrictEqual(
+                plain.map((row) => [
+                  row.identifier,
+                  row.ordinal,
+                  row.userId,
+                  row.lessonId,
+                  row.type,
+                  new TextDecoder().decode(row.feedback),
+                  g.Sha256.toHex(row.textDigest),
+                  row.hasQuestion,
+                  row.question,
+                ]),
+                [
+                  [
+                    `${race}-plain`,
+                    ordinals.get(`${race}-plain`) ?? 0n,
+                    "user",
+                    "lesson",
+                    "LESSON",
+                    `text of ${race}-plain`,
+                    g.Sha256.toHex(
+                      g.Sha256.ofBytes(new TextEncoder().encode(`text of ${race}-plain`)),
+                    ),
+                    false,
+                    [],
+                  ],
+                ],
+                "a retry of a create's identifier stores no second feedback: the reader answers the one row the create stored (feedbackOf)",
+              );
               const unnamed = yield* Effect.exit(createdOf(`${race}-unnamed`, true));
               assert.isTrue(
                 Exit.isFailure(unnamed),
@@ -909,6 +959,11 @@ describe("the feedback store", () => {
               yield* feedbackOn("facts", ["bare"]);
               const bare = yield* withdrawalRead(`${race}-bare`);
               assert.isDefined(bare);
+              assert.deepStrictEqual(
+                (yield* liveRowsOf(`${race}-bare`)).map((row) => [row.hasQuestion, row.question]),
+                [[true, [{ questionId: question("facts") }]]],
+                "a question's feedback answers its question",
+              );
               const decided = withdrawalOf(bare.read);
               assert.strictEqual(
                 decided.program,
