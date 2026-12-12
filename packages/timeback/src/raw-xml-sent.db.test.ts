@@ -162,6 +162,7 @@ const mungedOf = (sent: string, identifier: string): Munged => {
     responseRenames: [],
     responseShifts: [],
     rootTitle: utf8(identifier),
+    rubrics: [],
     sourceRoot: identifier,
     sourceSlots: slots,
     structure: noMungedStructure,
@@ -178,13 +179,12 @@ const mungedOf = (sent: string, identifier: string): Munged => {
  */
 const versionOf = (identifier: string, sent: string) =>
   Effect.gen(function* version() {
-    const { content } = yield* readSentXml(sent);
+    const { content, document } = yield* readSentXml(sent);
 
-    return yield* publishFactsOf(utf8(sent), mungedOf(sent, identifier), {
+    return yield* publishFactsOf(document, mungedOf(sent, identifier), {
       columns: Option.none(),
       identifier,
       kind: "item",
-      name: identifier,
       received: sent,
       row: Option.some({
         body: utf8(JSON.stringify({ identifier, title: identifier })),
