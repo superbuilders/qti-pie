@@ -1,0 +1,268 @@
+/**
+ * Each member of Timeback's two read logins by the bound its lowered plan proves (lane SCAN-LOGIN,
+ * from the served plans of the reader at F, grizzle e09f6a89): the reader serves only members whose
+ * cost the call's input bounds, `key` (probes of the keys it names, O(k log n), or a key's own
+ * capped facts) or `page` (one index range in the window's order whose every entry read is a row of
+ * the window, O(log n + offset + size)); the scan login serves every member whose cost the store's
+ * data bounds, up to the kind's live keys, each named by the plan node that makes it so. Both
+ * records are typed by the logins' own member records, so a member added to either login without
+ * its bound here fails the typecheck, and a member of both, or moved without its bound, fails here.
+ * grizzle states no bound of its own yet (its bound-class law is open, item 161); until it refuses
+ * a kind-bound member on a page-bounded login, this record is the reader's guard.
+ *
+ * @module
+ */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
+import { assert, describe, it } from "@effect/vitest";
+import * as timebackLogins from "#timeback/logins.ts";
+import { logins } from "#timeback/installations.ts";
+import { readerMembers, scanMembers } from "#timeback/logins.ts";
+
+/**
+ * The bound each reader member's plan proves.
+ */
+const readerBounds: { readonly [M in keyof typeof readerMembers]: "key" | "page" } = {
+  choiceRenamesOf: "key",
+  facetCreatedAtAsc: "page",
+  facetCreatedAtDesc: "page",
+  facetIdentifierAsc: "page",
+  facetIdentifierDesc: "page",
+  facetTitleAsc: "page",
+  facetTitleDesc: "page",
+  facetUpdatedAtAsc: "page",
+  facetUpdatedAtDesc: "page",
+  filterIdentifiersCountOf: "key",
+  filterIdentifiersCreatedAtAsc: "key",
+  filterIdentifiersCreatedAtDesc: "key",
+  filterIdentifiersIdentifierAsc: "key",
+  filterIdentifiersIdentifierDesc: "key",
+  filterIdentifiersTitleAsc: "key",
+  filterIdentifiersTitleDesc: "key",
+  filterIdentifiersUpdatedAtAsc: "key",
+  filterIdentifiersUpdatedAtDesc: "key",
+  gradingReadAt: "key",
+  gradingReadOf: "key",
+  keysOfKind: "page",
+  listCreatedAtAsc: "page",
+  listCreatedAtDesc: "page",
+  listIdentifierAsc: "page",
+  listIdentifierDesc: "page",
+  listTitleAsc: "page",
+  listTitleDesc: "page",
+  listUpdatedAtAsc: "page",
+  listUpdatedAtDesc: "page",
+  metadataAt: "key",
+  ownerAt: "key",
+  rangeCreatedAtAsc: "page",
+  rangeCreatedAtDesc: "page",
+  rangeIdentifierAsc: "page",
+  rangeIdentifierDesc: "page",
+  rangeTitleAsc: "page",
+  rangeTitleDesc: "page",
+  rangeUpdatedAtAsc: "page",
+  rangeUpdatedAtDesc: "page",
+  repliesOf: "key",
+  replyAt: "key",
+  replyOf: "key",
+  sourceOf: "key",
+  standingsOf: "key",
+  testItemsOf: "key",
+  versionsOf: "key",
+};
+
+/**
+ * The plan node that makes each scan member's cost the store's data's, not its call's.
+ */
+const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
+  facetCountOf:
+    "count(*) over the value's whole range of LiveFacet (facet, kind, value, value_digest)",
+  filterCountOf:
+    "count(*) over a walk of the kind's LiveEntry range, each key tested by its clauses",
+  filterCreatedAtAsc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterCreatedAtDesc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterFacetCountOf: "count(*) over one LiveFacet range of the facet value's live keys",
+  filterFacetCreatedAtAsc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetCreatedAtDesc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetIdentifierAsc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetIdentifierDesc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetTitleAsc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetTitleDesc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetUpdatedAtAsc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterFacetUpdatedAtDesc:
+    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterIdentifierAsc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterIdentifierDesc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterItemFacetCountOf: "count(*) over one range of the items' facet value's live keys",
+  filterItemFacetCreatedAtAsc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetCreatedAtDesc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetIdentifierAsc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetIdentifierDesc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetTitleAsc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetTitleDesc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetUpdatedAtAsc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterItemFacetUpdatedAtDesc:
+    "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerCountOf: "count(*) over one LiveOwner range of the owner's live keys",
+  filterOwnerCreatedAtAsc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerCreatedAtDesc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerIdentifierAsc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerIdentifierDesc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerSinceCountOf:
+    "count(*) over one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, the other clauses per key",
+  filterOwnerSinceCreatedAtAsc:
+    "one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, a sort of its w rows, and the other clauses per key",
+  filterOwnerSinceCreatedAtDesc:
+    "one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, a sort of its w rows, and the other clauses per key",
+  filterOwnerSinceIdentifierAsc:
+    "one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, a sort of its w rows, and the other clauses per key",
+  filterOwnerSinceIdentifierDesc:
+    "one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, a sort of its w rows, and the other clauses per key",
+  filterOwnerSinceTitleAsc:
+    "one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, a sort of its w rows, and the other clauses per key",
+  filterOwnerSinceTitleDesc:
+    "one LiveOwner (kind, owner, owner_digest, updated_at) range of the owner's window, a sort of its w rows, and the other clauses per key",
+  filterOwnerTitleAsc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerTitleDesc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerUpdatedAtAsc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterOwnerUpdatedAtDesc:
+    "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterTitleAsc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterTitleDesc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterTitledCountOf:
+    "count(*) over one equality range of LiveEntry (kind, title_order), every key the title holds",
+  filterTitledCreatedAtAsc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledCreatedAtDesc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledIdentifierAsc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledIdentifierDesc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledTitleAsc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledTitleDesc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledUpdatedAtAsc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterTitledUpdatedAtDesc:
+    "one equality range of LiveEntry (kind, title_order) of the title's live keys, then a Sort of every key the title holds for any other order",
+  filterUpdatedAtAsc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  filterUpdatedAtDesc:
+    "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
+  keysWithMetadata:
+    "one range of MetadataString (kind, depth, path, value_digest), every string the value holds, each probed at its key's current change",
+  liveCountOf: "count(*) over the kind's whole range of LiveEntry (kind, identifier, at)",
+  patternCountOf:
+    "count(*) over a residual regex test (~*) of each key of the kind's LiveEntry range",
+  patternCreatedAtAsc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternCreatedAtDesc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternIdentifierAsc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternIdentifierDesc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternTitleAsc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternTitleDesc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternUpdatedAtAsc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  patternUpdatedAtDesc:
+    "a residual regex test (~*) of each key of the kind's LiveEntry range, below the LIMIT",
+  rangeCreatedAtCountOf: "count(*) over the range's every key of LiveEntry's createdAt index",
+  rangeIdentifierCountOf: "count(*) over the range's every key of LiveEntry's identifier index",
+  rangeTitleCountOf: "count(*) over the range's every key of LiveEntry's title index",
+  rangeUpdatedAtCountOf: "count(*) over the range's every key of LiveEntry's updatedAt index",
+  searchCountOf:
+    "count(*) over a residual substring test (strpos) of each key of the kind's LiveEntry range",
+  searchCreatedAtAsc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchCreatedAtDesc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchIdentifierAsc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchIdentifierDesc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchTitleAsc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchTitleDesc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchUpdatedAtAsc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  searchUpdatedAtDesc:
+    "a residual substring test (strpos) of each key of the kind's LiveEntry range, below the LIMIT",
+  updatedWindowIdentifierAsc:
+    "a walk of LiveEntry (kind, identifier, at) with the updatedAt window a residual test below the LIMIT, about the kind's live keys for a narrow window",
+  updatedWindowIdentifierDesc:
+    "a walk of LiveEntry (kind, identifier, at) with the updatedAt window a residual test below the LIMIT, about the kind's live keys for a narrow window",
+};
+
+describe("the read logins' bounds", () => {
+  it("serves on the reader only members whose input bounds their cost, and each other on scan", () => {
+    const reader = Object.keys(readerMembers);
+    assertThat(reader, setOf(Object.keys(readerBounds)));
+    assertThat(Object.keys(scanMembers), setOf(Object.keys(scanBounds)));
+    assertThat(
+      reader.filter((member) => member in scanBounds),
+      setOf<string>([]),
+    );
+  });
+});
+
+/**
+ * The name of a grizzle role, where a value is one: a role is built as `{ kind: "role", name }`.
+ *
+ * @param value - An export of `#timeback/logins.ts`.
+ * @returns The role's name, or none.
+ */
+const roleNameOf = (value: unknown): readonly string[] =>
+  typeof value === "object" &&
+  value !== null &&
+  "kind" in value &&
+  value.kind === "role" &&
+  "name" in value &&
+  typeof value.name === "string"
+    ? [value.name]
+    : [];
+
+describe("logins", () => {
+  it("installs a login of every role #timeback/logins.ts declares, the array metis's budget counts", () => {
+    assertThat(
+      logins.flatMap((login) => Object.keys(login.roles)),
+      setOf(Object.values(timebackLogins).flatMap(roleNameOf)),
+    );
+    assert.include(
+      logins.map((login) => login.name),
+      "timeback_scan_app",
+    );
+  });
+});

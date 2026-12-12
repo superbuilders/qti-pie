@@ -36,7 +36,7 @@ import { sessionErrorsTaken } from "@qti-pie/pantry/test/run-database.ts";
 import { Duration, Effect, Formatter } from "effect";
 import type { Client } from "pg";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
-import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import type { Published } from "#timeback/sla/documents.ts";
@@ -264,9 +264,9 @@ describe("a pattern search of live tests", () => {
           login: loaderLogin,
           pool: { instances: 1, kind: "kept" },
         });
-        const reader = gRuntime.DbLayer.make({
+        const scan = gRuntime.DbLayer.make({
           ...connection,
-          login: readerLogin,
+          login: scanLogin,
           pool: { instances: 1, kind: "kept" },
         });
         const tests: readonly Listed[] = testTitles.map((title, k) => ({
@@ -405,7 +405,7 @@ describe("a pattern search of live tests", () => {
 
         yield* Effect.provide(
           Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const members = {
               createdAt: {
                 asc: db.workload.patternCreatedAtAsc,
@@ -671,7 +671,7 @@ describe("a pattern search of live tests", () => {
               `each call reads one relation, LiveEntry, by one descent of its kind's range: no scan, no other relation, at most the kind's live rows fetched (${String(live.length)}), at most its index entries read (${String(tests.length)}, the withdrawn key's dead entry among them), so no row of the other kind: ${Formatter.format(reads)}`,
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

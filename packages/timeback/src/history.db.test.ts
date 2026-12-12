@@ -35,9 +35,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Duration, Effect, Formatter, Option } from "effect";
+import { Duration, Effect, Formatter, Option, Layer } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
@@ -252,6 +253,11 @@ describe("a loaded history", () => {
         const reader = gRuntime.DbLayer.make({
           ...connection,
           login: readerLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        const scan = gRuntime.DbLayer.make({
+          ...connection,
+          login: scanLogin,
           pool: { instances: 1, kind: "kept" },
         });
         const a = `${run}-a`;
@@ -497,6 +503,7 @@ describe("a loaded history", () => {
         yield* Effect.provide(
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const decoded = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
             const sourceText = (version: Version) =>
               decoded(version.published.timeback.SourceBytes[0]?.bytes ?? new Uint8Array());
@@ -617,11 +624,11 @@ describe("a loaded history", () => {
               [b],
               "the list holds the revived key alone",
             );
-            const [count] = [...(yield* db.workload.liveCountOf.once({ facts: {}, params }))];
+            const [count] = [...(yield* scanDb.workload.liveCountOf.once({ facts: {}, params }))];
             assert.strictEqual(count?.live, 1n, "one live key");
             const found = (term: string) =>
               Effect.map(
-                db.workload.searchIdentifierAsc.once({
+                scanDb.workload.searchIdentifierAsc.once({
                   facts: {},
                   params: { ...params, term: folded(term) },
                   window,
@@ -632,7 +639,7 @@ describe("a loaded history", () => {
             assert.deepStrictEqual(yield* found("bravo first"), [], "a past title is not");
             assert.deepStrictEqual(yield* found("alpha"), [], "a withdrawn key is not");
           }),
-          reader,
+          Layer.merge(reader, scan),
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

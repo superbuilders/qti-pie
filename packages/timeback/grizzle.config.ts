@@ -4,8 +4,10 @@ import { leaseNameBytes, grizzleConnection } from "@qti-pie/pantry/db/connection
 
 /**
  * The grizzle configuration of Timeback's level (DRAFT, lane DOC-LEVEL): its one installation,
- * `Timeback` over pantry's `Qti`, with its four logins (`#timeback/installations.ts`, loaded only
- * by the commands that compile them): `timeback_reader_app`, every GET; `timeback_writer_app`,
+ * `Timeback` over pantry's `Qti`, with its five logins (`#timeback/installations.ts`, loaded only
+ * by the commands that compile them): `timeback_reader_app`, every GET whose cost its input bounds,
+ * by key or by page; `timeback_scan_app`, every list read whose cost the store's data bounds, under
+ * upstream's 110 s; `timeback_writer_app`,
  * every write of one key; `timeback_metadata_app`, the bulk metadata call alone, one atomic call of
  * up to 850,000 keys, its own login so its `sla` and sessions are none of the writer's; and
  * `timeback_loader_app`, the bulk load until the freeze. Each login's connections are its total

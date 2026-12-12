@@ -42,6 +42,7 @@ import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-da
 import { Console, Effect } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { titleOrderOf } from "#timeback/fold.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { loadInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
@@ -179,6 +180,11 @@ const ownerStore = Effect.gen(function* ownerStore() {
     login: readerLogin,
     pool: { instances: 1, kind: "kept" },
   });
+  const scan = gRuntime.DbLayer.make({
+    ...connection,
+    login: scanLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
   const template = yield* publishedOf(`${run}-template`, {
     bytes: 0,
     kind: "item",
@@ -304,7 +310,7 @@ const ownerStore = Effect.gen(function* ownerStore() {
     (client) => Effect.promise(() => client.end()),
   );
 
-  return { reader, rows };
+  return { reader, rows, scan };
 });
 
 /**
@@ -354,10 +360,10 @@ const wholeReadsOf = (nodes: readonly gRuntime.ExecutedPlan[]) =>
 describe("a filter driven by its owner= clause", () => {
   it.live("lists and counts the owner's keys by one range of LiveOwner, never the kind", () =>
     Effect.gen(function* drivers() {
-      const { reader, rows } = yield* ownerStore;
+      const { rows, scan } = yield* ownerStore;
       yield* Effect.provide(
         Effect.gen(function* read() {
-          const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+          const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
           const params = {
             kind: "item",
             owner: "alice",
@@ -483,7 +489,7 @@ describe("a filter driven by its owner= clause", () => {
             "the page reads LiveOwner's range in its own order: no sort runs over its rows (a sort a key probe runs, of at most its one row, is the probe's)",
           );
         }),
-        reader,
+        scan,
         { local: true },
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -533,10 +539,10 @@ const wholePage = { anchor: { kind: "start" }, size: itemCount } as const;
 describe("an owner= filter with a clause of another family", () => {
   it.live("metadata: keeps no key, the loaded items holding no metadata", () =>
     Effect.gen(function* metadataCase() {
-      const { reader, rows } = yield* ownerStore;
+      const { rows, scan } = yield* ownerStore;
       yield* Effect.provide(
         Effect.gen(function* read() {
-          const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+          const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
           const params = {
             kind: "item",
             metaAll: [{ depth: 1n, op: "eq", path: "level", value: "x" }],
@@ -565,7 +571,7 @@ describe("an owner= filter with a clause of another family", () => {
           );
           assert.isAbove(ownedMatching(rows, since).length, 0, "the owner has keys the arm tests");
         }),
-        reader,
+        scan,
         { local: true },
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -574,10 +580,10 @@ describe("an owner= filter with a clause of another family", () => {
     "type: keeps every choice item, its arm a probe a key (red: VersionItemType is read whole a key, a sequential scan under the generic plan; grizzle NO-ADVICE-LAW-2's filter rule)",
     () =>
       Effect.gen(function* typeCase() {
-        const { reader, rows } = yield* ownerStore;
+        const { rows, scan } = yield* ownerStore;
         yield* Effect.provide(
           Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const params = {
               kind: "item",
               owner: "alice",
@@ -605,7 +611,7 @@ describe("an owner= filter with a clause of another family", () => {
               executed.plan,
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -614,10 +620,10 @@ describe("an owner= filter with a clause of another family", () => {
     "count: keeps no key, an item counting no items as a test does, its arm a probe a key (red: VersionItemCount is read by a sequential scan a key under the generic plan; grizzle NO-ADVICE-LAW-2's filter rule)",
     () =>
       Effect.gen(function* countCase() {
-        const { reader } = yield* ownerStore;
+        const { scan } = yield* ownerStore;
         yield* Effect.provide(
           Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const params = {
               countAll: [{ op: "ge", value: 0n }],
               kind: "item",
@@ -645,7 +651,7 @@ describe("an owner= filter with a clause of another family", () => {
               executed.plan,
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -654,10 +660,10 @@ describe("an owner= filter with a clause of another family", () => {
     "title: keeps the keys titled at or after the bound, each item titled its identifier",
     () =>
       Effect.gen(function* titleCase() {
-        const { reader, rows } = yield* ownerStore;
+        const { rows, scan } = yield* ownerStore;
         yield* Effect.provide(
           Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const bound = rows[titleAt]?.identifier ?? "";
             const params = {
               kind: "item",
@@ -690,7 +696,7 @@ describe("an owner= filter with a clause of another family", () => {
               executed.plan,
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

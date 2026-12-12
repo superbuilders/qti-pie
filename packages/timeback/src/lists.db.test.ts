@@ -27,9 +27,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Array as Arr, Duration, Effect, Formatter } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Layer } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { documentTimeKey, listOrderMaxBytes } from "#timeback/schema.ts";
 import { identifierBytes } from "@qti-pie/pantry/qti/limits.ts";
@@ -178,6 +179,11 @@ describe("a list of live items", () => {
         login: readerLogin,
         pool: { instances: 1, kind: "kept" },
       });
+      const scan = gRuntime.DbLayer.make({
+        ...connection,
+        login: scanLogin,
+        pool: { instances: 1, kind: "kept" },
+      });
       const template = yield* publishedOf(`${run}-template`, {
         bytes: 0,
         kind: "item",
@@ -324,6 +330,7 @@ describe("a list of live items", () => {
       yield* Effect.provide(
         Effect.gen(function* read() {
           const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+          const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
           const params = { kind: "item" } as const;
           const members = {
             createdAt: { asc: db.workload.listCreatedAtAsc, desc: db.workload.listCreatedAtDesc },
@@ -411,7 +418,7 @@ describe("a list of live items", () => {
             "after= reads every live key once, in identifier byte order",
           );
 
-          const [count] = [...(yield* db.workload.liveCountOf.once({ facts: {}, params }))];
+          const [count] = [...(yield* scanDb.workload.liveCountOf.once({ facts: {}, params }))];
           assert.strictEqual(
             count?.live,
             BigInt(listed.filter((row) => row.live).length),
@@ -420,7 +427,7 @@ describe("a list of live items", () => {
 
           const term = "FRACTION";
           const found = [
-            ...(yield* db.workload.searchIdentifierAsc.once({
+            ...(yield* scanDb.workload.searchIdentifierAsc.once({
               facts: {},
               params: { ...params, term: folded(term) },
               window: { anchor: { kind: "start" }, size: itemCount },
@@ -436,7 +443,7 @@ describe("a list of live items", () => {
             "the items' search finds the live keys whose title holds the term, any case",
           );
           const [searchCount] = [
-            ...(yield* db.workload.searchCountOf.once({
+            ...(yield* scanDb.workload.searchCountOf.once({
               facts: {},
               params: { ...params, term: folded(term) },
             })),
@@ -444,14 +451,14 @@ describe("a list of live items", () => {
           assert.strictEqual(searchCount?.found, BigInt(found.length), "the search's count");
           const both = { ...params, term: folded(run.toUpperCase()) };
           const everyMatch = [
-            ...(yield* db.workload.searchIdentifierAsc.once({
+            ...(yield* scanDb.workload.searchIdentifierAsc.once({
               facts: {},
               params: both,
               window: { anchor: { kind: "start" }, size: itemCount + 1 },
             })),
           ];
           const [bothCount] = [
-            ...(yield* db.workload.searchCountOf.once({ facts: {}, params: both })),
+            ...(yield* scanDb.workload.searchCountOf.once({ facts: {}, params: both })),
           ];
           assert.deepStrictEqual(
             everyMatch.map((row) => row.identifier),
@@ -514,7 +521,7 @@ describe("a list of live items", () => {
             "a window at the start or after a deep key reads by at most its size and one descents, no scan",
           );
         }),
-        reader,
+        Layer.merge(reader, scan),
         { local: true },
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

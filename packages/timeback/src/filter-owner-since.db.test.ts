@@ -34,6 +34,7 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Console, Duration, Effect, Formatter } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { publishedOf } from "#timeback/sla/documents.ts";
 import {
   analyzed,
@@ -160,6 +161,11 @@ const storeOf = (file: string) =>
       login: readerLogin,
       pool: { instances: 1, kind: "kept" },
     });
+    const scan = gRuntime.DbLayer.make({
+      ...connection,
+      login: scanLogin,
+      pool: { instances: 1, kind: "kept" },
+    });
     const template = yield* publishedOf(`${run}-template`, {
       bytes: 0,
       kind: "item",
@@ -279,7 +285,7 @@ const storeOf = (file: string) =>
       return [row];
     });
 
-    return { current, reader };
+    return { current, reader, scan };
   });
 
 /**
@@ -299,11 +305,11 @@ describe("a filter driven by its owner= and updatedAt>= clauses", () => {
     "lists and counts the owner's live keys updated at or after the instant, in each sort, as the loaded rows hold them",
     (ctx) =>
       Effect.gen(function* ownerSinceLists() {
-        const { current, reader } = yield* storeOf("filter_owner_since");
+        const { current, scan } = yield* storeOf("filter_owner_since");
 
         yield* Effect.provide(
           Effect.gen(function* readDriven() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const members = {
               createdAt: {
                 asc: db.workload.filterOwnerSinceCreatedAtAsc,
@@ -401,7 +407,7 @@ describe("a filter driven by its owner= and updatedAt>= clauses", () => {
               ),
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -411,11 +417,11 @@ describe("a filter driven by its owner= and updatedAt>= clauses", () => {
     "counts by one range of LiveOwner's updatedAt index from the instant and a LiveEntry probe a key in it, never the owner's earlier keys, no scan",
     (ctx) =>
       Effect.gen(function* ownerSinceDrives() {
-        const { current, reader } = yield* storeOf("filter_owner_since_drive");
+        const { current, scan } = yield* storeOf("filter_owner_since_drive");
 
         yield* Effect.provide(
           Effect.gen(function* readDriven() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
 
             yield* searched(
               ctx,
@@ -512,7 +518,7 @@ describe("a filter driven by its owner= and updatedAt>= clauses", () => {
               ),
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

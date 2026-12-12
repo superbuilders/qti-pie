@@ -27,6 +27,7 @@ const logins = [
   "timeback_loader_app",
   "timeback_metadata_app",
   "timeback_reader_app",
+  "timeback_scan_app",
   "timeback_writer_app",
 ] as const;
 

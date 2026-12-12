@@ -1,7 +1,7 @@
 /**
  * Timeback's installation as grizzle's commands that compile it load it: its one schema, over
- * pantry's `Qti`, and its four logins (DRAFT, lane DOC-LEVEL): the reader's, the writer's, the bulk
- * metadata call's and the loader's.
+ * pantry's `Qti`, and its five logins (DRAFT, lane DOC-LEVEL): the reader's, the scan login's, the
+ * writer's, the bulk metadata call's and the loader's.
  *
  * @module
  */
@@ -9,6 +9,7 @@ import {
   timebackLoaderOf,
   timebackMetadataOf,
   timebackReaderOf,
+  timebackScanOf,
   timebackWriterOf,
 } from "#timeback/logins.ts";
 import { TimebackLists } from "#timeback/schema.ts";
@@ -63,7 +64,7 @@ export const timebackTasksAtOnce = tasksAtOnce(qtiServiceDeployment);
 
 /**
  * The sessions one task of the QTI service holds of each login that every task opens: the
- * reader's, the writer's and the bulk metadata call's.
+ * reader's, the scan login's, the writer's and the bulk metadata call's.
  *
  * - `reader` 4: the ALB's peak minute, 31,493 requests (about 525 a second, 2026-12-07 15:50Z,
  *   CloudWatch RequestCount 2026-12-02 to 08), at TargetResponseTime's worst daily p99, 40 ms, is
@@ -74,10 +75,21 @@ export const timebackTasksAtOnce = tasksAtOnce(qtiServiceDeployment);
  *   estimates).
  * - `metadata` 2: a bulk call is one session for its whole transaction, so 2 a task lets a task run a
  *   bulk call beside another without either waiting for a session.
+ * - `scan` 2: the scan login's ({@link timebackScanOf} of `#timeback/logins.ts`), every list read
+ *   whose cost the store's data bounds. A task's scan sessions are a queue of their own behind an
+ *   ALB that knows nothing of them, so at 1 a task two, three or four slow scans at once meet on
+ *   one task with probability 16.7%, 44.4% and 72.2% across 6 tasks (lane SCAN-LOGIN's Neon round),
+ *   and one 110 s scan stops every list of its task; 2 a task lets a fast count pass a long scan.
+ *   Timeback's share holds the 24 since metis raised the server's max_connections to 160, whose
+ *   memory check found about 64 GB of 128 GiB in use at it (QTI-service's ruling, 2026-12-12); the
+ *   tasks' four logins hold 48 + 24 + 24 + 24 = 120 at the bake's 12 tasks. The demand is
+ *   unmeasured: the 86-day replay's kind-bound list calls (325,836, a median day about 1,100, a
+ *   spike day 118,795 counts on 2026-09-15) carry no timestamps or durations, so no overlap of long
+ *   scans is counted from it.
  *
  * @limitKind provisional
  * @owner the QTI service's installation of Timeback (`#timeback/logins.ts` timebackReaderOf,
- *   timebackWriterOf, timebackMetadataOf)
+ *   timebackScanOf, timebackWriterOf, timebackMetadataOf)
  * @unit sessions a task
  * @scope one task of the QTI service, each login's pool
  * @guards a login's sessions past its CONNECTION LIMIT, each refused by the server (53300), and the
@@ -85,9 +97,10 @@ export const timebackTasksAtOnce = tasksAtOnce(qtiServiceDeployment);
  * @measure PlanetScale's timed sample of the service's reads and writes: their peak rate and p99
  *   latency, by Little's law the busy sessions
  * @origin QTI-service's installation sizing, its CloudWatch record (~/.cache/qti-service/aws-trilogy.md)
+ * @revalidate `scan` by the T1 rehearsal's queue-wait probe: a list call's wait for a scan session at the bake's peak
  * @recorded 2026-12-11
  */
-export const timebackPoolPerTask = { metadata: 2, reader: 4, writer: 2 } as const;
+export const timebackPoolPerTask = { metadata: 2, reader: 4, scan: 2, writer: 2 } as const;
 
 /**
  * The sessions of Timeback's loader login the QTI service's installation admits at once: the bulk
@@ -110,15 +123,16 @@ const loaderConnections = 16;
 
 /**
  * The sessions of each login the QTI service's installation of Timeback admits at once, each
- * login's total across the service's tasks: the reader's, the writer's and the bulk metadata
- * call's, each its pool a task ({@link timebackPoolPerTask}) times the tasks that run at once
- * ({@link timebackTasksAtOnce}); and the loader's ({@link loaderConnections}), whose writers are
- * no task's.
+ * login's total across the service's tasks: the reader's, the scan login's, the writer's and the
+ * bulk metadata call's, each its pool a task ({@link timebackPoolPerTask}) times the tasks that run
+ * at once ({@link timebackTasksAtOnce}); and the loader's ({@link loaderConnections}), whose
+ * writers are no task's.
  */
 export const timebackConnections = {
   loader: loaderConnections,
   metadata: timebackPoolPerTask.metadata * timebackTasksAtOnce,
   reader: timebackPoolPerTask.reader * timebackTasksAtOnce,
+  scan: timebackPoolPerTask.scan * timebackTasksAtOnce,
   writer: timebackPoolPerTask.writer * timebackTasksAtOnce,
 } as const;
 
@@ -127,6 +141,7 @@ export const timebackConnections = {
  */
 export const logins = [
   timebackReaderOf({ connections: timebackConnections.reader }),
+  timebackScanOf({ connections: timebackConnections.scan }),
   timebackWriterOf({ connections: timebackConnections.writer }),
   timebackMetadataOf({ connections: timebackConnections.metadata }),
   timebackLoaderOf({ connections: timebackConnections.loader }),

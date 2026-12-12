@@ -30,7 +30,7 @@ import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Duration, Effect, Formatter } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
-import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { titleOrderOf } from "#timeback/fold.ts";
 import { publishedOf } from "#timeback/sla/documents.ts";
 import {
@@ -151,9 +151,9 @@ describe("a filter of a title= clause", () => {
         login: loaderLogin,
         pool: { instances: 1, kind: "kept" },
       });
-      const reader = gRuntime.DbLayer.make({
+      const scan = gRuntime.DbLayer.make({
         ...connection,
-        login: readerLogin,
+        login: scanLogin,
         pool: { instances: 1, kind: "kept" },
       });
       const template = yield* publishedOf(`${run}-template`, {
@@ -203,7 +203,7 @@ describe("a filter of a title= clause", () => {
 
       yield* Effect.provide(
         Effect.gen(function* readDriven() {
-          const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+          const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
           const members = {
             createdAt: {
               asc: db.workload.filterTitledCreatedAtAsc,
@@ -331,7 +331,7 @@ describe("a filter of a title= clause", () => {
             ),
           );
         }),
-        reader,
+        scan,
         { local: true },
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

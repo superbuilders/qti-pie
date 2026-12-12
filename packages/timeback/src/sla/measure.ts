@@ -80,6 +80,7 @@ import { Client } from "pg";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { itemsMetadataMax, testItemRefsMax } from "#timeback/logins.ts";
@@ -452,6 +453,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
     loader: gRuntime.roleNameOf(loaderLogin, { kind: "prefixed", prefix: database }),
     metadata: gRuntime.roleNameOf(metadataLogin, { kind: "prefixed", prefix: database }),
     reader: gRuntime.roleNameOf(readerLogin, { kind: "prefixed", prefix: database }),
+    scan: gRuntime.roleNameOf(scanLogin, { kind: "prefixed", prefix: database }),
     writer: gRuntime.roleNameOf(writerLogin, { kind: "prefixed", prefix: database }),
   };
   const width = Math.min(availableParallelism(), timebackConnections.loader);
@@ -459,6 +461,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
   const writerConnection = yield* primedConnection(writerLogin);
   const metadataConnection = yield* primedConnection(metadataLogin);
   const readerConnection = yield* primedConnection(readerLogin);
+  const scanConnection = yield* primedConnection(scanLogin);
   const loaderLayer = gRuntime.DbLayer.make({
     ...loaderConnection,
     login: loaderLogin,
@@ -492,6 +495,11 @@ const measureSlas = Effect.gen(function* measureSlas() {
   const readerLayer = gRuntime.DbLayer.make({
     ...readerConnection,
     login: readerLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
+  const scanLayer = gRuntime.DbLayer.make({
+    ...scanConnection,
+    login: scanLogin,
     pool: { instances: 1, kind: "kept" },
   });
   const scenarios: Scenario[] = [];
@@ -954,9 +962,10 @@ const measureSlas = Effect.gen(function* measureSlas() {
     yield* Effect.provide(
       Effect.gen(function* lists() {
         const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+        const scan = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
         const params = { kind: "item" } as const;
         const [count] = [
-          ...(yield* perCall(readerLogin)(db.workload.liveCountOf.once({ facts: {}, params }))),
+          ...(yield* perCall(scanLogin)(scan.workload.liveCountOf.once({ facts: {}, params }))),
         ];
         const live = Number(count?.live ?? 0n);
         if (live < config.listItems) {
@@ -1036,6 +1045,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
           },
         };
         const timedRead = <A, B, E, R>(
+          on: "reader" | "scan",
           call: string,
           once: () => Effect.Effect<A, E, R>,
           explain: () => Effect.Effect<
@@ -1045,8 +1055,9 @@ const measureSlas = Effect.gen(function* measureSlas() {
           >,
         ) =>
           Effect.gen(function* oneListRead() {
-            const runs = yield* timedRuns(roles.reader, () => perCall(readerLogin)(once()), false);
-            const explained = yield* perCall(readerLogin)(explain());
+            const login = on === "reader" ? readerLogin : scanLogin;
+            const runs = yield* timedRuns(roles[on], () => perCall(login)(once()), false);
+            const explained = yield* perCall(login)(explain());
             yield* record({
               call,
               counts: {
@@ -1054,7 +1065,7 @@ const measureSlas = Effect.gen(function* measureSlas() {
                 executionMs: [explained.executionMs],
                 plan: planNodesOf(explained.plan),
               },
-              login: "timeback_reader_app",
+              login: on === "reader" ? "timeback_reader_app" : "timeback_scan_app",
               runs,
               shape,
               summary: summaryOf(runs),
@@ -1062,22 +1073,25 @@ const measureSlas = Effect.gen(function* measureSlas() {
           });
         const search = { facts: {}, params: { ...params, term: "\u{1f50e}none" } };
         yield* timedRead(
+          "reader",
           "itemRepliesOf (a page's keys)",
           () => db.workload.itemRepliesOf.once(keyed),
           () => db.workload.itemRepliesOf.explainAnalyze(keyed),
         );
         yield* timedRead(
+          "scan",
           "liveCountOf",
-          () => db.workload.liveCountOf.once({ facts: {}, params }),
-          () => db.workload.liveCountOf.explainAnalyze({ facts: {}, params }),
+          () => scan.workload.liveCountOf.once({ facts: {}, params }),
+          () => scan.workload.liveCountOf.explainAnalyze({ facts: {}, params }),
         );
         yield* timedRead(
+          "scan",
           "searchCountOf (a term no key holds)",
-          () => db.workload.searchCountOf.once(search),
-          () => db.workload.searchCountOf.explainAnalyze(search),
+          () => scan.workload.searchCountOf.once(search),
+          () => scan.workload.searchCountOf.explainAnalyze(search),
         );
       }),
-      readerLayer,
+      Layer.merge(readerLayer, scanLayer),
       { local: true },
     );
   }

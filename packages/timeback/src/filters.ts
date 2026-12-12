@@ -2346,15 +2346,38 @@ export const filterTitledCountOf = g.answered(
 );
 
 /**
- * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
- * window, and their count, driven by no clause (`filter*`), by the keys a filter of `identifier=`
- * clauses names (`filterIdentifiers*`), by a `title=` clause (`filterTitled*`), by an `owner=`
- * clause the filter requires (`filterOwner*`), by it and an `updatedAt>=` clause beside it
- * (`filterOwnerSince*`), by one equality facet it requires (`filterFacet*`), or by an item's test
- * facet (`filterItemFacet*`). A page's replies are its kind's `itemRepliesOf`,
+ * The filtered lists whose cost the call's input bounds, the reader's (`#timeback/logins.ts`
+ * `timebackReaderOf`): the keys a filter of `identifier=` clauses names (`filterIdentifiers*`),
+ * every sort a keyed and numbered window, and their count, O(k log n) reads for the k keys named
+ * and a probe a clause a key, never the kind's other keys. A page's replies are its kind's `itemRepliesOf`,
  * `stimulusRepliesOf` or `testRepliesOf`.
  */
-export const filterMembers = {
+export const filterPageMembers = {
+  filterIdentifiersCountOf,
+  filterIdentifiersCreatedAtAsc: g.answered(g.paged(identifiersListingOf("createdAt", "asc"))),
+  filterIdentifiersCreatedAtDesc: g.answered(g.paged(identifiersListingOf("createdAt", "desc"))),
+  filterIdentifiersIdentifierAsc: g.answered(g.paged(identifiersIdentifierListingOf("asc"))),
+  filterIdentifiersIdentifierDesc: g.answered(g.paged(identifiersIdentifierListingOf("desc"))),
+  filterIdentifiersTitleAsc: g.answered(g.paged(identifiersListingOf("titleOrder", "asc"))),
+  filterIdentifiersTitleDesc: g.answered(g.paged(identifiersListingOf("titleOrder", "desc"))),
+  filterIdentifiersUpdatedAtAsc: g.answered(g.paged(identifiersListingOf("updatedAt", "asc"))),
+  filterIdentifiersUpdatedAtDesc: g.answered(g.paged(identifiersListingOf("updatedAt", "desc"))),
+} as const;
+
+/**
+ * The filtered lists whose cost the store's data bounds, not the call's input, the scan login's
+ * (`#timeback/logins.ts` `timebackScanOf`): every sort of the unfiltered lists, each a keyed and
+ * numbered window, and their count, driven by no clause (`filter*`, a walk of the kind's live keys,
+ * each tested), by a `title=` clause (`filterTitled*`, O(d), d the title's live keys, sorted), by
+ * an `owner=` clause the filter requires (`filterOwner*`, O(d) for the owner's d live keys where
+ * the other clauses fail), by it and an `updatedAt>=` clause beside it (`filterOwnerSince*`, O(w)
+ * for the owner's w keys in the window, sorted), by one equality facet it requires (`filterFacet*`)
+ * or by an item's test facet (`filterItemFacet*`), O(d) for the value's d keys, each tested by the
+ * other clauses; each count reads every key the filter admits, at worst the kind's live keys. A
+ * page's replies are its kind's `itemRepliesOf`,
+ * `stimulusRepliesOf` or `testRepliesOf`.
+ */
+export const filterScanMembers = {
   filterCountOf,
   filterCreatedAtAsc: g.answered(g.paged(filteredListingOf("createdAt", "asc"))),
   filterCreatedAtDesc: g.answered(g.paged(filteredListingOf("createdAt", "desc"))),
@@ -2369,15 +2392,6 @@ export const filterMembers = {
   filterFacetUpdatedAtDesc: g.answered(g.paged(facetListingOf("updatedAt", "desc"))),
   filterIdentifierAsc: g.answered(g.paged(filteredIdentifierListingOf("asc"))),
   filterIdentifierDesc: g.answered(g.paged(filteredIdentifierListingOf("desc"))),
-  filterIdentifiersCountOf,
-  filterIdentifiersCreatedAtAsc: g.answered(g.paged(identifiersListingOf("createdAt", "asc"))),
-  filterIdentifiersCreatedAtDesc: g.answered(g.paged(identifiersListingOf("createdAt", "desc"))),
-  filterIdentifiersIdentifierAsc: g.answered(g.paged(identifiersIdentifierListingOf("asc"))),
-  filterIdentifiersIdentifierDesc: g.answered(g.paged(identifiersIdentifierListingOf("desc"))),
-  filterIdentifiersTitleAsc: g.answered(g.paged(identifiersListingOf("titleOrder", "asc"))),
-  filterIdentifiersTitleDesc: g.answered(g.paged(identifiersListingOf("titleOrder", "desc"))),
-  filterIdentifiersUpdatedAtAsc: g.answered(g.paged(identifiersListingOf("updatedAt", "asc"))),
-  filterIdentifiersUpdatedAtDesc: g.answered(g.paged(identifiersListingOf("updatedAt", "desc"))),
   filterItemFacetCountOf,
   filterItemFacetCreatedAtAsc: g.answered(g.paged(itemFacetListingOf("createdAt", "asc"))),
   filterItemFacetCreatedAtDesc: g.answered(g.paged(itemFacetListingOf("createdAt", "desc"))),

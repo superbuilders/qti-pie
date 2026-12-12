@@ -37,9 +37,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
-import { Console, Effect } from "effect";
+import { Console, Effect, Layer } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { loadInputOf, loadTestInputOf, publishedOf, rekeyed } from "#timeback/sla/documents.ts";
 
@@ -203,6 +204,11 @@ const loadedStore = Effect.gen(function* loadedStore() {
     login: readerLogin,
     pool: { instances: 1, kind: "kept" },
   });
+  const scan = gRuntime.DbLayer.make({
+    ...connection,
+    login: scanLogin,
+    pool: { instances: 1, kind: "kept" },
+  });
   const template = yield* publishedOf(`${run}-template`, {
     bytes: 0,
     kind: "item",
@@ -265,7 +271,7 @@ const loadedStore = Effect.gen(function* loadedStore() {
       (client) => Effect.promise(() => client.end()),
     );
 
-  return { analyzed: maintained("ANALYZE"), loader, maintained, reader, rows, run };
+  return { analyzed: maintained("ANALYZE"), loader, maintained, reader, rows, run, scan };
 });
 
 describe("a list of one index range a page", () => {
@@ -273,11 +279,12 @@ describe("a list of one index range a page", () => {
     "lists a facet value's keys and a range of its sort field by one range, and a filter by one pass a rule",
     () =>
       Effect.gen(function* facets() {
-        const { reader, rows, run } = yield* loadedStore;
+        const { reader, rows, run, scan } = yield* loadedStore;
 
         yield* Effect.provide(
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const params = { facet: "type", kind: "item", value: "text-entry" } as const;
             const window = { anchor: { kind: "start" }, size: pageSize } as const;
             const matching = rows
@@ -294,7 +301,9 @@ describe("a list of one index range a page", () => {
               matching.slice(0, pageSize),
               "a facet value's first page, oldest first",
             );
-            const [facetCount] = [...(yield* db.workload.facetCountOf.once({ facts: {}, params }))];
+            const [facetCount] = [
+              ...(yield* scanDb.workload.facetCountOf.once({ facts: {}, params })),
+            ];
             assert.strictEqual(facetCount?.found, BigInt(matching.length), "the facet's count");
 
             const from = 100;
@@ -335,11 +344,11 @@ describe("a list of one index range a page", () => {
             );
 
             const [live] = [
-              ...(yield* db.workload.liveCountOf.once({ facts: {}, params: { kind: "item" } })),
+              ...(yield* scanDb.workload.liveCountOf.once({ facts: {}, params: { kind: "item" } })),
             ];
             assert.strictEqual(live?.live, BigInt(itemCount), "the kind's live count");
             const countReads = readsOf(
-              yield* db.workload.liveCountOf.measure({ facts: {}, params: { kind: "item" } }),
+              yield* scanDb.workload.liveCountOf.measure({ facts: {}, params: { kind: "item" } }),
             );
             yield* Console.log(JSON.stringify({ countReads }));
             assert.isAbove(countReads.length, 0, "the count reads a table");
@@ -359,7 +368,7 @@ describe("a list of one index range a page", () => {
               ],
             } as const;
             const filtered = [
-              ...(yield* db.workload.filterIdentifierAsc.once({
+              ...(yield* scanDb.workload.filterIdentifierAsc.once({
                 facts: {},
                 params: filterParams,
                 window,
@@ -378,7 +387,7 @@ describe("a list of one index range a page", () => {
               ],
             } as const;
             const ored = [
-              ...(yield* db.workload.filterIdentifierAsc.once({
+              ...(yield* scanDb.workload.filterIdentifierAsc.once({
                 facts: {},
                 params: orParams,
                 window,
@@ -393,7 +402,7 @@ describe("a list of one index range a page", () => {
               "a filter of two alternatives, by identifier",
             );
             const [filterCount] = [
-              ...(yield* db.workload.filterCountOf.once({ facts: {}, params: filterParams })),
+              ...(yield* scanDb.workload.filterCountOf.once({ facts: {}, params: filterParams })),
             ];
             assert.strictEqual(
               filterCount?.found,
@@ -405,17 +414,17 @@ describe("a list of one index range a page", () => {
             const bound = itemCount + pageSize + 1 + clauses * itemCount;
             const scans = {
               and: readsOf(
-                yield* db.workload.filterIdentifierAsc.measure({
+                yield* scanDb.workload.filterIdentifierAsc.measure({
                   facts: {},
                   params: filterParams,
                   window,
                 }),
               ),
               count: readsOf(
-                yield* db.workload.filterCountOf.measure({ facts: {}, params: filterParams }),
+                yield* scanDb.workload.filterCountOf.measure({ facts: {}, params: filterParams }),
               ),
               or: readsOf(
-                yield* db.workload.filterIdentifierAsc.measure({
+                yield* scanDb.workload.filterIdentifierAsc.measure({
                   facts: {},
                   params: orParams,
                   window,
@@ -433,7 +442,7 @@ describe("a list of one index range a page", () => {
               );
             }
           }),
-          reader,
+          Layer.merge(reader, scan),
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -442,11 +451,11 @@ describe("a list of one index range a page", () => {
     "walks the exporter's updatedAt window in identifier order from the page's anchor (grizzle's PAGED-WALK fence): rows the oracle's, wide and narrow; analysed, a limit over the window's filter over one index walk, no sort; one descent and at most k·n/m + k entries a page",
     () =>
       Effect.gen(function* exporterWalk() {
-        const { analyzed, reader, rows } = yield* loadedStore;
+        const { analyzed, rows, scan } = yield* loadedStore;
 
         yield* Effect.provide(
           Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const window = { anchor: { kind: "start" }, size: pageSize } as const;
 
             const walked = {
@@ -519,7 +528,7 @@ describe("a list of one index range a page", () => {
               "the exporter's page walks the identifier order from its anchor: one descent, at most k·n/m + k entries, no scan",
             );
           }),
-          reader,
+          scan,
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -528,13 +537,13 @@ describe("a list of one index range a page", () => {
     "walks at most k entries and 2 a day's stream a page of a narrow window, whatever the kind's size (known red: the fence walks about n entries a page of a narrow window until the bounded per-day merge on (kind, updated_day, identifier) lands after Sunday, QTI-service's ruling 2026-12-12)",
     () =>
       Effect.gen(function* narrowWalk() {
-        const { analyzed, reader } = yield* loadedStore;
+        const { analyzed, scan } = yield* loadedStore;
         const streams = 1;
         const entryBound = pageSize + 2 * streams;
         yield* analyzed;
         const walk = yield* Effect.provide(
           Effect.gen(function* measure() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
 
             return yield* db.workload.updatedWindowIdentifierAsc.measure({
               facts: {},
@@ -542,7 +551,7 @@ describe("a list of one index range a page", () => {
               window: { anchor: { kind: "start" }, size: pageSize },
             });
           }),
-          reader,
+          scan,
           { local: true },
         );
         yield* Console.log(JSON.stringify({ entryBound, narrowWalk: readsOf(walk) }));
@@ -562,7 +571,7 @@ describe("a list of one index range a page", () => {
     "counts a kind's live keys by one range of LiveEntry's kind-led index in every statistics state, analysed with no page all-visible and vacuumed, over kinds in skew (grizzle NO-ADVICE-LAW-2's kind-count fence): no scan, one descent, a row each",
     () =>
       Effect.gen(function* analysedLiveCount() {
-        const { loader, maintained, reader, rows, run } = yield* loadedStore;
+        const { loader, maintained, rows, run, scan } = yield* loadedStore;
         const tests = yield* Effect.forEach(
           Array.from({ length: testCount }, (_, k) => `${run}-t${String(k).padStart(2, "0")}`),
           (identifier) =>
@@ -587,7 +596,7 @@ describe("a list of one index range a page", () => {
         const countsIn = (state: string) =>
           Effect.provide(
             Effect.gen(function* measure() {
-              const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+              const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
               for (const [kind, keys] of loaded) {
                 const params = { kind } as const;
                 const [counted] = [...(yield* db.workload.liveCountOf.once({ facts: {}, params }))];
@@ -620,7 +629,7 @@ describe("a list of one index range a page", () => {
                 );
               }
             }),
-            reader,
+            scan,
             { local: true },
           );
 

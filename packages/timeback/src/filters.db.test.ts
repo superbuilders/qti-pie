@@ -26,9 +26,10 @@ import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Console, Duration, Effect, Formatter, Option, Result } from "effect";
+import { Console, Duration, Effect, Formatter, Option, Result, Layer } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
+import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Json } from "#timeback/list-facts.ts";
 import { columnFacetsOf, listFactsOf, testModesOf } from "#timeback/list-facts.ts";
@@ -572,6 +573,11 @@ const filtersStore = (file: string) =>
       login: readerLogin,
       pool: { instances: 1, kind: "kept" },
     });
+    const scan = gRuntime.DbLayer.make({
+      ...connection,
+      login: scanLogin,
+      pool: { instances: 1, kind: "kept" },
+    });
     const items: Row[] = Array.from({ length: 8 }, (_, k) => ({
       createdAt: epoch + BigInt(((k * 3) % 8) * 1000) * 1000n,
       identifier: `${run}-i${String(k)}`,
@@ -1047,7 +1053,7 @@ const filtersStore = (file: string) =>
       },
     ];
 
-    return { itemFacets, itemPool, items, loadedRows, reader, testFacets, testPool, tests };
+    return { itemFacets, itemPool, items, loadedRows, reader, scan, testFacets, testPool, tests };
   });
 
 describe("a filtered list", () => {
@@ -1055,12 +1061,22 @@ describe("a filtered list", () => {
     "lists and counts exactly the live keys upstream's WHERE clause keeps, under each junction and facet",
     (ctx) =>
       Effect.gen(function* filters() {
-        const { itemFacets, itemPool, items, loadedRows, reader, testFacets, testPool, tests } =
-          yield* filtersStore("filters");
+        const {
+          itemFacets,
+          itemPool,
+          items,
+          loadedRows,
+          reader,
+          scan,
+          testFacets,
+          testPool,
+          tests,
+        } = yield* filtersStore("filters");
 
         yield* Effect.provide(
           Effect.gen(function* read() {
             const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const [toolsReply] = [
               ...(yield* db.workload.testReplyOf.once({
                 facts: {},
@@ -1073,7 +1089,7 @@ describe("a filtered list", () => {
               "a test's toolsEnabled, loaded through toolsFactsOf as the driver loads it, served back whole",
             );
             const levelled = [
-              ...(yield* db.workload.keysWithMetadata.once({
+              ...(yield* scanDb.workload.keysWithMetadata.once({
                 facts: {},
                 params: { depth: 1n, kind: "item", path: "level", value: "x1" },
               })),
@@ -1102,12 +1118,12 @@ describe("a filtered list", () => {
               const params = { ...rows, kind };
 
               return Effect.all([
-                db.workload.filterIdentifierAsc.once({
+                scanDb.workload.filterIdentifierAsc.once({
                   facts: {},
                   params,
                   window: { anchor: { kind: "start" }, size: listWindow },
                 }),
-                db.workload.filterCountOf.once({ facts: {}, params }),
+                scanDb.workload.filterCountOf.once({ facts: {}, params }),
               ]);
             };
             const ownerDrivenOf = (
@@ -1126,12 +1142,12 @@ describe("a filtered list", () => {
               const params = { ...rows, kind, owner };
 
               return Effect.all([
-                db.workload.filterOwnerIdentifierAsc.once({
+                scanDb.workload.filterOwnerIdentifierAsc.once({
                   facts: {},
                   params,
                   window: { anchor: { kind: "start" }, size: 100 },
                 }),
-                db.workload.filterOwnerCountOf.once({ facts: {}, params }),
+                scanDb.workload.filterOwnerCountOf.once({ facts: {}, params }),
               ]);
             };
             const facetDrivenOf = (
@@ -1154,12 +1170,16 @@ describe("a filtered list", () => {
 
               return kind === "item"
                 ? Effect.all([
-                    db.workload.filterItemFacetIdentifierAsc.once({ facts: {}, params, window }),
-                    db.workload.filterItemFacetCountOf.once({ facts: {}, params }),
+                    scanDb.workload.filterItemFacetIdentifierAsc.once({
+                      facts: {},
+                      params,
+                      window,
+                    }),
+                    scanDb.workload.filterItemFacetCountOf.once({ facts: {}, params }),
                   ])
                 : Effect.all([
-                    db.workload.filterFacetIdentifierAsc.once({ facts: {}, params, window }),
-                    db.workload.filterFacetCountOf.once({ facts: {}, params }),
+                    scanDb.workload.filterFacetIdentifierAsc.once({ facts: {}, params, window }),
+                    scanDb.workload.filterFacetCountOf.once({ facts: {}, params }),
                   ]);
             };
             const caseOf = (
@@ -1444,7 +1464,7 @@ describe("a filtered list", () => {
                     } else {
                       const { keeps, kind, value } = listFacets[one.facet];
                       const [counted] = [
-                        ...(yield* db.workload.facetCountOf.once({
+                        ...(yield* scanDb.workload.facetCountOf.once({
                           facts: {},
                           params: { facet: one.facet, kind, value },
                         })),
@@ -1583,9 +1603,9 @@ describe("a filtered list", () => {
                     const params = { ...rows, kind: "item" } as const;
                     const param = `${list}[1].pattern`;
                     const failures = [
-                      yield* Effect.flip(db.workload.filterCountOf.once({ facts: {}, params })),
+                      yield* Effect.flip(scanDb.workload.filterCountOf.once({ facts: {}, params })),
                       yield* Effect.flip(
-                        db.workload.filterIdentifierAsc.once({
+                        scanDb.workload.filterIdentifierAsc.once({
                           facts: {},
                           params,
                           window: { anchor: { kind: "start" }, size: 10 },
@@ -1855,7 +1875,10 @@ describe("a filtered list", () => {
                     const explained = [
                       {
                         member: "filterCountOf",
-                        ran: yield* db.workload.filterCountOf.explainAnalyze({ facts: {}, params }),
+                        ran: yield* scanDb.workload.filterCountOf.explainAnalyze({
+                          facts: {},
+                          params,
+                        }),
                       },
                       ...(yield* Effect.forEach(
                         [
@@ -1870,7 +1893,7 @@ describe("a filtered list", () => {
                         ] as const,
                         (member) =>
                           Effect.map(
-                            db.workload[member].explainAnalyze({ facts: {}, params, window }),
+                            scanDb.workload[member].explainAnalyze({ facts: {}, params, window }),
                             (ran) => ({ member, ran }),
                           ),
                       )),
@@ -1911,7 +1934,7 @@ describe("a filtered list", () => {
               ),
             );
           }),
-          reader,
+          Layer.merge(reader, scan),
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -1920,11 +1943,11 @@ describe("a filtered list", () => {
     "reads LiveEntry once a key and once a clause beside an owner ~ and a metadata ~ clause, no scan (known red: grizzle e09f6a89's per-key ~ test re-reads the key's own LiveEntry row, 386 reads against 385; grizzle PERKEY-BOUND part 2, ~19:00Z 12-12, car P its witness, turns it green)",
     () =>
       Effect.gen(function* budgetCase() {
-        const { items, reader } = yield* filtersStore("filters_budget");
+        const { items, reader, scan } = yield* filtersStore("filters_budget");
 
         yield* Effect.provide(
           Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+            const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
             const budgetRows = noRows();
             matchClause("owner", (row) => row.owner, textPatterns.owner[0]).program(
               budgetRows,
@@ -1934,7 +1957,7 @@ describe("a filtered list", () => {
             const budgetParams = { ...budgetRows, kind: "item" } as const;
             const measured = [
               {
-                measure: yield* db.workload.filterIdentifierAsc.measure({
+                measure: yield* scanDb.workload.filterIdentifierAsc.measure({
                   facts: {},
                   params: budgetParams,
                   window: { anchor: { kind: "start" }, size: 3 },
@@ -1942,7 +1965,7 @@ describe("a filtered list", () => {
                 member: "filterIdentifierAsc",
               },
               {
-                measure: yield* db.workload.filterCountOf.measure({
+                measure: yield* scanDb.workload.filterCountOf.measure({
                   facts: {},
                   params: budgetParams,
                 }),
@@ -1979,7 +2002,7 @@ describe("a filtered list", () => {
               `an owner ~ and a metadata ~ clause, each required: each relation read by index alone, no scan, the kind's live keys read once and once a clause (descents within live + page + 1 + clauses x live = ${String(budget)}, rows within twice that), `,
             );
           }),
-          reader,
+          Layer.merge(reader, scan),
           { local: true },
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),

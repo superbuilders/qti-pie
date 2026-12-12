@@ -1,12 +1,14 @@
 /**
- * Timeback's three logins over its level and their programs: the reader's, which serves every GET
- * as one statement of key probes over the texts each write stores ({@link itemReplyOf},
- * {@link stimulusReplyOf}, {@link testReplyOf}, {@link replyAt}, {@link testItemsOf},
- * {@link testItemListingsOf}); the writer's, which serves every live write as one keyed
- * read, then one ChangeSet; and the loader's, which states TimeBack's history as it was, its times
- * and revisions included, and writes the revision floor at the freeze. The login is the trust
- * boundary: a process that serves reads holds no write, and a live writer states no time, no
- * revision and no source, which its members compute from the database's clock, the change they
+ * Timeback's logins over its level and their programs: the reader's, which serves every GET whose
+ * cost its input bounds, by key or by page, as one statement of key probes over the texts each
+ * write stores ({@link itemReplyOf}, {@link stimulusReplyOf}, {@link testReplyOf}, {@link replyAt},
+ * {@link testItemsOf}, {@link testItemListingsOf}) or one index range a window; the scan login's,
+ * which serves every list read whose cost the store's data bounds (a count, a search, a pattern, a
+ * filter that walks its keys), under an sla of its own; the writer's, which serves every live write
+ * as one keyed read, then one ChangeSet; and the loader's, which states TimeBack's history as it
+ * was, its times and revisions included, and writes the revision floor at the freeze. The login is
+ * the trust boundary: a process that serves reads holds no write, and a live writer states no time,
+ * no revision and no source, which its members compute from the database's clock, the change they
  * follow and the floor. The loader's login is dropped once the freeze's last delta is loaded.
  *
  * **Every write is one call of one member** after one keyed read ({@link documentOf}, or
@@ -50,8 +52,8 @@ import {
 import { rubricRowsOf } from "@qti-pie/ledger/rubrics.ts";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
-import { facetMembers } from "#timeback/facet-lists.ts";
-import { filterMembers } from "#timeback/filters.ts";
+import { facetPageMembers, facetScanMembers } from "#timeback/facet-lists.ts";
+import { filterPageMembers, filterScanMembers } from "#timeback/filters.ts";
 import { createdOrdinalOf } from "#timeback/ordinal.ts";
 import { stampedNow } from "#timeback/stamp.ts";
 import {
@@ -188,6 +190,16 @@ export const MetadataWriter = g.role(TimebackLists, "metadata", g.wholeEntriesOf
  * The reader role: every relation whole, writing nothing.
  */
 export const Reader = g.role(TimebackLists, "reader", g.wholeEntriesOf(TimebackLists), {
+  contexts: [],
+  scope: {},
+  writes: {},
+});
+
+/**
+ * The scan role: as the reader's, every relation whole and writing nothing, for the scan login's
+ * own sessions (grizzle puts every role in exactly one login).
+ */
+export const Scanner = g.role(TimebackLists, "scan", g.wholeEntriesOf(TimebackLists), {
   contexts: [],
   scope: {},
   writes: {},
@@ -3756,7 +3768,9 @@ const clock = { now: "micros" } as const;
 export const timebackReaderSla = { millis: 16929 } as const;
 
 /**
- * The reader's login: every GET's keyed reads, and the reads a write decides by before it writes
+ * The reader's login: every GET's reads whose cost the call's input bounds, by its keys or by its
+ * window ({@link readerMembers}), never a read whose cost the store's data bounds, which is the
+ * scan login's ({@link timebackScanOf}); and the reads a write decides by before it writes
  * (`documentsOf` for the metadata route; `mediaUrlsOf`, `mediaAbsentOf`, `mediaExtensionsOf`,
  * `contentNameKeysOf` and `modulePathsOf` for a live publish's media; the GETs' `sent` for the
  * unchanged check), so the writer's pool carries only writes (QTI-service's GRADE, 2026-12-12). A
@@ -3775,36 +3789,58 @@ export const timebackReaderOf = (limit: LoginLimit) =>
   g.login(TimebackLists, "timeback_reader_app", [Reader], {
     connections: limit.connections,
     sla: timebackReaderSla,
-    workload: [
-      g.workload(Reader, {
-        ...facetMembers,
-        ...filterMembers,
-        ...listMembers,
-        choiceRenamesOf,
-        contentNameKeysOf,
-        documentsOf,
-        feedbackOf,
-        gradingReadAt,
-        gradingReadOf,
-        itemReplyOf,
-        keysOfKind,
-        keysWithMetadata,
-        mediaAbsentOf,
-        mediaExtensionsOf,
-        mediaUrlsOf,
-        modulePathsOf,
-        replyAt,
-        sourceOf,
-        standingsOf,
-        stimulusReplyOf,
-        testEditOf,
-        testItemListingsOf,
-        testItemsOf,
-        testReplyOf,
-        versionsOf,
-        ...keyReads,
-      }),
-    ],
+    workload: [g.workload(Reader, readerMembers)],
+  });
+
+/**
+ * The most one call of `timeback_scan_app` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: upstream's own bound on the same calls. beyond-qti-2 answered every list call, counts and
+ * scans among them, from one shared pool whose sessions set `statement_timeout` 110,000 ms
+ * (9d08345 `src/db/pool.ts` `poolOptions`), and its slowest list filters (rawXml~) answered 200 at
+ * a p95 of 99.5 s, so a scan here killed below 110 s would answer 503 where upstream answered 200.
+ * The login's sessions are few and its own ({@link timebackScanOf}), so a scan held to the bound
+ * holds no reader's session.
+ *
+ * @limitKind provisional
+ * @owner Timeback's timeback_scan_app (`#timeback/logins.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its session; a scan past it is killed (25P03, 25P04)
+ * @measure the worst server time of a kind-bound list read at TimeBack's size on PS-1280
+ * @evidence ~/.cache/qti-merge/beyond-qti-2 (9d08345) src/db/pool.ts, statement_timeout "110000"
+ * @environment upstream production (Aurora), every list call on one 25-session pool a task
+ * @revalidate the PS-1280 run on Saturday 2026-12-13: the worst kind-bound read measured there, against this bound
+ * @origin lane SCAN-LOGIN (2026-12-12): a kind-bound read keeps upstream's answer, 200 within 110 s
+ * @recorded 2026-12-12
+ */
+export const timebackScanSla = { millis: 110000 } as const;
+
+/**
+ * The scan login: every list read whose cost the store's data bounds, not the call's input
+ * ({@link scanMembers}): a count, a search or pattern listing, a filter that walks the keys its
+ * clause admits, and the exporter's fenced walk, each up to the kind's live keys. Its sla is
+ * upstream's ({@link timebackScanSla}) and its sessions are its own, so a long scan never holds a
+ * session of the reader, whose sla is held to its keyed and paged reads. At the connection limit
+ * its installation states (pantry's `LoginLimit`).
+ *
+ * Routing contract: a list call holds at most one scan session at once. A call whose window and
+ * count are both this login's runs them one after the other on one session, never holding one
+ * session while it asks for a second, which a task's few sessions would deadlock on. A call whose
+ * window is the reader's and count this login's may run the two at once, two READ COMMITTED
+ * snapshots, as upstream did (beyond-qti-2 9d08345 `src/db/document-store.ts` `list`: the page and
+ * its `count(*)` under `Promise.all`, each its own statement on the pool).
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
+ */
+export const timebackScanOf = (limit: LoginLimit) =>
+  g.login(TimebackLists, "timeback_scan_app", [Scanner], {
+    connections: limit.connections,
+    sla: timebackScanSla,
+    workload: [g.workload(Scanner, scanMembers)],
   });
 
 /**
@@ -4076,6 +4112,11 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
  * The type of the reader's login, which the runtime serves its committed workload as.
  */
 export type TimebackReaderAppLogin = ReturnType<typeof timebackReaderOf>;
+
+/**
+ * The type of the scan login.
+ */
+export type TimebackScanAppLogin = ReturnType<typeof timebackScanOf>;
 
 /**
  * The type of the writer's login.
@@ -4435,11 +4476,11 @@ export const testRepliesOf = g.answered(
 );
 
 /**
- * The list members of the reader: each kind's live listing in every sort, its search listing
- * (items' `query=`) and its pattern search listing (tests' and stimuli's `query=`), each paged;
- * their counts; and each page's replies.
+ * The list members whose cost the call's input bounds, the reader's: each kind's live listing in
+ * every sort, paged, one descent of its order's index and its window's entries, O(log n + offset +
+ * size); and each page's replies, one key's reads a listed key.
  */
-export const listMembers = {
+export const listPageMembers = {
   itemRepliesOf,
   listCreatedAtAsc: g.answered(g.paged(listingOf("createdAt", "asc"))),
   listCreatedAtDesc: g.answered(g.paged(listingOf("createdAt", "desc"))),
@@ -4449,6 +4490,18 @@ export const listMembers = {
   listTitleDesc: g.answered(g.paged(listingOf("titleOrder", "desc"))),
   listUpdatedAtAsc: g.answered(g.paged(listingOf("updatedAt", "asc"))),
   listUpdatedAtDesc: g.answered(g.paged(listingOf("updatedAt", "desc"))),
+  stimulusRepliesOf,
+  testRepliesOf,
+} as const;
+
+/**
+ * The list members whose cost the kind's live keys bound, the scan login's: each kind's live count
+ * (`liveCountOf`), its search listing (items' `query=`, `search*`) and its pattern search listing
+ * (tests' and stimuli's `query=`, `pattern*`), each paged, and their counts. A search's or a
+ * pattern's window tests each live key of the kind in its order until its window's rows pass, so a
+ * term few keys hold walks the kind, and its count reads every live key of the kind.
+ */
+export const listScanMembers = {
   liveCountOf,
   patternCountOf,
   patternCreatedAtAsc: g.answered(g.paged(patternListingOf("createdAt", "asc"))),
@@ -4468,6 +4521,53 @@ export const listMembers = {
   searchTitleDesc: g.answered(g.paged(searchListingOf("titleOrder", "desc"))),
   searchUpdatedAtAsc: g.answered(g.paged(searchListingOf("updatedAt", "asc"))),
   searchUpdatedAtDesc: g.answered(g.paged(searchListingOf("updatedAt", "desc"))),
-  stimulusRepliesOf,
-  testRepliesOf,
+} as const;
+
+/**
+ * The reader's members: every read whose cost the call's input bounds. By key, O(k log n) for the
+ * k keys it names (a key's reply, history, texts and facts; a test's refs, at most
+ * {@link testItemRefsMax}); or by page, O(log n + offset + size), one index range in the window's
+ * order whose every entry read is a row of the window. No member here reads a range the store's
+ * data sizes: each such read is {@link scanMembers}'s. `login-bounds.test.ts` records each
+ * member's bound and holds the two records apart, until grizzle refuses a kind-bound member on a
+ * page-bounded login itself (its bound-class law, open).
+ */
+export const readerMembers = {
+  ...filterPageMembers,
+  ...facetPageMembers,
+  ...listPageMembers,
+  choiceRenamesOf,
+  contentNameKeysOf,
+  documentsOf,
+  feedbackOf,
+  gradingReadAt,
+  gradingReadOf,
+  itemReplyOf,
+  keysOfKind,
+  mediaAbsentOf,
+  mediaExtensionsOf,
+  mediaUrlsOf,
+  modulePathsOf,
+  replyAt,
+  sourceOf,
+  standingsOf,
+  stimulusReplyOf,
+  testEditOf,
+  testItemListingsOf,
+  testItemsOf,
+  testReplyOf,
+  versionsOf,
+  ...keyReads,
+} as const;
+
+/**
+ * The scan login's members: every list read whose cost the store's data bounds, up to the kind's
+ * live keys: the facet and range counts and the exporter's walk, every filter, the keys holding a
+ * metadata string ({@link keysWithMetadata}), and the live count, search and pattern lists.
+ */
+export const scanMembers = {
+  ...facetScanMembers,
+  ...filterScanMembers,
+  ...listScanMembers,
+  keysWithMetadata,
 } as const;
