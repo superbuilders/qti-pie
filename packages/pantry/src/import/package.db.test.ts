@@ -6,8 +6,9 @@
  * holding it twice writing it once; and the bytes one item costs the database, held to a ratchet.
  *
  * Oracles: the packages' own texts (the export of an admitted package is admitted to the same
- * canonical texts and media digests), PostgreSQL's own sizes of `Qti`'s tables, their indexes and
- * TOAST (`pg_total_relation_size`), and design T's estimate of an item's bytes.
+ * canonical texts and media digests), and PostgreSQL's own size of each row `Qti`'s tables and
+ * indexes store (`pg_column_size`, `#pantry/test/stored-bytes.ts`), a function of the rows alone,
+ * never of the pages their arrival filled.
  *
  * @module
  */
@@ -41,58 +42,35 @@ import { memoryMediaStore } from "#pantry/package/media.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { HeldFile } from "#pantry/package/read.ts";
 import { nameHexOf, PackagePath } from "#pantry/qti/limits.ts";
-import { fileReindexed, migrationClientOf } from "#pantry/test/file-database.ts";
+import { migrationClientOf } from "#pantry/test/file-database.ts";
+import { grownBy, storedBytesOf } from "#pantry/test/stored-bytes.ts";
+import type { RelationBytes } from "#pantry/test/stored-bytes.ts";
 import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#pantry/test/fixtures.ts";
 import { asi, base, item, manifestOf, packageOf } from "#pantry/test/probe.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
- * The most bytes one stored item may cost the database, heap, indexes and TOAST of every relation
- * of `Qti` together, over the items of this suite's corpus, every relation's first pages and every
- * text already held: each item's facts stored again under another name, in one batch, then every
- * index rebuilt as a bulk load ends (`fileReindexed`, grizzle's reindex), so the measure is the
- * program's bytes and not the page splits of one insertion order, and is the figure a load ships.
- * Measured 4,302.27 B per item over 139 items, the same to the byte in two runs, at grizzle
- * 3dd10bff, the package named by its content's SHA-256 (lane PKG-NAMING); the budget is that
- * measure, whole. It was 3,920 B under sequential caller names (lane T-ADMIT, grizzle 79943d0c,
- * uncompacted, whose appends at each index's right edge packed its leaves without a rebuild); the
- * difference is the 32-byte name in every package-keyed row and index entry. Lower it when the
- * measure moves.
+ * The most bytes one stored item may cost `Qti`, every table's rows and every index's entries,
+ * `content`'s among them, as `#pantry/test/stored-bytes.ts` measures them (`pg_column_size` of each
+ * stored row, never a relation's pages): over the items of this suite's corpus, every text already
+ * held, each item's facts stored again under another name, in one batch. Measured 540,636 B over
+ * 141 items, 3,834.30 B each, the same to the byte, relation by relation, in three runs side by
+ * side on the shared server, at release F's base (ruvznqzy, grizzle e09f6a89, lane RATCHET); the
+ * budget is that measure, whole. Lower it when the measure moves.
  */
-const itemBytesBudget = 4303;
+const itemBytesBudget = 540_636 / 141;
 
 /**
- * The most bytes one more stored item's facts and grizzle's bookkeeping may cost the database, at
- * the margin, its text aside: the second load of this suite's items under new names, whose texts
- * the store already holds, compacted first (`VACUUM (FULL)`), so no empty page and no dead row
- * counts. Measured 4,125.47 B per item over 139 items, the same in two runs, at grizzle 3dd10bff,
- * the package named by its content's SHA-256 (lane PKG-NAMING); 3,620 B under sequential caller
- * names (lane T-ADMIT), the difference the 32-byte name in every package-keyed row and index
- * entry. Most of it is the facts' indexes (`declaration_name`'s four), which grizzle's INDEX-BYTES
- * lowers; a ratchet over this suite's measure.
+ * The most bytes one more stored item's facts and grizzle's bookkeeping may cost `Qti` at the
+ * margin, its text aside: the second load of this suite's items under new names, whose texts the
+ * store already holds, measured as {@link itemBytesBudget} is over every relation but `content`
+ * and its indexes. Measured 540,636 B over 141 items, 3,834.30 B each, the same to the byte in
+ * three runs side by side, at release F's base (ruvznqzy, grizzle e09f6a89, lane RATCHET): the
+ * item's measure, since neither load writes a text, which the item's budget would count and this
+ * one leaves out. Most of it is the facts' indexes (`declaration_name`'s four), which grizzle's
+ * INDEX-BYTES lowers; a ratchet over this suite's measure.
  */
-const marginalFactBytesBudget = 4126;
-
-/**
- * The bytes every table of `Qti` holds but `content`'s, compacted first, so the measure counts
- * live rows and their indexes alone.
- */
-const factBytes = Effect.flatMap(
-  Effect.suspend(() => asOwner("VACUUM (FULL)")),
-  () =>
-    Effect.map(
-      asOwner<{ readonly bytes: string }>(
-        "SELECT sum(pg_total_relation_size(c.oid))::text AS bytes FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'qti' AND c.relkind = 'r' AND c.relname <> 'content'",
-      ),
-      (rows) => Number(rows[0]?.bytes ?? "0"),
-    ),
-);
-
-/**
- * The bytes every table of `Qti` holds, heap, indexes and TOAST (`pg_total_relation_size`).
- */
-const qtiBytes =
-  "SELECT sum(pg_total_relation_size(c.oid))::text AS bytes FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'qti' AND c.relkind = 'r'";
+const marginalFactBytesBudget = 540_636 / 141;
 
 /**
  * Run `statement` as the owner of the file's database.
@@ -116,6 +94,21 @@ const asOwner = <Row extends object>(statement: string) =>
       (client) => Effect.promise(() => client.end()),
     );
   });
+
+/**
+ * Measure `Qti`'s every table and index by its stored rows (`#pantry/test/stored-bytes.ts`), as
+ * the owner of the file's database.
+ */
+const qtiBytes = storedBytesOf(asOwner, "qti");
+
+/**
+ * Total a measure's or a difference's bytes.
+ *
+ * @param relations - The relations.
+ * @returns Their bytes, summed.
+ */
+const totalOf = (relations: Iterable<RelationBytes>): number =>
+  Arr.reduce(Arr.fromIterable(relations), 0, (sum, { bytes }) => sum + bytes);
 
 /**
  * The run's uploader workload, opened once per call.
@@ -368,7 +361,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
           );
           const before = yield* packages();
           const first = yield* importPackages(workload, [stored]);
-          const bytes = yield* asOwner<{ readonly bytes: string }>(qtiBytes);
+          const bytes = yield* qtiBytes;
           const second = yield* importPackages(workload, [stored]);
           assert.deepStrictEqual(
             [...first, ...second].map(
@@ -377,8 +370,8 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             [`${hexOf(stored)} accepted`, `${hexOf(stored)} unchanged`],
           );
           assert.deepStrictEqual(
-            yield* asOwner<{ readonly bytes: string }>(qtiBytes),
-            bytes,
+            grownBy(bytes, yield* qtiBytes),
+            [],
             "the second import of one content inserts nothing",
           );
 
@@ -429,14 +422,10 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
     { excludeTestServices: true },
   )("an item's bytes", (suite) => {
     suite.effect(
-      "stores an item in at most the bytes the ratchet allows, heap, indexes and TOAST, and its facts again under another name in at most the marginal ratchet's",
+      "stores an item in at most the bytes the ratchet allows, its rows and index entries, and its facts again under another name in at most the marginal ratchet's",
       () =>
         Effect.gen(function* bytes() {
           const workload = yield* uploader;
-          const sizeOf = () =>
-            asOwner<{ readonly bytes: string }>(qtiBytes).pipe(
-              Effect.map((rows) => Number(rows[0]?.bytes ?? "0")),
-            );
           const items = (yield* admittedOf(yield* packageDirectories))
             .map(({ pkg }) => pkg)
             .filter(
@@ -445,8 +434,8 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             );
           /**
            * Each item stored once, alone, the ones the database refuses left out (a fixture that
-           * breaks a law of the facts), as `storableDirectories` judges them, so every relation's
-           * first pages and every text are held before the measure: an item's cost is its facts,
+           * breaks a law of the facts), as `storableDirectories` judges them, so every text is held
+           * before the measure: an item's cost is its facts,
            * its package's rows and the bookkeeping of one batch, its text a row the store shares
            * by digest. The measure stores each item's facts again under another name, in one
            * batch, as a load writes them.
@@ -456,8 +445,7 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
           );
           const count = stored.reduce((sum, pkg) => sum + pkg.documents.length, 0);
           assert.isAbove(count, 5, "the corpus admits items to size");
-          yield* fileReindexed;
-          const before = yield* sizeOf();
+          const before = yield* qtiBytes;
           const renamed = yield* Effect.forEach(stored, (pkg) =>
             Effect.map(admitPackage(pkg, textDigestOf(`item ${hexOf(pkg)}`)), (program) => ({
               program,
@@ -465,16 +453,23 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             })),
           );
           yield* importAdmittedThrough(importCallsOf(workload), nonEmptyOf(renamed));
-          yield* fileReindexed;
-          const perItem = ((yield* sizeOf()) - before) / count;
-          yield* Effect.logInfo("bytes per item", { count, perItem });
+          const facts = yield* qtiBytes;
+          const grown = grownBy(before, facts);
+          const perItem = totalOf(grown) / count;
+          yield* Effect.logInfo("bytes per item", {
+            bytes: totalOf(grown),
+            count,
+            perItem,
+            relations: Object.fromEntries(
+              grown.map(({ bytes: size, relation }) => [relation, size]),
+            ),
+          });
           assert.isAtMost(
             perItem,
             itemBytesBudget,
             `${String(count)} items cost ${perItem.toFixed(0)} B each`,
           );
 
-          const facts = yield* factBytes;
           const again = yield* Effect.forEach(stored, (pkg) =>
             Effect.map(admitPackage(pkg, textDigestOf(`again ${hexOf(pkg)}`)), (program) => ({
               program,
@@ -486,8 +481,18 @@ describe("import/package.db.test.ts, on a copy of the run's database", () => {
             restated.every(({ outcome }) => outcome === "accepted"),
             "each item's facts are stored again under its other name",
           );
-          const marginal = ((yield* factBytes) - facts) / count;
-          yield* Effect.logInfo("marginal fact bytes per item", { count, marginal });
+          const restatedGrown = grownBy(facts, yield* qtiBytes).filter(
+            ({ table }) => table !== "content",
+          );
+          const marginal = totalOf(restatedGrown) / count;
+          yield* Effect.logInfo("marginal fact bytes per item", {
+            bytes: totalOf(restatedGrown),
+            count,
+            marginal,
+            relations: Object.fromEntries(
+              restatedGrown.map(({ bytes: size, relation }) => [relation, size]),
+            ),
+          });
           assert.isAtMost(
             marginal,
             marginalFactBytesBudget,
