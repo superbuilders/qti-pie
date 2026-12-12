@@ -17,6 +17,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
+import { regex } from "arkregex";
 import { Effect, Option } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
@@ -132,6 +133,14 @@ const testText = [
   ),
   `</qti-assessment-test>`,
 ].join("");
+/**
+ * The source {@link testText} was converted from, as TimeBack stored it: each item ref named by its
+ * item's key, upstream's `item_identifiers`, which the conversion renamed apart by scope.
+ */
+const testSent = testText.replace(
+  regex('identifier="[^"]*" href="urn:timeback:item:([^"]*)"', "g"),
+  'identifier="$1" href="urn:timeback:item:$1"',
+);
 const expected: readonly Expected[] = sections.flatMap((part, p) =>
   part.flatMap((section, s) =>
     section.refs.map((ref, place) => ({
@@ -212,7 +221,7 @@ describe("a test's item refs", () => {
         const items = yield* Effect.forEach(["a", "b", "c", "d", "e", "f", "g", "h"], (item) =>
           publishedOf(item, { bytes: 1024, kind: "item", media: 0, stimulusRefs: 0 }),
         );
-        const test = yield* publishFactsOf(utf8(testText), munged, {
+        const test = yield* publishFactsOf(utf8(testSent), munged, {
           columns: Option.none(),
           identifier: "T",
           kind: "test",

@@ -59,12 +59,10 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * D1's `PutAttempt`, always empty, and `TitleBytes`, each title once by its digest; and the list
  * facts of L1b, `VersionItemType`, `VersionItemCount`, `VersionTestMode`, `VersionPrompt` and
  * `MetadataFacet`, and the stored `LiveFacet`; and the revision cut's `ChangeRevision` (lane
- * TIMEBACK-PERF); and `VersionItemRef`, a test version's distinct item refs as its stored row names
- * them, which items' `subject=` and `grade=` read in place of pantry's resolved references (lane
- * SOURCE-LISTS); and `VersionJson`, the content JSON of a version that has one, which a version
+ * TIMEBACK-PERF); and `VersionJson`, the content JSON of a version that has one, which a version
  * TimeBack kept only in its history does not (lane HIST-CONTENT), as generated.
  */
-const tableBudget = 59;
+const tableBudget = 58;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -78,9 +76,10 @@ const tableBudget = 59;
  * containments of the five families it restates as place rows (findings row 74), and
  * `TitleBytes`'s key; the list facts' keys and their containments' indexes (L1b), and
  * `LiveFacet`'s key and one index a sort; and `ChangeRevision`'s key and its two containments'
- * indexes (lane TIMEBACK-PERF); and `VersionItemRef`'s key, whose prefix also serves its
- * containment in its test's version (lane SOURCE-LISTS); and `VersionJson`'s key, whose prefix
- * also serves its containment in its version and "Current content JSON"'s probe (lane
+ * indexes (lane TIMEBACK-PERF); `LiveEntry`'s index of its key's metadata pointer (`identifier`,
+ * `kind`, `metadataSeq`), which a test's subject and grade facts are read through whether or not it
+ * holds metadata, as upstream's columns stood (lane SOURCE-LISTS); and `VersionJson`'s key, whose
+ * prefix also serves its containment in its version and "Current content JSON"'s probe (lane
  * HIST-CONTENT), as generated.
  */
 const indexBudget = 121;

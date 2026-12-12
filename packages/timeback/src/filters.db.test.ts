@@ -489,8 +489,9 @@ describe("a filtered list", () => {
               row.kind === "test"
                 ? Option.some({ itemIdentifiers: row.refs, kind: "test" as const })
                 : Option.none(),
+            interactionType: "unknown",
+            itemRefs: [],
             kind: row.kind,
-            root: Option.none(),
           });
           const atVersion = { identifier: row.identifier, kind: row.kind, number: 0n };
 
@@ -542,7 +543,6 @@ describe("a filtered list", () => {
                 value: text,
               })),
               VersionItemCount: listed.itemCounts.map((count) => ({ ...atVersion, ...count })),
-              VersionItemRef: listed.itemRefs.map((ref) => ({ ...atVersion, ...ref })),
               VersionItemType: published.timeback.VersionItemType.map((one) => ({
                 ...one,
                 itemType: row.type ?? one.itemType,
@@ -555,8 +555,9 @@ describe("a filtered list", () => {
               VersionPrompt: listFactsOf({
                 body: row.prompt === undefined ? {} : { "qti-prompt-text": row.prompt },
                 columns: Option.none(),
+                interactionType: "unknown",
+                itemRefs: [],
                 kind: row.kind,
-                root: Option.none(),
               }).prompts.map((prompt) => ({
                 ...prompt,
                 identifier: row.identifier,
@@ -667,7 +668,6 @@ describe("a filtered list", () => {
                   VersionDocument: [],
                   VersionInteraction: [],
                   VersionItemCount: [],
-                  VersionItemRef: [],
                   VersionItemType: [],
                   VersionJson: [],
                   VersionListing: [],

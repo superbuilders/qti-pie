@@ -499,7 +499,6 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
         ],
         VersionInteraction: [{ ...version, type: "unknown" }],
         VersionItemCount: [],
-        VersionItemRef: [],
         VersionItemType: [{ ...version, itemType: "unknown" }],
         VersionJson: [{ ...version, bodyDigest, contentDigest: sourced.contentDigest }],
         VersionListing: [
@@ -780,7 +779,6 @@ describe("a TimeBack GET", () => {
                   VersionDocument: [],
                   VersionInteraction: [],
                   VersionItemCount: [],
-                  VersionItemRef: [],
                   VersionItemType: [],
                   VersionJson: [],
                   VersionListing: [],

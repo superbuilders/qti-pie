@@ -1,25 +1,23 @@
 /**
- * The facts TimeBack's lists filter by that a version's stored text holds and the store does not
- * compute (lane SOURCE-LISTS, on TIMEBACK-PERF's L1b): an item's type, a test's item refs and their
- * count, its parts' JSON-copy modes, an item's prompt, and a test's subject and grade. Each is read
- * from what every stored version holds, its source text and its body, never from pantry's admission
- * of the converted text, which a conversion may name otherwise, so a version filters as upstream's
- * row did (QTI-service's parity ruling, 2026-12-11). One
- * function, {@link listFactsOf}, gives a version's facts to every writer: the loader, which hands a
- * loaded current row's own columns (upstream's columns win where they are stored), and the live
- * writer. Each is a port of beyond-qti-2 9d08345: `extractType` (`qti/assessment-item.ts`),
- * `storedTestStructure(raw_xml).itemRefs` and `derivedTestColumns` (`db/document-store.ts`), the
- * JSON copy `navigationMode=` and `submissionMode=` read, and `body->>'qti-prompt-text'`
+ * The facts TimeBack's lists filter by that a version's stored row holds and the store does not
+ * compute (lane SOURCE-LISTS, on TIMEBACK-PERF's L1b): an item's type, a test's item count, its
+ * parts' JSON-copy modes, an item's prompt, and a test's subject and grade, each as upstream's
+ * column held it, never from pantry's admission of the converted text, which a conversion may name
+ * otherwise (QTI-service's parity ruling, 2026-12-12). One function, {@link listFactsOf}, gives a
+ * version's facts to every writer: the loader, which hands a loaded current row's own columns
+ * (upstream's columns win where they are stored), and the live writer. Each is a port of
+ * beyond-qti-2 9d08345: `extractType` (`qti/assessment-item.ts`, munge's `interactionType`),
+ * `storedTestStructure(raw_xml).itemRefs` ({@link testItemRefsOf}, which a test's stored
+ * `StructureItemRef` rows are held to) and `derivedTestColumns` (`db/document-store.ts`), the JSON
+ * copy `navigationMode=` and `submissionMode=` read, and `body->>'qti-prompt-text'`
  * (`db/list-predicates.ts`).
  *
  * @module
  */
 import type { Element } from "@qti-pie/crust/tree.ts";
-import { Array as Arr, Option } from "effect";
+import { Option } from "effect";
 import { folded } from "#timeback/fold.ts";
-import { identifierMaxBytes } from "#timeback/schema.ts";
 import { attributeOf, childElements, isQti } from "#timeback/sent.ts";
-import { writtenItemOf } from "#timeback/written.ts";
 
 /**
  * A value of JSON as a parsed body holds it.
@@ -42,24 +40,15 @@ const isObject = (value: unknown): value is { readonly [key: string]: Json } =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * An item's type, upstream's `items.type`: the first interaction of `extractType`'s order the
- * item's tree holds anywhere, else `unknown`. The one definition is the item write's
- * (`writtenItemOf` of `#timeback/written.ts`), so a list's `type=` and a write's reply never
- * disagree. Measured on TimeBack's T0 export (every 250th item shard, 2026-12-12): the stored
- * column equals it on 18,638 of 18,638 live rows.
- *
- * @param root - The root of the item's source.
- * @returns Its type.
- */
-export const itemTypeOf = (root: Element): string => writtenItemOf(root).type;
-
-/**
  * A test's item refs, upstream's `item_identifiers` (`storedTestStructure(raw_xml).itemRefs`): the
  * `identifier` of each QTI `qti-assessment-item-ref` that has one, in document order, duplicates
  * kept, found in each QTI `qti-assessment-section` child of each QTI `qti-test-part` child of the
- * root and in the sections those sections nest, never elsewhere. Measured on TimeBack's T0 export
- * (every 70th test shard, 2026-12-12): the stored column's cardinality equals the count of refs
- * its `raw_xml` holds on 19,693 of 19,693 live rows.
+ * root and in the sections those sections nest, never elsewhere. A test's `StructureItemRef` rows,
+ * which its count and the items' `subject=` and `grade=` read, are munge's; `publishFactsOf`
+ * refuses a test whose rows do not name exactly these, in this order, so the store's refs are
+ * upstream's by construction. Measured on TimeBack's T0 export (every 70th test shard,
+ * 2026-12-12): the stored column's cardinality equals the count of refs its `raw_xml` holds on
+ * 19,693 of 19,693 live rows.
  *
  * @param root - The root of the test's source.
  * @returns The identifiers.
@@ -228,79 +217,58 @@ export const columnFacetsOf = (columns: {
 /**
  * A loaded current row's own list columns, which stand for its version's facts where TimeBack
  * stored them (an item's `type`, a test's `item_identifiers`); a loaded history row and a live
- * write hand none.
+ * write hand none. Measured on TimeBack's T0 export (2026-12-12): `type` equals `extractType` of
+ * `raw_xml` on 18,638 of 18,638 live items, and `item_identifiers` holds as many refs as
+ * `raw_xml` on 19,693 of 19,693 live tests.
  */
 export type StoredColumns =
   | { readonly kind: "item"; readonly type: string }
   | { readonly kind: "test"; readonly itemIdentifiers: readonly string[] };
 
 /**
- * A stored version, as its list facts are read: its kind, its source's tree (none where its stored
- * text does not parse: a loaded history row upstream never read again, its facts those of no
- * element, `unknown` and no ref, as upstream's functions give on an empty document), its stored
- * body, and a loaded current row's own columns.
+ * A version, as its list facts are read: its kind, its stored body, an item's interaction type as
+ * munge names it from its source (upstream's `extractType`, the value `VersionInteraction` holds),
+ * a test's item refs' identifiers in document order as `StructureItemRef` holds them (upstream's
+ * `storedTestStructure(raw_xml).itemRefs`, which `publishFactsOf` holds them to,
+ * {@link
+ * testItemRefsOf}), and a loaded current row's own columns.
  */
 export interface ListFactsInput {
   readonly body: unknown;
   readonly columns: Option.Option<StoredColumns>;
+  readonly interactionType: string;
+  readonly itemRefs: readonly string[];
   readonly kind: "item" | "stimulus" | "test";
-  readonly root: Option.Option<Element>;
 }
 
 /**
- * Whether a text can be a key's identifier (`DocumentIdentifier` of `#timeback/schema.ts`): any
- * nonempty text of no control character within {@link identifierMaxBytes}. A ref that cannot names
- * no key, so no item's `subject=` turns on it; it still counts.
- *
- * @param text - The text.
- * @returns Whether it can.
- */
-const namesKey = (text: string): boolean =>
-  text.length > 0 &&
-  encoder.encode(text).length <= identifierMaxBytes &&
-  Arr.every(Array.from(text), (character) => {
-    const point = character.codePointAt(0) ?? 0;
-
-    return point > 0x1f && point !== 0x7f;
-  });
-
-/**
- * A stored version's list facts, the one place every writer takes them from: an item's type
+ * A version's list facts, the one place every writer takes them from: an item's type
  * (`VersionItemType`) and prompt (`VersionPrompt`), a test's count of item refs
- * (`VersionItemCount`), the distinct refs that can name a key (`VersionItemRef`, upstream's `SELECT
- * DISTINCT unnest(item_identifiers)`), and its parts' modes (`VersionTestMode`). A test's subject
- * and grade are a change's, not a version's ({@link metadataFacetsOf}, {@link columnFacetsOf}).
+ * (`VersionItemCount`) and its parts' modes (`VersionTestMode`), each from the stored row's own
+ * column where a loaded current row hands one, else as upstream derived its column. A test's
+ * subject and grade are a change's, not a version's ({@link metadataFacetsOf}, {@link
+ * columnFacetsOf}); the items a test names are its `StructureItemRef` rows.
  *
  * @param input - The version.
  * @returns Its facts, each list the rows of its relation at the version's key.
  */
 export const listFactsOf = (input: ListFactsInput) => {
-  const column = <K extends StoredColumns["kind"]>(kind: K) =>
-    Option.filter(
-      input.columns,
-      (columns): columns is Extract<StoredColumns, { kind: K }> => columns.kind === kind,
-    );
-  const refs =
-    input.kind === "test"
-      ? Option.getOrElse(
-          Option.map(column("test"), (columns) => columns.itemIdentifiers),
-          () => Option.match(input.root, { onNone: () => [], onSome: testItemRefsOf }),
-        )
-      : [];
+  const columns = Option.getOrUndefined(input.columns);
 
   return {
-    itemCounts: input.kind === "test" ? [{ items: BigInt(refs.length) }] : [],
-    itemRefs: Arr.dedupe(refs.filter(namesKey)).map((item) => ({ item })),
-    itemTypes:
-      input.kind === "item"
+    itemCounts:
+      input.kind === "test"
         ? [
             {
-              itemType: Option.getOrElse(
-                Option.map(column("item"), (columns) => columns.type),
-                () => Option.match(input.root, { onNone: () => "unknown", onSome: itemTypeOf }),
+              items: BigInt(
+                columns?.kind === "test" ? columns.itemIdentifiers.length : input.itemRefs.length,
               ),
             },
           ]
+        : [],
+    itemTypes:
+      input.kind === "item"
+        ? [{ itemType: columns?.kind === "item" ? columns.type : input.interactionType }]
         : [],
     prompts:
       input.kind === "item"
@@ -314,6 +282,6 @@ export const listFactsOf = (input: ListFactsInput) => {
 };
 
 /**
- * A stored version's list facts, as {@link listFactsOf} gives them.
+ * A version's list facts, as {@link listFactsOf} gives them.
  */
 export type ListFacts = ReturnType<typeof listFactsOf>;

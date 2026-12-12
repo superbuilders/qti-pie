@@ -354,7 +354,6 @@ describe("a grading read", () => {
                   VersionDocument: [],
                   VersionInteraction: [],
                   VersionItemCount: [],
-                  VersionItemRef: [],
                   VersionItemType: [],
                   VersionJson: [],
                   VersionListing: [],

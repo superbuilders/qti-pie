@@ -268,6 +268,24 @@ const testSource = [
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 
+/**
+ * The source {@link testSource} was converted from, as TimeBack stored it: each item ref named by
+ * its item's key, upstream's `item_identifiers` (repeated where the test repeats an item), which
+ * the conversion renamed apart.
+ */
+const testSent = bytesOf(
+  [
+    ["R1", "i1"],
+    ["R2", "i2"],
+    ["R3", "i3"],
+    ["R4", "i1"],
+  ].reduce(
+    (text, [converted, key]) =>
+      text.replace(`identifier="${converted ?? ""}" href=`, `identifier="${key ?? ""}" href=`),
+    testSource,
+  ),
+);
+
 const rule = (kind: "branchRule" | "preCondition", text: string) => ({
   json: bytesOf(text),
   rule: kind,
@@ -354,7 +372,7 @@ const testInput: PublishInput = {
 describe("a publish's test structure", () => {
   it.effect("is munge's values at the admission's positions, paired by identifier", () =>
     Effect.gen(function* structure() {
-      const published = yield* publishFactsOf(bytesOf(testSource), testMunged, testInput);
+      const published = yield* publishFactsOf(testSent, testMunged, testInput);
       const { qti, timeback } = published;
       const partStarts = qti.Scope.filter((row) => row.scopeKind === "part").map(
         (row) => row.start,
@@ -462,7 +480,7 @@ describe("a publish's test structure", () => {
     Effect.gen(function* missingSection() {
       const refused = yield* Effect.flip(
         publishFactsOf(
-          bytesOf(testSource),
+          testSent,
           {
             ...testMunged,
             structure: {
@@ -484,7 +502,7 @@ describe("a publish's test structure", () => {
     Effect.gen(function* missingReference() {
       const refused = yield* Effect.flip(
         publishFactsOf(
-          bytesOf(testSource),
+          testSent,
           { ...testMunged, references: testMunged.references.slice(0, 3) },
           testInput,
         ),
@@ -497,14 +515,35 @@ describe("a publish's test structure", () => {
   );
 
   it.effect(
+    "refuses munge's references where their identifiers are not the source's item refs, upstream's item_identifiers",
+    () =>
+      Effect.gen(function* renamedReference() {
+        const refused = yield* Effect.flip(
+          publishFactsOf(
+            testSent,
+            {
+              ...testMunged,
+              references: testMunged.references.map((reference, k) =>
+                k === 2 ? { ...reference, identifier: "i9" } : reference,
+              ),
+            },
+            testInput,
+          ),
+        );
+        assert.strictEqual(
+          refused._tag === "PublishRefused" ? refused.reason : refused._tag,
+          "itemRefs",
+        );
+      }),
+  );
+
+  it.effect(
     "refuses response renames of one source response of two kinds, or a rule's rename to two identifiers",
     () =>
       Effect.gen(function* mixedRenames() {
         const reasonOf = (responseRenames: Munged["responseRenames"]) =>
           Effect.map(
-            Effect.flip(
-              publishFactsOf(bytesOf(testSource), { ...testMunged, responseRenames }, testInput),
-            ),
+            Effect.flip(publishFactsOf(testSent, { ...testMunged, responseRenames }, testInput)),
             (refused) => (refused._tag === "PublishRefused" ? refused.reason : refused._tag),
           );
 

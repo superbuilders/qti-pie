@@ -123,7 +123,6 @@ import {
   VersionJson,
   VersionRepair,
   VersionItemCount,
-  VersionItemRef,
   VersionItemType,
   VersionPrompt,
   VersionTestMode,
@@ -1370,7 +1369,6 @@ const changeFacts = {
   VersionDocument: [],
   VersionInteraction: [],
   VersionItemCount: [],
-  VersionItemRef: [],
   VersionItemType: [],
   VersionJson: [],
   VersionListing: [],
@@ -2496,19 +2494,6 @@ const putFacts = g.ChangeSet.empty(Timeback)
         .match(r.relation("advanced", advancedFields), { newVersion: true, number })
         .match(sent, { items })
         .find({ identifier: putIdentifier, items, kind: putKind, number });
-    }),
-  )
-  .insert(
-    VersionItemRef,
-    g.query(Timeback).rule((r) => {
-      const sent = r.relation("versionItemRefs", { item: DocumentIdentifier });
-      const { number } = g.v(r.relation("advanced", advancedFields), "referenced");
-      const { item } = g.v(sent, "item");
-
-      return r
-        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
-        .match(sent, { item })
-        .find({ identifier: putIdentifier, item, kind: putKind, number });
     }),
   )
   .insert(

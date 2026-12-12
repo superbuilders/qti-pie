@@ -199,7 +199,7 @@ export const documentLaws = {
   },
   "Facts of a list": {
     source:
-      "QTI-service's list routes (lanes TIMEBACK-PERF, L1b, and SOURCE-LISTS): TimeBack's list filters and facets read an item's type, a test's item refs and their count, its parts' JSON-copy modes, an item's prompt and a test's subject and grade, stored columns of its own (beyond-qti-2 list-predicates.ts, document-store.ts derivedTestColumns); each kept version states its kind's facts from its stored row, never from pantry's admission (QTI-service's parity ruling, 2026-12-12), written by #timeback/list-facts.ts's listFactsOf; a test's subject and grade are the facts of the change that sets its metadata pointer",
+      "QTI-service's list routes (lanes TIMEBACK-PERF, L1b, and SOURCE-LISTS): TimeBack's list filters and facets read an item's type, a test's item count, its parts' JSON-copy modes, an item's prompt and a test's subject and grade, stored columns of its own (beyond-qti-2 list-predicates.ts, document-store.ts derivedTestColumns); each kept version states its kind's facts from its stored row, never from pantry's admission (QTI-service's parity ruling, 2026-12-12), written by #timeback/list-facts.ts's listFactsOf; a test's subject and grade are the facts of the change that sets its metadata pointer",
   },
   "Feedback live once": {
     source:
@@ -710,22 +710,6 @@ export const VersionListing = named(
   ),
 );
 
-/**
- * Each distinct item ref a stored test version names that can name a key: TimeBack's `SELECT
- * DISTINCT unnest(item_identifiers)`, which items' `subject=` and `grade=` read (a live item is
- * listed where some live test naming it has the facet). `item_identifiers` is the test's own column
- * for a loaded current row and `storedTestStructure(raw_xml).itemRefs` of its source otherwise
- * (`listFactsOf` of `#timeback/list-facts.ts`), never pantry's resolved references, which follow a
- * ref's `href`, where upstream named an item by the ref's `identifier`. A ref no key can carry
- * (empty, a control character, over the identifier's bytes) has no row; it still counts in
- * {@link VersionItemCount} ("Facts of a list").
- */
-export const VersionItemRef = g.relation(
-  "VersionItemRef",
-  { ...keyed, item: DocumentIdentifier, number: g.natural },
-  ["identifier", "kind", "number", "item"],
-);
-
 export const DocumentOwner = named(
   "Fact of a change",
   g.relation("DocumentOwner", { ...keyed, owner: OwnerSub, seq: g.natural }, [
@@ -743,9 +727,10 @@ export const ListFactValue = g.str.bytes(listOrderMaxBytes);
 
 /**
  * Each kept item version's type, TimeBack's `assessment_items.type` (lists' `type=` and `filter=`):
- * a loaded current row's own column, else upstream's `extractType` over the version's source
- * (`listFactsOf` of `#timeback/list-facts.ts`), never pantry's admission of the converted text,
- * which may name its interactions otherwise. One a kept item version ("Facts of a list").
+ * a loaded current row's own column, else upstream's `extractType` over the version's source as
+ * munge names it, the type {@link VersionInteraction} holds (`listFactsOf` of
+ * `#timeback/list-facts.ts`), never pantry's admission of the converted text, which may name its
+ * interactions otherwise. One a kept item version ("Facts of a list").
  */
 export const VersionItemType = g.relation(
   "VersionItemType",
@@ -756,9 +741,9 @@ export const VersionItemType = g.relation(
 /**
  * Each kept test version's count of item refs, TimeBack's `cardinality(item_identifiers)` (lists'
  * `qti-assessment-item-count` and `hasQuestions=`): a loaded current row's own `item_identifiers`,
- * else `storedTestStructure(raw_xml).itemRefs` of the version's source, duplicates kept
- * (`listFactsOf`), the same list {@link VersionItemRef} holds. One a kept test version ("Facts of
- * a list").
+ * else the count of its {@link StructureItemRef} rows, duplicates kept, which a publish holds to
+ * upstream's `storedTestStructure(raw_xml).itemRefs` of its source (`listFactsOf` and
+ * `testItemRefsOf` of `#timeback/list-facts.ts`). One a kept test version ("Facts of a list").
  */
 export const VersionItemCount = g.relation(
   "VersionItemCount",
@@ -1840,7 +1825,6 @@ export const TimebackStored = g.schema.extend(
     ListOp,
     ListFacet,
     VersionTestMode,
-    VersionItemRef,
     VersionPrompt,
     MetadataFacetKind,
     MetadataFacet,
@@ -1943,18 +1927,6 @@ export const TimebackStored = g.schema.extend(
       "Facts of a list",
       g.contained(
         g.on(VersionTestMode, "kind", "identifier", "number"),
-        g.on(
-          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
-          "kind",
-          "identifier",
-          "number",
-        ),
-      ),
-    ),
-    named(
-      "Facts of a list",
-      g.contained(
-        g.on(VersionItemRef, "kind", "identifier", "number"),
         g.on(
           g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
           "kind",

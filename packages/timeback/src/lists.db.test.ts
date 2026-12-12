@@ -304,7 +304,6 @@ describe("a list of live items", () => {
                 VersionDocument: [],
                 VersionInteraction: [],
                 VersionItemCount: [],
-                VersionItemRef: [],
                 VersionItemType: [],
                 VersionJson: [],
                 VersionListing: [],

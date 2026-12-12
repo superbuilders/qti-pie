@@ -36,10 +36,11 @@ import {
   MetadataPath,
   MetadataString,
   MetadataText,
+  ReferenceTarget,
   TestModeKind,
   Timeback,
+  VersionDocument,
   VersionItemCount,
-  VersionItemRef,
   VersionItemType,
   VersionPrompt,
   VersionTestMode,
@@ -529,15 +530,14 @@ const metaEquals = g.query(Timeback).rule((r) => {
 
 /**
  * Each live item and each `subject=` or `grade=` facet some live test naming it has: TimeBack's
- * items' facets (`identifier IN (SELECT DISTINCT unnest(item_identifiers) …)` of the live tests
- * with the facet), the test's refs as its stored row names them ({@link VersionItemRef}), never
- * pantry's resolved references, which follow a ref's `href` where upstream read its `identifier`.
+ * items' facets (`identifier IN (SELECT unnest(item_identifiers) …)`).
  */
 const itemFacetHolds = g.query(Timeback).rule((r) => {
   const clauses = r.relation("clauses", itemFacetClause);
   const c = g.v(clauses, "itemFacetClause");
   const test = g.v(LiveEntry, "itemFacetTest");
-  const { item } = g.v(VersionItemRef, "itemFacetRef");
+  const { package: pkg, path } = g.v(VersionDocument, "itemFacetDocument");
+  const { identifier } = g.v(ReferenceTarget, "itemFacetRef");
 
   return r
     .match(clauses, { facet: c.facet, value: c.value })
@@ -555,13 +555,15 @@ const itemFacetHolds = g.query(Timeback).rule((r) => {
       seq: test.metadataSeq,
       value: c.value,
     })
-    .match(VersionItemRef, {
+    .match(VersionDocument, {
       identifier: test.identifier,
-      item,
       kind: "test",
       number: test.version,
+      package: pkg,
+      path,
     })
-    .find({ facet: c.facet, identifier: item, value: c.value });
+    .match(ReferenceTarget, { identifier, kind: listKind, package: pkg, path, refKind: "itemRef" })
+    .find({ facet: c.facet, identifier, value: c.value });
 });
 
 /**
@@ -1056,7 +1058,7 @@ const allFails = g
   })
   .rule((r) => {
     const clauses = r.relation("itemFacets", itemFacetClause);
-    const holds = itemFacetHolds.bind({ clauses });
+    const holds = itemFacetHolds.bind({ clauses, kind: listKind });
     const c = g.v(clauses, "itemFacetsClause");
     const e = g.v(LiveEntry, "itemFacetsKey");
 

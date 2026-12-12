@@ -40,7 +40,7 @@ import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
-import { listFactsOf, type StoredColumns } from "#timeback/list-facts.ts";
+import { listFactsOf, type StoredColumns, testItemRefsOf } from "#timeback/list-facts.ts";
 import { attributeOf, readTree, withoutDeclaration } from "#timeback/sent.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
@@ -70,13 +70,15 @@ const resourceTypes = {
  * body is not a UTF-8 JSON text, one of them holds a stored text's placeholder namespace
  * (`holdsPlaceholder` of `#timeback/splice.ts`), munge's references do not pair one to one with the
  * converted text's external refs (Neon, TIMEBACK-STRUCT r6), munge's structure does not name the
- * converted test's parts and direct sections one to one, or munge's source slots do not fall on the
- * sent text (a slot past its end, out of order, or overlapping), so the converter and the bytes
- * disagree. Repair the munge, never the bytes.
+ * converted test's parts and direct sections one to one, a test's item refs do not name its
+ * source's as TimeBack read them (`testItemRefsOf` of `#timeback/list-facts.ts`), or munge's source
+ * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), so the
+ * converter and the bytes disagree. Repair the munge, never the bytes.
  */
 export class PublishRefused extends Schema.TaggedError<PublishRefused>()("PublishRefused", {
   identifier: Schema.String,
   reason: Schema.Literals([
+    "itemRefs",
     "json",
     "media",
     "references",
@@ -93,6 +95,8 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
    */
   override get message(): string {
     switch (this.reason) {
+      case "itemRefs":
+        return `The item refs munge gives ${this.identifier} do not name, in document order, the identifiers of the item refs its source holds as TimeBack read them (storedTestStructure's itemRefs), or its source is not XML TimeBack read. Repair the converter's references.`;
       case "json":
         return `The content JSON or body of ${this.identifier} is not a UTF-8 JSON text. Send each as one.`;
       case "media":
@@ -712,12 +716,6 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       }),
     ),
   );
-  const listFacts = listFactsOf({
-    body: rows[0]?.bodyValue,
-    columns: input.columns,
-    kind: input.kind,
-    root,
-  });
 
   const path = documentPaths[input.kind];
   const entries: PackageFile[] = [
@@ -777,6 +775,25 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   if (input.kind !== "test" && structure !== noStructure) {
     return yield* refused("structure");
   }
+  const itemRefs = structure.refs.map((ref) => ref.identifier);
+  if (input.kind === "test") {
+    const sourceRefs = Option.map(root, testItemRefsOf);
+    if (
+      !Option.exists(
+        sourceRefs,
+        (refs) => refs.length === itemRefs.length && refs.every((ref, k) => ref === itemRefs[k]),
+      )
+    ) {
+      return yield* refused("itemRefs");
+    }
+  }
+  const listFacts = listFactsOf({
+    body: rows[0]?.bodyValue,
+    columns: input.columns,
+    interactionType: munged.interactionType,
+    itemRefs,
+    kind: input.kind,
+  });
   const bundle = bundleDigestOf({
     digest: document.digest,
     extractor,
@@ -999,7 +1016,6 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       ),
       interactions: input.kind === "item" ? [{ type: munged.interactionType }] : [],
       itemCounts: listFacts.itemCounts,
-      itemRefs: listFacts.itemRefs,
       itemTypes: listFacts.itemTypes,
       json: rows.map(({ bodyDigest, contentDigest }) => ({ bodyDigest, contentDigest })),
       prompts: listFacts.prompts,
@@ -1061,7 +1077,6 @@ export const versionFactsAt = (
       ...interaction,
     })),
     VersionItemCount: version.itemCounts.map((count) => ({ ...key, ...count })),
-    VersionItemRef: version.itemRefs.map((ref) => ({ ...key, ...ref })),
     VersionItemType: version.itemTypes.map((type) => ({ ...key, ...type })),
     VersionJson: version.json.map((json) => ({ ...key, ...json })),
     VersionPrompt: version.prompts.map((prompt) => ({ ...key, ...prompt })),

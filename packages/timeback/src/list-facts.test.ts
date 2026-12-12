@@ -475,57 +475,50 @@ describe("a version's list facts", () => {
     ),
   );
 
-  it.effect("read a stored row's columns where it has them, its source where it has none", () =>
-    Effect.gen(function* columnsCase() {
-      const item = yield* rootOf(
-        `<qti-assessment-item xmlns="${QTI}" identifier="i" title="i"><qti-item-body><qti-text-entry-interaction response-identifier="R"/><qti-choice-interaction response-identifier="C"/></qti-item-body></qti-assessment-item>`,
-      );
-      const test = yield* rootOf(
-        testOf([
-          { identifier: "a", namespace: "qti", placing: "in a part's section" },
-          { identifier: "a", namespace: "qti", placing: "in a nested section" },
-        ]),
-      );
-      const facts = (
-        kind: "item" | "test",
-        root: Option.Option<Element>,
-        columns: Parameters<typeof listFactsOf>[0]["columns"],
-      ) => listFactsOf({ body: { "qti-prompt-text": "Pick" }, columns, kind, root });
+  it.effect(
+    "read a stored row's columns where it has them, as upstream derived them where it has none",
+    () =>
+      Effect.gen(function* columnsCase() {
+        const test = yield* rootOf(
+          testOf([
+            { identifier: "a", namespace: "qti", placing: "in a part's section" },
+            { identifier: "a", namespace: "qti", placing: "in a nested section" },
+          ]),
+        );
+        const facts = (
+          kind: "item" | "test",
+          columns: Parameters<typeof listFactsOf>[0]["columns"],
+        ) =>
+          listFactsOf({
+            body: { "qti-prompt-text": "Pick" },
+            columns,
+            interactionType: "choice",
+            itemRefs: kind === "test" ? testItemRefsOf(test) : [],
+            kind,
+          });
 
-      assert.deepStrictEqual(facts("item", Option.some(item), Option.none()).itemTypes, [
-        { itemType: "choice" },
-      ]);
-      assert.deepStrictEqual(
-        facts("item", Option.some(item), Option.some({ kind: "item", type: "legacy" })).itemTypes,
-        [{ itemType: "legacy" }],
-      );
-      assert.deepStrictEqual(facts("item", Option.none(), Option.none()).itemTypes, [
-        { itemType: "unknown" },
-      ]);
-      assert.deepStrictEqual(facts("item", Option.some(item), Option.none()).prompts, [
-        { promptFolded: "pick" },
-      ]);
-      const fromSource = facts("test", Option.some(test), Option.none());
-      assert.deepStrictEqual(
-        { counts: fromSource.itemCounts, refs: fromSource.itemRefs },
-        { counts: [{ items: 2n }], refs: [{ item: "a" }] },
-      );
-      const fromColumns = facts(
-        "test",
-        Option.some(test),
-        Option.some({ itemIdentifiers: ["x", "", "y", "x"], kind: "test" }),
-      );
-      assert.deepStrictEqual(
-        {
-          counts: fromColumns.itemCounts,
-          prompts: fromColumns.prompts,
-          refs: fromColumns.itemRefs,
-        },
-        { counts: [{ items: 4n }], prompts: [], refs: [{ item: "x" }, { item: "y" }] },
-      );
-      assert.deepStrictEqual(columnFacetsOf({ grade: "", subject: null }), [
-        { facet: "grade", value: "" },
-      ]);
-    }),
+        assert.deepStrictEqual(
+          {
+            loaded: facts("item", Option.some({ kind: "item", type: "legacy" })).itemTypes,
+            written: facts("item", Option.none()).itemTypes,
+          },
+          { loaded: [{ itemType: "legacy" }], written: [{ itemType: "choice" }] },
+        );
+        assert.deepStrictEqual(facts("item", Option.none()).prompts, [{ promptFolded: "pick" }]);
+        assert.deepStrictEqual(
+          {
+            loaded: facts(
+              "test",
+              Option.some({ itemIdentifiers: ["x", "", "y", "x"], kind: "test" }),
+            ).itemCounts,
+            prompts: facts("test", Option.none()).prompts,
+            written: facts("test", Option.none()).itemCounts,
+          },
+          { loaded: [{ items: 4n }], prompts: [], written: [{ items: 2n }] },
+        );
+        assert.deepStrictEqual(columnFacetsOf({ grade: "", subject: null }), [
+          { facet: "grade", value: "" },
+        ]);
+      }),
   );
 });

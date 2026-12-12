@@ -34,7 +34,6 @@ import { listFactsOf } from "#timeback/list-facts.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
 import { documentPaths, storedJsonOf } from "#timeback/publish.ts";
 import { createInputOf } from "#timeback/put-input.ts";
-import { readTree } from "#timeback/sent.ts";
 import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
@@ -441,12 +440,6 @@ export interface Published {
       readonly kind: "item" | "test";
       readonly number: bigint;
     }[];
-    readonly VersionItemRef: readonly {
-      readonly identifier: string;
-      readonly item: string;
-      readonly kind: "item" | "test";
-      readonly number: bigint;
-    }[];
     readonly VersionItemType: readonly {
       readonly identifier: string;
       readonly itemType: string;
@@ -534,8 +527,9 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
     const listFacts = listFactsOf({
       body: { identifier, title: identifier },
       columns: Option.none(),
+      interactionType: "choice",
+      itemRefs: shape.kind === "test" ? shape.itemRefs : [],
       kind: shape.kind,
-      root: yield* readTree(text).pipe(Effect.option),
     });
     const bundled = references.map(({ identifier: target, kind, row }) => ({
       identifier: target,
@@ -684,7 +678,6 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
         VersionInteraction:
           shape.kind === "item" ? [{ identifier, kind: "item", number: 0n, type: "choice" }] : [],
         VersionItemCount: listFacts.itemCounts.map((count) => ({ ...key, ...count, number: 0n })),
-        VersionItemRef: listFacts.itemRefs.map((ref) => ({ ...key, ...ref, number: 0n })),
         VersionItemType: listFacts.itemTypes.map((one) => ({ ...key, ...one, number: 0n })),
         VersionJson: [{ ...key, bodyDigest, contentDigest: json.contentDigest, number: 0n }],
         VersionListing: [
@@ -835,7 +828,6 @@ export const rekeyed = (template: Published, identifier: string): Published => {
         identifier,
       })),
       VersionItemCount: template.timeback.VersionItemCount.map((row) => ({ ...row, identifier })),
-      VersionItemRef: template.timeback.VersionItemRef.map((row) => ({ ...row, identifier })),
       VersionItemType: template.timeback.VersionItemType.map((row) => ({ ...row, identifier })),
       VersionJson: template.timeback.VersionJson.map((row) => ({
         ...row,
@@ -903,7 +895,6 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
   VersionInteraction: documents.flatMap((one) => one.timeback.VersionInteraction),
   VersionItemCount: documents.flatMap((one) => one.timeback.VersionItemCount),
-  VersionItemRef: documents.flatMap((one) => one.timeback.VersionItemRef),
   VersionItemType: documents.flatMap((one) => one.timeback.VersionItemType),
   VersionJson: documents.flatMap((one) => one.timeback.VersionJson),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
@@ -1188,7 +1179,6 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
       gapRenames: [],
       interactions: timeback.VersionInteraction.map(({ type }) => ({ type })),
       itemCounts: timeback.VersionItemCount.map(({ items }) => ({ items })),
-      itemRefs: timeback.VersionItemRef.map(({ item }) => ({ item })),
       itemTypes: timeback.VersionItemType.map(({ itemType }) => ({ itemType })),
       json: timeback.VersionJson.map(({ bodyDigest, contentDigest }) => ({
         bodyDigest,

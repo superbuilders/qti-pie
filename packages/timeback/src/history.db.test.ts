@@ -216,7 +216,6 @@ const emptyLoad = {
   VersionDocument: [],
   VersionInteraction: [],
   VersionItemCount: [],
-  VersionItemRef: [],
   VersionItemType: [],
   VersionJson: [],
   VersionListing: [],
