@@ -1743,6 +1743,11 @@ const readingEntries = {
       "`@qti-pie/processing/alpha/service.ts`'s `timeBackResponses` (`src/alpha/timeback-responses.ts`), which refuses several different texts for a single response in TimeBack's binding alone; pantry stores items as written",
     status: "G",
   },
+  "timeback-ref-identifier-key": {
+    owner:
+      "`@qti-pie/timeback`'s store keys a test's item ref by `StructureItemRef.identifier`, a `DocumentIdentifier` (non-empty, no C0 control, NFC store text; `src/schema.ts`), so a publish whose ref `identifier` is `\"\"` or not NFC is refused whole by a typed refusal, never stored; pantry stores items as written",
+    status: "G",
+  },
   "title-order-prefix": {
     owner:
       '`@qti-pie/timeback`\'s title order key (`packages/timeback/src/fold.ts` `titleOrderOf`, the codes of the leading bytes within `listOrderMaxBytes`) and its title bound (`titleBoundBreachOf`), held by `src/fold.test.ts` ("titleOrderOf past its bound") and `src/fold-bytes.test.ts`; pantry stores titles as written',
