@@ -1020,6 +1020,48 @@ export const versionDigestsOf = g.answered(
 );
 
 /**
+ * Every stored key of a kind, live, withdrawn or held only in history alike, with its latest
+ * change's seq and version (the change no change follows), in identifier order, paged by key
+ * (`after` the last key read): the pairing a load's production gate makes both ways, that no stored
+ * key lies outside the export (QTI-service, 2026-12-11). Its order is `DocumentKey`'s own,
+ * unfiltered but by kind, so a page is one descent of the key's index and a row a key, then one
+ * probe of the key's changes; no key's revision is read, so a key whose current row holds none is
+ * listed too.
+ */
+export const keysOfKind = g.answered(
+  g.paged(
+    g
+      .query(Timeback)
+      .rule((r) => {
+        const kind = g.param("kind", g.closedId(DocumentRoot));
+        const { identifier } = g.v(DocumentKey, "storedKey");
+
+        return r.match(DocumentKey, { identifier, kind }).find({ identifier, kind });
+      })
+      .attach(
+        "latest",
+        (key) =>
+          g.query(Timeback).rule((r) => {
+            const { seq, version } = g.v(DocumentChange, "latestChange");
+
+            return r
+              .match(DocumentChange, { identifier: key.identifier, kind: key.kind, seq, version })
+              .where(
+                r.not(DocumentChange, {
+                  identifier: key.identifier,
+                  kind: key.kind,
+                  prior: g.Type.base(seq),
+                }),
+              )
+              .find({ seq, version });
+          }),
+        "array",
+      )
+      .orderBy(["identifier", "asc"]),
+  ),
+);
+
+/**
  * A key's version history, `(number, content)` for each number it holds: one range of the key's
  * versions.
  */
@@ -3440,6 +3482,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
         choiceRenamesOf,
         gradingReadAt,
         gradingReadOf,
+        keysOfKind,
         keysWithMetadata,
         replyAt,
         replyOf,
@@ -3707,6 +3750,7 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         floorWrite,
         itemTraitsOf,
         keyOfName,
+        keysOfKind,
         loadItemPublished,
         loadStimulusPublished,
         loadTestPublished,
