@@ -153,7 +153,6 @@ const loadedOf = (identifier: string, source: string, ordinal: bigint) =>
         columns: Option.none(),
         identifier,
         kind: "item",
-        name: identifier,
         received: source,
         row: Option.some({
           body: new TextEncoder().encode(JSON.stringify({ identifier, title: identifier })),

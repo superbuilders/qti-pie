@@ -496,7 +496,9 @@ describe("a publish's test structure", () => {
           ),
         });
         const publishedAs = (identifier: string, root: string) =>
-          publishFactsOf(testSent, rooted(root), { ...testInput, identifier });
+          Effect.flatMap(sentDocumentOf(testSent), (sent) =>
+            publishFactsOf(sent, rooted(root), { ...testInput, identifier }),
+          );
         const digitLed = yield* publishedAs("1292736", documentNameOf("1292736"));
         const underscored = yield* publishedAs("_1292736", documentNameOf("_1292736"));
         assert.strictEqual(digitLed.version.document.name, "_.1292736");
