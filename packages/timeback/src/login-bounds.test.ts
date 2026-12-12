@@ -120,6 +120,24 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
   filterItemFacetUpdatedAtDesc:
     "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterMetaPatternCountOf:
+    "count(*) over one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, the other clauses per key",
+  filterMetaPatternCreatedAtAsc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternCreatedAtDesc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternIdentifierAsc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternIdentifierDesc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternTitleAsc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternTitleDesc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternUpdatedAtAsc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
+  filterMetaPatternUpdatedAtDesc:
+    "one MetadataString (kind, depth, path, …) range a clause row, each string tested by its pattern and joined to its key's LiveEntry row at its metadataSeq, a sort of the keys, and the other clauses per key",
   filterMetadataCountOf:
     "count(*) over one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, the other clauses per key",
   filterMetadataCreatedAtAsc:
