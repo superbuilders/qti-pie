@@ -3,16 +3,17 @@
  *
  * - **The strings a list filter finds**: PostgreSQL's own `jsonb_path_exists`, the old service's
  *   filter (beyond-qti-2 `src/db/list-predicates.ts` `jsonPredicate`, lax mode, `$."k1"…."kn" ? (@
- *   == "v")`), over the value's JSON text in NFC, as the store holds it (fate
- *   metadata-nfc-at-write): over every value built from `x` or a decomposed `é` by up to four of
- *   seven steps (wrapped in an array of one or of two, or as the member of an object under `a`,
+ *   == "v")`), over the value's JSON text in NFC, as the store holds the strings a filter finds
+ *   (fate metadata-nfc-at-write): over every value built from `x` or a decomposed `é` by up to four
+ *   of seven steps (wrapped in an array of one or of two, or as the member of an object under `a`,
  *   `b`, the empty name or `a.b`, or beside a second member), and every path of up to four keys of
  *   `a`, `b` and the empty name with each of `x`, `y` and `é`, the filter finds the string at the
  *   path exactly where the facts hold a row of that path, depth and string.
  * - **The canonical text**: RFC 8785's own examples (§3.2.3's sort of member names by UTF-16 code
  *   units and §3.2.4's whole value).
  * - **A value the store cannot hold** is refused, where PostgreSQL's `jsonb` refuses it (U+0000, an
- *   unpaired surrogate). A text in no NFC is stored as its NFC (`#timeback/metadata.test.ts`).
+ *   unpaired surrogate). A value is stored as sent, in any normal form
+ *   (`#timeback/metadata.test.ts`).
  *
  * @module
  */
@@ -182,11 +183,9 @@ describe("metadataFactsOf", () => {
                   `${JSON.stringify(value)} at ${jsonPathOf(probe)}: facts ${String(held)}, jsonb_path_exists ${String(exists)}`,
                 );
               });
-              const sentNfc: unknown = JSON.parse(JSON.stringify(value).normalize("NFC"));
-              assert.strictEqual(
-                facts.success.DocumentMetadata[0]?.value,
-                metadataTextOf(isMetadataValue(sentNfc) ? sentNfc : null),
-              );
+              const text = facts.success.DocumentMetadata[0]?.value ?? "";
+              assert.strictEqual(text, metadataTextOf(value));
+              assert.deepStrictEqual(JSON.parse(text), value, `${text} reads back as sent`);
             }),
         ),
       );
@@ -249,7 +248,7 @@ const isMetadataValue = (value: unknown): value is MetadataValue =>
 const memberName = regex('"([^"]*)":', "gu");
 
 describe("metadataTextOf", () => {
-  it("sorts member names by their UTF-16 code units (RFC 8785 §3.2.3)", () => {
+  it("sorts member names by their UTF-16 code units (RFC 8785 §3.2.3), a name in no NFC escaped", () => {
     const value = Object.fromEntries([
       ["€", "Euro Sign"],
       ["\r", "Carriage Return"],
@@ -261,7 +260,7 @@ describe("metadataTextOf", () => {
     ]);
     assert.deepStrictEqual(
       [...metadataTextOf(value).matchAll(memberName)].map((match) => match[1]),
-      ["\\r", "1", "\u0080", "ö", "€", "😀", "\ufb33"],
+      ["\\r", "1", "\u0080", "ö", "€", "😀", "\\ufb33"],
     );
   });
 

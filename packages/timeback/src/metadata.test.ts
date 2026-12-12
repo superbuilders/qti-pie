@@ -1,26 +1,28 @@
 /**
- * A metadata value's normalization at write (`metadataNfcOf` and `metadataFactsOf` of
- * `#timeback/metadata.ts`, fate metadata-nfc-at-write) against an oracle independent of its walk:
- * the NFC of the value's whole JSON text, parsed again. JSON's structural characters are ASCII
- * starters no character composes with, so the NFC of the text is the text of the value with every
- * string and member name in NFC, and parsing it merges exactly the members whose names have one
- * NFC, which the store refuses rather than merges.
+ * A metadata value stored as sent (`metadataTextOf` and `metadataFactsOf` of
+ * `#timeback/metadata.ts`, fate metadata-nfc-at-write) against oracles independent of its walk: RFC
+ * 8259's parse of the stored text, which must give back the value sent, and the value with every
+ * string and member name its NFC, for the facts a filter reads; where two member names of one
+ * object have one NFC, that value would merge them, so the facts' oracle is the union over each way
+ * of keeping one member of each such pair.
  *
  * - **Every value of the space**, of texts in NFC and not (a decomposed letter, a singleton,
- *   conjoining jamo, marks out of canonical order, a leading mark) as strings, and of names in NFC
- *   and not as member names: its facts are the facts of the oracle's value, every stored string and
- *   path is in NFC, and a value whose oracle merges members is refused as
- *   {@link MetadataNamesCollide}.
+ *   conjoining jamo, marks out of canonical order, a leading mark, a line feed before a mark its
+ *   escape's letter composes with) as strings, and of names in NFC and not as member names, two of
+ *   them one NFC apart: its stored text is in NFC, parses back to the value sent, and is one
+ *   spelling whatever order the value's members were written in; its facts are the oracle's, every
+ *   stored string and path in NFC.
  * - **The canonical text's growth** over any JSON source (`canonicalGrowth`), by token class,
  *   exhaustively: every JSON number of at most five bytes, whose canonical form grows at most 21/4
- *   and exactly that for `1e20`; and every Unicode scalar value, whose canonical bytes in NFC are
- *   at most three times the bytes of the shortest spelling a source can give it, raw or escaped.
+ *   and exactly that for `1e20`; and every Unicode scalar value, whose stored bytes, raw in a text
+ *   in NFC or escaped in one in no NFC, are at most three times the bytes of the shortest spelling
+ *   a source can give it, raw or escaped.
  * - **The canonical bound**: a value whose canonical text is exactly `metadataTextMaxBytes` is
  *   stored, one a byte longer refused as {@link MetadataTooLong}; and the source bound is the floor
  *   of the canonical bound over the growth.
  * - **TimeBack's T0 census** (sub21's full scan, 2026-12-12): the 255 strings in no NFC of the
  *   metadata of 254 item versions (254 identifiers), by path and by the combining sequences that
- *   were not NFC (no other text of them), each stored as its NFC.
+ *   were not NFC (no other text of them), each stored as sent and found by its NFC.
  *
  * @module
  */
@@ -31,6 +33,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { element, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Result } from "effect";
@@ -38,7 +41,6 @@ import type { MetadataValue } from "#timeback/metadata.ts";
 import {
   canonicalGrowth,
   metadataFactsOf,
-  MetadataNamesCollide,
   metadataSourceBytesMax,
   metadataTextMaxBytes,
   metadataTextOf,
@@ -53,10 +55,13 @@ const change = { identifier: "test-1", kind: "test", seq: 0n } as const;
 /**
  * Texts in NFC and not: `é` decomposed and composed, `Å` as the Angstrom sign (a singleton), as
  * `A` and a ring, and composed, a Hangul syllable as conjoining jamo, two marks out of canonical
- * order, a leading combining mark (in NFC, with no starter to compose with), and plain `x`.
+ * order, a leading combining mark (in NFC, with no starter to compose with), a line feed and a
+ * combining acute (in NFC, but `JSON.stringify` escapes the line feed as `\n`, whose `n` the acute
+ * composes with; Neon, PARETO-SENT r1 Q2), and plain `x`.
  */
 const texts = dictionary([
   "e\u0301",
+  "\n\u0301",
   "\u00e9",
   "\u212b",
   "A\u030a",
@@ -117,43 +122,86 @@ const valueSpace: Gen<MetadataValue> = (source) => {
 };
 
 /**
- * The members of every object a value holds, counted.
- *
- * @param value - The value.
- * @returns The count.
- */
-const membersOf = (value: unknown): number =>
-  Array.isArray(value)
-    ? value.reduce((sum: number, each: unknown) => sum + membersOf(each), 0)
-    : value !== null && typeof value === "object"
-      ? Object.values(value).reduce((sum: number, each: unknown) => sum + 1 + membersOf(each), 0)
-      : 0;
-
-/**
- * The oracle: the value's JSON text in NFC, parsed again.
+ * The ways of keeping one member of each set of members of one object whose names have one NFC:
+ * each a value with no two such names, the value itself where it holds none.
  *
  * @param value - The value as sent.
- * @returns The value in NFC, members whose names share one NFC merged.
+ * @returns The values.
  */
-const nfcOracle = (value: MetadataValue): MetadataValue => {
-  const parsed: unknown = JSON.parse(JSON.stringify(value).normalize("NFC"));
+const keptOf = (value: MetadataValue): readonly MetadataValue[] => {
+  if (value === null || typeof value !== "object") {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.reduce<readonly MetadataValue[][]>(
+      (prefixes, item: MetadataValue) =>
+        prefixes.flatMap((prefix) => keptOf(item).map((kept) => [...prefix, kept])),
+      [[]],
+    );
+  }
+  const groups = new Map<string, (readonly [string, MetadataValue])[]>();
+  for (const [name, each] of Object.entries(value)) {
+    groups.set(name.normalize("NFC"), [...(groups.get(name.normalize("NFC")) ?? []), [name, each]]);
+  }
 
-  return isMetadataValue(parsed) ? parsed : null;
+  return [...groups.values()]
+    .reduce<readonly (readonly (readonly [string, MetadataValue])[])[]>(
+      (prefixes, group) =>
+        prefixes.flatMap((prefix) =>
+          group.flatMap(([name, each]) =>
+            keptOf(each).map((kept) => [...prefix, [name, kept] as const]),
+          ),
+        ),
+      [[]],
+    )
+    .map((members) => Object.fromEntries(members));
 };
 
 /**
- * Whether a parsed JSON value is one a metadata value is.
+ * The oracle of a value's facts: the value with each string and each member name its NFC (UAX
+ * #15).
+ *
+ * @param value - A value no object of which holds two member names of one NFC.
+ * @returns The value in NFC.
+ */
+const nfcOracle = (value: MetadataValue): MetadataValue =>
+  typeof value === "string"
+    ? value.normalize("NFC")
+    : value === null || typeof value !== "object"
+      ? value
+      : Array.isArray(value)
+        ? value.map(nfcOracle)
+        : Object.fromEntries(
+            Object.entries(value).map(([name, each]) => [name.normalize("NFC"), nfcOracle(each)]),
+          );
+
+/**
+ * A value with every object's members in the reverse of their order, the same JSON value written
+ * otherwise.
  *
  * @param value - The value.
- * @returns Whether it is.
+ * @returns The value, reordered.
  */
-const isMetadataValue = (value: unknown): value is MetadataValue =>
-  value === null ||
-  typeof value === "boolean" ||
-  typeof value === "number" ||
-  typeof value === "string" ||
-  (Array.isArray(value) && value.every(isMetadataValue)) ||
-  (typeof value === "object" && Object.values(value).every(isMetadataValue));
+const reversedOf = (value: MetadataValue): MetadataValue =>
+  value === null || typeof value !== "object"
+    ? value
+    : Array.isArray(value)
+      ? value.map(reversedOf)
+      : Object.fromEntries(
+          Object.entries(value)
+            .toReversed()
+            .map(([name, each]) => [name, reversedOf(each)]),
+        );
+
+/**
+ * A change's string rows, each its depth, path and string.
+ *
+ * @param rows - The rows.
+ * @returns Each row's depth, path and string, as JSON.
+ */
+const rowSetOf = (
+  rows: readonly { readonly depth: bigint; readonly path: string; readonly value: string }[],
+): readonly string[] => rows.map((row) => JSON.stringify([Number(row.depth), row.path, row.value]));
 
 /**
  * Whether a text is in NFC.
@@ -177,15 +225,15 @@ const census = [
   { path: "xml-from-2026-03-02", segments: ["u\u0308"], strings: 1 },
 ] as const;
 
-describe("metadataFactsOf in NFC", () => {
+describe("metadataFactsOf as sent", () => {
   it.effect(
-    "stores every value's strings and member names as its JSON text's NFC, and refuses a value whose names collide in NFC",
+    "stores every value as sent in one NFC text, and its strings and member names each in NFC",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "every value built from one of nine texts (NFC and not) by up to two steps: an array beside a text, an object naming it by one of four names (two pairs one NFC apart), beside a second member so named, or a test's subject beside its grade",
+            box: "every value built from one of ten texts (NFC and not) by up to two steps: an array beside a text, an object naming it by one of four names (two pairs one NFC apart), beside a second member so named, or a test's subject beside its grade",
             caseHang: Duration.seconds(10),
             coverage: requiredInSpace<"collides" | "normalized" | "unchanged">([
               "collides",
@@ -196,31 +244,45 @@ describe("metadataFactsOf in NFC", () => {
             literal: (value) => JSON.stringify(value),
             oracle: {
               kind: "specification",
-              name: "UAX #15's NFC of the value's JSON text (RFC 8259), parsed again",
+              name: "RFC 8259's parse of the stored text, and UAX #15's NFC of each string and member name, over each way of keeping one of two members whose names have one NFC",
             },
-            suite: "timeback/metadata/nfc",
+            suite: "timeback/metadata/sent",
           },
           (value, c) =>
             Effect.sync(() => {
-              const oracle = nfcOracle(value);
+              const kept = keptOf(value);
+              c.note(
+                kept.length > 1
+                  ? "collides"
+                  : isDeepStrictEqual(nfcOracle(value), value)
+                    ? "unchanged"
+                    : "normalized",
+              );
               const facts = metadataFactsOf(change, value);
-              if (membersOf(oracle) !== membersOf(value)) {
-                c.note("collides");
-                assert.isTrue(
-                  Result.isFailure(facts) && facts.failure instanceof MetadataNamesCollide,
-                  JSON.stringify(value),
-                );
-
+              assert.isTrue(Result.isSuccess(facts), JSON.stringify(value));
+              if (Result.isFailure(facts)) {
                 return;
               }
-              c.note(isDeepStrictEqual(oracle, value) ? "unchanged" : "normalized");
-              const expected = metadataFactsOf(change, oracle);
-              assert.isTrue(Result.isSuccess(facts) && Result.isSuccess(expected));
-              if (Result.isFailure(facts) || Result.isFailure(expected)) {
-                return;
-              }
-              assert.deepStrictEqual(facts.success, expected.success, JSON.stringify(value));
-              assert.strictEqual(facts.success.DocumentMetadata[0]?.value, metadataTextOf(oracle));
+              const text = facts.success.DocumentMetadata[0]?.value ?? "";
+              assert.isTrue(isNfc(text), `the stored text is in NFC: ${text}`);
+              assert.deepStrictEqual(JSON.parse(text), value, `${text} reads back as sent`);
+              assert.strictEqual(text, metadataTextOf(value));
+              assert.strictEqual(text, metadataTextOf(reversedOf(value)), "one spelling");
+              const expected = kept.map((each) =>
+                Result.getOrThrow(metadataFactsOf(change, nfcOracle(each))),
+              );
+              assertThat(
+                rowSetOf(facts.success.MetadataString),
+                setOf([...new Set(expected.flatMap((each) => rowSetOf(each.MetadataString)))]),
+              );
+              assert.deepStrictEqual(
+                facts.success.MetadataString.map((row) => [row.place, row.strings]),
+                facts.success.MetadataString.map((_, place) => [
+                  BigInt(place),
+                  BigInt(facts.success.MetadataString.length),
+                ]),
+              );
+              assert.deepStrictEqual(facts.success.MetadataFacet, expected[0]?.MetadataFacet);
               for (const row of facts.success.MetadataString) {
                 assert.isTrue(isNfc(row.value) && isNfc(row.path), `${row.path}: ${row.value}`);
               }
@@ -232,7 +294,7 @@ describe("metadataFactsOf in NFC", () => {
       ),
   );
 
-  it.effect("stores T0's 255 metadata strings in no NFC as their NFC", (ctx) =>
+  it.effect("stores T0's 255 metadata strings in no NFC as sent, found by their NFC", (ctx) =>
     Effect.gen(function* t0Census() {
       assert.strictEqual(
         census.reduce((sum, shape) => sum + shape.strings, 0),
@@ -253,7 +315,10 @@ describe("metadataFactsOf in NFC", () => {
             ]),
             generator: (source) => source.draw(element(census)),
             literal: (shape) => JSON.stringify(shape),
-            oracle: { kind: "specification", name: "UAX #15's NFC of each string" },
+            oracle: {
+              kind: "specification",
+              name: "RFC 8259's parse of the stored text, and UAX #15's NFC of each string",
+            },
             suite: "timeback/metadata/t0-census",
           },
           (shape, c) =>
@@ -273,21 +338,27 @@ describe("metadataFactsOf in NFC", () => {
                 facts.success.MetadataString.map((row) => [row.path, row.value]),
                 [[shape.path, sent.normalize("NFC")]],
               );
-              const value: unknown = JSON.parse(facts.success.DocumentMetadata[0]?.value ?? "");
-              assert.deepStrictEqual(value, { [shape.path]: sent.normalize("NFC") });
+              const text = facts.success.DocumentMetadata[0]?.value ?? "";
+              assert.isTrue(isNfc(text));
+              assert.deepStrictEqual(JSON.parse(text), { [shape.path]: sent });
             }),
         ),
       );
     }),
   );
 
-  it("refuses an object whose two member names have one NFC, naming the object and the name", () => {
-    const facts = metadataFactsOf(change, { a: { "e\u0301": "1", "\u00e9": "2" } });
+  it("keeps both of an object's two member names one NFC apart, their strings under that NFC", () => {
+    const sent = { a: { "e\u0301": "1", "\u00e9": "2" } };
+    const facts = Result.getOrThrow(metadataFactsOf(change, sent));
+    const text = facts.DocumentMetadata[0]?.value ?? "";
+    assert.strictEqual(text, '{"a":{"e\\u0301":"1","\u00e9":"2"}}');
+    assert.deepStrictEqual(JSON.parse(text), sent);
     assert.deepStrictEqual(
-      Result.isFailure(facts) && facts.failure instanceof MetadataNamesCollide
-        ? { at: facts.failure.at, name: facts.failure.name }
-        : "not refused as MetadataNamesCollide",
-      { at: "a", name: "\u00e9" },
+      facts.MetadataString.map((row) => [row.depth, row.path, row.value]),
+      [
+        [2n, "a.\u00e9", "1"],
+        [2n, "a.\u00e9", "2"],
+      ],
     );
   });
 });
@@ -355,22 +426,19 @@ describe("the canonical text's bound", () => {
     assert.strictEqual(growth, 21 / 4);
   });
 
-  it("grows a string's character at most threefold over its shortest source spelling, NFC included", () => {
+  it("grows a string's character at most threefold over its shortest source spelling, raw or escaped", () => {
+    const singleton = "\u212b";
+    const escapedBase = bytesOf(metadataTextOf(singleton));
     for (let point = 1; point <= 0x10ffff; point += 1) {
       if (point >= 0xd800 && point <= 0xdfff) {
         continue;
       }
       const character = String.fromCodePoint(point);
-      const decomposed = character.normalize("NFD");
-      const canonical = bytesOf(JSON.stringify(decomposed)) - 2;
-      assert.isAtMost(canonical, 3 * sourceBytesOf(character), `U+${point.toString(16)}`);
-      if (character.normalize("NFC") === character) {
-        assert.isAtMost(
-          bytesOf(character),
-          bytesOf(decomposed),
-          `U+${point.toString(16)} composes`,
-        );
-      }
+      const source = sourceBytesOf(character);
+      const raw = bytesOf(JSON.stringify(character)) - 2;
+      assert.isAtMost(raw, 3 * source, `U+${point.toString(16)} raw`);
+      const escaped = bytesOf(metadataTextOf(singleton + character)) - escapedBase;
+      assert.isAtMost(escaped, 3 * source, `U+${point.toString(16)} escaped`);
     }
   });
 

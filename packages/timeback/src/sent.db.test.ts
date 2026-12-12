@@ -13,10 +13,11 @@
  * XML 1.0 excludes, is refused, typed, before any row. The no-op's read, `documentOf`, is held to
  * one probe of each relation it reads.
  *
- * A metadata value in no NFC (fate metadata-nfc-at-write) is stored as its NFC by the loader and by
- * a PUT alike, both building their facts by `metadataFactsOf` of `#timeback/metadata.ts`: each
- * key's stored value is the NFC of the sent value's JSON text, and `metadata.<path>=` finds both
- * keys at each of its strings in NFC.
+ * A metadata value in no NFC (fate metadata-nfc-at-write) is stored as sent by the loader and by a
+ * PUT alike, both building their facts by `metadataFactsOf` of `#timeback/metadata.ts`: each key's
+ * stored text, which the store admits only in NFC, reads back (RFC 8259's parse) as the very value
+ * sent, both of two member names one NFC apart, and `metadata.<path>=` finds both keys at each of
+ * its strings in NFC.
  *
  * @module
  */
@@ -544,10 +545,11 @@ describe("a version's sent digest", () => {
 /**
  * The metadata values the loader and a PUT both store: T0's shapes in no NFC (a title's `o` and a
  * macron, an explanation's `y` with a circumflex and a macron), member names in no NFC beside an
- * array of `Å` as `A` and a ring and as the Angstrom sign, a test-shaped subject of conjoining
- * jamo, and a plain title.
+ * array of `Å` as `A` and a ring and as the Angstrom sign, two member names one NFC apart (`é`
+ * decomposed and composed), a test-shaped subject of conjoining jamo, and a plain title.
  */
 const metadataCases = {
+  collide: { "e\u0301": "x", "\u00e9": "y" },
   explanation: { explanation: "y\u0302 y\u0304" },
   names: { "e\u0301": "x", tags: ["A\u030a", "\u212b"] },
   plain: { title: "plain" },
@@ -559,6 +561,7 @@ const metadataCases = {
  * Each metadata case's name.
  */
 const metadataSpace = [
+  "collide",
   "explanation",
   "names",
   "plain",
@@ -568,7 +571,7 @@ const metadataSpace = [
 
 describe("a metadata value in no NFC", () => {
   it.live(
-    "is stored as its NFC alike by the loader and by a PUT, and found at each of its strings' paths by that NFC",
+    "is stored as sent alike by the loader and by a PUT, and found at each of its strings' paths by their NFC",
     (ctx) =>
       Effect.gen(function* metadataPaths() {
         const { connection } = yield* fileConnections("sent");
@@ -604,14 +607,14 @@ describe("a metadata value in no NFC", () => {
           ctx,
           exhaust(
             {
-              box: "T0's metadata shapes in no NFC (a title, an explanation), member names in no NFC beside an array of \u00c5 in two forms, a subject of conjoining jamo, and a plain title",
+              box: "T0's metadata shapes in no NFC (a title, an explanation), member names in no NFC beside an array of \u00c5 in two forms, two member names one NFC apart, a subject of conjoining jamo, and a plain title",
               caseHang: Duration.minutes(2),
               coverage: requiredInSpace<(typeof metadataSpace)[number]>(metadataSpace),
               generator: (source) => source.draw(element(metadataSpace)),
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "UAX #15's NFC of the value's JSON text (RFC 8259), stored by both write paths",
+                name: "RFC 8259's parse of the text both write paths store, and UAX #15's NFC of each string",
               },
               suite: "timeback/metadata/write-paths",
             },
@@ -701,10 +704,10 @@ describe("a metadata value in no NFC", () => {
                   writer,
                   { local: true },
                 );
-                const oracle: unknown = JSON.parse(JSON.stringify(sent).normalize("NFC"));
-                const expected = metadataTextOf(isMetadataValue(oracle) ? oracle : null);
+                const expected = metadataTextOf(sent);
                 assert.deepStrictEqual(stored.loaded, [expected], `${name}: the loader's value`);
                 assert.deepStrictEqual(stored.put, [expected], `${name}: the PUT's value`);
+                assert.deepStrictEqual(JSON.parse(expected), sent, `${name}: read back as sent`);
                 yield* Effect.provide(
                   Effect.gen(function* found() {
                     const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
@@ -720,7 +723,9 @@ describe("a metadata value in no NFC", () => {
                         },
                       });
                       assertThat(
-                        [...keys].map(({ identifier }) => identifier),
+                        [...keys]
+                          .map(({ identifier }) => identifier)
+                          .filter((identifier) => identifier.startsWith(tag)),
                         setOf([loadedKey, putKey]),
                       );
                     }
@@ -734,17 +739,3 @@ describe("a metadata value in no NFC", () => {
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
-
-/**
- * Whether a parsed JSON value is one a metadata value is.
- *
- * @param value - The value.
- * @returns Whether it is.
- */
-const isMetadataValue = (value: unknown): value is MetadataValue =>
-  value === null ||
-  typeof value === "boolean" ||
-  typeof value === "number" ||
-  typeof value === "string" ||
-  (Array.isArray(value) && value.every(isMetadataValue)) ||
-  (typeof value === "object" && Object.values(value).every(isMetadataValue));

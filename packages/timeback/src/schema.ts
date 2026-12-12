@@ -453,16 +453,18 @@ export const DocumentTime = g.domain(documentTimeKey, "DocumentTime", g.int8, (t
 
 /**
  * A metadata value: any JSON value (RFC 8259) a document's `metadata` holds, a scalar, an array and
- * `null` among them, as its RFC 8785 canonical form (JCS: members sorted by their names' UTF-16
- * code units, no insignificant whitespace, numbers in ECMAScript's shortest form), UTF-8: the text
- * leads with a JSON value's first character and holds no control character, which JCS escapes. The
- * writer canonicalizes; equal values are equal texts. A number is the double TimeBack's own reply
+ * `null` among them, exactly as its writer sent it, as its RFC 8785 canonical form (JCS: members
+ * sorted by their names' UTF-16 code units, no insignificant whitespace, numbers in ECMAScript's
+ * shortest form) but that a string or member name sent in no NFC is spelled in ASCII, each code
+ * unit above U+007F its `\uXXXX` escape, so the text is in NFC and its value is the one sent
+ * (`metadataTextOf` of `#timeback/metadata.ts`, fate metadata-nfc-at-write), UTF-8: the text leads
+ * with a JSON value's first character and holds no control character, which JCS escapes. The
+ * writer spells it; equal values are equal texts. A number is the double TimeBack's own reply
  * served (its driver reads `jsonb` with `JSON.parse`), so JCS loses nothing a caller saw. A list
- * filters on its strings, every one of them stored beside it ({@link MetadataString}), so a path a
- * write adds is filterable at once. Within the most bytes PostgreSQL checks as NFC
+ * filters on its strings, every one of them stored beside it in NFC ({@link MetadataString}), so a
+ * path a write adds is filterable at once. Within the most bytes PostgreSQL checks as NFC
  * (`nfcTextMaxBytes`, 178,956,971), the stored text's own bound, so every metadata source of at
- * most `metadataSourceBytesMax` bytes is stored (`#timeback/metadata.ts`, fate
- * metadata-nfc-at-write).
+ * most `metadataSourceBytesMax` bytes is stored (fate metadata-source-bound).
  */
 export const MetadataJson = g.str.and(
   g.str.bytes(g.nfcTextMaxBytes),
@@ -955,15 +957,18 @@ export const DocumentMetadata = named(
  * them, joined by `.`) where its array depth is at most 2; an array is entered while the depth is
  * below 2; an object's members are entered while the depth is at most 1 (each key's accessor
  * unwraps one array level, the final filter and its comparison one each); a key holding a `.` is on
- * no path a filter can name, so its subtree is skipped. The rows are a set (an array's repeated
- * string is one row). A value holding `\u0000` or an unpaired surrogate is refused at the write, as
- * `jsonb` refuses it, and so is one with a path or string past its bound, never one with a row
- * dropped. `=`, `<`, `<=`, `>`, `>=` and `~` hold where some row of the path does, `!=` where none
- * equals the bound, so a path no row has matches nothing but `!=`, which matches every document, as
- * TimeBack's does. A list compares strings as `jsonb_path_exists` does, under TimeBack's database's
- * default collation, and `~` as `like_regex … flag "i"` does (newlines stop `.`): the list members,
- * which QTI-service writes, state both. A family its metadata row counts, fixed when that row is
- * inserted. Keyed by the string's digest, since a string may be longer than a key holds.
+ * no path a filter can name, so its subtree is skipped. Every key and string is its NFC, as every
+ * stored text is and a filter's bound, a text parameter, always is, so a bound finds a string sent
+ * in another form, and two members whose names have one NFC are both under that path (fate
+ * metadata-nfc-at-write). The rows are a set (an array's repeated string is one row). A value
+ * holding `\u0000` or an unpaired surrogate is refused at the write, as `jsonb` refuses it, and so
+ * is one with a path or string past its bound, never one with a row dropped. `=`, `<`, `<=`, `>`,
+ * `>=` and `~` hold where some row of the path does, `!=` where none equals the bound, so a path no
+ * row has matches nothing but `!=`, which matches every document, as TimeBack's does. A list
+ * compares strings as `jsonb_path_exists` does, under TimeBack's database's default collation, and
+ * `~` as `like_regex … flag "i"` does (newlines stop `.`): the list members, which QTI-service
+ * writes, state both. A family its metadata row counts, fixed when that row is inserted. Keyed by
+ * the string's digest, since a string may be longer than a key holds.
  */
 export const MetadataString = named(
   "Fact of a change",

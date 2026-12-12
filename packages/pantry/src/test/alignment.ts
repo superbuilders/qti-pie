@@ -1127,7 +1127,7 @@ const readingEntries = {
   },
   "metadata-nfc-at-write": {
     owner:
-      "`@qti-pie/timeback`'s metadata builder (`packages/timeback/src/metadata.ts` `metadataNfcOf`, inside `metadataFactsOf`, every write's metadata facts), held by `src/metadata.test.ts` against the NFC of the value's JSON text and by `src/sent.db.test.ts` over the loader and a PUT; pantry stores no metadata",
+      "`@qti-pie/timeback`'s metadata builder (`packages/timeback/src/metadata.ts` `metadataTextOf`, the value's one stored spelling, and `metadataFactsOf`, every write's metadata facts in NFC), held by `src/metadata.test.ts` against RFC 8259's parse of the stored text and the NFC of the value's JSON text, and by `src/sent.db.test.ts` over the loader and a PUT; pantry stores no metadata",
     status: "G",
   },
   "metadata-source-bound": {
