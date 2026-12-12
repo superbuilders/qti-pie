@@ -4205,52 +4205,43 @@ const identifierListingOf = (order: "asc" | "desc") =>
 
 /**
  * A kind's live listing of the keys whose folded title or folded identifier holds the folded search
- * term (items' `query=`, TimeBack's case-blind substring over the two), unordered. It reads
- * `LiveEntry` alone, never a version's text, but it reads every live key of the kind that the term
- * does not prune: its cost is the kind's live keys, not its page.
+ * term (items' `query=`, TimeBack's case-blind substring over the two), unordered. One rule over
+ * `LiveEntry`, the two substrings its one disjunction, so a call walks the kind's live keys once
+ * and lists each once, whichever field holds the term (lane FILTER-F; two rules, one a field, read
+ * the kind's range twice). It reads `LiveEntry` alone, never a version's text, but no index serves
+ * an unanchored substring: its cost is the kind's live keys, not its page.
  */
-const searchMatchesOf = g
-  .query(Timeback)
-  .rule((r) => {
-    const { at, createdAt, identifier, ordinal, titleFolded, titleOrder, updatedAt } = g.v(
-      LiveEntry,
-      "titled",
-    );
+const searchMatchesOf = g.query(Timeback).rule((r) => {
+  const e = g.v(LiveEntry, "searched");
 
-    return r
-      .match(LiveEntry, {
-        at,
-        createdAt,
-        identifier,
-        kind: listKind,
-        ordinal,
-        titleFolded,
-        titleOrder,
-        updatedAt,
-      })
-      .where(g.Text.contains(titleFolded, listTerm))
-      .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
-  })
-  .rule((r) => {
-    const { at, createdAt, identifier, identifierFolded, ordinal, titleOrder, updatedAt } = g.v(
-      LiveEntry,
-      "identified",
-    );
-
-    return r
-      .match(LiveEntry, {
-        at,
-        createdAt,
-        identifier,
-        identifierFolded,
-        kind: listKind,
-        ordinal,
-        titleOrder,
-        updatedAt,
-      })
-      .where(g.Text.contains(identifierFolded, listTerm))
-      .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
-  });
+  return r
+    .match(LiveEntry, {
+      at: e.at,
+      createdAt: e.createdAt,
+      identifier: e.identifier,
+      identifierFolded: e.identifierFolded,
+      kind: listKind,
+      ordinal: e.ordinal,
+      titleFolded: e.titleFolded,
+      titleOrder: e.titleOrder,
+      updatedAt: e.updatedAt,
+    })
+    .where(
+      g.Logic.or([
+        g.Text.contains(e.titleFolded, listTerm),
+        g.Text.contains(e.identifierFolded, listTerm),
+      ]),
+    )
+    .find({
+      at: e.at,
+      createdAt: e.createdAt,
+      identifier: e.identifier,
+      kind: listKind,
+      ordinal: e.ordinal,
+      titleOrder: e.titleOrder,
+      updatedAt: e.updatedAt,
+    });
+});
 
 /**
  * Build a kind's search listing in one sort, its ties as a list's ({@link ListSort}).
