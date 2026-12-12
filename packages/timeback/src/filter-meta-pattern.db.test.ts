@@ -1,19 +1,23 @@
 /**
  * The filter of `metadata.<path>~` clauses (`filterMetaPattern*` of `#timeback/filters.ts`, lane
- * FILTER-F): TimeBack's tests' `metadata.orgId~'…'` and `metadata.authorId~'…'`, alone or an `OR`
- * of them (`like_regex … flag "i"`), its clauses the call's rows. Its pages list, in each sort, and
- * its count counts, exactly the tests an oracle over the loaded rows finds: some string at a row's
- * path of the test's current metadata matches the row's pattern, unanchored and blind to case
- * (ECMAScript's RegExp under `iu`), each test once however many of its strings or rows match;
- * never a test whose metadata holds no string at the paths, one whose metadata held a match only at
- * an earlier change, or a withdrawn test; and a test a later change gave a match, always.
+ * FILTER-F): TimeBack's tests' `metadata.orgId~'…'` and `metadata.authorId~'…'` and its items'
+ * `metadata.skillId~'…'`, alone or an `OR` of them (`like_regex … flag "i"`), its clauses the
+ * call's rows. Its pages list, in each sort, and its count counts, exactly the keys of the call's
+ * kind an oracle over the loaded rows finds: some string at a row's path of the key's current
+ * metadata matches the row's pattern, unanchored and blind to case (ECMAScript's RegExp under
+ * `iu`), each key once however many of its strings or rows match; never a key of the other kind,
+ * one whose metadata holds no string at the paths, one whose metadata held a match only at an
+ * earlier change, or a withdrawn key; and a key a later change gave a match, always.
  *
  * The bound, from first principles: the strings at one path are one range of `MetadataString`'s
  * `(kind, depth, path, …)` index, one descent and p rows, p the path's strings of every change, so
  * a row costs a descent and its path's strings, each tested by its pattern, and each match one
- * probe of `LiveEntry` at its key's `metadataSeq`. Its read case holds a page and a count to that,
- * and is known red until grizzle lowers a relation parameter's rows each to one parameterized index
- * probe (NO-ADVICE-LAW-2): today the rows are a hash join over `MetadataString` read whole.
+ * probe of `LiveEntry` at its key's `metadataSeq`. Its drive case holds each kind's call to the
+ * first part: each clause row one range of that index at the row's `(kind, depth, path)`, no table
+ * scanned (grizzle's relation-parameter probe law, part 1, 00bc41ec). Its read case holds a page
+ * and a count to the whole bound, and is known red until the pattern is tested inside the range,
+ * before the probe (part 2): today every string at the path is joined to `LiveEntry` and then
+ * tested.
  *
  * @module
  */
@@ -31,12 +35,15 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Console, Duration, Effect, Formatter } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
+import { publishedOf } from "#timeback/sla/documents.ts";
 import type { Metadata } from "#timeback/test/driven.ts";
 import {
   analyzed,
   documentTime,
+  itemsInputOf,
   kindReads,
   laterChangeOf,
+  nodesOf,
   orderedOf,
   pastBound,
   readsOf,
@@ -187,14 +194,66 @@ type Situation =
   | "a ~ clause besides the pattern"
   | "a query= besides the pattern"
   | "the pattern alone"
-  | "an OR of clauses";
+  | "an OR of clauses"
+  | "an item call"
+  | "a test call";
 
 /**
- * The store the cases read: the named tests and the others, each loaded by its own publish, then
- * each named test's later change, then `ANALYZE`.
+ * The kinds a call reads.
+ */
+const kinds = ["item", "test"] as const;
+type Kind = (typeof kinds)[number];
+
+/**
+ * The metadata each loaded key of a kind holds at change 0: a named one's `first`, the others'
+ * `difficulty`, `skillId` of their own and `subject`.
+ *
+ * @param k - The key's number.
+ * @returns Its metadata.
+ */
+const firstOf = (k: number): Metadata =>
+  named[k]?.first ?? {
+    difficulty: k % 2 === 0 ? "easy" : "hard",
+    skillId: `skill-${String(k)}`,
+    subject: "Math",
+  };
+
+/**
+ * The strings at the paths of every change of a kind's keys (each kind's keys hold the same):
+ * what one range a path reads, p of the bound.
+ *
+ * @param paths - The paths.
+ * @returns The strings.
+ */
+const stringsAt = (paths: readonly string[]) => {
+  const count = named.length + otherCount;
+  const stated = Array.from({ length: count }, (_, k) => {
+    const later = named[k]?.later;
+
+    return [firstOf(k), ...(later === undefined || later === "withdrawn" ? [] : [later])];
+  }).flat();
+
+  return stated.reduce(
+    (n, metadata) =>
+      n +
+      paths.reduce((m, path) => {
+        const at = metadata[path];
+
+        return m + new Set(at === undefined ? [] : typeof at === "string" ? [at] : at).size;
+      }, 0),
+    0,
+  );
+};
+
+/**
+ * The store the cases read: of each kind the named keys and the others, the same metadata under
+ * each kind's own identifiers (`…-item-…`, `…-test-…`), so a call that read the other kind would
+ * list a name the oracle never does; the items loaded by one publish, each test by its own, then
+ * each named key's later change, then `ANALYZE`.
  *
  * @param file - The file's database name.
- * @returns The scan login's layer and the rows as each key's current metadata holds them.
+ * @returns The scan login's layer and, of each kind, the rows as each key's current metadata holds
+ *   them.
  */
 const storeOf = (file: string) =>
   Effect.gen(function* store() {
@@ -211,23 +270,28 @@ const storeOf = (file: string) =>
       pool: { instances: 1, kind: "kept" },
     });
     const count = named.length + otherCount;
-    const rows = Array.from({ length: count }, (_, k) => {
-      const identifier = `${run}-${String(k).padStart(3, "0")}`;
+    const rowsOf = (kind: Kind) =>
+      Array.from({ length: count }, (_, k) => {
+        const identifier = `${run}-${kind}-${String(k).padStart(3, "0")}`;
 
-      return {
-        createdAt: epoch + BigInt((k * 7) % count) * 1000n * millisecond,
-        identifier,
-        metadata: named[k]?.first ?? {
-          difficulty: k % 2 === 0 ? "easy" : "hard",
-          skillId: `skill-${String(k)}`,
-          subject: "Math",
-        },
-        ordinal: k,
-        title: identifier,
-        updatedAt: epoch + BigInt((k * 11) % count) * 1000n * millisecond,
-      };
+        return {
+          createdAt: epoch + BigInt((k * 7) % count) * 1000n * millisecond,
+          identifier,
+          metadata: firstOf(k),
+          ordinal: k,
+          title: identifier,
+          updatedAt: epoch + BigInt((k * 11) % count) * 1000n * millisecond,
+        };
+      });
+    const rows = { item: rowsOf("item"), test: rowsOf("test") };
+    const template = yield* publishedOf(`${run}-template`, {
+      bytes: 0,
+      kind: "item",
+      media: 0,
+      stimulusRefs: 0,
     });
-    const tests = yield* testsInputOf(rows);
+    const items = itemsInputOf(template, rows.item);
+    const tests = yield* testsInputOf(rows.test);
 
     yield* Effect.provide(
       Effect.gen(function* fill() {
@@ -236,28 +300,30 @@ const storeOf = (file: string) =>
           facts: {},
           params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
         });
+        const loadedItems = yield* db.workload.loadItemPublished.once(items.input);
+        assert.strictEqual(loadedItems._tag, "accepted", "the items are loaded");
         for (const test of tests) {
           const loaded = yield* db.workload.loadTestPublished.once(test.input);
           assert.strictEqual(loaded._tag, "accepted", "a test is loaded");
         }
         for (const [k, one] of named.entries()) {
           const stated = one.later;
-          const change = tests[k]?.change;
           if (stated === undefined) {
             continue;
           }
-          if (change === undefined) {
+          const next =
+            stated === "withdrawn"
+              ? ({ kind: "withdrawn" } as const)
+              : ({ kind: "metadata", metadata: stated } as const);
+          const item = items.changes.find((c) => c.identifier === rows.item[k]?.identifier);
+          const test = tests[k]?.change;
+          if (item === undefined || test === undefined) {
             return yield* Effect.die(new Error("a named key is loaded"));
           }
-          const written = yield* db.workload.loadWrite.once(
-            laterChangeOf(
-              change,
-              stated === "withdrawn"
-                ? { kind: "withdrawn" }
-                : { kind: "metadata", metadata: stated },
-            ),
-          );
-          assert.strictEqual(written._tag, "accepted", `${String(k)}: its later change`);
+          const writtenItem = yield* db.workload.loadWrite.once(laterChangeOf(item, next));
+          assert.strictEqual(writtenItem._tag, "accepted", `item ${String(k)}: its later change`);
+          const writtenTest = yield* db.workload.loadWrite.once(laterChangeOf(test, next));
+          assert.strictEqual(writtenTest._tag, "accepted", `test ${String(k)}: its later change`);
         }
       }),
       loader,
@@ -266,21 +332,26 @@ const storeOf = (file: string) =>
     yield* analyzed(database);
     type Current = {
       readonly metadata: Metadata | undefined;
-      readonly row: (typeof rows)[number];
+      readonly row: (typeof rows.item)[number];
     };
-    const current = rows.flatMap((row, k): readonly Current[] => {
-      const one = named[k];
-      if (one === undefined) {
-        return [{ metadata: row.metadata, row }];
-      }
-      if (one.later === "withdrawn") {
-        return [];
-      }
+    const currentOf = (kind: Kind) =>
+      rows[kind].flatMap((row, k): readonly Current[] => {
+        const one = named[k];
+        if (one === undefined) {
+          return [{ metadata: row.metadata, row }];
+        }
+        if (one.later === "withdrawn") {
+          return [];
+        }
 
-      return [{ metadata: one.later ?? one.first, row }];
-    });
+        return [{ metadata: one.later ?? one.first, row }];
+      });
 
-    return { count, current, scan };
+    return {
+      count,
+      current: { item: currentOf("item"), test: currentOf("test") },
+      scan,
+    };
   });
 
 /**
@@ -294,7 +365,7 @@ const driveOf = (lookup: (typeof lookups)[number]) =>
 
 describe("a filter of a metadata.<path>~ clause", () => {
   it.live(
-    "lists and counts the tests a string of whose current metadata at a row's path matches the row's pattern, each once",
+    "lists and counts the keys of the call's kind a string of whose current metadata at a row's path matches the row's pattern, each once",
     (ctx) =>
       Effect.gen(function* metaPatternLists() {
         const { count, current, scan } = yield* storeOf("filter_meta_pattern");
@@ -326,7 +397,7 @@ describe("a filter of a metadata.<path>~ clause", () => {
               ctx,
               exhaust(
                 {
-                  box: "each path and pattern, alone and as an OR, with and without a clause besides, every sort and the count",
+                  box: "each kind, each path and pattern, alone and as an OR, with and without a clause besides, every sort and the count",
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<Situation>([
                     "a pattern some keys match",
@@ -341,23 +412,27 @@ describe("a filter of a metadata.<path>~ clause", () => {
                     "a query= besides the pattern",
                     "the pattern alone",
                     "an OR of clauses",
+                    "an item call",
+                    "a test call",
                   ]),
                   generator: (source) => ({
                     beside: source.draw(element(besideOptions)),
+                    kind: source.draw(element(kinds)),
                     lookup: source.draw(element(lookups)),
                   }),
                   literal: Formatter.format,
                   oracle: {
                     kind: "second-implementation",
-                    name: "the loaded rows: each live test some string of whose current metadata at a row's path ECMAScript's RegExp(pattern, 'iu') matches, unanchored, and that meets the clause besides, once, sorted in JavaScript as TimeBack's lists sorted them",
+                    name: "the loaded rows: each live key of the call's kind some string of whose current metadata at a row's path ECMAScript's RegExp(pattern, 'iu') matches, unanchored, and that meets the clause besides, once, sorted in JavaScript as TimeBack's lists sorted them",
                   },
                   suite: "timeback/filter-meta-pattern/patterns",
                 },
-                ({ beside, lookup }, c) =>
+                ({ beside, kind, lookup }, c) =>
                   Effect.gen(function* oneCase() {
+                    c.note(kind === "item" ? "an item call" : "a test call");
                     const anyHolds = (metadata: Metadata | undefined) =>
                       lookup.some(([path, pattern]) => holds(metadata, path, pattern));
-                    const matched = current
+                    const matched = current[kind]
                       .filter((one) => anyHolds(one.metadata))
                       .map((one) => one.row);
                     c.note(
@@ -414,11 +489,7 @@ describe("a filter of a metadata.<path>~ clause", () => {
                     c.note(beside.name);
                     const expected = matched.filter((row) => beside.keeps(row));
                     const other = beside.params;
-                    const params = {
-                      ...other,
-                      kind: "test",
-                      metaDrive: driveOf(lookup),
-                    } as const;
+                    const params = { ...other, kind, metaDrive: driveOf(lookup) } as const;
                     for (const { order, sort } of sorts) {
                       assert.deepStrictEqual(
                         [...(yield* members[sort][order].once({ facts: {}, params, window }))].map(
@@ -432,6 +503,103 @@ describe("a filter of a metadata.<path>~ clause", () => {
                       ...(yield* db.workload.filterMetaPatternCountOf.once({ facts: {}, params })),
                     ];
                     assert.strictEqual(counted?.found ?? 0n, BigInt(expected.length), "the count");
+                  }),
+              ),
+            );
+          }),
+          scan,
+          { local: true },
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "drives each clause row by one range of MetadataString at the row's (kind, depth, path), of items as of tests, and scans no table",
+    (ctx) =>
+      Effect.gen(function* metaPatternDrives() {
+        const { count, scan } = yield* storeOf("filter_meta_pattern_drive");
+
+        yield* Effect.provide(
+          Effect.gen(function* readDriven() {
+            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
+            const window = { anchor: { kind: "start" }, size: count } as const;
+
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "each kind, each path and pattern, alone and as an OR, with and without a clause besides: the executed plans of a page and a count",
+                  caseHang: Duration.minutes(2),
+                  coverage: requiredInSpace<"an item call" | "a test call" | "an OR of clauses">([
+                    "an item call",
+                    "a test call",
+                    "an OR of clauses",
+                  ]),
+                  generator: (source) => ({
+                    beside: source.draw(element(besideOptions)),
+                    kind: source.draw(element(kinds)),
+                    lookup: source.draw(element(lookups)),
+                  }),
+                  literal: Formatter.format,
+                  oracle: {
+                    kind: "specification",
+                    name: "grizzle's relation-parameter probe law, part 1: each clause row one range of MetadataString's (kind, depth, path, value_digest) index at the row's key prefix, its rows the strings at the row's path, and no sequential scan",
+                  },
+                  suite: "timeback/filter-meta-pattern/drive",
+                },
+                ({ beside, kind, lookup }, c) =>
+                  Effect.gen(function* oneCase() {
+                    c.note(kind === "item" ? "an item call" : "a test call");
+                    if (lookup.length > 1) {
+                      c.note("an OR of clauses");
+                    }
+                    const params = {
+                      ...beside.params,
+                      kind,
+                      metaDrive: driveOf(lookup),
+                    } as const;
+                    const ranged = lookup.reduce((n, [path]) => n + stringsAt([path]), 0);
+                    const plans = {
+                      count: (yield* db.workload.filterMetaPatternCountOf.explainAnalyze({
+                        facts: {},
+                        params,
+                      })).plan,
+                      updatedAt: (yield* db.workload.filterMetaPatternUpdatedAtDesc.explainAnalyze({
+                        facts: {},
+                        params,
+                        window,
+                      })).plan,
+                    };
+                    for (const [member, plan] of Object.entries(plans)) {
+                      const ran = nodesOf(plan).filter((node) => node.actual.loops > 0);
+                      assert.deepStrictEqual(
+                        ran.filter((node) => node.node === "Seq Scan").map((node) => node.on),
+                        [],
+                        `${member}: no table scanned`,
+                      );
+                      const strings = ran.filter(
+                        (node) => node.on.kind === "index" && node.on.relation === "MetadataString",
+                      );
+                      assert.isAbove(strings.length, 0, `${member}: reads MetadataString`);
+                      for (const node of strings) {
+                        const index = node.on.kind === "index" ? node.on.index.name : "";
+                        assert.include(
+                          index,
+                          "_ix_kind_depth_path_value_digest",
+                          `${member}: MetadataString read by its (kind, depth, path) index alone`,
+                        );
+                        assert.strictEqual(
+                          node.actual.loops,
+                          lookup.length,
+                          `${member}: one range a clause row`,
+                        );
+                        assert.isAtMost(
+                          node.actual.rows * node.actual.loops,
+                          ranged + node.actual.loops,
+                          `${member}: each range the strings at its row's path`,
+                        );
+                      }
+                    }
                   }),
               ),
             );
@@ -457,7 +625,7 @@ describe("a filter of a metadata.<path>~ clause", () => {
               ctx,
               exhaust(
                 {
-                  box: "each path and pattern, alone and as an OR, with and without a clause besides: the reads of a page and a count",
+                  box: "each kind, each path and pattern, alone and as an OR, with and without a clause besides: the reads of a page and a count",
                   caseHang: Duration.minutes(2),
                   coverage: requiredInSpace<"one row" | "an OR of clauses">([
                     "one row",
@@ -465,6 +633,7 @@ describe("a filter of a metadata.<path>~ clause", () => {
                   ]),
                   generator: (source) => ({
                     beside: source.draw(element(besideOptions)),
+                    kind: source.draw(element(kinds)),
                     lookup: source.draw(element(lookups)),
                   }),
                   literal: Formatter.format,
@@ -474,37 +643,15 @@ describe("a filter of a metadata.<path>~ clause", () => {
                   },
                   suite: "timeback/filter-meta-pattern/reads",
                 },
-                ({ beside, lookup }, c) =>
+                ({ beside, kind, lookup }, c) =>
                   Effect.gen(function* oneCase() {
                     c.note(lookup.length > 1 ? "an OR of clauses" : "one row");
                     const params = {
                       ...beside.params,
-                      kind: "test",
+                      kind,
                       metaDrive: driveOf(lookup),
                     } as const;
-                    const paths = [...new Set(lookup.map(([path]) => path))];
-                    const strings = named.reduce(
-                      (sum, one) =>
-                        sum +
-                        [one.first, one.later]
-                          .filter((stated) => stated !== undefined && stated !== "withdrawn")
-                          .reduce(
-                            (n, stated) =>
-                              n +
-                              paths.reduce((m, path) => {
-                                const at = stated[path];
-
-                                return (
-                                  m +
-                                  new Set(
-                                    at === undefined ? [] : typeof at === "string" ? [at] : at,
-                                  ).size
-                                );
-                              }, 0),
-                            0,
-                          ),
-                      0,
-                    );
+                    const strings = stringsAt([...new Set(lookup.map(([path]) => path))]);
                     const bound = lookup.length * (1 + strings * (1 + beside.reads + (beside.reads > 0 ? 1 : 0)));
                     const measured = {
                       count: readsOf(

@@ -43,7 +43,7 @@
  * - A `metadata.<path>=` clause's (`filterMetadata*`): one range of `MetadataString`'s `(kind, depth,
  *   path, value_digest)` index, each string joined to its key's `LiveEntry` row at its
  *   `metadataSeq`, O(log n + h), h the equal strings of every change;
- * - A test's `metadata.<path>~` clauses, one or an `OR` of them
+ * - An item's or a test's `metadata.<path>~` clauses, one or an `OR` of them
  *   (`filterMetaPattern*`): each row's path's strings in `MetadataString`, one range of its
  *   `(kind, depth, path, …)` index a row, each tested by the row's pattern and joined to its
  *   key's `LiveEntry` row at its `metadataSeq`, O(log n + p) a row, p its path's strings of
@@ -2482,13 +2482,15 @@ export const filterMetadataCountOf = g.answered(
 );
 
 /**
- * The kind a driven `metadata.<path>~` filter reads: tests alone. Its clause rows' read of
- * `MetadataString` is not yet one range a row (grizzle NO-ADVICE-LAW-2): over the tests' strings
- * (612,624 in TimeBack's store) its read is bounded, over the items' (21.1M) it is not, so an
- * items' call cannot be stated, and a call naming any kind but `test` is refused at the boundary,
- * the call's input error, before any SQL.
+ * The kinds a driven `metadata.<path>~` filter reads: items and tests, TimeBack's
+ * `metadata.<path>~` lists (an item's `skillId`, `calculator`, `ruler`; a test's `orgId`,
+ * `authorId`). Each clause row drives one range of `MetadataString`'s `(kind, depth, path, …)`
+ * index at the row's path (grizzle's relation-parameter probe law), so a call reads its paths'
+ * strings of the kind, never the kind's other strings. A stimulus is listed by no
+ * `metadata.<path>~` clause, so a call naming one is refused at the boundary, the call's input
+ * error, before any SQL.
  */
-const testKind = g.param("kind", g.closedId(DocumentRoot, { only: ["test"] }));
+const patternKind = g.param("kind", g.closedId(DocumentRoot, { only: ["item", "test"] }));
 
 /**
  * The `metadata.<path>~` clauses a driven filter's alternatives are (one, or an `OR` of them,
@@ -2527,13 +2529,13 @@ const metaPatternDrivenOf = g.query(TimebackLists).rule((r) => {
 
   return r
     .match(r.relation("metaDrive", metaDriveClause), { depth, path, pattern })
-    .match(MetadataString, { depth, identifier, kind: testKind, path, seq, value })
+    .match(MetadataString, { depth, identifier, kind: patternKind, path, seq, value })
     .match(LiveEntry, {
       at,
       createdAt,
       hasMetadata: true,
       identifier,
-      kind: testKind,
+      kind: patternKind,
       metadataSeq: seq,
       ordinal,
       titleOrder,
@@ -2544,11 +2546,11 @@ const metaPatternDrivenOf = g.query(TimebackLists).rule((r) => {
         g.Text.matches(value, pattern),
         g.Logic.or([
           noClauseOf(r),
-          r.exists(matching.bind({ ...clausesOf(r), kind: testKind }), { identifier }),
+          r.exists(matching.bind({ ...clausesOf(r), kind: patternKind }), { identifier }),
         ]),
       ]),
     )
-    .find({ at, createdAt, identifier, kind: testKind, ordinal, titleOrder, updatedAt });
+    .find({ at, createdAt, identifier, kind: patternKind, ordinal, titleOrder, updatedAt });
 });
 
 /**
@@ -2586,7 +2588,7 @@ export const filterMetaPatternCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = metaPatternDrivenOf.bind({
       ...clausesOf(r),
-      kind: testKind,
+      kind: patternKind,
       metaDrive: r.relation("metaDrive", metaDriveClause),
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
@@ -2595,7 +2597,7 @@ export const filterMetaPatternCountOf = g.answered(
     );
 
     return r
-      .match(listed, { at, createdAt, identifier, kind: testKind, ordinal, titleOrder, updatedAt })
+      .match(listed, { at, createdAt, identifier, kind: patternKind, ordinal, titleOrder, updatedAt })
       .find({ found: r.count() });
   }),
 );
