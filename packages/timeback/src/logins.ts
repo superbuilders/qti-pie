@@ -137,6 +137,7 @@ import {
   VersionItemCount,
   VersionItemType,
   VersionPrompt,
+  VersionRawXml,
   VersionTestMode,
 } from "#timeback/schema.ts";
 
@@ -1195,6 +1196,63 @@ export const modulePathsOf = g.answered(
 );
 
 /**
+ * The raw pass's work among the given versions (`keys`), fate MEDIA-PLACEHOLDER-SEARCH: each one
+ * whose source has a media slot and which holds no sent bytes yet ({@link VersionRawXml}), with its
+ * stored source's bytes and its slots' ranges in byte order, which `sentSplicesSource` of
+ * `#timeback/splice.ts` checks the sent bytes the pass states for it against. One probe of
+ * `VersionDocument`, `SourceBytes` and `VersionRawXml` a version, and one range of its source's
+ * slots; a version the store does not hold, whose source has no slot, or which holds its sent
+ * bytes has no row, so a pass run again reads only what it has not written.
+ */
+export const rawXmlPendingOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const keys = r.relation("keys", {
+        identifier: DocumentIdentifier,
+        kind: g.closedId(DocumentRoot),
+        number: g.natural,
+      });
+      const { identifier, kind, number } = g.v(keys, "rawKey");
+      const { source } = g.v(VersionDocument, "rawKeyVersion");
+      const { bytes, slots } = g.v(SourceBytes, "rawKeySource");
+
+      return r
+        .match(keys, { identifier, kind, number })
+        .match(VersionDocument, { identifier, kind, number, source })
+        .match(SourceBytes, { bytes, slots, source })
+        .where(g.Logic.gt(slots, 0n))
+        .where(r.not(VersionRawXml, { identifier, kind, number }))
+        .find({ bytes, identifier, kind, number, source });
+    })
+    .attach(
+      "slots",
+      (version) =>
+        g.query(Timeback).rule((r) => {
+          const { from, place, to } = g.v(SourceSlot, "rawKeySlot");
+
+          return r
+            .match(SourceSlot, { from, place, source: version.source, to })
+            .find({ from, place, to });
+        }),
+      "array",
+    ),
+);
+
+/**
+ * The raw pass's write, fate MEDIA-PLACEHOLDER-SEARCH: for each version TimeBack held whose
+ * source has a media slot, the bytes the load sent for it (T0's `raw_xml`, or the repair a
+ * repaired version was stored from), as `RawXmlBytes`, and the version's
+ * {@link VersionRawXml} naming them, each checked by `sentSplicesSource` of `#timeback/splice.ts`
+ * against {@link rawXmlPendingOf}'s row first. A row already stored is an exact repeat, which
+ * inserts nothing, so the pass resumes anywhere.
+ */
+export const loadRawXml = g.ChangeSet.empty(Timeback).insertAll({
+  RawXmlBytes: [],
+  VersionRawXml: [],
+});
+
+/**
  * The canonical text's digest of each stored version of the given keys (`keys`): what a load's
  * pairing check compares with the converter's output digest after each phase (QTI-service,
  * 2026-12-11). One probe of `VersionDocument`'s key a version; a version the store does not hold
@@ -1585,6 +1643,7 @@ const changeFacts = {
   MediaFile: [],
   MetadataFacet: [],
   MetadataString: [],
+  RawXmlBytes: [],
   ResponseRename: [],
   ResponseShape: [],
   ResponseValueShift: [],
@@ -1600,6 +1659,7 @@ const changeFacts = {
   VersionJson: [],
   VersionListing: [],
   VersionPrompt: [],
+  VersionRawXml: [],
   VersionRepair: [],
   VersionTestMode: [],
 } as const;
@@ -2835,6 +2895,19 @@ const putFacts = g.ChangeSet.empty(Timeback)
     }),
   )
   .insert(
+    VersionRawXml,
+    g.query(Timeback).rule((r) => {
+      const sent = r.relation("versionRawXml", { rawXmlDigest: g.sha256 });
+      const { number } = g.v(r.relation("advanced", advancedFields), "rawXmlOf");
+      const { rawXmlDigest } = g.v(sent, "rawXml");
+
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number })
+        .match(sent, { rawXmlDigest })
+        .find({ identifier: putIdentifier, kind: putKind, number, rawXmlDigest });
+    }),
+  )
+  .insert(
     VersionPrompt,
     g.query(Timeback).rule((r) => {
       const sent = r.relation("versionPrompt", { promptFolded: PromptFold });
@@ -3205,6 +3278,7 @@ const putPublishFacts = g.ChangeSet.union(
     JsonSlot: [],
     JsonSlotMedia: [],
     MediaFile: [],
+    RawXmlBytes: [],
     ReferenceTarget: [],
     SourceBytes: [],
     SourceSlot: [],
@@ -4067,6 +4141,7 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         itemTraitsOf,
         keysOfKind,
         loadItemPublished,
+        loadRawXml,
         loadStimulusPublished,
         loadTestPublished,
         loadWrite,
@@ -4074,6 +4149,7 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         mediaExtensionsOf,
         mediaUrlsOf,
         mediaVerdictsWrite,
+        rawXmlPendingOf,
         storedContentOf,
         versionDigestsOf,
       }),

@@ -90,6 +90,11 @@
  *   address its digest's placeholder, by the digest of those bytes, and each address a slot in byte
  *   order, so no two overlap; every reply serves its rawXml, content JSON and student view from it,
  *   never the converted text (Echo). All in a sealed unit of their own, by the source's digest.
+ * - **{@link RawXmlBytes}** `rawXmlDigest → bytes` and **{@link VersionRawXml}** `(identifier, kind,
+ *   number) → rawXmlDigest`: the bytes the writer of a version whose source has a media slot sent,
+ *   TimeBack's `raw_xml` with its media addresses as written, which a list's `rawXml~` reads in
+ *   place of the source, so no pattern reads a placeholder where it holds them. Its bytes in a
+ *   sealed unit of their own, by their digest.
  * - **{@link ContentJson}** `contentDigest → text, octets, slots` and **{@link JsonSlot}** /
  *   **{@link JsonSlotMedia}** / **{@link ContentRawXml}**: the content JSON a version was written
  *   with, by its own digest, its rawXml, where it holds one, a slot the version's served source
@@ -138,8 +143,7 @@ import {
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { Rubrics } from "@qti-pie/ledger/rubrics.ts";
 import { foldGrowth, listOrderMaxBytes, titleFoldMaxBytes } from "#timeback/fold.ts";
-import { sourceBytesMax } from "#timeback/source-bound.ts";
-import { sourceXmlPlaceholder } from "#timeback/splice.ts";
+import { maxBodyBytes, sourceBytesMax } from "#timeback/source-bound.ts";import { sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
  * Pantry's relations the level reaches: a version's document, its package, the external references
@@ -285,6 +289,10 @@ export const documentLaws = {
   "Owner live once": {
     source:
       "lane FILTER-KEYED's design and QTI-service's ruling (2026-12-12): a live key has one current owner, the one its live change states at its ownerSeq, so an owner's list (filter=owner=) reads each live key it owns once, never a superseded owner's or a withdrawn key's",
+  },
+  "Raw XML kept": {
+    source:
+      "fate MEDIA-PLACEHOLDER-SEARCH (QTI-service, 2026-12-12; lane PARETO-RAW): a list's rawXml~ matches the bytes TimeBack stored (beyond-qti-2 9d08345 src/db/list-predicates.ts, raw_xml ~*), its media addresses as written, never a stored source's placeholders, so every version whose source has a media slot keeps the bytes its writer sent, stored once by their digest",
   },
   "Reference target": {
     source:
@@ -1317,6 +1325,57 @@ export const SourceBytes = named(
 );
 
 /**
+ * The unit of a slotted version's sent bytes ({@link RawXmlBytes}), by their digest: sealed at
+ * founding, as {@link timebackTitle} seals a title's, so a later write of the same bytes repeats
+ * them exactly.
+ */
+const timebackRawXml = g.unit.sealed("TimebackRawXml", { rawXmlDigest: g.sha256 }, "keyed");
+
+/**
+ * The bytes the writer of a version whose source has a media slot sent, as sent: TimeBack's
+ * `raw_xml` for a loaded version, the text upstream's `readXmlBody` stored for a live write, each
+ * media address as its writer wrote it, where {@link SourceBytes} holds its slot's placeholder.
+ * Stored once by the SHA-256 PostgreSQL computes of them, which {@link VersionRawXml} names. A
+ * list's `rawXml~` reads them, as upstream's `raw_xml ~*` read its column, and reads a source of no
+ * slot, whose stored bytes are the sent bytes, from {@link SourceBytes}: so no pattern is tested
+ * against a placeholder once every slotted version holds them (fate MEDIA-PLACEHOLDER-SEARCH, lane
+ * PARETO-RAW; TimeBack's live versions by the raw pass after the load). The source is the sent
+ * bytes with each slot's range written as its placeholder (`storedSourceOf` of
+ * `#timeback/publish.ts`), so the two texts differ only inside the slots. UTF-8 of at most
+ * {@link maxBodyBytes}, the most a sent body upstream reads holds, by the column's CHECK (grizzle
+ * `bytea.utf8`), so `Bytes.utf8Text` reads every one as text and no admitted write is refused by
+ * it. A version names them by digest so a write that computes the version's number in its statement
+ * (a PUT) states them as a host fact and the digest through a parameter, as it states its titles
+ * ("Raw XML kept").
+ */
+export const RawXmlBytes = named(
+  "Raw XML kept",
+  g.relation.generated(
+    "RawXmlBytes",
+    { bytes: g.bytea.utf8(maxBodyBytes) },
+    ["rawXmlDigest"],
+    (b) => ({ rawXmlDigest: g.generated(g.sha256, g.Crypto.sha256(b.bytes)) }),
+  ),
+);
+
+/**
+ * Each kept version whose source has a media slot, and the digest of the bytes its writer sent
+ * ({@link RawXmlBytes}): every publish states it for every version whose source has one
+ * (`publishFactsOf` of `#timeback/publish.ts`), and none other, since a source of no slot is its
+ * sent bytes. A current version TimeBack held before the switch has it once the raw pass writes it
+ * from the bytes the load sent (`rawXmlPendingOf` and `loadRawXml` of `#timeback/logins.ts`); a
+ * version TimeBack kept only in its history, which no list reads, has none ("Raw XML kept").
+ */
+export const VersionRawXml = named(
+  "Raw XML kept",
+  g.relation("VersionRawXml", { ...keyed, number: g.natural, rawXmlDigest: g.sha256 }, [
+    "identifier",
+    "kind",
+    "number",
+  ]),
+);
+
+/**
  * How a slot's value is written into its text, which the host's one function applies to the value
  * it makes: as an XML attribute's value (`&`, `<`, `"` and `'` as references), as a JSON string's
  * characters, or as a whole JSON string, its quotes included (`JSON.stringify`), the served source
@@ -2066,6 +2125,8 @@ export const TimebackStored = g.schema.extend(
     VersionRepair,
     ReferenceTarget,
     SourceBytes,
+    RawXmlBytes,
+    VersionRawXml,
     TitleBytes,
     SlotEncoding,
     SlotFill,
@@ -2805,6 +2866,18 @@ export const TimebackStored = g.schema.extend(
     ),
     timebackSource,
     timebackTitle,
+    timebackRawXml,
+    named(
+      "Raw XML kept",
+      g.contained(g.on(VersionRawXml, "rawXmlDigest"), g.on(RawXmlBytes, "rawXmlDigest")),
+    ),
+    named(
+      "Raw XML kept",
+      g.contained(
+        g.on(VersionRawXml, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
+      ),
+    ),
     named(
       "Title kept",
       g.contained(g.on(VersionDocument, "titleDigest"), g.on(TitleBytes, "titleDigest")),

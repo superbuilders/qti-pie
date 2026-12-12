@@ -870,7 +870,9 @@ export const factsText = (published: Published) =>
 
 /**
  * The Timeback facts a published write states beside pantry's, as each loaded or live publish
- * names them.
+ * names them. A harness document's sent text is its stored source, which no writer sends, so it
+ * states no sent bytes (`RawXmlBytes`, `VersionRawXml`): a slotted one is read in its source, as a
+ * version the raw pass has not reached is.
  *
  * @param documents - The documents.
  * @returns Their Timeback rows, relation by relation.
@@ -895,6 +897,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   MetadataFacet: documents.flatMap((one) => one.timeback.MetadataFacet),
   MetadataString: documents.flatMap((one) => one.timeback.MetadataString),
   ModulePath: [],
+  RawXmlBytes: [],
   ReferenceTarget: documents.flatMap((one) => one.timeback.ReferenceTarget),
   ResponseRename: documents.flatMap((one) => one.timeback.ResponseRename),
   ResponseShape: documents.flatMap((one) => one.timeback.ResponseShape),
@@ -911,6 +914,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   VersionJson: documents.flatMap((one) => one.timeback.VersionJson),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
   VersionPrompt: documents.flatMap((one) => one.timeback.VersionPrompt),
+  VersionRawXml: [],
   VersionRepair: documents.flatMap((one) => one.timeback.VersionRepair),
   VersionTestMode: documents.flatMap((one) => one.timeback.VersionTestMode),
 });
@@ -1229,6 +1233,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
       MediaFile: [...timeback.MediaFile],
       MediaUrl: [],
       ModulePath: [],
+      RawXmlBytes: [],
       ReferenceTarget: timeback.ReferenceTarget.map((target) => ({
         ...target,
         path: documentPaths[document.kind],
@@ -1248,6 +1253,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
         contentDigest,
       })),
       prompts: [],
+      rawXml: [],
       renames: [],
       repairs: [],
       responseRenames: [],

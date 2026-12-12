@@ -25,7 +25,8 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Schema } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { storedJsonOf } from "#timeback/publish.ts";
-import { spliced } from "#timeback/splice.ts";
+import { sentSplicesSource, sourcePlaceholderOf, spliced } from "#timeback/splice.ts";
+import * as g from "@bjornpagen/grizzle";
 
 /**
  * A text whose characters take 1, 2, 3 and 4 UTF-8 bytes, with U+FEFF, which a decoder drops at
@@ -393,4 +394,81 @@ describe("storedJsonOf", () => {
     assert.strictEqual(stored.slots.length, 1, "only the member is a slot");
     assert.strictEqual(served, text);
   });
+});
+
+/**
+ * The addresses a sent document's slots are drawn from: an empty one (refused: an address is at
+ * least a byte), a signed address with an escaped `&`, a `data:` URI, one holding a multibyte
+ * character and one holding a `>`, and the stored pieces between them: each begins with the byte
+ * that ends an address (a closing quote, or a `srcset` candidate's space), as munge's slots stand.
+ */
+const sentAddresses = [
+  "",
+  "https://cdn.example.test/a.png?X-Amz-Signature=1&amp;v=2",
+  "data:image/png;base64,iVBORw0KGgo=",
+  "https://média.example.test/é.png",
+  "ttps://a",
+] as const;
+const sentPieces = ['<p><img src="', '" alt="x"/><img src="', '"/>\u00e9</p>', " 2x, "] as const;
+
+describe("sentSplicesSource", () => {
+  it.effect(
+    "accepts exactly the sent texts a stored source was written from: the same bytes outside its slots, an address of at least one byte at each",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every document of one to three slots, each slot's address one of five (empty, signed, data:, multibyte, short), the stored pieces between them ending a quote or a srcset candidate, and each such document with one byte outside its slots changed",
+            caseHang: Duration.seconds(10),
+            coverage: requiredInSpace<"accepted" | "refused">(["accepted", "refused"]),
+            generator: (source) => ({
+              addresses: [
+                source.draw(element(sentAddresses)),
+                source.draw(element(sentAddresses)),
+                source.draw(element(sentAddresses)),
+              ],
+              perturbed: source.draw(element([false, true] as const)),
+              slots: source.draw(element([1, 2, 3] as const)),
+              trailer: source.draw(element(sentPieces)),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "universal",
+              name: "the source's definition (storedSourceOf of #timeback/publish.ts): the sent bytes with each address's range written as its placeholder; a perturbed or empty-addressed text was written from no such source",
+            },
+            suite: "timeback/splice/sent",
+          },
+          ({ addresses, perturbed, slots, trailer }, c) =>
+            Effect.sync(() => {
+              const utf8 = (text: string) => new TextEncoder().encode(text);
+              const placeholder = sourcePlaceholderOf(g.Sha256.ofBytes(utf8("x")));
+              const chosen = addresses.slice(0, slots);
+              const pieces = [...chosen.map((_, k) => sentPieces[k % 2] ?? ""), trailer];
+              const sent = pieces
+                .map((piece, k) => `${piece}${k < chosen.length ? (chosen[k] ?? "") : ""}`)
+                .join("");
+              let stored = "";
+              const ranges: { from: bigint; to: bigint }[] = [];
+              for (const [k, piece] of pieces.entries()) {
+                stored += piece;
+                if (k >= chosen.length) {
+                  continue;
+                }
+                const from = BigInt(utf8(stored).length);
+                stored += placeholder;
+                ranges.push({ from, to: BigInt(utf8(stored).length) });
+              }
+              const changed = perturbed ? sent.replace("<p>", "<q>") : sent;
+              const expected = !perturbed && chosen.every((address) => address.length > 0);
+              c.note(expected ? "accepted" : "refused");
+              assert.strictEqual(
+                sentSplicesSource(utf8(stored), ranges, utf8(changed)),
+                expected,
+                JSON.stringify({ changed, stored }),
+              );
+            }),
+        ),
+      ),
+  );
 });

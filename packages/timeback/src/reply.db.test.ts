@@ -274,6 +274,7 @@ const sourceFactsOf = (
             ]
           : [],
       ),
+      RawXmlBytes: [],
       SourceBytes: [{ bytes, octets: BigInt(bytes.length), slots: BigInt(media.length) }],
       SourceSlot: chained(
         rangesOf(source, needles).map((range, k) => ({
@@ -282,6 +283,7 @@ const sourceFactsOf = (
         })),
         bytes.length,
       ).map((slot) => ({ ...slot, encoding: "xmlAttribute" as const, source: digest })),
+      VersionRawXml: [],
     },
     source: digest,
     storedJson: stored.text,
@@ -754,8 +756,10 @@ const gradedItem = (name: string, kept: boolean) => {
               GapRename: [],
               JsonSlot: [],
               JsonSlotMedia: [],
+              RawXmlBytes: [],
               SourceBytes: [],
               SourceSlot: [],
+              VersionRawXml: [],
             }),
         CustomOperatorCall: [
           {
@@ -899,6 +903,7 @@ describe("a TimeBack GET", () => {
                   MediaFile: [],
                   MetadataFacet: [],
                   MetadataString: [],
+                  RawXmlBytes: [],
                   ResponseRename: [],
                   ResponseShape: [],
                   ResponseValueShift: [],
@@ -914,6 +919,7 @@ describe("a TimeBack GET", () => {
                   VersionJson: [],
                   VersionListing: [],
                   VersionPrompt: [],
+                  VersionRawXml: [],
                   VersionRepair: [],
                   VersionTestMode: [],
                 },

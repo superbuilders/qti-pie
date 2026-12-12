@@ -16,18 +16,21 @@
  * the composed text.
  *
  * Its budget, from first principles: a `rawXml~` clause is a check at each key a page walks or a
- * count reads, one `VersionDocument` probe, one `SourceBytes` probe and k pattern tests over the
- * key's source, never a set of sources derived whole. So a page walks the kind's keys in its
- * order and stops at its window, reading `SourceBytes` once a key walked, O(offset + size / s)
- * keys, s the share the pattern keeps; and a count beside an identifier range reads the sources of
- * the range's keys alone, the range's clause failing every other key before its source is read.
- * Each is held on an analysed store of {@link budgetItems} items, every {@link matchEvery}th one
- * holding the pattern, by the rows and descents grizzle's measure reports a table, and no
- * sequential scan.
+ * count reads, a probe of the key's version, of whether it holds its sent bytes (`VersionRawXml`),
+ * of its sent bytes (`RawXmlBytes`) and of its source (`SourceBytes`), at most one each, and k
+ * pattern tests over its one text, never a set of texts derived whole. So a page walks the kind's
+ * keys in its order and stops at its window, probing each text relation at most once a key walked,
+ * O(offset + size / s) keys, s the share the pattern keeps; and a count beside an identifier range
+ * reads the texts of the range's keys alone, the range's clause failing every other key before its
+ * text is read. Each is held on
+ * an analysed store of {@link budgetItems} items, every {@link matchEvery}th one holding the
+ * pattern and every other one a media slot whose sent bytes it holds, as after the raw pass, by the
+ * rows and descents grizzle's measure reports a table, and no sequential scan.
  *
  * @module
  */
 import { randomBytes } from "node:crypto";
+import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -38,10 +41,16 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
+import { regex } from "arkregex";
 import { Console, Duration, Effect, Formatter } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import scanLogin from "#migrations/qti/served/timeback_scan_app.ts";
 import { loadInputOf, publishedOf } from "#timeback/sla/documents.ts";
+
+/**
+ * A media slot's placeholder in a stored source (`sourcePlaceholderOf` of `#timeback/splice.ts`).
+ */
+const PLACEHOLDER = regex("urn:timeback:media:[0-9a-f]{64}");
 
 /**
  * The items' body texts, one an item, every one but the last beyond ASCII.
@@ -142,11 +151,12 @@ type Situation =
 const walkBound = (budgetPage + 1) * matchEvery;
 
 /**
- * Holds one measured call to no sequential scan and to at most `bound` SourceBytes descents.
+ * Holds one measured call to no sequential scan and to at most `bound` descents of each text
+ * relation it reads, SourceBytes and RawXmlBytes: one a key it walks, whichever arm the key takes.
  *
  * @param reads - The call's reads, a table each.
  * @param member - The call, as an assertion names it.
- * @param bound - The most SourceBytes descents it may make.
+ * @param bound - The most descents of each it may make.
  */
 const heldTo = (reads: ReturnType<typeof readsOf>, member: string, bound: number) => {
   assert.deepStrictEqual(
@@ -154,11 +164,13 @@ const heldTo = (reads: ReturnType<typeof readsOf>, member: string, bound: number
     [],
     `${member}: no sequential scan`,
   );
-  assert.isAtMost(
-    reads.find((one) => one.table === "source_bytes")?.descents ?? 0,
-    bound,
-    `${member}: reads SourceBytes once a key it walks, at most ${String(bound)}, never the kind's ${String(budgetItems)}`,
-  );
+  for (const table of ["source_bytes", "raw_xml_bytes"] as const) {
+    assert.isAtMost(
+      reads.find((one) => one.table === table)?.descents ?? 0,
+      bound,
+      `${member}: reads ${table} at most once a key it walks, at most ${String(bound)}, never the kind's ${String(budgetItems)}`,
+    );
+  }
 };
 
 /**
@@ -188,7 +200,7 @@ const budgetMeasured = Effect.gen(function* budgetMeasured() {
     publishedOf(identifier, {
       bytes: 0,
       kind: "item",
-      media: 0,
+      media: k % 2,
       prose: k % matchEvery === matchEvery - 1 ? `zebra ${String(k)}` : `plain ${String(k)}`,
       stimulusRefs: 0,
     }),
@@ -198,6 +210,35 @@ const budgetMeasured = Effect.gen(function* budgetMeasured() {
       const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
       const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
       assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
+      const sent = items.flatMap((item) =>
+        item.timeback.SourceSlot.length === 0
+          ? []
+          : [
+              {
+                bytes: new TextEncoder().encode(
+                  new TextDecoder("utf-8", { fatal: true })
+                    .decode(item.timeback.SourceBytes[0]?.bytes ?? new Uint8Array())
+                    .replace(PLACEHOLDER, "https://cdn.example.test/m0.png?v=1&amp;w=2"),
+                ),
+                item,
+              },
+            ],
+      );
+      const raw = yield* db.workload.loadRawXml.once({
+        facts: {
+          insert: {
+            RawXmlBytes: sent.map(({ bytes }) => ({ bytes })),
+            VersionRawXml: sent.map(({ bytes, item }) => ({
+              identifier: item.identifier,
+              kind: "item" as const,
+              number: 0n,
+              rawXmlDigest: g.Sha256.ofBytes(bytes),
+            })),
+          },
+        },
+        params: {},
+      });
+      assert.strictEqual(raw._tag, "accepted", "every slotted item's sent bytes are stated");
     }),
     loader,
     { local: true },

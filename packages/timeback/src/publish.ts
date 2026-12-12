@@ -878,6 +878,15 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     onSome: Effect.succeed,
   });
   const sourceDigest = g.Sha256.ofBytes(source.bytes);
+  /**
+   * The bytes the writer sent, which a version whose source has a media slot keeps beside it
+   * (`RawXmlBytes`, `VersionRawXml`): the text a list's `rawXml~` reads, its addresses as written,
+   * where the source holds their placeholders. A source of no slot is these very bytes, so it keeps
+   * none. They are `utf8(sentText)`, the very bytes `storedSourceOf` writes the placeholders into,
+   * and `sent` byte for byte: `strict` decodes with `fatal` (no replacement) and keeps a byte order
+   * mark (`ignoreBOM`), so the round trip changes nothing.
+   */
+  const sentBytes = source.placed.length === 0 ? Option.none() : Option.some(utf8(sentText));
   const addresses = new Map(munged.sourceSlots.map((slot) => [slot.address, slot.digest] as const));
   const jsonOf = (bytes: Uint8Array, rawXml: Option.Option<string>) =>
     Effect.try({
@@ -1210,6 +1219,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       ],
       MediaUrl: verdictRows.MediaUrl,
       ModulePath: verdictRows.ModulePath,
+      RawXmlBytes: Option.toArray(sentBytes).map((bytes) => ({ bytes })),
       ReferenceTarget: targets.map((target) => ({ ...target, package: bundle })),
       ...rubricRows,
       RubricApplied: rubrics.map(({ family, version }) => ({ ...at, family, version })),
@@ -1281,6 +1291,11 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       itemTypes: listFacts.itemTypes,
       json: rows.map(({ bodyDigest, contentDigest }) => ({ bodyDigest, contentDigest })),
       prompts: listFacts.prompts,
+      /**
+       * The digest of the bytes the writer sent, where the source has a media slot
+       * (`VersionRawXml`): none or one row.
+       */
+      rawXml: Option.toArray(sentBytes).map((bytes) => ({ rawXmlDigest: g.Sha256.ofBytes(bytes) })),
       renames,
       repairs,
       responseRenames,
@@ -1310,9 +1325,10 @@ export type VersionFacts = Effect.Success<ReturnType<typeof publishFactsOf>>["ve
 /**
  * A published version's facts at its key, number and change: its `VersionDocument`, its
  * `DocumentVersion` (kept), its `VersionJson` where it has a content JSON, its choice renames and
- * their responses' shapes, its response renames, an item's interaction type and its repairs, each
- * at the version's key. The loader and a create state them on the host; a live update's statement
- * states its number and seq itself (TIMEBACK-PERF's D1).
+ * their responses' shapes, its response renames, an item's interaction type, its repairs and its
+ * sent bytes' digest where its source has a media slot (`VersionRawXml`), each at the version's
+ * key. The loader and a create state them on the host; a live update's statement states its number
+ * and seq itself (TIMEBACK-PERF's D1).
  *
  * @param version - The version's key-free facts.
  * @param at - The version's key, number and the seq of the change that adds it.
@@ -1346,6 +1362,7 @@ export const versionFactsAt = (
     VersionItemType: version.itemTypes.map((type) => ({ ...key, ...type })),
     VersionJson: version.json.map((json) => ({ ...key, ...json })),
     VersionPrompt: version.prompts.map((prompt) => ({ ...key, ...prompt })),
+    VersionRawXml: version.rawXml.map((raw) => ({ ...key, ...raw })),
     VersionRepair: version.repairs.map((repair) => ({ ...key, ...repair })),
     VersionTestMode: version.testModes.map((mode) => ({ ...key, ...mode })),
   };

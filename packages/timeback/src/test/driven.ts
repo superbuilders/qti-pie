@@ -59,6 +59,7 @@ export const emptyLoad = {
   MediaFile: [],
   MetadataFacet: [],
   MetadataString: [],
+  RawXmlBytes: [],
   RepairedRevision: [],
   ResponseRename: [],
   ResponseShape: [],
@@ -75,6 +76,7 @@ export const emptyLoad = {
   VersionJson: [],
   VersionListing: [],
   VersionPrompt: [],
+  VersionRawXml: [],
   VersionRepair: [],
   VersionTestMode: [],
 } as const;

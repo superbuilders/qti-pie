@@ -211,6 +211,7 @@ const emptyLoad = {
   JsonSlot: [],
   JsonSlotMedia: [],
   MediaFile: [],
+  RawXmlBytes: [],
   ResponseRename: [],
   ResponseShape: [],
   ResponseValueShift: [],
@@ -224,6 +225,7 @@ const emptyLoad = {
   VersionJson: [],
   VersionListing: [],
   VersionPrompt: [],
+  VersionRawXml: [],
   VersionRepair: [],
   VersionTestMode: [],
 } as const;

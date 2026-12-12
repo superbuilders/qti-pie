@@ -359,3 +359,64 @@ export const spliced = (text: string, filled: readonly FilledSlot[]): string => 
 
   return pieces.join("");
 };
+
+/**
+ * A stored slot's range in its text's bytes, as {@link ReplySlot}'s.
+ */
+export interface SlotRange {
+  readonly from: bigint;
+  readonly to: bigint;
+}
+
+/**
+ * Whether `sent` is a text a stored source was written from (`storedSourceOf` of
+ * `#timeback/publish.ts`): the stored bytes outside its slots, in byte order, are the sent bytes
+ * outside the addresses its writer wrote there, each address at least one byte. The source keeps a
+ * slot's placeholder where the writer wrote an address, and nothing else differs, so the sent bytes
+ * split at each gap between two stored pieces into those pieces and the addresses: the first
+ * piece is a prefix of the sent bytes, the last a suffix, and each piece between is found after its
+ * address at its first place, since it begins with the byte that ends the address (an attribute
+ * value's closing quote, or a `srcset` candidate's separator), which no address holds. The raw pass
+ * checks with it that the bytes it states for a T0 version (`RawXmlBytes`) are the bytes the load
+ * stored that version's source from (fate MEDIA-PLACEHOLDER-SEARCH).
+ *
+ * @param stored - The stored source's bytes.
+ * @param slots - Its slots, in byte order.
+ * @param sent - The bytes the writer sent.
+ * @returns Whether the sent bytes are the source's, but for an address at each slot.
+ */
+export const sentSplicesSource = (
+  stored: Uint8Array,
+  slots: readonly SlotRange[],
+  sent: Uint8Array,
+): boolean => {
+  const matchesAt = (piece: Uint8Array, at: number) =>
+    at >= 0 &&
+    at + piece.length <= sent.length &&
+    piece.every((byte, offset) => sent[at + offset] === byte);
+  if (slots.length === 0) {
+    return stored.length === sent.length && matchesAt(stored, 0);
+  }
+  const ends = [0, ...slots.flatMap(({ from, to }) => [Number(from), Number(to)]), stored.length];
+  const pieces = Array.from({ length: slots.length + 1 }, (_, place) =>
+    stored.subarray(ends[2 * place] ?? 0, ends[2 * place + 1] ?? 0),
+  );
+  const sentBuffer = Buffer.from(sent.buffer, sent.byteOffset, sent.byteLength);
+  const firstAfter = (piece: Uint8Array, from: number) =>
+    piece.length === 0 ? from : sentBuffer.indexOf(piece, from);
+  let cursor = 0;
+  for (const [place, piece] of pieces.entries()) {
+    const at =
+      place === 0
+        ? 0
+        : place === slots.length
+          ? sent.length - piece.length
+          : firstAfter(piece, cursor + 1);
+    if ((place > 0 && at <= cursor) || !matchesAt(piece, at)) {
+      return false;
+    }
+    cursor = at + piece.length;
+  }
+
+  return cursor === sent.length;
+};

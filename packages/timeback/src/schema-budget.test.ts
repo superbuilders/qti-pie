@@ -68,9 +68,11 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * (lane TIMEBACK-STRUCT; its law side `RepairedAtFloor` is derived and not stored); and the stored
  * `LiveOwner`, each live key's current owner, which the reader's `filterOwner*` members read
  * (lane FILTER-KEYED); and `ModulePath`, each PCI module resolution file's `paths` by the file's
- * digest (lane CONTENT-NAMES), as generated.
+ * digest (lane CONTENT-NAMES); and `RawXmlBytes` and `VersionRawXml`, the bytes the writer of a
+ * version whose source has a media slot sent and the version's name for them, which a list's
+ * `rawXml~` reads in place of the source's placeholders (lane PARETO-RAW), as generated.
  */
-const tableBudget = 65;
+const tableBudget = 67;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -113,9 +115,12 @@ const tableBudget = 65;
  * e09f6a89 reads a `metadata.<path>~` clause's strings at a key by (PATTERN-F-2's car P, +1; its
  * `(kind, depth, path, valueDigest)` narrows the old one in place). `LiveEntry`'s three ranges of a
  * title at `(kind, titleOrder)`, by `createdAt`, `identifier` and `updatedAt`, which
- * `filterTitled*` reads in the page's order (lane FILTER-F, +3). As generated.
+ * `filterTitled*` reads in the page's order (lane FILTER-F, +3).
+ * `RawXmlBytes`'s key, its digest, and `VersionRawXml`'s, `(identifier, kind, number)`, which a
+ * `rawXml~` check probes at each key and whose prefix serves its containment in its version (lane
+ * PARETO-RAW, +2). As generated.
  */
-const indexBudget = 137;
+const indexBudget = 139;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

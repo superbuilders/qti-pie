@@ -74,15 +74,16 @@
  * some value matches (grizzle's EVERY over a pattern column); an alternative one holds where some
  * clause's pattern matches. A time or a count is no `~` field, so the host refuses `~` there before
  * any call (upstream's matched nothing). A `rawXml~` clause (`rawXmlAll`, `rawXmlAny`) carries its
- * own pattern too, read under `isu` as upstream's `raw_xml ~*`, over the text of the key's stored
- * source; it is no field of `ListTextField`, so no other comparison of `rawXml` can be sent, and it
- * never drives a page: every family binds it as a check at each key its driver reads, the key's
- * `VersionDocument` row and its `SourceBytes` row probed by their keys and k patterns tested over
- * the source's bytes, O(the bytes of the keys read), each rule stated after every cheaper one. An
- * unanchored match is no seek: each clause's pattern is tested once per call against each live key
- * of the kind's value it reads, the list's rows driving the read so PostgreSQL compiles each
- * pattern once however many the call sends (grizzle's pattern sets), O(clauses × live keys of the
- * kind).
+ * own pattern too, read under `isu` as upstream's `raw_xml ~*`, over the text of the bytes the
+ * key's live version's writer sent, its media addresses as written; it is no field of
+ * `ListTextField`, so no other comparison of `rawXml` can be sent, and it never drives a page:
+ * every family binds it as a check at each key its driver reads, the key's version rows and its
+ * sent bytes (`RawXmlBytes`) or its source of no slot (`SourceBytes`) probed by their keys and k
+ * patterns tested over those bytes, O(the bytes of the keys read), each rule stated after every
+ * cheaper one. An unanchored match is no seek: each clause's pattern is tested once per call
+ * against each live key of the kind's value it reads, the list's rows driving the read so
+ * PostgreSQL compiles each pattern once however many the call sends (grizzle's pattern sets),
+ * O(clauses × live keys of the kind).
  *
  * @module
  */
@@ -107,11 +108,13 @@ import {
   MetadataString,
   MetadataText,
   ReferenceTarget,
+  RawXmlBytes,
   SourceBytes,
   TestModeKind,
   Timeback,
   TimebackLists,
   VersionDocument,
+  VersionRawXml,
   VersionItemCount,
   VersionItemType,
   VersionPrompt,
@@ -189,12 +192,13 @@ const metaMatchClause = {
 
 /**
  * A `rawXml~` clause: its own pattern, read as upstream's `(raw_xml COLLATE "en_US.utf8") ~*
- * pattern` reads it (`isu`), over the text a live key's stored source spells (`SourceBytes.bytes`,
- * UTF-8 by its column's CHECK, so `Bytes.utf8Text` never raises). The stored source is TimeBack's
- * `raw_xml` but for its media addresses, each written as its placeholder
- * (`urn:timeback:media:<64 hex>`), so a pattern that reads an address matches the placeholder where
- * upstream's matched the address. A source grizzle's grammar refuses fails the call before any
- * SQL, its `input` error naming its row (`rawXmlAll[1].pattern`).
+ * pattern` reads it (`isu`), over the text of the bytes a live key's version's writer sent
+ * (`RawXmlBytes.bytes`, or `SourceBytes.bytes` for a version that holds none, each UTF-8 by its
+ * column's CHECK, so `Bytes.utf8Text` never raises): TimeBack's `raw_xml`, each media address as
+ * written, not the placeholder (`urn:timeback:media:<64 hex>`) a stored source holds in its place,
+ * once the raw pass has stated every slotted version's (`sourceMatches`). A source grizzle's
+ * grammar refuses fails the call before any SQL, its
+ * `input` error naming its row (`rawXmlAll[1].pattern`).
  */
 const rawXmlClause = { clause: ClauseNumber, pattern: g.Text.patternColumn("isu") } as const;
 
@@ -1062,26 +1066,63 @@ const metaMatches = g.query(Timeback).rule((r) => {
 });
 
 /**
- * Each live key of the kind and each `rawXml~` clause whose pattern matches the text of the key's
- * live version's stored source: the version's `VersionDocument` row and its source's `SourceBytes`
- * row, each read by its key, the pattern run once over the bytes.
+ * Each live key of the kind and each `rawXml~` clause whose pattern matches the bytes its live
+ * version's writer sent, TimeBack's `raw_xml` (fate MEDIA-PLACEHOLDER-SEARCH): a version that
+ * holds them ({@link VersionRawXml}, naming its {@link RawXmlBytes}) is read in them, each media
+ * address as written; a version that holds none is read in its stored source, which is its sent
+ * bytes where the source has no media slot. Every write after release F states them for each
+ * version whose source has a slot (`publishFactsOf` of `#timeback/publish.ts`), so only a version
+ * TimeBack held before the switch whose raw pass has not reached it yet is read in a source with
+ * placeholders, as every version was before (QTI-service, 2026-12-12: never worse than the served
+ * read; a later release, dated by the pass's end, adds the law that every slotted version holds
+ * them and drops that arm for a slotted source). Each rule reads the version's rows by their keys
+ * and runs the pattern once over its bytes.
  */
-const sourceMatches = g.query(Timeback).rule((r) => {
-  const clauses = r.relation("clauses", rawXmlClause);
-  const c = g.v(clauses, "sourceMatchesClause");
-  const e = g.v(LiveEntry, "sourceMatches");
-  const { source } = g.v(VersionDocument, "sourceMatchesVersion");
-  const { bytes } = g.v(SourceBytes, "sourceMatchesSource");
+const sourceMatches = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("clauses", rawXmlClause);
+    const c = g.v(clauses, "sourceMatchesClause");
+    const e = g.v(LiveEntry, "sourceMatches");
+    const { source } = g.v(VersionDocument, "sourceMatchesVersion");
+    const { bytes } = g.v(SourceBytes, "sourceMatchesSource");
 
-  return r
-    .match(clauses, { clause: c.clause, pattern: c.pattern })
-    .where(r.exists(clauses, {}))
-    .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
-    .match(VersionDocument, { identifier: e.identifier, kind: listKind, number: e.version, source })
-    .match(SourceBytes, { bytes, source })
-    .where(g.Text.matches(g.Bytes.utf8Text(bytes), c.pattern))
-    .find({ clause: c.clause, identifier: e.identifier });
-});
+    return r
+      .match(clauses, { clause: c.clause, pattern: c.pattern })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .where(r.not(VersionRawXml, { identifier: e.identifier, kind: listKind, number: e.version }))
+      .match(VersionDocument, {
+        identifier: e.identifier,
+        kind: listKind,
+        number: e.version,
+        source,
+      })
+      .match(SourceBytes, { bytes, source })
+      .where(g.Text.matches(g.Bytes.utf8Text(bytes), c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", rawXmlClause);
+    const c = g.v(clauses, "sourceMatchesRawClause");
+    const e = g.v(LiveEntry, "sourceMatchesRaw");
+    const { rawXmlDigest } = g.v(VersionRawXml, "sourceMatchesRawVersion");
+    const { bytes } = g.v(RawXmlBytes, "sourceMatchesRawBytes");
+
+    return r
+      .match(clauses, { clause: c.clause, pattern: c.pattern })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .match(VersionRawXml, {
+        identifier: e.identifier,
+        kind: listKind,
+        number: e.version,
+        rawXmlDigest,
+      })
+      .match(RawXmlBytes, { bytes, rawXmlDigest })
+      .where(g.Text.matches(g.Bytes.utf8Text(bytes), c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  });
 
 /**
  * Each live key of the kind a required clause or facet fails: a positive clause its field meets
