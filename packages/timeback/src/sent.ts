@@ -223,7 +223,8 @@ export const comparisonTextOf = (sent: string): string => withoutDeclaration(sen
  * @param sent - The document as its writer sent it.
  * @returns The base64 of its comparison text's UTF-8.
  */
-export const sentKeyOf = (sent: string): string => comparisonTextOf(sent);
+export const sentKeyOf = (sent: string): string =>
+  Buffer.from(new TextEncoder().encode(comparisonTextOf(sent))).toString("base64");
 
 /**
  * A sent document's digest as its version holds it (`VersionSent.sent`, `documentOf`'s `sent`):

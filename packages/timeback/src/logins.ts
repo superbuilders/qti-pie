@@ -1860,12 +1860,13 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
 
 /**
  * The text a write passes for a version's sent digest (`sentKeyOf` of `#timeback/sent.ts`): the
- * comparison text of the document its writer sent, at most TimeBack's largest document. Every
- * write that states a version stores `g.Crypto.sha256` of it as `VersionSent.sent`, PostgreSQL's
- * digest of its UTF-8 (QTI-service's ruling K), so a PUT compares and stores what a create, a
- * revival and a load store.
+ * canonical padded base64 of the comparison text's UTF-8, so a document in no NFC, which grizzle
+ * refuses as a text, travels whole, and a text that is no canonical base64 is refused before the
+ * write. Every write that states a version stores `g.Crypto.sha256(g.Bytes.fromBase64(key))` as
+ * `VersionSent.sent`, PostgreSQL's digest of the decoded bytes, never stored themselves
+ * (QTI-service's ruling K), so a PUT compares and stores what a create, a revival and a load store.
  */
-const SentKey = g.str.bytes(10 * 1024 * 1024);
+const SentKey = g.str.matches(g.base64Text);
 
 /**
  * The facts a publish states beside pantry's package: the package's bundle, the key each of its
@@ -1891,7 +1892,7 @@ const publishFacts = g.ChangeSet.union(
 
         return r
           .match(sentKeys, { identifier, key, kind, number })
-          .find({ identifier, kind, number, sent: g.Crypto.sha256(key) });
+          .find({ identifier, kind, number, sent: g.Crypto.sha256(g.Bytes.fromBase64(key)) });
       }),
     ),
   mediaVerdictsWrite,
@@ -2323,7 +2324,7 @@ const putAdvanced = g.query(Timeback).rule((r) => {
     (y) => g.Type.cast(y, g.natural),
     c.seq,
   );
-  const newVersion = g.Logic.ne(g.Crypto.sha256(putVersion.sentKey), current);
+  const newVersion = g.Logic.ne(g.Crypto.sha256(g.Bytes.fromBase64(putVersion.sentKey)), current);
   const setsMetadata = r.exists(metadataChange, {});
   const claimsOwner = r.exists(ownerClaim, {});
   const setsTools = r.exists(toolsChange, {});
@@ -2495,7 +2496,7 @@ const putFacts = g.ChangeSet.empty(Timeback)
         identifier: putIdentifier,
         kind: putKind,
         number,
-        sent: g.Crypto.sha256(putVersion.sentKey),
+        sent: g.Crypto.sha256(g.Bytes.fromBase64(putVersion.sentKey)),
       });
     }),
   )

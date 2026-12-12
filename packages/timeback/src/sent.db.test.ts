@@ -9,8 +9,9 @@
  * repaired holds its `raw_xml`'s digest, so a PUT of the raw form is no change and the repair
  * stays. The oracle of every stored digest is `sentDigestOf` of `#timeback/sent.ts`, the host's
  * SHA-256 of the comparison text's UTF-8, which the route compares with; drawn texts in no NFC,
- * beyond the BMP, with a lone surrogate or a NUL are stored under that digest or refused, typed,
- * before any row. The no-op's read, `documentOf`, is held to one probe of each relation it reads.
+ * beyond the BMP or with a lone surrogate are stored under that digest, and one with a NUL, which
+ * XML 1.0 excludes, is refused, typed, before any row. The no-op's read, `documentOf`, is held to
+ * one probe of each relation it reads.
  *
  * @module
  */
@@ -501,6 +502,10 @@ describe("a version's sent digest", () => {
                         `${drawn}: the stored digest is the route's`,
                       );
                     } else {
+                      assert.isTrue(
+                        drawn.startsWith("nul "),
+                        `${drawn}: only a character XML 1.0 excludes is refused`,
+                      );
                       assert.isUndefined(stored, `${drawn}: a refused document leaves no row`);
                     }
                   }),
