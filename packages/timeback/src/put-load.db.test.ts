@@ -426,7 +426,7 @@ const withdrawalOf = (identifier: string, seq: bigint) => {
             source: "timeback" as const,
             standing: "withdrawn" as const,
             toolsSeq: 0n,
-            updatedAt: documentTime(1_700_000_000_000_000n + seq),
+            updatedAt: documentTime(1_700_000_000_000_000n + seq * 1000n),
             version: 0n,
           },
         ],
