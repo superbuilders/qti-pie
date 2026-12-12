@@ -19,7 +19,12 @@
  * kind's unfiltered count (`liveCountOf`) is one range of its live keys, as TimeBack's was, until
  * grizzle's native striped count (row 75) keeps it in O(1): held to one descent and a row each of
  * the kind's live keys (and the one past them), no scan; measured at 300 live items, `LiveEntry`
- * 1 descent and 600 rows (each key's entry and its heap fetch).
+ * 1 descent and 600 rows (each key's entry and its heap fetch). That holds only on a store without
+ * statistics. Every production store is analysed, and there the generic plan's estimate of
+ * `kind = $1` (PostgreSQL's `var_eq_non_const` in `selfuncs.c`) comes from statistics alone, so the
+ * count scans every kind's rows. The analysed count is held as a known red, owned by TIMEBACK-PERF,
+ * which release F turns green with a grizzle read fence: one plan only, the kind's index range
+ * under a generic plan.
  *
  * @module
  */
@@ -505,6 +510,33 @@ describe("a list of one index range a page", () => {
             .filter((one) => one.entries > entryBound),
           [],
           "a page of a narrow window walks k entries and 2 a day's stream, whatever the kind's size",
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.live.fails(
+    "counts a kind's live keys by one range of them on an analysed store: one descent, a row each, no scan (known red, owner TIMEBACK-PERF: the generic plan's estimate of kind = $1, PostgreSQL's var_eq_non_const in selfuncs.c, is a row count from statistics alone, so after ANALYZE it seq-scans every kind's rows; release F turns it green with a grizzle read fence, one plan only, the kind's index range under a generic plan)",
+    () =>
+      Effect.gen(function* analysedLiveCount() {
+        const { analyzed, reader } = yield* loadedStore;
+        yield* analyzed;
+        const countReads = yield* Effect.provide(
+          Effect.gen(function* measure() {
+            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+
+            return readsOf(
+              yield* db.workload.liveCountOf.measure({ facts: {}, params: { kind: "item" } }),
+            );
+          }),
+          reader,
+          { local: true },
+        );
+        yield* Console.log(JSON.stringify({ analysedCountReads: countReads }));
+        assert.deepStrictEqual(
+          countReads.filter(
+            (one) => one.scans > 0 || one.descents > 1 || one.rows > 2 * itemCount + 1,
+          ),
+          [],
+          "a kind's live count on an analysed store is one range of its live keys: one descent, a row each, no scan",
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
