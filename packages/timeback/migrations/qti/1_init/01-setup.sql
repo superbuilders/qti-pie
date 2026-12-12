@@ -671,6 +671,26 @@ CREATE DOMAIN "qti"."__domain_4rhue24ldm" AS bigint CONSTRAINT "check" CHECK (VA
 
 CREATE DOMAIN "qti"."__domain_n5ybp26a7w" AS bigint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE BETWEEN 0::bigint AND 253402300799999999::bigint) IS TRUE);
 
+CREATE DOMAIN "qti"."__text_vg6ns7axef" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 178956971) IS TRUE);
+
+CREATE FUNCTION "qti"."__row_kbpnlsq6rp"("p1" "qti"."__text_vg6ns7axef") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_vg6ns7axef") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_vg6ns7axef") = "pg_catalog"."char_length"($1::"qti"."__text_vg6ns7axef") ELSE NOT $1::"qti"."__text_vg6ns7axef" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_vg6ns7axef", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_kbpnlsq6rp"("qti"."__text_vg6ns7axef") FROM PUBLIC;
+
+CREATE DOMAIN "qti"."__param_prompts_term_fdipgblwgh" AS "qti"."__text_vg6ns7axef";
+
+CREATE DOMAIN "qti"."__param_version_prompt_prompt_folded_h54pcjndgm" AS "qti"."__text_vg6ns7axef";
+
+CREATE DOMAIN "qti"."__param_term_pg34woqklt" AS "qti"."__text_vg6ns7axef";
+
+CREATE DOMAIN "qti"."__param_title_folded_smwpxm44b7" AS "qti"."__text_vg6ns7axef";
+
 CREATE DOMAIN "qti"."__text_hukpkp6zfi" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 128 AND VALUE ~ '\A(?:(?:fallback|step|codemod) [0-9a-z]+(?:\-[0-9a-z]+)*|C\-[0-9A-Z]+(?:\-[0-9A-Z]+)*)\Z'::"pg_catalog"."text") IS TRUE);
 
 CREATE DOMAIN "qti"."__param_version_repairs_repair_szkdqqlmsi" AS "qti"."__text_hukpkp6zfi";
@@ -702,26 +722,6 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_xa7j7w2ppi"("qti"."__text_r56z55hzo2") FROM PUBLIC;
-
-CREATE DOMAIN "qti"."__text_6kqmyfsdas" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 6144) IS TRUE);
-
-CREATE FUNCTION "qti"."__row_ghxebaylik"("p1" "qti"."__text_6kqmyfsdas") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_6kqmyfsdas") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_6kqmyfsdas") = "pg_catalog"."char_length"($1::"qti"."__text_6kqmyfsdas") ELSE NOT $1::"qti"."__text_6kqmyfsdas" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_6kqmyfsdas", 'NFC'::"pg_catalog"."text") END;
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_ghxebaylik"("qti"."__text_6kqmyfsdas") FROM PUBLIC;
-
-CREATE DOMAIN "qti"."__param_prompts_term_ezictvwrx2" AS "qti"."__text_6kqmyfsdas";
-
-CREATE DOMAIN "qti"."__param_version_prompt_prompt_folded_htmye4mqmw" AS "qti"."__text_6kqmyfsdas";
-
-CREATE DOMAIN "qti"."__param_term_bs73a755bl" AS "qti"."__text_6kqmyfsdas";
-
-CREATE DOMAIN "qti"."__param_title_folded_ojeavgqwcg" AS "qti"."__text_6kqmyfsdas";
 
 CREATE DOMAIN "qti"."__text_4mr7cxz3mp" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 16 AND VALUE ~ '\A[0-9a-z]+\Z'::"pg_catalog"."text") IS TRUE);
 
@@ -837,6 +837,20 @@ REVOKE ALL ON FUNCTION "qti"."__row_yn4nmfezbc"("qti"."__text_viybvx6n34") FROM 
 
 CREATE DOMAIN "qti"."__param_path_zi2stbqwig" AS "qti"."__text_viybvx6n34";
 
+CREATE DOMAIN "qti"."__text_gkfqs6u7lv" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 178956971 AND VALUE ~ '\A[\"\-0-9\[fnt\{][ -\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
+
+CREATE FUNCTION "qti"."__row_ogzdyii7fc"("p1" "qti"."__text_gkfqs6u7lv") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_gkfqs6u7lv") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_gkfqs6u7lv") = "pg_catalog"."char_length"($1::"qti"."__text_gkfqs6u7lv") ELSE NOT $1::"qti"."__text_gkfqs6u7lv" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_gkfqs6u7lv", 'NFC'::"pg_catalog"."text") END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_ogzdyii7fc"("qti"."__text_gkfqs6u7lv") FROM PUBLIC;
+
+CREATE DOMAIN "qti"."__param_set_metadata_value_blsiye3hnr" AS "qti"."__text_gkfqs6u7lv";
+
 CREATE DOMAIN "qti"."__text_wbzfh3hlph" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 2048 AND VALUE ~ '\A[\u0009\u000A\u000D -\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
 CREATE FUNCTION "qti"."__row_umdufzhro6"("p1" "qti"."__text_wbzfh3hlph") RETURNS boolean
@@ -874,20 +888,6 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_mw47szc45z"("qti"."__text_mb4mzfzd2y") FROM PUBLIC;
-
-CREATE DOMAIN "qti"."__text_3shm2emosd" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 1048576 AND VALUE ~ '\A[\"\-0-9\[fnt\{][ -\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
-
-CREATE FUNCTION "qti"."__row_6ljqd7nhlr"("p1" "qti"."__text_3shm2emosd") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN CASE WHEN "pg_catalog"."octet_length"($1::"qti"."__text_3shm2emosd") > 178956971 THEN "pg_catalog"."octet_length"($1::"qti"."__text_3shm2emosd") = "pg_catalog"."char_length"($1::"qti"."__text_3shm2emosd") ELSE NOT $1::"qti"."__text_3shm2emosd" ~ '[^\x01-\u02ff]'::"pg_catalog"."text" OR "pg_catalog"."is_normalized"($1::"qti"."__text_3shm2emosd", 'NFC'::"pg_catalog"."text") END;
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_6ljqd7nhlr"("qti"."__text_3shm2emosd") FROM PUBLIC;
-
-CREATE DOMAIN "qti"."__param_set_metadata_value_wr5jo5pn5r" AS "qti"."__text_3shm2emosd";
 
 CREATE DOMAIN "qti"."__text_hyov7n5kkc" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 512) IS TRUE);
 
@@ -1818,6 +1818,18 @@ COMMENT ON DOMAIN "qti"."__domain_4rhue24ldm" IS 'domain of definition 61283aac9
 
 COMMENT ON DOMAIN "qti"."__domain_n5ybp26a7w" IS 'domain of definition e42267b254709f740f65064650b38c97dd2e68f9abb617992a01f71f379ae7f7';
 
+COMMENT ON DOMAIN "qti"."__text_vg6ns7axef" IS 'text domain of definition 09bc9b4bbb99da56d3164fa3324571ff7a5f8889fc63995d9bc18a7caf4685f8';
+
+COMMENT ON FUNCTION "qti"."__row_kbpnlsq6rp"("qti"."__text_vg6ns7axef") IS 'row function f1348505d8fd0fc1ac4248314d6faf4436858aa67dceb5a697b9b9d7ca223aae';
+
+COMMENT ON DOMAIN "qti"."__param_prompts_term_fdipgblwgh" IS 'pattern domain of parameter prompts.term of definition c8ba1a6da9e3d4eb49be40910936182cccd87345b7273210f530a82741e2e533';
+
+COMMENT ON DOMAIN "qti"."__param_version_prompt_prompt_folded_h54pcjndgm" IS 'pattern domain of parameter versionPrompt.promptFolded of definition c8ba1a6da9e3d4eb49be40910936182cccd87345b7273210f530a82741e2e533';
+
+COMMENT ON DOMAIN "qti"."__param_term_pg34woqklt" IS 'pattern domain of parameter term of definition c8ba1a6da9e3d4eb49be40910936182cccd87345b7273210f530a82741e2e533';
+
+COMMENT ON DOMAIN "qti"."__param_title_folded_smwpxm44b7" IS 'pattern domain of parameter titleFolded of definition c8ba1a6da9e3d4eb49be40910936182cccd87345b7273210f530a82741e2e533';
+
 COMMENT ON DOMAIN "qti"."__text_hukpkp6zfi" IS 'text domain of definition 0b468893cbc8dc23abad5d47f1301dcf4dc3aab648d14b87e2e206334d72fdf3';
 
 COMMENT ON DOMAIN "qti"."__param_version_repairs_repair_szkdqqlmsi" IS 'pattern domain of parameter versionRepairs.repair of definition 80cfba118fde2cad4db95cd0d58c41659c9a2ab5b66a3cd9e7e0e6c4054b29f4';
@@ -1833,18 +1845,6 @@ COMMENT ON DOMAIN "qti"."__param_title_order_2behlaoffs" IS 'pattern domain of p
 COMMENT ON DOMAIN "qti"."__text_r56z55hzo2" IS 'text domain of definition 1930fa46f0b33be8747ece3458ea57bd8e942b52cdc02c585f46320c8ba996d1';
 
 COMMENT ON FUNCTION "qti"."__row_xa7j7w2ppi"("qti"."__text_r56z55hzo2") IS 'row function 96082baa55eeb2c39a8e3b301f1541862eb97a1426ebfc127054d78cb130dbdc';
-
-COMMENT ON DOMAIN "qti"."__text_6kqmyfsdas" IS 'text domain of definition 1d90c48d903833582fd117b88bc447ed2a7cda70466a9bf156a813214a06a9a7';
-
-COMMENT ON FUNCTION "qti"."__row_ghxebaylik"("qti"."__text_6kqmyfsdas") IS 'row function 14818e9b3c6cf2cf4f10fddc2e77528b1de6e23e326424f069f614f82a48d485';
-
-COMMENT ON DOMAIN "qti"."__param_prompts_term_ezictvwrx2" IS 'pattern domain of parameter prompts.term of definition 66f48c24c882fc7a43a93867980838461e1124c5b797b6c3c2df22f484ba8be8';
-
-COMMENT ON DOMAIN "qti"."__param_version_prompt_prompt_folded_htmye4mqmw" IS 'pattern domain of parameter versionPrompt.promptFolded of definition 66f48c24c882fc7a43a93867980838461e1124c5b797b6c3c2df22f484ba8be8';
-
-COMMENT ON DOMAIN "qti"."__param_term_bs73a755bl" IS 'pattern domain of parameter term of definition 66f48c24c882fc7a43a93867980838461e1124c5b797b6c3c2df22f484ba8be8';
-
-COMMENT ON DOMAIN "qti"."__param_title_folded_ojeavgqwcg" IS 'pattern domain of parameter titleFolded of definition 66f48c24c882fc7a43a93867980838461e1124c5b797b6c3c2df22f484ba8be8';
 
 COMMENT ON DOMAIN "qti"."__text_4mr7cxz3mp" IS 'text domain of definition 328618a204aa2528abb7a179fde3d37a4f90b96a693c9bc8f1422d869995cd6a';
 
@@ -1904,6 +1904,12 @@ COMMENT ON FUNCTION "qti"."__row_yn4nmfezbc"("qti"."__text_viybvx6n34") IS 'row 
 
 COMMENT ON DOMAIN "qti"."__param_path_zi2stbqwig" IS 'pattern domain of parameter path of definition 0071636379775024ae10e68b1ead625946dfc590d00de4bfa98c6f845da558fd';
 
+COMMENT ON DOMAIN "qti"."__text_gkfqs6u7lv" IS 'text domain of definition 7a8f03b5480ac7493be360d309e8a91a0a337cf7ee42d8a82bc2a4ca7f6b8b92';
+
+COMMENT ON FUNCTION "qti"."__row_ogzdyii7fc"("qti"."__text_gkfqs6u7lv") IS 'row function 0cff16a233562a176678b4e44396b0e5ce6b7c822b2475525d3fd389e10256ac';
+
+COMMENT ON DOMAIN "qti"."__param_set_metadata_value_blsiye3hnr" IS 'pattern domain of parameter setMetadata.value of definition 0b2635d6d94817b4c9b93b634b1ce5976ae098c605509d91692568985a41c329';
+
 COMMENT ON DOMAIN "qti"."__text_wbzfh3hlph" IS 'text domain of definition 7c335243d4ecf7ef0ed52e91a4c8ee9cfc9805d065854b922f3adfb1e961306f';
 
 COMMENT ON FUNCTION "qti"."__row_umdufzhro6"("qti"."__text_wbzfh3hlph") IS 'row function 209f803c234c0d5727b8ba330312bdba6fee46ff1772498c63949a057826e083';
@@ -1917,12 +1923,6 @@ COMMENT ON DOMAIN "qti"."__param_test_tools_tool_eucjt5jj27" IS 'pattern domain 
 COMMENT ON DOMAIN "qti"."__text_mb4mzfzd2y" IS 'text domain of definition 873babdbfbb5e3c6f0782e3a7af57858ea74ee43e36f892d8bf7f598ac69d611';
 
 COMMENT ON FUNCTION "qti"."__row_mw47szc45z"("qti"."__text_mb4mzfzd2y") IS 'row function 86ac0a48ea8d6aca8c851d756a7f771ad3e10ff44ff98a6837ed5e4387e06ff9';
-
-COMMENT ON DOMAIN "qti"."__text_3shm2emosd" IS 'text domain of definition 8ab3331f1d4d5034723db9cb11a91f7860512624b91640f1e47cb9b0b8eb67b6';
-
-COMMENT ON FUNCTION "qti"."__row_6ljqd7nhlr"("qti"."__text_3shm2emosd") IS 'row function 69da8f41c204df3c64dc70e6dda4b3cc211b1b3ab78c87eeea69b37feb5ae8ea';
-
-COMMENT ON DOMAIN "qti"."__param_set_metadata_value_wr5jo5pn5r" IS 'pattern domain of parameter setMetadata.value of definition f75badc38d0f28ac843b5219d1dc2c8700ffaf6627fd3d9025aa3ea19612432b';
 
 COMMENT ON DOMAIN "qti"."__text_hyov7n5kkc" IS 'text domain of definition 8d1adfe1313589a08998378de982efad8b243615de01f4b04f2f29d4ae5ece07';
 

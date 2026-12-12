@@ -8,41 +8,43 @@ CREATE INDEX "__typed_declaration_name_ix_package_path_base_type_raayld66ck" ON 
 
 CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_ub2ta2fhfi" USING btree ("document", "item_package", "trait");
 
-CREATE INDEX "__live_entry_ix_kind_created_at_ordinal_identifier_o56myqfpgk" ON "timeback"."__stored_phdvanga7z" USING btree ("kind", "created_at", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_entry_ix_kind_created_at_ordinal_identifier_o56myqfpgk" ON "timeback"."__stored_kdx3oittoi" USING btree ("kind", "created_at", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_entry_ix_kind_identifier_at_g4rkv4jflj" ON "timeback"."__stored_phdvanga7z" USING btree ("kind", "identifier", "at");
+CREATE INDEX "__live_entry_ix_kind_identifier_at_g4rkv4jflj" ON "timeback"."__stored_kdx3oittoi" USING btree ("kind", "identifier", "at");
 
-CREATE INDEX "__live_entry_ix_kind_title_order_ordinal_identifier_lmvlcjdaqw" ON "timeback"."__stored_phdvanga7z" USING btree ("kind", "title_order", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_entry_ix_kind_title_order_ordinal_identifier_lmvlcjdaqw" ON "timeback"."__stored_kdx3oittoi" USING btree ("kind", "title_order", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_entry_ix_kind_updated_at_ordinal_identifier_3rhyqm7pwu" ON "timeback"."__stored_phdvanga7z" USING btree ("kind", "updated_at", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_entry_ix_kind_updated_at_ordinal_identifier_3rhyqm7pwu" ON "timeback"."__stored_kdx3oittoi" USING btree ("kind", "updated_at", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_facet_ix_at_created_at_facet_identifier_kind_eegfyopwtg" ON "timeback_lists"."__stored_g56marvqho" USING btree ("at", "created_at", "facet", "identifier", "kind", "ordinal", "title_order", "updated_at");
+CREATE INDEX "__live_facet_ix_at_created_at_facet_identifier_kind_h6af6653vb" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("at", "created_at", "facet", "identifier", "kind", "ordinal", "title_order", "updated_at");
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_5kzrk7wxun" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "created_at", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_5kzrk7wxun" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("facet", "kind", "value", "value_digest", "created_at", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_7azjrpggyl" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "identifier");
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_7azjrpggyl" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("facet", "kind", "value", "value_digest", "identifier");
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_3h3qgzskkb" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "ordinal", "identifier");
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_3h3qgzskkb" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("facet", "kind", "value", "value_digest", "ordinal", "identifier");
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_y5e7mvopn7" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "updated_at", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_y5e7mvopn7" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("facet", "kind", "value", "value_digest", "updated_at", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_digest_title_order_pil7lkv5rj" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value_digest", "title_order", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_facet_ix_facet_kind_value_digest_title_order_pil7lkv5rj" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("facet", "kind", "value_digest", "title_order", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_created_at_hnvs5v7f45" ON "timeback_lists"."__stored_ur2orzr5mw" USING btree ("kind", "owner", "owner_digest", "created_at", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_created_at_hnvs5v7f45" ON "timeback_lists"."__stored_yn4lqvjkqo" USING btree ("kind", "owner", "owner_digest", "created_at", "ordinal" DESC, "identifier" DESC);
 
-CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_identifier_pqx4hrlt6i" ON "timeback_lists"."__stored_ur2orzr5mw" USING btree ("kind", "owner", "owner_digest", "identifier");
+CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_identifier_pqx4hrlt6i" ON "timeback_lists"."__stored_yn4lqvjkqo" USING btree ("kind", "owner", "owner_digest", "identifier");
 
-CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_ordinal_ftpdd32tsz" ON "timeback_lists"."__stored_ur2orzr5mw" USING btree ("kind", "owner", "owner_digest", "ordinal", "identifier");
+CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_ordinal_ftpdd32tsz" ON "timeback_lists"."__stored_yn4lqvjkqo" USING btree ("kind", "owner", "owner_digest", "ordinal", "identifier");
 
-CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_title_order_d6ikungtwk" ON "timeback_lists"."__stored_ur2orzr5mw" USING btree ("kind", "owner", "owner_digest", "title_order", "ordinal" DESC);
+CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_title_order_d6ikungtwk" ON "timeback_lists"."__stored_yn4lqvjkqo" USING btree ("kind", "owner", "owner_digest", "title_order", "ordinal" DESC);
 
-CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_updated_at_fjvfi3jeox" ON "timeback_lists"."__stored_ur2orzr5mw" USING btree ("kind", "owner", "owner_digest", "updated_at", "ordinal" DESC, "identifier" DESC);
+CREATE INDEX "__live_owner_ix_kind_owner_owner_digest_updated_at_fjvfi3jeox" ON "timeback_lists"."__stored_yn4lqvjkqo" USING btree ("kind", "owner", "owner_digest", "updated_at", "ordinal" DESC, "identifier" DESC);
 
 CREATE INDEX "__choice_rename_ix_identifier_kind_number_response_w3ochvm4rj" ON "timeback_stored"."choice_rename" USING btree ("identifier", "kind", "number", "response");
 
 CREATE INDEX "__document_change_ix_identifier_kind_standing_5xasgosesq" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "standing", "version");
 
 CREATE INDEX "__document_owner_ix_identifier_kind_owner_25eic6pg6h" ON "timeback_stored"."document_owner" USING btree ("identifier", "kind", "owner");
+
+CREATE INDEX "__document_version_ix_identifier_kind_seq_number_zghs2ecu2d" ON "timeback_stored"."document_version" USING btree ("identifier", "kind", "seq", "number");
 
 CREATE INDEX "__feedback_question_ix_question_id_type_fkg7fgnkrf" ON "timeback_stored"."feedback_question" USING btree ("question_id", "type");
 
@@ -76,7 +78,7 @@ COMMENT ON INDEX "timeback"."__live_entry_ix_kind_title_order_ordinal_identifier
 
 COMMENT ON INDEX "timeback"."__live_entry_ix_kind_updated_at_ordinal_identifier_3rhyqm7pwu" IS 'btree index LiveEntry(kind, updatedAt, ordinal desc, identifier desc)';
 
-COMMENT ON INDEX "timeback_lists"."__live_facet_ix_at_created_at_facet_identifier_kind_eegfyopwtg" IS 'btree index LiveFacet(at, createdAt, facet, identifier, kind, ordinal, titleOrder, updatedAt)';
+COMMENT ON INDEX "timeback_lists"."__live_facet_ix_at_created_at_facet_identifier_kind_h6af6653vb" IS 'btree index LiveFacet(at, createdAt, facet, identifier, kind, ordinal, titleOrder, updatedAt), titleFolded filtered beside it, not indexed: no byte bound fits the entry';
 
 COMMENT ON INDEX "timeback_lists"."__live_facet_ix_facet_kind_value_value_digest_5kzrk7wxun" IS 'btree index LiveFacet(facet, kind, value, valueDigest, createdAt, ordinal desc, identifier desc)';
 
@@ -103,6 +105,8 @@ COMMENT ON INDEX "timeback_stored"."__choice_rename_ix_identifier_kind_number_re
 COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_standing_5xasgosesq" IS 'btree index DocumentChange(identifier, kind, standing, version)';
 
 COMMENT ON INDEX "timeback_stored"."__document_owner_ix_identifier_kind_owner_25eic6pg6h" IS 'btree index DocumentOwner(identifier, kind, owner)';
+
+COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_seq_number_zghs2ecu2d" IS 'btree index DocumentVersion(identifier, kind, seq, number)';
 
 COMMENT ON INDEX "timeback_stored"."__feedback_question_ix_question_id_type_fkg7fgnkrf" IS 'btree index FeedbackQuestion(questionId, type)';
 

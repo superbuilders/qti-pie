@@ -741,12 +741,12 @@ CREATE TABLE "timeback_stored"."document_metadata" (
   "kind" "qti"."document_root" NOT NULL,
   "seq" "qti"."__domain_4rhue24ldm" NOT NULL,
   "strings" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "value" "qti"."__text_3shm2emosd" COMPRESSION lz4 NOT NULL,
+  "value" "qti"."__text_gkfqs6u7lv" COMPRESSION lz4 NOT NULL,
   "__pred_strings_joaa4tqfod" bigint GENERATED ALWAYS AS (CASE WHEN "strings" > 0::bigint THEN "strings"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" PRIMARY KEY ("identifier", "kind", "seq"),
   CONSTRAINT "__document_metadata_key_identifier_kind_seq_strings_oxdlatse76" UNIQUE NULLS DISTINCT ("identifier", "kind", "seq", "strings"),
   CONSTRAINT "__document_metadata_nfc_identifier_hdwubznm3v" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE),
-  CONSTRAINT "__document_metadata_nfc_value_g3jrb277ns" CHECK (("pg_catalog"."octet_length"("value") = "pg_catalog"."char_length"("value") OR "qti"."__row_6ljqd7nhlr"("value")) IS TRUE)
+  CONSTRAINT "__document_metadata_nfc_value_g3jrb277ns" CHECK (("pg_catalog"."octet_length"("value") = "pg_catalog"."char_length"("value") OR "qti"."__row_ogzdyii7fc"("value")) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."document_owner" (
@@ -1290,21 +1290,21 @@ CREATE TABLE "timeback_stored"."version_listing" (
   "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
   "number" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "title_folded" "qti"."__text_6kqmyfsdas" COMPRESSION lz4 NOT NULL,
+  "title_folded" "qti"."__text_vg6ns7axef" COMPRESSION lz4 NOT NULL,
   "title_order" "qti"."__text_biufq35fez" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__version_listing_pk_oqq6alwcxf" PRIMARY KEY ("identifier", "kind", "number"),
   CONSTRAINT "__version_listing_nfc_identifier_4f2zgblnj5" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE),
-  CONSTRAINT "__version_listing_nfc_title_folded_hsookzwooj" CHECK (("pg_catalog"."octet_length"("title_folded") = "pg_catalog"."char_length"("title_folded") OR "qti"."__row_ghxebaylik"("title_folded")) IS TRUE)
+  CONSTRAINT "__version_listing_nfc_title_folded_hsookzwooj" CHECK (("pg_catalog"."octet_length"("title_folded") = "pg_catalog"."char_length"("title_folded") OR "qti"."__row_kbpnlsq6rp"("title_folded")) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."version_prompt" (
   "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
   "number" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "prompt_folded" "qti"."__text_6kqmyfsdas" COMPRESSION lz4 NOT NULL,
+  "prompt_folded" "qti"."__text_vg6ns7axef" COMPRESSION lz4 NOT NULL,
   CONSTRAINT "__version_prompt_pk_zjrcfookrm" PRIMARY KEY ("identifier", "kind", "number"),
   CONSTRAINT "__version_prompt_nfc_identifier_b6n7zxgvmy" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE),
-  CONSTRAINT "__version_prompt_nfc_prompt_folded_447lsjgtzr" CHECK (("pg_catalog"."octet_length"("prompt_folded") = "pg_catalog"."char_length"("prompt_folded") OR "qti"."__row_ghxebaylik"("prompt_folded")) IS TRUE)
+  CONSTRAINT "__version_prompt_nfc_prompt_folded_447lsjgtzr" CHECK (("pg_catalog"."octet_length"("prompt_folded") = "pg_catalog"."char_length"("prompt_folded") OR "qti"."__row_kbpnlsq6rp"("prompt_folded")) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."version_repair" (
@@ -2145,7 +2145,7 @@ ALTER TABLE "timeback"."__stored_dqocumdrd6"
 
 REVOKE ALL ON TABLE "timeback"."__stored_dqocumdrd6" FROM PUBLIC;
 
-CREATE TABLE "timeback"."__stored_phdvanga7z" (
+CREATE TABLE "timeback"."__stored_kdx3oittoi" (
   "at" "qti"."__domain_4rhue24ldm",
   "created_at" "qti"."__domain_n5ybp26a7w",
   "has_metadata" boolean,
@@ -2156,20 +2156,20 @@ CREATE TABLE "timeback"."__stored_phdvanga7z" (
   "metadata_seq" "qti"."__domain_4rhue24ldm",
   "ordinal" "qti"."__domain_4rhue24ldm",
   "owner_seq" "qti"."__domain_4rhue24ldm",
-  "title_folded" "qti"."__text_6kqmyfsdas",
+  "title_folded" "qti"."__text_vg6ns7axef",
   "title_order" "qti"."__text_biufq35fez",
   "updated_at" "qti"."__domain_n5ybp26a7w",
   "version" "qti"."__domain_4rhue24ldm"
 );
 
-ALTER TABLE "timeback"."__stored_phdvanga7z"
+ALTER TABLE "timeback"."__stored_kdx3oittoi"
   ALTER COLUMN "identifier" SET COMPRESSION lz4,
   ALTER COLUMN "identifier_folded" SET COMPRESSION lz4,
   ALTER COLUMN "title_folded" SET COMPRESSION lz4,
   ALTER COLUMN "title_order" SET COMPRESSION lz4;
 
-ALTER TABLE "timeback"."__stored_phdvanga7z"
-  ADD CONSTRAINT "__live_entry_key_at_identifier_kind_opgmczpgmz" PRIMARY KEY ("identifier", "kind", "at"),
+ALTER TABLE "timeback"."__stored_kdx3oittoi"
+  ADD CONSTRAINT "__live_entry_key_at_identifier_kind_ricixxl6gk" PRIMARY KEY ("identifier", "kind", "at"),
   ALTER COLUMN "created_at" SET NOT NULL,
   ALTER COLUMN "has_metadata" SET NOT NULL,
   ALTER COLUMN "has_owner" SET NOT NULL,
@@ -2182,9 +2182,42 @@ ALTER TABLE "timeback"."__stored_phdvanga7z"
   ALTER COLUMN "updated_at" SET NOT NULL,
   ALTER COLUMN "version" SET NOT NULL;
 
-REVOKE ALL ON TABLE "timeback"."__stored_phdvanga7z" FROM PUBLIC;
+REVOKE ALL ON TABLE "timeback"."__stored_kdx3oittoi" FROM PUBLIC;
 
-CREATE TABLE "timeback_lists"."__stored_ur2orzr5mw" (
+CREATE TABLE "timeback_lists"."__stored_pg4wshu53i" (
+  "at" "qti"."__domain_4rhue24ldm",
+  "created_at" "qti"."__domain_n5ybp26a7w",
+  "facet" "timeback_stored"."list_facet",
+  "identifier" "qti"."__text_lnwt7qfxxr",
+  "kind" "qti"."document_root",
+  "ordinal" "qti"."__domain_4rhue24ldm",
+  "title_folded" "qti"."__text_vg6ns7axef",
+  "title_order" "qti"."__text_biufq35fez",
+  "updated_at" "qti"."__domain_n5ybp26a7w",
+  "value" "qti"."__text_avfs7tfm26",
+  "value_digest" "qti"."__sha256"
+);
+
+ALTER TABLE "timeback_lists"."__stored_pg4wshu53i"
+  ALTER COLUMN "identifier" SET COMPRESSION lz4,
+  ALTER COLUMN "title_folded" SET COMPRESSION lz4,
+  ALTER COLUMN "title_order" SET COMPRESSION lz4,
+  ALTER COLUMN "value" SET COMPRESSION lz4,
+  ALTER COLUMN "value_digest" SET COMPRESSION lz4;
+
+ALTER TABLE "timeback_lists"."__stored_pg4wshu53i"
+  ADD CONSTRAINT "__live_facet_key_facet_identifier_kind_value_2tom3foqlu" PRIMARY KEY ("identifier", "kind", "facet", "value"),
+  ALTER COLUMN "at" SET NOT NULL,
+  ALTER COLUMN "created_at" SET NOT NULL,
+  ALTER COLUMN "ordinal" SET NOT NULL,
+  ALTER COLUMN "title_folded" SET NOT NULL,
+  ALTER COLUMN "title_order" SET NOT NULL,
+  ALTER COLUMN "updated_at" SET NOT NULL,
+  ALTER COLUMN "value_digest" SET NOT NULL;
+
+REVOKE ALL ON TABLE "timeback_lists"."__stored_pg4wshu53i" FROM PUBLIC;
+
+CREATE TABLE "timeback_lists"."__stored_yn4lqvjkqo" (
   "at" "qti"."__domain_4rhue24ldm",
   "created_at" "qti"."__domain_n5ybp26a7w",
   "identifier" "qti"."__text_lnwt7qfxxr",
@@ -2196,14 +2229,14 @@ CREATE TABLE "timeback_lists"."__stored_ur2orzr5mw" (
   "updated_at" "qti"."__domain_n5ybp26a7w"
 );
 
-ALTER TABLE "timeback_lists"."__stored_ur2orzr5mw"
+ALTER TABLE "timeback_lists"."__stored_yn4lqvjkqo"
   ALTER COLUMN "identifier" SET COMPRESSION lz4,
   ALTER COLUMN "owner" SET COMPRESSION lz4,
   ALTER COLUMN "owner_digest" SET COMPRESSION lz4,
   ALTER COLUMN "title_order" SET COMPRESSION lz4;
 
-ALTER TABLE "timeback_lists"."__stored_ur2orzr5mw"
-  ADD CONSTRAINT "__live_owner_key_identifier_kind_rrubbfstwe" PRIMARY KEY ("identifier", "kind"),
+ALTER TABLE "timeback_lists"."__stored_yn4lqvjkqo"
+  ADD CONSTRAINT "__live_owner_key_identifier_kind_gx6p6q3zcg" PRIMARY KEY ("identifier", "kind"),
   ALTER COLUMN "at" SET NOT NULL,
   ALTER COLUMN "created_at" SET NOT NULL,
   ALTER COLUMN "ordinal" SET NOT NULL,
@@ -2212,37 +2245,7 @@ ALTER TABLE "timeback_lists"."__stored_ur2orzr5mw"
   ALTER COLUMN "title_order" SET NOT NULL,
   ALTER COLUMN "updated_at" SET NOT NULL;
 
-REVOKE ALL ON TABLE "timeback_lists"."__stored_ur2orzr5mw" FROM PUBLIC;
-
-CREATE TABLE "timeback_lists"."__stored_g56marvqho" (
-  "at" "qti"."__domain_4rhue24ldm",
-  "created_at" "qti"."__domain_n5ybp26a7w",
-  "facet" "timeback_stored"."list_facet",
-  "identifier" "qti"."__text_lnwt7qfxxr",
-  "kind" "qti"."document_root",
-  "ordinal" "qti"."__domain_4rhue24ldm",
-  "title_order" "qti"."__text_biufq35fez",
-  "updated_at" "qti"."__domain_n5ybp26a7w",
-  "value" "qti"."__text_avfs7tfm26",
-  "value_digest" "qti"."__sha256"
-);
-
-ALTER TABLE "timeback_lists"."__stored_g56marvqho"
-  ALTER COLUMN "identifier" SET COMPRESSION lz4,
-  ALTER COLUMN "title_order" SET COMPRESSION lz4,
-  ALTER COLUMN "value" SET COMPRESSION lz4,
-  ALTER COLUMN "value_digest" SET COMPRESSION lz4;
-
-ALTER TABLE "timeback_lists"."__stored_g56marvqho"
-  ADD CONSTRAINT "__live_facet_key_facet_identifier_kind_value_hr4g7waqf4" PRIMARY KEY ("identifier", "kind", "facet", "value"),
-  ALTER COLUMN "at" SET NOT NULL,
-  ALTER COLUMN "created_at" SET NOT NULL,
-  ALTER COLUMN "ordinal" SET NOT NULL,
-  ALTER COLUMN "title_order" SET NOT NULL,
-  ALTER COLUMN "updated_at" SET NOT NULL,
-  ALTER COLUMN "value_digest" SET NOT NULL;
-
-REVOKE ALL ON TABLE "timeback_lists"."__stored_g56marvqho" FROM PUBLIC;
+REVOKE ALL ON TABLE "timeback_lists"."__stored_yn4lqvjkqo" FROM PUBLIC;
 
 CREATE UNIQUE INDEX "__structured_test_part_key_package_path_start_fbwbc6iebl" ON "timeback"."__stored_l4acmr55xi" USING btree ("package", "path", "start");
 
@@ -2252,11 +2255,11 @@ CREATE UNIQUE INDEX "__current_change_key_identifier_kind_seq_blavgudy44" ON "ti
 
 CREATE UNIQUE INDEX "__current_change_key_identifier_kind_ngkn5h4ldl" ON "timeback"."__stored_dqocumdrd6" USING btree ("identifier", "kind");
 
-CREATE UNIQUE INDEX "__live_entry_key_identifier_kind_zqral4dm74" ON "timeback"."__stored_phdvanga7z" USING btree ("identifier", "kind");
+CREATE UNIQUE INDEX "__live_entry_key_identifier_kind_zqral4dm74" ON "timeback"."__stored_kdx3oittoi" USING btree ("identifier", "kind");
 
 CREATE UNIQUE INDEX "__live_feedback_key_identifier_ax2yfbblsl" ON "timeback"."__stored_7vlqtmwgq3" USING btree ("identifier");
 
-CREATE UNIQUE INDEX "__live_facet_key_identifier_facet_value_m3rufdczf4" ON "timeback_lists"."__stored_g56marvqho" USING btree ("identifier", "facet", "value");
+CREATE UNIQUE INDEX "__live_facet_key_identifier_facet_value_5h7xod26q4" ON "timeback_lists"."__stored_pg4wshu53i" USING btree ("identifier", "facet", "value");
 
 CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "qti"."__stored_ysotk5jeif"
@@ -2291,15 +2294,15 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "timeback"."__stored_phdvanga7z"
+  BEFORE TRUNCATE ON "timeback"."__stored_kdx3oittoi"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "timeback_lists"."__stored_ur2orzr5mw"
+  BEFORE TRUNCATE ON "timeback_lists"."__stored_pg4wshu53i"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "timeback_lists"."__stored_g56marvqho"
+  BEFORE TRUNCATE ON "timeback_lists"."__stored_yn4lqvjkqo"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 INSERT INTO "qti"."__stored_ysotk5jeif" ("package", "path")
@@ -2339,19 +2342,19 @@ SELECT "r39"."at" AS "at", "r39"."created_at" AS "createdAt", "r39"."has_metadat
 FROM "timeback_stored"."document_change" AS "r39" CROSS JOIN LATERAL (SELECT "r41"."revision" FROM "timeback_stored"."change_revision" AS "r41" WHERE "r39"."identifier" = "r41"."identifier" AND "r39"."kind" = "r41"."kind" AND "r39"."seq" = "r41"."seq" OFFSET 0) AS "r40"("c17")
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r43"."identifier" FROM "timeback_stored"."document_change" AS "r43" WHERE "r43"."prior" = "r39"."seq" AND "r43"."identifier" = "r39"."identifier" AND "r43"."kind" = "r39"."kind" AND "r43"."seq" = LEAST("r39"."seq", 9223372036854775806::bigint) + 1::bigint OFFSET 0) AS "r42"("c43"));
 
-INSERT INTO "timeback"."__stored_phdvanga7z" ("at", "created_at", "has_metadata", "has_owner", "identifier", "identifier_folded", "kind", "metadata_seq", "ordinal", "owner_seq", "title_folded", "title_order", "updated_at", "version")
+INSERT INTO "timeback"."__stored_kdx3oittoi" ("at", "created_at", "has_metadata", "has_owner", "identifier", "identifier_folded", "kind", "metadata_seq", "ordinal", "owner_seq", "title_folded", "title_order", "updated_at", "version")
 SELECT "r44"."at" AS "at", "r44"."created_at" AS "createdAt", "r44"."has_metadata" AS "hasMetadata", "r44"."has_owner" AS "hasOwner", "r44"."identifier" AS "identifier", "r47"."c14" AS "identifierFolded", "r44"."kind" AS "kind", "r44"."metadata_seq" AS "metadataSeq", "r47"."c16" AS "ordinal", "r44"."owner_seq" AS "ownerSeq", "r45"."c20" AS "titleFolded", "r45"."c21" AS "titleOrder", "r44"."updated_at" AS "updatedAt", "r44"."version" AS "version"
 FROM "timeback_stored"."document_change" AS "r44" CROSS JOIN LATERAL (SELECT "r46"."title_folded", "r46"."title_order" FROM "timeback_stored"."version_listing" AS "r46" WHERE "r44"."identifier" = "r46"."identifier" AND "r44"."kind" = "r46"."kind" AND "r44"."version" = "r46"."number" OFFSET 0) AS "r45"("c20", "c21") CROSS JOIN LATERAL (SELECT "r48"."identifier_folded", "r48"."ordinal" FROM "timeback_stored"."document_key" AS "r48" WHERE "r44"."identifier" = "r48"."identifier" AND "r44"."kind" = "r48"."kind" OFFSET 0) AS "r47"("c14", "c16")
 WHERE "r44"."standing" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r50"."identifier" FROM "timeback_stored"."document_change" AS "r50" WHERE "r50"."prior" = "r44"."seq" AND "r50"."identifier" = "r44"."identifier" AND "r50"."kind" = "r44"."kind" AND "r50"."seq" = LEAST("r44"."seq", 9223372036854775806::bigint) + 1::bigint OFFSET 0) AS "r49"("c46"));
 
-INSERT INTO "timeback_lists"."__stored_ur2orzr5mw" ("at", "created_at", "identifier", "kind", "ordinal", "owner", "owner_digest", "title_order", "updated_at")
-SELECT "r51"."at"::"qti"."__domain_4rhue24ldm" AS "at", "r51"."created_at"::"qti"."__domain_n5ybp26a7w" AS "createdAt", "r51"."identifier"::"qti"."__text_lnwt7qfxxr" AS "identifier", "r51"."kind" AS "kind", "r51"."ordinal"::"qti"."__domain_4rhue24ldm" AS "ordinal", "r52"."c17" AS "owner", "qti"."__text_digest_t4dd2q37je"("r52"."c17")::"qti"."__sha256" AS "ownerDigest", "r51"."title_order"::"qti"."__text_biufq35fez" AS "titleOrder", "r51"."updated_at"::"qti"."__domain_n5ybp26a7w" AS "updatedAt"
-FROM "timeback"."__stored_phdvanga7z" AS "r51" CROSS JOIN LATERAL (SELECT "r53"."owner" FROM "timeback_stored"."document_owner" AS "r53" WHERE "r51"."identifier" = "r53"."identifier" AND "r51"."kind" = "r53"."kind" AND "r51"."owner_seq" = "r53"."seq" OFFSET 0) AS "r52"("c17")
-WHERE "r51"."has_owner" = true;
+INSERT INTO "timeback_lists"."__stored_pg4wshu53i" ("at", "created_at", "facet", "identifier", "kind", "ordinal", "title_folded", "title_order", "updated_at", "value", "value_digest")
+SELECT "r51"."c250"::"qti"."__domain_4rhue24ldm" AS "at", "r51"."c251"::"qti"."__domain_n5ybp26a7w" AS "createdAt", "r51"."c252"::"timeback_stored"."list_facet" AS "facet", "r51"."c253"::"qti"."__text_lnwt7qfxxr" AS "identifier", "r51"."c254" AS "kind", "r51"."c255"::"qti"."__domain_4rhue24ldm" AS "ordinal", "r51"."c256"::"qti"."__text_vg6ns7axef" AS "titleFolded", "r51"."c257"::"qti"."__text_biufq35fez" AS "titleOrder", "r51"."c258"::"qti"."__domain_n5ybp26a7w" AS "updatedAt", "r51"."c259" AS "value", "r51"."c260"::"qti"."__sha256" AS "valueDigest"
+FROM ((SELECT "r52"."c250", "r52"."c251", "r52"."c252", "r52"."c253", "r52"."c254", "r52"."c255", "r52"."c256", "r52"."c257", "r52"."c258", "r52"."c259", "r52"."c260" FROM (SELECT "r53"."at", "r53"."created_at", 4::smallint, "r53"."identifier", "r53"."kind", "r53"."ordinal", "r53"."title_folded", "r53"."title_order", "r53"."updated_at", "r54"."c16", "qti"."__text_digest_t4dd2q37je"("r54"."c16") FROM "timeback"."__stored_kdx3oittoi" AS "r53" CROSS JOIN LATERAL (SELECT "r55"."item_type" FROM "timeback_stored"."version_item_type" AS "r55" WHERE "r53"."identifier" = "r55"."identifier" AND "r53"."kind" = "r55"."kind" AND "r53"."version" = "r55"."number" OFFSET 0) AS "r54"("c16") WHERE "r53"."kind" = 0::smallint OFFSET 0) AS "r52"("c250", "c251", "c252", "c253", "c254", "c255", "c256", "c257", "c258", "c259", "c260") UNION ALL SELECT "r56"."c250", "r56"."c251", "r56"."c252", "r56"."c253", "r56"."c254", "r56"."c255", "r56"."c256", "r56"."c257", "r56"."c258", "r56"."c259", "r56"."c260" FROM (SELECT "r57"."at", "r57"."created_at", 2::smallint, "r57"."identifier", "r57"."kind", "r57"."ordinal", "r57"."title_folded", "r57"."title_order", "r57"."updated_at", "r58"."c68", "qti"."__text_digest_t4dd2q37je"("r58"."c68") FROM "timeback"."__stored_kdx3oittoi" AS "r57" CROSS JOIN LATERAL (SELECT "r59"."value" FROM "timeback_stored"."metadata_facet" AS "r59" WHERE "r57"."identifier" = "r59"."identifier" AND "r57"."kind" = "r59"."kind" AND "r57"."metadata_seq" = "r59"."seq" AND "r59"."facet" = 1::smallint OFFSET 0) AS "r58"("c68") WHERE "r57"."kind" = 2::smallint OFFSET 0) AS "r56"("c250", "c251", "c252", "c253", "c254", "c255", "c256", "c257", "c258", "c259", "c260") UNION ALL SELECT "r60"."c250", "r60"."c251", "r60"."c252", "r60"."c253", "r60"."c254", "r60"."c255", "r60"."c256", "r60"."c257", "r60"."c258", "r60"."c259", "r60"."c260" FROM (SELECT "r61"."at", "r61"."created_at", 0::smallint, "r61"."identifier", "r61"."kind", "r61"."ordinal", "r61"."title_folded", "r61"."title_order", "r61"."updated_at", "r62"."c118", "qti"."__text_digest_t4dd2q37je"("r62"."c118") FROM "timeback"."__stored_kdx3oittoi" AS "r61" CROSS JOIN LATERAL (SELECT "r63"."value" FROM "timeback_stored"."metadata_facet" AS "r63" WHERE "r61"."identifier" = "r63"."identifier" AND "r61"."kind" = "r63"."kind" AND "r61"."metadata_seq" = "r63"."seq" AND "r63"."facet" = 0::smallint OFFSET 0) AS "r62"("c118") WHERE "r61"."kind" = 2::smallint OFFSET 0) AS "r60"("c250", "c251", "c252", "c253", "c254", "c255", "c256", "c257", "c258", "c259", "c260") UNION ALL SELECT "r64"."c250", "r64"."c251", "r64"."c252", "r64"."c253", "r64"."c254", "r64"."c255", "r64"."c256", "r64"."c257", "r64"."c258", "r64"."c259", "r64"."c260" FROM (SELECT "r66"."c150", "r66"."c151", 1::smallint, "r65"."identifier", "r65"."kind", "r66"."c158", "r66"."c160", "r66"."c161", "r66"."c162", "r65"."value", "qti"."__text_digest_t4dd2q37je"("r65"."value") FROM "timeback_stored"."version_test_mode" AS "r65" CROSS JOIN LATERAL (SELECT "r67"."at", "r67"."created_at", "r67"."ordinal", "r67"."title_folded", "r67"."title_order", "r67"."updated_at" FROM "timeback"."__stored_kdx3oittoi" AS "r67" WHERE "r65"."identifier" = "r67"."identifier" AND "r65"."kind" = "r67"."kind" AND "r65"."number" = "r67"."version" OFFSET 0) AS "r66"("c150", "c151", "c158", "c160", "c161", "c162") WHERE "r65"."mode" = 0::smallint AND "r65"."kind" = 2::smallint OFFSET 0) AS "r64"("c250", "c251", "c252", "c253", "c254", "c255", "c256", "c257", "c258", "c259", "c260") UNION ALL SELECT "r68"."c250", "r68"."c251", "r68"."c252", "r68"."c253", "r68"."c254", "r68"."c255", "r68"."c256", "r68"."c257", "r68"."c258", "r68"."c259", "r68"."c260" FROM (SELECT "r70"."c200", "r70"."c201", 3::smallint, "r69"."identifier", "r69"."kind", "r70"."c208", "r70"."c210", "r70"."c211", "r70"."c212", "r69"."value", "qti"."__text_digest_t4dd2q37je"("r69"."value") FROM "timeback_stored"."version_test_mode" AS "r69" CROSS JOIN LATERAL (SELECT "r71"."at", "r71"."created_at", "r71"."ordinal", "r71"."title_folded", "r71"."title_order", "r71"."updated_at" FROM "timeback"."__stored_kdx3oittoi" AS "r71" WHERE "r69"."identifier" = "r71"."identifier" AND "r69"."kind" = "r71"."kind" AND "r69"."number" = "r71"."version" OFFSET 0) AS "r70"("c200", "c201", "c208", "c210", "c211", "c212") WHERE "r69"."mode" = 1::smallint AND "r69"."kind" = 2::smallint OFFSET 0) AS "r68"("c250", "c251", "c252", "c253", "c254", "c255", "c256", "c257", "c258", "c259", "c260"))) AS "r51"("c250", "c251", "c252", "c253", "c254", "c255", "c256", "c257", "c258", "c259", "c260");
 
-INSERT INTO "timeback_lists"."__stored_g56marvqho" ("at", "created_at", "facet", "identifier", "kind", "ordinal", "title_order", "updated_at", "value", "value_digest")
-SELECT "r54"."c235"::"qti"."__domain_4rhue24ldm" AS "at", "r54"."c236"::"qti"."__domain_n5ybp26a7w" AS "createdAt", "r54"."c237"::"timeback_stored"."list_facet" AS "facet", "r54"."c238"::"qti"."__text_lnwt7qfxxr" AS "identifier", "r54"."c239" AS "kind", "r54"."c240"::"qti"."__domain_4rhue24ldm" AS "ordinal", "r54"."c241"::"qti"."__text_biufq35fez" AS "titleOrder", "r54"."c242"::"qti"."__domain_n5ybp26a7w" AS "updatedAt", "r54"."c243" AS "value", "r54"."c244"::"qti"."__sha256" AS "valueDigest"
-FROM ((SELECT "r55"."c235", "r55"."c236", "r55"."c237", "r55"."c238", "r55"."c239", "r55"."c240", "r55"."c241", "r55"."c242", "r55"."c243", "r55"."c244" FROM (SELECT "r56"."at", "r56"."created_at", 4::smallint, "r56"."identifier", "r56"."kind", "r56"."ordinal", "r56"."title_order", "r56"."updated_at", "r57"."c16", "qti"."__text_digest_t4dd2q37je"("r57"."c16") FROM "timeback"."__stored_phdvanga7z" AS "r56" CROSS JOIN LATERAL (SELECT "r58"."item_type" FROM "timeback_stored"."version_item_type" AS "r58" WHERE "r56"."identifier" = "r58"."identifier" AND "r56"."kind" = "r58"."kind" AND "r56"."version" = "r58"."number" OFFSET 0) AS "r57"("c16") WHERE "r56"."kind" = 0::smallint OFFSET 0) AS "r55"("c235", "c236", "c237", "c238", "c239", "c240", "c241", "c242", "c243", "c244") UNION ALL SELECT "r59"."c235", "r59"."c236", "r59"."c237", "r59"."c238", "r59"."c239", "r59"."c240", "r59"."c241", "r59"."c242", "r59"."c243", "r59"."c244" FROM (SELECT "r60"."at", "r60"."created_at", 2::smallint, "r60"."identifier", "r60"."kind", "r60"."ordinal", "r60"."title_order", "r60"."updated_at", "r61"."c65", "qti"."__text_digest_t4dd2q37je"("r61"."c65") FROM "timeback"."__stored_phdvanga7z" AS "r60" CROSS JOIN LATERAL (SELECT "r62"."value" FROM "timeback_stored"."metadata_facet" AS "r62" WHERE "r60"."identifier" = "r62"."identifier" AND "r60"."kind" = "r62"."kind" AND "r60"."metadata_seq" = "r62"."seq" AND "r62"."facet" = 1::smallint OFFSET 0) AS "r61"("c65") WHERE "r60"."kind" = 2::smallint OFFSET 0) AS "r59"("c235", "c236", "c237", "c238", "c239", "c240", "c241", "c242", "c243", "c244") UNION ALL SELECT "r63"."c235", "r63"."c236", "r63"."c237", "r63"."c238", "r63"."c239", "r63"."c240", "r63"."c241", "r63"."c242", "r63"."c243", "r63"."c244" FROM (SELECT "r64"."at", "r64"."created_at", 0::smallint, "r64"."identifier", "r64"."kind", "r64"."ordinal", "r64"."title_order", "r64"."updated_at", "r65"."c112", "qti"."__text_digest_t4dd2q37je"("r65"."c112") FROM "timeback"."__stored_phdvanga7z" AS "r64" CROSS JOIN LATERAL (SELECT "r66"."value" FROM "timeback_stored"."metadata_facet" AS "r66" WHERE "r64"."identifier" = "r66"."identifier" AND "r64"."kind" = "r66"."kind" AND "r64"."metadata_seq" = "r66"."seq" AND "r66"."facet" = 0::smallint OFFSET 0) AS "r65"("c112") WHERE "r64"."kind" = 2::smallint OFFSET 0) AS "r63"("c235", "c236", "c237", "c238", "c239", "c240", "c241", "c242", "c243", "c244") UNION ALL SELECT "r67"."c235", "r67"."c236", "r67"."c237", "r67"."c238", "r67"."c239", "r67"."c240", "r67"."c241", "r67"."c242", "r67"."c243", "r67"."c244" FROM (SELECT "r69"."c141", "r69"."c142", 1::smallint, "r68"."identifier", "r68"."kind", "r69"."c149", "r69"."c152", "r69"."c153", "r68"."value", "qti"."__text_digest_t4dd2q37je"("r68"."value") FROM "timeback_stored"."version_test_mode" AS "r68" CROSS JOIN LATERAL (SELECT "r70"."at", "r70"."created_at", "r70"."ordinal", "r70"."title_order", "r70"."updated_at" FROM "timeback"."__stored_phdvanga7z" AS "r70" WHERE "r68"."identifier" = "r70"."identifier" AND "r68"."kind" = "r70"."kind" AND "r68"."number" = "r70"."version" OFFSET 0) AS "r69"("c141", "c142", "c149", "c152", "c153") WHERE "r68"."mode" = 0::smallint AND "r68"."kind" = 2::smallint OFFSET 0) AS "r67"("c235", "c236", "c237", "c238", "c239", "c240", "c241", "c242", "c243", "c244") UNION ALL SELECT "r71"."c235", "r71"."c236", "r71"."c237", "r71"."c238", "r71"."c239", "r71"."c240", "r71"."c241", "r71"."c242", "r71"."c243", "r71"."c244" FROM (SELECT "r73"."c188", "r73"."c189", 3::smallint, "r72"."identifier", "r72"."kind", "r73"."c196", "r73"."c199", "r73"."c200", "r72"."value", "qti"."__text_digest_t4dd2q37je"("r72"."value") FROM "timeback_stored"."version_test_mode" AS "r72" CROSS JOIN LATERAL (SELECT "r74"."at", "r74"."created_at", "r74"."ordinal", "r74"."title_order", "r74"."updated_at" FROM "timeback"."__stored_phdvanga7z" AS "r74" WHERE "r72"."identifier" = "r74"."identifier" AND "r72"."kind" = "r74"."kind" AND "r72"."number" = "r74"."version" OFFSET 0) AS "r73"("c188", "c189", "c196", "c199", "c200") WHERE "r72"."mode" = 1::smallint AND "r72"."kind" = 2::smallint OFFSET 0) AS "r71"("c235", "c236", "c237", "c238", "c239", "c240", "c241", "c242", "c243", "c244"))) AS "r54"("c235", "c236", "c237", "c238", "c239", "c240", "c241", "c242", "c243", "c244");
+INSERT INTO "timeback_lists"."__stored_yn4lqvjkqo" ("at", "created_at", "identifier", "kind", "ordinal", "owner", "owner_digest", "title_order", "updated_at")
+SELECT "r72"."at"::"qti"."__domain_4rhue24ldm" AS "at", "r72"."created_at"::"qti"."__domain_n5ybp26a7w" AS "createdAt", "r72"."identifier"::"qti"."__text_lnwt7qfxxr" AS "identifier", "r72"."kind" AS "kind", "r72"."ordinal"::"qti"."__domain_4rhue24ldm" AS "ordinal", "r73"."c17" AS "owner", "qti"."__text_digest_t4dd2q37je"("r73"."c17")::"qti"."__sha256" AS "ownerDigest", "r72"."title_order"::"qti"."__text_biufq35fez" AS "titleOrder", "r72"."updated_at"::"qti"."__domain_n5ybp26a7w" AS "updatedAt"
+FROM "timeback"."__stored_kdx3oittoi" AS "r72" CROSS JOIN LATERAL (SELECT "r74"."owner" FROM "timeback_stored"."document_owner" AS "r74" WHERE "r72"."identifier" = "r74"."identifier" AND "r72"."kind" = "r74"."kind" AND "r72"."owner_seq" = "r74"."seq" OFFSET 0) AS "r73"("c17")
+WHERE "r72"."has_owner" = true;
 
 CREATE TABLE "qti"."__timeback_key_head_2rcllqvhhn" (
   "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
@@ -3854,17 +3857,17 @@ COMMENT ON TABLE "timeback"."__stored_dqocumdrd6" IS 'stored canonical relation 
 
 COMMENT ON CONSTRAINT "__current_change_key_at_identifier_kind_djry6nhgaw" ON "timeback"."__stored_dqocumdrd6" IS 'key CurrentChange(at, identifier, kind)';
 
-COMMENT ON TABLE "timeback"."__stored_phdvanga7z" IS 'stored canonical relation 8a81348ed819e22989de5f5694d1e7d8dc01a7800a4c296cee8fda7745ab5a6d';
+COMMENT ON TABLE "timeback"."__stored_kdx3oittoi" IS 'stored canonical relation 83a2d25c5113f1e18daa1dfa02890ae47e5484c02f1b5d3144de18a27cf69f10';
 
-COMMENT ON CONSTRAINT "__live_entry_key_at_identifier_kind_opgmczpgmz" ON "timeback"."__stored_phdvanga7z" IS 'key LiveEntry(at, identifier, kind)';
+COMMENT ON CONSTRAINT "__live_entry_key_at_identifier_kind_ricixxl6gk" ON "timeback"."__stored_kdx3oittoi" IS 'key LiveEntry(at, identifier, kind)';
 
-COMMENT ON TABLE "timeback_lists"."__stored_ur2orzr5mw" IS 'stored canonical relation 0f33ce6dea1fccf62a2486059f44346e5d6ea0f2b79102171621891b77a9da64';
+COMMENT ON TABLE "timeback_lists"."__stored_pg4wshu53i" IS 'stored canonical relation 84cb05816d5f0f058f30f51e020b5ce4a130eb21c09c91b7937ead4820a6fc43';
 
-COMMENT ON CONSTRAINT "__live_owner_key_identifier_kind_rrubbfstwe" ON "timeback_lists"."__stored_ur2orzr5mw" IS 'key LiveOwner(identifier, kind)';
+COMMENT ON CONSTRAINT "__live_facet_key_facet_identifier_kind_value_2tom3foqlu" ON "timeback_lists"."__stored_pg4wshu53i" IS 'key LiveFacet(facet, identifier, kind, value)';
 
-COMMENT ON TABLE "timeback_lists"."__stored_g56marvqho" IS 'stored canonical relation 41e5b67e01a0cdba49ea152760f5c90ac9bb8fe16b2fab549d1712b69f7a7bac';
+COMMENT ON TABLE "timeback_lists"."__stored_yn4lqvjkqo" IS 'stored canonical relation 958444c29c7a62fa54779c3360e0ddb6b647ca1374ad1282751c64452f69f45d';
 
-COMMENT ON CONSTRAINT "__live_facet_key_facet_identifier_kind_value_hr4g7waqf4" ON "timeback_lists"."__stored_g56marvqho" IS 'key LiveFacet(facet, identifier, kind, value)';
+COMMENT ON CONSTRAINT "__live_owner_key_identifier_kind_gx6p6q3zcg" ON "timeback_lists"."__stored_yn4lqvjkqo" IS 'key LiveOwner(identifier, kind)';
 
 COMMENT ON INDEX "timeback"."__structured_test_part_key_package_path_start_fbwbc6iebl" IS 'key StructuredTestPart(package, path, start)';
 
@@ -3878,7 +3881,7 @@ COMMENT ON INDEX "timeback"."__live_entry_key_identifier_kind_zqral4dm74" IS 'ke
 
 COMMENT ON INDEX "timeback"."__live_feedback_key_identifier_ax2yfbblsl" IS 'key LiveFeedback(identifier)';
 
-COMMENT ON INDEX "timeback_lists"."__live_facet_key_identifier_facet_value_m3rufdczf4" IS 'key LiveFacet(identifier, facet, value)';
+COMMENT ON INDEX "timeback_lists"."__live_facet_key_identifier_facet_value_5h7xod26q4" IS 'key LiveFacet(identifier, facet, value)';
 
 COMMENT ON INDEX "timeback_stored"."__choice_rename_key_kind_identifier_number_response_7vozjzl6nu" IS 'key ChoiceRename(kind, identifier where forward, number, response, set, old)';
 

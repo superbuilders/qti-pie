@@ -106,10 +106,12 @@ const tableBudget = 65;
  * (lane CONTENT-NAMES, +1). `ReferenceTarget`'s item-side index `(identifier, kind, package, path,
  * refKind)` gives way to two (lane ITEM-FACET, +1): `(identifier, kind, refKind)`, an item's refs,
  * which an item facet's check at a key reads, and `(kind, package, path, refKind, identifier)`, a
- * test document's item refs, which `filterItemFacet*` reads outward from the facet's tests. As
+ * test document's item refs, which `filterItemFacet*` reads outward from the facet's tests.
+ * `DocumentVersion`'s `(identifier, kind, seq, number)`, which grizzle's delta judge (WRITE-COST,
+ * at grizzle 1eb9408d) reads a write's version rows by, at most four searches a write (+1). As
  * generated.
  */
-const indexBudget = 132;
+const indexBudget = 133;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
