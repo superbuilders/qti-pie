@@ -120,6 +120,24 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
   filterItemFacetUpdatedAtDesc:
     "one range of the items' facet value's live keys, then each key tested by the other clauses below the LIMIT",
+  filterMetadataCountOf:
+    "count(*) over one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, the other clauses per key",
+  filterMetadataCreatedAtAsc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataCreatedAtDesc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataIdentifierAsc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataIdentifierDesc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataTitleAsc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataTitleDesc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataUpdatedAtAsc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
+  filterMetadataUpdatedAtDesc:
+    "one MetadataString (kind, depth, path, value_digest) range of the value's strings of every change, each joined to its key's LiveEntry row at its metadataSeq, a sort, and the other clauses per key",
   filterOwnerCountOf: "count(*) over one LiveOwner range of the owner's live keys",
   filterOwnerCreatedAtAsc:
     "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",

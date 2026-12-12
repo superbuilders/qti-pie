@@ -39,7 +39,10 @@
  *   `subject=` or `grade=`, an item's `type=`, O(log n + offset + size) reads when its rows pass,
  *   at most O(log n + d), d the facet's live keys;
  * - An item's `subject=` or `grade=` (`filterItemFacet*`): read outward from the facet's tests, each
- *   item once, and sorted: its population, the facet's refs and items, a page (lane ITEM-FACET).
+ *   item once, and sorted: its population, the facet's refs and items, a page (lane ITEM-FACET);
+ * - A `metadata.<path>=` clause's (`filterMetadata*`): one range of `MetadataString`'s `(kind, depth,
+ *   path, value_digest)` index, each string joined to its key's `LiveEntry` row at its
+ *   `metadataSeq`, O(log n + h), h the equal strings of every change.
  *
  * An `AND` of several keyed clauses is driven by the first of that list it holds; the rest are
  * sent as clauses. Each adds a probe a clause a key read; the driving clause is the driver's own
@@ -2081,6 +2084,7 @@ export const filterCountOf = g.answered(
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
     });
     const { identifier } = g.v(listed, "counted");
@@ -2095,6 +2099,7 @@ export const filterCountOf = g.answered(
 export const filterOwnerSinceCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = ownerSinceDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2124,6 +2129,7 @@ export const filterOwnerCountOf = g.answered(
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
       owner: ownerParam,
     });
@@ -2144,6 +2150,7 @@ export const filterOwnerCountOf = g.answered(
 export const filterFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = facetDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2169,6 +2176,7 @@ export const filterFacetCountOf = g.answered(
 export const filterItemFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = itemFacetDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2253,6 +2261,7 @@ export const filterIdentifiersCountOf = g.answered(
       ...clausesOf(r),
       keys: r.relation("keys", keyClause),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
@@ -2331,12 +2340,126 @@ export const filterTitledCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = titledDrivenOf.bind({
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
       title: titleParam,
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
       listed,
       "titledCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
+ * The path and value a driven filter's `metadata.<path>=` clause names: the path's keys (`depth`
+ * of them, joined by `.`) as a `metadata.*` clause's, and the value compared whole.
+ */
+const metaDepthParam = g.param("metaDepth", g.natural);
+const metaPathParam = g.param("metaPath", MetadataPath);
+const metaValueParam = g.param("metaValue", MetadataText);
+
+/**
+ * A kind's filtered listing driven by its `metadata.<path>=` clause, unordered: each string at the
+ * path equal to the value, of any change of a key of the kind, one range of `MetadataString`'s
+ * `(kind, depth, path, value_digest)` index (the value read by its digest, then compared whole),
+ * joined to its key's `LiveEntry` row at that row's `metadataSeq`, so a string an earlier change
+ * stated, or a withdrawn key's, drops out there; each key then tested at its own key by
+ * {@link allFails} and {@link anyHolds}. It lists what the general family's `metaAll` clause of the
+ * same path and value lists: some string at the path of the key's current metadata equals it
+ * (TimeBack's lax jsonpath, an array's strings each a string at its path). A string is distinct at
+ * a key's change, so a key is listed once. Its bound is O(log n + h) reads, h the strings at the
+ * path equal to the value over every change of the kind's keys, plus a probe of `LiveEntry` a
+ * string, a probe a clause a key and a sort of the keys; never the kind's other keys.
+ *
+ * Stored metadata holds strings alone as rows ({@link MetadataString}), so a clause's quoted value
+ * never equals a number, a boolean or null the JSON stores, whatever their text; that TimeBack's
+ * jsonpath compared them so (`"2"` against `2` unequal) is unproven against upstream: the replay
+ * records keep each call's URL and status alone, never the rows it listed.
+ *
+ * The clause is its `metaDepth`, `metaPath` and `metaValue` parameters alone, left out of
+ * `metaAll`. It drives last of the keyed clauses of an `AND`, after `owner=`: a recorded default,
+ * not a bound, since neither bounds the other (h, the value's strings, against an owner's walk in
+ * the page's order that stops at the window).
+ */
+const metadataDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { identifier, seq, value } = g.v(MetadataString, "metadataDriver");
+  const { at, createdAt, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "metadataEntry");
+
+  return r
+    .match(MetadataString, {
+      depth: metaDepthParam,
+      identifier,
+      kind: listKind,
+      path: metaPathParam,
+      seq,
+      value,
+      valueDigest: g.Crypto.sha256(metaValueParam),
+    })
+    .match(LiveEntry, {
+      at,
+      createdAt,
+      hasMetadata: true,
+      identifier,
+      kind: listKind,
+      metadataSeq: seq,
+      ordinal,
+      titleOrder,
+      updatedAt,
+    })
+    .where(
+      g.Logic.and([
+        g.Logic.eq(value, metaValueParam),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * Build a filtered listing driven by its `metadata.<path>=` clause in one sort, its ties as an
+ * unfiltered list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const metadataListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "asc" | "desc") =>
+  metadataDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by its `metadata.<path>=` clause in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const metadataIdentifierListingOf = (order: "asc" | "desc") =>
+  metadataDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A filtered list's `total` driven by its `metadata.<path>=` clause.
+ */
+export const filterMetadataCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = metadataDrivenOf.bind({
+      ...clausesOf(r),
+      kind: listKind,
+      metaDepth: metaDepthParam,
+      metaPath: metaPathParam,
+      metaValue: metaValueParam,
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "metadataCounted",
     );
 
     return r
@@ -2372,9 +2495,10 @@ export const filterPageMembers = {
  * an `owner=` clause the filter requires (`filterOwner*`, O(d) for the owner's d live keys where
  * the other clauses fail), by it and an `updatedAt>=` clause beside it (`filterOwnerSince*`, O(w)
  * for the owner's w keys in the window, sorted), by one equality facet it requires (`filterFacet*`)
- * or by an item's test facet (`filterItemFacet*`), O(d) for the value's d keys, each tested by the
- * other clauses; each count reads every key the filter admits, at worst the kind's live keys. A
- * page's replies are its kind's `itemRepliesOf`,
+ * by an item's test facet (`filterItemFacet*`), O(d) for the value's d keys, each tested by the
+ * other clauses, or by a `metadata.<path>=` clause (`filterMetadata*`), O(log n + h), h the value's
+ * strings of every change; each count reads every key the filter admits, at worst the kind's live
+ * keys. A page's replies are its kind's `itemRepliesOf`,
  * `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterScanMembers = {
@@ -2401,6 +2525,15 @@ export const filterScanMembers = {
   filterItemFacetTitleDesc: g.answered(g.paged(itemFacetListingOf("titleOrder", "desc"))),
   filterItemFacetUpdatedAtAsc: g.answered(g.paged(itemFacetListingOf("updatedAt", "asc"))),
   filterItemFacetUpdatedAtDesc: g.answered(g.paged(itemFacetListingOf("updatedAt", "desc"))),
+  filterMetadataCountOf,
+  filterMetadataCreatedAtAsc: g.answered(g.paged(metadataListingOf("createdAt", "asc"))),
+  filterMetadataCreatedAtDesc: g.answered(g.paged(metadataListingOf("createdAt", "desc"))),
+  filterMetadataIdentifierAsc: g.answered(g.paged(metadataIdentifierListingOf("asc"))),
+  filterMetadataIdentifierDesc: g.answered(g.paged(metadataIdentifierListingOf("desc"))),
+  filterMetadataTitleAsc: g.answered(g.paged(metadataListingOf("titleOrder", "asc"))),
+  filterMetadataTitleDesc: g.answered(g.paged(metadataListingOf("titleOrder", "desc"))),
+  filterMetadataUpdatedAtAsc: g.answered(g.paged(metadataListingOf("updatedAt", "asc"))),
+  filterMetadataUpdatedAtDesc: g.answered(g.paged(metadataListingOf("updatedAt", "desc"))),
   filterOwnerCountOf,
   filterOwnerCreatedAtAsc: g.answered(g.paged(ownerListingOf("createdAt", "asc"))),
   filterOwnerCreatedAtDesc: g.answered(g.paged(ownerListingOf("createdAt", "desc"))),
