@@ -26,6 +26,8 @@
  *
  * - The keys a filter of `identifier=` clauses names (`filterIdentifiers*`): one `LiveEntry` probe a
  *   name, O(k log n);
+ * - A `title=` clause's (`filterTitled*`): one equality range of `LiveEntry`'s `(kind, title_order)`
+ *   indexes, O(log n + d), d the title's live keys;
  * - An `owner=` clause's (`filterOwner*`): one range of `#timeback/schema.ts`'s `LiveOwner` in the
  *   page's order, O(log n + offset + size) reads when its rows pass, at most O(log n + d), d the
  *   owner's live keys;
@@ -2078,6 +2080,7 @@ export const filterCountOf = g.answered(
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
     });
     const { identifier } = g.v(listed, "counted");
@@ -2092,6 +2095,7 @@ export const filterCountOf = g.answered(
 export const filterOwnerSinceCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = ownerSinceDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2119,6 +2123,7 @@ export const filterOwnerCountOf = g.answered(
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
       owner: ownerParam,
     });
@@ -2139,6 +2144,7 @@ export const filterOwnerCountOf = g.answered(
 export const filterFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = facetDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2163,6 +2169,7 @@ export const filterFacetCountOf = g.answered(
 export const filterItemFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = itemFacetDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2245,6 +2252,7 @@ export const filterIdentifiersCountOf = g.answered(
     const listed = identifiersDrivenOf.bind({
       ...clausesOf(r),
       keys: r.relation("keys", keyClause),
+      ...clausesOf(r),
       kind: listKind,
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
@@ -2259,12 +2267,91 @@ export const filterIdentifiersCountOf = g.answered(
 );
 
 /**
+ * The title a driven filter's `title=` clause names, as its order key (`titleOrderOf` of the
+ * title's UTF-8 bytes, which the caller computes, as it does for every `title` clause): any value a
+ * `title` clause's may be, so a key no stored title has lists nothing, never a refused call.
+ */
+const titleParam = g.param("title", ListFactValue);
+
+/**
+ * A kind's filtered listing driven by its `title=` clause, unordered: the live keys whose title's
+ * order key is the clause's, one equality range of `LiveEntry`'s `(kind, title_order, …)` index,
+ * each tested at its own key by {@link allFails} and {@link anyHolds}. A title's order key
+ * (`titleOrderOf` of `#timeback/fold.ts`) maps its UTF-8 bytes one to one, so equal keys are equal
+ * titles, byte for byte (TimeBack's `title = $1` under `COLLATE "C"`): titles that differ in case,
+ * in whitespace or in one byte are other ranges. Its bound is O(log n + d) reads, d the title's
+ * live keys, plus a probe a clause a key and a sort of the d rows; a page in title order reads the
+ * range in its own order and sorts nothing. Never the kind's other keys. The `title=` clause is
+ * its `title` parameter alone, left out of `textAll`; it drives after an `identifier=` set and
+ * before `owner=` and `metadata.<path>=`: one equality range of the title's keys.
+ */
+const titledDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "titled");
+
+  return r
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .where(
+      g.Logic.and([
+        g.Logic.eq(titleOrder, titleParam),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
+ * Build a filtered listing driven by its `title=` clause in one sort, its ties as an unfiltered
+ * list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const titledListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "asc" | "desc") =>
+  titledDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by its `title=` clause in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const titledIdentifierListingOf = (order: "asc" | "desc") =>
+  titledDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A filtered list's `total` driven by its `title=` clause.
+ */
+export const filterTitledCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = titledDrivenOf.bind({
+      ...clausesOf(r),
+      kind: listKind,
+      title: titleParam,
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "titledCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
  * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
  * window, and their count, driven by no clause (`filter*`), by the keys a filter of `identifier=`
- * clauses names (`filterIdentifiers*`), by an `owner=` clause the filter requires (`filterOwner*`),
- * by it and an `updatedAt>=` clause beside it (`filterOwnerSince*`), by one equality facet it
- * requires (`filterFacet*`), or by an item's test facet (`filterItemFacet*`). A page's replies are
- * its kind's `itemRepliesOf`,
+ * clauses names (`filterIdentifiers*`), by a `title=` clause (`filterTitled*`), by an `owner=`
+ * clause the filter requires (`filterOwner*`), by it and an `updatedAt>=` clause beside it
+ * (`filterOwnerSince*`), by one equality facet it requires (`filterFacet*`), or by an item's test
+ * facet (`filterItemFacet*`). A page's replies are its kind's `itemRepliesOf`,
  * `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterMembers = {
@@ -2318,6 +2405,15 @@ export const filterMembers = {
   filterOwnerUpdatedAtDesc: g.answered(g.paged(ownerListingOf("updatedAt", "desc"))),
   filterTitleAsc: g.answered(g.paged(filteredListingOf("titleOrder", "asc"))),
   filterTitleDesc: g.answered(g.paged(filteredListingOf("titleOrder", "desc"))),
+  filterTitledCountOf,
+  filterTitledCreatedAtAsc: g.answered(g.paged(titledListingOf("createdAt", "asc"))),
+  filterTitledCreatedAtDesc: g.answered(g.paged(titledListingOf("createdAt", "desc"))),
+  filterTitledIdentifierAsc: g.answered(g.paged(titledIdentifierListingOf("asc"))),
+  filterTitledIdentifierDesc: g.answered(g.paged(titledIdentifierListingOf("desc"))),
+  filterTitledTitleAsc: g.answered(g.paged(titledListingOf("titleOrder", "asc"))),
+  filterTitledTitleDesc: g.answered(g.paged(titledListingOf("titleOrder", "desc"))),
+  filterTitledUpdatedAtAsc: g.answered(g.paged(titledListingOf("updatedAt", "asc"))),
+  filterTitledUpdatedAtDesc: g.answered(g.paged(titledListingOf("updatedAt", "desc"))),
   filterUpdatedAtAsc: g.answered(g.paged(filteredListingOf("updatedAt", "asc"))),
   filterUpdatedAtDesc: g.answered(g.paged(filteredListingOf("updatedAt", "desc"))),
 } as const;
