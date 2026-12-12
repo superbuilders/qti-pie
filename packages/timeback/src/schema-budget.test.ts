@@ -65,9 +65,11 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * each outside media
  * address's one verdict, `MediaAddress` with `MediaAbsent` beside `MediaUrl`, and its
  * `MediaContentName` (lane LIVE-MEDIA); and `RepairedRevision`, a repaired current change's mark
- * (lane TIMEBACK-STRUCT; its law side `RepairedAtFloor` is derived and not stored), as generated.
+ * (lane TIMEBACK-STRUCT; its law side `RepairedAtFloor` is derived and not stored); and the stored
+ * `LiveOwner`, each live key's current owner, which the reader's `filterOwner*` members read
+ * (lane FILTER-KEYED), as generated.
  */
-const tableBudget = 63;
+const tableBudget = 64;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -88,9 +90,19 @@ const tableBudget = 63;
  * both its containments with `VersionDocument` (lane PUT-LOAD); and the media verdicts' keys,
  * `MediaAddress`'s, `MediaAbsent`'s and `MediaContentName`'s, its (`contentName`, `urlDigest`) key
  * a name's probe, and one index of the verdict mirrors (lane LIVE-MEDIA); and a repaired change's
- * mark, its key (lane TIMEBACK-STRUCT), as generated.
+ * mark, its key (lane TIMEBACK-STRUCT); and `LiveOwner`'s 6 (lane FILTER-KEYED): its key
+ * `(identifier, kind)`, which "Entry live once" proves and grizzle enforces as its primary key, and
+ * one range a page sort at `(kind, owner, ownerDigest)`, by `identifier` (`filterOwnerCountOf` and
+ * `filterOwnerIdentifier*`), `createdAt` (`filterOwnerCreatedAt*`), `titleOrder` and `ordinal`
+ * (`filterOwnerTitle*`, the title's order key and, where no byte bound fits it, its ordinal) and
+ * `updatedAt` (`filterOwnerUpdatedAt*`). "Entry live once" (lane ENTRY-KEY) takes 3 away beside
+ * them: `LiveEntry` gains its unique `(identifier, kind)` and loses the five indexes that led with
+ * `(identifier, kind)` or `(hasMetadata | hasOwner, identifier, kind)` to reach a key's row, since
+ * a key now holds one row its key index finds, and its sort ranges drop their trailing `at` (-4);
+ * `VersionItemType` gains `(identifier, kind, itemType)`, which the `filter*` members' item-type
+ * probe of a live key reads once the key is declared (+1). As generated.
  */
-const indexBudget = 127;
+const indexBudget = 130;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
