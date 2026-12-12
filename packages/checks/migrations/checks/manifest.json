@@ -798,7 +798,7 @@
 			},
 			{
 				"ddl": [
-					{"header":{"advice":"SEQ_SCAN(r2@r1) NO_GATHER(r2@r1)","kind":"createFunction","language":"plpgsql","name":{"name":"__snapshot_guard","schema":"checks"},"parallel":"UNSAFE","params":[{"name":"fingerprint","type":{"array":false,"kind":"builtin","name":"text"}}],"returns":"void","runsUnder":"closedPath","security":"DEFINER","volatility":"VOLATILE"},"kind":"recordedFunction","reach":{"functions":[],"reads":[{"name":"__ledger_head","schema":"checks"}],"writes":[]},"source":"268cf393e855fae752949679b917e6c809d6c6d78a6b2d6bd7287f6a6108b5e8"},
+					{"header":{"advice":"SEQ_SCAN(r2@r1) NO_GATHER(r2@r1) INDEX_ONLY_SCAN(r4@r3 checks.__ledger_run_pk) NO_GATHER(r4@r3)","kind":"createFunction","language":"plpgsql","name":{"name":"__snapshot_guard","schema":"checks"},"parallel":"UNSAFE","params":[{"name":"fingerprint","type":{"array":false,"kind":"builtin","name":"text"}}],"returns":"void","runsUnder":"closedPath","security":"DEFINER","volatility":"VOLATILE"},"kind":"recordedFunction","reach":{"functions":[],"reads":[{"name":"__ledger_head","schema":"checks"},{"name":"__ledger_run","schema":"checks"}],"writes":[]},"source":"b5ced7cd6aebfdae2e9c3b300e3d2e7015570c19f1d0bf195c13bdc93a9ab7b4"},
 					{"from":[{"kind":"PUBLIC"}],"kind":"revoke","on":{"kind":"FUNCTION","names":[{"args":[{"array":false,"kind":"builtin","name":"text"}],"name":"__snapshot_guard","schema":"checks"}]},"privileges":["EXECUTE"]}
 				],
 				"ident": "function:checks.__snapshot_guard",
@@ -839,6 +839,15 @@
 				],
 				"ident": "function:checks.__truncate_guard",
 				"kind": "immutableGuard",
+				"unnamed": []
+			},
+			{
+				"ddl": [
+					{"columns":[{"collation":"default","compression":"default","generated":{"kind":"plain"},"name":"__target","type":{"array":false,"kind":"named","name":"__sha256","schema":"checks","typmod":[]}}],"kind":"createTable","persistence":"logged","primaryKey":{"columns":[{"column":"__target","withoutOverlaps":false}],"kind":"primaryKey","name":"__ledger_run_pk"},"secondary":[],"table":{"name":"__ledger_run","schema":"checks"}},
+					{"from":[{"kind":"PUBLIC"}],"kind":"revoke","on":{"kind":"TABLE","names":[{"name":"__ledger_run","schema":"checks"}]},"privileges":["ALL"]}
+				],
+				"ident": "table:checks.__ledger_run",
+				"kind": "ledger",
 				"unnamed": []
 			},
 			{
@@ -3757,7 +3766,7 @@
 		"liveDerived": {},
 		"proved": {}
 	},
-	"seal": "4d4c1c4c5ba9586dee9c5accfdf3d2a01006dd66d366148839c147aac1e48034",
+	"seal": "7ebfba4fbfbb76dca0a1c9605cf0a4b5272bc72d92a36d92d4a020be3876a0b2",
 	"theory": {
 		"laws": {
 			"__natural_gmmo37xygd": {
