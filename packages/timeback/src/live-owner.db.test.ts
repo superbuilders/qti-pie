@@ -50,6 +50,7 @@ const emptyLoad = {
   MediaFile: [],
   MetadataFacet: [],
   MetadataString: [],
+  RepairedRevision: [],
   ResponseRename: [],
   ResponseShape: [],
   ResponseValueShift: [],

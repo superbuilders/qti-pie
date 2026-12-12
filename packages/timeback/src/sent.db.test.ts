@@ -34,7 +34,7 @@ import { metadataFactsOf } from "#timeback/metadata.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
-import { itemFactsOf, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
+import { itemFactsOf, noMediaVerdicts, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { createInputOf, putInputOf, sentKeysAt } from "#timeback/put-input.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { readSentXml, sentDigestOf } from "#timeback/sent.ts";
@@ -156,6 +156,7 @@ const versionOf = (identifier: string, stored: string, received: string) =>
         content: utf8(JSON.stringify(content)),
         title: utf8(identifier),
       }),
+      verdicts: noMediaVerdicts,
     });
   });
 

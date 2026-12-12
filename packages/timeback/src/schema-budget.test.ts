@@ -74,22 +74,21 @@ const tableBudget = 63;
  * TIMEBACK-PERF): `LiveEntry`'s key and one index a sort, `VersionListing`'s key, and "Created
  * after the load"'s key of the floor's ordinal and its containment's index of a key's floor; the
  * test structure's keys and law indexes, an item ref's place in its section among them (lane
- * TIMEBACK-STRUCT); the feedback store's (lane
- * TIMEBACK-FEEDBACK): each relation's key, FeedbackQuestion's key on its feedback row, the feedback
- * key its question's type is held to, LiveFeedback's and LiveQuestionFeedback's keys, and the
- * floor's feedback ordinal's key; D1's `PutAttempt` key and the place keys and gapless
- * containments of the five families it restates as place rows (findings row 74), and
- * `TitleBytes`'s key; the list facts' keys and their containments' indexes (L1b), and
- * `LiveFacet`'s key and one index a sort; and `ChangeRevision`'s key and its two containments'
- * indexes (lane TIMEBACK-PERF); `LiveEntry`'s index of its key's metadata pointer (`identifier`,
- * `kind`, `metadataSeq`), which a test's subject and grade facts are read through whether or not it
- * holds metadata, as upstream's columns stood (lane SOURCE-LISTS); and `VersionJson`'s key, whose
- * prefix also serves its containment in its version and "Current content JSON"'s probe (lane
- * HIST-CONTENT); `VersionSent`'s key, whose prefix serves both its containments with
- * `VersionDocument` (lane PUT-LOAD); and the media verdicts' keys, `MediaAddress`'s, `MediaAbsent`'s and
- * `MediaContentName`'s, its (`contentName`, `urlDigest`) key a name's probe, and one index of the
- * verdict mirrors (lane LIVE-MEDIA); and a repaired change's mark, its key (lane TIMEBACK-STRUCT),
- * as generated.
+ * TIMEBACK-STRUCT); the feedback store's (lane TIMEBACK-FEEDBACK): each relation's key,
+ * FeedbackQuestion's key on its feedback row, the feedback key its question's type is held to,
+ * LiveFeedback's and LiveQuestionFeedback's keys, and the floor's feedback ordinal's key; D1's
+ * `PutAttempt` key and the place keys and gapless containments of the five families it restates as
+ * place rows (findings row 74), and `TitleBytes`'s key; the list facts' keys and their
+ * containments' indexes (L1b), and `LiveFacet`'s key and one index a sort; and `ChangeRevision`'s
+ * key and its two containments' indexes (lane TIMEBACK-PERF); `LiveEntry`'s index of its key's
+ * metadata pointer (`identifier`, `kind`, `metadataSeq`), which a test's subject and grade facts
+ * are read through whether or not it holds metadata, as upstream's columns stood (lane
+ * SOURCE-LISTS); and `VersionJson`'s key, whose prefix also serves its containment in its version
+ * and "Current content JSON"'s probe (lane HIST-CONTENT); `VersionSent`'s key, whose prefix serves
+ * both its containments with `VersionDocument` (lane PUT-LOAD); and the media verdicts' keys,
+ * `MediaAddress`'s, `MediaAbsent`'s and `MediaContentName`'s, its (`contentName`, `urlDigest`) key
+ * a name's probe, and one index of the verdict mirrors (lane LIVE-MEDIA); and a repaired change's
+ * mark, its key (lane TIMEBACK-STRUCT), as generated.
  */
 const indexBudget = 127;
 
