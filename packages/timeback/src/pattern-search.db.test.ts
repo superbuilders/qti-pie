@@ -1,15 +1,17 @@
 /**
  * The tests' and stimuli's `query=` over the store (`pattern*` and `patternCountOf` of
- * `listMembers`, `#timeback/logins.ts`): TimeBack's `lower(title) ~* q OR lower(identifier) ~* q`
- * (beyond-qti-2 9d08345, `list-predicates.ts`), against an oracle the test computes from the rows
- * it loaded: ECMAScript's `RegExp(q, "isu")`, unanchored, over each live test's lowered title and
- * lowered identifier, which is grizzle's reading of a pattern under `isu` (simple case folding; its
- * documented differences from `~*` under `en_US.utf8` are `docs/reads-and-writes.md`'s "Pattern
- * parameters"). The tests' titles reach what the semantics turn on: case, a folding class wider
- * than a letter's two cases (σ and ς, K and the Kelvin sign), a precomposed `é`, a newline that dot
- * crosses under `s`, the pattern grammar's metacharacters as literal text, and an identifier the
- * title does not hold; items whose titles the patterns also match, and a withdrawn test, which no
- * search lists.
+ * `listMembers`, `#timeback/logins.ts`): TimeBack's `(lower(title COLLATE "en_US.utf8") ~* q OR
+ * lower(identifier COLLATE "en_US.utf8") ~* q)` (beyond-qti-2 `src/db/list-predicates.ts`
+ * `regexSearchPredicate`), against that predicate itself: PostgreSQL evaluates it over the rows the
+ * test loaded, in the file's own database, so the oracle is upstream's semantics run, never
+ * emulated. Under `~*` a pattern's letter matches its lower and upper case alone (`regc_locale.c`
+ * `allcases`): σ matches σ and Σ, never ς, so `/γοσ$/` keeps no title ending in `ς`, where
+ * Unicode's case folding (ECMAScript's `isu`, by which grizzle read a call's pattern before grizzle
+ * ce7cca23) joins all three; grizzle reads `isu` as `~*` since (its `docs/reads-and-writes.md`,
+ * "Pattern parameters"). The tests' titles reach what the semantics turn on: case, σ beside ς and
+ * Σ, the Kelvin sign, a precomposed `é`, a newline that dot crosses, the pattern grammar's
+ * metacharacters as literal text, and an identifier the title does not hold; items whose titles
+ * the patterns also match, and a withdrawn test, which no search lists.
  *
  * Each listing is held to its order in every sort, the count to the listing, a source grizzle's
  * grammar refuses to the call's `input` error, its reason the pattern's naming `q` (grizzle's
@@ -28,10 +30,11 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { regex } from "arkregex";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
-import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
+import { fileConnections, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
+import { sessionErrorsTaken } from "@qti-pie/pantry/test/run-database.ts";
 import { Duration, Effect, Formatter } from "effect";
+import type { Client } from "pg";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
@@ -167,24 +170,67 @@ const orderedOf = (rows: readonly Listed[], sort: ListSort, order: ListOrder) =>
 };
 
 /**
- * Upstream's `query=` on a row: the pattern, unanchored and blind to case, over the lowered title
- * or the lowered identifier, as ECMAScript reads it under `isu`.
- *
- * @param pattern - The call's source.
- * @param row - The row.
- * @returns Whether upstream lists it.
+ * Upstream's `query=` over rows, as PostgreSQL evaluates it: of each row, in order, whether
+ * `lower(title COLLATE "en_US.utf8") ~* q` holds, whether the identifier's does, and whether either
+ * lowered text holds a match under `~`, with case read as written.
  */
-const upstreamMatches = (pattern: string, row: Listed) => {
-  const re = regex.as(pattern, "isu");
-
-  return re.test(row.title.toLowerCase()) || re.test(row.identifier.toLowerCase());
-};
+const upstreamQuery = `SELECT lower(t.title COLLATE "en_US.utf8") ~* $3 AS title, lower(t.identifier COLLATE "en_US.utf8") ~* $3 AS identifier, (lower(t.title COLLATE "en_US.utf8") ~ $3 OR lower(t.identifier COLLATE "en_US.utf8") ~ $3) AS sensitive FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS t(title, identifier, at) ORDER BY t.at`;
 
 /**
- * The characters of a folding class wider than a letter's lower and upper case: σ, ς and Σ, and
- * the Kelvin sign beside k and K, which `~*` under `en_US.utf8` reads otherwise.
+ * One row's verdict under upstream's `query=`.
  */
-const widerClass = regex("[ΣςσK]", "u");
+interface Verdict {
+  /**
+   * Whether upstream lists it: its title or its identifier matches.
+   */
+  readonly kept: boolean;
+  /**
+   * Whether either lowered text matches with case read as written.
+   */
+  readonly sensitive: boolean;
+  /**
+   * Whether its lowered title matches.
+   */
+  readonly title: boolean;
+}
+
+/**
+ * Each row's verdict for a pattern, by PostgreSQL's own `~*` on the file's database.
+ *
+ * @param client - A connected client of the file's database.
+ * @param pattern - The call's source.
+ * @param rows - The rows.
+ * @returns Each row's verdict, in order.
+ */
+const upstreamOf = (client: Client, pattern: string, rows: readonly Listed[]) =>
+  Effect.map(
+    Effect.promise(() =>
+      client.query<{ identifier: boolean; sensitive: boolean; title: boolean }>(upstreamQuery, [
+        rows.map((row) => row.title),
+        rows.map((row) => row.identifier),
+        pattern,
+      ]),
+    ),
+    (result): readonly Verdict[] =>
+      result.rows.map((row) => ({
+        kept: row.title || row.identifier,
+        sensitive: row.sensitive,
+        title: row.title,
+      })),
+  );
+
+/**
+ * The rows upstream's `query=` lists for a pattern.
+ *
+ * @param client - A connected client of the file's database.
+ * @param pattern - The call's source.
+ * @param rows - The rows.
+ * @returns The rows it keeps, in order.
+ */
+const upstreamKept = (client: Client, pattern: string, rows: readonly Listed[]) =>
+  Effect.map(upstreamOf(client, pattern, rows), (verdicts) =>
+    rows.filter((_, at) => verdicts[at]?.kept === true),
+  );
 
 /**
  * What a case of the search reaches.
@@ -194,14 +240,24 @@ type Situation =
   | "a pattern some live tests match"
   | "a match by identifier alone"
   | "a match only case folding finds"
-  | "a match through a folding class wider than two cases";
+  | "a final ς that σ does not match"
+  | "a Σ that σ matches";
 
 describe("a pattern search of live tests", () => {
   it.live(
     "lists, orders and counts the live tests upstream's ~* keeps, refuses what grizzle's grammar refuses, and reads only the kind's live keys",
     (ctx) =>
       Effect.gen(function* patternSearch() {
-        const { connection } = yield* fileConnections("pattern_search");
+        const { connection, database } = yield* fileConnections("pattern_search");
+        const client = yield* Effect.acquireRelease(
+          Effect.flatMap(migrationClientOf(database), (opened) =>
+            Effect.as(
+              Effect.promise(() => sessionErrorsTaken(opened).connect()),
+              opened,
+            ),
+          ),
+          (opened) => Effect.promise(() => opened.end()),
+        );
         const run = `p${randomBytes(4).toString("hex")}`;
         const loader = gRuntime.DbLayer.make({
           ...connection,
@@ -381,6 +437,9 @@ describe("a pattern search of live tests", () => {
               "x\\.y\\+z",
               "\\(operators\\)$",
               "two.lines",
+              "two\\s+lines",
+              "alg(?=ebra)",
+              "[[:digit:]]$",
               "^lines",
               "300K",
               "fraction",
@@ -400,41 +459,43 @@ describe("a pattern search of live tests", () => {
                     "a pattern some live tests match",
                     "a match by identifier alone",
                     "a match only case folding finds",
-                    "a match through a folding class wider than two cases",
+                    "a final ς that σ does not match",
+                    "a Σ that σ matches",
                   ]),
                   generator: (source) => source.draw(element(patterns)),
                   literal: Formatter.format,
                   oracle: {
                     kind: "second-implementation",
-                    name: "ECMAScript's RegExp(q, 'isu'), unanchored, over each live test's lowered title or lowered identifier (upstream's lower(title) ~* q OR lower(identifier) ~* q)",
+                    name: 'PostgreSQL\'s own lower(title COLLATE "en_US.utf8") ~* q OR lower(identifier COLLATE "en_US.utf8") ~* q over the live tests, upstream\'s query= (beyond-qti-2 list-predicates.ts regexSearchPredicate)',
                   },
                   suite: "timeback/pattern-search/patterns",
                 },
                 (pattern, c) =>
                   Effect.gen(function* onePattern() {
-                    const kept = live.filter((row) => upstreamMatches(pattern, row));
+                    const verdicts = yield* upstreamOf(client, pattern, live);
+                    const kept = live.filter((_, at) => verdicts[at]?.kept === true);
                     c.note(
                       kept.length === 0
                         ? "a pattern no live test matches"
                         : "a pattern some live tests match",
                     );
-                    if (
-                      kept.some((row) => !regex.as(pattern, "isu").test(row.title.toLowerCase()))
-                    ) {
+                    if (verdicts.some((verdict) => verdict.kept && !verdict.title)) {
                       c.note("a match by identifier alone");
                     }
-                    const sensitive = regex.as(pattern, "su");
-                    if (
-                      kept.some(
-                        (row) =>
-                          !sensitive.test(row.title.toLowerCase()) &&
-                          !sensitive.test(row.identifier.toLowerCase()),
-                      )
-                    ) {
+                    if (verdicts.some((verdict) => verdict.kept && !verdict.sensitive)) {
                       c.note("a match only case folding finds");
                     }
-                    if (kept.length > 0 && widerClass.test(pattern)) {
-                      c.note("a match through a folding class wider than two cases");
+                    if (
+                      pattern.includes("σ") &&
+                      live.some((row, at) => row.title.includes("ς") && verdicts[at]?.kept !== true)
+                    ) {
+                      c.note("a final ς that σ does not match");
+                    }
+                    if (
+                      pattern.includes("σ") &&
+                      live.some((row, at) => row.title.includes("Σ") && verdicts[at]?.kept === true)
+                    ) {
+                      c.note("a Σ that σ matches");
                     }
                     const params = { kind: "test", q: pattern } as const;
                     const listed = [
@@ -481,7 +542,7 @@ describe("a pattern search of live tests", () => {
                     c.note(`${sort} ${order}`);
                     const pattern = "a";
                     const expected = orderedOf(
-                      live.filter((row) => upstreamMatches(pattern, row)),
+                      yield* upstreamKept(client, pattern, live),
                       sort,
                       order,
                     );
@@ -515,12 +576,12 @@ describe("a pattern search of live tests", () => {
               ),
             );
 
-            const refused = ["(", "\\s+", "a(?=b)", "[[:alpha:]]", "(a)\\1"] as const;
+            const refused = ["(", "(a)\\1", "a*+", "\\y"] as const;
             yield* searched(
               ctx,
               exhaust(
                 {
-                  box: "sources grizzle's grammar refuses: an unbalanced group, \\s, a lookahead, a POSIX class, a backreference",
+                  box: "sources grizzle's grammar refuses: an unbalanced group, a backreference, a possessive quantifier, a constraint escape",
                   caseHang: Duration.minutes(1),
                   coverage: requiredInSpace<"refused">(["refused"]),
                   generator: (source) => source.draw(element(refused)),
