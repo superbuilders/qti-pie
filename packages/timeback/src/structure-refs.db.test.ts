@@ -174,6 +174,7 @@ const munged: Munged = {
   responseRenames: [],
   responseShifts: [],
   rootTitle: utf8("T"),
+  rubrics: [],
   sourceRoot: "T",
   sourceSlots: [],
   structure: {

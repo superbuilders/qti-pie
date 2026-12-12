@@ -91,6 +91,7 @@ const mungedOf = (sent: string, identifier: string, title: string): Munged => ({
   responseRenames: [],
   responseShifts: [],
   rootTitle: utf8(title),
+  rubrics: [],
   sourceRoot: identifier,
   sourceSlots: [],
   structure: noMungedStructure,

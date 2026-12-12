@@ -328,6 +328,7 @@ const testMunged: Munged = {
   responseRenames: [],
   responseShifts: [],
   rootTitle: bytesOf("T"),
+  rubrics: [],
   sourceRoot: "T",
   sourceSlots: [],
   structure: {

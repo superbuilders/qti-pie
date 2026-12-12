@@ -10,6 +10,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import type { PublishedRubric } from "@qti-pie/ledger/rubrics.ts";
 import type { Option } from "effect";
 import type { ChoiceSet, ChoiceShape, InteractionType } from "#timeback/schema.ts";
 
@@ -196,6 +197,13 @@ export interface Munged {
    * Each response whose values the conversion shifted.
    */
   readonly responseShifts: readonly MungedResponseShift[];
+  /**
+   * The rubric versions an item's converted text applies, each whole with its model, as the
+   * conversion states them (`@qti-pie/plate/alpha/timeback-repairs` ConvertedItem's `rubrics`); a
+   * publish stores them beside the item, holding them to the text's compile; none for any other
+   * document.
+   */
+  readonly rubrics: readonly PublishedRubric[];
   /**
    * Each step that changed the text, by its id as munge records it (`RepairRule` of
    * `#timeback/schema.ts`: `codemod <id>`, `fallback <id>`, `step <id>` or `C-<RULE-ID>`).

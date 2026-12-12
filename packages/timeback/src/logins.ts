@@ -46,6 +46,7 @@ import {
   itemTraitsOf,
   storedContentOf,
 } from "@qti-pie/pantry/qti/logins.ts";
+import { rubricRowsOf } from "@qti-pie/ledger/rubrics.ts";
 import { DocumentRoot } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { facetMembers } from "#timeback/facet-lists.ts";
@@ -1272,7 +1273,10 @@ const gradingShiftsOf = (at: GradingTerms) =>
  * its text's digest and the stored XML, the identifier its source's root carried, which the old
  * service seeded grading and posted `itemIdentifier` from, its response renames (a stored answer's
  * key to the converted response) and its choice renames, each with how a stored answer names it,
- * each attached where the version holds any. No content JSON and no body: a
+ * each attached where the version holds any, and the rubric versions its document applies, each
+ * whole (`rubricRowsOf` of `@qti-pie/ledger/rubrics.ts`: one probe of `RubricApplied` by the
+ * document's key, then each version's parts by its key), which a grading compiles the item against
+ * (`rubricsFromRows`; QTI-service's rubric option (B)). No content JSON and no body: a
  * grading reads neither. No row: no such key, or the key withdrawn, which the old service answered
  * 404 for a grading of its current version. An outside grader's source is `sourceOf`'s.
  */
@@ -1283,10 +1287,15 @@ export const gradingReadOf = g.answered(
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const identifier = g.param("identifier", DocumentIdentifier);
       const { version } = g.v(CurrentChange, "gradingLatest");
-      const { digest, renamedResponses, renames, repairs, sourceIdentifier } = g.v(
-        VersionDocument,
-        "gradingDocument",
-      );
+      const {
+        digest,
+        package: pkg,
+        path,
+        renamedResponses,
+        renames,
+        repairs,
+        sourceIdentifier,
+      } = g.v(VersionDocument, "gradingDocument");
       const { text: xml } = g.v(Content, "gradingText");
 
       return r
@@ -1296,6 +1305,8 @@ export const gradingReadOf = g.answered(
           identifier,
           kind,
           number: version,
+          package: pkg,
+          path,
           renamedResponses,
           renames,
           repairs,
@@ -1307,6 +1318,8 @@ export const gradingReadOf = g.answered(
           identifier,
           kind,
           number: version,
+          package: pkg,
+          path,
           renamedResponses,
           renames,
           repairs,
@@ -1318,7 +1331,8 @@ export const gradingReadOf = g.answered(
     .attach("responseRenames", (row) => gradingResponseRenamesOf(row), "array")
     .attach("responseShifts", (row) => gradingShiftsOf(row), "array")
     .attach("gapRenames", (row) => gradingGapsOf(row), "array")
-    .attach("versionRepairs", (row) => gradingRepairsOf(row), "array"),
+    .attach("versionRepairs", (row) => gradingRepairsOf(row), "array")
+    .attach("rubrics", (row) => rubricRowsOf(row), "array"),
 );
 
 /**
@@ -1333,10 +1347,15 @@ export const gradingReadAt = g.answered(
       const kind = g.param("kind", g.closedId(DocumentRoot));
       const identifier = g.param("identifier", DocumentIdentifier);
       const number = g.param("number", g.natural);
-      const { digest, renamedResponses, renames, repairs, sourceIdentifier } = g.v(
-        VersionDocument,
-        "gradingVersion",
-      );
+      const {
+        digest,
+        package: pkg,
+        path,
+        renamedResponses,
+        renames,
+        repairs,
+        sourceIdentifier,
+      } = g.v(VersionDocument, "gradingVersion");
       const { text: xml } = g.v(Content, "gradingVersionText");
 
       return r
@@ -1345,6 +1364,8 @@ export const gradingReadAt = g.answered(
           identifier,
           kind,
           number,
+          package: pkg,
+          path,
           renamedResponses,
           renames,
           repairs,
@@ -1356,6 +1377,8 @@ export const gradingReadAt = g.answered(
           identifier,
           kind,
           number,
+          package: pkg,
+          path,
           renamedResponses,
           renames,
           repairs,
@@ -1367,7 +1390,8 @@ export const gradingReadAt = g.answered(
     .attach("responseRenames", (row) => gradingResponseRenamesOf(row), "array")
     .attach("responseShifts", (row) => gradingShiftsOf(row), "array")
     .attach("gapRenames", (row) => gradingGapsOf(row), "array")
-    .attach("versionRepairs", (row) => gradingRepairsOf(row), "array"),
+    .attach("versionRepairs", (row) => gradingRepairsOf(row), "array")
+    .attach("rubrics", (row) => rubricRowsOf(row), "array"),
 );
 
 /**
@@ -1963,6 +1987,31 @@ const publishFacts = g.ChangeSet.union(
 );
 
 /**
+ * The rubric versions an item's package applies (`Rubrics`, `@qti-pie/ledger/rubrics.ts`), as
+ * `publishFactsOf` of `#timeback/publish.ts` derives them from the stored text: each version whole,
+ * sealed at its founding, so a version stored already is an exact repeat that inserts nothing and
+ * another content under its key is refused; the package's use of each, with its digest; and the
+ * item document's application of each, which a grading reads (`gradingReadOf`). An item that
+ * applies none states none.
+ */
+const rubricFacts = g.ChangeSet.empty(Timeback).insertAll({
+  RubricAllAny: [],
+  RubricApplied: [],
+  RubricCap: [],
+  RubricCriterion: [],
+  RubricKOfN: [],
+  RubricRole: [],
+  RubricUse: [],
+  RubricVersion: [],
+  RubricWeight: [],
+});
+
+/**
+ * An item publish's facts: {@link publishFacts} and {@link rubricFacts}.
+ */
+const itemPublishFacts = g.ChangeSet.union(publishFacts, rubricFacts);
+
+/**
  * A test publish's facts: {@link publishFacts}, and the test's structure as its source holds it,
  * its parts, direct sections, item refs, rules and outcome declarations, each family whole
  * (`TestStructure` and its kin of `#timeback/schema.ts`).
@@ -1986,7 +2035,7 @@ const testPublishFacts = g.ChangeSet.union(
  */
 export const createItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, createWrite),
-  publishFacts,
+  itemPublishFacts,
 ).read("reply", () => replyRead);
 
 /**
@@ -2010,7 +2059,7 @@ export const createTestPublished = g.ChangeSet.union(
  */
 export const continueItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, continueWrite),
-  publishFacts,
+  itemPublishFacts,
 ).read("reply", () => replyRead);
 
 /**
@@ -3040,6 +3089,11 @@ const putPublishFacts = g.ChangeSet.union(
 );
 
 /**
+ * An item PUT's facts: {@link putPublishFacts} and {@link rubricFacts}.
+ */
+const putItemPublishFacts = g.ChangeSet.union(putPublishFacts, rubricFacts);
+
+/**
  * A test PUT's facts: {@link putPublishFacts}, and the test's structure as its source holds it.
  */
 const putTestPublishFacts = g.ChangeSet.union(
@@ -3139,7 +3193,7 @@ const putConditional = {
  */
 export const putItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, putFacts),
-  putPublishFacts,
+  putItemPublishFacts,
 )
   .read("reply", () => replyRead)
   .bind(putUnconditional);
@@ -3151,7 +3205,7 @@ export const putItemPublished = g.ChangeSet.union(
  */
 export const putIfMatchItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, putFacts),
-  putPublishFacts,
+  putItemPublishFacts,
 )
   .read("reply", () => replyRead)
   .bind(putConditional);
@@ -3201,7 +3255,7 @@ export const putIfMatchTestPublished = g.ChangeSet.union(
  */
 export const reviveItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, reviveWrite),
-  publishFacts,
+  itemPublishFacts,
 ).read("reply", () => replyRead);
 
 /**
@@ -3226,7 +3280,7 @@ export const reviveTestPublished = g.ChangeSet.union(
  */
 export const loadItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, loadWrite),
-  publishFacts,
+  itemPublishFacts,
 );
 
 /**

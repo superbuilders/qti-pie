@@ -798,6 +798,9 @@ importers:
       '@qti-pie/crust':
         specifier: workspace:*
         version: link:../crust
+      '@qti-pie/ledger':
+        specifier: workspace:*
+        version: link:../ledger
       '@qti-pie/pantry':
         specifier: workspace:*
         version: link:../pantry
@@ -826,6 +829,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)))
+      '@qti-pie/plate':
+        specifier: workspace:*
+        version: link:../plate
       '@types/node':
         specifier: '>=26.6.11'
         version: 26.6.11

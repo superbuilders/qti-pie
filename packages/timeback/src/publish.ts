@@ -25,7 +25,10 @@ import * as g from "@bjornpagen/grizzle";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
+import { publishedRubricRowsOf } from "@qti-pie/ledger/rubrics.ts";
+import { elementOfText } from "@qti-pie/pantry/export/text.ts";
 import { admitEntries } from "@qti-pie/pantry/import/admit.ts";
+import { compileItem, rubricKey, rubricsOf } from "@qti-pie/processing";
 import type { Insert } from "@qti-pie/pantry/import/extract.ts";
 import { extractorVersion, packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { admitPackage, programNamed } from "@qti-pie/pantry/import/program.ts";
@@ -81,8 +84,11 @@ const resourceTypes = {
  * converted text's external refs (Neon, TIMEBACK-STRUCT r6), munge's structure does not name the
  * converted test's parts and direct sections one to one, a test's item refs do not name its
  * source's as TimeBack read them (`testItemRefsOf` of `#timeback/list-facts.ts`), or munge's source
- * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), so the
- * converter and the bytes disagree. Repair the munge, never the bytes.
+ * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), or
+ * munge's rubric versions are not exactly those the converted item's compile resolves against them,
+ * or are given for a document that is no item, so the converter and the bytes disagree. Repair the
+ * munge, never the bytes. An item the core refuses to compile whatever its versions is stored as
+ * the old service stored it, with no version: its grading refuses it as before.
  */
 export class PublishRefused extends Schema.TaggedError<PublishRefused>()("PublishRefused", {
   identifier: Schema.String,
@@ -93,6 +99,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
     "references",
     "renames",
     "reserved",
+    "rubrics",
     "shift",
     "slots",
     "structure",
@@ -114,6 +121,8 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
         return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text, or a ref's href is not the URN of the key munge stores for it (urn:timeback:<kind>:<identifier>). Repair the converter's references.`;
       case "renames":
         return `The renames of ${this.identifier} do not fit: a choice rename names a gap copy, which only its gap renames state, or one source response's renames are of more than one kind, or a response renamed by rule has more than one new identifier. Repair the converter's renames.`;
+      case "rubrics":
+        return `The rubric versions munge gives ${this.identifier} are not exactly those its converted text's rubric-score calls name, each once, as the text compiles against them, or ${this.identifier} is no item. Repair the converter's rubrics.`;
       case "reserved":
         return `The source, content JSON or body of ${this.identifier} holds urn:timeback:media: or urn:timeback:source, which only Timeback's stored texts write. Send each without it.`;
       case "shift":
@@ -1012,6 +1021,27 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   });
   const qti: Insert = programNamed(program, bundle).insert;
   const at = { package: bundle, path } as const;
+  const compiled =
+    munged.rubrics.length > 0 && input.kind === "item"
+      ? compileItem(
+          yield* elementOfText(program.documents[0]?.text ?? munged.text),
+          { sha256: g.Sha256.toHex(document.digest) },
+          rubricsOf(munged.rubrics),
+        )
+      : undefined;
+  const rubrics = compiled === undefined || compiled.ok ? munged.rubrics : [];
+  if (rubrics.length > 0) {
+    const applied = new Set(rubrics.map(({ family, version }) => rubricKey(family, version)));
+    const resolved = compiled?.ok === true ? [...compiled.value.rubrics.keys()] : [];
+    if (
+      applied.size !== rubrics.length ||
+      resolved.length !== applied.size ||
+      resolved.some((key) => !applied.has(key))
+    ) {
+      return yield* refused("rubrics");
+    }
+  }
+  const rubricRows = yield* publishedRubricRowsOf(bundle, rubrics);
   const verdictRows = mediaVerdictRowsOf(input.verdicts);
   const files = [
     ...new Map(
@@ -1167,6 +1197,8 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       MediaUrl: verdictRows.MediaUrl,
       ModulePath: verdictRows.ModulePath,
       ReferenceTarget: targets.map((target) => ({ ...target, package: bundle })),
+      ...rubricRows,
+      RubricApplied: rubrics.map(({ family, version }) => ({ ...at, family, version })),
       SourceBytes: [
         {
           bytes: source.bytes,
@@ -1343,6 +1375,22 @@ const structureRelations = [
 ] as const;
 
 /**
+ * The relations of the rubric versions an item's package applies, which only an item's publish
+ * writes.
+ */
+const rubricRelations = [
+  "RubricAllAny",
+  "RubricApplied",
+  "RubricCap",
+  "RubricCriterion",
+  "RubricKOfN",
+  "RubricRole",
+  "RubricUse",
+  "RubricVersion",
+  "RubricWeight",
+] as const;
+
+/**
  * The facts of the version's package and texts a publish of an item writes (`createItemPublished`
  * and its kin, `#timeback/logins.ts`): pantry's facts of an item write and Timeback's beside them,
  * the version's own facts aside ({@link versionFactsAt}).
@@ -1363,7 +1411,7 @@ export const itemFactsOf = ({ qti, timeback }: PublishedFacts) => ({
  */
 export const stimulusFactsOf = ({ qti, timeback }: PublishedFacts) => ({
   ...pantryFactsOf(packageRelations, qti),
-  ...Struct.omit(timeback, structureRelations),
+  ...Struct.omit(timeback, [...structureRelations, ...rubricRelations]),
 });
 
 /**
@@ -1374,5 +1422,5 @@ export const stimulusFactsOf = ({ qti, timeback }: PublishedFacts) => ({
  */
 export const testFactsOf = ({ qti, timeback }: PublishedFacts) => ({
   ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...testRelations }, qti),
-  ...timeback,
+  ...Struct.omit(timeback, rubricRelations),
 });

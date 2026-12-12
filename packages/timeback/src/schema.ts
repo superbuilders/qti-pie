@@ -110,6 +110,15 @@
  *   **{@link ModulePath}** `(configDigest, module) → path`, a PCI module resolution file's
  *   `paths`.
  *
+ * The level stands over the rubric versions' level, `Rubrics` (`@qti-pie/ledger/rubrics.ts`), the
+ * one level of rubric versions the ledger extends too: each rubric version an item version's
+ * package applies is stored as the ledger stores it, `RubricVersion` and its parts, sealed, the
+ * package's `RubricUse` of it and the item document's `RubricApplied`, so a grading reads an item's
+ * own versions by its document's key (`gradingReadOf` of `#timeback/logins.ts`) and compiles the
+ * item against them (QTI-service's rubric option (B), lane PARETO-RUBRIC). A TimeBack essay's
+ * version is derived whole from its stored text, content-addressed and numbered 1
+ * (`@qti-pie/processing/alpha/timeback-repairs.ts` timebackRubricsOf), at publish.
+ *
  * No manifest is stored: a one-document package's manifest is derived on export (design T).
  *
  * A GET is one statement of key probes (`replyOf` of `#timeback/logins.ts`): the key's latest
@@ -127,6 +136,7 @@ import {
   ScopeKind,
 } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { Rubrics } from "@qti-pie/ledger/rubrics.ts";
 import { foldGrowth, listOrderMaxBytes, titleFoldMaxBytes } from "#timeback/fold.ts";
 import { sourceXmlPlaceholder } from "#timeback/splice.ts";
 
@@ -2005,7 +2015,7 @@ const feedbackSubject = g.unit("FeedbackSubject", { questionId: FeedbackRef }, "
  * The stored level: every relation above, the key's unit, and the laws over stored fields.
  */
 export const TimebackStored = g.schema.extend(
-  [Qti],
+  [Rubrics],
   "TimebackStored",
   [
     VersionContent,

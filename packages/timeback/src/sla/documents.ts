@@ -909,6 +909,24 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   VersionTestMode: documents.flatMap((one) => one.timeback.VersionTestMode),
 });
 /**
+ * The rubric facts an item's publish states (`rubricFacts` of `#timeback/logins.ts`): none, since
+ * a harness item applies no rubric version.
+ *
+ * @returns The facts, each relation's rows empty.
+ */
+export const noRubricFacts = () => ({
+  RubricAllAny: [],
+  RubricApplied: [],
+  RubricCap: [],
+  RubricCriterion: [],
+  RubricKOfN: [],
+  RubricRole: [],
+  RubricUse: [],
+  RubricVersion: [],
+  RubricWeight: [],
+});
+
+/**
  * The structure facts of a test's publish: its `TestStructure` row and each of its families' rows,
  * at its package and path.
  *
@@ -1076,6 +1094,7 @@ export const loadInputOf = (items: readonly Published[]) => {
       insert: {
         ...itemQtiOf(items),
         ...timebackFactsOf(items),
+        ...noRubricFacts(),
         ChangeRevision: loaded.map(({ revision }) => revision),
         DocumentChange: loaded.map(({ change }) => change),
         DocumentKey: loaded.map(({ key }) => key),
@@ -1191,6 +1210,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
     qti: document.qti,
     timeback: {
       ...structure,
+      ...noRubricFacts(),
       BodyContent: [...timeback.BodyContent],
       BodySlot: [...timeback.BodySlot],
       ContentJson: [...timeback.ContentJson],

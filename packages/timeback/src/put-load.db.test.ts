@@ -106,6 +106,7 @@ const mungedOf = (sent: string, identifier: string, variant: Variant): Munged =>
     responseRenames: translated ? [{ fresh: "RESPONSE_2", kind: "split", old: "RESPONSE" }] : [],
     responseShifts: translated ? [{ offset: "1.5", response: "RESPONSE" }] : [],
     rootTitle: utf8(identifier),
+    rubrics: [],
     sourceRoot: identifier,
     sourceSlots: [],
     structure: noMungedStructure,

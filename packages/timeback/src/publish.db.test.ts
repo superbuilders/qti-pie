@@ -89,6 +89,7 @@ const mungedOf = (sent: string, identifier: string): Munged => {
     responseRenames: [],
     responseShifts: [],
     rootTitle: new TextEncoder().encode(`Café ${identifier}`),
+    rubrics: [],
     sourceRoot: identifier,
     sourceSlots: [
       {
