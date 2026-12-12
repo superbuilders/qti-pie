@@ -83,6 +83,7 @@ import {
   JsonSlotMedia,
   ListFactValue,
   ListFold,
+  PromptFold,
   LiveEntry,
   MediaAbsent,
   MediaAddress,
@@ -2662,7 +2663,7 @@ const putFacts = g.ChangeSet.empty(Timeback)
   .insert(
     VersionPrompt,
     g.query(Timeback).rule((r) => {
-      const sent = r.relation("versionPrompt", { promptFolded: ListFold });
+      const sent = r.relation("versionPrompt", { promptFolded: PromptFold });
       const { number } = g.v(r.relation("advanced", advancedFields), "prompted");
       const { promptFolded } = g.v(sent, "prompt");
 

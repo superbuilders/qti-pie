@@ -127,6 +127,7 @@ import {
   ScopeKind,
 } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { foldGrowth } from "#timeback/fold.ts";
 import { sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -491,11 +492,16 @@ export const ToolName = g.str.and(g.str.bytes(255), g.str.regex("^.*$", "su"));
 const keyed = { identifier: DocumentIdentifier, kind: g.closedId(DocumentRoot) } as const;
 
 /**
- * An identifier folded for a list's search (`folded` of `#timeback/fold.ts`): Aurora's lowercase
- * maps one code point to one and lengthens a character's UTF-8 by at most half (U+023A and U+023E,
- * 2 bytes, to 3), so three times an identifier's bytes bound it with room.
+ * The most bytes of an identifier's fold: an identifier's bound times the most a fold lengthens a
+ * text (`foldGrowth` of `#timeback/fold.ts`).
  */
-export const IdentifierFold = g.str.bytes(3 * identifierMaxBytes);
+export const identifierFoldMaxBytes = foldGrowth * identifierMaxBytes;
+
+/**
+ * An identifier folded for a list's search (`folded` of `#timeback/fold.ts`), within
+ * {@link identifierFoldMaxBytes}.
+ */
+export const IdentifierFold = g.str.bytes(identifierFoldMaxBytes);
 
 export const DocumentKey = named(
   "Document key",
@@ -746,11 +752,39 @@ export const ListOrderKey = g.str.and(
 );
 
 /**
- * A title folded for a list's search (`folded` of `#timeback/fold.ts`, in NFC, as every stored
- * text is): NFC and Aurora's lowercase may lengthen a title, so three times its order key's bound.
- * No index holds it: a search tests every live key of the kind.
+ * The most bytes of a title's fold: a title's bound times the most a fold lengthens a text
+ * (`foldGrowth` of `#timeback/fold.ts`). A title's bytes are at most its order key's, each byte one
+ * character of the key or three, and the key is within {@link listOrderMaxBytes}, or its version
+ * is refused.
  */
-export const ListFold = g.str.bytes(3 * listOrderMaxBytes);
+export const listFoldMaxBytes = foldGrowth * listOrderMaxBytes;
+
+/**
+ * A title folded for a list's search (`folded` of `#timeback/fold.ts`, in NFC, as every stored
+ * text is), and a list's search term, within {@link listFoldMaxBytes}. No index holds it: a
+ * search tests every live key of the kind.
+ */
+export const ListFold = g.str.bytes(listFoldMaxBytes);
+
+/**
+ * The most bytes of an item's prompt: no relation of the store bounds a version's body, the JSON
+ * a prompt is read from, so its bound is the request's that sends it, TimeBack's `MAX_BODY_BYTES`
+ * of 50 MiB (beyond-qti-2 `src/http/request.ts`), which the QTI service's request bound must hold:
+ * a JSON string's text is never longer than the JSON that spells it.
+ */
+export const promptMaxBytes = 50 * 1024 * 1024;
+
+/**
+ * The most bytes of a prompt's fold: {@link promptMaxBytes} times the most a fold lengthens a text
+ * (`foldGrowth` of `#timeback/fold.ts`), within the most bytes a stored text holds
+ * (`nfcTextMaxBytes`).
+ */
+export const promptFoldMaxBytes = foldGrowth * promptMaxBytes;
+
+/**
+ * An item version's prompt folded for its list's `search=`, within {@link promptFoldMaxBytes}.
+ */
+export const PromptFold = g.str.bytes(promptFoldMaxBytes);
 
 /**
  * Each kept version's listing: its title, as the version's document names it, as the order key a
@@ -875,7 +909,7 @@ export const VersionTestMode = g.relation(
  */
 export const VersionPrompt = g.relation(
   "VersionPrompt",
-  { ...keyed, number: g.natural, promptFolded: ListFold },
+  { ...keyed, number: g.natural, promptFolded: PromptFold },
   ["identifier", "kind", "number"],
 );
 

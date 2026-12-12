@@ -32,12 +32,30 @@ import { enUs } from "@bjornpagen/grizzle-text/regex/ctype";
  * @param text - The text.
  * @returns Its lowercase.
  */
-export const auroraLower = (text: string): string =>
-  Array.from(text, (character) => {
+export const auroraLower = (text: string): string => {
+  let lowered = "";
+  for (const character of text) {
     const lower = enUs.lower.get(character.codePointAt(0) ?? 0);
+    lowered += lower === undefined ? character : String.fromCodePoint(lower);
+  }
 
-    return lower === undefined ? character : String.fromCodePoint(lower);
-  }).join("");
+  return lowered;
+};
+
+/**
+ * The most a fold lengthens a text's UTF-8, as a factor of the text's own bytes: 3, reached by
+ * the musical symbols U+1D160 to U+1D164 and U+1D1BD to U+1D1C0 (4 bytes, each of which NFC
+ * decomposes into three of 4, their composition excluded). A fold is NFC(L(NFC(x))), L Aurora's
+ * lowercase, and its bytes are at most those of NFD(L(NFC(x))), since no character in NFC has
+ * more bytes than its canonical decomposition, so composing never lengthens a text; L of a
+ * character, decomposed, has at most the bytes of L of each of its decomposition's code points,
+ * decomposed; and NFC(x) and x have one decomposition. So a fold's bytes are at most the sum, over
+ * x's code points c, of the bytes of L of each code point of NFD(c), decomposed, which is at most
+ * this factor times c's bytes. `fold-lower.test.ts` holds each step over every code point and
+ * finds the factor's greatest, so a column holding a fold is bounded by its source's bound times
+ * this.
+ */
+export const foldGrowth = 3;
 
 /**
  * A text folded for a list's search: its NFC, lowered as Aurora lowered it, in NFC.
