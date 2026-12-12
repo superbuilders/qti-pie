@@ -23,7 +23,11 @@
  * that clause's index, and tests each such key at its own key ({@link allFails} and
  * {@link anyHolds}), never the kind. Each driver is its own family of members, so no statement
  * reads another driver's rows: an `owner=` clause's (`filterOwner*`, one range of
- * `#timeback/schema.ts`'s `LiveOwner` in the page's order) and an equality facet's
+ * `#timeback/schema.ts`'s `LiveOwner` in the page's order), an `owner=` clause's beside an
+ * `updatedAt>=` clause in another sort (`filterOwnerSince*`, one range of `LiveOwner`'s `(kind,
+ * owner, ownerDigest, updatedAt)` index from the instant, each key's `LiveEntry` row by a probe,
+ * sorted: O(log n + w) and a sort of the w, w the owner's keys updated in the window) and an
+ * equality facet's
  * (`filterFacet*`, one range of `LiveFacet` in the page's order: a test's `subject=` or `grade=`,
  * an item's `type=`). Such a page costs O(log n + offset + size) reads when its rows pass, at most
  * O(log n + d), d the driver's live keys, plus a probe a clause a key read. An item's `subject=` or
@@ -1884,6 +1888,47 @@ const itemFacetDrivenOf = g.query(TimebackLists).rule((r) => {
 });
 
 /**
+ * The first instant an owner's window reads: TimeBack's `updatedAt>='…'` beside its `owner=`
+ * clause, in microseconds since the epoch, a document time's base.
+ */
+const ownerSince = g.param("since", g.int8);
+
+/**
+ * A kind's filtered listing driven by its `owner=` clause and the `updatedAt>=` clause beside it,
+ * unordered: the owner's live keys of the kind updated at or after `since`, one range of
+ * {@link LiveOwner}'s `(kind, owner, ownerDigest, updatedAt, …)` index (its owner read by its
+ * digest), each key's listed fields read by a probe of its {@link LiveEntry} row, and each tested
+ * at its own key by {@link allFails} and {@link anyHolds}. Its window is read whole and sorted
+ * into the page's order, since the range is in no sort but `updatedAt`'s: O(log n + w) reads and a
+ * sort of the w, w the owner's live keys of the kind in the window, plus a probe a clause a key
+ * read, never the owner's keys updated before `since` (TimeBack's sync of one owner's changes
+ * since a day, 98 % of its `owner=` and `updatedAt>=` calls, reads 116,456 of an owner's 972,248
+ * items). The range reads `LiveOwner`'s `updatedAt` alone, so no index in another field's order
+ * can serve it: the sort is the page's, by construction.
+ */
+const ownerSinceDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { identifier, updatedAt: ownedAt } = g.v(LiveOwner, "ownedSince");
+  const { at, createdAt, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "ownedSinceEntry");
+
+  return r
+    .match(LiveOwner, {
+      identifier,
+      kind: listKind,
+      owner: ownerParam,
+      ownerDigest: g.Crypto.sha256(ownerParam),
+      updatedAt: ownedAt,
+    })
+    .match(LiveEntry, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+    .where(
+      g.Logic.and([
+        g.Logic.ge(g.Type.base(ownedAt), ownerSince),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
  * The direction a list's ties run in, against its sort's (TimeBack's `column ASC, id DESC`).
  */
 const against = { asc: "desc", desc: "asc" } as const;
@@ -1936,6 +1981,32 @@ const ownerListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "
  */
 const ownerIdentifierListingOf = (order: "asc" | "desc") =>
   ownerDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * Build a filtered listing driven by its `owner=` and `updatedAt>=` clauses in one sort other
+ * than `updatedAt` (whose list is {@link ownerListingOf}'s, its range in the page's order), its
+ * ties as an unfiltered list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const ownerSinceListingOf = (sort: "createdAt" | "titleOrder", order: "asc" | "desc") =>
+  ownerSinceDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by its `owner=` and `updatedAt>=` clauses in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const ownerSinceIdentifierListingOf = (order: "asc" | "desc") =>
+  ownerSinceDrivenOf.orderBy(["identifier", order], ["at", order]);
 
 /**
  * Build a filtered listing driven by one facet it requires in one sort, its ties as an unfiltered
@@ -1997,6 +2068,7 @@ export const filterCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = matching.bind({
       ...clausesOf(r),
+      ...clausesOf(r),
       kind: listKind,
     });
     const { identifier } = g.v(listed, "counted");
@@ -2006,11 +2078,35 @@ export const filterCountOf = g.answered(
 );
 
 /**
+ * A filtered list's `total` driven by its `owner=` and `updatedAt>=` clauses.
+ */
+export const filterOwnerSinceCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = ownerSinceDrivenOf.bind({
+      ...clausesOf(r),
+      ...clausesOf(r),
+      kind: listKind,
+      owner: ownerParam,
+      since: ownerSince,
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "ownerSinceCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
  * A filtered list's `total` driven by its `owner=` clause.
  */
 export const filterOwnerCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = ownerDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       kind: listKind,
       owner: ownerParam,
@@ -2032,6 +2128,7 @@ export const filterOwnerCountOf = g.answered(
 export const filterFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = facetDrivenOf.bind({
+      ...clausesOf(r),
       ...clausesOf(r),
       facet: facetParam,
       kind: listKind,
@@ -2055,6 +2152,7 @@ export const filterItemFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = itemFacetDrivenOf.bind({
       ...clausesOf(r),
+      ...clausesOf(r),
       facet: itemFacetParam,
       kind: listKind,
       value: itemFacetValueParam,
@@ -2073,8 +2171,9 @@ export const filterItemFacetCountOf = g.answered(
 /**
  * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
  * window, and their count, driven by no clause (`filter*`), by an `owner=` clause the filter
- * requires (`filterOwner*`) or by one equality facet it requires (`filterFacet*`). A page's replies
- * are its kind's `itemRepliesOf`, `stimulusRepliesOf` or `testRepliesOf`.
+ * requires (`filterOwner*`), by it and an `updatedAt>=` clause beside it (`filterOwnerSince*`),
+ * or by one equality facet it requires (`filterFacet*`). A page's replies are its kind's
+ * `itemRepliesOf`, `stimulusRepliesOf` or `testRepliesOf`.
  */
 export const filterMembers = {
   filterCountOf,
@@ -2105,6 +2204,13 @@ export const filterMembers = {
   filterOwnerCreatedAtDesc: g.answered(g.paged(ownerListingOf("createdAt", "desc"))),
   filterOwnerIdentifierAsc: g.answered(g.paged(ownerIdentifierListingOf("asc"))),
   filterOwnerIdentifierDesc: g.answered(g.paged(ownerIdentifierListingOf("desc"))),
+  filterOwnerSinceCountOf,
+  filterOwnerSinceCreatedAtAsc: g.answered(g.paged(ownerSinceListingOf("createdAt", "asc"))),
+  filterOwnerSinceCreatedAtDesc: g.answered(g.paged(ownerSinceListingOf("createdAt", "desc"))),
+  filterOwnerSinceIdentifierAsc: g.answered(g.paged(ownerSinceIdentifierListingOf("asc"))),
+  filterOwnerSinceIdentifierDesc: g.answered(g.paged(ownerSinceIdentifierListingOf("desc"))),
+  filterOwnerSinceTitleAsc: g.answered(g.paged(ownerSinceListingOf("titleOrder", "asc"))),
+  filterOwnerSinceTitleDesc: g.answered(g.paged(ownerSinceListingOf("titleOrder", "desc"))),
   filterOwnerTitleAsc: g.answered(g.paged(ownerListingOf("titleOrder", "asc"))),
   filterOwnerTitleDesc: g.answered(g.paged(ownerListingOf("titleOrder", "desc"))),
   filterOwnerUpdatedAtAsc: g.answered(g.paged(ownerListingOf("updatedAt", "asc"))),
