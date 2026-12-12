@@ -114,19 +114,29 @@ describe("a test's tools", () => {
         { local: true },
       );
 
-      const [reply] = yield* Effect.provide(
+      const [[reply], [edit]] = yield* Effect.provide(
         Effect.gen(function* read() {
           const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+          const input = { facts: {}, params: { identifier: "T" } } as const;
 
           return [
-            ...(yield* db.workload.testReplyOf.once({
-              facts: {},
-              params: { identifier: "T" },
-            })),
-          ];
+            [...(yield* db.workload.testReplyOf.once(input))],
+            [...(yield* db.workload.testEditOf.once(input))],
+          ] as const;
         }),
         reader,
         { local: true },
+      );
+      const { owner: editOwner, ...editReply } = edit ?? { owner: [] };
+      assert.deepStrictEqual(
+        editReply,
+        reply ?? {},
+        "a section edit's read is the test's GET row, the key row's columns among it",
+      );
+      assert.deepStrictEqual(
+        [edit?.seq, editOwner.length],
+        [1n, reply?.hasOwner === true ? 1 : 0],
+        "the edit's change, and its owner where the change names one (a row only for a live test)",
       );
       assert.deepStrictEqual(
         [reply?.number, reply?.toolsSeq],

@@ -781,8 +781,9 @@ const textReplyOfKey = <PI, O>(
  * item, the change's `toolsEnabled` where it holds tools, and the version's structure as its
  * stored rows (GRADE reads the rows, never its XML again): its parts, their direct sections, the
  * attributes of each part, section and item ref, every item ref in document order with its
- * innermost nested section where it has one, every rule, and its outcome declarations. No owner:
- * no reply serves it. No row: no such key, or the key withdrawn, 404.
+ * innermost nested section where it has one, every rule, and its outcome declarations; and its
+ * change's seq and owner pointer, columns of the change row it reads, which {@link testEditOf}
+ * decides by. No owner row: no reply serves it. No row: no such key, or the key withdrawn, 404.
  *
  * Bound, first principles: one probe of each of `CurrentChange`, `VersionDocument`,
  * `VersionJson`, `VersionSent`, `SourceBytes`, `ContentJson` and `BodyContent`; one of
@@ -804,9 +805,12 @@ const testReplyOfKey = <PI, O>(key: {
       const {
         createdAt,
         hasMetadata,
+        hasOwner,
         hasTools,
         metadataSeq,
+        ownerSeq,
         revision,
+        seq,
         standing,
         toolsSeq,
         updatedAt,
@@ -823,11 +827,14 @@ const testReplyOfKey = <PI, O>(key: {
         .match(CurrentChange, {
           createdAt,
           hasMetadata,
+          hasOwner,
           hasTools,
           identifier,
           kind: "test",
           metadataSeq,
+          ownerSeq,
           revision,
+          seq,
           standing,
           toolsSeq,
           updatedAt,
@@ -861,17 +868,20 @@ const testReplyOfKey = <PI, O>(key: {
           contentDigest,
           createdAt,
           hasMetadata,
+          hasOwner,
           hasTools,
           identifier,
           jsonSlotCount,
           kind: DocumentRoot.handle("test"),
           metadataSeq,
           number: version,
+          ownerSeq,
           package: pkg,
           path,
           rawXml,
           revision,
           sent,
+          seq,
           source,
           sourceSlotCount,
           toolsSeq,
@@ -927,6 +937,18 @@ export const stimulusReplyOf = g.answered(stimulusReplyRead);
  * {@link testReplyRead}, answered at its call's instant.
  */
 export const testReplyOf = g.answered(testReplyRead);
+
+/**
+ * A test's section edit's read, one statement: {@link testReplyRead}, the reply its edit starts
+ * from, with the key's row the write decides by: the change's seq (the `read` its write names),
+ * standing, revision, version, and the owner, metadata and tools in force with their presence.
+ * Both are read at one snapshot, so the key row and the reply hold one revision by construction,
+ * and no write landing between two reads can make the edit answer 404 where 409 is right
+ * (QTI-service's GRADE, 2026-12-12). A write after this read is refused by the change it names
+ * ("Changes gapless", "Change step"). Live only, as the reply: no row is 404. Bound:
+ * {@link testReplyOf}'s, and one probe of `DocumentOwner` where the change names an owner.
+ */
+export const testEditOf = g.answered(testReplyRead.attach("owner", (row) => ownerOf(row), "array"));
 
 /**
  * `?version=N`, one statement: a GET's row with version `N`'s source in place of the
@@ -3789,6 +3811,7 @@ export const timebackReaderOf = (limit: LoginLimit) =>
         sourceOf,
         standingsOf,
         stimulusReplyOf,
+        testEditOf,
         testItemListingsOf,
         testItemsOf,
         testReplyOf,

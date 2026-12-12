@@ -354,6 +354,18 @@ const textReplyPlan = [
 const planContracts = {
   itemReplyOf: textReplyPlan,
   stimulusReplyOf: textReplyPlan,
+  testEditOf: [
+    ...textReplyPlan,
+    "DocumentOwner",
+    "StructureAttribute",
+    "StructureItemRef",
+    "StructureNestedRef",
+    "StructureOutcome",
+    "StructurePart",
+    "StructureRule",
+    "StructureSection",
+    "TestTool",
+  ],
   testItemListingsOf: [
     "BodyContent",
     "BodySlot",
@@ -1082,6 +1094,7 @@ describe("a TimeBack GET", () => {
             const plans = {
               itemReplyOf: yield* db.workload.itemReplyOf.explain(input),
               stimulusReplyOf: yield* db.workload.stimulusReplyOf.explain(input),
+              testEditOf: yield* db.workload.testEditOf.explain(input),
               testItemListingsOf: yield* db.workload.testItemListingsOf.explain(input),
               testItemsOf: yield* db.workload.testItemsOf.explain(input),
               testReplyOf: yield* db.workload.testReplyOf.explain(input),
@@ -1089,6 +1102,7 @@ describe("a TimeBack GET", () => {
             holdsContract("itemReplyOf", plans.itemReplyOf, planContracts.itemReplyOf);
             holdsContract("stimulusReplyOf", plans.stimulusReplyOf, planContracts.stimulusReplyOf);
             holdsContract("testReplyOf", plans.testReplyOf, planContracts.testReplyOf);
+            holdsContract("testEditOf", plans.testEditOf, planContracts.testEditOf);
             holdsContract("testItemsOf", plans.testItemsOf, planContracts.testItemsOf);
             holdsContract(
               "testItemListingsOf",
@@ -1110,6 +1124,7 @@ describe("a TimeBack GET", () => {
                 planNodes: {
                   itemReplyOf: planNodesOf(plans.itemReplyOf.plan),
                   stimulusReplyOf: planNodesOf(plans.stimulusReplyOf.plan),
+                  testEditOf: planNodesOf(plans.testEditOf.plan),
                   testItemListingsOf: planNodesOf(plans.testItemListingsOf.plan),
                   testItemsOf: planNodesOf(plans.testItemsOf.plan),
                   testReplyOf: planNodesOf(plans.testReplyOf.plan),
