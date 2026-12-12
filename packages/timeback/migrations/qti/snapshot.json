@@ -975,6 +975,12 @@
 						"__version_after_check_version_after_its_predecessor_re2lwc2aqt"
 					]
 				},
+				"change_times_in_milliseconds": {
+					"kind": "check",
+					"laws": [
+						"__document_change_check_change_times_in_637ga3lul7"
+					]
+				},
 				"created_before_updated": {
 					"kind": "check",
 					"laws": [
@@ -1195,6 +1201,12 @@
 					"kind": "check",
 					"laws": [
 						"__feedback_check_feedback_created_after_the_load_w464rmrovx"
+					]
+				},
+				"feedback_times_in_milliseconds": {
+					"kind": "check",
+					"laws": [
+						"__feedback_check_feedback_times_in_milliseconds_gk2rab74k4"
 					]
 				}
 			},
@@ -48485,6 +48497,9 @@
 								{
 									"kind": "law",
 									"law": "__version_document_in_document_key_3yqn3vcnyc"
+								},
+								{
+									"kind": "access"
 								}
 							]
 						},
@@ -51151,8 +51166,8 @@
 			"f82f8ab0adaa92f160c02bafdf290d76fbf067af2715e0201263906757a5bcc8": "7c335243d4ecf7ef0ed52e91a4c8ee9cfc9805d065854b922f3adfb1e961306f"
 		}
 	},
-	"fingerprint": "949bc9d30f4517090f7b091b9bb41185e0049d82563695ed9507231b2305dff1",
-	"format": "14:728cbc6d83dda8525e280f99174f7a0d1284610f8326926e546f3eca0d256efc",
+	"fingerprint": "6dc878c32ea15838b12b695a6a75966255dbfdbe6be6d5ee75da8bf0e3e8cb71",
+	"format": "14:da411a949790de778140272f38c9c95280e41d1207089095209608349d2de108",
 	"levels": [
 		{
 			"bases": [],
@@ -51318,7 +51333,7 @@
 			"bases": [
 				"QtiTraits"
 			],
-			"fingerprint": "43779c591f032cccc6ef3773ece848e5d9ff9ada9a831918e52a3f7b2bb6e0c2",
+			"fingerprint": "de23322649595523002463b0467f24872240d89785d8b22c59b37e968c837955",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"Media slot","source":"lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-8 byte range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text"},"from":{"relation":"BodyContent","selection":{"conjuncts":[]},"terms":[{"field":"bodyDigest","kind":"field"},{"field":"slots","kind":"pred"}]},"kind":"contained","to":{"relation":"BodySlot","selection":{"conjuncts":[]},"terms":[{"field":"bodyDigest","kind":"field"},{"field":"place","kind":"field"}]}},"law":"__body_content_in_body_slot_d6nninyth4"},
 				{"described":{"entry":{"kind":"declared","name":"Version body","source":"lane READ-PATH (QTI-service: the body carries write-time fields) and design T (Neon round 2 A-9): every kept version names its body, stored once by its own digest"},"fields":["bodyDigest"],"kind":"primaryKey","relation":"BodyContent"},"law":"__body_content_pk_body_digest_n2fbbvczvy"},
@@ -51347,6 +51362,7 @@
 				{"described":{"entry":{"kind":"declared","name":"Content JSON","source":"Echo (QTI-service, 2026-12-11): QTI-service's JSON of a source is a function of the source, so it is keyed by the source's digest, stored once, and every kept version's source has one; T-ADMIT: it carries the source as rawXml through one slot, filled with the served source, so each source is sent and stored once"},"from":{"relation":"ContentRawXml","selection":{"conjuncts":[]},"terms":[{"field":"contentDigest","kind":"field"}]},"kind":"contained","to":{"relation":"ContentJson","selection":{"conjuncts":[{"kind":"compare","left":{"field":"xmlSlots","kind":"field"},"op":"eq","right":{"kind":"literal","value":"~n:1"}}]},"terms":[{"field":"contentDigest","kind":"field"}]}},"law":"__content_raw_xml_in_content_json_z5dktvsnnr"},
 				{"described":{"entry":{"kind":"declared","name":"Content JSON","source":"Echo (QTI-service, 2026-12-11): QTI-service's JSON of a source is a function of the source, so it is keyed by the source's digest, stored once, and every kept version's source has one; T-ADMIT: it carries the source as rawXml through one slot, filled with the served source, so each source is sent and stored once"},"from":{"relation":"ContentRawXml","selection":{"conjuncts":[]},"terms":[{"field":"contentDigest","kind":"field"},{"field":"place","kind":"field"}]},"kind":"contained","to":{"relation":"JsonSlot","selection":{"conjuncts":[{"kind":"compare","left":{"field":"fill","kind":"field"},"op":"eq","right":{"kind":"literal","value":"xml"}}]},"terms":[{"field":"contentDigest","kind":"field"},{"field":"place","kind":"field"}]}},"law":"__content_raw_xml_in_json_slot_nsduuw6qma"},
 				{"described":{"entry":{"kind":"declared","name":"Content JSON","source":"Echo (QTI-service, 2026-12-11): QTI-service's JSON of a source is a function of the source, so it is keyed by the source's digest, stored once, and every kept version's source has one; T-ADMIT: it carries the source as rawXml through one slot, filled with the served source, so each source is sent and stored once"},"fields":["contentDigest"],"kind":"primaryKey","relation":"ContentRawXml"},"law":"__content_raw_xml_pk_content_digest_hapkcvuxqr"},
+				{"described":{"entry":{"kind":"declared","name":"Times in milliseconds","source":"RULINGS-VERIFY storage 7 and QTI-service (2026-12-11): TimeBack's created_at and updated_at are timestamptz(3), so every time this store holds and serves is whole milliseconds, a write's the clock rounded as PostgreSQL rounds into timestamptz(3) (half away from zero)"},"kind":"check","name":"Change_times_in_milliseconds","relation":"DocumentChange"},"law":"__document_change_check_change_times_in_637ga3lul7"},
 				{"described":{"entry":{"kind":"declared","name":"Times","source":"timeback-layer-review G4 and timeback-review-fold 1: createdAt and updatedAt are the API's stated times; this store's create or revival sets both to one instant, createdAt is never after updatedAt, and updatedAt never falls; TimeBack's loaded times stand as TimeBack recorded them"},"kind":"check","name":"Created_before_updated","relation":"DocumentChange"},"law":"__document_change_check_created_before_updated_qbwzmrmwaf"},
 				{"described":{"entry":{"kind":"declared","name":"Change step","source":"timeback-layer-review D3 and B6: a change after a live change continues the key, a change after a withdrawn one revives it, and the first change creates it"},"kind":"check","name":"First_change_creates","relation":"DocumentChange"},"law":"__document_change_check_first_change_creates_ruac7vi44r"},
 				{"described":{"entry":{"kind":"declared","name":"Above the floor","source":"plan §3 (ETag), timeback-layer-review G11 and timeback-review-fold 5: no change of this store commits before the one floor, TimeBack's last revision at the freeze, and its writer computes each revision above it; a loaded change keeps TimeBack's own revision, 0 included (the coordinator's ruling of 2026-12-11, option 2; beyond-qti-2 migration 0012: rows stored before it are at 0)"},"kind":"check","name":"Loaded_at_no_floor","relation":"DocumentChange"},"law":"__document_change_check_loaded_at_no_floor_aipd47xe4q"},
@@ -51540,7 +51556,7 @@
 			"bases": [
 				"TimebackStored"
 			],
-			"fingerprint": "05bb0beeb8c5998baf415fbaa4363f5c6fa62f304bd891a2c9e93bb6ea807192",
+			"fingerprint": "4b25c14a68d4a65a4607584271bf8e658e1b64ab99b05b5ee5f72355f2f2c91c",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"Reference target","source":"plan §3 (tests across packages), timeback-layer-review F1-F3 and design T: each external reference of a bundled document names a key of its kind, as its bytes say, whether or not that key exists, keyed by pantry's DocumentReference row, and every one has its target"},"from":{"relation":"BundledExternalReference","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"name","kind":"field"}]},"kind":"contained","to":{"relation":"ReferenceTarget","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"name","kind":"field"}]}},"law":"__bundled_external_reference_in_reference_target_vp6caf6755"},
 				{"described":{"entry":{"kind":"declared","name":"Loaded history first","source":"plan §2 (bulk load): TimeBack's loaded changes are a prefix of the key's history, before every change this store makes"},"kind":"check","name":"Loaded_before_stored","relation":"ChangeStep"},"law":"__change_step_check_loaded_before_stored_mvwhfsm3he"},
@@ -51549,6 +51565,7 @@
 				{"described":{"entry":{"kind":"declared","name":"Times","source":"timeback-layer-review G4 and timeback-review-fold 1: createdAt and updatedAt are the API's stated times; this store's create or revival sets both to one instant, createdAt is never after updatedAt, and updatedAt never falls; TimeBack's loaded times stand as TimeBack recorded them"},"kind":"check","name":"Updated_never_falls","relation":"ChangeStep"},"law":"__change_step_check_updated_never_falls_6ccrjley4a"},
 				{"described":{"entry":{"kind":"declared","name":"Version of a change","source":"timeback-layer-review B6: every version comes with the change that adds it, numbered above its predecessor's current version and at most its own"},"kind":"check","name":"Version_never_falls","relation":"ChangeStep"},"law":"__change_step_check_version_never_falls_pvrpqbg7d2"},
 				{"described":{"entry":{"kind":"declared","name":"Current change","source":"every key has a change, and its latest, with its revision, is derived and stored: a key whose latest change is a loaded history row (TimeBack's history holds no revision) has no current change until the load states its current row, so no read serves a revision that is not TimeBack's (the coordinator's ruling of 2026-12-11, option 2)"},"kind":"key","side":{"relation":"CurrentChange","selection":{"conjuncts":[]},"terms":[{"field":"identifier","kind":"field"},{"field":"kind","kind":"field"}]}},"law":"__current_change_key_identifier_kind_skcvhpevzd"},
+				{"described":{"entry":{"kind":"declared","name":"Times in milliseconds","source":"RULINGS-VERIFY storage 7 and QTI-service (2026-12-11): TimeBack's created_at and updated_at are timestamptz(3), so every time this store holds and serves is whole milliseconds, a write's the clock rounded as PostgreSQL rounds into timestamptz(3) (half away from zero)"},"kind":"check","name":"Feedback_times_in_milliseconds","relation":"Feedback"},"law":"__feedback_check_feedback_times_in_milliseconds_gk2rab74k4"},
 				{"described":{"entry":{"kind":"declared","name":"Feedback live once","source":"TimeBack's partial unique index feedback_identifier_live (beyond-qti-2 0002) and the coordinator's ruling (2026-12-11): an identifier has at most one live row, every withdrawn one kept"},"kind":"key","side":{"relation":"LiveFeedback","selection":{"conjuncts":[]},"terms":[{"field":"identifier","kind":"field"}]}},"law":"__live_feedback_key_identifier_azssg2gyht"},
 				{"described":{"entry":{"kind":"declared","name":"Choice rename","source":"timeback-qti-merge plan §2, Neon round (c) 11, timeback-layer-review B7 and QTI-service's ruling of 2026-12-11: renames per interaction and set, each new identifier one source identifier's, one rename forward per (response, set, old), never the identity"},"from":{"relation":"ResponseShape","selection":{"conjuncts":[]},"terms":[{"field":"kind","kind":"field"},{"field":"identifier","kind":"field"},{"field":"number","kind":"field"},{"field":"response","kind":"field"}]},"kind":"contained","to":{"relation":"RenamedResponse","selection":{"conjuncts":[]},"terms":[{"field":"kind","kind":"field"},{"field":"identifier","kind":"field"},{"field":"number","kind":"field"},{"field":"response","kind":"field"}]}},"law":"__response_shape_in_renamed_response_mvuiz2cfbh"},
 				{"described":{"entry":{"kind":"declared","name":"Test structure","source":"QTI-service's ask 5 (2026-12-11) and the TESTS lane's field list (beyond-qti-2 9d08345 src/qti/assessment-test.ts testStructure): a test's parts, direct sections, item refs, rules and outcome declarations are stored at load, parsed once from its source, each family whole and gapless, so no read reparses XML"},"from":{"relation":"StructureSection","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"}]},"kind":"contained","to":{"relation":"StructuredTestSection","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"}]}},"law":"__structure_section_in_structured_test_section_wwufivh3ca"},
@@ -51565,7 +51582,7 @@
 			"bases": [
 				"Timeback"
 			],
-			"fingerprint": "d81ed1ae4149b3efa18b30d6aea9c197cecb3919c4ba346f70f9e20fb8c0eb7d",
+			"fingerprint": "9bdc44c51d586fc9859b2969d3ab8a78db22b2d4d31857c48469a5e12ddeaed0",
 			"laws": [],
 			"name": "TimebackLists",
 			"schema": "timeback_lists"
