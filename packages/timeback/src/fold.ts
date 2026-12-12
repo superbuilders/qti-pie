@@ -23,7 +23,9 @@
  *
  * @module
  */
+import * as g from "@bjornpagen/grizzle";
 import { enUs } from "@bjornpagen/grizzle-text/regex/ctype";
+import { Option, Schema } from "effect";
 
 /**
  * A text lowered code point by code point as Aurora's `lower(… COLLATE "en_US.utf8")` lowered it,
@@ -72,19 +74,88 @@ export const folded = (text: string): string => auroraLower(text.normalize("NFC"
 const escapeFrom = 0x7e;
 
 /**
+ * The most bytes of a title's order key, `ListOrderKey`'s bound (`#timeback/schema.ts`). With an
+ * identifier of `identifierMaxBytes`, the ordinal, `at` and the kind, a title index's row stays
+ * within PostgreSQL's B-tree row bound (2,704 bytes at 8 KiB pages) uncompressed, which
+ * `lists.db.test.ts` writes. A longer title's key is its longest prefix within it
+ * ({@link titleOrderOf}).
+ */
+export const listOrderMaxBytes = 2048;
+
+/**
  * A title's order key: its UTF-8 bytes, as its writer sent them, as ASCII text, each byte below
- * `~` itself and each other byte `~` and its two halves as characters of 0x40 to 0x4F. Each byte's
- * code sorts as the byte does and no code is a prefix of another's, so two keys compare as their
- * titles' bytes do, TimeBack's `title COLLATE "C"` order, a prefix first, whatever the bytes hold;
- * and the key is ASCII, a text in NFC, which every stored text must be and a title need not be. A
- * title of ASCII alone is its own key.
+ * `~` itself and each other byte `~` and its two halves as characters of 0x40 to 0x4F, the codes of
+ * as many of its leading bytes as {@link listOrderMaxBytes} holds. Each byte's code sorts as the
+ * byte does and no code is a prefix of another's, so two keys compare as their titles' bytes do,
+ * TimeBack's `title COLLATE "C"` order, a prefix first, wherever the titles differ within the bytes
+ * their keys hold; two titles that agree on those bytes have one key, and a list orders them by its
+ * tie-break (fate `title-order-prefix`, `docs/spec-readings.md`), where upstream ordered them by
+ * the rest of their bytes. The key is ASCII, a text in NFC, which every stored text must be and a
+ * title need not be. A title of ASCII alone within the bound is its own key.
  *
  * @param title - The title's bytes.
  * @returns Its order key.
  */
-export const titleOrderOf = (title: Uint8Array): string =>
-  Array.from(title, (byte) =>
-    byte < escapeFrom
-      ? String.fromCharCode(byte)
-      : `~${String.fromCharCode(0x40 + (byte >> 4), 0x40 + (byte & 0x0f))}`,
-  ).join("");
+export const titleOrderOf = (title: Uint8Array): string => {
+  let key = "";
+  for (const byte of title) {
+    const code =
+      byte < escapeFrom
+        ? String.fromCharCode(byte)
+        : `~${String.fromCharCode(0x40 + (byte >> 4), 0x40 + (byte & 0x0f))}`;
+    if (key.length + code.length > listOrderMaxBytes) {
+      break;
+    }
+    key += code;
+  }
+
+  return key;
+};
+
+/**
+ * The most bytes of a title's fold: the most bytes a stored text holds, `nfcTextMaxBytes`, the
+ * longest PostgreSQL's `is_normalized` checks for NFC (grizzle's `docs/limits.md`, "Sizes"). No
+ * relation bounds a title, which upstream stored in no NFC, so the title's own bound is derived
+ * from this one, {@link titleMaxBytes}.
+ */
+export const titleFoldMaxBytes = g.nfcTextMaxBytes;
+
+/**
+ * The most bytes of a title: the most bytes whose fold, lengthened at most {@link foldGrowth}
+ * times, stays within {@link titleFoldMaxBytes}, 59,652,323. A longer title is refused
+ * ({@link titleBoundBreachOf}).
+ */
+export const titleMaxBytes = Math.floor(titleFoldMaxBytes / foldGrowth);
+
+/**
+ * A version whose title is longer than {@link titleMaxBytes}: its fold could be longer than the most
+ * bytes PostgreSQL holds as an NFC text, so no store of it can list or search it.
+ */
+export class TitleTooLong extends Schema.TaggedError<TitleTooLong>()("TitleTooLong", {
+  bound: Schema.Number,
+  bytes: Schema.Number,
+  identifier: Schema.String,
+}) {
+  /**
+   * The document, the title's bytes and the bound, and the repair.
+   */
+  override get message(): string {
+    return `The title of ${this.identifier} is ${String(this.bytes)} bytes, over the ${String(this.bound)} a title may hold: its search fold, up to three times longer, would pass the most bytes PostgreSQL can check as NFC text. Shorten the title.`;
+  }
+}
+
+/**
+ * Whether a version's title is longer than {@link titleMaxBytes}, the one check a write and the
+ * census make before a version's listing is stated.
+ *
+ * @param identifier - The document's identifier.
+ * @param title - The title's UTF-8 bytes.
+ * @returns The refusal, or none.
+ */
+export const titleBoundBreachOf = (
+  identifier: string,
+  title: Uint8Array,
+): Option.Option<TitleTooLong> =>
+  title.length > titleMaxBytes
+    ? Option.some(TitleTooLong.make({ bound: titleMaxBytes, bytes: title.length, identifier }))
+    : Option.none();

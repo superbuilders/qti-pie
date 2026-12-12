@@ -40,7 +40,7 @@ import { PackagePath } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, Option, Schema, Struct } from "effect";
 import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
-import { folded, titleOrderOf } from "#timeback/fold.ts";
+import { folded, titleBoundBreachOf, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
 import {
   listFactsOf,
@@ -979,6 +979,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     ) {
       return yield* refused("itemRefs");
     }
+  }
+  const titleBreach = titleBoundBreachOf(input.identifier, title);
+  if (Option.isSome(titleBreach)) {
+    return yield* Effect.fail(titleBreach.value);
   }
   const promptBreach =
     input.kind === "item"

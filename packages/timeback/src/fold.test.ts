@@ -3,7 +3,9 @@
  * `title COLLATE "C"` did, by their UTF-8 bytes, a prefix first, over every pair of short titles
  * built from code points at each boundary the key's code turns on: bytes kept as themselves and
  * bytes escaped, `~` itself, a code point of each UTF-8 length, and a title in no NFC beside its
- * composed form. Each key is ASCII, so in NFC, as every stored text must be.
+ * composed form. Each key is ASCII, so in NFC, as every stored text must be. Past the key's bound,
+ * titles at its edge in ASCII and in two-byte characters keep the order wherever their keys differ,
+ * and share every byte their keys hold wherever their keys are one (fate `title-order-prefix`).
  *
  * @module
  */
@@ -13,7 +15,7 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
-import { titleOrderOf } from "#timeback/fold.ts";
+import { listOrderMaxBytes, titleOrderOf } from "#timeback/fold.ts";
 
 /**
  * The code points a title is built from: the lowest a text holds, ASCII on each side of `~`, `~`
@@ -115,5 +117,79 @@ describe("titleOrderOf", () => {
           }),
       ),
     ),
+  );
+});
+
+/**
+ * Titles at the key's bound: ASCII at the bound, one under and one over it, two that differ past
+ * it, and two-byte characters whose codes fill the key but for a part of one.
+ */
+const longTitles: readonly [string, ...string[]] = [
+  "a".repeat(listOrderMaxBytes - 1),
+  "a".repeat(listOrderMaxBytes),
+  "a".repeat(listOrderMaxBytes + 1),
+  `${"a".repeat(listOrderMaxBytes)}b`,
+  `${"a".repeat(listOrderMaxBytes)}c`,
+  "é".repeat(listOrderMaxBytes / 6),
+  "é".repeat(listOrderMaxBytes / 6 + 1),
+  `${"é".repeat(listOrderMaxBytes / 6 + 1)}a`,
+];
+
+/**
+ * The bytes of a title a key holds: one for each character of the key outside an escape's two.
+ *
+ * @param key - The key.
+ * @returns The bytes it holds.
+ */
+const heldBytesOf = (key: string) => key.length - 2 * key.split("~").slice(1).length;
+
+describe("titleOrderOf past its bound", () => {
+  it.effect(
+    "orders titles as their bytes wherever their keys differ, and gives one key only to titles sharing its bytes",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every pair of titles at and past the key's bound",
+            caseHang: Duration.seconds(10),
+            coverage: requiredInSpace<"one key" | "keys differ">(["one key", "keys differ"]),
+            generator: (source) => ({
+              a: source.draw(element(longTitles)),
+              b: source.draw(element(longTitles)),
+            }),
+            literal: ({ a, b }) => Formatter.format({ a: a.length, b: b.length }),
+            oracle: {
+              kind: "specification",
+              name: "PostgreSQL's COLLATE \"C\" order of the titles' UTF-8 bytes, up to the bytes the key holds",
+            },
+            suite: "timeback/title-order/prefix",
+          },
+          ({ a, b }, c) =>
+            Effect.sync(() => {
+              const bytesA = Buffer.from(a);
+              const bytesB = Buffer.from(b);
+              const keyA = titleOrderOf(bytesA);
+              const keyB = titleOrderOf(bytesB);
+              assert.isAtMost(keyA.length, listOrderMaxBytes, "the key is within its bound");
+              if (keyA === keyB) {
+                c.note("one key");
+                const held = heldBytesOf(keyA);
+                assert.strictEqual(
+                  Buffer.compare(bytesA.subarray(0, held), bytesB.subarray(0, held)),
+                  0,
+                  "titles of one key share every byte it holds",
+                );
+                return;
+              }
+              c.note("keys differ");
+              assert.strictEqual(
+                signOf(Buffer.compare(Buffer.from(keyA), Buffer.from(keyB))),
+                signOf(Buffer.compare(bytesA, bytesB)),
+                "titles of two keys compare as their bytes",
+              );
+            }),
+        ),
+      ),
   );
 });

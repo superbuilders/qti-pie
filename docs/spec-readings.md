@@ -6563,6 +6563,18 @@ against it. A reading that is not an information-model-over-XSD case says which 
   fold, which refusing a document upstream stores would be (QTI-service, 2026-12-12, relayed by the release
   coordinator).
 
+- [`title-order-prefix`] **A title's order key is the longest prefix of its bytes' codes within 2,048 bytes, so titles
+  that agree on those bytes order by a list's tie-break, not by the rest of their bytes.** TimeBack ordered a list
+  by `title COLLATE "C"`, every byte of the title (beyond-qti-2 `src/db/list-predicates.ts`); the store sorts by
+  `titleOrderOf` (`@qti-pie/timeback/fold.ts`), whose key is a B-tree's and so bounded (`listOrderMaxBytes`, 2,048,
+  within PostgreSQL's 2,704-byte B-tree row with the key's other columns). A longer title is never refused for its key:
+  its key keeps the codes of as many leading bytes as fit, wherever two titles differ within those bytes they order as
+  upstream's did, and two that agree on them have one key (`src/fold.test.ts`, "titleOrderOf past its bound"). A title
+  is refused only past `titleMaxBytes`, 59,652,323, a third of `nfcTextMaxBytes`, where its fold could outgrow the
+  most bytes PostgreSQL checks as NFC (`titleBoundBreachOf`, `TitleTooLong`). In T0 (`dump-t0-1212`, every live key's
+  current row) 11 item titles have a key past the bound (the longest 6,313 bytes of key, `question_797972`'s), and no
+  two distinct titles of one kind share a key (lane BASE-REDS, 2026-12-12; QTI-service's ruling, 2026-12-12).
+
 ## The scoring law's reach
 
 - [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own

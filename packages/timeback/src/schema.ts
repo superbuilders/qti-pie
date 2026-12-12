@@ -127,7 +127,7 @@ import {
   ScopeKind,
 } from "@qti-pie/pantry/qti/rosters.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
-import { foldGrowth } from "#timeback/fold.ts";
+import { foldGrowth, listOrderMaxBytes, titleFoldMaxBytes } from "#timeback/fold.ts";
 import { sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -731,14 +731,7 @@ export const VersionInteraction = named(
   ),
 );
 
-/**
- * The most bytes of a title's order key (`titleOrderOf` of `#timeback/fold.ts`). DRAFT bound, set
- * from the census (its longest item title is 781 bytes, so its key at most 2,343): a version whose
- * key is longer is refused. With an identifier of {@link identifierMaxBytes}, the ordinal, `at`
- * and the kind, a title index's row stays within PostgreSQL's B-tree row bound (2,704 bytes at
- * 8 KiB pages) uncompressed, which `lists.db.test.ts` writes.
- */
-export const listOrderMaxBytes = 2048;
+export { listOrderMaxBytes } from "#timeback/fold.ts";
 
 /**
  * A title's order key: the title's UTF-8 bytes in ASCII, each byte below 0x7E itself and each
@@ -752,12 +745,9 @@ export const ListOrderKey = g.str.and(
 );
 
 /**
- * The most bytes of a title's fold: a title's bound times the most a fold lengthens a text
- * (`foldGrowth` of `#timeback/fold.ts`). A title's bytes are at most its order key's, each byte one
- * character of the key or three, and the key is within {@link listOrderMaxBytes}, or its version
- * is refused.
+ * The most bytes of a title's fold (`titleFoldMaxBytes` of `#timeback/fold.ts`).
  */
-export const listFoldMaxBytes = foldGrowth * listOrderMaxBytes;
+export const listFoldMaxBytes = titleFoldMaxBytes;
 
 /**
  * A title folded for a list's search (`folded` of `#timeback/fold.ts`, in NFC, as every stored

@@ -15,13 +15,19 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter, Option } from "effect";
-import { auroraLower, foldGrowth, folded } from "#timeback/fold.ts";
+import {
+  auroraLower,
+  foldGrowth,
+  folded,
+  TitleTooLong,
+  titleBoundBreachOf,
+  titleMaxBytes,
+} from "#timeback/fold.ts";
 import { PromptTooLong, promptBoundBreachOf } from "#timeback/list-facts.ts";
 import {
   identifierFoldMaxBytes,
   identifierMaxBytes,
   listFoldMaxBytes,
-  listOrderMaxBytes,
   promptFoldMaxBytes,
   promptMaxBytes,
 } from "#timeback/schema.ts";
@@ -88,7 +94,7 @@ const measured = (() => {
  */
 const sources = [
   { column: identifierFoldMaxBytes, name: "identifier", source: identifierMaxBytes },
-  { column: listFoldMaxBytes, name: "title", source: listOrderMaxBytes },
+  { column: listFoldMaxBytes, name: "title", source: titleMaxBytes },
   { column: promptFoldMaxBytes, name: "prompt", source: promptMaxBytes },
 ] as const;
 
@@ -188,24 +194,33 @@ describe("a fold's bytes", () => {
                 of.column,
                 `${of.name}: its fold fits its column`,
               );
-              if (of.name !== "prompt") {
+              const over = text + (fill[0] ?? "");
+              if (of.name === "identifier") {
                 return;
               }
-              assert.isTrue(
-                Option.isNone(promptBoundBreachOf("p", { "qti-prompt-text": text })),
-                "a prompt at its bound is admitted",
-              );
-              const over = text + (fill[0] ?? "");
-              const refused = promptBoundBreachOf("p", { "qti-prompt-text": over });
+              const [admitted, refused]: readonly [
+                Option.Option<PromptTooLong | TitleTooLong>,
+                Option.Option<PromptTooLong | TitleTooLong>,
+              ] =
+                of.name === "prompt"
+                  ? [
+                      promptBoundBreachOf("p", { "qti-prompt-text": text }),
+                      promptBoundBreachOf("p", { "qti-prompt-text": over }),
+                    ]
+                  : [
+                      titleBoundBreachOf("t", Buffer.from(text)),
+                      titleBoundBreachOf("t", Buffer.from(over)),
+                    ];
+              assert.isTrue(Option.isNone(admitted), `${of.name}: at its bound, admitted`);
               assert.isTrue(
                 Option.exists(
                   refused,
                   (breach) =>
-                    breach instanceof PromptTooLong &&
+                    (breach instanceof PromptTooLong || breach instanceof TitleTooLong) &&
                     breach.bytes === bytesOf(over) &&
-                    breach.bound === promptMaxBytes,
+                    breach.bound === of.source,
                 ),
-                "one code point over its bound is refused, naming its bytes and the bound",
+                `${of.name}: one code point over its bound, refused naming its bytes and the bound`,
               );
             }),
         ),
