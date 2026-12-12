@@ -2119,4 +2119,101 @@ describe("a filtered list", () => {
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
+  it.live(
+    "tests a facet-driven filter's title~ and query= on the walked facet row, never a probe of LiveEntry",
+    (ctx) =>
+      Effect.gen(function* facetRowText() {
+        const { items, scan } = yield* filtersStore("filters_facet_row");
+        const window = { anchor: { kind: "start" }, size: items.length } as const;
+        const choices = items.filter((row) => row.live && row.type === "choice");
+        const entryReads = (plan: gRuntime.ExecutedPlan) =>
+          nodesOf(plan)
+            .filter(
+              (node) =>
+                node.actual.loops > 0 &&
+                (node.node === "Seq Scan" ||
+                  (node.on.kind === "index" && node.on.index.name.includes("live_entry"))),
+            )
+            .map((node) => ({ loops: node.actual.loops, node: node.node, on: node.on }));
+
+        yield* Effect.provide(
+          Effect.gen(function* read() {
+            const scanDb = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
+
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "type=choice beside a title~ or a query=, each pattern, the page, the count and the reads",
+                  caseHang: Duration.minutes(2),
+                  coverage: requiredInSpace<"a title~" | "a query=">(["a title~", "a query="]),
+                  generator: (source) => ({
+                    pattern: source.draw(element(["o0", "-o0[0-4]", "Essay", "^nothing$"] as const)),
+                    query: source.draw(element([false, true] as const)),
+                  }),
+                  literal: Formatter.format,
+                  oracle: {
+                    kind: "second-implementation",
+                    name: "the loaded rows: each live choice item whose title (or, for a query=, its identifier) matches the pattern under isu",
+                  },
+                  suite: "timeback/filters/facet-row-text",
+                },
+                ({ pattern, query }, c) =>
+                  Effect.gen(function* oneCase() {
+                    c.note(query ? "a query=" : "a title~");
+                    const rows = noRows();
+                    rows.matchAll.push({ clause: "0", field: "title", pattern });
+                    if (query) {
+                      rows.matchAll.push({ clause: "0", field: "identifier", pattern });
+                    }
+                    const params = { ...rows, facet: "type", kind: "item", value: "choice" } as const;
+                    const holds = (text: string) => regex.as(pattern, "isu").test(text);
+                    const expected = choices
+                      .filter(
+                        (row) =>
+                          holds(folded(row.title)) || (query && holds(row.identifier)),
+                      )
+                      .map((row) => row.identifier);
+                    const listed = [
+                      ...(yield* scanDb.workload.filterFacetIdentifierAsc.once({
+                        facts: {},
+                        params,
+                        window,
+                      })),
+                    ].map((row) => row.identifier);
+                    assertThat(listed, setOf(expected), "the keys listed");
+                    const [counted] = [
+                      ...(yield* scanDb.workload.filterFacetCountOf.once({ facts: {}, params })),
+                    ];
+                    assert.strictEqual(counted?.found ?? 0n, BigInt(expected.length), "the count");
+                    assert.deepStrictEqual(
+                      entryReads(
+                        (yield* scanDb.workload.filterFacetIdentifierAsc.explainAnalyze({
+                          facts: {},
+                          params,
+                          window,
+                        })).plan,
+                      ),
+                      [],
+                      "the page: the walked facet row tested, no LiveEntry read and no scan",
+                    );
+                    assert.deepStrictEqual(
+                      entryReads(
+                        (yield* scanDb.workload.filterFacetCountOf.explainAnalyze({
+                          facts: {},
+                          params,
+                        })).plan,
+                      ),
+                      [],
+                      "the count: the walked facet row tested, no LiveEntry read and no scan",
+                    );
+                  }),
+              ),
+            );
+          }),
+          scan,
+          { local: true },
+        );
+      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 });

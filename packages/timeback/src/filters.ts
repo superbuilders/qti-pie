@@ -1811,6 +1811,139 @@ const facetParam = g.param("facet", g.closedId(ListFacet));
 const facetValueParam = g.param("value", ListFactValue);
 
 /**
+ * The walked row's identifier and folded title a row-local `~` test reads: a `~` clause's row of
+ * the key's own text (its identifier or its title) is tested on the row a facet-driven family
+ * walks (`LiveFacet`'s `identifier` and `titleFolded`, its key's, grizzle-derived from
+ * `LiveEntry`), never by a probe of the key's `LiveEntry` row (lane FILTER-F, c11).
+ */
+const rowIdentifierParam = g.param("rowIdentifier", DocumentIdentifier);
+const rowTitleParam = g.param("rowTitle", ListFold);
+
+/**
+ * Each row of a `~` clause list whose clause number holds a row of another field than the key's
+ * own text, its identifier or its title (an owner's, a type's, a subject's or a grade's): the clauses {@link keptOf} tests at the
+ * key, whole, every row of such a clause among them.
+ */
+const keyedMatchRows = g.query(TimebackLists).rule((r) => {
+  const rows = r.relation("rows", matchClause);
+  const c = g.v(rows, "keyedMatchRow");
+  const other = g.v(rows, "keyedMatchOther");
+
+  return r
+    .match(rows, { clause: c.clause, field: c.field, pattern: c.pattern })
+    .match(rows, { clause: c.clause, field: other.field })
+    .where(
+      g.Logic.not(
+        g.Logic.or([g.Logic.eq(other.field, "identifier"), g.Logic.eq(other.field, "title")]),
+      ),
+    )
+    .find({ clause: c.clause, field: c.field, pattern: c.pattern });
+});
+
+/**
+ * Each clause number of a `~` clause list some row of which holds at the walked row: an
+ * identifier's row matched against the row's identifier, a title's against its folded title,
+ * each under the clause's own pattern (`isu`, upstream's `~*`), as {@link textMatches} reads them
+ * of the key's `LiveEntry` row.
+ */
+const rowLocalHolds = g.query(TimebackLists).rule((r) => {
+  const rows = r.relation("rows", matchClause);
+  const d = g.v(rows, "rowLocalRow");
+
+  return r
+    .match(rows, { clause: d.clause, field: d.field, pattern: d.pattern })
+    .where(
+      g.Logic.or([
+        g.Logic.and([
+          g.Logic.eq(d.field, "identifier"),
+          g.Text.matches(rowIdentifierParam, d.pattern),
+        ]),
+        g.Logic.and([g.Logic.eq(d.field, "title"), g.Text.matches(rowTitleParam, d.pattern)]),
+      ]),
+    )
+    .find({ clause: d.clause });
+});
+
+/**
+ * Each required `~` clause, every row of it of the key's own text, that fails at the walked row:
+ * no row of it holds there. A required clause of another field is {@link keptOf}'s, at the key.
+ */
+const rowLocalFails = g.query(TimebackLists).rule((r) => {
+  const rows = r.relation("rows", matchClause);
+  const c = g.v(rows, "rowLocalClause");
+
+  return r
+    .match(rows, { clause: c.clause })
+    .where(
+      g.Logic.and([
+        r.not(keyedMatchRows.bind({ rows }), { clause: c.clause }),
+        r.not(
+          rowLocalHolds.bind({ rows, rowIdentifier: rowIdentifierParam, rowTitle: rowTitleParam }),
+          { clause: c.clause },
+        ),
+      ]),
+    )
+    .find({ clause: c.clause });
+});
+
+/**
+ * The keys a facet-driven filter lists besides its required `~` clauses of the key's own text:
+ * {@link matching} bound to every clause the call sends but those, which the walked row tests
+ * ({@link rowLocalFails}).
+ *
+ * @param r - The rule the driver's keys are tested in.
+ * @returns The bound query.
+ */
+const keptBesidesRowOf = (r: g.Rule<typeof TimebackLists>) => {
+  const clauses = clausesOf(r);
+
+  return matching.bind({
+    ...clauses,
+    kind: listKind,
+    matchAll: keyedMatchRows.bind({ rows: clauses.matchAll }),
+  });
+};
+
+/**
+ * Whether the call sent no clause besides its driver but required `~` clauses of the key's own
+ * text: {@link noClauseOf} with the required `~` clauses read as {@link keyedMatchRows}.
+ *
+ * @param r - The rule the call is read in.
+ * @returns The condition.
+ */
+const noClauseBesidesRowOf = (r: g.Rule<typeof TimebackLists>) => {
+  const clauses = clausesOf(r);
+
+  return g.Logic.not(
+    g.Logic.or([
+      r.exists(clauses.countAll, {}),
+      r.exists(clauses.countAllNe, {}),
+      r.exists(clauses.countAny, {}),
+      r.exists(clauses.countAnyNe, {}),
+      r.exists(clauses.itemFacets, {}),
+      r.exists(keyedMatchRows.bind({ rows: clauses.matchAll }), {}),
+      r.exists(clauses.matchAny, {}),
+      r.exists(clauses.metaAll, {}),
+      r.exists(clauses.metaAllNe, {}),
+      r.exists(clauses.metaAny, {}),
+      r.exists(clauses.metaAnyNe, {}),
+      r.exists(clauses.metaMatchAll, {}),
+      r.exists(clauses.metaMatchAny, {}),
+      r.exists(clauses.modes, {}),
+      r.exists(clauses.prompts, {}),
+      r.exists(clauses.textAll, {}),
+      r.exists(clauses.textAllNe, {}),
+      r.exists(clauses.textAny, {}),
+      r.exists(clauses.textAnyNe, {}),
+      r.exists(clauses.timeAll, {}),
+      r.exists(clauses.timeAllNe, {}),
+      r.exists(clauses.timeAny, {}),
+      r.exists(clauses.timeAnyNe, {}),
+    ]),
+  );
+};
+
+/**
  * A kind's filtered listing driven by one equality facet it requires (lane ITEM-FACET): the live
  * keys of the kind holding the facet's value, one range of a {@link LiveFacet} index over the
  * page's sort (the value read by its digest), each tested at its own key by {@link allFails} and
@@ -1823,7 +1956,7 @@ const facetValueParam = g.param("value", ListFactValue);
  * parameters and is not sent again among the clauses.
  */
 const facetDrivenOf = g.query(TimebackLists).rule((r) => {
-  const { at, createdAt, identifier, ordinal, titleOrder, updatedAt, value } = g.v(
+  const { at, createdAt, identifier, ordinal, titleFolded, titleOrder, updatedAt, value } = g.v(
     LiveFacet,
     "faceted",
   );
@@ -1836,6 +1969,7 @@ const facetDrivenOf = g.query(TimebackLists).rule((r) => {
       identifier,
       kind: listKind,
       ordinal,
+      titleFolded,
       titleOrder,
       updatedAt,
       value,
@@ -1844,7 +1978,15 @@ const facetDrivenOf = g.query(TimebackLists).rule((r) => {
     .where(
       g.Logic.and([
         g.Logic.eq(value, facetValueParam),
-        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
+        r.not(
+          rowLocalFails.bind({
+            rowIdentifier: identifier,
+            rowTitle: titleFolded,
+            rows: clausesOf(r).matchAll,
+          }),
+          {},
+        ),
+        g.Logic.or([noClauseBesidesRowOf(r), r.exists(keptBesidesRowOf(r), { identifier })]),
       ]),
     )
     .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
