@@ -15,8 +15,9 @@
  * @module
  */
 import type { Element } from "@qti-pie/crust/tree.ts";
-import { Option } from "effect";
+import { Option, Schema } from "effect";
 import { folded } from "#timeback/fold.ts";
+import { promptMaxBytes } from "#timeback/schema.ts";
 import { attributeOf, childElements, isQti } from "#timeback/sent.ts";
 
 /**
@@ -240,6 +241,46 @@ export interface ListFactsInput {
   readonly itemRefs: readonly string[];
   readonly kind: "item" | "stimulus" | "test";
 }
+
+/**
+ * An item whose prompt is longer than {@link promptMaxBytes}: its fold could be longer than the most
+ * bytes PostgreSQL holds as an NFC text, so no store of it can list or search it.
+ */
+export class PromptTooLong extends Schema.TaggedError<PromptTooLong>()("PromptTooLong", {
+  bound: Schema.Number,
+  bytes: Schema.Number,
+  identifier: Schema.String,
+}) {
+  /**
+   * The item, the prompt's bytes and the bound, and the repair.
+   */
+  override get message(): string {
+    return `The prompt (qti-prompt-text) of ${this.identifier} is ${String(this.bytes)} bytes, over the ${String(this.bound)} a prompt may hold: its search fold, up to three times longer, would pass the most bytes PostgreSQL can check as NFC text. Shorten the prompt.`;
+  }
+}
+
+/**
+ * Whether an item's body holds a prompt longer than {@link promptMaxBytes}, the one check a write
+ * and the census make before a version's list facts are stated.
+ *
+ * @param identifier - The item's identifier.
+ * @param body - Its stored body.
+ * @returns The refusal, or none.
+ */
+export const promptBoundBreachOf = (
+  identifier: string,
+  body: unknown,
+): Option.Option<PromptTooLong> =>
+  Option.flatMap(promptOf(body), (prompt) => {
+    if (prompt.length <= promptMaxBytes / 3) {
+      return Option.none();
+    }
+    const bytes = new TextEncoder().encode(prompt).length;
+
+    return bytes > promptMaxBytes
+      ? Option.some(PromptTooLong.make({ bound: promptMaxBytes, bytes, identifier }))
+      : Option.none();
+  });
 
 /**
  * A version's list facts, the one place every writer takes them from: an item's type

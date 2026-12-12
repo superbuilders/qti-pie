@@ -14,8 +14,9 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Duration, Effect, Formatter } from "effect";
+import { Duration, Effect, Formatter, Option } from "effect";
 import { auroraLower, foldGrowth, folded } from "#timeback/fold.ts";
+import { PromptTooLong, promptBoundBreachOf } from "#timeback/list-facts.ts";
 import {
   identifierFoldMaxBytes,
   identifierMaxBytes,
@@ -186,6 +187,25 @@ describe("a fold's bytes", () => {
                 bytesOf(folded(text)),
                 of.column,
                 `${of.name}: its fold fits its column`,
+              );
+              if (of.name !== "prompt") {
+                return;
+              }
+              assert.isTrue(
+                Option.isNone(promptBoundBreachOf("p", { "qti-prompt-text": text })),
+                "a prompt at its bound is admitted",
+              );
+              const over = text + (fill[0] ?? "");
+              const refused = promptBoundBreachOf("p", { "qti-prompt-text": over });
+              assert.isTrue(
+                Option.exists(
+                  refused,
+                  (breach) =>
+                    breach instanceof PromptTooLong &&
+                    breach.bytes === bytesOf(over) &&
+                    breach.bound === promptMaxBytes,
+                ),
+                "one code point over its bound is refused, naming its bytes and the bound",
               );
             }),
         ),

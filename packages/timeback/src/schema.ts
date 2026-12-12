@@ -767,19 +767,21 @@ export const listFoldMaxBytes = foldGrowth * listOrderMaxBytes;
 export const ListFold = g.str.bytes(listFoldMaxBytes);
 
 /**
- * The most bytes of an item's prompt: no relation of the store bounds a version's body, the JSON
- * a prompt is read from, so its bound is the request's that sends it, TimeBack's `MAX_BODY_BYTES`
- * of 50 MiB (beyond-qti-2 `src/http/request.ts`), which the QTI service's request bound must hold:
- * a JSON string's text is never longer than the JSON that spells it.
+ * The most bytes of a prompt's fold: the most bytes a stored text holds, `nfcTextMaxBytes`, the
+ * longest PostgreSQL's `is_normalized` checks for NFC (grizzle's `docs/limits.md`, "Sizes"). A
+ * prompt is read from a version's stored body (`promptOf` of `#timeback/list-facts.ts`), which no
+ * relation bounds and which upstream stored in no NFC, so the prompt's own bound is derived from
+ * this one, {@link promptMaxBytes}, and not this one from it.
  */
-export const promptMaxBytes = 50 * 1024 * 1024;
+export const promptFoldMaxBytes = g.nfcTextMaxBytes;
 
 /**
- * The most bytes of a prompt's fold: {@link promptMaxBytes} times the most a fold lengthens a text
- * (`foldGrowth` of `#timeback/fold.ts`), within the most bytes a stored text holds
- * (`nfcTextMaxBytes`).
+ * The most bytes of an item's prompt: the most bytes whose fold, lengthened at most `foldGrowth`
+ * times (`#timeback/fold.ts`), stays within {@link promptFoldMaxBytes}, 59,652,323. A longer prompt
+ * is refused (`promptBoundBreachOf` of `#timeback/list-facts.ts`), since PostgreSQL could not hold
+ * its fold as an NFC text.
  */
-export const promptFoldMaxBytes = foldGrowth * promptMaxBytes;
+export const promptMaxBytes = Math.floor(promptFoldMaxBytes / foldGrowth);
 
 /**
  * An item version's prompt folded for its list's `search=`, within {@link promptFoldMaxBytes}.

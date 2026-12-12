@@ -42,7 +42,12 @@ import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
-import { listFactsOf, type StoredColumns, testItemRefsOf } from "#timeback/list-facts.ts";
+import {
+  listFactsOf,
+  promptBoundBreachOf,
+  type StoredColumns,
+  testItemRefsOf,
+} from "#timeback/list-facts.ts";
 import type { MediaAbsentStatus } from "#timeback/schema.ts";
 import { attributeOf, readTree, sentKeyOf, withoutDeclaration } from "#timeback/sent.ts";
 import { referenceUrnOf } from "#timeback/urn.ts";
@@ -974,6 +979,13 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     ) {
       return yield* refused("itemRefs");
     }
+  }
+  const promptBreach =
+    input.kind === "item"
+      ? promptBoundBreachOf(input.identifier, rows[0]?.bodyValue)
+      : Option.none();
+  if (Option.isSome(promptBreach)) {
+    return yield* Effect.fail(promptBreach.value);
   }
   const listFacts = listFactsOf({
     body: rows[0]?.bodyValue,
