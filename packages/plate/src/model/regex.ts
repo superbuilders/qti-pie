@@ -179,6 +179,9 @@ export const prefixesOf = (language: RegexNode): RegexNode => {
       case "end": {
         throw new AssertionInLanguage({ where: `a ${node.kind} anchor` });
       }
+      case "look": {
+        throw new AssertionInLanguage({ where: `a look${node.direction} that ${node.sense}` });
+      }
     }
   });
 };
