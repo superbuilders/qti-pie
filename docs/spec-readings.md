@@ -6686,6 +6686,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   (`PUT /api/assessment-items/aphg-frq-v2-wip3-3-6-prod-1`, 1,240,247 write records scanned; lane TIMEBACK-PERF's
   `ds3/putmeta.json`). `src/metadata.test.ts` holds the growth by token class, exhaustively (every number of at most
   five bytes, every scalar value raw and escaped), and the bound at its byte and one past it.
+
 ## The scoring law's reach
 
 - [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own
