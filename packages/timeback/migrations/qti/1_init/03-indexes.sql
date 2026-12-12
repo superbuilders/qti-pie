@@ -12,6 +12,8 @@ CREATE INDEX "__live_entry_ix_has_metadata_identifier_kind_vnp6d5h6yf" ON "timeb
 
 CREATE INDEX "__live_entry_ix_has_owner_identifier_kind_owner_seq_gnt2oi2t5f" ON "timeback"."__stored_phdvanga7z" USING btree ("has_owner", "identifier", "kind", "owner_seq");
 
+CREATE INDEX "__live_entry_ix_identifier_kind_metadata_seq_rldy4w4zs5" ON "timeback"."__stored_phdvanga7z" USING btree ("identifier", "kind", "metadata_seq");
+
 CREATE INDEX "__live_entry_ix_identifier_kind_title_order_txpbsg2esp" ON "timeback"."__stored_phdvanga7z" USING btree ("identifier", "kind", "title_order");
 
 CREATE INDEX "__live_entry_ix_identifier_kind_version_npw3chozzj" ON "timeback"."__stored_phdvanga7z" USING btree ("identifier", "kind", "version");
@@ -24,17 +26,17 @@ CREATE INDEX "__live_entry_ix_kind_title_order_ordinal_identifier_dn6pxnipfe" ON
 
 CREATE INDEX "__live_entry_ix_kind_updated_at_ordinal_identifier_v4ema2xftf" ON "timeback"."__stored_phdvanga7z" USING btree ("kind", "updated_at", "ordinal" DESC, "identifier" DESC, "at" DESC);
 
-CREATE INDEX "__live_facet_ix_at_created_at_facet_identifier_kind_eegfyopwtg" ON "timeback_lists"."__stored_n437c4f6um" USING btree ("at", "created_at", "facet", "identifier", "kind", "ordinal", "title_order", "updated_at");
+CREATE INDEX "__live_facet_ix_at_created_at_facet_identifier_kind_eegfyopwtg" ON "timeback_lists"."__stored_g56marvqho" USING btree ("at", "created_at", "facet", "identifier", "kind", "ordinal", "title_order", "updated_at");
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_eqtjllbxxz" ON "timeback_lists"."__stored_n437c4f6um" USING btree ("facet", "kind", "value", "value_digest", "created_at", "ordinal" DESC, "identifier" DESC, "at" DESC);
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_eqtjllbxxz" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "created_at", "ordinal" DESC, "identifier" DESC, "at" DESC);
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_zschywuj2g" ON "timeback_lists"."__stored_n437c4f6um" USING btree ("facet", "kind", "value", "value_digest", "identifier", "at");
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_zschywuj2g" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "identifier", "at");
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_7nkykri5mf" ON "timeback_lists"."__stored_n437c4f6um" USING btree ("facet", "kind", "value", "value_digest", "ordinal", "identifier", "at");
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_7nkykri5mf" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "ordinal", "identifier", "at");
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_wtx5y7etu3" ON "timeback_lists"."__stored_n437c4f6um" USING btree ("facet", "kind", "value", "value_digest", "updated_at", "ordinal" DESC, "identifier" DESC, "at" DESC);
+CREATE INDEX "__live_facet_ix_facet_kind_value_value_digest_wtx5y7etu3" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value", "value_digest", "updated_at", "ordinal" DESC, "identifier" DESC, "at" DESC);
 
-CREATE INDEX "__live_facet_ix_facet_kind_value_digest_title_order_zwb3ytmxxe" ON "timeback_lists"."__stored_n437c4f6um" USING btree ("facet", "kind", "value_digest", "title_order", "ordinal" DESC, "identifier" DESC, "at" DESC);
+CREATE INDEX "__live_facet_ix_facet_kind_value_digest_title_order_zwb3ytmxxe" ON "timeback_lists"."__stored_g56marvqho" USING btree ("facet", "kind", "value_digest", "title_order", "ordinal" DESC, "identifier" DESC, "at" DESC);
 
 CREATE INDEX "__choice_rename_ix_identifier_kind_number_response_w3ochvm4rj" ON "timeback_stored"."choice_rename" USING btree ("identifier", "kind", "number", "response");
 
@@ -47,8 +49,6 @@ CREATE INDEX "__feedback_question_ix_question_id_type_fkg7fgnkrf" ON "timeback_s
 CREATE INDEX "__metadata_facet_ix_identifier_kind_facet_fyvdrxz6ps" ON "timeback_stored"."metadata_facet" USING btree ("identifier", "kind", "facet");
 
 CREATE INDEX "__metadata_string_ix_kind_depth_path_value_digest_hlq2mwrcac" ON "timeback_stored"."metadata_string" USING btree ("kind", "depth", "path", "value_digest", "identifier");
-
-CREATE INDEX "__reference_target_ix_identifier_kind_package_path_tqabkqe5pj" ON "timeback_stored"."reference_target" USING btree ("identifier", "kind", "package", "path", "ref_kind");
 
 CREATE INDEX "__version_document_ix_package_path_62wmqowa63" ON "timeback_stored"."version_document" USING btree ("package", "path");
 
@@ -65,6 +65,8 @@ COMMENT ON INDEX "qti_traits"."__item_ref_trait_item_ix_document_item_package_ts
 COMMENT ON INDEX "timeback"."__live_entry_ix_has_metadata_identifier_kind_vnp6d5h6yf" IS 'btree index LiveEntry(hasMetadata, identifier, kind, metadataSeq)';
 
 COMMENT ON INDEX "timeback"."__live_entry_ix_has_owner_identifier_kind_owner_seq_gnt2oi2t5f" IS 'btree index LiveEntry(hasOwner, identifier, kind, ownerSeq)';
+
+COMMENT ON INDEX "timeback"."__live_entry_ix_identifier_kind_metadata_seq_rldy4w4zs5" IS 'btree index LiveEntry(identifier, kind, metadataSeq)';
 
 COMMENT ON INDEX "timeback"."__live_entry_ix_identifier_kind_title_order_txpbsg2esp" IS 'btree index LiveEntry(identifier, kind, titleOrder)';
 
@@ -101,7 +103,5 @@ COMMENT ON INDEX "timeback_stored"."__feedback_question_ix_question_id_type_fkg7
 COMMENT ON INDEX "timeback_stored"."__metadata_facet_ix_identifier_kind_facet_fyvdrxz6ps" IS 'btree index MetadataFacet(identifier, kind, facet)';
 
 COMMENT ON INDEX "timeback_stored"."__metadata_string_ix_kind_depth_path_value_digest_hlq2mwrcac" IS 'btree index MetadataString(kind, depth, path, valueDigest, identifier), value filtered beside it, not indexed: no byte bound fits the entry';
-
-COMMENT ON INDEX "timeback_stored"."__reference_target_ix_identifier_kind_package_path_tqabkqe5pj" IS 'btree index ReferenceTarget(identifier, kind, package, path, refKind)';
 
 COMMENT ON INDEX "timeback_stored"."__version_document_ix_package_path_62wmqowa63" IS 'btree index VersionDocument(package, path)';
