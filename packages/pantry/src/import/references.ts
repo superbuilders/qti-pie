@@ -83,12 +83,13 @@ const identityRefKinds: ReadonlySet<string> = new Set(["qti-adaptive-engine-ref"
 const itemRefKind = "qti-assessment-item-ref";
 
 /**
- * The census's form of each listed attribute, by `kind name`.
+ * The census's form of each listed attribute, by its element's kind, then its name: a kind that
+ * lists none has no entry, so its elements are passed over without reading an attribute.
  */
-const censusForms: ReadonlyMap<string, string> = (() => {
-  const forms = new Map<string, string>();
+const censusForms: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
+  const forms = new Map<string, Map<string, string>>();
   for (const { form, kind, name } of referenceAttributes) {
-    forms.set(`${kind} ${name}`, form);
+    forms.getOrInsertComputed(kind, () => new Map()).set(name, form);
   }
 
   return forms;
@@ -146,6 +147,12 @@ export const fileReferencesOf = (document: {
       onSome: (value) => baseIn(hrefTextOf(value), parent),
     });
     bases.set(path, base);
+    const forms = censusForms.get(kind);
+    const whiteSpace = textWhiteSpaces.get(kind);
+    if (forms === undefined && whiteSpace === undefined) {
+      return;
+    }
+
     const declared = Option.orElse(attributeValueOf(element, "mime-type"), () =>
       kind === "source" || kind === "object" ? attributeValueOf(element, "type") : Option.none(),
     );
@@ -162,7 +169,7 @@ export const fileReferencesOf = (document: {
       }
 
       const name = attribute.name.handle;
-      const form = censusForms.get(`${kind} ${name}`);
+      const form = forms?.get(name);
       if (form === undefined) {
         continue;
       }
@@ -190,7 +197,6 @@ export const fileReferencesOf = (document: {
       );
     }
 
-    const whiteSpace = textWhiteSpaces.get(kind);
     if (whiteSpace !== undefined) {
       const text = normalizedIn(ownTextOf(element), whiteSpace);
       push(Option.none(), resolveIn(hrefTextOf(text), base), text);

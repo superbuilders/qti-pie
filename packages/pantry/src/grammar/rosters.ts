@@ -10,8 +10,7 @@
  * the sets, plan §1.3). The names are the host's, for shredding an element into its kind; no law
  * reads them, so they are not installed.
  */
-import { Array as Arr } from "effect";
-import type { Option } from "effect";
+import { Option } from "effect";
 import { closed, idField, indexed, once, roster, valueField } from "#pantry/grammar/closed.ts";
 import type { IdField, Indexed, NonEmptyRoster, ValueField } from "#pantry/grammar/closed.ts";
 import { fixedKinds, foreignKinds, openClasses } from "#pantry/grammar/kinds.ts";
@@ -313,9 +312,14 @@ export const resolution = <Kind extends string, Name extends string>(
 
   return {
     ...kinds,
-    resolve: (namespaceName: string, localName: string, parentKind: Kind) =>
-      Arr.findFirst(candidates().get(namespaceName)?.get(localName) ?? [], (kind) =>
-        admits(parentKind, kind),
-      ),
+    resolve: (namespaceName: string, localName: string, parentKind: Kind) => {
+      for (const kind of candidates().get(namespaceName)?.get(localName) ?? []) {
+        if (admits(parentKind, kind)) {
+          return Option.some(kind);
+        }
+      }
+
+      return Option.none();
+    },
   };
 };

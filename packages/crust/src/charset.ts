@@ -394,19 +394,52 @@ const childRefusal = (child: Child, element: string): Option.Option<WriteRefusal
  * @param element - The element.
  * @returns The refusal; `None` when it breaks none.
  */
-const elementRefusal = (element: Element): Option.Option<WriteRefusal> =>
-  Option.orElse(
-    Arr.findFirst(element.attributes, (attribute) =>
-      Option.map(
-        charRuleOf(attribute.value),
-        (rule) =>
-          new WriteRefusal({
-            at: { _tag: "attribute", element: element.qname, name: attribute.qname, rule },
-          }),
-      ),
-    ),
-    () => Arr.findFirst(element.children, (child) => childRefusal(child, element.qname)),
-  );
+const elementRefusal = (element: Element): Option.Option<WriteRefusal> => {
+  for (const attribute of element.attributes) {
+    const rule = charRuleOf(attribute.value);
+    if (Option.isSome(rule)) {
+      return Option.some(
+        new WriteRefusal({
+          at: {
+            _tag: "attribute",
+            element: element.qname,
+            name: attribute.qname,
+            rule: rule.value,
+          },
+        }),
+      );
+    }
+  }
+
+  for (const child of element.children) {
+    const refusal = childRefusal(child, element.qname);
+    if (Option.isSome(refusal)) {
+      return refusal;
+    }
+  }
+
+  return Option.none();
+};
+
+/**
+ * Find the first element by the root's {@link preorder} that breaks a rule no text can write
+ * ({@link elementRefusal}).
+ *
+ * @param root - The root element.
+ * @returns The first such element's `WriteRefusal`; `None` when there is none.
+ */
+const elementsRefusal = (root: Element): Option.Option<WriteRefusal> => {
+  for (const node of preorder(root)) {
+    if (node.kind === "element") {
+      const refusal = elementRefusal(node);
+      if (Option.isSome(refusal)) {
+        return refusal;
+      }
+    }
+  }
+
+  return Option.none();
+};
 
 /**
  * Find the first rule of XML 1.0 a document breaks that no text can write ({@link WriteRefusal}):
@@ -424,11 +457,8 @@ export const refusalIn = (doc: XmlDocument): Option.Option<WriteRefusal> =>
       node.kind === "doctype" ? Option.none() : miscRefusal(node, { _tag: "prolog" }),
     ),
     () =>
-      Option.orElse(
-        Arr.findFirst(preorder(doc.root), (node) =>
-          node.kind === "element" ? elementRefusal(node) : Option.none(),
-        ),
-        () => Arr.findFirst(doc.epilog, (misc) => miscRefusal(misc, { _tag: "epilog" })),
+      Option.orElse(elementsRefusal(doc.root), () =>
+        Arr.findFirst(doc.epilog, (misc) => miscRefusal(misc, { _tag: "epilog" })),
       ),
   );
 

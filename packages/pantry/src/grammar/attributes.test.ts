@@ -2157,8 +2157,8 @@ describe("The attribute grammar's structure", () => {
     for (const [key, rows] of byKind) {
       const ordered = rows.toSorted(
         (left, right) =>
-          Option.getOrThrow(rosters.names.codeOf(left.name)) -
-          Option.getOrThrow(rosters.names.codeOf(right.name)),
+          (rosters.names.codeOf(left.name) ?? assert.fail(`${left.name} has no code`)) -
+          (rosters.names.codeOf(right.name) ?? assert.fail(`${right.name} has no code`)),
       );
 
       assert.deepStrictEqual(

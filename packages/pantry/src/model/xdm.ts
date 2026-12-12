@@ -98,6 +98,11 @@ export const handlePrefixes = [
 ] as const;
 
 /**
+ * The code unit of `:`, which ends a handle's prefix.
+ */
+const colon = 0x3a;
+
+/**
  * Read the name a closed attribute handle spells: a handle that begins with a prefix of
  * {@link handlePrefixes} and its colon names the attribute of the rest in that prefix's namespace,
  * written with that prefix; any other handle names itself in no namespace, unprefixed. The one
@@ -109,7 +114,10 @@ export const handlePrefixes = [
  */
 export const handleNameOf = (handle: string): ExpandedName & { readonly prefix: string } =>
   Option.match(
-    Arr.findFirst(handlePrefixes, ({ prefix }) => handle.startsWith(`${prefix}:`)),
+    Arr.findFirst(
+      handlePrefixes,
+      ({ prefix }) => handle.charCodeAt(prefix.length) === colon && handle.startsWith(prefix),
+    ),
     {
       onNone: () => ({ local: handle, namespace: "", prefix: "" }),
       onSome: ({ namespace, prefix }) => ({

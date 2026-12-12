@@ -20,6 +20,21 @@
 export const admissionMsPer5KB = 2.5;
 
 /**
+ * The most CPU time one admission of one item or one stimulus may spend, as Timeback's publish
+ * admits each document it is sent (`admitEntries`, then `admitPackage`), in milliseconds: the mean
+ * of each document's least of 7 calls over the 228 documents of the 1EdTech corpus that admit alone
+ * (`admit.budget.test.ts`, which holds this ratchet). The bound is about 0.3 ms: reading a 4 KB
+ * document at crust's 9 to 10 µs per KB twice (the source, then its canonical text), and a few
+ * linear passes at native speed, encoding, hashing and NFC at about 1 µs per KB each. Measured on
+ * metis-box at a load average of 190 on its 64 cores (lane ADMIT-PERF, 2026-12-12): 1.466 ms
+ * before its cut (faef8226), 1.164 to 1.175 ms after; the ratchet is that with a fifth of
+ * headroom, which the code before the cut fails. The gap above the bound is the open part of
+ * ADMIT-PERF's scope: the source and its canonical text are each read and walked whole (read,
+ * canonical form, read again, shred, plate's disclosure law, the judge and extraction).
+ */
+export const admissionCallMs = 1.4;
+
+/**
  * The most heap an admission holds for each byte of its package's XML files, a package's whole
  * read, shredded and built into its rows for its one transaction: the budget `admission.db.test.ts`
  * holds the importer to, by admitting packages at full width in a process whose heap is too small

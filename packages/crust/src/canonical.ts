@@ -32,13 +32,15 @@ const escapeText = (value: string): string =>
     .replaceAll("\r", "&#xD;");
 
 /**
- * The scope an element's own declarations make on top of its parent's.
+ * The scope an element's own declarations make on top of its parent's: the parent's itself where
+ * the element declares nothing, as almost every element does.
  */
 const scopeOf = (element: Element, parent: Scope): Scope => {
-  const declared = new Map(parent);
+  let declared: Map<string, string> | undefined;
 
   for (const attribute of element.attributes) {
     if (attribute.namespace === XMLNS_NAMESPACE) {
+      declared ??= new Map(parent);
       declared.set(
         attribute.prefix === "xmlns" ? attribute.local : "",
         attributeValue(attribute, Number.POSITIVE_INFINITY),
@@ -46,7 +48,7 @@ const scopeOf = (element: Element, parent: Scope): Scope => {
     }
   }
 
-  return declared;
+  return declared ?? parent;
 };
 
 /**
@@ -54,14 +56,28 @@ const scopeOf = (element: Element, parent: Scope): Scope => {
  * from its parent's, the default first, then by prefix. A prefix the parent's scope holds changes
  * when its name does; one it does not hold is bound to no namespace there, as an empty name binds
  * it, so it changes only to a name that is not empty. So an empty default is rendered only when the
- * parent's default is not empty.
+ * parent's default is not empty. A scope that is its parent's changes no binding.
  */
 const renderNamespaces = (scope: Scope, parent: Scope): string =>
-  [...scope]
-    .filter(([prefix, name]) => (parent.has(prefix) ? parent.get(prefix) !== name : name !== ""))
-    .toSorted(([left], [right]) => codePointOrder(left, right))
-    .map(([prefix, name]) => (prefix === "" ? ` xmlns="${name}"` : ` xmlns:${prefix}="${name}"`))
-    .join("");
+  scope === parent
+    ? ""
+    : [...scope]
+        .filter(([prefix, name]) =>
+          parent.has(prefix) ? parent.get(prefix) !== name : name !== "",
+        )
+        .toSorted(([left], [right]) => codePointOrder(left, right))
+        .map(([prefix, name]) =>
+          prefix === "" ? ` xmlns="${name}"` : ` xmlns:${prefix}="${name}"`,
+        )
+        .join("");
+
+/**
+ * The attribute axis's order: by namespace name, then local name, each in code point order.
+ */
+const attributeOrder = Order.combine(
+  Order.mapInput(codePointOrder, ({ namespace }: Attribute) => namespace),
+  Order.mapInput(codePointOrder, ({ local }: Attribute) => local),
+);
 
 /**
  * Render the attribute axis: the non-declaration attributes by namespace name, then local name.
@@ -69,12 +85,7 @@ const renderNamespaces = (scope: Scope, parent: Scope): string =>
 const renderAttributes = (element: Element): string =>
   element.attributes
     .filter((attribute) => attribute.namespace !== XMLNS_NAMESPACE)
-    .toSorted(
-      Order.combine(
-        Order.mapInput(codePointOrder, ({ namespace }: Attribute) => namespace),
-        Order.mapInput(codePointOrder, ({ local }: Attribute) => local),
-      ),
-    )
+    .toSorted(attributeOrder)
     .map(
       (attribute) => ` ${attribute.qname}="${attributeValue(attribute, Number.POSITIVE_INFINITY)}"`,
     )
@@ -175,24 +186,31 @@ const scheme = regex(`^${uriScheme}`, "u");
  * @param doc - The document.
  * @returns The refusal for the first such declaration; `None` when every declared URI is absolute.
  */
-const relativeNamespaceIn = (doc: XmlDocument): Option.Option<RelativeNamespace> =>
-  Arr.findFirst(preorder(doc.root), (node) =>
-    node.kind === "element"
-      ? Arr.findFirst(node.attributes, (attribute) =>
-          attribute.namespace === XMLNS_NAMESPACE &&
-          attribute.value !== "" &&
-          !scheme.test(attribute.value)
-            ? Option.some(
-                new RelativeNamespace({
-                  declaration: attribute.qname,
-                  element: node.qname,
-                  value: attribute.value,
-                }),
-              )
-            : Option.none(),
-        )
-      : Option.none(),
-  );
+const relativeNamespaceIn = (doc: XmlDocument): Option.Option<RelativeNamespace> => {
+  for (const node of preorder(doc.root)) {
+    if (node.kind !== "element") {
+      continue;
+    }
+
+    for (const attribute of node.attributes) {
+      if (
+        attribute.namespace === XMLNS_NAMESPACE &&
+        attribute.value !== "" &&
+        !scheme.test(attribute.value)
+      ) {
+        return Option.some(
+          new RelativeNamespace({
+            declaration: attribute.qname,
+            element: node.qname,
+            value: attribute.value,
+          }),
+        );
+      }
+    }
+  }
+
+  return Option.none();
+};
 
 /**
  * Canonicalize a document as Canonical XML 1.0 with comments, in UTF-8.

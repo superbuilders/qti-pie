@@ -190,57 +190,82 @@ const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const nfc = (text: string): string => text.normalize("NFC");
 
 /**
- * Normalize an attribute's value to NFC. A value holding an unexpanded entity reference never
- * reaches here: admission refuses its document first ({@link holdsReference}).
+ * Normalize each item of a list to NFC, copying the list only where an item changes.
  *
- * @param attribute - The attribute.
- * @returns It, its value in NFC.
+ * @param items - The list.
+ * @param normalized - An item in NFC: the item itself where it already is.
+ * @returns The list itself where no item changed, else a copy holding each normalized item.
  */
-const nfcAttribute = (attribute: Attribute): Attribute => ({
-  ...attribute,
-  value: nfc(attribute.value),
-});
+const nfcList = <A>(items: readonly A[], normalized: (item: A) => A): readonly A[] => {
+  let copied: A[] | undefined;
+  for (const [at, item] of items.entries()) {
+    const held = normalized(item);
+    if (held !== item) {
+      copied ??= items.slice();
+      copied[at] = held;
+    }
+  }
+
+  return copied ?? items;
+};
 
 /**
  * Normalize every character a document holds to NFC (Unicode Standard Annex #15): each text run,
  * attribute value, comment and instruction's data. Names are kept: a name is matched by the
- * grammar as written.
+ * grammar as written. A node whose characters are already NFC is kept as it is, not copied, so a
+ * document already in NFC costs one read of its characters.
  *
  * @param document - The document as crust read it.
  * @returns It, its characters in NFC.
  */
 const nfcDocument = (document: XmlDocument): XmlDocument => {
-  const element = (node: Element): Element => ({
-    ...node,
-    attributes: node.attributes.map(nfcAttribute),
-    children: node.children.map(child),
-  });
+  const attribute = (node: Attribute): Attribute => {
+    const value = nfc(node.value);
+
+    return value === node.value ? node : { ...node, value };
+  };
+  const element = (node: Element): Element => {
+    const attributes = nfcList(node.attributes, attribute);
+    const children = nfcList(node.children, child);
+
+    return attributes === node.attributes && children === node.children
+      ? node
+      : { ...node, attributes, children };
+  };
   const child = (node: Child): Child => {
     switch (node.kind) {
       case "element": {
         return element(node);
       }
       case "text": {
-        return { ...node, value: nfc(node.value) };
+        const value = nfc(node.value);
+
+        return value === node.value ? node : { ...node, value };
       }
-      case "comment": {
-        return { ...node, text: nfc(node.text) };
-      }
+      case "comment":
       case "pi": {
-        return { ...node, data: nfc(node.data) };
+        return misc(node);
       }
       case "entityRef": {
         return node;
       }
     }
   };
+  const misc = (node: Misc): Misc => {
+    if (node.kind === "comment") {
+      const text = nfc(node.text);
 
-  const misc = (node: Misc): Misc =>
-    node.kind === "comment" ? { ...node, text: nfc(node.text) } : { ...node, data: nfc(node.data) };
+      return text === node.text ? node : { ...node, text };
+    }
+
+    const data = nfc(node.data);
+
+    return data === node.data ? node : { ...node, data };
+  };
 
   return {
     ...document,
-    epilog: document.epilog.map(misc),
+    epilog: nfcList(document.epilog, misc),
     prolog: document.prolog.flatMap((node) => (node.kind === "doctype" ? [] : [misc(node)])),
     root: element(document.root),
   };
@@ -437,13 +462,16 @@ export const canonicalOf = Effect.fnUntraced(function* canonicalOf(
   }
 
   const first = yield* canonicalTextOf(file.path, read);
-  const reread = yield* readCanonical(file.path, first);
-  const [text, stored] = isNfcDocument(reread)
-    ? [first, reread]
+  const reread = yield* readCanonical(file.path, first.bytes);
+  const [text, stored, held] = isNfcDocument(reread)
+    ? [first.text, reread, true]
     : yield* Effect.flatMap(canonicalTextOf(file.path, reread), (second) =>
-        Effect.map(readCanonical(file.path, second), (again) => [second, again] as const),
+        Effect.map(
+          readCanonical(file.path, second.bytes),
+          (again) => [second.text, again, isNfcDocument(again)] as const,
+        ),
       );
-  if (text !== nfc(text) || !isNfcDocument(stored)) {
+  if (!held || text !== nfc(text)) {
     return yield* refusedAt(
       file.path,
       "reader-refusal",
@@ -476,12 +504,13 @@ export const canonicalOf = Effect.fnUntraced(function* canonicalOf(
  *
  * @param path - The document's path, which a refusal names.
  * @param document - The document as crust read it.
- * @returns The text; the canonical form's refusal.
+ * @returns The text, and its UTF-8 bytes, which the reader reads back; the canonical form's
+ *   refusal.
  */
 const canonicalTextOf = (
   path: string,
   document: XmlDocument,
-): Effect.Effect<string, ImportRefused> =>
+): Effect.Effect<{ readonly bytes: Uint8Array; readonly text: string }, ImportRefused> =>
   Effect.map(
     Effect.fromResult(canonicalize(nfcDocument(document))).pipe(
       Effect.mapError((refused) =>
@@ -492,7 +521,7 @@ const canonicalTextOf = (
         ),
       ),
     ),
-    (bytes) => utf8.decode(bytes),
+    (bytes) => ({ bytes, text: utf8.decode(bytes) }),
   );
 
 /**
@@ -500,13 +529,14 @@ const canonicalTextOf = (
  * judgment and every fact reads, so a fact's position is the stored text's by construction.
  *
  * @param path - The document's path, which a refusal names.
- * @param text - The canonical text.
+ * @param bytes - The canonical text's UTF-8 bytes, as the canonical form wrote them.
  * @returns Its tree; the reader's refusal.
  */
-const readCanonical = (path: string, text: string): Effect.Effect<XmlDocument, ImportRefused> =>
-  readXml(new TextEncoder().encode(text)).pipe(
-    Effect.mapError((refused) => codecRefusalOf(refused, path)),
-  );
+const readCanonical = (
+  path: string,
+  bytes: Uint8Array,
+): Effect.Effect<XmlDocument, ImportRefused> =>
+  readXml(bytes).pipe(Effect.mapError((refused) => codecRefusalOf(refused, path)));
 
 /**
  * Whether every character a document's tree holds is in NFC, each text run, attribute value,

@@ -687,11 +687,11 @@ describe("rosters and value fields", () => {
                 );
                 assert.deepStrictEqual(
                   handles.map((handle) => result.codeOf(handle)),
-                  handles.map((_, at) => Option.some(at)),
+                  handles.map((_, at) => at),
                 );
-                assert.deepStrictEqual(
-                  absent.map((value) => result.codeOf(value)),
-                  absent.map(() => Option.none()),
+                assert.isTrue(
+                  absent.every((value) => result.codeOf(value) === undefined),
+                  "a string the roster does not hold has no code",
                 );
                 assert.deepStrictEqual(
                   [...handles, ...absent].map((value) => result.has(value)),
@@ -733,8 +733,12 @@ describe("rosters and value fields", () => {
 
               assert.deepStrictEqual(space.handles, codes);
               assert.deepStrictEqual(
-                [...codes, ...absent].map((value) => space.codeOf(value)),
-                [...codes.map((_, code) => Option.some(code)), ...absent.map(() => Option.none())],
+                codes.map((value) => space.codeOf(value)),
+                codes.map((_, code) => code),
+              );
+              assert.isTrue(
+                absent.every((value) => space.codeOf(value) === undefined),
+                "a string no numeral below n spells has no code",
               );
               assert.deepStrictEqual(
                 [...codes, ...absent].map((value) => space.has(value)),

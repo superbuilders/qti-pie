@@ -612,9 +612,7 @@ const judgeElement = (
     breaches.push({ law, node: path, read, start });
   const governs = element.governs;
 
-  const isBanned = tables.banned(kind).intersection(ancestry);
-  const missingAncestry = tables.needs(kind).difference(ancestry);
-  if (isBanned.size > 0 || missingAncestry.size > 0) {
+  if (!tables.banned(kind).isDisjointFrom(ancestry) || !tables.needs(kind).isSubsetOf(ancestry)) {
     breach("N6 ancestry", { ancestry: [...ancestry].join(" ") });
   }
 
