@@ -21,7 +21,7 @@ import type { SlotEncoding } from "#timeback/schema.ts";
  * converted test's `urn:timeback:item:` hrefs, and any other `urn:timeback:` text a writer may
  * send, are no placeholder.
  */
-const reservedPrefixes = ["urn:timeback:media:", "urn:timeback:source"] as const;
+export const reservedPrefixes = ["urn:timeback:media:", "urn:timeback:source"] as const;
 
 /**
  * Whether a sent text holds a placeholder's namespace ({@link reservedPrefixes}).
