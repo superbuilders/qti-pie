@@ -1119,6 +1119,44 @@ const isHttpsModuleLocation = (value: string): boolean =>
   httpsModuleLocation.test(collapsed(value));
 
 /**
+ * The media types the policy serves: each extension's (`extensionMediaTypes`) and each kinded
+ * extension's types (`kindedMediaTypes`), the media an `object` may declare.
+ */
+const mediaTypesServed: ReadonlySet<string> = new Set<string>([
+  ...Object.values(extensionMediaTypes),
+  ...Object.keys(kindedMediaTypes),
+]);
+
+/**
+ * An absolute `https` URI as written: its scheme and an authority.
+ */
+const httpsAddress = regex("^https://[^/?#\\s]+", "iu");
+
+/**
+ * Whether a reference is an embedded page's address, admitted as written: an `object`'s `data`
+ * whose required `type` (the ASI XSD's ObjectDType, MimeTypeDType) declares a type the media policy
+ * serves no medium as, such as `text/html`, outside a `qti-media-interaction`, whose `object` is
+ * the medium the candidate plays (information model §5.92) whatever it declares, named by an
+ * absolute `https` URI. Decided by the element, its parent and its declared type alone, never its
+ * host (QTI-service, 2026-12-11, EMBEDDED-WEB-PAGE). An object of a media type, one in a media
+ * interaction, and a page by `http`, protocol-relative or `data:` address stay media, held to the
+ * package.
+ *
+ * @param reference - The reference.
+ * @returns Whether it is an embedded page's https address.
+ */
+const isEmbeddedPage = (reference: FileReference): boolean =>
+  reference.kind === "object" &&
+  Option.exists(reference.name, (attribute) => attribute === "data") &&
+  reference.parentKind !== "qti-media-interaction" &&
+  Option.exists(
+    reference.declared,
+    (declared) =>
+      !mediaTypesServed.has(collapsed(declared).split(";")[0]?.trim().toLowerCase() ?? ""),
+  ) &&
+  httpsAddress.test(collapsed(reference.written));
+
+/**
  * Every medium a document names outside its package (`media-external`): each attribute of
  * {@link mediaAttributes} whose value, or `srcset` candidate, has a URI scheme or a leading `/`.
  * Every medium lives in the one bucket addressed by its SHA-256, which only a package's own entries
@@ -1129,19 +1167,22 @@ const isHttpsModuleLocation = (value: string): boolean =>
  * @returns Its breaches, in document order.
  */
 const externalMediaOf = (document: AdmittedDocument): readonly Problem[] =>
-  fileReferencesOf(document).flatMap(({ kind, name, written }) =>
-    Option.exists(name, (attribute) => mediaAttributes.has(`${kind} ${attribute}`)) &&
-    outsideForm.test(written) &&
+  fileReferencesOf(document).flatMap((reference) =>
+    Option.exists(reference.name, (attribute) =>
+      mediaAttributes.has(`${reference.kind} ${attribute}`),
+    ) &&
+    outsideForm.test(reference.written) &&
     !(
-      kind === "qti-interaction-module" &&
-      Option.exists(name, (attribute) => moduleLocationNames.has(attribute)) &&
-      isHttpsModuleLocation(written)
-    )
+      reference.kind === "qti-interaction-module" &&
+      Option.exists(reference.name, (attribute) => moduleLocationNames.has(attribute)) &&
+      isHttpsModuleLocation(reference.written)
+    ) &&
+    !isEmbeddedPage(reference)
       ? [
           ruled(
             document.path,
             "media-external",
-            `its ${kind}'s ${Option.getOrElse(name, () => "")} names ${written}, outside the package: every medium is an entry of its package, stored in the one bucket by its digest. Put the file in the package and name it by its path`,
+            `its ${reference.kind}'s ${Option.getOrElse(reference.name, () => "")} names ${reference.written}, outside the package: every medium is an entry of its package, stored in the one bucket by its digest. Put the file in the package and name it by its path; an object that embeds a page declares the page's type and names it by its https address`,
           ),
         ]
       : [],
@@ -1615,6 +1656,7 @@ const referencedMediaOf = (
 
 export { fileReferencesOf } from "#pantry/import/references.ts";
 import { fileReferencesOf } from "#pantry/import/references.ts";
+import type { FileReference } from "#pantry/import/references.ts";
 
 /**
  * Read the package at `location`, and admit it ({@link admitEntries}).

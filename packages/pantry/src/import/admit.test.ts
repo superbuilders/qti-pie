@@ -651,6 +651,58 @@ describe("import/admit.ts, media-external", () => {
     }),
   );
 
+  it.effect(
+    "admits an object that declares a page's type, outside a media interaction, by its https address as written",
+    () =>
+      Effect.gen(function* anEmbeddedPage() {
+        assert.deepStrictEqual(
+          yield* refusedWith(
+            '<p><object data="https://player.example.org/lesson?id=1" type="text/html">A lesson</object></p>',
+          ),
+          [],
+          "the ASI XSD requires object@type, and text/html is no medium the policy serves: an embedded page (EMBEDDED-WEB-PAGE)",
+        );
+      }),
+  );
+
+  it.effect("refuses an object that declares a medium's type by a host's URL", () =>
+    Effect.gen(function* aMediumObject() {
+      assert.include(
+        yield* refusedWith(
+          '<p><object data="https://cdn.example.org/a.svg" type="image/svg+xml">An SVG</object></p>',
+        ),
+        "media-external",
+      );
+    }),
+  );
+
+  it.effect("refuses an embedded page named by http, protocol-relative or data: address", () =>
+    Effect.gen(function* aPageNotByHttps() {
+      const page = (address: string) =>
+        refusedWith(`<p><object data="${address}" type="text/html">A lesson</object></p>`);
+      assert.include(yield* page("http://player.example.org/lesson"), "media-external", "http");
+      assert.include(
+        yield* page("//player.example.org/lesson"),
+        "media-external",
+        "protocol-relative",
+      );
+      assert.include(yield* page("data:text/html,%3Cp%3EA%3C%2Fp%3E"), "media-external", "data:");
+    }),
+  );
+
+  it.effect(
+    "refuses a page-typed object in a media interaction, whose object is the medium played (§5.92)",
+    () =>
+      Effect.gen(function* aMediaInteractionObject() {
+        assert.include(
+          yield* refusedWith(
+            '<qti-media-interaction response-identifier="RESPONSE"><object data="https://player.example.org/lesson" type="text/html">A lesson</object></qti-media-interaction>',
+          ),
+          "media-external",
+        );
+      }),
+  );
+
   it.effect("refuses an object data", () =>
     Effect.gen(function* anObjectData() {
       assert.include(
