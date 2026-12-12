@@ -249,6 +249,10 @@ export const documentLaws = {
     source:
       "TimeBack's PUT (beyond-qti-2 http/auth.ts assertMayWrite): a caller restricted to its own documents (adminOwn without admin) may not write another's, or any without a subject: 403, after 404 and before 412, decided in the write's own statement (lane TIMEBACK-PERF, D1)",
   },
+  "Owner live once": {
+    source:
+      "lane FILTER-KEYED's design and QTI-service's ruling (2026-12-12): a live key has one current owner, the one its live change states at its ownerSeq, so an owner's list (filter=owner=) reads each live key it owns once, never a superseded owner's or a withdrawn key's",
+  },
   "Reference target": {
     source:
       "plan §3 (tests across packages), timeback-layer-review F1-F3 and design T: each external reference of a bundled document names a key of its kind, as its bytes say, whether or not that key exists, keyed by pantry's DocumentReference row, and every one has its target",
@@ -3810,8 +3814,59 @@ export const LiveFacet = g.derived(
 );
 
 /**
- * Timeback's lists' level above {@link Timeback}: {@link LiveFacet} alone, a stored derived relation
- * over the stored {@link LiveEntry}, which grizzle admits only a level above the relation it reads.
- * Every login of the installation is over it, so each write keeps it.
+ * Each live key's current owner beside the fields its lists sort by (lane FILTER-KEYED): a key
+ * whose change states an owner, and the owner its `DocumentOwner` fact at the change's `ownerSeq`
+ * holds. It reads the stored {@link LiveEntry}, a level below it, and the one fact relation an
+ * owner is, so it is stored, and a write keeps it from the live row its own key's change moved, one
+ * probe of `DocumentOwner`. A key holds one row at most ("Owner live once"): its one live change
+ * states one owner, at its `ownerSeq`. A filter that requires `owner=` (`filterOwner*` of
+ * `#timeback/filters.ts`) reads one range of an index over its sort: the owner's live keys alone,
+ * in the page's order, never the kind. The owner is read by its digest, which every index holds
+ * beside the sort it pages by, as {@link LiveFacet}'s value is: an owner's 256 bytes
+ * ({@link OwnerSub}) do not fit one index row beside a title's order key and an identifier.
  */
-export const TimebackLists = g.schema.extend([Timeback], "TimebackLists", [LiveFacet], []);
+export const LiveOwner = g.derived(
+  "LiveOwner",
+  g.query(Timeback).rule((r) => {
+    const e = g.v(LiveEntry, "ownedEntry");
+    const { owner } = g.v(DocumentOwner, "ownedFact");
+
+    return r
+      .match(LiveEntry, {
+        at: e.at,
+        createdAt: e.createdAt,
+        hasOwner: true,
+        identifier: e.identifier,
+        kind: e.kind,
+        ordinal: e.ordinal,
+        ownerSeq: e.ownerSeq,
+        titleOrder: e.titleOrder,
+        updatedAt: e.updatedAt,
+      })
+      .match(DocumentOwner, { identifier: e.identifier, kind: e.kind, owner, seq: e.ownerSeq })
+      .find({
+        at: e.at,
+        createdAt: e.createdAt,
+        identifier: e.identifier,
+        kind: e.kind,
+        ordinal: e.ordinal,
+        owner,
+        ownerDigest: g.Crypto.sha256(owner),
+        titleOrder: e.titleOrder,
+        updatedAt: e.updatedAt,
+      });
+  }),
+);
+
+/**
+ * Timeback's lists' level above {@link Timeback}: {@link LiveFacet} and {@link LiveOwner}, stored
+ * derived relations over the stored {@link LiveEntry}, which grizzle admits only a level above the
+ * relation it reads, and the law that a live key has one current owner. Every login of the
+ * installation is over it, so each write keeps them.
+ */
+export const TimebackLists = g.schema.extend(
+  [Timeback],
+  "TimebackLists",
+  [LiveFacet, LiveOwner],
+  [named("Owner live once", g.key(g.on(LiveOwner, "identifier", "kind")))],
+);

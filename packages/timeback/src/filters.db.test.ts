@@ -133,6 +133,11 @@ const holds = (op: Op, sign: number) =>
  * program takes it (its relation's type, polarity and row).
  */
 interface Clause {
+  /**
+   * The owner a driver reads off `DocumentOwner`'s key where the clause is `owner=`
+   * (`filterOwner*`), which then sends it as its own parameter rather than among the clauses.
+   */
+  readonly drivesOwner?: string;
   readonly label: string;
   readonly ne: boolean;
   readonly oracle: (row: Row) => boolean;
@@ -244,6 +249,7 @@ const textClause = (
   bound: string,
   stored: string,
 ): Clause => ({
+  ...(field === "owner" && op === "eq" ? { drivesOwner: bound } : {}),
   label: `${field} ${op} ${bound}`,
   ne: op === "ne",
   oracle: (row) => {
@@ -362,7 +368,13 @@ const testFacetTemplates = [0, 1, 2] as const;
 /**
  * What a case reaches.
  */
-type Situation = "and" | "or" | "a facet" | "an absent value" | "a value of many";
+type Situation =
+  | "and"
+  | "or"
+  | "a facet"
+  | "an absent value"
+  | "a value of many"
+  | "an owner driver";
 
 describe("a filtered list", () => {
   it.live(
@@ -864,6 +876,30 @@ describe("a filtered list", () => {
                 db.workload.filterCountOf.once({ facts: {}, params }),
               ]);
             };
+            const ownerDrivenOf = (
+              kind: "item" | "test",
+              owner: string,
+              clauses: readonly Clause[],
+              facet: Facet,
+            ) => {
+              const rows = noRows();
+              for (const clause of clauses) {
+                if (clause.drivesOwner === undefined) {
+                  clause.program(rows, true);
+                }
+              }
+              facet.relation?.(rows);
+              const params = { ...rows, kind, owner };
+
+              return Effect.all([
+                db.workload.filterOwnerIdentifierAsc.once({
+                  facts: {},
+                  params,
+                  window: { anchor: { kind: "start" }, size: 100 },
+                }),
+                db.workload.filterOwnerCountOf.once({ facts: {}, params }),
+              ]);
+            };
             const caseOf = (
               kind: "item" | "test",
               junction: "AND" | "OR",
@@ -913,6 +949,29 @@ describe("a filtered list", () => {
                   BigInt(expected.length),
                   `${label}: the count`,
                 );
+                const driver = clauses.find((clause) => clause.drivesOwner !== undefined);
+                if (
+                  driver?.drivesOwner !== undefined &&
+                  (junction === "AND" || clauses.every((clause) => clause === driver))
+                ) {
+                  note("an owner driver");
+                  const [driven, drivenCount] = yield* ownerDrivenOf(
+                    kind,
+                    driver.drivesOwner,
+                    clauses,
+                    facet,
+                  );
+                  assertThat(
+                    [...driven].map((row) => row.identifier),
+                    setOf(expected),
+                    `${label}: the keys the owner driver lists`,
+                  );
+                  assert.strictEqual(
+                    [...drivenCount][0]?.found ?? 0n,
+                    BigInt(expected.length),
+                    `${label}: the owner driver's count`,
+                  );
+                }
               });
 
             const ops = ["eq", "ge", "gt", "le", "lt", "ne"] as const;
@@ -1082,6 +1141,7 @@ describe("a filtered list", () => {
                     "a facet",
                     "an absent value",
                     "a value of many",
+                    "an owner driver",
                   ]),
                   generator: (source) => ({
                     facet: source.draw(element(itemFacetTemplates)),

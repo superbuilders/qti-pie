@@ -10,8 +10,20 @@
  * those of which one must (`…Any`): a key is listed where no required clause fails, and some
  * alternative holds or none was sent. Parsing, every 400, the bounds' forms (`titleOrderOf` of a
  * title, a time's microseconds, a count's negative bound folded) and the tests' and stimuli's regex
- * `query=` are the caller's. A page reads every live key of the kind once, as TimeBack's filtered
- * pages did, and probes it once a clause it is sent: each rule is of one field and reads nothing
+ * `query=` are the caller's.
+ *
+ * A page is driven (lane FILTER-KEYED): it reads the keys one clause the filter requires admits, by
+ * that clause's index, and tests each such key at its own key ({@link allFails} and
+ * {@link anyHolds}), never the kind. Each driver is its own family of members, so no statement
+ * reads another driver's rows: an `owner=` clause's (`filterOwner*`, one range of
+ * `#timeback/schema.ts`'s `LiveOwner` in the page's order). Its page costs O(log n + offset + size)
+ * reads when its rows pass, at most O(log n + d), d the owner's live keys, plus a probe a clause a
+ * key read; the driving clause is the driver's own parameters and is not sent again among the
+ * clauses. A filter that requires no clause a driver reads (`!=` clauses alone, counts,
+ * `metadata.*`, an item's test facets, `search=`, or an `OR`) is the general family's (`filter*`),
+ * answered, never refused, by a walk of the kind's live keys in the page's order, each tested:
+ * O(offset + size / s) keys, s the share the filter keeps, at most the kind's live keys, which its
+ * count reads. Each rule of {@link allFails} and {@link anyHolds} is of one field and reads nothing
  * unless the call sends a clause of that field (an uncorrelated `EXISTS`, PostgreSQL's one-time
  * filter), and a required clause's failure reads the key's `LiveEntry` row once, by the clause's
  * negated comparison or the absence of a fact that meets it read off the fact's key. A `metadata.*`
@@ -31,6 +43,7 @@ import {
   ListTextField,
   ListTimeField,
   LiveEntry,
+  LiveOwner,
   MetadataFacet,
   MetadataFacetKind,
   MetadataPath,
@@ -39,6 +52,7 @@ import {
   ReferenceTarget,
   TestModeKind,
   Timeback,
+  TimebackLists,
   VersionDocument,
   VersionItemCount,
   VersionItemType,
@@ -1340,8 +1354,13 @@ const matching = g.query(Timeback).rule((r) => {
 });
 
 /**
- * A kind's filtered listing, unordered: each listed key's `LiveEntry` key and the fields lists sort
- * by, as `#timeback/logins.ts`'s unfiltered listing.
+ * A kind's filtered listing driven by no clause, unordered: each live key of the kind the filter
+ * lists, with the fields lists sort by, as `#timeback/logins.ts`'s unfiltered listing. A call none
+ * of whose required clauses a driver reads (`!=` clauses alone, counts, `metadata.*`, an item's
+ * test facets, `search=`, an `OR`) is answered here, never refused: a page walks the kind's live
+ * keys in its own order by `LiveEntry`'s index of that order and tests each, until its window's
+ * rows pass, O(offset + size / s) keys read, s the share of keys the filter keeps, and a probe a
+ * clause each; at most the kind's live keys, which its count reads.
  */
 const filteredOf = g.query(Timeback).rule((r) => {
   const listed = matching.bind({
@@ -1375,12 +1394,95 @@ const filteredOf = g.query(Timeback).rule((r) => {
 });
 
 /**
+ * The owner a driven filter's `owner=` clause names: any value an `owner` clause's may be, so a
+ * value no stored owner can be (past `OwnerSub`'s bytes or characters) lists nothing, as the
+ * clause does among the others, never a refused call. It is read by its digest, and compared
+ * whole.
+ */
+const ownerParam = g.param("owner", ListFactValue);
+
+/**
+ * A kind's filtered listing driven by its `owner=` clause, unordered: the owner's live keys of the
+ * kind, one range of a {@link LiveOwner} index over the page's sort (its owner read by its digest),
+ * each tested at its own key by {@link allFails} and {@link anyHolds}. A page reads the range in
+ * its order and stops once its window's rows pass: O(log n + w) reads, w the owner's live keys up
+ * to the window's end, at most d, the owner's live keys of the kind, plus a probe a clause a key
+ * read; a count reads the d. Never the kind's other keys, a superseded owner's or a withdrawn key.
+ */
+const ownerDrivenOf = g.query(TimebackLists).rule((r) => {
+  const fails = allFails.bind({
+    countAll: r.relation("countAll", countClause),
+    countAllNe: r.relation("countAllNe", countNeClause),
+    itemFacets: r.relation("itemFacets", itemFacetClause),
+    kind: listKind,
+    metaAll: r.relation("metaAll", metaClause),
+    metaAllNe: r.relation("metaAllNe", metaNeClause),
+    modes: r.relation("modes", modeClause),
+    prompts: r.relation("prompts", promptClause),
+    textAll: r.relation("textAll", textClause),
+    textAllNe: r.relation("textAllNe", textNeClause),
+    timeAll: r.relation("timeAll", timeClause),
+    timeAllNe: r.relation("timeAllNe", timeNeClause),
+  });
+  const holds = anyHolds.bind({
+    countAny: r.relation("countAny", countClause),
+    countAnyNe: r.relation("countAnyNe", countNeClause),
+    kind: listKind,
+    metaAny: r.relation("metaAny", metaClause),
+    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+    textAny: r.relation("textAny", textClause),
+    textAnyNe: r.relation("textAnyNe", textNeClause),
+    timeAny: r.relation("timeAny", timeClause),
+    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+  });
+  const { at, createdAt, identifier, ordinal, owner, titleOrder, updatedAt } = g.v(
+    LiveOwner,
+    "owned",
+  );
+
+  return r
+    .match(LiveOwner, {
+      at,
+      createdAt,
+      identifier,
+      kind: listKind,
+      ordinal,
+      owner,
+      ownerDigest: g.Crypto.sha256(ownerParam),
+      titleOrder,
+      updatedAt,
+    })
+    .where(
+      g.Logic.and([
+        g.Logic.eq(owner, ownerParam),
+        r.not(fails, { identifier }),
+        g.Logic.or([
+          r.exists(holds, { identifier }),
+          g.Logic.not(
+            g.Logic.or([
+              r.exists(r.relation("countAny", countClause), {}),
+              r.exists(r.relation("countAnyNe", countNeClause), {}),
+              r.exists(r.relation("metaAny", metaClause), {}),
+              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
+              r.exists(r.relation("textAny", textClause), {}),
+              r.exists(r.relation("textAnyNe", textNeClause), {}),
+              r.exists(r.relation("timeAny", timeClause), {}),
+              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
+            ]),
+          ),
+        ]),
+      ]),
+    )
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
  * The direction a list's ties run in, against its sort's (TimeBack's `column ASC, id DESC`).
  */
 const against = { asc: "desc", desc: "asc" } as const;
 
 /**
- * Build a filtered listing in one sort, its ties as an unfiltered list's.
+ * Build a filtered listing driven by no clause in one sort, its ties as an unfiltered list's.
  *
  * @param sort - The field.
  * @param order - The direction.
@@ -1395,7 +1497,7 @@ const filteredListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order
   );
 
 /**
- * Build a filtered listing in identifier order.
+ * Build a filtered listing driven by no clause in identifier order.
  *
  * @param order - The direction.
  * @returns The ordered query.
@@ -1404,7 +1506,32 @@ const filteredIdentifierListingOf = (order: "asc" | "desc") =>
   filteredOf.orderBy(["identifier", order], ["at", order]);
 
 /**
- * A filtered list's `total`: the count of the keys it lists.
+ * Build a filtered listing driven by its `owner=` clause in one sort, its ties as an unfiltered
+ * list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const ownerListingOf = (sort: "createdAt" | "titleOrder" | "updatedAt", order: "asc" | "desc") =>
+  ownerDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by its `owner=` clause in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const ownerIdentifierListingOf = (order: "asc" | "desc") =>
+  ownerDrivenOf.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * A filtered list's `total` driven by no clause: the count of the keys it lists.
  */
 export const filterCountOf = g.answered(
   g.query(Timeback).rule((r) => {
@@ -1437,8 +1564,48 @@ export const filterCountOf = g.answered(
 );
 
 /**
+ * A filtered list's `total` driven by its `owner=` clause.
+ */
+export const filterOwnerCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = ownerDrivenOf.bind({
+      countAll: r.relation("countAll", countClause),
+      countAllNe: r.relation("countAllNe", countNeClause),
+      countAny: r.relation("countAny", countClause),
+      countAnyNe: r.relation("countAnyNe", countNeClause),
+      itemFacets: r.relation("itemFacets", itemFacetClause),
+      kind: listKind,
+      metaAll: r.relation("metaAll", metaClause),
+      metaAllNe: r.relation("metaAllNe", metaNeClause),
+      metaAny: r.relation("metaAny", metaClause),
+      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+      modes: r.relation("modes", modeClause),
+      owner: ownerParam,
+      prompts: r.relation("prompts", promptClause),
+      textAll: r.relation("textAll", textClause),
+      textAllNe: r.relation("textAllNe", textNeClause),
+      textAny: r.relation("textAny", textClause),
+      textAnyNe: r.relation("textAnyNe", textNeClause),
+      timeAll: r.relation("timeAll", timeClause),
+      timeAllNe: r.relation("timeAllNe", timeNeClause),
+      timeAny: r.relation("timeAny", timeClause),
+      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+    });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "ownerCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
+
+/**
  * The reader's filtered lists: every sort of the unfiltered lists, each a keyed and numbered
- * window, and their count. A page's replies are `repliesOf`'s.
+ * window, and their count, driven by no clause (`filter*`) or by an `owner=` clause the filter
+ * requires (`filterOwner*`). A page's replies are `repliesOf`'s.
  */
 export const filterMembers = {
   filterCountOf,
@@ -1446,6 +1613,15 @@ export const filterMembers = {
   filterCreatedAtDesc: g.answered(g.paged(filteredListingOf("createdAt", "desc"))),
   filterIdentifierAsc: g.answered(g.paged(filteredIdentifierListingOf("asc"))),
   filterIdentifierDesc: g.answered(g.paged(filteredIdentifierListingOf("desc"))),
+  filterOwnerCountOf,
+  filterOwnerCreatedAtAsc: g.answered(g.paged(ownerListingOf("createdAt", "asc"))),
+  filterOwnerCreatedAtDesc: g.answered(g.paged(ownerListingOf("createdAt", "desc"))),
+  filterOwnerIdentifierAsc: g.answered(g.paged(ownerIdentifierListingOf("asc"))),
+  filterOwnerIdentifierDesc: g.answered(g.paged(ownerIdentifierListingOf("desc"))),
+  filterOwnerTitleAsc: g.answered(g.paged(ownerListingOf("titleOrder", "asc"))),
+  filterOwnerTitleDesc: g.answered(g.paged(ownerListingOf("titleOrder", "desc"))),
+  filterOwnerUpdatedAtAsc: g.answered(g.paged(ownerListingOf("updatedAt", "asc"))),
+  filterOwnerUpdatedAtDesc: g.answered(g.paged(ownerListingOf("updatedAt", "desc"))),
   filterTitleAsc: g.answered(g.paged(filteredListingOf("titleOrder", "asc"))),
   filterTitleDesc: g.answered(g.paged(filteredListingOf("titleOrder", "desc"))),
   filterUpdatedAtAsc: g.answered(g.paged(filteredListingOf("updatedAt", "asc"))),

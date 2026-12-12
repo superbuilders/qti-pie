@@ -106,10 +106,11 @@ const metadataPerKey = 31;
  * 4 (the change it follows read, its own row, and `CurrentChange`'s join), `CurrentChange`'s own
  * stored rows one fewer (lane TIMEBACK-PERF). The stored tables are named by grizzle's digests:
  * `__stored_dqocumdrd6` is `CurrentChange`'s, `__stored_phdvanga7z` `LiveEntry`'s,
- * `__stored_g56marvqho` `LiveFacet`'s (renamed from `__stored_n437c4f6um` when its subject and
- * grade rules stopped reading `hasMetadata`, lane SOURCE-LISTS). "Current content JSON" costs 2
- * (the changed `CurrentChange` row read and one probe of `VersionJson`'s key, the containment's
- * bound: one B-tree descent a changed row, lane HIST-CONTENT).
+ * `__stored_ur2orzr5mw` `LiveOwner`'s, `__stored_g56marvqho` `LiveFacet`'s (renamed from
+ * `__stored_n437c4f6um` when its subject and grade rules stopped reading `hasMetadata`, lane
+ * SOURCE-LISTS). "Current content JSON" costs 2 (the changed `CurrentChange` row read and one probe
+ * of `VersionJson`'s key, the containment's bound: one B-tree descent a changed row, lane
+ * HIST-CONTENT).
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   __stored_dqocumdrd6: 3,
@@ -127,6 +128,23 @@ const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   version_item_type: 1,
   version_json: 1,
   version_listing: 3,
+};
+
+/**
+ * The descents an owned key makes of each relation in an `itemsMetadataWrite` call, held exactly
+ * beside {@link metadataRegressedPerKey}'s ownerless record: the ownerless record and LiveOwner's
+ * upkeep, 5 a key, its row moved with its key's change. LiveOwner's own table 3 (the old row found
+ * and deleted, the new row's key and "Owner live once"), `DocumentOwner` 1 (its rule's probe of the
+ * owner at the change's `ownerSeq`) and `LiveEntry` 1 (the moved row its upkeep reads): 68 descents
+ * a key against the ownerless 63, measured with LiveOwner stored (read by the reader's
+ * `filterOwner*` members) at qti-pie zvqlxovy, grizzle 8e1520b0 (lane FILTER-KEYED, 2026-12-12).
+ * The target, {@link metadataPerKey}, holds of both: the `it.fails` case below asserts it of each.
+ */
+const ownedRegressedPerKey: Readonly<Record<string, number>> = {
+  ...metadataRegressedPerKey,
+  __stored_phdvanga7z: (metadataRegressedPerKey["__stored_phdvanga7z"] ?? 0) + 1,
+  __stored_ur2orzr5mw: 3,
+  document_owner: 1,
 };
 
 /**
@@ -199,11 +217,13 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     pool: { instances: 1, kind: "kept" },
   });
   const items: readonly Published[] = yield* Effect.forEach(
-    Array.from({ length: moreRefs + moreKeys + fewKeys }, (_, k) => k),
+    Array.from({ length: moreRefs + 2 * (moreKeys + fewKeys) }, (_, k) => k),
     (k) => publishedOf(`${run}-item-${String(k)}`, itemShape),
   );
   const refItems = items.slice(0, moreRefs);
-  const metadataItems = items.slice(moreRefs);
+  const metadataItems = items.slice(moreRefs, moreRefs + fewKeys + moreKeys);
+  const ownedItems = items.slice(moreRefs + fewKeys + moreKeys);
+  const ownedNames = new Set(ownedItems.map((item) => item.identifier));
   const tests = yield* Effect.forEach([fewRefs, moreRefs], (refs, k) =>
     publishedOf(`${run}-test-${String(k)}`, {
       itemRefs: refItems.slice(0, refs).map((item) => item.identifier),
@@ -218,7 +238,24 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
         facts: {},
         params: { feedbackOrdinal: 0n, floor: 0n, ordinal: 0n },
       });
-      const loaded = yield* db.workload.loadItemPublished.once(loadInputOf(items));
+      const input = loadInputOf(items);
+      const loaded = yield* db.workload.loadItemPublished.once({
+        ...input,
+        facts: {
+          insert: {
+            ...input.facts.insert,
+            DocumentChange: input.facts.insert.DocumentChange.map((change) => ({
+              ...change,
+              hasOwner: ownedNames.has(change.identifier),
+            })),
+            DocumentOwner: input.facts.insert.DocumentChange.flatMap((change) =>
+              ownedNames.has(change.identifier)
+                ? [{ identifier: change.identifier, kind: change.kind, owner: "owner", seq: 0n }]
+                : [],
+            ),
+          },
+        },
+      });
       assert.strictEqual(loaded._tag, "accepted", "the items are loaded");
     }),
     loader,
@@ -249,7 +286,7 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     { local: true },
   );
 
-  const [metadataFew, metadataMore] = yield* Effect.provide(
+  const [metadataFew, metadataMore, ownedFew, ownedMore] = yield* Effect.provide(
     Effect.gen(function* bulkMetadata() {
       const db = yield* gRuntime.Db.open(metadataLogin.roles.metadata, {});
       const metadataOf = (batch: readonly Published[]) => ({
@@ -282,8 +319,14 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
       const more = yield* db.workload.itemsMetadataWrite.measure(
         metadataOf(metadataItems.slice(fewKeys, fewKeys + moreKeys)),
       );
+      const fewOwned = yield* db.workload.itemsMetadataWrite.measure(
+        metadataOf(ownedItems.slice(0, fewKeys)),
+      );
+      const moreOwned = yield* db.workload.itemsMetadataWrite.measure(
+        metadataOf(ownedItems.slice(fewKeys, fewKeys + moreKeys)),
+      );
 
-      return [few, more] as const;
+      return [few, more, fewOwned, moreOwned] as const;
     }),
     metadata,
     { local: true },
@@ -365,10 +408,12 @@ const measuredBudgets = Effect.gen(function* measuredBudgets() {
     descentsOf(metadataMore),
     moreKeys - fewKeys,
   );
-  const measured = { metadataSlopes, publishSlopes, replyOfTest, testItemsSlopes };
+  const ownedSlopes = slopesOf(descentsOf(ownedFew), descentsOf(ownedMore), moreKeys - fewKeys);
+  const measured = { metadataSlopes, ownedSlopes, publishSlopes, replyOfTest, testItemsSlopes };
   yield* Console.log(
     JSON.stringify({
       metadataSlopes: Object.fromEntries(metadataSlopes),
+      ownedSlopes: Object.fromEntries(ownedSlopes),
       publishSlopes: Object.fromEntries(publishSlopes),
       replyOfTest: Object.fromEntries(descentsOf(replyOfTest)),
       testItemsSlopes: Object.fromEntries(testItemsSlopes),
@@ -388,7 +433,7 @@ const replyAtKeys: ReadonlyMap<string, number> = new Map([["title_bytes", 2]]);
 describe("Timeback's calls per ref and per key", () => {
   it.live("hold their index descents at this pin's counts a ref and a key", () =>
     Effect.gen(function* budgets() {
-      const { metadataSlopes, publishSlopes, replyOfTest, testItemsSlopes } =
+      const { metadataSlopes, ownedSlopes, publishSlopes, replyOfTest, testItemsSlopes } =
         yield* measuredBudgets;
       for (const [relation, descents] of descentsOf(replyOfTest)) {
         assert.isAtMost(
@@ -415,6 +460,11 @@ describe("Timeback's calls per ref and per key", () => {
         metadataRegressedPerKey,
         "itemsMetadataWrite: a key, each relation, while grizzle 6f78ed2d14's regression stands",
       );
+      assert.deepStrictEqual(
+        Object.fromEntries([...ownedSlopes].filter(([, slope]) => slope !== 0)),
+        ownedRegressedPerKey,
+        "itemsMetadataWrite: an owned key, each relation, LiveOwner's upkeep beside the ownerless record",
+      );
       for (const [relation, bound] of Object.entries(metadataParentsPerKey)) {
         assert.isAtMost(
           metadataSlopes.get(relation) ?? 0,
@@ -426,11 +476,13 @@ describe("Timeback's calls per ref and per key", () => {
   );
   it.live.fails("holds itemsMetadataWrite at its target descents a key", () =>
     Effect.gen(function* metadataTarget() {
-      const { metadataSlopes } = yield* measuredBudgets;
+      const { metadataSlopes, ownedSlopes } = yield* measuredBudgets;
+      const total = (slopes: ReadonlyMap<string, number>) =>
+        [...slopes.values()].reduce((sum, slope) => sum + slope, 0);
       assert.isAtMost(
-        [...metadataSlopes.values()].reduce((sum, slope) => sum + slope, 0),
+        Math.max(total(metadataSlopes), total(ownedSlopes)),
         metadataPerKey,
-        "itemsMetadataWrite: a key",
+        "itemsMetadataWrite: a key, ownerless or owned",
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
