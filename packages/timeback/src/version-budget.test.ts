@@ -105,6 +105,7 @@ const mungedOf = (sent: string): Munged => ({
   responseRenames: [],
   responseShifts: [],
   rootTitle: utf8("Number Line Question"),
+  rubrics: [],
   sourceRoot: "budget",
   sourceSlots: [],
   structure: noMungedStructure,

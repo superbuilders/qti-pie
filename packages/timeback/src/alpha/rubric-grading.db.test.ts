@@ -44,6 +44,7 @@ import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged } from "#timeback/munged.ts";
 import { noMungedStructure } from "#timeback/munged.ts";
 import { sentKeysAt } from "#timeback/put-input.ts";
+import { sentDocumentOf } from "#timeback/sent.ts";
 import { itemFactsOf, noMediaVerdicts, publishFactsOf, versionFactsAt } from "#timeback/publish.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import * as g from "@bjornpagen/grizzle";
@@ -145,19 +146,23 @@ const loadedOf = (identifier: string, source: string, ordinal: bigint) =>
       structure: noMungedStructure,
       text: converted.text,
     };
-    const published = yield* publishFactsOf(new TextEncoder().encode(source), munged, {
-      columns: Option.none(),
-      identifier,
-      kind: "item",
-      name: identifier,
-      received: source,
-      row: Option.some({
-        body: new TextEncoder().encode(JSON.stringify({ identifier, title: identifier })),
-        content: new TextEncoder().encode(JSON.stringify({ identifier })),
-        title,
-      }),
-      verdicts: noMediaVerdicts,
-    });
+    const published = yield* publishFactsOf(
+      yield* sentDocumentOf(new TextEncoder().encode(source)),
+      munged,
+      {
+        columns: Option.none(),
+        identifier,
+        kind: "item",
+        name: identifier,
+        received: source,
+        row: Option.some({
+          body: new TextEncoder().encode(JSON.stringify({ identifier, title: identifier })),
+          content: new TextEncoder().encode(JSON.stringify({ identifier })),
+          title,
+        }),
+        verdicts: noMediaVerdicts,
+      },
+    );
     const micros = g.mintOf(documentTimeKey)(changedAt);
     const key = { identifier, kind: "item" as const };
 
