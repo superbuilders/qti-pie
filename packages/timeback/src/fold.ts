@@ -13,11 +13,13 @@
  * it, so both sides of a search are folded by this one function: the database stores the folds
  * and never computes one.
  *
- * A text is folded in NFC, as the store holds every text and admission holds a title, and the
- * fold itself is not normalized: upstream lowered its texts and normalized none. Where lowering a
- * code point leaves NFC (`T` and U+0308 is in NFC, `t` and U+0308 composes to `ẗ`; the code points
- * that can, by `fold.test.ts`), the fold is in no NFC and the store refuses its write as
- * `textNotNfc` at its field, a recorded fate: no such title, prompt or identifier is stored.
+ * A text is folded in NFC, as the store holds every text and admission holds a title, and its
+ * lowercase is normalized to NFC again, as the store holds every text: upstream lowered its texts
+ * and normalized none, so the fold departs from upstream's lowercase exactly where lowering a code
+ * point composes it with a mark that follows (fate FOLD-NFC-1, `docs/spec-readings.md`: 27 code
+ * points, `fold-lower.test.ts`; `T` and U+0308 is in NFC, `t` and U+0308 composes to `ẗ`). There a
+ * pattern written decomposed misses the title upstream's matched, and one written composed matches
+ * where upstream's did not. A write is never refused for its fold (QTI-service, 2026-12-12).
  *
  * @module
  */
@@ -38,12 +40,12 @@ export const auroraLower = (text: string): string =>
   }).join("");
 
 /**
- * A text folded for a list's search: its NFC, lowered as Aurora lowered it.
+ * A text folded for a list's search: its NFC, lowered as Aurora lowered it, in NFC.
  *
  * @param text - The text.
  * @returns Its fold.
  */
-export const folded = (text: string): string => auroraLower(text.normalize("NFC"));
+export const folded = (text: string): string => auroraLower(text.normalize("NFC")).normalize("NFC");
 
 /**
  * The byte at and above which a title's order key escapes a byte: `~`, which sorts above every

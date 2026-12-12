@@ -6545,6 +6545,21 @@ against it. A reading that is not an information-model-over-XSD case says which 
   (census-1211, every admitted item, test and history document, reconciled per shard) the check refuses 0 of
   2,834,580 refs; of the 730 tests, 663 were admitted and pass, 67 that converter refused.
 
+## TimeBack's list search
+
+- [`FOLD-NFC-1`] **A list's fold is Aurora's lowercase of the text's NFC, in NFC: it departs from upstream's
+  `lower()` only where lowering composes a letter with a mark that follows.** TimeBack's `query=` and `search=` read
+  `lower(title COLLATE "en_US.utf8")` (beyond-qti-2 `src/db/list-predicates.ts`), which Aurora computed by glibc
+  2.26's `towlower`, one code point to one, and normalized nothing; the store holds every text in NFC, so a fold
+  (`@qti-pie/timeback/fold.ts` `folded`, stored as `DocumentKey.identifierFolded`, `VersionListing.titleFolded` and
+  `VersionPrompt.promptFolded`) is that lowercase normalized to NFC. Lowering leaves NFC at 27 code points, each
+  before a combining mark its lowercase composes with: `H` `J` `T` `W` `Y` `Ĥ` `İ` `Ȟ` `Ά` `Ή` `Ώ` `Α` `Η` `Ι` `Ρ` `Υ`
+  `Ω` `Ϊ` `Ϋ` `Ḣ` `Ḧ` `Ὰ` `ᾼ` `Ὴ` `ῌ` `Ὼ` `ῼ` (`T` and U+0308 lowers to `t` and U+0308, whose NFC is `ẗ`;
+  `src/fold-lower.test.ts` finds the set over every mark). There a pattern or term written decomposed misses a title
+  upstream's matched, and one written composed matches where upstream's did not. A write is never refused for its
+  fold, which refusing a document upstream stores would be (QTI-service, 2026-12-12, relayed by the release
+  coordinator).
+
 ## The scoring law's reach
 
 - [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own

@@ -9,8 +9,8 @@
  *
  * Beside the table: texts whose fold turns on what no code point alone shows (a final `Σ`, `İ`,
  * a Georgian Mtavruli letter glibc 2.26 does not case), and the code points whose lowering can
- * leave NFC beside a following mark, the fold's recorded fate (the store refuses such a fold as
- * `textNotNfc`), found by an exhaustive search over every combining mark.
+ * leave NFC beside a following mark, where the fold's NFC departs from Aurora's lowercase (fate
+ * FOLD-NFC-1, `docs/spec-readings.md`), found by an exhaustive search over every combining mark.
  *
  * @module
  */
@@ -83,7 +83,7 @@ const lowercasesOf = (text: string): ReadonlyMap<number, number> => {
 /**
  * The code points whose lowercase can leave NFC beside a mark that follows: each, in NFC with some
  * combining mark after it, lowers to a letter that composes with that mark. A fold of a text
- * holding one such pair is in no NFC, and the store refuses it (`#timeback/fold.ts`).
+ * holding one such pair is its lowercase composed, where Aurora's was not (FOLD-NFC-1).
  */
 const leavesNfc = [
   0x48, 0x4a, 0x54, 0x57, 0x59, 0x124, 0x130, 0x21e, 0x386, 0x389, 0x38f, 0x391, 0x397, 0x399,
@@ -182,7 +182,7 @@ describe("folded", () => {
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "Aurora's lower(chr(c)) under en_US.utf8 of each code point of the text's NFC (the pinned dump)",
+              name: "Aurora's lower(chr(c)) under en_US.utf8 of each code point of the text's NFC (the pinned dump), in NFC",
             },
             suite: "timeback/fold/texts",
           },
@@ -208,8 +208,10 @@ describe("folded", () => {
                 folded(text),
                 Array.from(text.normalize("NFC"), (character) =>
                   String.fromCodePoint(lower.get(character.codePointAt(0) ?? 0) ?? -1),
-                ).join(""),
-                `${JSON.stringify(text)}: its NFC lowered by Aurora's table, code point by code point`,
+                )
+                  .join("")
+                  .normalize("NFC"),
+                `${JSON.stringify(text)}: its NFC lowered by Aurora's table, code point by code point, in NFC`,
               );
             }),
         ),
@@ -217,7 +219,7 @@ describe("folded", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it("leaves NFC only at the recorded code points, each before a mark its lowercase composes with", () => {
+  it("departs from Aurora's lowercase only at the recorded code points, each before a mark its lowercase composes with", () => {
     const marks: number[] = [];
     for (let c = 0x300; c <= 0x10ffff; c += 1) {
       if ((c < 0xd800 || c > 0xdfff) && combiningMark.test(String.fromCodePoint(c))) {
@@ -244,10 +246,10 @@ describe("folded", () => {
       })
       .map(([c]) => c);
     assertThat(found, setOf<number>([...leavesNfc]));
-    assert.notStrictEqual(
-      folded("T̈").normalize("NFC"),
-      folded("T̈"),
-      "T and U+0308 fold to t and U+0308, which NFC composes",
+    assert.deepStrictEqual(
+      [auroraLower("T\u0308"), folded("T\u0308")],
+      ["t\u0308", "\u1e97"],
+      "T and U+0308: Aurora's lowercase t and U+0308, the fold its NFC",
     );
   });
 });
