@@ -39,6 +39,7 @@ import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/pantry/import/program.ts";
+import { domainsHeldOf } from "@qti-pie/pantry/import/qti-domains.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageName, QtiIdentifier, nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
 import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/pantry/qti/logins.ts";
@@ -322,7 +323,8 @@ export const foreignRecordedOf = <
 
 /**
  * The input of `publish` ({@link publisherOf}) for one package, its media files and its read-aloud
- * refusals: pantry's admission of the package (`admitPackage`) with the compile's verdict on each
+ * refusals: pantry's admission of the package (`admitPackage`), its rows held to their columns'
+ * domains as the write holds them (`domainsHeldOf`), with the compile's verdict on each
  * of its items and tests ({@link verdictsOf}), each keyed by the package's name, which the
  * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
  * (`readAloudRefused`, {@link readAloudRefusedOf}), for the host to report or to refuse the package
@@ -356,6 +358,7 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   rubrics: readonly PublishedRubric[],
 ) {
   const rows = yield* admitPackage(pkg, packageNameOf(pkg));
+  yield* domainsHeldOf(rows);
   const hex = nameHexOf(rows.package);
   const rubricRows = yield* publishedRubricRowsOf(rows.package, rubrics);
   const ownRefs = rows.insert.TestMember.flatMap(({ document, itemPackage, path }) =>

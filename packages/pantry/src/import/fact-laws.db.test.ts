@@ -26,7 +26,7 @@ import { describe } from "vitest";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { UploaderLogin } from "#pantry/db/served.ts";
 import { admitHeldEntries } from "#pantry/import/admit.ts";
-import { boundBreachesOf } from "#pantry/import/bounds.ts";
+import { qtiDomainBreachesOf } from "#pantry/import/qti-domains.ts";
 import {
   emptyInsert,
   factsOf,
@@ -470,7 +470,7 @@ describe("import/fact-laws.ts against the database", () => {
 
             const pkg = admitted.value;
             const { foreign, insert } = factsOf(pkg, packageNameOf(pkg));
-            if (foreign.length > 0 || boundBreachesOf(insert).length > 0) {
+            if (foreign.length > 0 || qtiDomainBreachesOf(insert).length > 0) {
               tally.foreign += 1;
               continue;
             }

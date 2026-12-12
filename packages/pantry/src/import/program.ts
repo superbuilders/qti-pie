@@ -12,9 +12,8 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#pantry/import/admit.ts";
-import { boundBreachesOf } from "#pantry/import/bounds.ts";
 import { lawBreachesOf } from "#pantry/import/fact-laws.ts";
 import { judgeOriginOf } from "#pantry/package/refusal-origin.ts";
 import { isLawName } from "#pantry/import/refusal.ts";
@@ -46,40 +45,23 @@ export interface PackageProgram {
 
 /**
  * Build what a package is written as ({@link PackageProgram}): the extractor's rows of every
- * document and entry (`factsOf` of `#pantry/import/extract.ts`), each text of them held to its
- * field's declared byte bound (`#pantry/import/bounds.ts`). It opens no database: the host judged
- * the markup at admission, and the database judges the facts' keys, containments and declared
- * types.
+ * document and entry (`factsOf` of `#pantry/import/extract.ts`), held to the stored laws a
+ * package's own rows decide (`#pantry/import/fact-laws.ts`). It opens no database and loads no
+ * compiler, so an admission worker runs it: the host judged the markup at admission, the batch's
+ * write holds each value to its column's domain in the parent (`#pantry/import/domains.ts`, by
+ * `importAdmittedThrough` of `#pantry/import/package.ts`), and the database judges the rest.
  *
  * @param pkg - The package, as admission kept it.
  * @param name - Its name: `packageNameOf` of `#pantry/import/extract.ts` for a package pantry
  *   imports itself, or the digest a level above pantry names it by.
- * @returns The program. Fails with `ImportRefused` under `key-text-bound` where a text of its rows
- *   is past its field's bound, naming the first and counting the rest.
+ * @returns The program. Fails with `ImportRefused` where its facts break a stored law, naming the
+ *   first and counting the rest.
  */
 export const admitPackage = Effect.fn("import.admitPackage")(function* admitPackage(
   pkg: QtiPackage,
   name: g.Sha256,
 ): Effect.fn.Return<PackageProgram, ImportRefused> {
   const { foreign, insert } = factsOf(pkg, name);
-  const [breach, ...more] = boundBreachesOf(insert);
-  if (breach !== undefined) {
-    const entry = Option.getOrElse(breach.path, () => nameHexOf(name));
-
-    return yield* new ImportRefused({
-      detail: `${entry}: ${breach.relation}.${breach.field} holds a text of ${String(breach.bytes)} UTF-8 bytes, past the ${String(breach.bound)} its declaration bounds it to. Shorten the text${more.length > 0 ? `, and ${String(more.length)} more text(s) past their bounds` : ""}`,
-      origin: {
-        _tag: "Bound",
-        bound: breach.bound,
-        bytes: breach.bytes,
-        entry,
-        field: breach.field,
-        relation: breach.relation,
-      },
-      rules: ["key-text-bound"],
-    });
-  }
-
   const [lawBreach, ...moreBreaches] = lawBreachesOf(insert);
   if (lawBreach !== undefined) {
     const entry = lawBreach.path === "" ? nameHexOf(name) : lawBreach.path;

@@ -1,14 +1,16 @@
 /**
- * The host's judgment of the schema's declared text bounds (`#pantry/import/bounds.ts`): a text of
- * a package's rows one byte past its field's bound is refused under `key-text-bound` before any
- * SQL, naming its field and bound, and a text at the bound is admitted. Oracle: each bound as its
- * declaration states it (`#pantry/qti/limits.ts`), one case per kind of bounded field: an
- * identifier key, an entry path key, and a bounded text of a fact.
+ * A package's rows held to their columns' domains before its write (`domainsHeldOf` of
+ * `#pantry/import/qti-domains.ts`, grizzle's own insert admission): a text of a package's rows one
+ * byte past its field's bound is refused before any SQL, naming its field, under the rule of the
+ * law that holds the field's domain where the law table names it, and a text at the bound is
+ * admitted. Oracle: each bound as its declaration states it (`#pantry/qti/limits.ts`), one case per
+ * kind of bounded field: an identifier key, an entry path key, and a bounded text of a fact.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
 import { packageNameOf } from "#pantry/import/extract.ts";
 import { admitPackage } from "#pantry/import/program.ts";
+import { domainsHeldOf } from "#pantry/import/qti-domains.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { entryPathBytes, identifierBytes } from "#pantry/qti/limits.ts";
 import {
@@ -21,16 +23,18 @@ import {
 } from "#pantry/test/probe.ts";
 
 /**
- * Admit a package and build its rows, giving the bound refusal's origin where it is refused.
+ * Admit a package, build its rows and hold them to their columns' domains, giving the field
+ * refused where they are refused.
  *
  * @param files - The package's files.
- * @returns The refusal's origin, or "admitted".
+ * @returns The refused field and how it is refused, or "admitted".
  */
-const boundOf = (files: Readonly<Record<string, string>>) =>
-  Effect.gen(function* bound() {
+const refusedFieldOf = (files: Readonly<Record<string, string>>) =>
+  Effect.gen(function* refusedField() {
     const exit = yield* Effect.exit(
-      Effect.flatMap(admitInMemory(packageOf(files)), (pkg) =>
-        admitPackage(pkg, packageNameOf(pkg)),
+      admitInMemory(packageOf(files)).pipe(
+        Effect.flatMap((pkg) => admitPackage(pkg, packageNameOf(pkg))),
+        Effect.flatMap(domainsHeldOf),
       ),
     );
     if (Exit.isSuccess(exit)) {
@@ -42,10 +46,9 @@ const boundOf = (files: Readonly<Record<string, string>>) =>
       return assert.fail(`not refused by a rule: ${String(exit)}`);
     }
 
-    const { origin, rules } = error.value;
-    assert.deepStrictEqual(rules, ["key-text-bound"], error.value.message);
+    const { origin } = error.value;
 
-    return origin._tag === "Bound" ? `${origin.field} ${String(origin.bound)}` : origin._tag;
+    return origin._tag === "Domain" ? `${origin.field} ${origin.fault}` : origin._tag;
   });
 
 /**
@@ -87,27 +90,24 @@ const operatorOf = (className: string) =>
     `<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="${className}"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-set-outcome-value>`,
   );
 
-describe("import/bounds.ts", () => {
+describe("import/qti-domains.ts", () => {
   it.effect("holds an identifier key to its declared bound", () =>
     Effect.gen(function* identifier() {
       assert.strictEqual(
-        yield* boundOf({ ...base, "item.xml": choiceOf(identifierBytes) }),
+        yield* refusedFieldOf({ ...base, "item.xml": choiceOf(identifierBytes) }),
         "admitted",
       );
       assert.strictEqual(
-        yield* boundOf({ ...base, "item.xml": choiceOf(identifierBytes + 1) }),
-        `identifier ${String(identifierBytes)}`,
+        yield* refusedFieldOf({ ...base, "item.xml": choiceOf(identifierBytes + 1) }),
+        "identifier domain",
       );
     }),
   );
 
   it.effect("holds an entry path key to its declared bound", () =>
     Effect.gen(function* path() {
-      assert.strictEqual(yield* boundOf(atPath(entryPathBytes)), "admitted");
-      assert.strictEqual(
-        yield* boundOf(atPath(entryPathBytes + 1)),
-        `path ${String(entryPathBytes)}`,
-      );
+      assert.strictEqual(yield* refusedFieldOf(atPath(entryPathBytes)), "admitted");
+      assert.strictEqual(yield* refusedFieldOf(atPath(entryPathBytes + 1)), "path domain");
     }),
   );
 
@@ -116,13 +116,13 @@ describe("import/bounds.ts", () => {
     () =>
       Effect.gen(function* text() {
         assert.strictEqual(
-          yield* boundOf({ ...base, "item.xml": operatorOf("é".repeat(64)) }),
+          yield* refusedFieldOf({ ...base, "item.xml": operatorOf("é".repeat(64)) }),
           "admitted",
           "64 two-byte characters are 128 bytes",
         );
         assert.strictEqual(
-          yield* boundOf({ ...base, "item.xml": operatorOf(`${"é".repeat(64)}x`) }),
-          "className 128",
+          yield* refusedFieldOf({ ...base, "item.xml": operatorOf(`${"é".repeat(64)}x`) }),
+          "className domain",
           "QTI 3.0.1 §5.37: class is any string; CustomOperatorCall bounds it to 128 bytes",
         );
       }),

@@ -52,24 +52,13 @@
             {
               "type": "object",
               "properties": {
-                "_tag": { "type": "string", "enum": ["Bound"] },
-                "bound": {
-                  "anyOf": [
-                    { "type": "number" },
-                    { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                  ]
-                },
-                "bytes": {
-                  "anyOf": [
-                    { "type": "number" },
-                    { "type": "string", "enum": ["Infinity", "-Infinity", "NaN"] }
-                  ]
-                },
+                "_tag": { "type": "string", "enum": ["Domain"] },
                 "entry": { "type": "string" },
+                "fault": { "type": "string" },
                 "field": { "type": "string" },
                 "relation": { "type": "string" }
               },
-              "required": ["_tag", "bound", "bytes", "entry", "field", "relation"],
+              "required": ["_tag", "entry", "fault", "field", "relation"],
               "additionalProperties": true
             },
             {

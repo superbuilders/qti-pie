@@ -4771,3 +4771,52 @@ insert Tag ... a insert of Tag, a member of a family, by a query`.
 Our program restates the four families as explicit place rows beside an owner count, held by a gapless-place law, as
 `BodySlot` already is (the coordinator's approval, 2026-12-11); if grizzle lifts the limit, they cut back over to
 counted families. Sent to grizzle.
+
+## No host-side judge of a call's parameters: a member's parameter is encoded by its type alone, and no public entry holds it to its domain (grizzle limit; at the pin `05f5fc74`, lane ADMIT-KEYS, 2026-12-12)
+
+A census decides a version is loadable before the load puts it, so it must refuse exactly the values the put's write
+refuses. For a call's facts grizzle gives that judgement on the host: `factsDecoder(schema).decode(R, rows)`
+(`packages/grizzle/src/adapter/public/host.ts:54`) admits rows as `ChangeSet.insertAll` takes them and holds each value
+to its column's domain, a `str.bytes` bound and a pattern among them, as `rowEvaluator`'s `admit` (`host.ts:65`) does.
+Both take a relation's rows; neither takes a member's parameters. A served change member's `fit(input)`
+(`packages/grizzle/src/adapter/types/db.ts:281`) admits the input, normalizes and binds its facts, encodes its flight
+and checks the wire's bounds, and judges no domain law: a scalar parameter is encoded by its type's codec alone
+(`paramCodecs`, `packages/grizzle/src/adapter/reader/relations.ts:107`, its `scalar` case at `:120` calling
+`paramEncoder`, `packages/engine/src/codec/scalar.ts:357`, which runs `scalarCodec(type)`'s `encode` and nothing else),
+and a relation parameter is normalized over its heading (`normalizerOver`, `relations.ts:113`). So a parameter whose
+type is a domain (`g.str.bytes(n)`, `g.str.regex(...)`, `g.domain(...)`) travels past its bound or pattern on the host,
+and only PostgreSQL refuses it, once the call runs. Its compile entry exports no function over a member and its
+input (`Object.keys` of `@bjornpagen/grizzle/compile` holds none matching `param`, `member`, `call` or `fit`).
+
+Reproduction (needs nothing of qti-pie and no database; run with Node from any package that depends on grizzle):
+
+```ts
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import { Result } from "effect";
+
+const Short = g.str.bytes(4);
+const Note = g.relation("Note", { id: g.natural, text: Short }, ["id"]);
+const S = g.schema("S", [Note], []);
+
+const decoder = Result.getOrThrow(gCompile.factsDecoder(S));
+// A fact past its bound is refused on the host: { _tag: "DomainRefused", row: 0, field: "text" }.
+console.log(decoder.decode("Note", [{ id: 1n, text: "abcde" }]));
+// No entry judges a member's parameters: [].
+console.log(Object.keys(gCompile).filter((k) => /param|member|call|fit/i.test(k)));
+```
+
+A member that inserts `Note` from a scalar parameter `g.param("text", Short)` would encode `"abcde"` in `fit` by the
+code cited above and be refused only by PostgreSQL's domain check when it runs (read from the source; this member is
+not part of the run above).
+
+Where it bites: Timeback's PUT, create and revival (`paramsOf` of `packages/timeback/src/put-input.ts`) state a version's
+listing, prompts, renames, response shapes and shifts, metadata and tools as parameters, and a load call's
+`sentKeys` relation parameter (`publishFacts` of `packages/timeback/src/logins.ts`) holds each version's `SentKey`
+(`g.str.matches(g.base64Text)`), which no row of the call holds. qti-pie judges every row of a change by
+`factsDecoder` (`factDomainBreachesOf` of `packages/timeback/src/domains.ts`, `domainJudgeOf` of
+`packages/pantry/src/import/domains.ts`), and every PUT parameter but the caller's own (`admin`, `ownOnly`, `subject`) and its `sentKey` is a row of the load
+of the same facts, so a census of the load's change judges it; the `SentKey`, the caller's subject and a PUT's
+parameters as parameters stay the database's alone. What closes it: a host-side judgement of a member's input, facts and parameters alike, by the
+domains its installation holds (a `fit` that judges them, or a `callDecoder(login)` beside `factsDecoder`). No
+workaround here restates a domain. Sent to grizzle.

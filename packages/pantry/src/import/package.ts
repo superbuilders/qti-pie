@@ -36,6 +36,7 @@ import {
 import type { Insert, WrittenRelation } from "#pantry/import/extract.ts";
 import { admitPackage, batchTraitsOf, foreignTraitsOf } from "#pantry/import/program.ts";
 import type { PackageProgram } from "#pantry/import/program.ts";
+import { domainsHeldOf } from "#pantry/import/qti-domains.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { nameHexOf } from "#pantry/qti/limits.ts";
@@ -605,13 +606,28 @@ export interface Admitted<P> {
 }
 
 /**
+ * Refuse a program whose rows hold a value its column's domain refuses, as the write would
+ * (`domainsHeldOf` of `#pantry/import/qti-domains.ts`), naming its package.
+ *
+ * @param program - The program.
+ * @returns Nothing, or `PackagesRefused` naming the package.
+ */
+const domainsHeld = (program: PackageProgram): Effect.Effect<void, PackagesRefused> =>
+  Effect.mapError(
+    domainsHeldOf(program),
+    (refusal) => new PackagesRefused({ packages: [nameHexOf(program.package)], refusal }),
+  );
+
+/**
  * Write a batch of admitted packages through a write's calls: {@link importPackagesThrough} past
  * admission, for a caller that built the programs itself, as `bulkLoad`'s admission workers do.
  *
  * @param calls - The write's calls.
  * @param admitted - The batch's programs, each with the caller's document. Two of one name are one
  *   package, written once.
- * @returns What the import did with each package, in the batch's order.
+ * @returns What the import did with each package, in the batch's order. Fails with
+ *   `PackagesRefused` before any call where a value of a package's rows is outside its column's
+ *   domain ({@link domainsHeld}), as the write would refuse it.
  */
 export const importAdmittedThrough = <P, R>(
   calls: ImportCalls<P, R>,
@@ -634,6 +650,7 @@ export const importAdmittedThrough = <P, R>(
     }
     const once: Arr.NonEmptyReadonlyArray<typeof oneName> = [oneName, ...moreNames];
     const programs = Arr.map(once, ({ program }) => program);
+    yield* Effect.forEach(programs, domainsHeld, { discard: true });
     const writtenAll = once.flatMap(({ program, sources }): Written<P>[] => {
       const [first, ...rest] = sources;
 
