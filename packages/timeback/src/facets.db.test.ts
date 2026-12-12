@@ -19,12 +19,10 @@
  * kind's unfiltered count (`liveCountOf`) is one range of its live keys, as TimeBack's was, until
  * grizzle's native striped count (row 75) keeps it in O(1): held to one descent and a row each of
  * the kind's live keys (and the one past them), no scan; measured at 300 live items, `LiveEntry`
- * 1 descent and 600 rows (each key's entry and its heap fetch). That holds only on a store without
- * statistics. Every production store is analysed, and there the generic plan's estimate of
- * `kind = $1` (PostgreSQL's `var_eq_non_const` in `selfuncs.c`) comes from statistics alone, so the
- * count scans every kind's rows. The analysed count is held as a known red, owned by TIMEBACK-PERF,
- * which release F turns green with a grizzle read fence: one plan only, the kind's index range
- * under a generic plan.
+ * 1 descent and 600 rows (each key's entry and its heap fetch). It holds on an analysed store too:
+ * grizzle's kind-count fence (NO-ADVICE-LAW-2) gives the statement one plan only, the kind's index
+ * range under a generic plan, whatever the statistics (without it, `kind = $1`'s generic estimate,
+ * PostgreSQL's `var_eq_non_const` in `selfuncs.c`, seq-scans every kind's rows after ANALYZE).
  *
  * @module
  */
@@ -513,8 +511,8 @@ describe("a list of one index range a page", () => {
         );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
-  it.live.fails(
-    "counts a kind's live keys by one range of them on an analysed store: one descent, a row each, no scan (known red, owner TIMEBACK-PERF: the generic plan's estimate of kind = $1, PostgreSQL's var_eq_non_const in selfuncs.c, is a row count from statistics alone, so after ANALYZE it seq-scans every kind's rows; release F turns it green with a grizzle read fence, one plan only, the kind's index range under a generic plan)",
+  it.live(
+    "counts a kind's live keys by one range of them on an analysed store: one descent, a row each, no scan (grizzle NO-ADVICE-LAW-2's kind-count fence holds the kind's index range under a generic plan whatever the statistics)",
     () =>
       Effect.gen(function* analysedLiveCount() {
         const { analyzed, reader } = yield* loadedStore;

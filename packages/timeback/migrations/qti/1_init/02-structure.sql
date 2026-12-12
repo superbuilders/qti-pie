@@ -1182,8 +1182,6 @@ CREATE TABLE "timeback_stored"."title_bytes" (
 CREATE TABLE "timeback_stored"."version_document" (
   "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
-  "body_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
-  "content_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
   "digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
   "extractor" "qti"."extractor_version" NOT NULL,
   "name" "qti"."__text_m67ef6lq5w" COMPRESSION lz4 NOT NULL,
@@ -1231,16 +1229,6 @@ CREATE TABLE "timeback_stored"."version_item_count" (
   CONSTRAINT "__version_item_count_nfc_identifier_ox4a4glbav" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE)
 );
 
-CREATE TABLE "timeback_stored"."version_item_ref" (
-  "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
-  "kind" "qti"."document_root" NOT NULL,
-  "item" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
-  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
-  CONSTRAINT "__version_item_ref_pk_huon2iyfje" PRIMARY KEY ("identifier", "kind", "number", "item"),
-  CONSTRAINT "__version_item_ref_nfc_identifier_sy6hhmwes3" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE),
-  CONSTRAINT "__version_item_ref_nfc_item_znp66z2g36" CHECK (("pg_catalog"."octet_length"("item") = "pg_catalog"."char_length"("item") OR "qti"."__row_27ymjuxbxk"("item")) IS TRUE)
-);
-
 CREATE TABLE "timeback_stored"."version_item_type" (
   "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
   "kind" "qti"."document_root" NOT NULL,
@@ -1249,6 +1237,16 @@ CREATE TABLE "timeback_stored"."version_item_type" (
   CONSTRAINT "__version_item_type_pk_p7tzlureio" PRIMARY KEY ("identifier", "kind", "number"),
   CONSTRAINT "__version_item_type_nfc_identifier_jxw555iqie" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE),
   CONSTRAINT "__version_item_type_nfc_item_type_nuwli66fq3" CHECK (("pg_catalog"."octet_length"("item_type") = "pg_catalog"."char_length"("item_type") OR "qti"."__row_ufvgqluvhw"("item_type")) IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."version_json" (
+  "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
+  "kind" "qti"."document_root" NOT NULL,
+  "body_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
+  "content_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
+  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
+  CONSTRAINT "__version_json_pk_xqhifqhq4l" PRIMARY KEY ("identifier", "kind", "number"),
+  CONSTRAINT "__version_json_nfc_identifier_zw5ljhy5rf" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."version_listing" (
@@ -1284,6 +1282,15 @@ CREATE TABLE "timeback_stored"."version_repair" (
   CONSTRAINT "__version_repair_key_identifier_kind_number_place_jjqgk2z4oj" UNIQUE NULLS DISTINCT ("place", "identifier", "kind", "number"),
   CONSTRAINT "repair_place_within" CHECK (("place" < "repairs") IS TRUE),
   CONSTRAINT "__version_repair_nfc_identifier_uypkcxkvqz" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."version_sent" (
+  "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
+  "kind" "qti"."document_root" NOT NULL,
+  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "sent" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
+  CONSTRAINT "__version_sent_pk_4b2pkn2abf" PRIMARY KEY ("identifier", "kind", "number"),
+  CONSTRAINT "__version_sent_nfc_identifier_lrs6qn5mk5" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE)
 );
 
 CREATE TABLE "timeback_stored"."version_test_mode" (
@@ -1695,11 +1702,11 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "timeback_stored"."version_item_ref"
+  BEFORE TRUNCATE ON "timeback_stored"."version_item_type"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "timeback_stored"."version_item_type"
+  BEFORE TRUNCATE ON "timeback_stored"."version_json"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
@@ -1712,6 +1719,10 @@ CREATE TRIGGER "__truncate"
 
 CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "timeback_stored"."version_repair"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "timeback_stored"."version_sent"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
@@ -1908,15 +1919,17 @@ ALTER TABLE "timeback_stored"."version_interaction" SET (autovacuum_freeze_min_a
 
 ALTER TABLE "timeback_stored"."version_item_count" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
-ALTER TABLE "timeback_stored"."version_item_ref" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
-
 ALTER TABLE "timeback_stored"."version_item_type" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "timeback_stored"."version_json" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "timeback_stored"."version_listing" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "timeback_stored"."version_prompt" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "timeback_stored"."version_repair" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "timeback_stored"."version_sent" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "timeback_stored"."version_test_mode" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
@@ -2568,13 +2581,12 @@ ALTER TABLE "timeback_stored"."test_tool"
 ALTER TABLE "timeback_stored"."test_tools" ADD CONSTRAINT "__test_tools_fk_identifier_kind_seq_pred_tools_2lee6dsz4m" FOREIGN KEY ("identifier", "kind", "seq", "__pred_tools_c2n5zr3pzc") REFERENCES "timeback_stored"."test_tool" ("identifier", "kind", "seq", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."version_document"
-  ADD CONSTRAINT "__version_document_fk_body_digest_grtdmjpl4x" FOREIGN KEY ("body_digest") REFERENCES "timeback_stored"."body_content" ("body_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__version_document_fk_content_digest_pgrhwt277r" FOREIGN KEY ("content_digest") REFERENCES "timeback_stored"."content_json" ("content_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_identifier_kind_number_pred_orgax5l435" FOREIGN KEY ("identifier", "kind", "number", "__pred_renamed_responses_wwjdyzixsa") REFERENCES "timeback_stored"."response_rename" ("identifier", "kind", "number", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_identifier_kind_number_pred_iwslqlsxdl" FOREIGN KEY ("identifier", "kind", "number", "__pred_renames_bzecpjujl3") REFERENCES "timeback_stored"."choice_rename" ("identifier", "kind", "number", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_identifier_kind_number_pred_64fttseqn4" FOREIGN KEY ("identifier", "kind", "number", "__pred_repairs_sr6vxc25vs") REFERENCES "timeback_stored"."version_repair" ("identifier", "kind", "number", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_kind_identifier_name_guyudwagzf" FOREIGN KEY ("kind", "identifier", "name") REFERENCES "timeback_stored"."document_key" ("kind", "identifier", "name") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_kind_identifier_number_mcu6ogytfm" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_listing" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__version_document_fk_kind_identifier_number_26alg5ffn5" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_sent" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_package_fjmjippj4o" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_document_fk_package_path_kind_name_digest_hklt4qyzaf" FOREIGN KEY ("package", "path", "kind", "name", "digest", "extractor") REFERENCES "qti"."document" ("package", "path", "root", "identifier", "digest", "extractor") MATCH SIMPLE,
   ADD CONSTRAINT "__version_document_fk_root_title_digest_iwcbqnbkhc" FOREIGN KEY ("root_title_digest") REFERENCES "timeback_stored"."title_bytes" ("title_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
@@ -2584,11 +2596,18 @@ ALTER TABLE "timeback_stored"."version_document"
 
 ALTER TABLE "timeback_stored"."version_interaction" ADD CONSTRAINT "__version_interaction_fk_kind_identifier_number_pbyr2zfuql" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
+ALTER TABLE "timeback_stored"."version_json"
+  ADD CONSTRAINT "__version_json_fk_body_digest_e7esgfhxxi" FOREIGN KEY ("body_digest") REFERENCES "timeback_stored"."body_content" ("body_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__version_json_fk_content_digest_wua3xmsk2w" FOREIGN KEY ("content_digest") REFERENCES "timeback_stored"."content_json" ("content_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__version_json_fk_kind_identifier_number_kgitg3b34e" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
 ALTER TABLE "timeback_stored"."version_listing" ADD CONSTRAINT "__version_listing_fk_kind_identifier_number_h7pbjaif2q" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."version_repair"
   ADD CONSTRAINT "__version_repair_fk_identifier_kind_number_repairs_lxilr3xwah" FOREIGN KEY ("identifier", "kind", "number", "repairs") REFERENCES "timeback_stored"."version_document" ("identifier", "kind", "number", "repairs") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__version_repair_fk_identifier_kind_number_pred_stkt2megce" FOREIGN KEY ("identifier", "kind", "number", "__pred_place_py3ks2odc7") REFERENCES "timeback_stored"."version_repair" ("identifier", "kind", "number", "place") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."version_sent" ADD CONSTRAINT "__version_sent_fk_kind_identifier_number_nagwhhsfi4" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 COMMENT ON CONSTRAINT "__adaptive_pool_item_pk_7p5v5txdfc" ON "qti"."adaptive_pool_item" IS 'primary key of AdaptivePoolItem';
 
@@ -3254,17 +3273,15 @@ COMMENT ON CONSTRAINT "__version_item_count_pk_dz76zkrsmt" ON "timeback_stored".
 
 COMMENT ON CONSTRAINT "__version_item_count_nfc_identifier_ox4a4glbav" ON "timeback_stored"."version_item_count" IS 'NFC check of VersionItemCount.identifier';
 
-COMMENT ON CONSTRAINT "__version_item_ref_pk_huon2iyfje" ON "timeback_stored"."version_item_ref" IS 'primary key of VersionItemRef';
-
-COMMENT ON CONSTRAINT "__version_item_ref_nfc_identifier_sy6hhmwes3" ON "timeback_stored"."version_item_ref" IS 'NFC check of VersionItemRef.identifier';
-
-COMMENT ON CONSTRAINT "__version_item_ref_nfc_item_znp66z2g36" ON "timeback_stored"."version_item_ref" IS 'NFC check of VersionItemRef.item';
-
 COMMENT ON CONSTRAINT "__version_item_type_pk_p7tzlureio" ON "timeback_stored"."version_item_type" IS 'primary key of VersionItemType';
 
 COMMENT ON CONSTRAINT "__version_item_type_nfc_identifier_jxw555iqie" ON "timeback_stored"."version_item_type" IS 'NFC check of VersionItemType.identifier';
 
 COMMENT ON CONSTRAINT "__version_item_type_nfc_item_type_nuwli66fq3" ON "timeback_stored"."version_item_type" IS 'NFC check of VersionItemType.itemType';
+
+COMMENT ON CONSTRAINT "__version_json_pk_xqhifqhq4l" ON "timeback_stored"."version_json" IS 'primary key of VersionJson';
+
+COMMENT ON CONSTRAINT "__version_json_nfc_identifier_zw5ljhy5rf" ON "timeback_stored"."version_json" IS 'NFC check of VersionJson.identifier';
 
 COMMENT ON CONSTRAINT "__version_listing_pk_oqq6alwcxf" ON "timeback_stored"."version_listing" IS 'primary key of VersionListing';
 
@@ -3283,6 +3300,10 @@ COMMENT ON CONSTRAINT "__version_repair_pk_kw4lz7t7jy" ON "timeback_stored"."ver
 COMMENT ON CONSTRAINT "__version_repair_key_identifier_kind_number_place_jjqgk2z4oj" ON "timeback_stored"."version_repair" IS 'key VersionRepair(identifier, kind, number, place)';
 
 COMMENT ON CONSTRAINT "__version_repair_nfc_identifier_uypkcxkvqz" ON "timeback_stored"."version_repair" IS 'NFC check of VersionRepair.identifier';
+
+COMMENT ON CONSTRAINT "__version_sent_pk_4b2pkn2abf" ON "timeback_stored"."version_sent" IS 'primary key of VersionSent';
+
+COMMENT ON CONSTRAINT "__version_sent_nfc_identifier_lrs6qn5mk5" ON "timeback_stored"."version_sent" IS 'NFC check of VersionSent.identifier';
 
 COMMENT ON CONSTRAINT "__version_test_mode_pk_srkqnagii4" ON "timeback_stored"."version_test_mode" IS 'primary key of VersionTestMode';
 
@@ -3614,10 +3635,6 @@ COMMENT ON CONSTRAINT "__test_tool_fk_identifier_kind_seq_pred_place_bp3j65m2zn"
 
 COMMENT ON CONSTRAINT "__test_tools_fk_identifier_kind_seq_pred_tools_2lee6dsz4m" ON "timeback_stored"."test_tools" IS 'foreign key TestTools(identifier, kind, seq, pred(tools)) to TestTool(identifier, kind, seq, place)';
 
-COMMENT ON CONSTRAINT "__version_document_fk_body_digest_grtdmjpl4x" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(bodyDigest) to BodyContent(bodyDigest)';
-
-COMMENT ON CONSTRAINT "__version_document_fk_content_digest_pgrhwt277r" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(contentDigest) to ContentJson(contentDigest)';
-
 COMMENT ON CONSTRAINT "__version_document_fk_identifier_kind_number_pred_orgax5l435" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(identifier, kind, number, pred(renamedResponses)) to ResponseRename(identifier, kind, number, place)';
 
 COMMENT ON CONSTRAINT "__version_document_fk_identifier_kind_number_pred_iwslqlsxdl" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(identifier, kind, number, pred(renames)) to ChoiceRename(identifier, kind, number, place)';
@@ -3627,6 +3644,8 @@ COMMENT ON CONSTRAINT "__version_document_fk_identifier_kind_number_pred_64fttse
 COMMENT ON CONSTRAINT "__version_document_fk_kind_identifier_name_guyudwagzf" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(kind, identifier, name) to DocumentKey(kind, identifier, name)';
 
 COMMENT ON CONSTRAINT "__version_document_fk_kind_identifier_number_mcu6ogytfm" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(kind, identifier, number) to VersionListing(kind, identifier, number)';
+
+COMMENT ON CONSTRAINT "__version_document_fk_kind_identifier_number_26alg5ffn5" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(kind, identifier, number) to VersionSent(kind, identifier, number)';
 
 COMMENT ON CONSTRAINT "__version_document_fk_package_fjmjippj4o" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package) to Package(package)';
 
@@ -3642,11 +3661,19 @@ COMMENT ON CONSTRAINT "__version_document_fk_package_path_5nqvbybl7l" ON "timeba
 
 COMMENT ON CONSTRAINT "__version_interaction_fk_kind_identifier_number_pbyr2zfuql" ON "timeback_stored"."version_interaction" IS 'foreign key VersionInteraction(kind, identifier, number) to VersionDocument(kind, identifier, number)';
 
+COMMENT ON CONSTRAINT "__version_json_fk_body_digest_e7esgfhxxi" ON "timeback_stored"."version_json" IS 'foreign key VersionJson(bodyDigest) to BodyContent(bodyDigest)';
+
+COMMENT ON CONSTRAINT "__version_json_fk_content_digest_wua3xmsk2w" ON "timeback_stored"."version_json" IS 'foreign key VersionJson(contentDigest) to ContentJson(contentDigest)';
+
+COMMENT ON CONSTRAINT "__version_json_fk_kind_identifier_number_kgitg3b34e" ON "timeback_stored"."version_json" IS 'foreign key VersionJson(kind, identifier, number) to VersionDocument(kind, identifier, number)';
+
 COMMENT ON CONSTRAINT "__version_listing_fk_kind_identifier_number_h7pbjaif2q" ON "timeback_stored"."version_listing" IS 'foreign key VersionListing(kind, identifier, number) to VersionDocument(kind, identifier, number)';
 
 COMMENT ON CONSTRAINT "__version_repair_fk_identifier_kind_number_repairs_lxilr3xwah" ON "timeback_stored"."version_repair" IS 'foreign key VersionRepair(identifier, kind, number, repairs) to VersionDocument(identifier, kind, number, repairs)';
 
 COMMENT ON CONSTRAINT "__version_repair_fk_identifier_kind_number_pred_stkt2megce" ON "timeback_stored"."version_repair" IS 'foreign key VersionRepair(identifier, kind, number, pred(place)) to VersionRepair(identifier, kind, number, place)';
+
+COMMENT ON CONSTRAINT "__version_sent_fk_kind_identifier_number_nagwhhsfi4" ON "timeback_stored"."version_sent" IS 'foreign key VersionSent(kind, identifier, number) to VersionDocument(kind, identifier, number)';
 
 COMMENT ON TABLE "qti"."__timeback_key_head_2rcllqvhhn" IS 'head table of unit TimebackKey';
 
