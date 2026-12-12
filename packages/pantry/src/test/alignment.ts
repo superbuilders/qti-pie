@@ -251,6 +251,11 @@ const readingEntries = {
     owner: "plate runs the templates; pantry records the name, as written",
     status: "G",
   },
+  "call-pattern-backrefs": {
+    owner:
+      "grizzle item 144: its call grammar (`Text.patternParam`, from ce7cca23) admits no back-reference and no word-boundary escape, which upstream's ARE `~*` accepted; pantry stores no list pattern",
+    status: "P",
+  },
   "card-content": {
     owner: "the automaton (the XSD's card and card-entry models as written)",
     status: "G",

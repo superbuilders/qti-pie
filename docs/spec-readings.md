@@ -6593,6 +6593,14 @@ against it. A reading that is not an information-model-over-XSD case says which 
   most bytes PostgreSQL checks as NFC (`titleBoundBreachOf`, `TitleTooLong`). In T0 (`dump-t0-1212`, every live key's
   current row) 11 item titles have a key past the bound (the longest 6,313 bytes of key, `question_797972`'s), and no
   two distinct titles of one kind share a key (lane BASE-REDS, 2026-12-12; QTI-service's ruling, 2026-12-12).
+- [`call-pattern-backrefs`] **A list's call pattern may not hold a back-reference or a word-boundary escape, which
+  upstream's `~*` answered; this is pending with grizzle (item 144), not a fate.** TimeBack's `query=` and `~` read
+  `(col COLLATE "en_US.utf8") ~* $v` (beyond-qti-2 `src/db/list-predicates.ts`), PostgreSQL's ARE, which accepts the
+  back-references `\1` to `\9` and the word-boundary escapes `\y`, `\Y`, `\m` and `\M` (on PostgreSQL 19,
+  `'aa' ~* '(a)\1'` and `'a b' ~* 'a\y'` are both true). grizzle's call grammar (`Text.patternParam(..., "isu")`,
+  from ce7cca23) refuses them, so a call holding one is refused here where upstream answered it; `(` and `a*+` are
+  refused by both. grizzle closes the gap after the switch (item 144). None of the 24,151 recorded `query=` calls holds
+  one (GRADE's query-calls.tsv, lane TIMEBACK-PERF, 2026-12-12).
 
 - [`rawxml-scan-1`] **An unnarrowed `rawXml~` over TimeBack's items, a filter of `rawXml~` clauses alone with no
   `type=`, `subject=` or `grade=` beside it, reads every live item's stored source, so it is a dated gap after the
