@@ -30,6 +30,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { Duration, Effect, Option } from "effect";
 import { noMungedStructure, type Munged } from "#timeback/munged.ts";
+import { documentNameOf } from "#timeback/name.ts";
 import { noMediaVerdicts, publishFactsOf } from "#timeback/publish.ts";
 import { readSentXml } from "#timeback/sent.ts";
 
@@ -184,7 +185,7 @@ describe("a live PUT's version", () => {
         },
         (paragraphs, c) =>
           Effect.sync(() => {
-            const sent = itemOf(`budget-${String(paragraphs)}`, paragraphs);
+            const sent = itemOf(documentNameOf("budget"), paragraphs);
             c.note(bandOf(utf8(sent).length));
             const passed = utf8(sent.replaceAll("&nbsp;", "&#160;"));
             const parse = medianOf(() => Effect.runSync(readXml(passed)));
