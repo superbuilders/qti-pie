@@ -1538,20 +1538,6 @@ export const choiceRenamesOf = g.answered(
 );
 
 /**
- * The key a name is taken by, within a kind: a create reads it to give a colliding `toNCName` the
- * next free suffix before it converts.
- */
-export const keyOfName = g.answered(
-  g.query(Timeback).rule((r) => {
-    const kind = g.param("kind", g.closedId(DocumentRoot));
-    const name = g.param("name", QtiIdentifier);
-    const { identifier } = g.v(DocumentKey, "named");
-
-    return r.match(DocumentKey, { identifier, kind, name }).find({ identifier });
-  }),
-);
-
-/**
  * The key members both logins serve: the owner and the metadata a change names, by `(kind,
  * identifier, seq)` (no row: unowned, or no metadata object), each answered at its call alone, so
  * neither login needs a live source.
@@ -3886,7 +3872,6 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         feedbackWithdrawQuestion: g.clocked(feedbackWithdrawQuestion, clock),
         itemReplyOf,
         itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
-        keyOfName,
         liveFeedbackOf,
         mediaAbsentOf,
         mediaExtensionsOf,
@@ -4072,7 +4057,6 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         feedbackRowsOf,
         floorWrite,
         itemTraitsOf,
-        keyOfName,
         keysOfKind,
         loadItemPublished,
         loadStimulusPublished,

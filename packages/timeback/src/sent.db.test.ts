@@ -159,7 +159,6 @@ const versionOf = (identifier: string, stored: string, received: string) =>
       columns: Option.none(),
       identifier,
       kind: "item",
-      name: identifier,
       received,
       row: Option.some({
         body: utf8(JSON.stringify({ identifier, title: identifier })),

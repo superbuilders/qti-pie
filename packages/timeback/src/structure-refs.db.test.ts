@@ -228,7 +228,6 @@ describe("a test's item refs", () => {
           columns: Option.none(),
           identifier: "T",
           kind: "test",
-          name: "T",
           received: testText,
           row: Option.some({ body: utf8("{}"), content: utf8("{}"), title: utf8("T") }),
           verdicts: noMediaVerdicts,

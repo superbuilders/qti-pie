@@ -137,7 +137,6 @@ describe("a publish", () => {
             columns: Option.none(),
             identifier,
             kind: "item" as const,
-            name: identifier,
             received: text,
             row: Option.some({
               body: new TextEncoder().encode(JSON.stringify({ identifier, title: "Café" })),
@@ -329,7 +328,6 @@ describe("a publish", () => {
             columns: Option.none(),
             identifier,
             kind: "item",
-            name: identifier,
             received: sent,
             row: Option.some({
               body: new TextEncoder().encode(JSON.stringify({ identifier })),

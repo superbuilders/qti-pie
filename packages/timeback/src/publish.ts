@@ -52,6 +52,7 @@ import {
   testItemRefsOf,
 } from "#timeback/list-facts.ts";
 import type { MediaAbsentStatus } from "#timeback/schema.ts";
+import { documentNameOf } from "#timeback/name.ts";
 import { attributeOf, type SentDocument, sentKeyOf } from "#timeback/sent.ts";
 import { referenceUrnOf } from "#timeback/urn.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
@@ -83,12 +84,13 @@ const resourceTypes = {
  * (`holdsPlaceholder` of `#timeback/splice.ts`), munge's references do not pair one to one with the
  * converted text's external refs (Neon, TIMEBACK-STRUCT r6), munge's structure does not name the
  * converted test's parts and direct sections one to one, a test's item refs do not name its
- * source's as TimeBack read them (`testItemRefsOf` of `#timeback/list-facts.ts`), or munge's source
- * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), or
- * munge's rubric versions are not exactly those the converted item's compile resolves against them,
- * or are given for a document that is no item, so the converter and the bytes disagree. Repair the
- * munge, never the bytes. An item the core refuses to compile whatever its versions is stored as
- * the old service stored it, with no version: its grading refuses it as before.
+ * source's as TimeBack read them (`testItemRefsOf` of `#timeback/list-facts.ts`), munge's source
+ * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), the
+ * converted root does not carry its key's document name (`documentNameOf` of `#timeback/name.ts`),
+ * or munge's rubric versions are not exactly those the converted item's compile resolves against
+ * them, or are given for a document that is no item, so the converter and the bytes disagree.
+ * Repair the munge, never the bytes. An item the core refuses to compile whatever its versions is
+ * stored as the old service stored it, with no version: its grading refuses it as before.
  */
 export class PublishRefused extends Schema.TaggedError<PublishRefused>()("PublishRefused", {
   identifier: Schema.String,
@@ -96,6 +98,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
     "itemRefs",
     "json",
     "media",
+    "name",
     "references",
     "renames",
     "reserved",
@@ -117,6 +120,8 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
         return `The content JSON or body of ${this.identifier} is not a UTF-8 JSON text. Send each as one.`;
       case "media":
         return `A media path of ${this.identifier} is not media/<64 hex>.<extension> of its digest, or names one file by two extensions. Repair the converter's media paths.`;
+      case "name":
+        return `The converted root of ${this.identifier} does not carry ${documentNameOf(this.identifier)}, its key's document name (documentNameOf of #timeback/name.ts) as its identifier. Repair the converter's root identifier.`;
       case "references":
         return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text, or a ref's href is not the URN of the key munge stores for it (urn:timeback:<kind>:<identifier>). Repair the converter's references.`;
       case "renames":
@@ -278,19 +283,19 @@ export const mediaVerdictRowsOf = (verdicts: MediaVerdicts) => ({
 
 /**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
- * refusal), kind and name, the version's row columns (`row`, none for a version TimeBack kept only
- * in its history), and a loaded current row's own list columns (`columns`: TimeBack's `type` or
- * `item_identifiers` where it stored them, none for a history row and a live write; `listFactsOf`
- * of `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a live write's
- * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
- * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does);
- * and the outside media verdicts the writer's fetch found ({@link MediaVerdicts}).
+ * refusal, and naming the document: {@link documentNameOf}) and kind, the version's row columns
+ * (`row`, none for a version TimeBack kept only in its history), and a loaded current row's own
+ * list columns (`columns`: TimeBack's `type` or `item_identifiers` where it stored them, none for a
+ * history row and a live write; `listFactsOf` of `#timeback/list-facts.ts`). Not the version's
+ * number nor its change's seq: a live write's statement computes them under the key's lock
+ * (TIMEBACK-PERF's D1), so the version's facts come back key-free ({@link versionFactsAt} states
+ * them where the host knows them, as the loader does); and the outside media verdicts the writer's
+ * fetch found ({@link MediaVerdicts}).
  */
 export interface PublishInput {
   readonly columns: Option.Option<StoredColumns>;
   readonly identifier: string;
   readonly kind: "item" | "stimulus" | "test";
-  readonly name: string;
   /**
    * The document as its writer sent it, whose comparison text's digest the version holds
    * (`VersionSent`, `sentKeyOf` of `#timeback/sent.ts`): a live write's request document, and a
@@ -959,6 +964,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   const converted = yield* readXml(utf8(munged.text)).pipe(
     Effect.mapError(() => refused("references")),
   );
+  const documentName = documentNameOf(input.identifier);
+  if (!Option.contains(attributeOf(converted.root, "identifier"), documentName)) {
+    return yield* refused("name");
+  }
   const hrefs = referenceHrefsOf(converted.root);
   if (
     hrefs.length !== targets.length ||
@@ -1248,7 +1257,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       document: {
         digest: document.digest,
         extractor,
-        name: input.name,
+        name: documentName,
         package: bundle,
         path,
         renamedResponses: BigInt(responseRenames.length),

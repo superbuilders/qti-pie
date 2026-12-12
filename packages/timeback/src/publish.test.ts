@@ -13,6 +13,7 @@ import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#timeback/munged.ts";
+import { documentNameOf } from "#timeback/name.ts";
 import type { PublishInput } from "#timeback/publish.ts";
 import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#timeback/publish.ts";
 import { encodedValue, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
@@ -367,7 +368,6 @@ const testInput: PublishInput = {
   columns: Option.none(),
   identifier: "T",
   kind: "test",
-  name: "T",
   received: testSource,
   row: Option.some({ body: bytesOf("{}"), content: bytesOf("{}"), title: bytesOf("T") }),
   verdicts: noMediaVerdicts,
@@ -482,6 +482,32 @@ describe("a publish's test structure", () => {
         [0n],
       );
     }),
+  );
+
+  it.effect(
+    "names a key's document by its identifier alone, so X and _X publish apart as upstream accepts both, and refuses a root that carries another name",
+    () =>
+      Effect.gen(function* namedByKey() {
+        const rooted = (root: string): Munged => ({
+          ...testMunged,
+          text: testMunged.text.replace(
+            `identifier="T" title="T"`,
+            `identifier="${root}" title="T"`,
+          ),
+        });
+        const publishedAs = (identifier: string, root: string) =>
+          publishFactsOf(testSent, rooted(root), { ...testInput, identifier });
+        const digitLed = yield* publishedAs("1292736", documentNameOf("1292736"));
+        const underscored = yield* publishedAs("_1292736", documentNameOf("_1292736"));
+        assert.strictEqual(digitLed.version.document.name, "_.1292736");
+        assert.strictEqual(underscored.version.document.name, "_1292736");
+        const refused = yield* Effect.flip(publishedAs("1292736", "_1292736"));
+        assert.strictEqual(
+          refused._tag === "PublishRefused" ? refused.reason : refused._tag,
+          "name",
+          "TimeBack's toNCName root of 1292736 is _1292736's name",
+        );
+      }),
   );
 
   it.effect("refuses munge's structure where a direct section of the text is missing", () =>

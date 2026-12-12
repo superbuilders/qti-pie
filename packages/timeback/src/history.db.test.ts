@@ -287,7 +287,6 @@ describe("a loaded history", () => {
                 columns: Option.none(),
                 identifier,
                 kind: "item",
-                name: identifier,
                 received: sent,
                 row:
                   row === "current"
