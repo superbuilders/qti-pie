@@ -23,6 +23,7 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { Effect, Option } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
+import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import type { MediaVerdicts } from "#timeback/publish.ts";
 import { contentNameKeysFrom, contentNameOf, mediaVerdictRowsOf } from "#timeback/publish.ts";
@@ -148,6 +149,11 @@ describe("contentNameKeysOf and modulePathsOf", () => {
         const writer = gRuntime.DbLayer.make({
           ...connection,
           login: writerLogin,
+          pool: { instances: 1, kind: "kept" },
+        });
+        const reader = gRuntime.DbLayer.make({
+          ...connection,
+          login: readerLogin,
           pool: { instances: 1, kind: "kept" },
         });
         const { addresses, verdicts } = sampleOf(run, moreNames);
@@ -291,6 +297,114 @@ describe("contentNameKeysOf and modulePathsOf", () => {
           writer,
           { local: true },
         );
+
+        const unknown = fileOf(`${run}-unknown`);
+        const inputs = {
+          digests: [
+            ...rows.MediaFile.map(({ mediaDigest }) => ({ mediaDigest })),
+            { mediaDigest: unknown },
+          ],
+          modules: [configuration, noPaths, unknown].map((configDigest) => ({ configDigest })),
+          names: names.map((contentName) => ({ contentName })),
+          urls: [
+            ...addresses.map(({ url }) => ({
+              urlDigest: g.Sha256.ofBytes(new TextEncoder().encode(url)),
+            })),
+            { urlDigest: unknown },
+          ],
+        };
+        const onWriter = yield* Effect.provide(
+          Effect.gen(function* writerAnswers() {
+            const db = yield* gRuntime.Db.open(writerLogin.roles.writer, {});
+
+            return {
+              absent: [
+                ...(yield* db.workload.mediaAbsentOf.once({
+                  facts: {},
+                  params: { urls: inputs.urls },
+                })),
+              ],
+              copies: [
+                ...(yield* db.workload.contentNameKeysOf.once({
+                  facts: {},
+                  params: { names: inputs.names },
+                })),
+              ],
+              extensions: [
+                ...(yield* db.workload.mediaExtensionsOf.once({
+                  facts: {},
+                  params: { digests: inputs.digests },
+                })),
+              ],
+              files: [
+                ...(yield* db.workload.mediaUrlsOf.once({
+                  facts: {},
+                  params: { urls: inputs.urls },
+                })),
+              ],
+              paths: [
+                ...(yield* db.workload.modulePathsOf.once({
+                  facts: {},
+                  params: { digests: inputs.modules },
+                })),
+              ],
+            };
+          }),
+          writer,
+          { local: true },
+        );
+        const onReader = yield* Effect.provide(
+          Effect.gen(function* readerAnswers() {
+            const db = yield* gRuntime.Db.open(readerLogin.roles.reader, {});
+
+            return {
+              absent: [
+                ...(yield* db.workload.mediaAbsentOf.once({
+                  facts: {},
+                  params: { urls: inputs.urls },
+                })),
+              ],
+              copies: [
+                ...(yield* db.workload.contentNameKeysOf.once({
+                  facts: {},
+                  params: { names: inputs.names },
+                })),
+              ],
+              extensions: [
+                ...(yield* db.workload.mediaExtensionsOf.once({
+                  facts: {},
+                  params: { digests: inputs.digests },
+                })),
+              ],
+              files: [
+                ...(yield* db.workload.mediaUrlsOf.once({
+                  facts: {},
+                  params: { urls: inputs.urls },
+                })),
+              ],
+              paths: [
+                ...(yield* db.workload.modulePathsOf.once({
+                  facts: {},
+                  params: { digests: inputs.modules },
+                })),
+              ],
+            };
+          }),
+          reader,
+          { local: true },
+        );
+        assert.isAbove(onWriter.files.length, 0, "the sample holds file verdicts");
+        assert.isAbove(onWriter.absent.length, 0, "and absences");
+        const sameAs = "answers on the reader as on the writer (QTI-service's GRADE, 2026-12-12)";
+        assert.sameDeepMembers(onReader.absent, onWriter.absent, `mediaAbsentOf ${sameAs}`);
+        assert.sameDeepMembers(onReader.copies, onWriter.copies, `contentNameKeysOf ${sameAs}`);
+        assert.sameDeepMembers(
+          onReader.extensions,
+          onWriter.extensions,
+          `mediaExtensionsOf ${sameAs}`,
+        );
+        assert.sameDeepMembers(onReader.files, onWriter.files, `mediaUrlsOf ${sameAs}`);
+        assert.sameDeepMembers(onReader.paths, onWriter.paths, `modulePathsOf ${sameAs}`);
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

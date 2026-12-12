@@ -1125,6 +1125,36 @@ describe("a TimeBack GET", () => {
           reader,
           { local: true },
         );
+
+        const documentsInput = {
+          facts: {},
+          params: {
+            keys: [name, plainName, withdrawnName, `${name}-never`].map((identifier) => ({
+              identifier,
+            })),
+            kind: "item",
+          },
+        } as const;
+        const onWriter = yield* Effect.provide(
+          Effect.flatMap(gRuntime.Db.open(writerLogin.roles.writer, {}), (db) =>
+            Effect.map(db.workload.documentsOf.once(documentsInput), (rows) => [...rows]),
+          ),
+          writer,
+          { local: true },
+        );
+        const onReader = yield* Effect.provide(
+          Effect.flatMap(gRuntime.Db.open(readerLogin.roles.reader, {}), (db) =>
+            Effect.map(db.workload.documentsOf.once(documentsInput), (rows) => [...rows]),
+          ),
+          reader,
+          { local: true },
+        );
+        assert.lengthOf(onWriter, 3, "the three stored keys; the missing one has no row");
+        assert.sameDeepMembers(
+          onReader,
+          onWriter,
+          "the reader's documentsOf answers as the writer's (QTI-service's GRADE, 2026-12-12)",
+        );
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

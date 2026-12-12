@@ -3736,8 +3736,17 @@ const clock = { now: "micros" } as const;
 export const timebackReaderSla = { millis: 16929 } as const;
 
 /**
- * The reader's login: every GET's keyed reads, at the connection limit its installation states
- * (pantry's `LoginLimit`).
+ * The reader's login: every GET's keyed reads, and the reads a write decides by before it writes
+ * (`documentsOf` for the metadata route; `mediaUrlsOf`, `mediaAbsentOf`, `mediaExtensionsOf`,
+ * `contentNameKeysOf` and `modulePathsOf` for a live publish's media; the GETs' `sent` for the
+ * unchanged check), so the writer's pool carries only writes (QTI-service's GRADE, 2026-12-12). A
+ * read here and the write after it are two transactions, and no answer of these reads can admit a
+ * stale write. A write names the change it read (`read`, `seq`) and is refused where another write
+ * followed it ("Changes gapless", "Change step"). The media and module facts are insert-only, with
+ * no member of any login deleting or updating one, so an answer never goes stale: a verdict another
+ * write stated since must agree with this write's ("Media address": one verdict an address; "Media
+ * absent"; "Media content name": its key; "Module path": its key), or the write is refused whole.
+ * At the connection limit its installation states (pantry's `LoginLimit`).
  *
  * @param limit - The installation's connection limit for the login.
  * @returns The login.
@@ -3752,11 +3761,17 @@ export const timebackReaderOf = (limit: LoginLimit) =>
         ...filterMembers,
         ...listMembers,
         choiceRenamesOf,
+        contentNameKeysOf,
+        documentsOf,
         gradingReadAt,
         gradingReadOf,
         itemReplyOf,
         keysOfKind,
         keysWithMetadata,
+        mediaAbsentOf,
+        mediaExtensionsOf,
+        mediaUrlsOf,
+        modulePathsOf,
         replyAt,
         sourceOf,
         standingsOf,
