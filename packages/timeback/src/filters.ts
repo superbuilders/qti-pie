@@ -47,12 +47,15 @@
  *   (`filterMetaPattern*`): each row's path's strings in `MetadataString`, one range of its
  *   `(kind, depth, path, …)` index a row, each tested by the row's pattern and joined to its
  *   key's `LiveEntry` row at its `metadataSeq`, O(log n + p) a row, p its path's strings of
- *   every change.
+ *   every change;
+ * - An item's `search=` clause's (`filterPrompt*`): one pass over `VersionPrompt` for the folded
+ *   term as a substring, each match joined to its key's `LiveEntry` row at its version and sorted,
+ *   O(|VersionPrompt| + m log m), m the term's live items.
  *
  * An `AND` of several keyed clauses is driven by the first of that list it holds; the rest are
  * sent as clauses. Each adds a probe a clause a key read; the driving clause is the driver's own
  * parameters and is not sent again among the clauses. A filter that requires no clause a driver
- * reads (`!=` clauses alone, counts, `search=`, or an `OR`) is the general family's (`filter*`),
+ * reads (`!=` clauses alone, counts, or an `OR`) is the general family's (`filter*`),
  * answered, never refused, by a walk of the kind's live keys in the page's order, each tested:
  * O(offset + size / s) keys, s the share the filter keeps, at most the kind's live keys, which its
  * count reads. Each rule of {@link allFails} and {@link anyHolds} is of one field and reads nothing
@@ -2001,6 +2004,46 @@ const updatedInDrivenOf = rangeDrivenOf("updatedAt");
 const createdInDrivenOf = rangeDrivenOf("createdAt");
 
 /**
+ * The folded term a prompt-driven filter's `search=` clause names, TimeBack's items' `search=`
+ * folded by `#timeback/fold.ts` `folded` as the general family's `prompts` clause's is.
+ */
+const promptTermParam = g.param("term", ListFold);
+
+/**
+ * An item filter's listing driven by a `search=` clause it requires (lane FILTER-F, c10), unordered:
+ * each item version whose folded prompt holds the term as a substring, upstream's `lower(body->>
+ * 'qti-prompt-text') LIKE '%' || term || '%'` with `%`, `_` and `\\` escaped, which `g.Text.contains`
+ * states literally, read in one pass over `VersionPrompt`, joined to its key's `LiveEntry` row at
+ * that row's own version, so an earlier version's prompt drops out there; each key then tested at
+ * its own key by {@link keptOf} when the call sent a clause besides ({@link noClauseOf}), the rest
+ * of the `search=` terms among them. Its bound is O(|VersionPrompt| + m log m), m the live keys the
+ * term matches: the order of upstream's sequential scan of its items, and never a walk of the
+ * kind's keys in page order testing each key's prompt through its `LiveEntry` row. A test's kind
+ * holds no prompt, so its listing is empty. The term is the call's own parameter, not sent again
+ * among the clauses.
+ */
+const promptDrivenOf = g.query(TimebackLists).rule((r) => {
+  const { identifier, number, promptFolded } = g.v(VersionPrompt, "promptDriver");
+  const { at, createdAt, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "promptEntry");
+
+  return r
+    .match(VersionPrompt, { identifier, kind: listKind, number, promptFolded })
+    .where(g.Text.contains(promptFolded, promptTermParam))
+    .match(LiveEntry, {
+      at,
+      createdAt,
+      identifier,
+      kind: listKind,
+      ordinal,
+      titleOrder,
+      updatedAt,
+      version: number,
+    })
+    .where(g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]))
+    .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
+});
+
+/**
  * The direction a list's ties run in, against its sort's (TimeBack's `column ASC, id DESC`).
  */
 const against = { asc: "desc", desc: "asc" } as const;
@@ -2109,6 +2152,34 @@ const rangeListingOf = (
  */
 const rangeIdentifierListingOf = (driven: typeof updatedInDrivenOf, order: "asc" | "desc") =>
   driven.orderBy(["identifier", order], ["at", order]);
+
+/**
+ * Build a filtered listing driven by a `search=` clause in one sort, its ties as an unfiltered
+ * list's.
+ *
+ * @param sort - The field.
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const promptListingOf = (
+  sort: "createdAt" | "titleOrder" | "updatedAt",
+  order: "asc" | "desc",
+) =>
+  promptDrivenOf.orderBy(
+    [sort, order],
+    ["ordinal", against[order]],
+    ["identifier", against[order]],
+    ["at", against[order]],
+  );
+
+/**
+ * Build a filtered listing driven by a `search=` clause in identifier order.
+ *
+ * @param order - The direction.
+ * @returns The ordered query.
+ */
+const promptIdentifierListingOf = (order: "asc" | "desc") =>
+  promptDrivenOf.orderBy(["identifier", order], ["at", order]);
 
 
 /**
@@ -2223,6 +2294,24 @@ const rangeCountOf = (driven: typeof updatedInDrivenOf) =>
  */
 export const filterUpdatedInCountOf = rangeCountOf(updatedInDrivenOf);
 export const filterCreatedInCountOf = rangeCountOf(createdInDrivenOf);
+
+/**
+ * A filtered list's `total` driven by a `search=` clause: the term's live items the other clauses
+ * keep.
+ */
+export const filterPromptCountOf = g.answered(
+  g.query(TimebackLists).rule((r) => {
+    const listed = promptDrivenOf.bind({ ...clausesOf(r), kind: listKind, term: promptTermParam });
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
+      listed,
+      "promptCounted",
+    );
+
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
+  }),
+);
 
 /**
  * A filtered list's `total` driven by its `owner=` and `updatedAt>=` clauses.
@@ -2758,7 +2847,8 @@ export const filterPageMembers = {
  * other clauses, by a `metadata.<path>=` clause (`filterMetadata*`), O(log n + h), h the value's
  * strings of every change, by `metadata.<path>~` clauses (`filterMetaPattern*`), O(log n + p) a
  * row, p its path's strings of every change, or by an `updatedAt` or `createdAt` range
- * (`filterUpdatedIn*`, `filterCreatedIn*`), O(log n + w), w the range's live keys; each count reads every key the filter admits, at worst the kind's live
+ * (`filterUpdatedIn*`, `filterCreatedIn*`), O(log n + w), w the range's live keys, or by an
+ * items' `search=` term (`filterPrompt*`), one pass over `VersionPrompt`, O(|VersionPrompt| + m log m); each count reads every key the filter admits, at worst the kind's live
  * keys. A page's replies are its kind's `itemRepliesOf`,
  * `stimulusRepliesOf` or `testRepliesOf`.
  */
@@ -2829,6 +2919,15 @@ export const filterScanMembers = {
   filterOwnerTitleDesc: g.answered(g.paged(ownerListingOf("titleOrder", "desc"))),
   filterOwnerUpdatedAtAsc: g.answered(g.paged(ownerListingOf("updatedAt", "asc"))),
   filterOwnerUpdatedAtDesc: g.answered(g.paged(ownerListingOf("updatedAt", "desc"))),
+  filterPromptCountOf,
+  filterPromptCreatedAtAsc: g.answered(g.paged(promptListingOf("createdAt", "asc"))),
+  filterPromptCreatedAtDesc: g.answered(g.paged(promptListingOf("createdAt", "desc"))),
+  filterPromptIdentifierAsc: g.answered(g.paged(promptIdentifierListingOf("asc"))),
+  filterPromptIdentifierDesc: g.answered(g.paged(promptIdentifierListingOf("desc"))),
+  filterPromptTitleAsc: g.answered(g.paged(promptListingOf("titleOrder", "asc"))),
+  filterPromptTitleDesc: g.answered(g.paged(promptListingOf("titleOrder", "desc"))),
+  filterPromptUpdatedAtAsc: g.answered(g.paged(promptListingOf("updatedAt", "asc"))),
+  filterPromptUpdatedAtDesc: g.answered(g.paged(promptListingOf("updatedAt", "desc"))),
   filterTitleAsc: g.answered(g.paged(filteredListingOf("titleOrder", "asc"))),
   filterTitleDesc: g.answered(g.paged(filteredListingOf("titleOrder", "desc"))),
   filterTitledCountOf,

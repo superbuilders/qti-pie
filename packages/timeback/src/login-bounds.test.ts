@@ -205,6 +205,24 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
   filterOwnerUpdatedAtDesc:
     "one LiveOwner range of the owner's live keys, then each key tested by the other clauses below the LIMIT",
+  filterPromptCountOf:
+    "count(*) over one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, the other clauses per key",
+  filterPromptCreatedAtAsc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptCreatedAtDesc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptIdentifierAsc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptIdentifierDesc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptTitleAsc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptTitleDesc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptUpdatedAtAsc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
+  filterPromptUpdatedAtDesc:
+    "one pass of VersionPrompt's (kind, identifier) range for the term, each match probed in LiveEntry by its key at its version, a sort of the m matches, and the other clauses per key",
   filterTitleAsc:
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
   filterTitleDesc:
