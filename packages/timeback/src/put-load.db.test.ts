@@ -184,7 +184,7 @@ const loadCallOf = (
             source: "timeback" as const,
             standing: "live" as const,
             toolsSeq: 0n,
-            updatedAt: documentTime(1_700_000_000_000_000n + seq),
+            updatedAt: documentTime(1_700_000_000_000_000n + seq * 1000n),
             version: number,
           },
         ],
