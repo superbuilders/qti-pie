@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { sentKeysAt } from "#timeback/put-input.ts";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -226,6 +227,7 @@ describe("a test's item refs", () => {
           identifier: "T",
           kind: "test",
           name: "T",
+          received: testText,
           row: Option.some({ body: utf8("{}"), content: utf8("{}"), title: utf8("T") }),
         });
 
@@ -304,7 +306,7 @@ describe("a test's item refs", () => {
                   ],
                 },
               },
-              params: {},
+              params: { sentKeys: sentKeysAt(test, 0n) },
             });
             assert.strictEqual(loaded._tag, "accepted", "the test is loaded, every ref in place");
           }),

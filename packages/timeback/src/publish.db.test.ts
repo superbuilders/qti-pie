@@ -10,6 +10,7 @@
  *
  * @module
  */
+import { sentKeysAt } from "#timeback/put-input.ts";
 import { randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -136,6 +137,7 @@ describe("a publish", () => {
             identifier,
             kind: "item" as const,
             name: identifier,
+            received: text,
             row: Option.some({
               body: new TextEncoder().encode(JSON.stringify({ identifier, title: "Café" })),
               content,
@@ -231,7 +233,7 @@ describe("a publish", () => {
                   ],
                 },
               },
-              params: {},
+              params: { sentKeys: sentKeysAt(first, 0n) },
             });
             assert.strictEqual(loaded._tag, "accepted", "the item is loaded");
             const extensions = [
@@ -325,6 +327,7 @@ describe("a publish", () => {
             identifier,
             kind: "item",
             name: identifier,
+            received: sent,
             row: Option.some({
               body: new TextEncoder().encode(JSON.stringify({ identifier })),
               content: new TextEncoder().encode(
@@ -413,7 +416,7 @@ describe("a publish", () => {
                   ],
                 },
               },
-              params: {},
+              params: { sentKeys: sentKeysAt(published, 0n) },
             });
             assert.strictEqual(loaded._tag, "accepted", "the item is loaded");
           }),

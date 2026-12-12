@@ -37,6 +37,7 @@ import {
   keepsStored,
   putIfMatchInputOf,
   reviveInputOf,
+  sentKeysAt,
 } from "#timeback/put-input.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import { readSentXml } from "#timeback/sent.ts";
@@ -130,6 +131,7 @@ const versionOf = (identifier: string, choice: string, variant: Variant) =>
       identifier,
       kind: "item",
       name: identifier,
+      received: sent,
       row: Option.some({
         body: utf8(JSON.stringify({ identifier, title: identifier })),
         content: utf8(JSON.stringify(content)),
@@ -210,7 +212,7 @@ const loadCallOf = (
         VersionListing: [{ identifier, kind: "item" as const, number, ...published.listing }],
       },
     },
-    params: {},
+    params: { sentKeys: sentKeysAt(published, number) },
   };
 };
 

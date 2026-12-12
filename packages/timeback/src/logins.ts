@@ -29,8 +29,8 @@
  *   `#timeback/bundle.ts`), with its text's JSON and slots and the keys its external references
  *   name. A package already stored with the same bundle (a revert, or AlphaTest's copy) is the same
  *   name, so the write's package facts are exact repeats that insert nothing, and its version names
- *   that package. A write whose source digest is the current version's (`documentOf`'s `source`)
- *   adds no version.
+ *   that package. A PUT whose sent digest is the current version's (`documentOf`'s `sent`, the
+ *   comparison text's, `VersionSent`) adds no version; every publish states its version's.
  * - {@link itemsMetadataWrite}: `POST /api/assessment-items/metadata`, one change of each of many
  *   live items, atomically.
  *
@@ -119,6 +119,7 @@ import {
   Timeback,
   TimebackLists,
   VersionDocument,
+  VersionSent,
   VersionInteraction,
   VersionJson,
   VersionRepair,
@@ -302,12 +303,14 @@ const sourceDigestOf = (at: {
 /**
  * One key as a write needs it, by `(kind, identifier)`: its name; its latest change (seq, revision,
  * `createdAt`, `updatedAt`, standing, its version, and the changes whose owner, metadata and tools
- * hold, with their presence); that version's document; and that version's source digest, which a
- * write compares its own source's with to tell whether its content changed; and the owner and the
+ * hold, with their presence); that version's document; its sent digest (`sent`, `sentDigestOf` of
+ * `#timeback/sent.ts`), which a PUT's route compares with its own document's before it converts
+ * anything, an equal one with equal metadata and owner answering the current reply and writing
+ * nothing, as upstream's `changesNothing` did; that version's source digest; and the owner and the
  * metadata object the latest change names, each a set of one row or none. A write decides its
  * preconditions (If-Match, If-None-Match), standing, owner and metadata against this row first; an
- * equal source then means no new version, never no change. One statement of key probes, the latest
- * change a stored derived row.
+ * equal sent digest then means no new version, never no change. One statement of key probes, the
+ * latest change a stored derived row.
  */
 export const documentOf = g.answered(
   g
@@ -331,6 +334,7 @@ export const documentOf = g.answered(
         version,
       } = g.v(CurrentChange, "latest");
       const { digest, name, package: pkg, path } = g.v(VersionDocument, "document");
+      const { sent } = g.v(VersionSent, "sent");
 
       return r
         .match(CurrentChange, {
@@ -359,6 +363,7 @@ export const documentOf = g.answered(
           package: pkg,
           path,
         })
+        .match(VersionSent, { identifier, kind, number: version, sent })
         .find({
           at,
           createdAt,
@@ -374,6 +379,7 @@ export const documentOf = g.answered(
           package: pkg,
           path,
           revision,
+          sent,
           seq,
           standing,
           toolsSeq,
@@ -1821,12 +1827,39 @@ export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
   .insertAll({ DocumentMetadata: [], MetadataString: [] });
 
 /**
- * The facts a publish states beside pantry's package: the package's bundle and the key each of its
- * external references names.
+ * The text a write passes for a version's sent digest (`sentKeyOf` of `#timeback/sent.ts`): the
+ * comparison text of the document its writer sent, at most TimeBack's largest document. Every
+ * write that states a version stores `g.Crypto.sha256` of it as `VersionSent.sent`, PostgreSQL's
+ * digest of its UTF-8 (QTI-service's ruling K), so a PUT compares and stores what a create, a
+ * revival and a load store.
  */
-const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
-  ReferenceTarget: [],
-});
+const SentKey = g.str.bytes(10 * 1024 * 1024);
+
+/**
+ * The facts a publish states beside pantry's package: the package's bundle, the key each of its
+ * external references names, and each version's sent digest, which PostgreSQL computes from the
+ * text the writer passes for it (`sentKeys`, one row a version the call states, `sentKeyOf`).
+ */
+const publishFacts = g.ChangeSet.empty(Timeback)
+  .insertAll({
+    ReferenceTarget: [],
+  })
+  .insert(
+    VersionSent,
+    g.query(Timeback).rule((r) => {
+      const sentKeys = r.relation("sentKeys", {
+        identifier: DocumentIdentifier,
+        key: SentKey,
+        kind: g.closedId(DocumentRoot),
+        number: g.natural,
+      });
+      const { identifier, key, kind, number } = g.v(sentKeys, "sentKey");
+
+      return r
+        .match(sentKeys, { identifier, key, kind, number })
+        .find({ identifier, kind, number, sent: g.Crypto.sha256(key) });
+    }),
+  );
 
 /**
  * A test publish's facts: {@link publishFacts}, and the test's structure as its source holds it,
@@ -2202,6 +2235,7 @@ const putVersion = {
   renames: g.param("renames", g.natural),
   repairs: g.param("repairs", g.natural),
   rootTitleDigest: g.param("rootTitleDigest", g.sha256),
+  sentKey: g.param("sentKey", SentKey),
   source: g.param("source", g.sha256),
   sourceIdentifier: g.param("sourceIdentifier", VersionDocument.fields.sourceIdentifier),
   titleDigest: g.param("titleDigest", g.sha256),
@@ -2212,7 +2246,7 @@ const putVersion = {
 /**
  * The one decision of a PUT, made once before it writes: the change it inserts where it stores
  * something new, its seq, revision, times and version, each fact's seq, and which facts it writes
- * (`newVersion`, where its source is not the current version's; `setsMetadata`, `claimsOwner`,
+ * (`newVersion`, where its sent digest is not the current version's; `setsMetadata`, `claimsOwner`,
  * `setsTools`). No row where the PUT is not admitted or stores nothing new, so it writes nothing
  * and its revision and `updatedAt` stay as they were.
  */
@@ -2246,14 +2280,14 @@ const putAdvanced = g.query(Timeback).rule((r) => {
   const c = g.v(admitted, "advancedBefore");
   const { number: top } = g.v(greatest, "advancedTop");
   const { floor } = g.v(RevisionFloor, "putFloor");
-  const { source: current } = g.v(VersionDocument, "currentVersion");
+  const { sent: current } = g.v(VersionSent, "currentVersion");
   const now = stampedNow;
   const nextSeq = g.Logic.when(
     g.Num.within(g.Num.add(g.Type.base(c.seq), 1n), 0n, naturalTop),
     (y) => g.Type.cast(y, g.natural),
     c.seq,
   );
-  const newVersion = g.Logic.ne(putVersion.source, current);
+  const newVersion = g.Logic.ne(g.Crypto.sha256(putVersion.sentKey), current);
   const setsMetadata = r.exists(metadataChange, {});
   const claimsOwner = r.exists(ownerClaim, {});
   const setsTools = r.exists(toolsChange, {});
@@ -2280,11 +2314,11 @@ const putAdvanced = g.query(Timeback).rule((r) => {
     })
     .match(greatest, { number: top })
     .match(RevisionFloor, { floor, source: "store" })
-    .match(VersionDocument, {
+    .match(VersionSent, {
       identifier: putIdentifier,
       kind: putKind,
       number: c.version,
-      source: current,
+      sent: current,
     })
     .where(g.Logic.or([newVersion, setsMetadata, claimsOwner, setsTools]))
     .find({
@@ -2414,6 +2448,19 @@ const putFacts = g.ChangeSet.empty(Timeback)
           number,
           seq,
         });
+    }),
+  )
+  .insert(
+    VersionSent,
+    g.query(Timeback).rule((r) => {
+      const { number } = g.v(r.relation("advanced", advancedFields), "sentOf");
+
+      return r.match(r.relation("advanced", advancedFields), { newVersion: true, number }).find({
+        identifier: putIdentifier,
+        kind: putKind,
+        number,
+        sent: g.Crypto.sha256(putVersion.sentKey),
+      });
     }),
   )
   .insert(
@@ -2916,9 +2963,9 @@ const putAdvancedAtExpected = g.query(Timeback).rule((r) => {
     kind: putKind,
     now: g.param("now", g.int8),
     ownOnly: putOwnOnly,
+    sentKey: putVersion.sentKey,
     setMetadata: r.relation("setMetadata", { strings: g.natural, value: MetadataJson }),
     setTools: r.relation("setTools", { tools: g.natural }),
-    source: putVersion.source,
     subject: r.relation("subject", putSubjectFields),
     testTools: r.relation("testTools", { enabled: g.bool, place: g.natural, tool: ToolName }),
   });

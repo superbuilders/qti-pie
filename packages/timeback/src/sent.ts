@@ -20,6 +20,7 @@
  *
  * @module
  */
+import * as g from "@bjornpagen/grizzle";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
@@ -200,6 +201,40 @@ const bounded = (text: string): string => {
  * @returns The text without its declaration.
  */
 export const withoutDeclaration = (xml: string): string => Str.replace(DECLARATION, "")(xml);
+
+/**
+ * The comparison text of a sent document: the text without its XML declaration, what upstream
+ * stored as `raw_xml` and compared a PUT's document with, so a PUT whose comparison text is its
+ * key's current version's stores nothing new, and a declaration alone is no change, on either side.
+ *
+ * @param sent - The document as its writer sent it (T0's `raw_xml` for a loaded version).
+ * @returns Its comparison text.
+ * @source https://github.com/alpha-holdings/beyond-qti-2/blob/9d08345/src/routes/xml-body.ts#L22
+ * @source https://github.com/alpha-holdings/beyond-qti-2/blob/9d08345/src/db/document-store.ts#L719
+ */
+export const comparisonTextOf = (sent: string): string => withoutDeclaration(sent);
+
+/**
+ * What a write passes for its version's sent digest (`VersionSent.sent`, which PostgreSQL computes
+ * in the write from it): the canonical padded base64 of the comparison text's UTF-8, so a text in
+ * no NFC, which grizzle refuses as a text parameter, travels whole. A lone surrogate is written as
+ * U+FFFD, as every UTF-8 encoder writes it, so the key is of the bytes the write sends.
+ *
+ * @param sent - The document as its writer sent it.
+ * @returns The base64 of its comparison text's UTF-8.
+ */
+export const sentKeyOf = (sent: string): string => comparisonTextOf(sent);
+
+/**
+ * A sent document's digest as its version holds it (`VersionSent.sent`, `documentOf`'s `sent`):
+ * the SHA-256 of its comparison text's UTF-8, which a PUT's route computes and compares with its
+ * key's current version's before it converts anything (QTI-service's ruling K, 2026-12-12).
+ *
+ * @param sent - The document as its writer sent it.
+ * @returns Its digest.
+ */
+export const sentDigestOf = (sent: string): g.Sha256 =>
+  g.Sha256.ofBytes(new TextEncoder().encode(comparisonTextOf(sent)));
 
 /**
  * An ASCII letter.

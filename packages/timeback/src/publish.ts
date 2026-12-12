@@ -41,7 +41,7 @@ import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
 import { listFactsOf, type StoredColumns, testItemRefsOf } from "#timeback/list-facts.ts";
-import { attributeOf, readTree, withoutDeclaration } from "#timeback/sent.ts";
+import { attributeOf, readTree, sentKeyOf, withoutDeclaration } from "#timeback/sent.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -146,6 +146,14 @@ export interface PublishInput {
   readonly identifier: string;
   readonly kind: "item" | "stimulus" | "test";
   readonly name: string;
+  /**
+   * The document as its writer sent it, whose comparison text's digest the version holds
+   * (`VersionSent`, `sentKeyOf` of `#timeback/sent.ts`): a live write's request document, and a
+   * loaded version's `raw_xml` as T0 holds it, a repaired version's too, whose stored source is the
+   * repair (QTI-service's ruling K): so a re-PUT of the raw form is no change, and the repair
+   * stays.
+   */
+  readonly received: string;
   readonly row: Option.Option<RowColumns>;
 }
 
@@ -1023,6 +1031,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       repairs,
       responseRenames,
       responseShifts: shifts,
+      /**
+       * What the write passes for its version's sent digest, which PostgreSQL computes from it.
+       */
+      sentKey: sentKeyOf(input.received),
       shapes: [
         ...new Map(
           munged.renames.map((rename) => [

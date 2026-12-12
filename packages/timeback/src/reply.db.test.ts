@@ -38,6 +38,7 @@ import metadataLogin from "#migrations/qti/served/timeback_metadata_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
+import { sentKeyOf } from "#timeback/sent.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { timebackConnections } from "#timeback/installations.ts";
 import { storedJsonOf } from "#timeback/publish.ts";
@@ -520,6 +521,7 @@ const createdItemIn = (name: string, pkg: g.Sha256) => {
       hasTools: false,
       identifierFolded: folded(key.identifier),
       name,
+      sentKeys: [{ ...key, key: sentKeyOf(sourceText), number: 0n }],
       version: 0n,
     },
   } as const;

@@ -24,6 +24,7 @@ import {
   loadInputOf,
   publishedFactsOf,
   publishedOf,
+  sentKeysOf,
   structureFactsOf,
   testQtiOf,
   timebackFactsOf,
@@ -91,7 +92,7 @@ describe("a test's tools", () => {
                 TestTools: [{ ...toolsAt, tools: BigInt(tools.length) }],
               },
             },
-            params: {},
+            params: { sentKeys: sentKeysOf([loadedTest]) },
           });
           assert.strictEqual(loaded._tag, "accepted", "the test is loaded with its tools");
         }),

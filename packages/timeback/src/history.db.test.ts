@@ -23,6 +23,7 @@
  *
  * @module
  */
+import { sentKeysAt } from "#timeback/put-input.ts";
 import { randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -285,6 +286,7 @@ describe("a loaded history", () => {
                 identifier,
                 kind: "item",
                 name: identifier,
+                received: sent,
                 row:
                   row === "current"
                     ? Option.map(contentText, (text) => ({
@@ -341,7 +343,7 @@ describe("a loaded history", () => {
               ],
             },
           },
-          params: {},
+          params: { sentKeys: sentKeysAt(version.published, version.number) },
         });
         const withdrawalCall = (step: Step) => ({
           facts: {

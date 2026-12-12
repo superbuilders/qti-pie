@@ -42,6 +42,7 @@ import {
   loadInputOf,
   publishedOf,
   rekeyed,
+  sentKeysOf,
   structureFactsOf,
   testQtiOf,
   timebackFactsOf,
@@ -282,7 +283,7 @@ describe("a pattern search of live tests", () => {
                       })),
                     },
                   },
-                  params: {},
+                  params: { sentKeys: sentKeysOf([doc]) },
                 });
                 assert.strictEqual(outcome._tag, "accepted", `${row.identifier}: loaded`);
                 if (row.live) {

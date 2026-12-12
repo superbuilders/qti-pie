@@ -76,6 +76,7 @@ const paramsOf = (published: PublishedFacts, caller: PutCaller, sets: PutSets) =
     responseRenames: version.responseRenames,
     responseShapes: version.shapes,
     responseShifts: version.responseShifts,
+    sentKey: version.sentKey,
     setMetadata: (metadata?.DocumentMetadata ?? []).map(({ strings, value }) => ({
       strings,
       value,
@@ -259,6 +260,23 @@ const withKind = <F, P>(published: PublishedFacts, facts: F, params: P) => {
 };
 
 /**
+ * The text a create, a revival or a load passes for a version's sent digest, which PostgreSQL
+ * computes from it (`VersionSent`): one row, at the version's key and number.
+ *
+ * @param published - The version's facts.
+ * @param number - The version's number.
+ * @returns The row.
+ */
+export const sentKeysAt = (published: PublishedFacts, number: bigint) => [
+  {
+    identifier: published.key.identifier,
+    key: published.version.sentKey,
+    kind: published.key.kind,
+    number,
+  },
+];
+
+/**
  * The input of a create (TimeBack's POST) that publishes `published` as version 0 of a new key, at
  * its change 0, as `create<Kind>Published` takes it.
  *
@@ -275,6 +293,7 @@ export const createInputOf = (published: PublishedFacts, sets: ChangeSets) =>
     identifierFolded: folded(published.key.identifier),
     kind: published.key.kind,
     name: published.version.document.name,
+    sentKeys: sentKeysAt(published, 0n),
     version: 0n,
   });
 
@@ -303,6 +322,7 @@ export const reviveInputOf = (
     identifier: published.key.identifier,
     kind: published.key.kind,
     read: at.read,
+    sentKeys: sentKeysAt(published, at.number),
     seq,
     version: at.number,
   });

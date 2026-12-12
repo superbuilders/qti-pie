@@ -366,6 +366,7 @@ const testInput: PublishInput = {
   identifier: "T",
   kind: "test",
   name: "T",
+  received: testSource,
   row: Option.some({ body: bytesOf("{}"), content: bytesOf("{}"), title: bytesOf("T") }),
 };
 

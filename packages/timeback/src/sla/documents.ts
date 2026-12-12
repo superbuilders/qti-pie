@@ -34,6 +34,7 @@ import { listFactsOf } from "#timeback/list-facts.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
 import { documentPaths, storedJsonOf } from "#timeback/publish.ts";
 import { createInputOf } from "#timeback/put-input.ts";
+import { sentKeyOf } from "#timeback/sent.ts";
 import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
@@ -1030,6 +1031,30 @@ export const testQtiOf = ({ qti }: Published) => ({
 });
 
 /**
+ * A harness document as its writer sent it: its stored source, which no media slot of its own
+ * rewrites, so a PUT of it is no change.
+ *
+ * @param document - The document.
+ * @returns Its text.
+ */
+const receivedOf = (document: Published) =>
+  new TextDecoder().decode(document.timeback.SourceBytes[0]?.bytes ?? new Uint8Array());
+
+/**
+ * The text each document's version 0 passes for its sent digest (`VersionSent`).
+ *
+ * @param documents - The documents.
+ * @returns One row a document.
+ */
+export const sentKeysOf = (documents: readonly Published[]) =>
+  documents.map((document) => ({
+    identifier: document.identifier,
+    key: sentKeyOf(receivedOf(document)),
+    kind: document.kind,
+    number: 0n,
+  }));
+
+/**
  * The input of one `loadItemPublished` call: the items' packages, their versions, and the change 0
  * and key of each as TimeBack recorded it, at the call's instant, each key's ordinal a stand-in for
  * TimeBack's row identity: the call's instant and the item's place in the call, rising.
@@ -1051,7 +1076,7 @@ export const loadInputOf = (items: readonly Published[]) => {
         DocumentKey: loaded.map(({ key }) => key),
       },
     },
-    params: {},
+    params: { sentKeys: sentKeysOf(items) },
   } as const;
 };
 
@@ -1077,7 +1102,7 @@ export const loadTestInputOf = (test: Published) => {
         DocumentKey: [key],
       },
     },
-    params: {},
+    params: { sentKeys: sentKeysOf([test]) },
   } as const;
 };
 
@@ -1189,6 +1214,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
       repairs: [],
       responseRenames: [],
       responseShifts: [],
+      sentKey: sentKeyOf(receivedOf(document)),
       shapes: [],
       testModes: [],
     },

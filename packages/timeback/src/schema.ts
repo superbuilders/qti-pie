@@ -269,6 +269,10 @@ export const documentLaws = {
     source:
       "the coordinator's ruling of 2026-12-11 (option 2) and beyond-qti-2 9d08345 (migration 0012, http/revision.ts): a change's revision is upstream's value, served byte for byte as the ETag and a write's revision, present where upstream holds one (every current row, NOT NULL) and absent for a history row (TimeBack's history tables hold none); every change of this store has one, and a key's current change has one",
   },
+  "Sent of a version": {
+    source:
+      "QTI-service's ruling K (2026-12-12) on upstream's no-op PUT (beyond-qti-2 9d08345 src/db/document-store.ts updateRow and changesNothing, src/routes/xml-body.ts readXmlBody): every kept version holds the SHA-256 of its sent document's comparison text, which PostgreSQL computes in the write, and only kept versions hold one",
+  },
   "Source kept": {
     source:
       "Echo (QTI-service, 2026-12-11): every reply serves rawXml, the content JSON and the student view from the version's source, never the converted text, so every kept version keeps its source's bytes, each media address a slot, named by the version's source digest",
@@ -610,6 +614,26 @@ export const VersionDocument = named(
     },
     ["identifier", "kind", "number"],
   ),
+);
+
+/**
+ * Each kept version's sent digest: the SHA-256 of the UTF-8 of the document its writer sent, its
+ * XML declaration cut (`comparisonTextOf` of `#timeback/sent.ts`), as upstream stored it
+ * (`raw_xml`) and compared a PUT with it (`changesNothing`). A PUT whose sent digest is its key's
+ * current version's stores no version, and one whose sent digest differs stores one, whatever the
+ * converter makes of it: a media address that changed only in its query resolves to the same
+ * media, so that version shares its source, content JSON, body and package by digest. PostgreSQL
+ * computes it in the write from the text the writer passes (`sentKeyOf`), which nothing stores; a
+ * loaded version's is the digest of T0's `raw_xml`, a repaired version's included, so a re-PUT of
+ * the raw form is no change ("Sent of a version", QTI-service's ruling K).
+ */
+export const VersionSent = named(
+  "Sent of a version",
+  g.relation("VersionSent", { ...keyed, number: g.natural, sent: g.sha256 }, [
+    "identifier",
+    "kind",
+    "number",
+  ]),
 );
 
 /**
@@ -1813,6 +1837,7 @@ export const TimebackStored = g.schema.extend(
     PutAttempt,
     DocumentVersion,
     VersionDocument,
+    VersionSent,
     VersionJson,
     VersionListing,
     InteractionType,
@@ -1875,6 +1900,20 @@ export const TimebackStored = g.schema.extend(
   ],
   [
     timebackKey,
+    named(
+      "Sent of a version",
+      g.contained(
+        g.on(VersionDocument, "kind", "identifier", "number"),
+        g.on(VersionSent, "kind", "identifier", "number"),
+      ),
+    ),
+    named(
+      "Sent of a version",
+      g.contained(
+        g.on(VersionSent, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
+      ),
+    ),
     named(
       "Facts of a list",
       g.contained(

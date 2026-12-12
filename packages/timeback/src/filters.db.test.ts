@@ -38,6 +38,7 @@ import {
   loadedChangeOf,
   loadInputOf,
   publishedOf,
+  sentKeysOf,
   structureFactsOf,
   testQtiOf,
   timebackFactsOf,
@@ -710,7 +711,7 @@ describe("a filtered list", () => {
                       DocumentKey: [key],
                     },
                   },
-                  params: {},
+                  params: { sentKeys: sentKeysOf([doc]) },
                 });
                 assert.strictEqual(outcome._tag, "accepted", `${row.identifier}: loaded`);
               }),
