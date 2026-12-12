@@ -97,6 +97,23 @@ CREATE TABLE "rubrics"."rubric_weight" (
   CONSTRAINT "__rubric_weight_nfc_criterion_l3uh2igaud" CHECK (("pg_catalog"."octet_length"("criterion") = "pg_catalog"."char_length"("criterion") OR "qti"."__row_zjpbck6bdo"("criterion")) IS TRUE)
 );
 
+CREATE TABLE "timeback_stored"."raw_xml_bytes" (
+  "bytes" "pg_catalog"."bytea" COMPRESSION lz4 NOT NULL,
+  "raw_xml_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
+  CONSTRAINT "__raw_xml_bytes_pk_xhn2mhbcbx" PRIMARY KEY ("raw_xml_digest"),
+  CONSTRAINT "__raw_xml_bytes_check_raw_xml_bytes_pk_raw_xml_5qnit3vksa" CHECK (("raw_xml_digest" = "pg_catalog"."sha256"("bytes")) IS TRUE),
+  CONSTRAINT "__raw_xml_bytes_bytea_bytes_6wde6s4wxy" CHECK (("qti"."__row_ymfsx4kffq"("bytes")) IS TRUE)
+);
+
+CREATE TABLE "timeback_stored"."version_raw_xml" (
+  "identifier" "qti"."__text_lnwt7qfxxr" COMPRESSION lz4 NOT NULL,
+  "kind" "qti"."document_root" NOT NULL,
+  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
+  "raw_xml_digest" "qti"."__sha256" COMPRESSION lz4 NOT NULL,
+  CONSTRAINT "__version_raw_xml_pk_rjm5v6bk6g" PRIMARY KEY ("identifier", "kind", "number"),
+  CONSTRAINT "__version_raw_xml_nfc_identifier_rgrf3xid7i" CHECK (("pg_catalog"."octet_length"("identifier") = "pg_catalog"."char_length"("identifier") OR "qti"."__row_27ymjuxbxk"("identifier")) IS TRUE)
+);
+
 CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "rubrics"."rubric_all_any"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
@@ -133,6 +150,14 @@ CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "rubrics"."rubric_weight"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "timeback_stored"."raw_xml_bytes"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "timeback_stored"."version_raw_xml"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
 ALTER TABLE "rubrics"."rubric_all_any" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
 ALTER TABLE "rubrics"."rubric_applied" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
@@ -151,6 +176,10 @@ ALTER TABLE "rubrics"."rubric_version" SET (autovacuum_freeze_min_age = 0, toast
 
 ALTER TABLE "rubrics"."rubric_weight" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
 
+ALTER TABLE "timeback_stored"."raw_xml_bytes" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
+ALTER TABLE "timeback_stored"."version_raw_xml" SET (autovacuum_freeze_min_age = 0, toast.autovacuum_freeze_min_age = 0);
+
 CREATE TABLE "qti"."__rubric_version_founding_wzhy7zj4ez" (
   "family" "pg_catalog"."text" COMPRESSION lz4 COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
   "version" bigint NOT NULL,
@@ -163,6 +192,19 @@ REVOKE ALL ON TABLE "qti"."__rubric_version_founding_wzhy7zj4ez" FROM PUBLIC;
 
 CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "qti"."__rubric_version_founding_wzhy7zj4ez"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
+CREATE TABLE "qti"."__timeback_raw_xml_founding_63gcptln57" (
+  "raw_xml_digest" "pg_catalog"."bytea" COMPRESSION lz4 NOT NULL,
+  "__founder" "pg_catalog"."xid8" NOT NULL,
+  "__judged" "pg_catalog"."uuid" NOT NULL,
+  CONSTRAINT "__timeback_raw_xml_founding_pk_kn4p3a56z4" PRIMARY KEY ("raw_xml_digest")
+);
+
+REVOKE ALL ON TABLE "qti"."__timeback_raw_xml_founding_63gcptln57" FROM PUBLIC;
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "qti"."__timeback_raw_xml_founding_63gcptln57"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 ALTER TABLE "timeback_stored"."source_bytes" ADD CONSTRAINT "__source_bytes_bytea_bytes_tjf3gzoz35" CHECK (("qti"."__row_op2fjozk55"("bytes")) IS TRUE) NOT VALID;
@@ -186,6 +228,34 @@ ALTER TABLE "rubrics"."rubric_use"
 ALTER TABLE "rubrics"."rubric_version" ADD CONSTRAINT "__rubric_version_fk_family_pred_version_dzteaue3xo" FOREIGN KEY ("__family_pqrsy4jwfi", "__pred_version_nnfr52jkvl") REFERENCES "rubrics"."rubric_version" ("family", "version") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "rubrics"."rubric_weight" ADD CONSTRAINT "__rubric_weight_fk_family_version_criterion_xqvki3nyhm" FOREIGN KEY ("family", "version", "criterion") REFERENCES "rubrics"."rubric_criterion" ("family", "version", "criterion") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."version_raw_xml"
+  ADD CONSTRAINT "__version_raw_xml_fk_kind_identifier_number_cpwlpfk5r7" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__version_raw_xml_fk_raw_xml_digest_civx7qkaur" FOREIGN KEY ("raw_xml_digest") REFERENCES "timeback_stored"."raw_xml_bytes" ("raw_xml_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+CREATE VIEW "__timeback_stored_5mv5s6qngh"."raw_xml_bytes" ("bytes", "raw_xml_digest") AS
+SELECT "RAW_XML_BYTES"."bytes", "RAW_XML_BYTES"."raw_xml_digest"
+FROM "timeback_stored"."raw_xml_bytes" AS "RAW_XML_BYTES";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."raw_xml_bytes" TO :"timeback_lists__loader";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."raw_xml_bytes" TO :"timeback_lists__metadata";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."raw_xml_bytes" TO :"timeback_lists__reader";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."raw_xml_bytes" TO :"timeback_lists__writer";
+
+CREATE VIEW "__timeback_stored_5mv5s6qngh"."version_raw_xml" ("identifier", "kind", "kind_name", "number", "raw_xml_digest") AS
+SELECT "VERSION_RAW_XML"."identifier", "VERSION_RAW_XML"."kind", ("qti"."__document_root_names_jdb4rqp27x"())["VERSION_RAW_XML"."kind" + 1]::"pg_catalog"."text", "VERSION_RAW_XML"."number", "VERSION_RAW_XML"."raw_xml_digest"
+FROM "timeback_stored"."version_raw_xml" AS "VERSION_RAW_XML";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."version_raw_xml" TO :"timeback_lists__loader";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."version_raw_xml" TO :"timeback_lists__metadata";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."version_raw_xml" TO :"timeback_lists__reader";
+
+GRANT SELECT ON TABLE "__timeback_stored_5mv5s6qngh"."version_raw_xml" TO :"timeback_lists__writer";
 
 COMMENT ON CONSTRAINT "__rubric_all_any_pk_shg7hem2vs" ON "rubrics"."rubric_all_any" IS 'primary key of RubricAllAny';
 
@@ -245,7 +315,17 @@ COMMENT ON CONSTRAINT "__rubric_weight_nfc_family_6l5tkrbrwq" ON "rubrics"."rubr
 
 COMMENT ON CONSTRAINT "__rubric_weight_nfc_criterion_l3uh2igaud" ON "rubrics"."rubric_weight" IS 'NFC check of RubricWeight.criterion';
 
+COMMENT ON CONSTRAINT "__raw_xml_bytes_pk_xhn2mhbcbx" ON "timeback_stored"."raw_xml_bytes" IS 'primary key of RawXmlBytes';
+
+COMMENT ON CONSTRAINT "__raw_xml_bytes_check_raw_xml_bytes_pk_raw_xml_5qnit3vksa" ON "timeback_stored"."raw_xml_bytes" IS 'check of RawXmlBytes for law primary key RawXmlBytes(rawXmlDigest)';
+
+COMMENT ON CONSTRAINT "__raw_xml_bytes_bytea_bytes_6wde6s4wxy" ON "timeback_stored"."raw_xml_bytes" IS 'bytea refinement check of RawXmlBytes.bytes';
+
 COMMENT ON CONSTRAINT "__source_bytes_bytea_bytes_tjf3gzoz35" ON "timeback_stored"."source_bytes" IS 'bytea refinement check of SourceBytes.bytes';
+
+COMMENT ON CONSTRAINT "__version_raw_xml_pk_rjm5v6bk6g" ON "timeback_stored"."version_raw_xml" IS 'primary key of VersionRawXml';
+
+COMMENT ON CONSTRAINT "__version_raw_xml_nfc_identifier_rgrf3xid7i" ON "timeback_stored"."version_raw_xml" IS 'NFC check of VersionRawXml.identifier';
 
 COMMENT ON COLUMN "rubrics"."rubric_version"."__family_pqrsy4jwfi" IS 'family where Logic.ge(version, 2n)';
 
@@ -271,6 +351,14 @@ COMMENT ON CONSTRAINT "__rubric_version_fk_family_pred_version_dzteaue3xo" ON "r
 
 COMMENT ON CONSTRAINT "__rubric_weight_fk_family_version_criterion_xqvki3nyhm" ON "rubrics"."rubric_weight" IS 'foreign key RubricWeight(family, version, criterion) to RubricCriterion(family, version, criterion)';
 
+COMMENT ON CONSTRAINT "__version_raw_xml_fk_kind_identifier_number_cpwlpfk5r7" ON "timeback_stored"."version_raw_xml" IS 'foreign key VersionRawXml(kind, identifier, number) to VersionDocument(kind, identifier, number)';
+
+COMMENT ON CONSTRAINT "__version_raw_xml_fk_raw_xml_digest_civx7qkaur" ON "timeback_stored"."version_raw_xml" IS 'foreign key VersionRawXml(rawXmlDigest) to RawXmlBytes(rawXmlDigest)';
+
 COMMENT ON TABLE "qti"."__rubric_version_founding_wzhy7zj4ez" IS 'founding of unit RubricVersion';
 
 COMMENT ON CONSTRAINT "__rubric_version_founding_pk_omafbxsbqv" ON "qti"."__rubric_version_founding_wzhy7zj4ez" IS 'key of the founding of unit RubricVersion';
+
+COMMENT ON TABLE "qti"."__timeback_raw_xml_founding_63gcptln57" IS 'founding of unit TimebackRawXml';
+
+COMMENT ON CONSTRAINT "__timeback_raw_xml_founding_pk_kn4p3a56z4" ON "qti"."__timeback_raw_xml_founding_63gcptln57" IS 'key of the founding of unit TimebackRawXml';
