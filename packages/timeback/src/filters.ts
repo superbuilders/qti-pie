@@ -36,11 +36,10 @@ import {
   MetadataPath,
   MetadataString,
   MetadataText,
-  ReferenceTarget,
   TestModeKind,
   Timeback,
-  VersionDocument,
   VersionItemCount,
+  VersionItemRef,
   VersionItemType,
   VersionPrompt,
   VersionTestMode,
@@ -192,7 +191,7 @@ const textHolds = g
     return r
       .match(clauses, { field: "subject", op: c.op, value: c.value })
       .where(r.exists(clauses, { field: "subject" }))
-      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(LiveEntry, { identifier, kind: listKind, metadataSeq })
       .match(MetadataFacet, {
         facet: "subject",
         identifier,
@@ -222,7 +221,7 @@ const textHolds = g
     return r
       .match(clauses, { field: "grade", op: c.op, value: c.value })
       .where(r.exists(clauses, { field: "grade" }))
-      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(LiveEntry, { identifier, kind: listKind, metadataSeq })
       .match(MetadataFacet, {
         facet: "grade",
         identifier,
@@ -317,7 +316,7 @@ const textEquals = g
     return r
       .match(clauses, { field: "subject", value: c.value })
       .where(r.exists(clauses, { field: "subject" }))
-      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(LiveEntry, { identifier, kind: listKind, metadataSeq })
       .match(MetadataFacet, {
         facet: "subject",
         identifier,
@@ -339,7 +338,7 @@ const textEquals = g
     return r
       .match(clauses, { field: "grade", value: c.value })
       .where(r.exists(clauses, { field: "grade" }))
-      .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+      .match(LiveEntry, { identifier, kind: listKind, metadataSeq })
       .match(MetadataFacet, {
         facet: "grade",
         identifier,
@@ -530,20 +529,20 @@ const metaEquals = g.query(Timeback).rule((r) => {
 
 /**
  * Each live item and each `subject=` or `grade=` facet some live test naming it has: TimeBack's
- * items' facets (`identifier IN (SELECT unnest(item_identifiers) …)`).
+ * items' facets (`identifier IN (SELECT DISTINCT unnest(item_identifiers) …)` of the live tests
+ * with the facet), the test's refs as its stored row names them ({@link VersionItemRef}), never
+ * pantry's resolved references, which follow a ref's `href` where upstream read its `identifier`.
  */
 const itemFacetHolds = g.query(Timeback).rule((r) => {
   const clauses = r.relation("clauses", itemFacetClause);
   const c = g.v(clauses, "itemFacetClause");
   const test = g.v(LiveEntry, "itemFacetTest");
-  const { package: pkg, path } = g.v(VersionDocument, "itemFacetDocument");
-  const { identifier } = g.v(ReferenceTarget, "itemFacetRef");
+  const { item } = g.v(VersionItemRef, "itemFacetRef");
 
   return r
     .match(clauses, { facet: c.facet, value: c.value })
     .where(r.exists(clauses, {}))
     .match(LiveEntry, {
-      hasMetadata: true,
       identifier: test.identifier,
       kind: "test",
       metadataSeq: test.metadataSeq,
@@ -556,15 +555,13 @@ const itemFacetHolds = g.query(Timeback).rule((r) => {
       seq: test.metadataSeq,
       value: c.value,
     })
-    .match(VersionDocument, {
+    .match(VersionItemRef, {
       identifier: test.identifier,
+      item,
       kind: "test",
       number: test.version,
-      package: pkg,
-      path,
     })
-    .match(ReferenceTarget, { identifier, kind: listKind, package: pkg, path, refKind: "itemRef" })
-    .find({ facet: c.facet, identifier, value: c.value });
+    .find({ facet: c.facet, identifier: item, value: c.value });
 });
 
 /**
@@ -909,22 +906,14 @@ const allFails = g
     return r
       .match(clauses, { field: "subject", op: c.op, value: c.value })
       .where(r.exists(clauses, { field: "subject" }))
-      .match(LiveEntry, {
-        hasMetadata: e.hasMetadata,
-        identifier: e.identifier,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
-      })
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, metadataSeq: e.metadataSeq })
       .where(
-        g.Logic.or([
-          g.Logic.not(e.hasMetadata),
-          r.not(subjectMeetsOf, {
-            identifier: e.identifier,
-            op: c.op,
-            seq: e.metadataSeq,
-            value: c.value,
-          }),
-        ]),
+        r.not(subjectMeetsOf, {
+          identifier: e.identifier,
+          op: c.op,
+          seq: e.metadataSeq,
+          value: c.value,
+        }),
       )
       .find({ identifier: e.identifier });
   })
@@ -937,22 +926,14 @@ const allFails = g
     return r
       .match(clauses, { field: "grade", op: c.op, value: c.value })
       .where(r.exists(clauses, { field: "grade" }))
-      .match(LiveEntry, {
-        hasMetadata: e.hasMetadata,
-        identifier: e.identifier,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
-      })
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, metadataSeq: e.metadataSeq })
       .where(
-        g.Logic.or([
-          g.Logic.not(e.hasMetadata),
-          r.not(gradeMeetsOf, {
-            identifier: e.identifier,
-            op: c.op,
-            seq: e.metadataSeq,
-            value: c.value,
-          }),
-        ]),
+        r.not(gradeMeetsOf, {
+          identifier: e.identifier,
+          op: c.op,
+          seq: e.metadataSeq,
+          value: c.value,
+        }),
       )
       .find({ identifier: e.identifier });
   })
@@ -1075,7 +1056,7 @@ const allFails = g
   })
   .rule((r) => {
     const clauses = r.relation("itemFacets", itemFacetClause);
-    const holds = itemFacetHolds.bind({ clauses, kind: listKind });
+    const holds = itemFacetHolds.bind({ clauses });
     const c = g.v(clauses, "itemFacetsClause");
     const e = g.v(LiveEntry, "itemFacetsKey");
 
@@ -1220,17 +1201,9 @@ const anyHolds = g
     return r
       .match(clauses, { field: "subject", value: c.value })
       .where(r.exists(clauses, { field: "subject" }))
-      .match(LiveEntry, {
-        hasMetadata: e.hasMetadata,
-        identifier: e.identifier,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
-      })
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, metadataSeq: e.metadataSeq })
       .where(
-        g.Logic.or([
-          g.Logic.not(e.hasMetadata),
-          r.not(subjectEqualsOf, { identifier: e.identifier, seq: e.metadataSeq, value: c.value }),
-        ]),
+        r.not(subjectEqualsOf, { identifier: e.identifier, seq: e.metadataSeq, value: c.value }),
       )
       .find({ identifier: e.identifier });
   })
@@ -1243,18 +1216,8 @@ const anyHolds = g
     return r
       .match(clauses, { field: "grade", value: c.value })
       .where(r.exists(clauses, { field: "grade" }))
-      .match(LiveEntry, {
-        hasMetadata: e.hasMetadata,
-        identifier: e.identifier,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
-      })
-      .where(
-        g.Logic.or([
-          g.Logic.not(e.hasMetadata),
-          r.not(gradeEqualsOf, { identifier: e.identifier, seq: e.metadataSeq, value: c.value }),
-        ]),
-      )
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, metadataSeq: e.metadataSeq })
+      .where(r.not(gradeEqualsOf, { identifier: e.identifier, seq: e.metadataSeq, value: c.value }))
       .find({ identifier: e.identifier });
   })
   .rule((r) => {

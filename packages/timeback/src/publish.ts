@@ -37,8 +37,8 @@ import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#timeback/munged.ts";
-import { itemTypeOf, testItemCountOf, testModesOf } from "#timeback/list-facts.ts";
-import { withoutDeclaration } from "#timeback/sent.ts";
+import { listFactsOf, type StoredColumns } from "#timeback/list-facts.ts";
+import { readTree, withoutDeclaration } from "#timeback/sent.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
 
 /**
@@ -114,13 +114,16 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
 
 /**
  * What a publish reads beside the sent bytes and munge's value: the key's identifier (named in a
- * refusal), kind and name, the version's column title, and the caller's
- * content JSON and body texts. Not the version's number nor its change's seq: a live write's
+ * refusal), kind and name, the version's column title, the caller's content JSON and body texts,
+ * and a loaded current row's own list columns (`columns`: TimeBack's `type` or `item_identifiers`
+ * where it stored them, none for a history row and a live write; `listFactsOf` of
+ * `#timeback/list-facts.ts`). Not the version's number nor its change's seq: a live write's
  * statement computes them under the key's lock (TIMEBACK-PERF's D1), so the version's facts come
  * back key-free ({@link versionFactsAt} states them where the host knows them, as the loader does).
  */
 export interface PublishInput {
   readonly body: Uint8Array<ArrayBuffer>;
+  readonly columns: Option.Option<StoredColumns>;
   readonly content: Uint8Array<ArrayBuffer>;
   readonly identifier: string;
   readonly kind: "item" | "stimulus" | "test";
@@ -655,6 +658,12 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   const content = yield* jsonOf(input.content, Option.some(text));
   const body = yield* jsonOf(input.body, Option.none());
   const bodyValue: unknown = JSON.parse(strict.decode(input.body));
+  const listFacts = listFactsOf({
+    body: bodyValue,
+    columns: input.columns,
+    kind: input.kind,
+    root: yield* readTree(text).pipe(Effect.option),
+  });
   const bodyDigest = g.Sha256.ofBytes(body.bytes);
   const contentDigest = g.Sha256.ofBytes(content.bytes);
 
@@ -934,23 +943,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         })),
       ),
       interactions: input.kind === "item" ? [{ type: munged.interactionType }] : [],
-      itemCounts:
-        input.kind === "test"
-          ? [
-              {
-                items: testItemCountOf(
-                  targets
-                    .filter((target) => target.kind === "item")
-                    .map((target) => target.identifier),
-                ),
-              },
-            ]
-          : [],
-      itemTypes:
-        input.kind === "item"
-          ? [{ itemType: itemTypeOf(new Set(qti.Interaction.map((row) => row.kind))) }]
-          : [],
-      prompts: [],
+      itemCounts: listFacts.itemCounts,
+      itemRefs: listFacts.itemRefs,
+      itemTypes: listFacts.itemTypes,
+      prompts: listFacts.prompts,
       renames,
       repairs,
       responseRenames,
@@ -963,7 +959,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
           ]),
         ).values(),
       ],
-      testModes: input.kind === "test" ? testModesOf(bodyValue) : [],
+      testModes: listFacts.testModes,
     },
   };
 });
@@ -1009,11 +1005,9 @@ export const versionFactsAt = (
       ...interaction,
     })),
     VersionItemCount: version.itemCounts.map((count) => ({ ...key, ...count })),
+    VersionItemRef: version.itemRefs.map((ref) => ({ ...key, ...ref })),
     VersionItemType: version.itemTypes.map((type) => ({ ...key, ...type })),
-    VersionPrompt: version.prompts.map((prompt: { readonly promptFolded: string }) => ({
-      ...key,
-      ...prompt,
-    })),
+    VersionPrompt: version.prompts.map((prompt) => ({ ...key, ...prompt })),
     VersionRepair: version.repairs.map((repair) => ({ ...key, ...repair })),
     VersionTestMode: version.testModes.map((mode) => ({ ...key, ...mode })),
   };

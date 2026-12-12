@@ -3,7 +3,11 @@
  * beyond-qti-2 9d08345's own expressions, copied as written: a test's subject and grade
  * (`derivedTestColumns`, `db/document-store.ts`) over every pair of tag values a metadata may hold,
  * and its parts' modes against jsonb containment, `body @> {"qti-test-part": [{"navigationMode":
- * v}]}` (`db/list-predicates.ts`), over bodies of every part shape at each value.
+ * v}]}` (`db/list-predicates.ts`), over bodies of every part shape at each value; a test's item
+ * refs against `storedTestStructure`'s walk (`qti/assessment-test.ts`), copied as written, over
+ * every placing of two refs; an item's prompt against what PostgreSQL's `body->>'qti-prompt-text'`
+ * prints; and a version's facts read from its stored row's columns where it has them, from its
+ * source where it has none, as upstream's row held them.
  *
  * @module
  */
@@ -12,9 +16,18 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Duration, Effect, Formatter } from "effect";
+import type { Element } from "@qti-pie/crust/tree.ts";
+import { Duration, Effect, Formatter, Option } from "effect";
 import type { Json } from "#timeback/list-facts.ts";
-import { metadataFacetsOf, testModesOf } from "#timeback/list-facts.ts";
+import {
+  columnFacetsOf,
+  listFactsOf,
+  metadataFacetsOf,
+  promptOf,
+  testItemRefsOf,
+  testModesOf,
+} from "#timeback/list-facts.ts";
+import { readTree } from "#timeback/sent.ts";
 
 /**
  * The values a metadata tag may hold, absence among them.
@@ -199,5 +212,320 @@ describe("the list facts", () => {
           }),
       ),
     ),
+  );
+});
+
+/**
+ * QTI 3.0.1's namespace, and the old one upstream's parse read as it.
+ */
+const QTI = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+const OLD_QTI = "http://www.imsglobal.org/xsd/imsqti_v3p0";
+
+/**
+ * An element as upstream's parse gave it (`src/qti/xml/parse.ts`): its local name, its namespace
+ * (the old QTI namespace read as QTI 3.0.1's), its attributes by name and its child elements.
+ */
+interface UpstreamElement {
+  readonly attributes: { readonly [name: string]: string | undefined };
+  readonly children: readonly UpstreamElement[];
+  readonly localName: string;
+  readonly namespaceURI: string;
+}
+
+/**
+ * A crust tree as upstream's parse gave it.
+ *
+ * @param element - The tree's root.
+ * @returns It as upstream held it.
+ */
+const upstreamOf = (node: Element): UpstreamElement => ({
+  attributes: Object.fromEntries(node.attributes.map((a) => [a.qname, a.value])),
+  children: node.children.flatMap((child) => (child.kind === "element" ? [upstreamOf(child)] : [])),
+  localName: node.local,
+  namespaceURI: node.namespace === OLD_QTI ? QTI : node.namespace,
+});
+
+/**
+ * Upstream's `isQti` and `qtiChildren` (`src/qti/namespace.ts`), as written.
+ */
+const isQti = (node: UpstreamElement, localName: string): boolean =>
+  node.localName === localName && node.namespaceURI === QTI;
+const qtiChildren = (node: UpstreamElement, localName: string): UpstreamElement[] =>
+  node.children.filter((child) => isQti(child, localName));
+
+/**
+ * Upstream's `collectItemRefs` and the walk of `testStructure` that calls it
+ * (`src/qti/assessment-test.ts`), as written, giving each ref's identifier.
+ *
+ * @param root - The test's root.
+ * @returns Its item refs' identifiers.
+ */
+const upstreamItemRefs = (root: UpstreamElement): string[] => {
+  const found: string[] = [];
+  const collectItemRefs = (section: UpstreamElement): void => {
+    for (const child of section.children) {
+      if (isQti(child, "qti-assessment-section")) {
+        collectItemRefs(child);
+      } else if (
+        isQti(child, "qti-assessment-item-ref") &&
+        child.attributes["identifier"] !== undefined
+      ) {
+        found.push(child.attributes["identifier"]);
+      }
+    }
+  };
+  for (const part of qtiChildren(root, "qti-test-part")) {
+    for (const section of qtiChildren(part, "qti-assessment-section")) {
+      collectItemRefs(section);
+    }
+  }
+
+  return found;
+};
+
+/**
+ * Where a ref may sit in a test, how its identifier may be written, and its namespace.
+ */
+const placings = [
+  "in a part's section",
+  "in a nested section",
+  "in a part",
+  "in a section outside any part",
+  "in a foreign section",
+  "in an item ref",
+] as const;
+const identifiers = ["a", "b", "", "none"] as const;
+const namespaces = ["qti", "old qti", "foreign"] as const;
+
+/**
+ * A test holding two refs, each placed, named and namespaced, the first before the second.
+ *
+ * @param refs - The two refs.
+ * @returns The test's text.
+ */
+const testOf = (
+  refs: readonly {
+    readonly identifier: (typeof identifiers)[number];
+    readonly namespace: (typeof namespaces)[number];
+    readonly placing: (typeof placings)[number];
+  }[],
+): string => {
+  const refText = (ref: (typeof refs)[number]) => {
+    const name = ref.identifier === "none" ? "" : ` identifier="${ref.identifier}"`;
+    switch (ref.namespace) {
+      case "qti":
+        return `<qti-assessment-item-ref${name} href="x.xml"/>`;
+      case "old qti":
+        return `<old:qti-assessment-item-ref xmlns:old="${OLD_QTI}"${name}/>`;
+      case "foreign":
+        return `<f:qti-assessment-item-ref xmlns:f="urn:f"${name}/>`;
+    }
+  };
+  const placed = (ref: (typeof refs)[number]) => {
+    const inner = refText(ref);
+    switch (ref.placing) {
+      case "in a part's section":
+        return `<qti-test-part identifier="P"><qti-assessment-section identifier="S">${inner}</qti-assessment-section></qti-test-part>`;
+      case "in a nested section":
+        return `<qti-test-part identifier="P"><qti-assessment-section identifier="S"><qti-assessment-section identifier="T">${inner}</qti-assessment-section></qti-assessment-section></qti-test-part>`;
+      case "in a part":
+        return `<qti-test-part identifier="P">${inner}</qti-test-part>`;
+      case "in a section outside any part":
+        return `<qti-assessment-section identifier="S">${inner}</qti-assessment-section>`;
+      case "in a foreign section":
+        return `<qti-test-part identifier="P"><f:qti-assessment-section xmlns:f="urn:f">${inner}</f:qti-assessment-section></qti-test-part>`;
+      case "in an item ref":
+        return `<qti-test-part identifier="P"><qti-assessment-section identifier="S"><qti-assessment-item-ref identifier="outer">${inner}</qti-assessment-item-ref></qti-assessment-section></qti-test-part>`;
+    }
+  };
+
+  return `<qti-assessment-test xmlns="${QTI}" identifier="t" title="t">${refs.map(placed).join("")}</qti-assessment-test>`;
+};
+
+/**
+ * The root of a document read as a write's is.
+ *
+ * @param text - The document.
+ * @returns Its root.
+ */
+const rootOf = (text: string) => readTree(text).pipe(Effect.orDie);
+
+/**
+ * A JSON object of members in the order given, as a body read from text holds them.
+ *
+ * @param members - Its members.
+ * @returns The object.
+ */
+const objectOf = (members: readonly (readonly [string, Json])[]): Json => {
+  const object: Record<string, Json> = {};
+  for (const [key, value] of members) {
+    object[key] = value;
+  }
+
+  return object;
+};
+
+/**
+ * The values a body's `qti-prompt-text` may hold, each with what PostgreSQL's `->>` gives of it
+ * (jsonb's output: `", "` and `": "` between members, an object's keys shorter first, then by
+ * bytes), none for JSON `null` and absence.
+ */
+const promptValues = [
+  { printed: undefined, value: Option.none() },
+  { printed: undefined, value: Option.some(null) },
+  { printed: "What is 2 + 2?", value: Option.some("What is 2 + 2?") },
+  { printed: "", value: Option.some("") },
+  { printed: "12", value: Option.some(12) },
+  { printed: "1.5", value: Option.some(1.5) },
+  { printed: "true", value: Option.some(true) },
+  { printed: '["a", 1, null]', value: Option.some(["a", 1, null]) },
+  {
+    printed: '{"a": "x", "b": 1, "aa": {"c": []}}',
+    value: Option.some(
+      objectOf([
+        ["b", 1],
+        ["aa", objectOf([["c", []]])],
+        ["a", "x"],
+      ]),
+    ),
+  },
+  {
+    printed: '{"z": 2, "é": 1}',
+    value: Option.some(
+      objectOf([
+        ["é", 1],
+        ["z", 2],
+      ]),
+    ),
+  },
+] as const satisfies readonly {
+  readonly printed: string | undefined;
+  readonly value: Option.Option<Json>;
+}[];
+
+describe("a version's list facts", () => {
+  it.effect("give a test's item refs as upstream's storedTestStructure finds them", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "every placing, identifier and namespace of two refs in one test",
+          caseHang: Duration.seconds(10),
+          coverage: requiredInSpace<"none" | "one" | "two">(["none", "one", "two"]),
+          generator: (source) =>
+            [0, 1].map(() => ({
+              identifier: source.draw(element(identifiers)),
+              namespace: source.draw(element(namespaces)),
+              placing: source.draw(element(placings)),
+            })),
+          literal: Formatter.format,
+          oracle: {
+            kind: "second-implementation",
+            name: "beyond-qti-2's testStructure and collectItemRefs, as written",
+          },
+          suite: "timeback/list-facts/item-refs",
+        },
+        (refs, c) =>
+          Effect.gen(function* refsCase() {
+            const root = yield* rootOf(testOf(refs));
+            const expected = upstreamItemRefs(upstreamOf(root));
+            c.note((["none", "one", "two"] as const)[expected.length] ?? "two");
+            assert.deepStrictEqual(testItemRefsOf(root), expected, testOf(refs));
+          }),
+      ),
+    ),
+  );
+
+  it.effect("give an item's prompt as PostgreSQL's body->>'qti-prompt-text' prints it", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "each value an item body's qti-prompt-text may hold, absence among them",
+          caseHang: Duration.seconds(10),
+          coverage: requiredInSpace<"none" | "printed" | "a string">([
+            "none",
+            "printed",
+            "a string",
+          ]),
+          generator: (source) => source.draw(element(promptValues)),
+          literal: Formatter.format,
+          oracle: {
+            kind: "specification",
+            name: "PostgreSQL's ->> of jsonb: a string itself, JSON null none, any other value its jsonb output text",
+          },
+          suite: "timeback/list-facts/prompt",
+        },
+        ({ printed, value }, c) =>
+          Effect.sync(() => {
+            const body: Json = Option.match(value, {
+              onNone: () => ({}),
+              onSome: (held) => ({ "qti-prompt-text": held }),
+            });
+            c.note(
+              printed === undefined
+                ? "none"
+                : Option.exists(value, (held) => typeof held === "string")
+                  ? "a string"
+                  : "printed",
+            );
+            assert.deepStrictEqual(promptOf(body), Option.fromNullishOr(printed));
+          }),
+      ),
+    ),
+  );
+
+  it.effect("read a stored row's columns where it has them, its source where it has none", () =>
+    Effect.gen(function* columnsCase() {
+      const item = yield* rootOf(
+        `<qti-assessment-item xmlns="${QTI}" identifier="i" title="i"><qti-item-body><qti-text-entry-interaction response-identifier="R"/><qti-choice-interaction response-identifier="C"/></qti-item-body></qti-assessment-item>`,
+      );
+      const test = yield* rootOf(
+        testOf([
+          { identifier: "a", namespace: "qti", placing: "in a part's section" },
+          { identifier: "a", namespace: "qti", placing: "in a nested section" },
+        ]),
+      );
+      const facts = (
+        kind: "item" | "test",
+        root: Option.Option<Element>,
+        columns: Parameters<typeof listFactsOf>[0]["columns"],
+      ) => listFactsOf({ body: { "qti-prompt-text": "Pick" }, columns, kind, root });
+
+      assert.deepStrictEqual(facts("item", Option.some(item), Option.none()).itemTypes, [
+        { itemType: "choice" },
+      ]);
+      assert.deepStrictEqual(
+        facts("item", Option.some(item), Option.some({ kind: "item", type: "legacy" })).itemTypes,
+        [{ itemType: "legacy" }],
+      );
+      assert.deepStrictEqual(facts("item", Option.none(), Option.none()).itemTypes, [
+        { itemType: "unknown" },
+      ]);
+      assert.deepStrictEqual(facts("item", Option.some(item), Option.none()).prompts, [
+        { promptFolded: "pick" },
+      ]);
+      const fromSource = facts("test", Option.some(test), Option.none());
+      assert.deepStrictEqual(
+        { counts: fromSource.itemCounts, refs: fromSource.itemRefs },
+        { counts: [{ items: 2n }], refs: [{ item: "a" }] },
+      );
+      const fromColumns = facts(
+        "test",
+        Option.some(test),
+        Option.some({ itemIdentifiers: ["x", "", "y", "x"], kind: "test" }),
+      );
+      assert.deepStrictEqual(
+        {
+          counts: fromColumns.itemCounts,
+          prompts: fromColumns.prompts,
+          refs: fromColumns.itemRefs,
+        },
+        { counts: [{ items: 4n }], prompts: [], refs: [{ item: "x" }, { item: "y" }] },
+      );
+      assert.deepStrictEqual(columnFacetsOf({ grade: "", subject: null }), [
+        { facet: "grade", value: "" },
+      ]);
+    }),
   );
 });

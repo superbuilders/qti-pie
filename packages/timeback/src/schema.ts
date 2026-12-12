@@ -193,7 +193,7 @@ export const documentLaws = {
   },
   "Facts of a list": {
     source:
-      "QTI-service's list routes (lane TIMEBACK-PERF, L1b): TimeBack's list filters and facets read an item's type, a test's item count, its parts' JSON-copy modes, an item's prompt and a test's subject and grade, stored columns of its own (beyond-qti-2 list-predicates.ts, document-store.ts derivedTestColumns); each kept version states its kind's facts, written by #timeback/list-facts.ts's host functions",
+      "QTI-service's list routes (lanes TIMEBACK-PERF, L1b, and SOURCE-LISTS): TimeBack's list filters and facets read an item's type, a test's item refs and their count, its parts' JSON-copy modes, an item's prompt and a test's subject and grade, stored columns of its own (beyond-qti-2 list-predicates.ts, document-store.ts derivedTestColumns); each kept version states its kind's facts from its stored row, never from pantry's admission (QTI-service's parity ruling, 2026-12-12), written by #timeback/list-facts.ts's listFactsOf; a test's subject and grade are the facts of the change that sets its metadata pointer",
   },
   "Feedback live once": {
     source:
@@ -706,6 +706,22 @@ export const VersionListing = named(
   ),
 );
 
+/**
+ * Each distinct item ref a stored test version names that can name a key: TimeBack's `SELECT
+ * DISTINCT unnest(item_identifiers)`, which items' `subject=` and `grade=` read (a live item is
+ * listed where some live test naming it has the facet). `item_identifiers` is the test's own column
+ * for a loaded current row and `storedTestStructure(raw_xml).itemRefs` of its source otherwise
+ * (`listFactsOf` of `#timeback/list-facts.ts`), never pantry's resolved references, which follow a
+ * ref's `href`, where upstream named an item by the ref's `identifier`. A ref no key can carry
+ * (empty, a control character, over the identifier's bytes) has no row; it still counts in
+ * {@link VersionItemCount} ("Facts of a list").
+ */
+export const VersionItemRef = g.relation(
+  "VersionItemRef",
+  { ...keyed, item: DocumentIdentifier, number: g.natural },
+  ["identifier", "kind", "number", "item"],
+);
+
 export const DocumentOwner = named(
   "Fact of a change",
   g.relation("DocumentOwner", { ...keyed, owner: OwnerSub, seq: g.natural }, [
@@ -723,8 +739,9 @@ export const ListFactValue = g.str.bytes(listOrderMaxBytes);
 
 /**
  * Each kept item version's type, TimeBack's `assessment_items.type` (lists' `type=` and `filter=`):
- * the first interaction of `#timeback/list-facts.ts`'s `itemTypeOf`'s order the item holds, else
- * `unknown`; a loaded version's as TimeBack stored it. One a kept item version ("Facts of a list").
+ * a loaded current row's own column, else upstream's `extractType` over the version's source
+ * (`listFactsOf` of `#timeback/list-facts.ts`), never pantry's admission of the converted text,
+ * which may name its interactions otherwise. One a kept item version ("Facts of a list").
  */
 export const VersionItemType = g.relation(
   "VersionItemType",
@@ -734,8 +751,10 @@ export const VersionItemType = g.relation(
 
 /**
  * Each kept test version's count of item refs, TimeBack's `cardinality(item_identifiers)` (lists'
- * `qti-assessment-item-count` and `hasQuestions=`): every item ref the test names, duplicates kept
- * (`testItemCountOf`). One a kept test version ("Facts of a list").
+ * `qti-assessment-item-count` and `hasQuestions=`): a loaded current row's own `item_identifiers`,
+ * else `storedTestStructure(raw_xml).itemRefs` of the version's source, duplicates kept
+ * (`listFactsOf`), the same list {@link VersionItemRef} holds. One a kept test version ("Facts of
+ * a list").
  */
 export const VersionItemCount = g.relation(
   "VersionItemCount",
@@ -795,9 +814,10 @@ export const VersionTestMode = g.relation(
 );
 
 /**
- * A loaded item version's prompt folded (`promptFoldOf` of TimeBack's `body->>'qti-prompt-text'`,
- * where that is not null): TimeBack's items' `search=`. No write of the store's makes one
- * ("Facts of a list").
+ * An item version's prompt folded, TimeBack's items' `search=` (`lower(body->>'qti-prompt-text')`):
+ * read from the version's stored body (`promptOf` of `#timeback/list-facts.ts`), which an update
+ * merges over its predecessor's as upstream's did, so a prompt a loaded body holds outlives every
+ * write that sends none. None where the body holds none or JSON `null` ("Facts of a list").
  */
 export const VersionPrompt = g.relation(
   "VersionPrompt",
@@ -811,10 +831,15 @@ export const VersionPrompt = g.relation(
 export const MetadataFacetKind = g.closed.unordered("MetadataFacetKind", ["grade", "subject"]);
 
 /**
- * A test's subject or grade as its metadata at a change gives it, TimeBack's derived columns
- * (`metadataFacetsOf`: a subject where `metadata.subject` is a truthy primitive, a grade where
- * `metadata.grade` is a primitive not null, each as its text): lists' `subject=`, `grade=` and
- * `qti-subject`, `qti-grade`. None where the tag is absent ("Facts of a list").
+ * A test's subject or grade, TimeBack's `subject` and `grade` columns, as the change that last set
+ * them states them: lists' `subject=`, `grade=`, `qti-subject` and `qti-grade`, and items'
+ * `subject=` and `grade=`. A change sets them where it sets the key's metadata pointer
+ * (`metadataSeq` its own seq), and they stand until the next such change, as upstream's columns
+ * stood until a write carrying metadata: a live write's from its metadata (`metadataFacetsOf` of
+ * `#timeback/list-facts.ts`, upstream's `derivedTestColumns`), a loaded change's from TimeBack's
+ * own columns (`columnFacetsOf`), which need not follow its metadata and stand where it holds none
+ * (QTI-service's ruling, 2026-12-12: upstream counted 185 live tests holding a subject and grade
+ * their metadata lacks). None where the column is `NULL` ("Facts of a list").
  */
 export const MetadataFacet = g.relation(
   "MetadataFacet",
@@ -1790,6 +1815,7 @@ export const TimebackStored = g.schema.extend(
     ListOp,
     ListFacet,
     VersionTestMode,
+    VersionItemRef,
     VersionPrompt,
     MetadataFacetKind,
     MetadataFacet,
@@ -1903,6 +1929,18 @@ export const TimebackStored = g.schema.extend(
     named(
       "Facts of a list",
       g.contained(
+        g.on(VersionItemRef, "kind", "identifier", "number"),
+        g.on(
+          g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "test")),
+          "kind",
+          "identifier",
+          "number",
+        ),
+      ),
+    ),
+    named(
+      "Facts of a list",
+      g.contained(
         g.on(VersionPrompt, "kind", "identifier", "number"),
         g.on(
           g.select(VersionDocument, (d) => g.Logic.eq(d.kind, "item")),
@@ -1920,7 +1958,12 @@ export const TimebackStored = g.schema.extend(
       "Facts of a list",
       g.contained(
         g.on(MetadataFacet, "kind", "identifier", "seq"),
-        g.on(DocumentMetadata, "kind", "identifier", "seq"),
+        g.on(
+          g.select(DocumentChange, (c) => g.Logic.eq(c.metadataSeq, c.seq)),
+          "kind",
+          "identifier",
+          "seq",
+        ),
       ),
     ),
     named(
@@ -3576,7 +3619,6 @@ export const LiveFacet = g.derived(
         .match(LiveEntry, {
           at: e.at,
           createdAt: e.createdAt,
-          hasMetadata: e.hasMetadata,
           identifier: e.identifier,
           kind: e.kind,
           metadataSeq: e.metadataSeq,
@@ -3586,7 +3628,6 @@ export const LiveFacet = g.derived(
           version: e.version,
         })
         .where(g.Logic.eq(e.kind, "test"))
-        .where(e.hasMetadata)
         .match(MetadataFacet, {
           facet: "subject",
           identifier: e.identifier,
@@ -3615,7 +3656,6 @@ export const LiveFacet = g.derived(
         .match(LiveEntry, {
           at: e.at,
           createdAt: e.createdAt,
-          hasMetadata: e.hasMetadata,
           identifier: e.identifier,
           kind: e.kind,
           metadataSeq: e.metadataSeq,
@@ -3625,7 +3665,6 @@ export const LiveFacet = g.derived(
           version: e.version,
         })
         .where(g.Logic.eq(e.kind, "test"))
-        .where(e.hasMetadata)
         .match(MetadataFacet, {
           facet: "grade",
           identifier: e.identifier,

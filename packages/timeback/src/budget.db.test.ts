@@ -76,6 +76,13 @@ const publishTestPerRef = 34;
  * row checks its package against `Package` itself, since the package's name is its bundle's digest
  * (lane PKG-NAMING), where it checked `PackageBundle`, which a version's package also checked, at 2.
  */
+
+/**
+ * The descents a `createTestPublished` call makes a distinct item ref of `VersionItemRef`: its one
+ * row's one index entry, the bound (lane SOURCE-LISTS, measured 2026-12-12). Its containment in the
+ * test's version is checked against the one version row, never once a ref.
+ */
+const publishTestItemRefPerRef = 1;
 const publishTestParentsPerRef: Readonly<Record<string, number>> = {
   content: 1,
   content_json: 2,
@@ -106,11 +113,12 @@ const metadataPerKey = 31;
  * 4 (the change it follows read, its own row, and `CurrentChange`'s join), `CurrentChange`'s own
  * stored rows one fewer (lane TIMEBACK-PERF). The stored tables are named by grizzle's digests:
  * `__stored_dqocumdrd6` is `CurrentChange`'s, `__stored_phdvanga7z` `LiveEntry`'s,
- * `__stored_n437c4f6um` `LiveFacet`'s.
+ * `__stored_g56marvqho` `LiveFacet`'s (renamed from `__stored_n437c4f6um` when its subject and
+ * grade rules stopped reading `hasMetadata`, lane SOURCE-LISTS).
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   __stored_dqocumdrd6: 2,
-  __stored_n437c4f6um: 3,
+  __stored_g56marvqho: 3,
   __stored_phdvanga7z: 3,
   __timeback_key_head_2rcllqvhhn: 2,
   change_revision: 4,
@@ -399,6 +407,11 @@ describe("Timeback's calls per ref and per key", () => {
       const total = (slopes: ReadonlyMap<string, number>) =>
         [...slopes.values()].reduce((sum, slope) => sum + slope, 0);
       assert.isAtMost(total(publishSlopes), publishTestPerRef, "createTestPublished: a ref");
+      assert.isAtMost(
+        publishSlopes.get("version_item_ref") ?? 0,
+        publishTestItemRefPerRef,
+        "createTestPublished, version_item_ref: a ref",
+      );
       for (const [relation, bound] of Object.entries(publishTestParentsPerRef)) {
         assert.isAtMost(
           publishSlopes.get(relation) ?? 0,

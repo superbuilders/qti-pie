@@ -85,6 +85,7 @@ const paramsOf = (published: PublishedFacts, caller: PutCaller, sets: PutSets) =
     testTools: tools.map(({ enabled, tool }, place) => ({ enabled, place: BigInt(place), tool })),
     versionInteractions: version.interactions.map(({ type }) => ({ kind: "item" as const, type })),
     versionItemCount: version.itemCounts,
+    versionItemRefs: version.itemRefs,
     versionItemType: version.itemTypes,
     versionPrompt: version.prompts,
     versionRepairs: version.repairs,

@@ -208,6 +208,7 @@ const emptyLoad = {
   VersionDocument: [],
   VersionInteraction: [],
   VersionItemCount: [],
+  VersionItemRef: [],
   VersionItemType: [],
   VersionListing: [],
   VersionPrompt: [],
@@ -252,6 +253,7 @@ describe("a loaded history", () => {
             const contentText = JSON.stringify(content);
             const published = yield* publishFactsOf(utf8(sent), mungedOf(sent, identifier, title), {
               body: utf8(JSON.stringify({ identifier, title })),
+              columns: Option.none(),
               content: utf8(contentText),
               identifier,
               kind: "item",

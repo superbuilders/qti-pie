@@ -214,6 +214,7 @@ describe("a test's item refs", () => {
         );
         const test = yield* publishFactsOf(utf8(testText), munged, {
           body: utf8("{}"),
+          columns: Option.none(),
           content: utf8("{}"),
           identifier: "T",
           kind: "test",

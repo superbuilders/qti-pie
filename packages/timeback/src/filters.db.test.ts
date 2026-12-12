@@ -5,8 +5,10 @@
  * under each junction, with each facet, lists exactly the live keys upstream's WHERE clause keeps,
  * and counts them. The pool holds what upstream's semantics turn on: a byte-order range, a `!=`
  * over an absent owner or subject (`IS DISTINCT FROM`), a multi-valued metadata path (lax jsonpath:
- * a positive clause holds where some value does, `!=` where none equals), and the items' facets
- * through the live tests that name them. Text ranges compare in UTF-8 byte order (QTI-service's
+ * a positive clause holds where some value does, `!=` where none equals), the items' facets
+ * through the live tests that name them, and a test's subject and grade as its own columns, which
+ * the loader states (`columnFacetsOf`), including a test that holds no metadata and one that names
+ * an item. Text ranges compare in UTF-8 byte order (QTI-service's
  * decision 4).
  *
  * @module
@@ -23,12 +25,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Duration, Effect, Formatter, Result } from "effect";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import type { Json } from "#timeback/list-facts.ts";
-import { metadataFacetsOf, promptFoldOf, testModesOf } from "#timeback/list-facts.ts";
+import { columnFacetsOf, listFactsOf, testModesOf } from "#timeback/list-facts.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
 import type { Published } from "#timeback/sla/documents.ts";
 import { toolsFactsOf } from "#timeback/tools.ts";
@@ -426,14 +428,28 @@ describe("a filtered list", () => {
           },
           {
             createdAt: epoch + 9_000_000n,
+            grade: "5",
             identifier: `${run}-t2`,
             itemCount: 0,
             kind: "test",
             live: true,
             modes: { navigation: ["nonlinear"], submission: [] },
             refs: [],
+            subject: "Math",
             title: `${run}-t2`,
             updatedAt: epoch + 13_000_000n,
+          },
+          {
+            createdAt: epoch + 9_500_000n,
+            identifier: `${run}-t3`,
+            itemCount: 1,
+            kind: "test",
+            live: true,
+            modes: { navigation: [], submission: [] },
+            refs: [`${run}-i5`],
+            subject: "Math",
+            title: `${run}-t3`,
+            updatedAt: epoch + 13_500_000n,
           },
         ];
         const loadedRows = [...items, ...tests];
@@ -467,6 +483,16 @@ describe("a filtered list", () => {
             "qti-test-part":
               row.modes.navigation.length + row.modes.submission.length > 0 ? [part] : [],
           };
+          const listed = listFactsOf({
+            body,
+            columns:
+              row.kind === "test"
+                ? Option.some({ itemIdentifiers: row.refs, kind: "test" as const })
+                : Option.none(),
+            kind: row.kind,
+            root: Option.none(),
+          });
+          const atVersion = { identifier: row.identifier, kind: row.kind, number: 0n };
 
           return {
             change: {
@@ -494,9 +520,12 @@ describe("a filtered list", () => {
                   ? []
                   : [{ identifier: row.identifier, kind: row.kind, owner: row.owner, seq: 0n }],
               MetadataFacet:
-                metadata === undefined || row.kind !== "test"
+                row.kind !== "test"
                   ? []
-                  : metadataFacetsOf(metadata).map((facet) => ({
+                  : columnFacetsOf({
+                      grade: row.grade ?? null,
+                      subject: row.subject ?? null,
+                    }).map((facet) => ({
                       ...facet,
                       identifier: row.identifier,
                       kind: row.kind,
@@ -512,6 +541,8 @@ describe("a filtered list", () => {
                 strings: BigInt(strings.length),
                 value: text,
               })),
+              VersionItemCount: listed.itemCounts.map((count) => ({ ...atVersion, ...count })),
+              VersionItemRef: listed.itemRefs.map((ref) => ({ ...atVersion, ...ref })),
               VersionItemType: published.timeback.VersionItemType.map((one) => ({
                 ...one,
                 itemType: row.type ?? one.itemType,
@@ -521,14 +552,17 @@ describe("a filtered list", () => {
                 titleFolded: folded(row.title),
                 titleOrder: titleOrderOf(new TextEncoder().encode(row.title)),
               })),
-              VersionPrompt: (row.prompt === undefined ? [] : [promptFoldOf(row.prompt)]).map(
-                (promptFolded) => ({
-                  identifier: row.identifier,
-                  kind: row.kind,
-                  number: 0n,
-                  promptFolded,
-                }),
-              ),
+              VersionPrompt: listFactsOf({
+                body: row.prompt === undefined ? {} : { "qti-prompt-text": row.prompt },
+                columns: Option.none(),
+                kind: row.kind,
+                root: Option.none(),
+              }).prompts.map((prompt) => ({
+                ...prompt,
+                identifier: row.identifier,
+                kind: row.kind,
+                number: 0n,
+              })),
               VersionTestMode:
                 row.kind === "test"
                   ? testModesOf(body).map((mode) => ({
@@ -633,6 +667,7 @@ describe("a filtered list", () => {
                   VersionDocument: [],
                   VersionInteraction: [],
                   VersionItemCount: [],
+                  VersionItemRef: [],
                   VersionItemType: [],
                   VersionListing: [],
                   VersionPrompt: [],

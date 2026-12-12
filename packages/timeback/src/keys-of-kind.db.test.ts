@@ -113,6 +113,7 @@ describe("keysOfKind", () => {
                     VersionDocument: [],
                     VersionInteraction: [],
                     VersionItemCount: [],
+                    VersionItemRef: [],
                     VersionItemType: [],
                     VersionListing: [],
                     VersionPrompt: [],

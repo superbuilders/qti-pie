@@ -30,10 +30,11 @@ import type { BundleStructure } from "#timeback/bundle.ts";
 import { bundleDigestOf, noStructure } from "#timeback/bundle.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
 import { documentTimeKey } from "#timeback/schema.ts";
-import { itemTypeOf, testItemCountOf } from "#timeback/list-facts.ts";
+import { listFactsOf } from "#timeback/list-facts.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
 import { documentPaths, storedJsonOf } from "#timeback/publish.ts";
 import { createInputOf } from "#timeback/put-input.ts";
+import { readTree } from "#timeback/sent.ts";
 import { sourcePlaceholderOf } from "#timeback/splice.ts";
 
 /**
@@ -435,6 +436,12 @@ export interface Published {
       readonly kind: "item" | "test";
       readonly number: bigint;
     }[];
+    readonly VersionItemRef: readonly {
+      readonly identifier: string;
+      readonly item: string;
+      readonly kind: "item" | "test";
+      readonly number: bigint;
+    }[];
     readonly VersionItemType: readonly {
       readonly identifier: string;
       readonly itemType: string;
@@ -519,6 +526,12 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
     );
     const json = contentJsonOf(identifier, sourceRows.text);
     const { BodyContent, bodyDigest } = bodyRowsOf(identifier);
+    const listFacts = listFactsOf({
+      body: { identifier, title: identifier },
+      columns: Option.none(),
+      kind: shape.kind,
+      root: yield* readTree(text).pipe(Effect.option),
+    });
     const bundled = references.map(({ identifier: target, kind, row }) => ({
       identifier: target,
       kind,
@@ -667,20 +680,9 @@ export const publishedOf = (identifier: string, shape: DocumentShape) =>
         ],
         VersionInteraction:
           shape.kind === "item" ? [{ identifier, kind: "item", number: 0n, type: "choice" }] : [],
-        VersionItemCount:
-          shape.kind === "test"
-            ? [{ ...key, items: testItemCountOf(shape.itemRefs), number: 0n }]
-            : [],
-        VersionItemType:
-          shape.kind === "item"
-            ? [
-                {
-                  ...key,
-                  itemType: itemTypeOf(new Set(qti.Interaction.map((one) => one.kind))),
-                  number: 0n,
-                },
-              ]
-            : [],
+        VersionItemCount: listFacts.itemCounts.map((count) => ({ ...key, ...count, number: 0n })),
+        VersionItemRef: listFacts.itemRefs.map((ref) => ({ ...key, ...ref, number: 0n })),
+        VersionItemType: listFacts.itemTypes.map((one) => ({ ...key, ...one, number: 0n })),
         VersionListing: [
           {
             ...key,
@@ -831,6 +833,7 @@ export const rekeyed = (template: Published, identifier: string): Published => {
         identifier,
       })),
       VersionItemCount: template.timeback.VersionItemCount.map((row) => ({ ...row, identifier })),
+      VersionItemRef: template.timeback.VersionItemRef.map((row) => ({ ...row, identifier })),
       VersionItemType: template.timeback.VersionItemType.map((row) => ({ ...row, identifier })),
       VersionListing: template.timeback.VersionListing.map((row) => ({
         ...row,
@@ -892,6 +895,7 @@ export const timebackFactsOf = (documents: readonly Published[]) => ({
   VersionDocument: documents.flatMap((one) => one.timeback.VersionDocument),
   VersionInteraction: documents.flatMap((one) => one.timeback.VersionInteraction),
   VersionItemCount: documents.flatMap((one) => one.timeback.VersionItemCount),
+  VersionItemRef: documents.flatMap((one) => one.timeback.VersionItemRef),
   VersionItemType: documents.flatMap((one) => one.timeback.VersionItemType),
   VersionListing: documents.flatMap((one) => one.timeback.VersionListing),
   VersionPrompt: documents.flatMap((one) => one.timeback.VersionPrompt),
@@ -1175,6 +1179,7 @@ export const publishedFactsOf = (document: Published): PublishedFacts => {
       gapRenames: [],
       interactions: timeback.VersionInteraction.map(({ type }) => ({ type })),
       itemCounts: timeback.VersionItemCount.map(({ items }) => ({ items })),
+      itemRefs: timeback.VersionItemRef.map(({ item }) => ({ item })),
       itemTypes: timeback.VersionItemType.map(({ itemType }) => ({ itemType })),
       prompts: [],
       renames: [],

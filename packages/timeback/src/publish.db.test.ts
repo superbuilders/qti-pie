@@ -133,6 +133,7 @@ describe("a publish", () => {
         const input = (text: string) =>
           Effect.map(contentOf(text), (content) => ({
             body: new TextEncoder().encode(JSON.stringify({ identifier, title: "Café" })),
+            columns: Option.none(),
             content,
             identifier,
             kind: "item" as const,
@@ -319,6 +320,7 @@ describe("a publish", () => {
           mungedOf(sent, identifier),
           {
             body: new TextEncoder().encode(JSON.stringify({ identifier })),
+            columns: Option.none(),
             content: new TextEncoder().encode(
               JSON.stringify({ identifier, src: signedOf("first") }),
             ),
