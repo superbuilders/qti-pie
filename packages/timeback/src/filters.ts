@@ -8,9 +8,16 @@
  * and its lax jsonpath's `NOT exists`). The caller puts every clause of an `AND` filter, and every
  * facet, among the clauses that must all hold (`…All`), and every clause of an `OR` filter among
  * those of which one must (`…Any`): a key is listed where no required clause fails, and some
- * alternative holds or none was sent. Parsing, every 400, the bounds' forms (`titleOrderOf` of a
- * title, a time's microseconds, a count's negative bound folded) and the tests' and stimuli's regex
- * `query=` are the caller's.
+ * alternative holds or none was sent. Parsing, every 400, and the bounds' forms (`titleOrderOf` of
+ * a title, a time's microseconds, a count's negative bound folded) are the caller's.
+ *
+ * A `query=` beside a filter is one required `~` clause (`matchAll`) of two rows sharing one clause
+ * number, `{ field: "identifier", pattern: q }` and `{ field: "title", pattern: q }`, so a key
+ * fails it only where neither matches: upstream's `lower(title) ~* q OR lower(identifier) ~* q` for
+ * tests and stimuli, and for items, whose `query=` upstream reads as a case-blind substring of
+ * either, `q` the term's literal pattern, each ASCII punctuation character escaped. It is required
+ * whatever the filter's junction, so it binds in every family's {@link allFails} and never drives a
+ * page; a `query=` alone is the pattern search's and the items' search's.
  *
  * A page is driven (lane FILTER-KEYED): it reads the keys one clause the filter requires admits, by
  * that clause's index, and tests each such key at its own key ({@link allFails} and
@@ -33,6 +40,20 @@
  * negated comparison or the absence of a fact that meets it read off the fact's key. A `metadata.*`
  * clause reads it twice: its strings' value is a text no index key holds, so its facts are read
  * through the key's `LiveEntry` row.
+ *
+ * A `~` clause (lane TIMEBACK-PERF, CALL-PATTERN, PATTERN-F) names a text field (`matchAll`,
+ * `matchAny`) or a metadata path (`metaMatchAll`, `metaMatchAny`) and carries its own pattern, a
+ * row of the clause list numbered by the caller: a text field's read under `isu` as upstream's
+ * `~*`, a path's under `iu` as its `like_regex … flag "i"`. The clause's number keeps two clauses
+ * of one field, `orgId~a AND orgId~b`, two. A required `~` clause fails a key where its pattern
+ * matches none of its field's values (no value among them), the negation of each key and clause
+ * some value matches (grizzle's EVERY over a pattern column); an alternative one holds where some
+ * clause's pattern matches. A time or a count is no `~` field, so the host refuses `~` there before
+ * any call (upstream's matched nothing), and `rawXml~` is out of scope (RAWXML-SEARCH-DEFERRED). An
+ * unanchored match is no seek: each clause's pattern is tested once per call against each live key
+ * of the kind's value it reads, the list's rows driving the read so PostgreSQL compiles each
+ * pattern once however many the call sends (grizzle's pattern sets), O(clauses × live keys of the
+ * kind).
  *
  * @module
  */
@@ -104,6 +125,36 @@ const metaNeClause = { depth: g.natural, path: MetadataPath, value: MetadataText
 const itemFacetClause = { facet: g.closedId(MetadataFacetKind), value: ListFactValue } as const;
 const modeClause = { mode: g.closedId(TestModeKind), value: ListFactValue } as const;
 const promptClause = { term: ListFold } as const;
+
+/**
+ * A `~` clause's number among its list's, the caller's, which keeps two clauses of one field and
+ * their two patterns two rows.
+ */
+const ClauseNumber = g.str.bytes(8);
+
+/**
+ * The headings of a filter's `~` clauses: a text field, or a metadata path, each with its own
+ * pattern. A text field's is read as upstream's `(column COLLATE "en_US.utf8") ~* pattern` reads
+ * it, unanchored and blind to case, dot matching a newline: `isu`. A path's is read as upstream's
+ * lax jsonpath `like_regex "<pattern>" flag "i"` reads it: unanchored, blind to case, and dot
+ * stopping at a newline (PostgreSQL's jsonpath compiles no `s` flag to `REG_NLSTOP`), so `iu`; one
+ * difference, `REG_NLSTOP` keeps a negated class from a newline too, which ECMAScript's `[^…]`
+ * matches. A source grizzle's grammar refuses fails the call before any SQL, the served call's
+ * `input` error naming its row (`matchAll[2].pattern`), which the host answers 400 "Invalid regular
+ * expression". A time or a count is no field of either, so the host refuses `~` on one before any
+ * call (upstream's `~` there matched nothing).
+ */
+const matchClause = {
+  clause: ClauseNumber,
+  field: g.closedId(ListTextField),
+  pattern: g.Text.patternColumn("isu"),
+} as const;
+const metaMatchClause = {
+  clause: ClauseNumber,
+  depth: g.natural,
+  path: MetadataPath,
+  pattern: g.Text.patternColumn("iu"),
+} as const;
 
 /**
  * Each live key of the kind and each positive text clause its field's value meets.
@@ -833,6 +884,142 @@ const promptMeets = g.query(Timeback).rule((r) => {
 });
 
 /**
+ * Each live key of the kind and each `~` text clause its field's value matches under the clause's
+ * own pattern: upstream's `~*` over its column, a missing value (no owner, no subject) matching
+ * nothing. The title is matched as its fold (`titleFolded`, Unicode's lowercase mapping in NFC),
+ * the one text of it the store holds, which a pattern blind to case reads as the title but for NFC
+ * and full lowercase mappings (`İ` lowers to `i̇`). Each rule reads nothing unless the call sends a
+ * `~` clause of its field. A required clause's failure is the negation of this read at the clause
+ * and key (grizzle's EVERY over a pattern column), an alternative's hold its existence at the key,
+ * each read once as a set, every pattern tested once per call against the keys' values.
+ */
+const textMatches = g
+  .query(Timeback)
+  .rule((r) => {
+    const clauses = r.relation("clauses", matchClause);
+    const c = g.v(clauses, "textMatchesIdentifierClause");
+    const e = g.v(LiveEntry, "textMatchesIdentifier");
+    return r
+      .match(clauses, { clause: c.clause, field: "identifier", pattern: c.pattern })
+      .where(r.exists(clauses, { field: "identifier" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(g.Text.matches(e.identifier, c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", matchClause);
+    const c = g.v(clauses, "textMatchesTitleClause");
+    const e = g.v(LiveEntry, "textMatchesTitle");
+    return r
+      .match(clauses, { clause: c.clause, field: "title", pattern: c.pattern })
+      .where(r.exists(clauses, { field: "title" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, titleFolded: e.titleFolded })
+      .where(g.Text.matches(e.titleFolded, c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", matchClause);
+    const c = g.v(clauses, "textMatchesOwnerClause");
+    const e = g.v(LiveEntry, "textMatchesOwner");
+    const { owner } = g.v(DocumentOwner, "textMatchesOwnerOwner");
+    return r
+      .match(clauses, { clause: c.clause, field: "owner", pattern: c.pattern })
+      .where(r.exists(clauses, { field: "owner" }))
+      .match(LiveEntry, {
+        hasOwner: true,
+        identifier: e.identifier,
+        kind: listKind,
+        ownerSeq: e.ownerSeq,
+      })
+      .match(DocumentOwner, { identifier: e.identifier, kind: listKind, owner, seq: e.ownerSeq })
+      .where(g.Text.matches(owner, c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", matchClause);
+    const c = g.v(clauses, "textMatchesTypeClause");
+    const e = g.v(LiveEntry, "textMatchesType");
+    const { itemType } = g.v(VersionItemType, "textMatchesTypeType");
+    return r
+      .match(clauses, { clause: c.clause, field: "type", pattern: c.pattern })
+      .where(r.exists(clauses, { field: "type" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
+      .match(VersionItemType, {
+        identifier: e.identifier,
+        itemType,
+        kind: listKind,
+        number: e.version,
+      })
+      .where(g.Text.matches(itemType, c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", matchClause);
+    const c = g.v(clauses, "textMatchesSubjectClause");
+    const e = g.v(LiveEntry, "textMatchesSubject");
+    const { value } = g.v(MetadataFacet, "textMatchesSubjectFacet");
+    return r
+      .match(clauses, { clause: c.clause, field: "subject", pattern: c.pattern })
+      .where(r.exists(clauses, { field: "subject" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, metadataSeq: e.metadataSeq })
+      .match(MetadataFacet, {
+        facet: "subject",
+        identifier: e.identifier,
+        kind: listKind,
+        seq: e.metadataSeq,
+        value,
+      })
+      .where(g.Text.matches(value, c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("clauses", matchClause);
+    const c = g.v(clauses, "textMatchesGradeClause");
+    const e = g.v(LiveEntry, "textMatchesGrade");
+    const { value } = g.v(MetadataFacet, "textMatchesGradeFacet");
+    return r
+      .match(clauses, { clause: c.clause, field: "grade", pattern: c.pattern })
+      .where(r.exists(clauses, { field: "grade" }))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind, metadataSeq: e.metadataSeq })
+      .match(MetadataFacet, {
+        facet: "grade",
+        identifier: e.identifier,
+        kind: listKind,
+        seq: e.metadataSeq,
+        value,
+      })
+      .where(g.Text.matches(value, c.pattern))
+      .find({ clause: c.clause, identifier: e.identifier });
+  });
+
+/**
+ * Each live key of the kind and each `metadata.<path>~` clause some string at its path matches
+ * under the clause's own pattern (upstream's lax jsonpath `like_regex`), a key with no string at
+ * the path matching nothing: grizzle's pattern-set spelling over the sparse `MetadataString`.
+ */
+const metaMatches = g.query(Timeback).rule((r) => {
+  const clauses = r.relation("clauses", metaMatchClause);
+  const c = g.v(clauses, "metaMatchesClause");
+  const { identifier, metadataSeq } = g.v(LiveEntry, "metaMatches");
+  const { value } = g.v(MetadataString, "metaMatchesString");
+
+  return r
+    .match(clauses, { clause: c.clause, depth: c.depth, path: c.path, pattern: c.pattern })
+    .where(r.exists(clauses, {}))
+    .match(LiveEntry, { hasMetadata: true, identifier, kind: listKind, metadataSeq })
+    .match(MetadataString, {
+      depth: c.depth,
+      identifier,
+      kind: listKind,
+      path: c.path,
+      seq: metadataSeq,
+      value,
+    })
+    .where(g.Text.matches(value, c.pattern))
+    .find({ clause: c.clause, identifier });
+});
+
+/**
  * Each live key of the kind a required clause or facet fails: a positive clause its field meets
  * with no value, a `!=` clause whose bound its field holds, a facet it does not have. Each rule is
  * of one field, gated by an uncorrelated `EXISTS` of its clauses of that field, PostgreSQL's
@@ -1133,7 +1320,59 @@ const allFails = g
       .match(LiveEntry, { identifier: e.identifier, kind: listKind, version: e.version })
       .where(r.not(promptMeetsOf, { identifier: e.identifier, number: e.version, term: c.term }))
       .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("matchAll", matchClause);
+    const matched = textMatches.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "matchAllClause");
+    const e = g.v(LiveEntry, "matchAllKey");
+
+    return r
+      .match(clauses, { clause: c.clause })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(r.not(matched, { clause: c.clause, identifier: e.identifier }))
+      .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const clauses = r.relation("metaMatchAll", metaMatchClause);
+    const matched = metaMatches.bind({ clauses, kind: listKind });
+    const c = g.v(clauses, "metaMatchAllClause");
+    const e = g.v(LiveEntry, "metaMatchAllKey");
+
+    return r
+      .match(clauses, { clause: c.clause })
+      .where(r.exists(clauses, {}))
+      .match(LiveEntry, { identifier: e.identifier, kind: listKind })
+      .where(r.not(matched, { clause: c.clause, identifier: e.identifier }))
+      .find({ identifier: e.identifier });
   });
+
+/**
+ * Each live key of the kind some alternative `~` text clause matches under its own pattern, and
+ * each some alternative `metadata.<path>~` clause does: the existence of {@link textMatches}' and
+ * {@link metaMatches}' rows at the key, each pattern tested once per call (grizzle's pattern
+ * sets read a test of a pattern list at its keys, as a set, wherever it stands). {@link anyHolds}
+ * holds each as one rule.
+ */
+const textHeld = g.query(Timeback).rule((r) => {
+  const matched = textMatches.bind({
+    clauses: r.relation("matchAny", matchClause),
+    kind: listKind,
+  });
+  const { identifier } = g.v(matched, "matchAnyMet");
+
+  return r.match(matched, { identifier }).find({ identifier });
+});
+const metaHeld = g.query(Timeback).rule((r) => {
+  const matched = metaMatches.bind({
+    clauses: r.relation("metaMatchAny", metaMatchClause),
+    kind: listKind,
+  });
+  const { identifier } = g.v(matched, "metaMatchAnyMet");
+
+  return r.match(matched, { identifier }).find({ identifier });
+});
 
 /**
  * Each live key of the kind an alternative clause holds of: a positive clause its field meets, a
@@ -1312,38 +1551,86 @@ const anyHolds = g
         }),
       )
       .find({ identifier: e.identifier });
+  })
+  .rule((r) => {
+    const held = textHeld.bind({ kind: listKind, matchAny: r.relation("matchAny", matchClause) });
+    const { identifier } = g.v(held, "matchAnyHeld");
+
+    return r.match(held, { identifier }).find({ identifier });
+  })
+  .rule((r) => {
+    const held = metaHeld.bind({
+      kind: listKind,
+      metaMatchAny: r.relation("metaMatchAny", metaMatchClause),
+    });
+    const { identifier } = g.v(held, "metaMatchAnyHeld");
+
+    return r.match(held, { identifier }).find({ identifier });
   });
+
+/**
+ * The clauses a filter requires, as a call sends them: each a relation of {@link allFails}'s, read
+ * by the name the call states it under.
+ *
+ * @param r - The rule the clauses are read in.
+ * @returns The relations.
+ */
+const requiredOf = (r: g.Rule<typeof TimebackLists>) => ({
+  countAll: r.relation("countAll", countClause),
+  countAllNe: r.relation("countAllNe", countNeClause),
+  itemFacets: r.relation("itemFacets", itemFacetClause),
+  matchAll: r.relation("matchAll", matchClause),
+  metaAll: r.relation("metaAll", metaClause),
+  metaAllNe: r.relation("metaAllNe", metaNeClause),
+  metaMatchAll: r.relation("metaMatchAll", metaMatchClause),
+  modes: r.relation("modes", modeClause),
+  prompts: r.relation("prompts", promptClause),
+  textAll: r.relation("textAll", textClause),
+  textAllNe: r.relation("textAllNe", textNeClause),
+  timeAll: r.relation("timeAll", timeClause),
+  timeAllNe: r.relation("timeAllNe", timeNeClause),
+});
+
+/**
+ * The clauses a filter's alternatives are (its `OR`), as a call sends them: each a relation of
+ * {@link anyHolds}'s.
+ *
+ * @param r - The rule the clauses are read in.
+ * @returns The relations.
+ */
+const alternativesOf = (r: g.Rule<typeof TimebackLists>) => ({
+  countAny: r.relation("countAny", countClause),
+  countAnyNe: r.relation("countAnyNe", countNeClause),
+  matchAny: r.relation("matchAny", matchClause),
+  metaAny: r.relation("metaAny", metaClause),
+  metaAnyNe: r.relation("metaAnyNe", metaNeClause),
+  metaMatchAny: r.relation("metaMatchAny", metaMatchClause),
+  textAny: r.relation("textAny", textClause),
+  textAnyNe: r.relation("textAnyNe", textNeClause),
+  timeAny: r.relation("timeAny", timeClause),
+  timeAnyNe: r.relation("timeAnyNe", timeNeClause),
+});
+
+/**
+ * Every clause relation a filter's call sends, required and alternative: what a driven family's
+ * member binds its driver's query to, beside the kind and the driver's own parameters.
+ *
+ * @param r - The rule the clauses are read in.
+ * @returns The relations.
+ */
+const clausesOf = (r: g.Rule<typeof TimebackLists>) => ({
+  ...requiredOf(r),
+  ...alternativesOf(r),
+});
 
 /**
  * Each live key of the kind a filter lists: no required clause or facet fails of it, and an
  * alternative clause holds of it or none was sent.
  */
-const matching = g.query(Timeback).rule((r) => {
-  const fails = allFails.bind({
-    countAll: r.relation("countAll", countClause),
-    countAllNe: r.relation("countAllNe", countNeClause),
-    itemFacets: r.relation("itemFacets", itemFacetClause),
-    kind: listKind,
-    metaAll: r.relation("metaAll", metaClause),
-    metaAllNe: r.relation("metaAllNe", metaNeClause),
-    modes: r.relation("modes", modeClause),
-    prompts: r.relation("prompts", promptClause),
-    textAll: r.relation("textAll", textClause),
-    textAllNe: r.relation("textAllNe", textNeClause),
-    timeAll: r.relation("timeAll", timeClause),
-    timeAllNe: r.relation("timeAllNe", timeNeClause),
-  });
-  const holds = anyHolds.bind({
-    countAny: r.relation("countAny", countClause),
-    countAnyNe: r.relation("countAnyNe", countNeClause),
-    kind: listKind,
-    metaAny: r.relation("metaAny", metaClause),
-    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-    textAny: r.relation("textAny", textClause),
-    textAnyNe: r.relation("textAnyNe", textNeClause),
-    timeAny: r.relation("timeAny", timeClause),
-    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
-  });
+const matching = g.query(TimebackLists).rule((r) => {
+  const alternatives = alternativesOf(r);
+  const fails = allFails.bind({ ...requiredOf(r), kind: listKind });
+  const holds = anyHolds.bind({ ...alternatives, kind: listKind });
   const { identifier } = g.v(LiveEntry, "matched");
 
   return r
@@ -1355,14 +1642,16 @@ const matching = g.query(Timeback).rule((r) => {
           r.exists(holds, { identifier }),
           g.Logic.not(
             g.Logic.or([
-              r.exists(r.relation("countAny", countClause), {}),
-              r.exists(r.relation("countAnyNe", countNeClause), {}),
-              r.exists(r.relation("metaAny", metaClause), {}),
-              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
-              r.exists(r.relation("textAny", textClause), {}),
-              r.exists(r.relation("textAnyNe", textNeClause), {}),
-              r.exists(r.relation("timeAny", timeClause), {}),
-              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
+              r.exists(alternatives.countAny, {}),
+              r.exists(alternatives.countAnyNe, {}),
+              r.exists(alternatives.matchAny, {}),
+              r.exists(alternatives.metaAny, {}),
+              r.exists(alternatives.metaAnyNe, {}),
+              r.exists(alternatives.metaMatchAny, {}),
+              r.exists(alternatives.textAny, {}),
+              r.exists(alternatives.textAnyNe, {}),
+              r.exists(alternatives.timeAny, {}),
+              r.exists(alternatives.timeAnyNe, {}),
             ]),
           ),
         ]),
@@ -1370,6 +1659,62 @@ const matching = g.query(Timeback).rule((r) => {
     )
     .find({ identifier });
 });
+
+/**
+ * The keys a filter lists, as each driven family tests its driver's keys: {@link matching} bound to
+ * every clause the call sends ({@link clausesOf}). The one composition point of every family, the
+ * general walk and each driver alike: a clause kind a call may send is a relation of
+ * {@link requiredOf} or {@link alternativesOf} and a rule of {@link allFails} or {@link anyHolds},
+ * so a new one (a `rawXml~`) is added there once and every family tests it, by construction. A
+ * driven family reads it at each key its driver yields (`g.Logic.or([noClauseOf(r),
+ * r.exists(keptOf(r), { identifier })])`), a probe of the key's `LiveEntry` row and a probe a
+ * clause, never the kind.
+ *
+ * @param r - The rule the driver's keys are tested in.
+ * @returns The bound query.
+ */
+const keptOf = (r: g.Rule<typeof TimebackLists>) =>
+  matching.bind({ ...clausesOf(r), kind: listKind });
+
+/**
+ * Whether the call sent no clause besides its driver: each clause relation read uncorrelated, an
+ * `EXISTS` PostgreSQL runs once a call (its one-time filter). A driven family reads {@link keptOf}
+ * at a key only when this fails, so a call of its driver alone probes nothing more a key.
+ *
+ * @param r - The rule the call is read in.
+ * @returns The condition.
+ */
+const noClauseOf = (r: g.Rule<typeof TimebackLists>) => {
+  const clauses = clausesOf(r);
+
+  return g.Logic.not(
+    g.Logic.or([
+      r.exists(clauses.countAll, {}),
+      r.exists(clauses.countAllNe, {}),
+      r.exists(clauses.countAny, {}),
+      r.exists(clauses.countAnyNe, {}),
+      r.exists(clauses.itemFacets, {}),
+      r.exists(clauses.matchAll, {}),
+      r.exists(clauses.matchAny, {}),
+      r.exists(clauses.metaAll, {}),
+      r.exists(clauses.metaAllNe, {}),
+      r.exists(clauses.metaAny, {}),
+      r.exists(clauses.metaAnyNe, {}),
+      r.exists(clauses.metaMatchAll, {}),
+      r.exists(clauses.metaMatchAny, {}),
+      r.exists(clauses.modes, {}),
+      r.exists(clauses.prompts, {}),
+      r.exists(clauses.textAll, {}),
+      r.exists(clauses.textAllNe, {}),
+      r.exists(clauses.textAny, {}),
+      r.exists(clauses.textAnyNe, {}),
+      r.exists(clauses.timeAll, {}),
+      r.exists(clauses.timeAllNe, {}),
+      r.exists(clauses.timeAny, {}),
+      r.exists(clauses.timeAnyNe, {}),
+    ]),
+  );
+};
 
 /**
  * A kind's filtered listing driven by no clause, unordered: each live key of the kind the filter
@@ -1380,29 +1725,8 @@ const matching = g.query(Timeback).rule((r) => {
  * rows pass, O(offset + size / s) keys read, s the share of keys the filter keeps, and a probe a
  * clause each; at most the kind's live keys, which its count reads.
  */
-const filteredOf = g.query(Timeback).rule((r) => {
-  const listed = matching.bind({
-    countAll: r.relation("countAll", countClause),
-    countAllNe: r.relation("countAllNe", countNeClause),
-    countAny: r.relation("countAny", countClause),
-    countAnyNe: r.relation("countAnyNe", countNeClause),
-    itemFacets: r.relation("itemFacets", itemFacetClause),
-    kind: listKind,
-    metaAll: r.relation("metaAll", metaClause),
-    metaAllNe: r.relation("metaAllNe", metaNeClause),
-    metaAny: r.relation("metaAny", metaClause),
-    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-    modes: r.relation("modes", modeClause),
-    prompts: r.relation("prompts", promptClause),
-    textAll: r.relation("textAll", textClause),
-    textAllNe: r.relation("textAllNe", textNeClause),
-    textAny: r.relation("textAny", textClause),
-    textAnyNe: r.relation("textAnyNe", textNeClause),
-    timeAll: r.relation("timeAll", timeClause),
-    timeAllNe: r.relation("timeAllNe", timeNeClause),
-    timeAny: r.relation("timeAny", timeClause),
-    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
-  });
+const filteredOf = g.query(TimebackLists).rule((r) => {
+  const listed = keptOf(r);
   const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(LiveEntry, "filtered");
 
   return r
@@ -1428,31 +1752,6 @@ const ownerParam = g.param("owner", ListFactValue);
  * read; a count reads the d. Never the kind's other keys, a superseded owner's or a withdrawn key.
  */
 const ownerDrivenOf = g.query(TimebackLists).rule((r) => {
-  const fails = allFails.bind({
-    countAll: r.relation("countAll", countClause),
-    countAllNe: r.relation("countAllNe", countNeClause),
-    itemFacets: r.relation("itemFacets", itemFacetClause),
-    kind: listKind,
-    metaAll: r.relation("metaAll", metaClause),
-    metaAllNe: r.relation("metaAllNe", metaNeClause),
-    modes: r.relation("modes", modeClause),
-    prompts: r.relation("prompts", promptClause),
-    textAll: r.relation("textAll", textClause),
-    textAllNe: r.relation("textAllNe", textNeClause),
-    timeAll: r.relation("timeAll", timeClause),
-    timeAllNe: r.relation("timeAllNe", timeNeClause),
-  });
-  const holds = anyHolds.bind({
-    countAny: r.relation("countAny", countClause),
-    countAnyNe: r.relation("countAnyNe", countNeClause),
-    kind: listKind,
-    metaAny: r.relation("metaAny", metaClause),
-    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-    textAny: r.relation("textAny", textClause),
-    textAnyNe: r.relation("textAnyNe", textNeClause),
-    timeAny: r.relation("timeAny", timeClause),
-    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
-  });
   const { at, createdAt, identifier, ordinal, owner, titleOrder, updatedAt } = g.v(
     LiveOwner,
     "owned",
@@ -1473,22 +1772,7 @@ const ownerDrivenOf = g.query(TimebackLists).rule((r) => {
     .where(
       g.Logic.and([
         g.Logic.eq(owner, ownerParam),
-        r.not(fails, { identifier }),
-        g.Logic.or([
-          r.exists(holds, { identifier }),
-          g.Logic.not(
-            g.Logic.or([
-              r.exists(r.relation("countAny", countClause), {}),
-              r.exists(r.relation("countAnyNe", countNeClause), {}),
-              r.exists(r.relation("metaAny", metaClause), {}),
-              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
-              r.exists(r.relation("textAny", textClause), {}),
-              r.exists(r.relation("textAnyNe", textNeClause), {}),
-              r.exists(r.relation("timeAny", timeClause), {}),
-              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
-            ]),
-          ),
-        ]),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
       ]),
     )
     .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
@@ -1514,31 +1798,6 @@ const facetValueParam = g.param("value", ListFactValue);
  * parameters and is not sent again among the clauses.
  */
 const facetDrivenOf = g.query(TimebackLists).rule((r) => {
-  const fails = allFails.bind({
-    countAll: r.relation("countAll", countClause),
-    countAllNe: r.relation("countAllNe", countNeClause),
-    itemFacets: r.relation("itemFacets", itemFacetClause),
-    kind: listKind,
-    metaAll: r.relation("metaAll", metaClause),
-    metaAllNe: r.relation("metaAllNe", metaNeClause),
-    modes: r.relation("modes", modeClause),
-    prompts: r.relation("prompts", promptClause),
-    textAll: r.relation("textAll", textClause),
-    textAllNe: r.relation("textAllNe", textNeClause),
-    timeAll: r.relation("timeAll", timeClause),
-    timeAllNe: r.relation("timeAllNe", timeNeClause),
-  });
-  const holds = anyHolds.bind({
-    countAny: r.relation("countAny", countClause),
-    countAnyNe: r.relation("countAnyNe", countNeClause),
-    kind: listKind,
-    metaAny: r.relation("metaAny", metaClause),
-    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-    textAny: r.relation("textAny", textClause),
-    textAnyNe: r.relation("textAnyNe", textNeClause),
-    timeAny: r.relation("timeAny", timeClause),
-    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
-  });
   const { at, createdAt, identifier, ordinal, titleOrder, updatedAt, value } = g.v(
     LiveFacet,
     "faceted",
@@ -1560,22 +1819,7 @@ const facetDrivenOf = g.query(TimebackLists).rule((r) => {
     .where(
       g.Logic.and([
         g.Logic.eq(value, facetValueParam),
-        r.not(fails, { identifier }),
-        g.Logic.or([
-          r.exists(holds, { identifier }),
-          g.Logic.not(
-            g.Logic.or([
-              r.exists(r.relation("countAny", countClause), {}),
-              r.exists(r.relation("countAnyNe", countNeClause), {}),
-              r.exists(r.relation("metaAny", metaClause), {}),
-              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
-              r.exists(r.relation("textAny", textClause), {}),
-              r.exists(r.relation("textAnyNe", textNeClause), {}),
-              r.exists(r.relation("timeAny", timeClause), {}),
-              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
-            ]),
-          ),
-        ]),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
       ]),
     )
     .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
@@ -1603,31 +1847,6 @@ const itemFacetValueParam = g.param("value", ListFactValue);
  * not sent again among the clauses.
  */
 const itemFacetDrivenOf = g.query(TimebackLists).rule((r) => {
-  const fails = allFails.bind({
-    countAll: r.relation("countAll", countClause),
-    countAllNe: r.relation("countAllNe", countNeClause),
-    itemFacets: r.relation("itemFacets", itemFacetClause),
-    kind: listKind,
-    metaAll: r.relation("metaAll", metaClause),
-    metaAllNe: r.relation("metaAllNe", metaNeClause),
-    modes: r.relation("modes", modeClause),
-    prompts: r.relation("prompts", promptClause),
-    textAll: r.relation("textAll", textClause),
-    textAllNe: r.relation("textAllNe", textNeClause),
-    timeAll: r.relation("timeAll", timeClause),
-    timeAllNe: r.relation("timeAllNe", timeNeClause),
-  });
-  const holds = anyHolds.bind({
-    countAny: r.relation("countAny", countClause),
-    countAnyNe: r.relation("countAnyNe", countNeClause),
-    kind: listKind,
-    metaAny: r.relation("metaAny", metaClause),
-    metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-    textAny: r.relation("textAny", textClause),
-    textAnyNe: r.relation("textAnyNe", textNeClause),
-    timeAny: r.relation("timeAny", timeClause),
-    timeAnyNe: r.relation("timeAnyNe", timeNeClause),
-  });
   const test = g.v(LiveFacet, "itemFacetDriver");
   const { version } = g.v(LiveEntry, "itemFacetDriverTest");
   const { package: pkg, path } = g.v(VersionDocument, "itemFacetDriverDocument");
@@ -1658,22 +1877,7 @@ const itemFacetDrivenOf = g.query(TimebackLists).rule((r) => {
       g.Logic.and([
         g.Logic.eq(test.kind, "test"),
         g.Logic.eq(test.value, itemFacetValueParam),
-        r.not(fails, { identifier }),
-        g.Logic.or([
-          r.exists(holds, { identifier }),
-          g.Logic.not(
-            g.Logic.or([
-              r.exists(r.relation("countAny", countClause), {}),
-              r.exists(r.relation("countAnyNe", countNeClause), {}),
-              r.exists(r.relation("metaAny", metaClause), {}),
-              r.exists(r.relation("metaAnyNe", metaNeClause), {}),
-              r.exists(r.relation("textAny", textClause), {}),
-              r.exists(r.relation("textAnyNe", textNeClause), {}),
-              r.exists(r.relation("timeAny", timeClause), {}),
-              r.exists(r.relation("timeAnyNe", timeNeClause), {}),
-            ]),
-          ),
-        ]),
+        g.Logic.or([noClauseOf(r), r.exists(keptOf(r), { identifier })]),
       ]),
     )
     .find({ at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt });
@@ -1790,28 +1994,10 @@ const itemFacetIdentifierListingOf = (order: "asc" | "desc") =>
  * A filtered list's `total` driven by no clause: the count of the keys it lists.
  */
 export const filterCountOf = g.answered(
-  g.query(Timeback).rule((r) => {
+  g.query(TimebackLists).rule((r) => {
     const listed = matching.bind({
-      countAll: r.relation("countAll", countClause),
-      countAllNe: r.relation("countAllNe", countNeClause),
-      countAny: r.relation("countAny", countClause),
-      countAnyNe: r.relation("countAnyNe", countNeClause),
-      itemFacets: r.relation("itemFacets", itemFacetClause),
+      ...clausesOf(r),
       kind: listKind,
-      metaAll: r.relation("metaAll", metaClause),
-      metaAllNe: r.relation("metaAllNe", metaNeClause),
-      metaAny: r.relation("metaAny", metaClause),
-      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-      modes: r.relation("modes", modeClause),
-      prompts: r.relation("prompts", promptClause),
-      textAll: r.relation("textAll", textClause),
-      textAllNe: r.relation("textAllNe", textNeClause),
-      textAny: r.relation("textAny", textClause),
-      textAnyNe: r.relation("textAnyNe", textNeClause),
-      timeAll: r.relation("timeAll", timeClause),
-      timeAllNe: r.relation("timeAllNe", timeNeClause),
-      timeAny: r.relation("timeAny", timeClause),
-      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
     });
     const { identifier } = g.v(listed, "counted");
 
@@ -1825,27 +2011,9 @@ export const filterCountOf = g.answered(
 export const filterOwnerCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = ownerDrivenOf.bind({
-      countAll: r.relation("countAll", countClause),
-      countAllNe: r.relation("countAllNe", countNeClause),
-      countAny: r.relation("countAny", countClause),
-      countAnyNe: r.relation("countAnyNe", countNeClause),
-      itemFacets: r.relation("itemFacets", itemFacetClause),
+      ...clausesOf(r),
       kind: listKind,
-      metaAll: r.relation("metaAll", metaClause),
-      metaAllNe: r.relation("metaAllNe", metaNeClause),
-      metaAny: r.relation("metaAny", metaClause),
-      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-      modes: r.relation("modes", modeClause),
       owner: ownerParam,
-      prompts: r.relation("prompts", promptClause),
-      textAll: r.relation("textAll", textClause),
-      textAllNe: r.relation("textAllNe", textNeClause),
-      textAny: r.relation("textAny", textClause),
-      textAnyNe: r.relation("textAnyNe", textNeClause),
-      timeAll: r.relation("timeAll", timeClause),
-      timeAllNe: r.relation("timeAllNe", timeNeClause),
-      timeAny: r.relation("timeAny", timeClause),
-      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
       listed,
@@ -1864,27 +2032,9 @@ export const filterOwnerCountOf = g.answered(
 export const filterFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = facetDrivenOf.bind({
-      countAll: r.relation("countAll", countClause),
-      countAllNe: r.relation("countAllNe", countNeClause),
-      countAny: r.relation("countAny", countClause),
-      countAnyNe: r.relation("countAnyNe", countNeClause),
+      ...clausesOf(r),
       facet: facetParam,
-      itemFacets: r.relation("itemFacets", itemFacetClause),
       kind: listKind,
-      metaAll: r.relation("metaAll", metaClause),
-      metaAllNe: r.relation("metaAllNe", metaNeClause),
-      metaAny: r.relation("metaAny", metaClause),
-      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-      modes: r.relation("modes", modeClause),
-      prompts: r.relation("prompts", promptClause),
-      textAll: r.relation("textAll", textClause),
-      textAllNe: r.relation("textAllNe", textNeClause),
-      textAny: r.relation("textAny", textClause),
-      textAnyNe: r.relation("textAnyNe", textNeClause),
-      timeAll: r.relation("timeAll", timeClause),
-      timeAllNe: r.relation("timeAllNe", timeNeClause),
-      timeAny: r.relation("timeAny", timeClause),
-      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
       value: facetValueParam,
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(
@@ -1904,27 +2054,9 @@ export const filterFacetCountOf = g.answered(
 export const filterItemFacetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
     const listed = itemFacetDrivenOf.bind({
-      countAll: r.relation("countAll", countClause),
-      countAllNe: r.relation("countAllNe", countNeClause),
-      countAny: r.relation("countAny", countClause),
-      countAnyNe: r.relation("countAnyNe", countNeClause),
+      ...clausesOf(r),
       facet: itemFacetParam,
-      itemFacets: r.relation("itemFacets", itemFacetClause),
       kind: listKind,
-      metaAll: r.relation("metaAll", metaClause),
-      metaAllNe: r.relation("metaAllNe", metaNeClause),
-      metaAny: r.relation("metaAny", metaClause),
-      metaAnyNe: r.relation("metaAnyNe", metaNeClause),
-      modes: r.relation("modes", modeClause),
-      prompts: r.relation("prompts", promptClause),
-      textAll: r.relation("textAll", textClause),
-      textAllNe: r.relation("textAllNe", textNeClause),
-      textAny: r.relation("textAny", textClause),
-      textAnyNe: r.relation("textAnyNe", textNeClause),
-      timeAll: r.relation("timeAll", timeClause),
-      timeAllNe: r.relation("timeAllNe", timeNeClause),
-      timeAny: r.relation("timeAny", timeClause),
-      timeAnyNe: r.relation("timeAnyNe", timeNeClause),
       value: itemFacetValueParam,
     });
     const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(

@@ -23,9 +23,10 @@ import { assertThat, multisetOf, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Duration, Effect, Formatter, Option, Result } from "effect";
+import { Console, Duration, Effect, Formatter, Option, Result } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import { folded, titleOrderOf } from "#timeback/fold.ts";
@@ -164,10 +165,14 @@ interface Rows {
   readonly countAny: { readonly op: Op; readonly value: bigint }[];
   readonly countAnyNe: { readonly value: bigint }[];
   readonly itemFacets: { readonly facet: "grade" | "subject"; readonly value: string }[];
+  readonly matchAll: MatchRow[];
+  readonly matchAny: MatchRow[];
   readonly metaAll: MetaRow[];
   readonly metaAllNe: MetaNeRow[];
   readonly metaAny: MetaRow[];
   readonly metaAnyNe: MetaNeRow[];
+  readonly metaMatchAll: MetaMatchRow[];
+  readonly metaMatchAny: MetaMatchRow[];
   readonly modes: { readonly mode: "navigation" | "submission"; readonly value: string }[];
   readonly prompts: { readonly term: string }[];
   readonly textAll: TextRow[];
@@ -184,6 +189,17 @@ interface MetaRow {
   readonly op: Op;
   readonly path: string;
   readonly value: string;
+}
+interface MatchRow {
+  readonly clause: string;
+  readonly field: TextField;
+  readonly pattern: string;
+}
+interface MetaMatchRow {
+  readonly clause: string;
+  readonly depth: bigint;
+  readonly path: string;
+  readonly pattern: string;
 }
 interface MetaNeRow {
   readonly depth: bigint;
@@ -220,10 +236,14 @@ const noRows = (): Rows => ({
   countAny: [],
   countAnyNe: [],
   itemFacets: [],
+  matchAll: [],
+  matchAny: [],
   metaAll: [],
   metaAllNe: [],
   metaAny: [],
   metaAnyNe: [],
+  metaMatchAll: [],
+  metaMatchAny: [],
   modes: [],
   prompts: [],
   textAll: [],
@@ -309,6 +329,133 @@ const metaClause = (path: string, op: Op | "ne", bound: string): Clause => ({
 });
 
 /**
+ * A `~` text clause: upstream's `(column COLLATE "en_US.utf8") ~* pattern`, unanchored and blind
+ * to case, a null column matching nothing, as ECMAScript reads the clause's own pattern under
+ * `isu` (grizzle's reading; its folding differs from `~*` only on the code points its
+ * documentation tables, none of which the loaded values hold). The clause is the next row of its
+ * list, numbered by its place, as the host numbers a filter's clauses.
+ *
+ * @param field - The store's field.
+ * @param read - The column on a row.
+ * @param pattern - The clause's pattern.
+ * @returns The clause.
+ */
+const matchClause = (
+  field: TextField,
+  read: (row: Row) => string | undefined,
+  pattern: string,
+): Clause => ({
+  label: `${field} ~ ${pattern}`,
+  ne: false,
+  oracle: (row) => {
+    const value = read(row);
+
+    return value !== undefined && regex.as(pattern, "isu").test(value);
+  },
+  program: (rows, all) => {
+    const list = all ? rows.matchAll : rows.matchAny;
+    list.push({ clause: String(list.length), field, pattern });
+  },
+  type: "text",
+});
+
+/**
+ * A `metadata.<path>~` clause: upstream's lax jsonpath `like_regex "<pattern>" flag "i"`, which
+ * holds where some string at the path matches the clause's own pattern, unanchored, blind to case,
+ * dot stopping at a newline: ECMAScript under `iu`. A key with no string at the path matches
+ * nothing, so it fails the clause under AND and never holds it under OR.
+ *
+ * @param path - The path.
+ * @param pattern - The clause's pattern.
+ * @returns The clause.
+ */
+const metaMatchClause = (path: string, pattern: string): Clause => ({
+  label: `metadata.${path} ~ ${pattern}`,
+  ne: false,
+  oracle: (row) => {
+    const at = row.metadata?.[path];
+    const values = at === undefined ? [] : typeof at === "string" ? [at] : at;
+
+    return values.some((value) => regex.as(pattern, "iu").test(value));
+  },
+  program: (rows, all) => {
+    const list = all ? rows.metaMatchAll : rows.metaMatchAny;
+    list.push({ clause: String(list.length), depth: 1n, path, pattern });
+  },
+  type: "meta",
+});
+
+/**
+ * A `query=` beside a filter, required whatever the filter's junction (beyond-qti-2's
+ * list-predicates.ts): tests' and stimuli' `regexSearchPredicate`, `lower(title COLLATE
+ * "en_US.utf8") ~* q OR lower(identifier COLLATE "en_US.utf8") ~* q`, which ECMAScript reads as `q`
+ * under `isu` over each lowered column; items' `substringSearchPredicate`, each lowered column
+ * holding the lowered term as a substring, which the caller sends as the term's literal pattern,
+ * each ASCII punctuation character escaped (grizzle reads a backslash before one as that
+ * character). The store takes either as one required `~` clause of two rows sharing one clause
+ * number, the identifier's and the title's, so a key fails it only where neither matches.
+ *
+ * @param kind - The list's kind.
+ * @param q - The call's `query=`.
+ * @returns The facet.
+ */
+const queryFacet = (kind: "item" | "test", q: string): Facet => {
+  const pattern = kind === "item" ? q.replaceAll(regex("[!-/:-@\\[-`{-~]", "g"), "\\$&") : q;
+
+  return {
+    label: `query=${q}`,
+    oracle: (row) =>
+      [row.title, row.identifier].some((value) =>
+        kind === "item"
+          ? value.toLowerCase().includes(q.toLowerCase())
+          : regex.as(q, "isu").test(value.toLowerCase()),
+      ),
+    relation: (rows) => {
+      rows.matchAll.push(
+        { clause: "query", field: "identifier", pattern },
+        { clause: "query", field: "title", pattern },
+      );
+    },
+  };
+};
+
+/**
+ * Each text field's and metadata path's patterns of the pools: two a field, in another case than
+ * the values they match, so two `~` clauses of one field under AND and under OR are two patterns.
+ */
+const textPatterns = {
+  grade: ["^5$", "^0"],
+  identifier: ["I[0-3]$", "[2-5]$"],
+  owner: ["^AL", "B"],
+  subject: ["^MATH", "a$"],
+  title: ["I[45]$", "T[12]$"],
+  type: ["CHOICE", "^T"],
+} as const satisfies Record<TextField, readonly [string, string]>;
+const metaPatterns = {
+  level: ["^X[12]$", "1"],
+  subject: ["^MATH", "L"],
+  tags: ["^C$", "^B"],
+} as const;
+
+/**
+ * The organizations of the largest `~` call TimeBack served (elpidio's tests list, 2026-12): 79
+ * `metadata.orgId~'<uuid>'` clauses and one `metadata.authorId~'<uuid>'`, under OR, each pattern
+ * an organization's UUID, matched unanchored. These are drawn in that shape, one hex prefix each.
+ */
+const orgIds = Array.from(
+  { length: 79 },
+  (_, k) => `${(0x1000_0000 + k * 0x2f1d_9b3).toString(16)}-f23c-402d-ab49-43b9ee30e915`,
+);
+
+/**
+ * The items loaded beside the pools' eight to hold the organizations: more than the largest call's
+ * clauses, so a pattern tested once per stored row would run more loops than the call has clauses
+ * (the plan law below). The first holds every organization, each other two (several strings at one
+ * path), every fifth an author, and every eleventh no `orgId` at all.
+ */
+const orgItemCount = 120;
+
+/**
  * A time clause over `createdAt` or `updatedAt`, never null.
  *
  * @param field - The field.
@@ -371,10 +518,23 @@ interface Facet {
 }
 
 /**
+ * A node of a plan EXPLAIN ANALYZE ran, as grizzle's `explainAnalyze` gives it: its type, the
+ * relation it reads where it reads one, the loops it ran, and its children.
+ */
+interface RanNode {
+  readonly actual: { readonly loops: number; readonly rows: number };
+  readonly children: readonly RanNode[];
+  readonly node: string;
+  readonly on: { readonly kind: string; readonly relation?: string };
+}
+
+/**
  * Indices into the loaded documents, the pool's clauses as templates.
  */
-const itemTemplates = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
-const testTemplates = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+const itemTemplates = [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+] as const;
+const testTemplates = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 const itemFacetTemplates = [0, 1, 2, 3] as const;
 const testFacetTemplates = [0, 1, 2] as const;
 
@@ -415,7 +575,7 @@ describe("a filtered list", () => {
           live: k !== 7,
           modes: { navigation: [], submission: [] },
           refs: [],
-          title: `${run}-i${String(k)}`,
+          title: k % 4 === 1 ? `${run} Essay ${String(k)}` : `${run}-i${String(k)}`,
           type: ["choice", "text-entry", "unknown", "choice"][k % 4] ?? "unknown",
           updatedAt: epoch + BigInt(((k * 5) % 8) * 1000) * 1000n + 500_000n,
           ...(k % 3 === 0 ? { owner: "alice" } : k % 3 === 1 ? { owner: "bob" } : {}),
@@ -424,6 +584,35 @@ describe("a filtered list", () => {
             : {}),
           ...(k % 4 === 0 ? { prompt: "Find the Value" } : {}),
         }));
+        for (let j = 0; j < orgItemCount; j += 1) {
+          const orgRow = ((): Row => {
+            const orgs =
+              j === 0
+                ? orgIds
+                : [orgIds[j % orgIds.length] ?? "", orgIds[(j * 7 + 3) % orgIds.length] ?? ""];
+
+            return {
+              createdAt: epoch + BigInt(20_000 + j) * 1000n,
+              identifier: `${run}-o${String(j).padStart(3, "0")}`,
+              kind: "item",
+              live: true,
+              modes: { navigation: [], submission: [] },
+              refs: [],
+              title: `${run}-o${String(j).padStart(3, "0")}`,
+              type: "choice",
+              updatedAt: epoch + BigInt(20_000 + j) * 1000n + 500_000n,
+              ...(j % 11 === 10
+                ? { metadata: { level: "x9" } }
+                : {
+                    metadata: {
+                      orgId: orgs,
+                      ...(j % 5 === 0 ? { authorId: `author-${String(j)}` } : {}),
+                    },
+                  }),
+            };
+          })();
+          items.push(orgRow);
+        }
         const tests: Row[] = [
           {
             createdAt: epoch + 10_000_000n,
@@ -451,7 +640,7 @@ describe("a filtered list", () => {
             modes: { navigation: [], submission: [] },
             refs: [`${run}-i2`],
             subject: "ELA",
-            title: `${run}-t1`,
+            title: `${run} Language Arts Review`,
             updatedAt: epoch + 11_500_000n,
           },
           {
@@ -784,6 +973,13 @@ describe("a filtered list", () => {
           metaClause("level", "eq", "x1"),
           metaClause("tags", "eq", "a"),
           metaClause("tags", "ne", "a"),
+          matchClause("identifier", (row) => row.identifier, textPatterns.identifier[0]),
+          matchClause("identifier", (row) => row.identifier, textPatterns.identifier[1]),
+          matchClause("owner", (row) => row.owner, textPatterns.owner[0]),
+          matchClause("type", (row) => row.type, textPatterns.type[0]),
+          metaMatchClause("level", metaPatterns.level[0]),
+          metaMatchClause("tags", metaPatterns.tags[0]),
+          metaMatchClause("tags", metaPatterns.tags[1]),
         ];
         const testPool: readonly Clause[] = [
           textClause("subject", (row) => row.subject, "eq", "Math", "Math"),
@@ -795,6 +991,12 @@ describe("a filtered list", () => {
           countClause("ne", 3),
           timeClause("createdAt", "lt", epoch + 10_500_000n),
           metaClause("subject", "lt", "Math"),
+          matchClause("subject", (row) => row.subject, textPatterns.subject[0]),
+          matchClause("subject", (row) => row.subject, textPatterns.subject[1]),
+          matchClause("grade", (row) => row.grade, textPatterns.grade[0]),
+          matchClause("owner", (row) => row.owner, textPatterns.owner[1]),
+          metaMatchClause("subject", metaPatterns.subject[0]),
+          metaMatchClause("subject", metaPatterns.subject[1]),
         ];
         const itemFacets: readonly Facet[] = [
           { label: "none", oracle: () => true },
@@ -873,6 +1075,7 @@ describe("a filtered list", () => {
               ),
               "metadata.level='x1' finds live keys alone, as upstream's deleted_at IS NULL: the withdrawn key holding it is absent",
             );
+            const listWindow = 2 * (items.length + tests.length);
             const listOf = (
               kind: "item" | "test",
               junction: "AND" | "OR",
@@ -890,7 +1093,7 @@ describe("a filtered list", () => {
                 db.workload.filterIdentifierAsc.once({
                   facts: {},
                   params,
-                  window: { anchor: { kind: "start" }, size: 100 },
+                  window: { anchor: { kind: "start" }, size: listWindow },
                 }),
                 db.workload.filterCountOf.once({ facts: {}, params }),
               ]);
@@ -979,7 +1182,7 @@ describe("a filtered list", () => {
                   .filter(
                     (row) =>
                       facet.oracle(row, loadedRows) &&
-                      (junction === "AND"
+                      (junction === "AND" || clauses.length === 0
                         ? clauses.every((clause) => clause.oracle(row))
                         : clauses.some((clause) => clause.oracle(row))),
                   )
@@ -1104,6 +1307,12 @@ describe("a filtered list", () => {
               },
               type: { keeps: (row: Row) => row.type === "choice", kind: "item", value: "choice" },
             } as const;
+            const junctions = ["AND", "OR"] as const;
+            const metaPaths = [
+              { kind: "item", path: "level" },
+              { kind: "item", path: "tags" },
+              { kind: "test", path: "subject" },
+            ] as const;
             const anyKey = textClause("identifier", (row) => row.identifier, "ne", "", "");
             const noFacet: Facet = { label: "none", oracle: () => true };
             const rosterCases = [
@@ -1118,6 +1327,16 @@ describe("a filtered list", () => {
               ...itemFacets.map((facet) => ({ facet, kind: "item", shape: "facet" }) as const),
               ...testFacets.map((facet) => ({ facet, kind: "test", shape: "facet" }) as const),
               ...listFacetNames.map((facet) => ({ facet, shape: "list" }) as const),
+              ...textFieldNames.flatMap((field) =>
+                textFields[field].kinds.flatMap((kind) =>
+                  junctions.map((junction) => ({ field, junction, kind, shape: "match" }) as const),
+                ),
+              ),
+              ...metaPaths.flatMap(({ kind, path }) =>
+                junctions.map(
+                  (junction) => ({ junction, kind, path, shape: "metaMatch" }) as const,
+                ),
+              ),
             ];
             const [firstCase, ...moreCases] = rosterCases;
             if (firstCase === undefined) {
@@ -1132,21 +1351,22 @@ describe("a filtered list", () => {
               ctx,
               exhaust(
                 {
-                  box: "every value of ListTextField on each kind it filters, ListTimeField and ListOp with !=, each alone; every facet of the filters; every value of ListFacet",
+                  box: "every value of ListTextField on each kind it filters, ListTimeField and ListOp with !=, each alone; every facet of the filters; every value of ListFacet; ~ on every ListTextField on each kind it filters and on metadata paths, under each junction",
                   caseHang: Duration.minutes(1),
-                  coverage: requiredInSpace<"facet" | "list" | "text" | "time">([
-                    "facet",
-                    "list",
-                    "text",
-                    "time",
-                  ]),
+                  coverage: requiredInSpace<
+                    "facet" | "list" | "match" | "metaMatch" | "text" | "time"
+                  >(["facet", "list", "match", "metaMatch", "text", "time"]),
                   generator: (source) => source.draw(element([firstCase, ...moreCases])),
                   literal: (one) =>
                     one.shape === "text" || one.shape === "time"
                       ? `${one.shape} ${one.field} ${one.op}`
                       : one.shape === "facet"
                         ? `facet ${one.kind} ${one.facet.label}`
-                        : `list facet ${one.facet}`,
+                        : one.shape === "match"
+                          ? `${one.kind} ${one.field} ~ under ${one.junction}`
+                          : one.shape === "metaMatch"
+                            ? `${one.kind} metadata.${one.path} ~ under ${one.junction}`
+                            : `list facet ${one.facet}`,
                   oracle: {
                     kind: "specification",
                     name: "upstream's WHERE clause and facet over the loaded rows, live keys alone",
@@ -1187,6 +1407,28 @@ describe("a filtered list", () => {
                       );
                     } else if (one.shape === "facet") {
                       yield* caseOf(one.kind, "AND", [anyKey], one.facet, quiet);
+                    } else if (one.shape === "match") {
+                      yield* caseOf(
+                        one.kind,
+                        one.junction,
+                        [
+                          matchClause(
+                            one.field,
+                            textFields[one.field].column,
+                            textPatterns[one.field][0],
+                          ),
+                        ],
+                        noFacet,
+                        quiet,
+                      );
+                    } else if (one.shape === "metaMatch") {
+                      yield* caseOf(
+                        one.kind,
+                        one.junction,
+                        [metaMatchClause(one.path, metaPatterns[one.path][0])],
+                        noFacet,
+                        quiet,
+                      );
                     } else {
                       const { keeps, kind, value } = listFacets[one.facet];
                       const [counted] = [
@@ -1282,6 +1524,433 @@ describe("a filtered list", () => {
                     (situation) => c.note(situation),
                   ),
               ),
+            );
+
+            /**
+             * The sources grizzle's pattern grammar refuses at e09f6a89 (its ARE grammar admits
+             * `\\s`, a lookahead and a POSIX class, as PostgreSQL's en_US regex does): an
+             * unbalanced group and a backreference.
+             */
+            const refusedSources = ["(", "(a)\\1"] as const;
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "sources grizzle's grammar refuses at e09f6a89 (an unbalanced group, a backreference) as the second clause's pattern of each `~` list",
+                  caseHang: Duration.minutes(1),
+                  coverage: requiredInSpace<
+                    "matchAll" | "matchAny" | "metaMatchAll" | "metaMatchAny"
+                  >(["matchAll", "matchAny", "metaMatchAll", "metaMatchAny"]),
+                  generator: (source) => ({
+                    list: source.draw(
+                      element(["matchAll", "matchAny", "metaMatchAll", "metaMatchAny"] as const),
+                    ),
+                    source: source.draw(element(refusedSources)),
+                  }),
+                  literal: Formatter.format,
+                  oracle: {
+                    kind: "specification",
+                    name: "grizzle's pattern grammar (docs/reads-and-writes.md, a relation parameter of patterns): refused before any SQL, the call's input error naming the first refused row",
+                  },
+                  suite: "timeback/filters/refused",
+                },
+                ({ list, source }, c) =>
+                  Effect.gen(function* oneRefusal() {
+                    c.note(list);
+                    const rows = noRows();
+                    const clauses =
+                      list === "matchAll" || list === "matchAny"
+                        ? [
+                            matchClause("identifier", (row) => row.identifier, "i"),
+                            matchClause("identifier", (row) => row.identifier, source),
+                          ]
+                        : [metaMatchClause("level", "x"), metaMatchClause("level", source)];
+                    for (const clause of clauses) {
+                      clause.program(rows, list === "matchAll" || list === "metaMatchAll");
+                    }
+                    const params = { ...rows, kind: "item" } as const;
+                    const param = `${list}[1].pattern`;
+                    const failures = [
+                      yield* Effect.flip(db.workload.filterCountOf.once({ facts: {}, params })),
+                      yield* Effect.flip(
+                        db.workload.filterIdentifierAsc.once({
+                          facts: {},
+                          params,
+                          window: { anchor: { kind: "start" }, size: 10 },
+                        }),
+                      ),
+                    ];
+                    assert.deepStrictEqual(
+                      failures.map((failure) =>
+                        failure._tag === "input" && failure.reason._tag === "pattern"
+                          ? {
+                              param: failure.reason.param,
+                              refusal: failure.reason.refusal.kind,
+                              tag: failure._tag,
+                            }
+                          : { tag: failure._tag },
+                      ),
+                      [
+                        { param, refusal: "construct", tag: "input" },
+                        { param, refusal: "construct", tag: "input" },
+                      ],
+                      `${param} /${source}/: refused as the call's input, naming it, by the count and the listing`,
+                    );
+                  }),
+              ),
+            );
+
+            const [org0, org1, org3] = [orgIds[0] ?? "", orgIds[1] ?? "", orgIds[3] ?? ""];
+            const org3Pair = orgIds[(3 * 7 + 3) % orgIds.length] ?? "";
+            const orgClauses = orgIds.map((org) => metaMatchClause("orgId", org));
+            const patternCases: readonly {
+              readonly clauses: readonly Clause[];
+              readonly junction: "AND" | "OR";
+              readonly kind: "item" | "test";
+            }[] = [
+              ...(["AND", "OR"] as const).flatMap((junction) => [
+                {
+                  clauses: textPatterns.identifier.map((pattern) =>
+                    matchClause("identifier", (row) => row.identifier, pattern),
+                  ),
+                  junction,
+                  kind: "item" as const,
+                },
+                {
+                  clauses: textPatterns.title.map((pattern) =>
+                    matchClause("title", (row) => row.title, pattern),
+                  ),
+                  junction,
+                  kind: "test" as const,
+                },
+                {
+                  clauses: [org3, org3Pair].map((org) => metaMatchClause("orgId", org)),
+                  junction,
+                  kind: "item" as const,
+                },
+                {
+                  clauses: [org0, org1].map((org) => metaMatchClause("orgId", org)),
+                  junction,
+                  kind: "item" as const,
+                },
+                {
+                  clauses: [metaMatchClause("tags", "^A$"), metaMatchClause("tags", "^B$")],
+                  junction,
+                  kind: "item" as const,
+                },
+                {
+                  clauses: [metaMatchClause("orgId", ".")],
+                  junction,
+                  kind: "item" as const,
+                },
+                {
+                  clauses: [
+                    matchClause("identifier", (row) => row.identifier, "-o0"),
+                    metaMatchClause("orgId", org1),
+                  ],
+                  junction,
+                  kind: "item" as const,
+                },
+                { clauses: [], junction, kind: "item" as const },
+                { clauses: orgClauses, junction, kind: "item" as const },
+              ]),
+              {
+                clauses: [...orgClauses, metaMatchClause("authorId", "author-1")],
+                junction: "OR",
+                kind: "item",
+              },
+            ];
+            const [firstPattern, ...morePatterns] = patternCases.map((_, place) => place);
+            if (firstPattern === undefined) {
+              return yield* Effect.die(new Error("the pattern cases hold cases"));
+            }
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "two patterns of one text field and of one metadata path, several strings at one path, a path some keys lack, a text clause beside a metadata one, no clause, and the largest call's 79 organizations (and its author under OR), each under each junction",
+                  caseHang: Duration.minutes(1),
+                  coverage: requiredInSpace<Situation>(["and", "or"]),
+                  generator: (source) => source.draw(element([firstPattern, ...morePatterns])),
+                  literal: Formatter.format,
+                  oracle: {
+                    kind: "second-implementation",
+                    name: "ECMAScript's RegExp under each clause's flags over the loaded strings, per clause, combined under the junction",
+                  },
+                  suite: "timeback/filters/patterns",
+                },
+                (place, c) => {
+                  const one = patternCases[place] ?? { clauses: [], junction: "AND", kind: "item" };
+
+                  return caseOf(one.kind, one.junction, one.clauses, noFacet, (situation) =>
+                    c.note(situation),
+                  );
+                },
+              ),
+            );
+
+            /**
+             * `query=` beside each filter shape TimeBack's recorded calls send it with (the QTI
+             * service's GRADE census: tests' `createdAt<` and `createdAt<=`, items' `type=`,
+             * tests' `metadata.subject~`, alone), and beside an `owner=` driver, two clauses under
+             * each junction, and a query matching by title alone, by identifier alone, by both and
+             * by neither.
+             */
+            const queryCases: readonly {
+              readonly clauses: readonly Clause[];
+              readonly junction: "AND" | "OR";
+              readonly kind: "item" | "test";
+              readonly q: string;
+            }[] = [
+              ...(["essay", "-I0", "-i1", "^_test-", "Y 5", "i."] as const).flatMap((q) => [
+                {
+                  clauses: [textClause("type", (row) => row.type, "eq", "choice", "choice")],
+                  junction: "AND" as const,
+                  kind: "item" as const,
+                  q,
+                },
+                { clauses: [], junction: "AND" as const, kind: "item" as const, q },
+                {
+                  clauses: [textClause("owner", (row) => row.owner, "eq", "alice", "alice")],
+                  junction: "AND" as const,
+                  kind: "item" as const,
+                  q,
+                },
+              ]),
+              ...(["AND", "OR"] as const).map((junction) => ({
+                clauses: [
+                  textClause("type", (row) => row.type, "eq", "unknown", "unknown"),
+                  timeClause("updatedAt", "gt", epoch + 4_000_000n),
+                ],
+                junction,
+                kind: "item" as const,
+                q: "ESSAY",
+              })),
+              ...(["language", "-T[0-2]$", "^_test-"] as const).flatMap((q) => [
+                {
+                  clauses: [timeClause("createdAt", "lt", epoch + 10_500_000n)],
+                  junction: "AND" as const,
+                  kind: "test" as const,
+                  q,
+                },
+                {
+                  clauses: [timeClause("createdAt", "le", epoch + 11_000_000n)],
+                  junction: "AND" as const,
+                  kind: "test" as const,
+                  q,
+                },
+                {
+                  clauses: [metaMatchClause("subject", "Math")],
+                  junction: "AND" as const,
+                  kind: "test" as const,
+                  q,
+                },
+              ]),
+              ...(["AND", "OR"] as const).map((junction) => ({
+                clauses: [
+                  metaMatchClause("subject", "ela"),
+                  timeClause("createdAt", "lt", epoch + 9_600_000n),
+                ],
+                junction,
+                kind: "test" as const,
+                q: "language|-t2",
+              })),
+            ];
+            const [firstQuery, ...moreQueries] = queryCases.map((_, place) => place);
+            if (firstQuery === undefined) {
+              return yield* Effect.die(new Error("the query cases hold cases"));
+            }
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "query= beside the recorded calls' filter shapes (tests' createdAt< and createdAt<=, items' type=, tests' metadata.subject~, none) and beside an owner= driver, two clauses under each junction, a query matching by title alone, by identifier alone, by both and by neither",
+                  caseHang: Duration.minutes(1),
+                  coverage: requiredInSpace<Situation>(["and", "or", "a facet"]),
+                  generator: (source) => source.draw(element([firstQuery, ...moreQueries])),
+                  literal: Formatter.format,
+                  oracle: {
+                    kind: "specification",
+                    name: "upstream's regexSearchPredicate (tests) and substringSearchPredicate (items) of beyond-qti-2's list-predicates.ts over the loaded rows, required beside the filter's WHERE clause",
+                  },
+                  suite: "timeback/filters/query",
+                },
+                (place, c) => {
+                  const one = queryCases[place] ?? {
+                    clauses: [],
+                    junction: "AND",
+                    kind: "item",
+                    q: "",
+                  };
+
+                  return caseOf(
+                    one.kind,
+                    one.junction,
+                    one.clauses,
+                    queryFacet(one.kind, one.q),
+                    (situation) => c.note(situation),
+                  );
+                },
+              ),
+            );
+
+            /**
+             * The plan law of the largest call, as grizzle e09f6a89 proves it ("a list of patterns
+             * read per key is tested at the key, against the key's own column"): run by EXPLAIN
+             * ANALYZE, every node that reads `MetadataString` runs at most once per key a member
+             * reads and clause row, so a page's runs at most (keys walked until its window's rows
+             * pass) × (clauses), the walk's rows the page's keys and the misses before them, and a
+             * count's at most (the kind's live keys) × (clauses). The per-key test is what lets a
+             * page stop at its window (upstream's page 0 in 31 ms), never the kind's strings read
+             * whole. grizzle's E (due 12-12 ~20:00Z, an F-follow) tightens the count's: one range
+             * read a distinct (kind, depth, path) prefix of the clause rows, its regex tests the
+             * sum over the rows of the strings at each row's prefix; the commit that pins E
+             * restates it so.
+             */
+            const nodesOfPlan = (plan: RanNode): readonly RanNode[] => [
+              plan,
+              ...plan.children.flatMap((child) => nodesOfPlan(child)),
+            ];
+            const lawAnd = { clauses: orgClauses, junction: "AND" as const };
+            const lawOr = {
+              clauses: [...orgClauses, metaMatchClause("authorId", "author-1")],
+              junction: "OR" as const,
+            };
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "the largest call's 79 organizations under AND, and with its author under OR, by every filtered member",
+                  caseHang: Duration.minutes(2),
+                  coverage: requiredInSpace<"AND" | "OR">(["AND", "OR"]),
+                  generator: (source) => source.draw(element([lawAnd, lawOr])),
+                  literal: (one) => `${one.junction} of ${String(one.clauses.length)}`,
+                  oracle: {
+                    kind: "postgresql",
+                    name: "EXPLAIN ANALYZE of each member's statement: each node reading MetadataString runs at most once per key read and clause row (grizzle e09f6a89's per-key test)",
+                  },
+                  suite: "timeback/filters/pattern-law",
+                },
+                ({ clauses, junction }, c) =>
+                  Effect.gen(function* lawCase() {
+                    c.note(junction);
+                    const rows = noRows();
+                    for (const clause of clauses) {
+                      clause.program(rows, junction === "AND");
+                    }
+                    const params = { ...rows, kind: "item" } as const;
+                    const window = { anchor: { kind: "start" }, size: listWindow } as const;
+                    const explained = [
+                      {
+                        member: "filterCountOf",
+                        ran: yield* db.workload.filterCountOf.explainAnalyze({ facts: {}, params }),
+                      },
+                      ...(yield* Effect.forEach(
+                        [
+                          "filterCreatedAtAsc",
+                          "filterCreatedAtDesc",
+                          "filterIdentifierAsc",
+                          "filterIdentifierDesc",
+                          "filterTitleAsc",
+                          "filterTitleDesc",
+                          "filterUpdatedAtAsc",
+                          "filterUpdatedAtDesc",
+                        ] as const,
+                        (member) =>
+                          Effect.map(
+                            db.workload[member].explainAnalyze({ facts: {}, params, window }),
+                            (ran) => ({ member, ran }),
+                          ),
+                      )),
+                    ];
+                    const matching = explained.flatMap(({ member, ran }) => {
+                      const nodes = nodesOfPlan(ran.plan);
+                      const walked = nodes
+                        .filter((node) => node.on.relation === "LiveEntry")
+                        .reduce(
+                          (most, node) =>
+                            Math.max(most, Math.ceil(node.actual.rows * node.actual.loops)),
+                          0,
+                        );
+                      const keys =
+                        member === "filterCountOf"
+                          ? items.filter((row) => row.live).length
+                          : walked;
+
+                      return nodes
+                        .filter((node) => node.on.relation === "MetadataString")
+                        .map((node) => ({
+                          bound: keys * clauses.length,
+                          loops: node.actual.loops,
+                          member,
+                          node: node.node,
+                        }));
+                    });
+                    yield* Console.log(
+                      `filter ~ plan law, ${junction} of ${String(clauses.length)}: ${JSON.stringify(matching)}`,
+                    );
+                    assert.ok(matching.length > 0, "each member reads MetadataString");
+                    assert.deepStrictEqual(
+                      matching.filter((one) => one.loops > one.bound),
+                      [],
+                      `${junction} of ${String(clauses.length)} \`~\` clauses over ${String(orgItemCount)} keys: each node reading the matched strings runs at most once per key read and clause row`,
+                    );
+                  }),
+              ),
+            );
+
+            const budgetRows = noRows();
+            matchClause("owner", (row) => row.owner, textPatterns.owner[0]).program(
+              budgetRows,
+              true,
+            );
+            metaMatchClause("level", metaPatterns.level[0]).program(budgetRows, true);
+            const budgetParams = { ...budgetRows, kind: "item" } as const;
+            const measured = [
+              {
+                measure: yield* db.workload.filterIdentifierAsc.measure({
+                  facts: {},
+                  params: budgetParams,
+                  window: { anchor: { kind: "start" }, size: 3 },
+                }),
+                member: "filterIdentifierAsc",
+              },
+              {
+                measure: yield* db.workload.filterCountOf.measure({
+                  facts: {},
+                  params: budgetParams,
+                }),
+                member: "filterCountOf",
+              },
+            ];
+            const liveItems = items.filter((row) => row.live).length;
+            const budgetClauses = budgetRows.matchAll.length + budgetRows.metaMatchAll.length;
+            const budgetPage = 3;
+            const budget = liveItems + budgetPage + 1 + budgetClauses * liveItems;
+            const reads = measured.flatMap(({ measure, member }) =>
+              measure.tables.map((table) => ({
+                member,
+                rows:
+                  table.scanned +
+                  table.fetched +
+                  table.indexes.reduce((sum, index) => sum + index.entries, 0),
+                scans: table.scans,
+                searches: table.indexes.reduce((sum, index) => sum + index.searches, 0),
+                table: table.table,
+              })),
+            );
+            assert.deepStrictEqual(
+              measured.map(({ measure }) => measure.tables.length <= 1 + budgetClauses),
+              measured.map(() => true),
+              `each call reads LiveEntry and the one fact relation of each clause, no other: ${JSON.stringify(reads)}`,
+            );
+            yield* Console.log(`filter ~ budget ${String(budget)}: ${JSON.stringify(reads)}`);
+            assert.deepStrictEqual(
+              reads.filter(
+                (one) => one.scans > 0 || one.searches > budget || one.rows > 2 * budget,
+              ),
+              [],
+              `an owner ~ and a metadata ~ clause, each required: each relation read by index alone, no scan, the kind's live keys read once and once a clause (descents within live + page + 1 + clauses x live = ${String(budget)}, rows within twice that), `,
             );
           }),
           reader,

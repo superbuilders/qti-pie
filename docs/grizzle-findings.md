@@ -4861,3 +4861,58 @@ Asked of grizzle: mint a stored relation's access indexes (and hash-row types) o
 does, or take a rebuilt table's old indexes away in Structure before its new ones are created. Sent to grizzle, which
 accepted it; the fix lands with its WRITE-COST lane, this reproduction its fuzz test's kept case. Our program carries no
 workaround: regenerate from scratch until the fix is vendored.
+
+## A paged read of a pattern list's ANY test, or a union arm holding one, stands in a sub-link and is refused `patternOrder` (grizzle gap; at lane CALL-PATTERN's pattern sets, its uncommitted working copy `bbe6566e` over `4f2f89ef`, applied to the pin `8e1520b0`; fixed on grizzle main by `8c23ae08`, where every shape below compiles, the ANY reads as arms of `anyHolds` among them; lane PATTERN-F, 2026-12-12)
+
+Timeback's list filters carry each `~` clause as a row of a relation parameter whose pattern is a
+`Text.patternColumn` (`packages/timeback/src/filters.ts`, `matchClause`, `metaMatchClause`),
+spelled as grizzle's CALL-PATTERN asks: a matched read of each clause and key
+(`textMatches`, `metaMatches`: `match(clauses{clause, …, pattern}).match(LiveEntry …).match(<fact>
+…).where(Text.matches(value, c.pattern)).find({ clause, identifier })`), EVERY as
+`r.not(matched, { clause, identifier })` under each clause row (`allFails`), ANY as the keys some
+clause matches (`textHeld`, `metaHeld`, `r.exists` in `matching`'s disjunction).
+
+`grizzle generate` refuses `timeback_reader_app`:
+
+```
+login timeback_reader_app's workload does not compile at program filterCreatedAtAsc of role reader:
+UnsupportedOperation at conservative lowering at node nw55 (SemiJoin): an existence test over a
+relation parameter's patterns read pattern by pattern, each pattern compiled once per call: it
+stands inside a sub-link, evaluated again at each outer row; read it at the top of its query
+```
+
+Measured by compiling one member at a time against a fresh snapshot (`gCompile.compileServed`):
+
+- EVERY alone compiles in every member, the count and the eight paged lists.
+- ANY read by `r.exists` in `matching`'s disjunction, or as a rule of `matching` of its own (the
+  held keys joined to `LiveEntry`), compiles in `filterCountOf` and is refused in every paged member
+  tried (`filterCreatedAtAsc`, `filterIdentifierAsc`).
+- ANY as an arm of `anyHolds`, the union of the other alternatives, joined to `LiveEntry`, is
+  refused in `filterCountOf` too; the union alone, unjoined, compiles.
+
+The refusal is `patternMajor`'s (`packages/engine/src/lower/conservative/semi-join/exists.ts:269`,
+`cx.openCtes()` inside a sub-link). Probable cause, not yet traced node by node: the test around
+the pattern test is lowered as a correlated EXISTS. `rightAtLeft`
+(`packages/engine/src/lower/optimize/cte-policy/index.ts:1982`) returns no form, and so the
+`exists(cx.inSublink(), …)` of `existenceOf` (`exists.ts:842`–`851`), wherever its right side is not
+`restrictedByKeys`, reads nothing stored, or is restricted within and not led by its left side
+(`:1987`–`1997`). That return comes before the pattern clause `holdsAtRow` gained (`:2076`), so a
+pattern test under such a test is never "read at its keys as a set derived once". A page's walk
+reads its joined side per driver row (`packages/engine/src/lower/shapes/semi-join/index.ts`
+`atRowWalk`). CALL-PATTERN's note to qti-pie claims any `r.not` / `r.exists` / mark around a pattern test, at any depth,
+reads it at its keys. That claim does not hold for these shapes.
+
+Reproduction (the shape, not yet run in grizzle's suite): call-pattern.fixtures.ts's `anyFilter`
+read by a paged member, `paged(query(Docs).rule((r) => { const m = anyFilter.bind({ filters:
+r.relation("filters", { key: Key, pattern: Text.patternColumn("isu") }) }); const { doc } = v(m,
+"m"); const { title } = v(Doc, "d"); return r.match(m, { doc }).match(Doc, { id: doc, title
+}).find({ id: doc, title }) }).orderBy(["title", "asc"], ["id", "asc"]))`.
+
+Workaround: none. At `8c23ae08` the members compile as first written, the ANY reads as rules of `anyHolds`
+(`textHeld`, `metaHeld`). At the pin `de4b78e1` (lane PATTERN-F-2, 2026-12-12) every filtered member compiles and
+answers its oracle, but the plan law in `filters.db.test.ts` (`timeback/filters/pattern-law`) is red: under the
+largest call's 79 `metadata.orgId~` clauses over 120 keys, `metaMatches`' read of `MetadataString` is a nested loop
+driven by `LiveEntry`, an index probe a live key (124 loops), its rows then hash-joined to the clause rows and each
+pattern tested per string and clause, never a read driven by the clause rows (at most 79 loops). Bound: one range of
+`MetadataString`'s `(kind, depth, path, value_digest)` index a clause row, each pattern compiled once a call. Grizzle's
+PATTERN-PERKEY (driving a pattern clause's read by its rows) is the fix; the law stays red, not marked, until it lands.
