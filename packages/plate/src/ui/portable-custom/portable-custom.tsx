@@ -228,15 +228,26 @@ export const PortableCustom = (props: PortableCustomProps) => {
   const bound = useEffectEvent(() => toPciJson(value));
 
   /**
+   * The value the island last set, and the value the response held when it set it: while the
+   * response still holds that same value (a commit alone replaces it), the set has not committed,
+   * and the frame's next change is judged against the value set, never against the render's.
+   */
+  const pending = useRef<{ readonly over: Value; readonly value: Value } | undefined>(undefined);
+
+  /**
    * Hold the value the frame's change reads as, NULL for JSON that does not fit, unless it is the
-   * value the response holds.
+   * value the response holds, or will hold once the value the island last set commits.
    *
    * @param read The value, or why the JSON does not fit.
+   * @constraint A change from A to B and back to A before React commits B, judged against the
+   *   render's value A, was dropped, and the response kept B: the child's PCI answer lost.
    */
   const respond = useEffectEvent((read: Result.Result<Value, PciJsonRefused>) => {
     const next = Result.getOrElse(read, (): Value => nullOfDeclared(posted));
+    const unsettled = pending.current?.over === responded ? pending.current.value : undefined;
 
-    if (!sameResponse(next, value)) {
+    if (!sameResponse(next, unsettled ?? value)) {
+      pending.current = { over: responded, value: next };
       set(next);
     }
   });
