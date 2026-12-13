@@ -16,5 +16,5 @@ export const pinned: Readonly<Record<AlphaPciModuleId, string>> = {
   "enter-numbers": "sha256-BB5EERHJ7kVz71qql80bbO9dXmg6yJ+fks8j+d0qx3A=",
   "mark-objects": "sha256-WSUWwMG1qi4TWFiwvpXVTn7dUi0sH38aICWVldQCdxk=",
   "shade-parts": "sha256-OIs8FknaN+2CBgd2/54Nutb/zHGLOO2A+TwdCpQbQLE=",
-  "tap-point": "sha256-yTcZViuvQuOTiUr5F9Qp99/zgnv9PtRAr38bdDseK/4=",
+  "tap-point": "sha256-BVYv7QYWFOMBdWfKJhG+LHX5OizBgDlbGG+yYe8ZixI=",
 };

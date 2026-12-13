@@ -19,8 +19,11 @@
  *   button named by the numeral printed at it and otherwise by its kind: an end tick "a tick,
  *   labelled " and the numeral under it, every other tick "a tick" and every intersection "a
  *   point", the same for every one, since nothing is printed at it. To a keyboard the figure is one
- *   tab stop: the arrows move a dashed focus square over the ticks or the intersections, and Enter
- *   or Space taps the one it is on, once per press, none with Alt, Control or Meta.
+ *   tab stop: the arrows along it move a dashed focus square over the ticks (Left and Right) or the
+ *   intersections (all four), Up and Down on a line left to the page, and Enter or Space taps the
+ *   one it is on, once per press, none with Alt, Control or Meta. A screen reader hears the point
+ *   the square is on (`aria-activedescendant`) and whether it is marked (a tick `aria-pressed`, an
+ *   intersection `aria-selected`).
  * - **The response.** The point marked, NULL `{ base: null }` / `{ list: null }` for none (an
  *   interaction left untouched sends no answer, owner's ruling Q6, and a mark taken away again is
  *   the same screen): on a line the tick's place from `start`, 0 to `parts`, `{ base: { integer: k
@@ -1067,7 +1070,8 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     /**
      * The id of a point's target, unique in the frame's document by the response it answers: the
-     * grid names its focused square by it (`aria-activedescendant`), so moving the square says it.
+     * figure, a grid or a line, names its focused square by it (`aria-activedescendant`), so moving
+     * the square says it.
      *
      * @param point The point.
      * @returns The id.
@@ -1096,8 +1100,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     /**
      * Show the mark where the point is, or none, the focus square on the keyboard's point, and
-     * whether the figure takes taps; on a grid, which square is selected and which one the focus
-     * square names, so a screen reader says both.
+     * whether the figure takes taps; which point is marked, a grid's square `aria-selected` and a
+     * line's tick `aria-pressed`, and which one the focus square names, on either figure, so a
+     * screen reader says both (ARIA 1.2 allows `aria-activedescendant` on a `group` as on a
+     * `grid`).
      */
     const show = ()       => {
       if (mark.kind === "none") {
@@ -1117,21 +1123,22 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
         focus.setAttribute("y", String(at.cy - target / 2));
       }
 
-      if (figure.kind === "grid") {
-        for (const cell of svg.querySelectorAll            ('[data-tap="target"]')) {
-          const marked =
-            mark.kind === "at" &&
-            cell.dataset["x"] === String(mark.point[0]) &&
-            cell.dataset["y"] === String(mark.point[1]);
+      for (const cell of svg.querySelectorAll            ('[data-tap="target"]')) {
+        const marked =
+          mark.kind === "at" &&
+          cell.dataset["x"] === String(mark.point[0]) &&
+          cell.dataset["y"] === String(mark.point[1]);
 
-          cell.setAttribute("aria-selected", String(marked));
-        }
+        cell.setAttribute(
+          figure.kind === "grid" ? "aria-selected" : "aria-pressed",
+          String(marked),
+        );
+      }
 
-        if (phase.kind === "answering") {
-          svg.setAttribute("aria-activedescendant", cellId(phase.cursor));
-        } else {
-          svg.removeAttribute("aria-activedescendant");
-        }
+      if (phase.kind === "answering") {
+        svg.setAttribute("aria-activedescendant", cellId(phase.cursor));
+      } else {
+        svg.removeAttribute("aria-activedescendant");
       }
 
       svg.setAttribute("aria-disabled", String(phase.kind === "closed"));
@@ -1204,6 +1211,22 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       svg.append(row);
     }
 
+    /**
+     * The arrows a line moves its point by: along it alone, so Up and Down are left to the page.
+     */
+    const lineArrows                                                      = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+    };
+    /**
+     * The arrows a grid moves its point by, across and up.
+     */
+    const gridArrows                                                      = {
+      ...lineArrows,
+      ArrowDown: [0, -1],
+      ArrowUp: [0, 1],
+    };
+
     svg.append(focus);
     svg.setAttribute("role", figure.kind === "grid" ? "grid" : "group");
     svg.addEventListener("keydown", (event) => {
@@ -1211,12 +1234,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
         return;
       }
 
-      const step = {
-        ArrowDown: [0, -1],
-        ArrowLeft: [-1, 0],
-        ArrowRight: [1, 0],
-        ArrowUp: [0, 1],
-      }[event.key];
+      const step = (figure.kind === "grid" ? gridArrows : lineArrows)[event.key];
 
       if (phase.kind === "closed") {
         return;
@@ -1228,8 +1246,8 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
         event.preventDefault();
         phase = {
           cursor: [
-            Math.min(xMost, Math.max(0, cursor[0] + (step[0] ?? 0))),
-            Math.min(yMost, Math.max(0, cursor[1] + (step[1] ?? 0))),
+            Math.min(xMost, Math.max(0, cursor[0] + step[0])),
+            Math.min(yMost, Math.max(0, cursor[1] + step[1])),
           ],
           kind: "answering",
         };
