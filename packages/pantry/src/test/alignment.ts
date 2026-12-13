@@ -121,8 +121,8 @@ interface ReadingEntry {
  * pantry's part is to store the values they read as written, which the codec does.
  *
  * Its keys are exactly the slugs `docs/spec-readings.md` states, held by the root's reading census
- * (`tools/reading-census.test.ts`), which every gate runs: a reading the register adds without its
- * entry here fails it.
+ * (`tools/landing.ts`), which every landing runs (`land:generated`): a reading the register adds
+ * without its entry here fails it.
  */
 const readingEntries = {
   "absolute-hrefs": { owner: "AL1", status: "G" },

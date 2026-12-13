@@ -34,7 +34,7 @@ export interface Reading {
 
 /**
  * The register as a test reads it: its readings in document order, and each top-level list item
- * that is no reading head, which the root's reading census (`tools/reading-census.test.ts`)
+ * that is no reading head, which the root's reading census (`tools/landing.ts`, `land:generated`)
  * refuses.
  */
 export interface Register {

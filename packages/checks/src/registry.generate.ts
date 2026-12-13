@@ -5,8 +5,8 @@
  * repository's `.oxfmtrc.json`, so the generator starts no process. The closure's hash is its
  * files' bytes, its packages' lockfile entries, its built-ins and the Node runtime it runs on, so a
  * Node upgrade is a new rules version and reruns every check (Bjorn, 2026-12-01, sweep R33 (a):
- * Node's semantics are part of what judged). `#checks/registry.test.ts` holds the committed file to
- * the closure.
+ * Node's semantics are part of what judged). The root's `land:generated` (`tools/landing.ts`) holds
+ * the committed file to the closure on every landing.
  *
  * @module
  */

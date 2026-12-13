@@ -1,8 +1,9 @@
 /**
  * The closure the check ETL's rules version is: `#checks/check.ts`'s, every file and package that
  * decides a verdict, as the toolchain's one resolver gives it (`@bjornpagen/testing/closure`
- * closuresAt, the runner's, held to Node's own loader). `#checks/registry.generate.ts` writes it
- * to `#checks/registry.generated.ts`, and `#checks/registry.test.ts` holds that file to it.
+ * closuresAt, the runner's, held to Node's own loader). `#checks/registry.generate.ts` writes it to
+ * `#checks/registry.generated.ts`, and the root's `land:generated` (`tools/landing.ts`) holds that
+ * file to it.
  *
  * @module
  */

@@ -17,9 +17,9 @@
  * The register is held to its own form: every entry past its section's first reading is a reading
  * its slug names, so no rule stands under a label the citations cannot name, and every path it
  * names in backticks, from the root (`packages/...`) or through a package's alias
- * (`#<package>/...`), is one the tree holds. The root's reading census
- * (`tools/reading-census.test.ts`) holds the rest of the register's shape: each reading named once,
- * by a slug no other bears, and held by pantry's census.
+ * (`#<package>/...`), is one the tree holds. The root's reading census (`tools/landing.ts`,
+ * `land:generated`) holds the rest of the register's shape: each reading named once, by a slug no
+ * other bears, and held by pantry's census.
  *
  * @module
  */

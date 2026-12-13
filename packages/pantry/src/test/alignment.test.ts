@@ -13,9 +13,9 @@
  *   reading (`reading`) or a ruled gap (`R`: reading `mathml-validity`'s recorded MathML limits and
  *   reading `unchecked-xsi-type`), never left;
  * - The census holds every spec reading the readings file states, by its slug, and no other, and the
- *   file names each reading once: the root's reading census (`tools/reading-census.test.ts`) holds
- *   that, in the tools suite every gate runs, so a lane that touches no pantry file still meets
- *   it;
+ *   file names each reading once: the root's reading census (`tools/landing.ts`, `land:generated`)
+ *   holds that, in the tools suite every gate runs, so a lane that touches no pantry file still
+ *   meets it;
  * - The unowned count (`U`, XSD-invalid content accepted with no owner) is a ratchet: the goal is
  *   zero, and the number recorded here only goes down, recorded anew each time it moves.
  *

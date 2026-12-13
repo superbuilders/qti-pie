@@ -302,6 +302,9 @@ importers:
       '@qti-pie/afa-pnp':
         specifier: workspace:*
         version: link:packages/afa-pnp
+      '@qti-pie/checks':
+        specifier: workspace:*
+        version: link:packages/checks
       '@qti-pie/crust':
         specifier: workspace:*
         version: link:packages/crust

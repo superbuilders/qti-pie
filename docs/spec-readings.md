@@ -12,7 +12,7 @@ its headline in bold. A reading has no number: a citation names it by its slug a
 slug in backticks, so two lanes that add a reading at once each take a slug of their own and neither fights the other
 over a number nor renumbers a ruling another lane or a host already cites. A new reading takes a slug no reading bears,
 stands at the end, and has its entry in pantry's census (`readingEntries` in `packages/pantry/src/test/alignment.ts`).
-The root's `tools/reading-census.test.ts` holds the register to that form, each slug named once and every reading held
+The root's `land:generated` (`tools/landing.ts`), which every landing runs, holds the register to that form, each slug named once and every reading held
 by the census, and `tools/reading-citations.test.ts` holds every file git tracks to citing a reading by a slug this
 list holds.
 
