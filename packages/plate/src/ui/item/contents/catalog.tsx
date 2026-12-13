@@ -49,7 +49,7 @@ import type { Locale } from "#plate/messages.ts";
 import { addressUrl, classifyUrl, missingPathOf } from "#plate/model/url.ts";
 import { isInteraction } from "#plate/model/interactions.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
-import { writtenTag } from "#plate/ui/item/html.ts";
+import { leavesPage, writtenTag } from "#plate/ui/item/html.ts";
 import { authoredId } from "#plate/ui/item/ids.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
@@ -173,7 +173,12 @@ const fileAddress = (
 const fileLink = (file: CatalogFile, addressing: Addressing, key: Key): ReactNode =>
   createElement(
     "a",
-    { href: Option.getOrUndefined(fileAddress(file, addressing)), key, type: file.mimeType },
+    {
+      ...leavesPage,
+      href: Option.getOrUndefined(fileAddress(file, addressing)),
+      key,
+      type: file.mimeType,
+    },
     file.href,
   );
 

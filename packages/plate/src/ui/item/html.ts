@@ -417,6 +417,17 @@ const scopedFragment = (url: KeptUrl, instance: Instance): KeptUrl =>
     : url;
 
 /**
+ * What every link plate writes to an address outside the page carries beside its `href`: it opens
+ * in a browsing context of its own, with no opener and no referrer, so following an authored link,
+ * a catalog card's file or a companion material never takes the child's page away from the sitting
+ * or the item, and the page it opens can neither reach nor name the player. A link to a fragment of
+ * the page itself stays in the page.
+ *
+ * @see https://html.spec.whatwg.org/multipage/links.html#link-type-noopener
+ */
+export const leavesPage = { rel: "noopener noreferrer", target: "_blank" } as const;
+
+/**
  * Write one of the author's attributes as React writes it. A boolean attribute (`xs:boolean`) is
  * read as XSD reads one, its whitespace collapsed first (the enumeration's values hold none), and
  * any value but a false one is true, since the database refuses a value outside the lexical space
@@ -429,9 +440,10 @@ const scopedFragment = (url: KeptUrl, instance: Instance): KeptUrl =>
  *   `aria-keyshorts` as `aria-keyshortcuts`, an `id` and each id of an IDREF attribute scoped (an
  *   IDREF attribute that names no id is dropped), a URL as its address (a URL `checkAdmitted` would
  *   drop, or one whose file `assets` gives no address, is dropped: the shell refuses such an item
- *   before it writes any of it), a boolean attribute as `true` where its value means true and
- *   dropped where it means false, an `xs:boolean` ARIA state as the token `true` or `false`, and
- *   any other as written.
+ *   before it writes any of it), a link to anything but a fragment of the page with
+ *   {@link leavesPage}'s `rel` and `target`, a boolean attribute as `true` where its value means
+ *   true and dropped where it means false, an `xs:boolean` ARIA state as the token `true` or
+ *   `false`, and any other as written.
  */
 const propFor = (
   { name, value }: BodyAttribute,
@@ -483,7 +495,13 @@ const propFor = (
                 ),
               );
 
-        return Option.match(written, { onNone: () => [], onSome: (address) => [[prop, address]] });
+        return Option.match(written, {
+          onNone: () => [],
+          onSome: (address) =>
+            context === "link" && url.kind !== "fragment"
+              ? [[prop, address], ...Object.entries(leavesPage)]
+              : [[prop, address]],
+        });
       },
     },
   );

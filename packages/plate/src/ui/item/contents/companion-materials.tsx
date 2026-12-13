@@ -41,6 +41,7 @@ import type { Locale, MessageKey } from "#plate/messages.ts";
 import { addressUrl, classifyUrl, missingPathOf } from "#plate/model/url.ts";
 import type { Unaddressed, UrlContext } from "#plate/model/url.ts";
 import type { CalculatorType } from "@qti-pie/afa-pnp/model.ts";
+import { leavesPage } from "#plate/ui/item/html.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
 
 /**
@@ -110,7 +111,7 @@ const fileLink = (file: MaterialFile, addressing: Addressing): ReactNode => {
 
   return createElement(
     "a",
-    { href, type: Option.getOrUndefined(file.mimeType) },
+    { ...leavesPage, href, type: Option.getOrUndefined(file.mimeType) },
     Option.match(icon, {
       onNone: () => null,
       onSome: (src) => createElement("img", { alt: "", src }),
