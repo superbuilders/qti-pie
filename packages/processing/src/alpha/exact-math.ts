@@ -1704,10 +1704,15 @@ const mixedOf = (whole: string, numerator: string, denominator: string): Form | 
 };
 
 /**
+ * A head's arguments' forms: at least one, since no head of the class takes none.
+ */
+type Forms = readonly [Form, ...ReadonlyArray<Form>];
+
+/**
  * A head's form over its arguments' forms, each in the class: none where its arity is not the
  * head's or its result is outside the class or past the budget.
  */
-type HeadForm = (forms: readonly Form[], budget: Budget, meter: Meter) => Form | undefined;
+type HeadForm = (forms: Forms, budget: Budget, meter: Meter) => Form | undefined;
 
 /**
  * A head of one argument.
@@ -1720,7 +1725,7 @@ const unaryHead =
   (forms, budget, meter) => {
     const [a] = forms;
 
-    return forms.length === 1 && a !== undefined ? form(a, budget, meter) : undefined;
+    return forms.length === 1 ? form(a, budget, meter) : undefined;
   };
 
 /**
@@ -1734,9 +1739,7 @@ const binaryHead =
   (forms, budget, meter) => {
     const [a, b] = forms;
 
-    return forms.length === 2 && a !== undefined && b !== undefined
-      ? form(a, b, budget, meter)
-      : undefined;
+    return forms.length === 2 && b !== undefined ? form(a, b, budget, meter) : undefined;
   };
 
 /**
@@ -1749,12 +1752,11 @@ const foldedHead =
   (form: (a: Form, b: Form, meter: Meter) => Form | undefined): HeadForm =>
   (forms, _budget, meter) => {
     const [first, ...rest] = forms;
-    let folded = first;
-    for (const next of rest) {
-      folded = folded === undefined ? undefined : form(folded, next, meter);
-    }
 
-    return folded;
+    return rest.reduce<Form | undefined>(
+      (folded, next) => (folded === undefined ? undefined : form(folded, next, meter)),
+      first,
+    );
   };
 
 /**
@@ -1790,13 +1792,11 @@ const heads: ReadonlyMap<string, HeadForm> = new Map<string, HeadForm>([
     "√",
     (forms, budget, meter) => {
       const [a, b] = forms;
-      if (forms.length === 1 && a !== undefined) {
+      if (forms.length === 1) {
         return formToRational(a, rational(1n, 2n), budget, meter);
       }
 
-      return forms.length === 2 && a !== undefined && b !== undefined
-        ? rootOf(a, b, budget, meter)
-        : undefined;
+      return forms.length === 2 && b !== undefined ? rootOf(a, b, budget, meter) : undefined;
     },
   ],
   ["%", unaryHead((a, _budget, meter) => formTimes(a, constantForm(rational(1n, 100n)), meter))],
@@ -1929,21 +1929,26 @@ const formDescent = function* formDescent(
           : undefined;
       }
 
-      if (!heads.has(tree.head)) {
+      const head = heads.get(tree.head);
+      if (head === undefined) {
         return undefined;
       }
 
-      const forms: Form[] = [];
+      let forms: [Form, ...Array<Form>] | undefined;
       for (const arg of tree.args) {
         const form = yield* descend(formDescent(arg, budget, reading, meter));
         if (form === undefined) {
           return undefined;
         }
 
-        forms.push(form);
+        if (forms === undefined) {
+          forms = [form];
+        } else {
+          forms.push(form);
+        }
       }
 
-      return heads.get(tree.head)?.(forms, budget, meter);
+      return forms === undefined ? undefined : head(forms, budget, meter);
     }
   }
 };
