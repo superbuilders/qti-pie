@@ -611,8 +611,8 @@ describe("a filter of a metadata.<path>~ clause", () => {
       }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.live.fails(
-    "reads one range of MetadataString a clause row, its descents the rows, and probes LiveEntry a match, no scan (known red at grizzle 2248ec04: an OR of two paths' clause rows reads the metaDrive rows' CTE once a driven string, a filter removing the other path's row, a read of the call's r clause rows a key, no worse than upstream's jsonpath test of every item; grizzle finding CTE-CLAUSE-RESCAN, 2026-12-12)",
+  it.live(
+    "reads one range of MetadataString a clause row, its descents the rows, and probes LiveEntry a match, no scan",
     (ctx) =>
       Effect.gen(function* metaPatternReads() {
         const { count, scan } = yield* storeOf("filter_meta_pattern_reads");
