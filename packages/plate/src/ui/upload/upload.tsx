@@ -138,14 +138,18 @@ const shareOf = (fraction: number): number =>
  *   `file-input-dropzone` (which shows `data-dragging`, `data-drag-accept` and `data-drag-reject`)
  *   with the `file-input-trigger` that opens the system's file picker and `plate-upload-drop`, the
  *   drop zone's line;
- * - `plate-upload-file`, a polite live region: the held file's `plate-upload-name` and
- *   `plate-upload-type` with UI SDK's `button` that removes it, or `plate-upload-none`, the `empty`
- *   label;
+ * - `plate-upload-file`: `plate-upload-held`, a polite live region holding the held file's
+ *   `plate-upload-name` and `plate-upload-type`, or `plate-upload-none`, the `empty` label; and,
+ *   beside it and outside it, so its words are never read as the file's, UI SDK's `button` that
+ *   removes the file;
  * - `plate-upload-sending`, while a file goes up: UI SDK's `progress` (indeterminate until the host
  *   reports a share), labelled with the file's name, and the `button` that stops it;
  * - `plate-upload-refused`, where a file was refused: `plate-upload-error`, an alert saying why,
  *   written anew for each refusal so a screen reader hears a second one of the same words, and the
  *   `button` that sends it again where sending it again can succeed.
+ *
+ * Remove, Stop and Send again each go from the page as they are pressed, so each hands the focus
+ * to the chooser's trigger, which stays, never letting it fall to the page's body (WCAG 2.4.3).
  *
  * @param props The interaction, its response and its labels ({@link UploadProps}).
  * @returns The Upload, its file bound to the response.
@@ -157,6 +161,11 @@ export const Upload = (props: UploadProps) => {
   const { begin, uploads } = useFileUploads();
   const touch = usePresenceTouch();
   const restored = useRestored();
+  /**
+   * The chooser's trigger, which stays while the buttons that go as they are pressed hand it the
+   * focus.
+   */
+  const trigger = useRef<HTMLButtonElement>(null);
   const [kept, keep] = useState<{ readonly at: typeof restored; readonly phase: Phase }>({
     at: restored,
     phase: { kind: "idle" },
@@ -401,32 +410,37 @@ export const Upload = (props: UploadProps) => {
           }}
         >
           <FileInputDropzone>
-            <FileInputTrigger onClick={touch}>
+            <FileInputTrigger ref={trigger} onClick={touch}>
               {held === undefined ? labels.choose : labels.replace}
             </FileInputTrigger>
             <p data-slot="plate-upload-drop">{labels.drop}</p>
           </FileInputDropzone>
         </FileInput>
       </div>
-      <div aria-live="polite" data-slot="plate-upload-file">
-        {held === undefined ? (
-          <span data-slot="plate-upload-none">{labels.empty}</span>
-        ) : (
-          <>
-            <span data-slot="plate-upload-name">{held.name}</span>
-            <span data-slot="plate-upload-type">
-              {labels.type}: {held.contentType}
-            </span>
-            <Button
-              onClick={() => {
-                set([]);
-                stop();
-                setPhase({ kind: "idle" });
-              }}
-            >
-              {labels.remove}
-            </Button>
-          </>
+      <div data-slot="plate-upload-file">
+        <span aria-live="polite" data-slot="plate-upload-held">
+          {held === undefined ? (
+            <span data-slot="plate-upload-none">{labels.empty}</span>
+          ) : (
+            <>
+              <span data-slot="plate-upload-name">{held.name}</span>
+              <span data-slot="plate-upload-type">
+                {labels.type}: {held.contentType}
+              </span>
+            </>
+          )}
+        </span>
+        {held === undefined ? null : (
+          <Button
+            onClick={() => {
+              set([]);
+              stop();
+              setPhase({ kind: "idle" });
+              trigger.current?.focus();
+            }}
+          >
+            {labels.remove}
+          </Button>
         )}
       </div>
       {phase.kind === "sending" ? (
@@ -443,6 +457,7 @@ export const Upload = (props: UploadProps) => {
             onClick={() => {
               stop();
               setPhase({ kind: "idle" });
+              trigger.current?.focus();
             }}
           >
             {labels.cancel}
@@ -459,6 +474,7 @@ export const Upload = (props: UploadProps) => {
               onClick={() => {
                 if (phase.retry !== undefined) {
                   send(phase.retry);
+                  trigger.current?.focus();
                 }
               }}
             >

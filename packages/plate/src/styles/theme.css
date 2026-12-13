@@ -1149,8 +1149,12 @@
     font-weight: 600;
   }
 
-  /* The file held: its name in bold, its type after it, and Remove at the line's end. */
-  [data-slot="plate-upload-file"] {
+  /*
+   * The file held: its name in bold, its type after it, and Remove at the line's end. The held
+   * file's live region lays its parts out as the line does, a box of its own rather than none, so
+   * it stays a live region to a screen reader.
+   */
+  :is([data-slot="plate-upload-file"], [data-slot="plate-upload-held"]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
