@@ -1765,9 +1765,11 @@ export const bootFrame = (
 
   /**
    * Complete the PCI, once: `getResponse()`, then `getState()`, then `oncompleted()` when it has
-   * one, and tell the island the two values. Each call runs as a listener does
-   * ({@link runReporting}), so one the PCI throws in is reported as the PCI's own error, its value
-   * none, and the island is told `completed` whatever the PCI threw.
+   * one, and tell the island the two values. Each call, the read of `oncompleted` with it, runs as
+   * a listener does ({@link runReporting}), so one the PCI throws in is reported as the PCI's own
+   * error, its value none; and where the two values cannot be posted (a value structured clone
+   * refuses), that is reported too and `completed` is posted without them, so the island is told
+   * `completed` once, whatever the PCI threw or gave.
    */
   const complete = (): void => {
     if (pci.kind === "completed") {
@@ -1781,15 +1783,19 @@ export const bootFrame = (
     const [response] = held === undefined ? [] : runReporting(() => held.getResponse());
     const [state] = held === undefined ? [] : runReporting(() => held.getState());
 
-    if (held?.oncompleted !== undefined) {
-      const { oncompleted } = held;
-
+    if (held !== undefined) {
       runReporting(() => {
-        oncompleted.call(held);
+        held.oncompleted?.();
       });
     }
 
-    post({ kind: "completed", nonce, response, state });
+    const told = runReporting(() => {
+      post({ kind: "completed", nonce, response, state });
+    });
+
+    if (told.length === 0) {
+      post({ kind: "completed", nonce, response: undefined, state: undefined });
+    }
   };
 
   /**
