@@ -902,6 +902,21 @@
     white-space: nowrap;
   }
 
+  /*
+   * With its readout out of the flow, a slider that shows no value is the control alone: one row,
+   * the control's, so no empty row stands where the readout was.
+   */
+  [data-slot="plate-slider"].plate-slider-value-hidden [data-slot="slider"] {
+    grid-template-rows: var(--plate-target-size);
+    min-block-size: var(--plate-target-size);
+  }
+
+  [data-slot="plate-slider"].plate-slider-value-hidden
+    [data-slot="slider"][data-orientation="vertical"] {
+    grid-template-rows: var(--plate-slider-length);
+    min-block-size: var(--plate-slider-length);
+  }
+
   [data-slot="plate-slider"]:not([data-empty]) > [data-slot="plate-slider-hint"] {
     display: none;
   }
@@ -1158,7 +1173,9 @@
     white-space: nowrap;
   }
 
-  [data-slot="plate-slider"][data-orientation="vertical"] [data-slot="plate-slider-steps"] {
+  /* A vertical slider's steps, unless its value is hidden, whose steps are hidden from the eye. */
+  [data-slot="plate-slider"][data-orientation="vertical"]:not(.plate-slider-value-hidden)
+    [data-slot="plate-slider-steps"] {
     flex-direction: column-reverse;
     align-self: end;
     block-size: var(--plate-slider-length);
