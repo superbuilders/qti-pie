@@ -1146,8 +1146,9 @@ export const storedFromOf = g.answered(
  * address's bytes (`urls`): its file's digest and extension, so the writer slots it and names its
  * package entry (`mediaPathOf` of `#timeback/munged.ts`) as the loader's munge did, and fetches no
  * address it answers ("Media address"); an absent address the bucket's file supersedes is a file
- * here ("Media superseded"). One probe of `MediaUrl`'s key and one of `MediaSuperseded`'s an
- * address; an address is in at most one of them (`MediaSuperseded` holds only absent addresses).
+ * here ("Media superseded"), with its file's extension. One probe of `MediaUrl`'s key and one of
+ * `MediaSuperseded`'s an address, and one of `MediaFile`'s a superseded one; an address is in at
+ * most one of them (`MediaSuperseded` holds only absent addresses).
  */
 export const mediaUrlsOf = g.answered(
   g
@@ -1165,11 +1166,13 @@ export const mediaUrlsOf = g.answered(
     .rule((r) => {
       const urls = r.relation("urls", { urlDigest: g.sha256 });
       const { urlDigest } = g.v(urls, "supersededUrl");
-      const { extension, mediaDigest } = g.v(MediaSuperseded, "superseded");
+      const { mediaDigest } = g.v(MediaSuperseded, "superseded");
+      const { extension } = g.v(MediaFile, "supersedingFile");
 
       return r
         .match(urls, { urlDigest })
-        .match(MediaSuperseded, { extension, mediaDigest, urlDigest })
+        .match(MediaSuperseded, { mediaDigest, urlDigest })
+        .match(MediaFile, { extension, mediaDigest })
         .find({ extension, mediaDigest, urlDigest });
     }),
 );
@@ -2055,20 +2058,22 @@ const supersedingFile = {
 } as const;
 
 /**
- * The digest of the address a supersede names (`url`, its bytes as documents write them and its
- * `MediaAddress` holds them), computed by PostgreSQL as `MediaAddress` generates its key.
+ * The address a supersede names, by its key (`urlDigest`): the SHA-256 of its bytes as documents
+ * write them and its `MediaAddress` holds them. grizzle takes no `bytea` parameter (it stores bytes
+ * only), so the caller passes the digest, as `mediaVerdictRowsOf` of `#timeback/publish.ts`
+ * computes every verdict's.
  */
-const supersededDigest = g.Crypto.sha256(g.param("url", g.bytea));
+const supersededDigest = g.param("urlDigest", g.sha256);
 
 /**
  * An absent address superseded by its file ("Media superseded"): the swap job's call, once the
  * bucket holds the address's bytes at `media/<mediaDigest>`, for an absence of any status (lane
  * MEDIA-SUPERSEDE, PS-1280's 771 addresses). One write appends the address's
- * {@link MediaSuperseded} row and the file's {@link MediaFile}, and changes and removes nothing:
- * the address's {@link MediaAbsent} row stays as stated, so no address goes back to absent. Then
- * `mediaUrlsOf` answers the file and `mediaAbsentOf` does not, so a publish of a document naming
- * the address slots the file; a document already stored keeps the version it was published as,
- * until `remunge<Kind>Published` restates it.
+ * {@link MediaSuperseded} row and the file's {@link MediaFile}, its extension stated there alone,
+ * and changes and removes nothing: the address's {@link MediaAbsent} row stays as stated, so no
+ * address goes back to absent. Then `mediaUrlsOf` answers the file and `mediaAbsentOf` does not,
+ * so a publish of a document naming the address slots the file; a document already stored keeps
+ * the version it was published as, until `remunge<Kind>Published` restates it.
  *
  * The same call again changes nothing (`unchanged`). Refused, the store unchanged: an address that
  * is no absence, unknown or a file, by the containment into `MediaAbsent`; another file for an
@@ -2078,7 +2083,11 @@ const supersededDigest = g.Crypto.sha256(g.param("url", g.bytea));
 export const mediaSupersedeWrite = g.ChangeSet.empty(Timeback)
   .insert(
     MediaSuperseded,
-    g.query(Timeback).rule((r) => r.find({ ...supersedingFile, urlDigest: supersededDigest })),
+    g
+      .query(Timeback)
+      .rule((r) =>
+        r.find({ mediaDigest: supersedingFile.mediaDigest, urlDigest: supersededDigest }),
+      ),
   )
   .insert(
     MediaFile,
@@ -4221,8 +4230,8 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         reviveWrite: g.clocked(reviveWrite, clock),
         sourceOf,
         standingsOf,
-        storedFromOf,
         stimulusReplyOf,
+        storedFromOf,
         testReplyOf,
         ...keyReads,
       }),

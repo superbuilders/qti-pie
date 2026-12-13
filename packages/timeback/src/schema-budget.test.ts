@@ -121,10 +121,11 @@ const tableBudget = 68;
  * `RawXmlBytes`'s key, its digest, and `VersionRawXml`'s, `(identifier, kind, number)`, which a
  * `rawXml~` check probes at each key and whose prefix serves its containment in its version (lane
  * PARETO-RAW, +2). `VersionPrompt`'s `(kind, identifier)`, the one pass `filterPrompt*` reads an
- * items' `search=` by, grizzle serving no read by a sequential scan (lane FILTER-F c10, +1). As
- * generated.
+ * items' `search=` by, grizzle serving no read by a sequential scan (lane FILTER-F c10, +1).
+ * `MediaSuperseded`'s key, its address's digest, whose containment of a superseding file references
+ * `MediaFile`'s own key (lane MEDIA-SUPERSEDE, +1). As generated.
  */
-const indexBudget = 140;
+const indexBudget = 141;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

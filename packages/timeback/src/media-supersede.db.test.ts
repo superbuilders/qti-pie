@@ -24,10 +24,11 @@ import { randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { bounded } from "@qti-pie/pantry/test/deadline.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Cause, Effect, Exit, Option, Result } from "effect";
+import { Cause, Effect, Exit, Option } from "effect";
 import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { folded } from "#timeback/fold.ts";
@@ -283,15 +284,30 @@ const loadOf = (published: PublishedFacts, marked: boolean) => {
 };
 
 /**
- * Whether a write was refused by the named law: its failure's cause, as Effect prints it, names the
- * law's catalog entry or its relation.
+ * Asserts a write was refused by the named law: its failure, as Effect prints it and as its JSON
+ * holds the refused laws, names the law's catalog entry or its relation. A write that was not refused so fails with what it was.
  *
  * @param exit - The write's exit.
  * @param names - The law's entry and its relation.
- * @returns Whether it was refused so.
+ * @param message - What the refusal states.
  */
-const refusedBy = <A, E>(exit: Exit.Exit<A, E>, names: readonly string[]) =>
-  Exit.isFailure(exit) && names.some((name) => Cause.pretty(exit.cause).includes(name));
+const assertRefusedBy = <A, E>(
+  exit: Exit.Exit<A, E>,
+  names: readonly string[],
+  message: string,
+) => {
+  const textOf = (value: unknown) =>
+    JSON.stringify(value, (_, field: unknown) =>
+      typeof field === "bigint" ? field.toString() : field,
+    );
+  const seen = Exit.isFailure(exit)
+    ? `${Cause.pretty(exit.cause)} ${textOf(Cause.squash(exit.cause))}`
+    : `not refused: ${textOf(exit.value)}`;
+  assert.isTrue(
+    Exit.isFailure(exit) && names.some((name) => seen.includes(name)),
+    `${message}; got ${seen.slice(0, 2000)}`,
+  );
+};
 
 describe("an absent media address superseded by its file", () => {
   it.live(
@@ -411,7 +427,8 @@ describe("an absent media address superseded by its file", () => {
               Effect.gen(function* read() {
                 const byDigest = new Map(
                   addresses.map(
-                    (address) => [g.Sha256.toHex(g.Sha256.ofBytes(utf8(address))), address] as const,
+                    (address) =>
+                      [g.Sha256.toHex(g.Sha256.ofBytes(utf8(address))), address] as const,
                   ),
                 );
                 const urls = addresses.map((address) => ({
@@ -426,10 +443,8 @@ describe("an absent media address superseded by its file", () => {
                 }
                 for (const address of addresses) {
                   if (address.startsWith(`${origin}/media/`)) {
-                    files.set(
-                      address,
-                      Result.getOrThrow(g.Sha256.fromHex(address.slice(`${origin}/media/`.length))),
-                    );
+                    const own = g.Sha256.fromHex(address.slice(`${origin}/media/`.length));
+                    files.set(address, own.ok ? own.value : assert.fail(`${address}: no digest`));
                   }
                 }
                 const absent = new Set<string>();
@@ -462,7 +477,7 @@ describe("an absent media address superseded by its file", () => {
               Effect.exit(
                 db.workload.mediaSupersedeWrite.once({
                   facts: {},
-                  params: { extension, mediaDigest, url: utf8(url) },
+                  params: { extension, mediaDigest, urlDigest: g.Sha256.ofBytes(utf8(url)) },
                 }),
               );
             const remunge = (identifier: string) =>
@@ -575,12 +590,12 @@ describe("an absent media address superseded by its file", () => {
             }
             const all = [...supersededBy.keys(), crawled, stillAbsent];
             const after = yield* readOf(all);
-            assert.deepStrictEqual(
-              [...after.files].map(([url, digest]) => [url, g.Sha256.toHex(digest)]).toSorted(),
-              [
-                ...[...supersededBy].map(([url, digest]) => [url, g.Sha256.toHex(digest)]),
-                [crawled, g.Sha256.toHex(crawledFile)],
-              ].toSorted(),
+            assertThat(
+              [...after.files].map(([url, digest]) => `${url} ${g.Sha256.toHex(digest)}`),
+              setOf([
+                ...[...supersededBy].map(([url, digest]) => `${url} ${g.Sha256.toHex(digest)}`),
+                `${crawled} ${g.Sha256.toHex(crawledFile)}`,
+              ]),
               "every superseded address, whatever its status, reads as its file beside the crawl's",
             );
             assert.deepStrictEqual(
@@ -599,31 +614,30 @@ describe("an absent media address superseded by its file", () => {
 
             const http404 = absentAt("http404");
             const bySupersede = ["Media superseded", "MediaSuperseded"];
-            assert.isTrue(
-              refusedBy(yield* supersedeOf(http404, fileOf(`${run}-other`), "png"), bySupersede),
+            assertRefusedBy(
+              yield* supersedeOf(http404, fileOf(`${run}-other`), "png"),
+              bySupersede,
               "another file for a superseded address is refused, by its key",
             );
-            assert.isTrue(
-              refusedBy(
-                yield* supersedeOf(`https://${host}/never-stated.png`, fileOf(run), "png"),
-                bySupersede,
-              ),
+            assertRefusedBy(
+              yield* supersedeOf(`https://${host}/never-stated.png`, fileOf(run), "png"),
+              bySupersede,
               "an address the store holds no verdict on is refused: only an absence is superseded",
             );
-            assert.isTrue(
-              refusedBy(
-                yield* supersedeOf(crawled, fileOf(`${run}-crawled-again`), "png"),
-                bySupersede,
-              ),
+            assertRefusedBy(
+              yield* supersedeOf(stillAbsent.replace("https://", "HTTPS://"), fileOf(run), "png"),
+              bySupersede,
+              "a digest of another spelling of an absent address names no absence and is refused",
+            );
+            assertRefusedBy(
+              yield* supersedeOf(crawled, fileOf(`${run}-crawled-again`), "png"),
+              bySupersede,
               "an address whose verdict is a file is refused: only an absence is superseded",
             );
-            assert.isTrue(
-              refusedBy(yield* supersedeOf(stillAbsent, jpegFile, "png"), [
-                "Media address",
-                "MediaFile",
-                ...bySupersede,
-              ]),
-              "a digest the store holds under another extension is refused",
+            assertRefusedBy(
+              yield* supersedeOf(stillAbsent, jpegFile, "png"),
+              ["Media address", "MediaFile"],
+              "a digest the store holds under another extension is refused by MediaFile's key",
             );
             const unchanged = yield* readOf(all);
             assert.deepStrictEqual(
@@ -666,7 +680,10 @@ describe("an absent media address superseded by its file", () => {
                 new Map([
                   [crawled, crawledFile],
                   [http404, supersededBy.get(http404) ?? fileOf("")],
-                  [absentAt("unreachable"), supersededBy.get(absentAt("unreachable")) ?? fileOf("")],
+                  [
+                    absentAt("unreachable"),
+                    supersededBy.get(absentAt("unreachable")) ?? fileOf(""),
+                  ],
                 ]),
               ),
               "after: each superseded address serves its file's address; the one still absent as written",
@@ -696,7 +713,9 @@ describe("an absent media address superseded by its file", () => {
               yield* reply(historied),
               servedWith(
                 historyCurrent,
-                new Map([[absentAt("http400"), supersededBy.get(absentAt("http400")) ?? fileOf("")]]),
+                new Map([
+                  [absentAt("http400"), supersededBy.get(absentAt("http400")) ?? fileOf("")],
+                ]),
               ),
               "whose reply serves the file",
             );
@@ -723,7 +742,12 @@ describe("an absent media address superseded by its file", () => {
               yield* reply(fresh),
               servedWith(
                 freshSent,
-                new Map([[absentAt("dnsNotFound"), supersededBy.get(absentAt("dnsNotFound")) ?? fileOf("")]]),
+                new Map([
+                  [
+                    absentAt("dnsNotFound"),
+                    supersededBy.get(absentAt("dnsNotFound")) ?? fileOf(""),
+                  ],
+                ]),
               ),
               "a document published after the supersede slots the file at once",
             );
@@ -773,7 +797,11 @@ describe("an absent media address superseded by its file", () => {
                 [restatedRepair?.version, restatedRepair?.revision],
                 `${identifier}: a PUT of the raw form still stores no version, and the repair stays`,
               );
-              assert.strictEqual(yield* reply(identifier), served, `${identifier}: it serves the repair`);
+              assert.strictEqual(
+                yield* reply(identifier),
+                served,
+                `${identifier}: it serves the repair`,
+              );
               assert.strictEqual(
                 (yield* remunge(identifier))._tag,
                 "unchanged",
@@ -815,7 +843,9 @@ describe("an absent media address superseded by its file", () => {
               Exit.isFailure(yield* stateAbsent(crawled, "http404")),
               "an absence of a file address is refused",
             );
-            const urls = [http404, crawled].map((url) => ({ urlDigest: g.Sha256.ofBytes(utf8(url)) }));
+            const urls = [http404, crawled].map((url) => ({
+              urlDigest: g.Sha256.ofBytes(utf8(url)),
+            }));
             assert.lengthOf(
               [...(yield* db.workload.mediaUrlsOf.once({ facts: {}, params: { urls } }))],
               2,

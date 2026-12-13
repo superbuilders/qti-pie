@@ -3,12 +3,12 @@
  * that publishes a version: a PUT (`put<Kind>Published` and `putIfMatch<Kind>Published` of
  * `#timeback/logins.ts`, through {@link putInputOf} and {@link putIfMatchInputOf}), a create
  * (`create<Kind>Published`, {@link createInputOf}), a revival (`revive<Kind>Published`,
- * {@link reviveInputOf}) and a re-munge (`remunge<Kind>Published`, {@link remungeInputOf}): the live
- * service's PUT and the load's corrections phase both state a new version through it, so a version
- * a PUT stores is the version a load of the same facts stores (QTI-service, 2026-12-11). Pantry's
- * facts of its package and Timeback's facts of its texts are host rows; its version, listing,
- * renames, repairs, shapes, shifts and list facts, its caller, the metadata and tools it sets and
- * the revision it is conditional on are the parameters its rules read.
+ * {@link reviveInputOf}) and a re-munge (`remunge<Kind>Published`, {@link remungeInputOf}): the
+ * live service's PUT and the load's corrections phase both state a new version through it, so a
+ * version a PUT stores is the version a load of the same facts stores (QTI-service, 2026-12-11).
+ * Pantry's facts of its package and Timeback's facts of its texts are host rows; its version,
+ * listing, renames, repairs, shapes, shifts and list facts, its caller, the metadata and tools it
+ * sets and the revision it is conditional on are the parameters its rules read.
  *
  * @module
  */

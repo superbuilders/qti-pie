@@ -112,10 +112,9 @@
  *   address's one verdict, which the loader writes from MEDIA-CRAWL, a live write states for each
  *   address it fetched, and a live write resolves its source's addresses against; an absence
  *   superseded by a file the bucket later holds, **{@link MediaSuperseded}** `urlDigest →
- *   mediaDigest, extension`, appended beside it; with
- *   **{@link MediaContentName}** where `contentNameOf` names the address, and
- *   **{@link ModulePath}** `(configDigest, module) → path`, a PCI module resolution file's
- *   `paths`.
+ *   mediaDigest`, appended beside it; with **{@link MediaContentName}** where `contentNameOf` names
+ *   the address, and **{@link ModulePath}** `(configDigest, module) → path`, a PCI module
+ *   resolution file's `paths`.
  *
  * The level stands over the rubric versions' level, `Rubrics` (`@qti-pie/ledger/rubrics.ts`), the
  * one level of rubric versions the ledger extends too: each rubric version an item version's
@@ -1647,22 +1646,19 @@ export const MediaAbsent = named(
 
 /**
  * Each outside media address stated absent whose bytes the media bucket now holds ("Media
- * superseded"), by its address's digest: the file's digest, `media/<sha256>` in the bucket, and
- * its package entry path's extension, as {@link MediaUrl} states a file. Appended once by
+ * superseded"), by its address's digest: the digest of its stored file ({@link MediaFile}),
+ * `media/<sha256>` in the bucket, whose extension is the file's own, stated once there and never
+ * here, so a supersede names no extension the file does not hold. Appended once by
  * `mediaSupersedeWrite` of `#timeback/logins.ts`, beside the address's {@link MediaAbsent} row,
  * which stays as stated, so no fact is changed or removed and no address goes back to absent: a
  * closed relation, whose rows only an insert adds. Only an absent address is superseded, by a
- * stored file of that extension (two containments). Every reader of verdicts answers it as a file
- * (`mediaUrlsOf`) and not as an absence (`mediaAbsentOf`), so a publish naming the address slots
- * the file, as a load's munge slots an address MEDIA-CRAWL found.
+ * stored file (two containments, each into its target's primary key). Every reader of verdicts
+ * answers it as a file (`mediaUrlsOf`) and not as an absence (`mediaAbsentOf`), so a publish naming
+ * the address slots the file, as a load's munge slots an address MEDIA-CRAWL found.
  */
 export const MediaSuperseded = named(
   "Media superseded",
-  g.relation(
-    "MediaSuperseded",
-    { extension: MediaExtension, mediaDigest: g.sha256, urlDigest: g.sha256 },
-    ["urlDigest"],
-  ),
+  g.relation("MediaSuperseded", { mediaDigest: g.sha256, urlDigest: g.sha256 }, ["urlDigest"]),
 );
 
 /**
@@ -2954,10 +2950,7 @@ export const TimebackStored = g.schema.extend(
     ),
     named(
       "Media superseded",
-      g.contained(
-        g.on(MediaSuperseded, "mediaDigest", "extension"),
-        g.on(MediaFile, "mediaDigest", "extension"),
-      ),
+      g.contained(g.on(MediaSuperseded, "mediaDigest"), g.on(MediaFile, "mediaDigest")),
     ),
     named("Source kept", g.contained(g.on(VersionDocument, "source"), g.on(SourceBytes, "source"))),
     named("Media slot", g.key(g.on(SourceSlot, "source", "place", "to"))),
