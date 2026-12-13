@@ -4174,11 +4174,28 @@ export const bootFrame = (
    */
   const captured = new Map<number, Element>();
 
+  /**
+   * Give the element an event was fired at, inside an open shadow root too: the first of its
+   * composed path, where a listener at the document reads `target` retargeted to the shadow host,
+   * which holds no capture, so a release asked of it would be dropped and the drag left stuck.
+   *
+   * @param event The event.
+   * @returns The element, none where the path starts at no element.
+   * @see https://dom.spec.whatwg.org/#dom-event-composedpath
+   */
+  const firedAt = (event: Event): Element | undefined => {
+    const [first] = event.composedPath();
+
+    return first instanceof elementInterface ? first : undefined;
+  };
+
   document.addEventListener(
     "gotpointercapture",
     (event: PointerEvent) => {
-      if (event.target instanceof elementInterface) {
-        captured.set(event.pointerId, event.target);
+      const holder = firedAt(event);
+
+      if (holder !== undefined) {
+        captured.set(event.pointerId, holder);
       }
     },
     { capture: true },
@@ -4186,7 +4203,7 @@ export const bootFrame = (
   document.addEventListener(
     "lostpointercapture",
     (event: PointerEvent) => {
-      if (captured.get(event.pointerId) === event.target) {
+      if (captured.get(event.pointerId) === firedAt(event)) {
         captured.delete(event.pointerId);
       }
     },
