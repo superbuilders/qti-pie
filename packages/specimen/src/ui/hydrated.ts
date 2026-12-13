@@ -759,7 +759,10 @@ const recordingHost = (name: string, page: string): string => `${name}.${page}.l
  * page may seek in, every other as it comes; a held-back one once the suite releases it, its
  * delivery reported as begun, its 404 written whole or its endless tone begun, or as the page
  * letting the request go first, whichever of the two comes first, a request the page let go before
- * the release among them.
+ * the release among them. Every answer, a redirect's and a refusal's among them, allows any origin
+ * to read it with no credentials, as the media CDN does (metis's media module, `anyOriginReads`):
+ * each recording's host is an origin other than the page's, and plate's media elements are
+ * `crossorigin="anonymous"`, so a read with no such answer fails as the CDN's would not.
  *
  * @param asked The recording's path.
  * @param request The request.
@@ -773,6 +776,9 @@ const answerRecording = (
   held: HeldRecordings,
 ): void => {
   const { answered } = asked;
+
+  response.setHeader("access-control-allow-origin", "*");
+  response.setHeader("access-control-expose-headers", "Content-Length, Content-Range");
 
   if (answered.kind === "tone") {
     answerRange(request, response, toneOf(answered.milliseconds));
