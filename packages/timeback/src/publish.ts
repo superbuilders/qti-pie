@@ -52,7 +52,7 @@ import {
   testItemRefsOf,
 } from "#timeback/list-facts.ts";
 import type { MediaAbsentStatus } from "#timeback/schema.ts";
-import { documentNameOf } from "#timeback/name.ts";
+import { contentNameOf, documentNameOf } from "#timeback/name.ts";
 import { attributeOf, type SentDocument, sentKeyOf } from "#timeback/sent.ts";
 import { referenceUrnOf } from "#timeback/urn.ts";
 import { holdsPlaceholder, sourcePlaceholderOf, sourceXmlPlaceholder } from "#timeback/splice.ts";
@@ -154,29 +154,6 @@ export interface RowColumns {
   readonly content: Uint8Array<ArrayBuffer>;
   readonly title: Uint8Array<ArrayBuffer>;
 }
-
-/**
- * A content-derived file name's address, `<scheme>://<host>/[<path>/]<40 hex digits>.<extension>`:
- * AlphaTest's uploads name a file by a digest, never by a person's choice, so one name under two
- * prefixes is one file wherever every copy holds one digest (munge's `CONTENT_NAME` of metis's
- * `alphatest-import/src/media.ts`, ported exactly).
- */
-const contentNamed = regex("^https?://([^/?#]+)/(?:[^?#]*/)?([0-9a-f]{40}\\.[a-z0-9]+)$");
-
-/**
- * An address's content name, its host and file name, where its file name is content-derived:
- * munge's one rule (`contentNameOf` of metis's `alphatest-import/src/media.ts`,
- * C-MEDIA-CONTENT-NAME), which every writer of an address states its `MediaContentName` row by,
- * through {@link mediaVerdictRowsOf}.
- *
- * @param address - The address as documents write it.
- * @returns Its content name, none where its file name is not content-derived.
- */
-export const contentNameOf = (address: string): Option.Option<string> =>
-  Option.map(
-    Option.fromNullishOr(contentNamed.exec(address)),
-    (match) => `${match[1]}/${match[2]}`,
-  );
 
 /**
  * An address's bytes as text: documents write an address as text, whose UTF-8 bytes the store

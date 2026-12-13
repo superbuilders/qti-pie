@@ -26,7 +26,8 @@ import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import type { MediaVerdicts } from "#timeback/publish.ts";
-import { contentNameKeysFrom, contentNameOf, mediaVerdictRowsOf } from "#timeback/publish.ts";
+import { contentNameOf } from "#timeback/name.ts";
+import { contentNameKeysFrom, mediaVerdictRowsOf } from "#timeback/publish.ts";
 
 /**
  * A file of the sample by a seed: its digest is the seed's SHA-256.

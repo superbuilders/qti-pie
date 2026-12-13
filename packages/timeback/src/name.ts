@@ -15,9 +15,14 @@
  * paired), and no numbering of a collision is either, since a number depends on which key came
  * first and a name is given once.
  *
+ * Beside it stands an address's content name ({@link contentNameOf}), the other pure name both
+ * timeback's writers and metis's AlphaTest import compute: here, a caller of either loads this
+ * module alone, never the publish pipeline.
+ *
  * @module
  */
 import { regex } from "arkregex";
+import { Option } from "effect";
 
 /**
  * The ASCII subset of `xs:NCName` every writer of qti-pie and the converter writes.
@@ -58,3 +63,26 @@ export const documentNameOf = (identifier: string): string =>
   asciiNcName.test(identifier) && !identifier.startsWith(escapedPrefix)
     ? identifier
     : `${escapedPrefix}${Array.from(identifier, escapedCharacter).join("")}`;
+
+/**
+ * A content-derived file name's address, `<scheme>://<host>/[<path>/]<40 hex digits>.<extension>`:
+ * AlphaTest's uploads name a file by a digest, never by a person's choice, so one name under two
+ * prefixes is one file wherever every copy holds one digest (munge's `CONTENT_NAME` of metis's
+ * `alphatest-import/src/media.ts`, ported exactly).
+ */
+const contentNamed = regex("^https?://([^/?#]+)/(?:[^?#]*/)?([0-9a-f]{40}\\.[a-z0-9]+)$");
+
+/**
+ * An address's content name, its host and file name, where its file name is content-derived:
+ * munge's one rule (`contentNameOf` of metis's `alphatest-import/src/media.ts`,
+ * C-MEDIA-CONTENT-NAME), which every writer of an address states its `MediaContentName` row by,
+ * through `mediaVerdictRowsOf` of `#timeback/publish.ts`.
+ *
+ * @param address - The address as documents write it.
+ * @returns Its content name, none where its file name is not content-derived.
+ */
+export const contentNameOf = (address: string): Option.Option<string> =>
+  Option.map(
+    Option.fromNullishOr(contentNamed.exec(address)),
+    (match) => `${match[1]}/${match[2]}`,
+  );

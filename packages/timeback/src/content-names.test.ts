@@ -13,7 +13,7 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter, Option } from "effect";
-import { contentNameOf } from "#timeback/publish.ts";
+import { contentNameOf } from "#timeback/name.ts";
 
 /**
  * Forty lowercase hex digits.
