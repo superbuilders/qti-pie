@@ -16,7 +16,7 @@ import { readings } from "@qti-pie/pantry/test/alignment.ts";
 import { Effect } from "effect";
 import {
   censusFindings,
-  digestExportsOf,
+  digestNamesOf,
   heldDigests,
   registerPath,
   root,
@@ -66,11 +66,15 @@ describe("the landing check", () => {
     }),
   );
 
-  it("refuses a digest a generated module exports that no landing recomputes", () => {
-    assert.deepStrictEqual(digestExportsOf(rulesModule.source), ["rulesDigest"]);
+  it("refuses a digest a generated file states that no landing recomputes, in a module or a JSON file", () => {
+    assert.deepStrictEqual(digestNamesOf(rulesModule.source), ["rulesDigest"]);
+    assert.deepStrictEqual(
+      digestNamesOf('export let schemaDIGEST = "00";\n{ "closureDigest": "00", "note": "digest" }'),
+      ["schemaDIGEST", "closureDigest"],
+    );
     assert.deepStrictEqual(unheldDigestFindings([rulesModule], heldDigests), []);
     assert.deepStrictEqual(unheldDigestFindings([rulesModule], []), [
-      `${rulesModule.file}: exports rulesDigest, a checked-in digest no landing recomputes, so it can go stale unseen. Add it to heldDigests in tools/landing.ts with the closure it hashes and the command that writes it.`,
+      `${rulesModule.file}: states rulesDigest, a checked-in digest no landing recomputes, so it can go stale unseen. Add it to heldDigests in tools/landing.ts with the closure it hashes and the command that writes it.`,
     ]);
   });
 
@@ -92,6 +96,15 @@ describe("the landing check", () => {
     assert.lengthOf(
       censusFindings(register, new Set([...census].filter((slug) => slug !== dropped))),
       1,
+    );
+    assert.deepStrictEqual(
+      censusFindings(
+        `${register.trimEnd()}\n\n- [\`${dropped}\`] **The same slug again.**\n`,
+        census,
+      ),
+      [
+        `${registerPath}:${String(line)}: reading \`${dropped}\` is named twice. Give the newer one a slug of its own.`,
+      ],
     );
   });
 });
