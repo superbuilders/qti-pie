@@ -34,7 +34,7 @@ export const Package = g.law(
  */
 export const PackageUnit = g.law(
   entryOf("Package sealed"),
-  g.unit.sealed("Package", { package: PackageName }, "keyed"),
+  g.unit.sealed("Package", { package: PackageName }),
 );
 
 /**

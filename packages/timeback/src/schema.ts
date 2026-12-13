@@ -407,14 +407,10 @@ export const DocumentIdentifier = g.str.and(
  * grizzle `79943d0c`'s clock guard pairs a unit's heading with a clocked relation's key by
  * position, not by name (docs/grizzle-findings.md, row 68), and the lint sorts the heading.
  */
-const timebackKey = g.unit(
-  "TimebackKey",
-  {
-    identifier: DocumentIdentifier,
-    kind: g.closedId(DocumentRoot),
-  },
-  "bulk",
-);
+const timebackKey = g.unit("TimebackKey", {
+  identifier: DocumentIdentifier,
+  kind: g.closedId(DocumentRoot),
+});
 
 /**
  * The NCName a key's documents carry as their `identifier`.
@@ -1274,13 +1270,13 @@ export const ReferenceTarget = named(
  * to them; a later publish of the same source repeats them exactly. Its digest field is named
  * `source`, not `digest`, so pantry's `Content`, keyed by `digest`, stays outside it.
  */
-const timebackSource = g.unit.sealed("TimebackSource", { source: g.sha256 }, "keyed");
+const timebackSource = g.unit.sealed("TimebackSource", { source: g.sha256 });
 
 /**
  * The unit of a stored title's bytes ({@link TitleBytes}), by their digest: sealed at founding, so
  * a later write of the same bytes repeats them exactly.
  */
-const timebackTitle = g.unit.sealed("TimebackTitle", { titleDigest: g.sha256 }, "keyed");
+const timebackTitle = g.unit.sealed("TimebackTitle", { titleDigest: g.sha256 });
 
 /**
  * A title's bytes as its writer sent them, stored once by the SHA-256 PostgreSQL computes of them:
@@ -1330,7 +1326,7 @@ export const SourceBytes = named(
  * founding, as {@link timebackTitle} seals a title's, so a later write of the same bytes repeats
  * them exactly.
  */
-const timebackRawXml = g.unit.sealed("TimebackRawXml", { rawXmlDigest: g.sha256 }, "keyed");
+const timebackRawXml = g.unit.sealed("TimebackRawXml", { rawXmlDigest: g.sha256 });
 
 /**
  * The bytes the writer of a version whose source has a media slot sent, as sent: TimeBack's
@@ -1432,7 +1428,7 @@ export const SourceSlot = named(
  * and never appended to; a later publish of the same stored text states the same slots, since its
  * every placeholder is a slot (`holdsPlaceholder` of `#timeback/splice.ts`).
  */
-const timebackContent = g.unit.sealed("TimebackContent", { contentDigest: g.sha256 }, "keyed");
+const timebackContent = g.unit.sealed("TimebackContent", { contentDigest: g.sha256 });
 
 /**
  * The octets of the value a stored content JSON holds in its `rawXml` slot
@@ -1527,7 +1523,7 @@ export const JsonSlotMedia = named(
  * founding, as {@link timebackSource} seals a source's, so a body's slots are written whole with it
  * and never appended to.
  */
-const timebackBody = g.unit.sealed("TimebackBody", { bodyDigest: g.sha256 }, "keyed");
+const timebackBody = g.unit.sealed("TimebackBody", { bodyDigest: g.sha256 });
 
 /**
  * A version body, stored once by its own SHA-256, which PostgreSQL computes: QTI-service's JSON of
@@ -1666,7 +1662,7 @@ export const MediaContentName = named(
  * so the publish that first names a file states its extension, and a later publish of the same
  * file repeats it exactly.
  */
-const timebackMedia = g.unit.sealed("TimebackMedia", { mediaDigest: g.sha256 }, "keyed");
+const timebackMedia = g.unit.sealed("TimebackMedia", { mediaDigest: g.sha256 });
 
 /**
  * Each media file a kept version names, by its digest (the bucket's key, `media/<sha256>`): the
@@ -2066,14 +2062,14 @@ export const FeedbackQuestionWithdrawn = named(
  * identifier alone, so "Feedback live once" is judged with every earlier write of the identifier
  * committed. Bulk, since the loader writes many identifiers in one call.
  */
-const feedbackKey = g.unit("FeedbackKey", { identifier: FeedbackRef }, "bulk");
+const feedbackKey = g.unit("FeedbackKey", { identifier: FeedbackRef });
 
 /**
  * The unit of a question's feedback: every write of a feedback that names the question, and every
  * read of its live feedback, holds the question alone. Bulk, since the loader writes many
  * questions' feedback in one call.
  */
-const feedbackSubject = g.unit("FeedbackSubject", { questionId: FeedbackRef }, "bulk");
+const feedbackSubject = g.unit("FeedbackSubject", { questionId: FeedbackRef });
 
 /**
  * The stored level: every relation above, the key's unit, and the laws over stored fields.

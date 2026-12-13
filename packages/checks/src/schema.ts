@@ -272,8 +272,8 @@ const Stored = g.schema(
     g.contained(g.on(Ran, "digest"), g.on(Subject, "digest")),
     g.contained(g.on(Refusal, "digest", "check"), g.on(Ran, "digest", "check")),
     g.contained(g.on(Refusal, "check", "code"), g.on(CheckCode, "check", "code")),
-    g.unit("PullUnit", { source: g.natural, store: Store }, "keyed"),
-    g.unit("SubjectUnit", { digest: g.sha256 }, "keyed"),
+    g.unit("PullUnit", { source: g.natural, store: Store }),
+    g.unit("SubjectUnit", { digest: g.sha256 }),
   ],
 );
 

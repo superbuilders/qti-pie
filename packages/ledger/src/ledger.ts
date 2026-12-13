@@ -1376,7 +1376,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * or a row check of stored fields (`#ledger/sittings.ts`), each probed from the rows a write
    * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
    */
-  const learnerUnit = g.unit("Learner", { child: LearnerId }, "keyed");
+  const learnerUnit = g.unit("Learner", { child: LearnerId });
 
   return g.schema.extend(
     [qti],

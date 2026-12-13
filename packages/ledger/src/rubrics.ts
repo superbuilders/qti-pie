@@ -314,7 +314,7 @@ export const Rubrics = g.schema.extend(
       "Application by a document",
       g.contained(g.on(RubricApplied, "package", "path"), g.on(Document, "package", "path")),
     ),
-    g.unit.sealed("RubricVersion", versionFields, "keyed"),
+    g.unit.sealed("RubricVersion", versionFields),
     named(
       "Use of its version",
       g.contained(

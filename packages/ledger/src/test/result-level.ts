@@ -1259,7 +1259,7 @@ export const Seating = g.schema.extend(
   [ResultLevel],
   "Seating",
   [Seat],
-  [g.unit("Seat", { seat: SeatId }, "keyed"), g.mutable(Seat)],
+  [g.unit("Seat", { seat: SeatId }), g.mutable(Seat)],
 );
 
 /**

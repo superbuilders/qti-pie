@@ -341,7 +341,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
   const statusIncidents = g.select(CatSectionIncident, (c) => c.status);
 
   const laws = [
-    g.unit("CatRegistration", registered, "bulk"),
+    g.unit("CatRegistration", registered),
     named(
       "Every moment the registration's",
       g.key(g.on(CatSectionMoment, "testPackage", "path", "section", "n", "w")),
