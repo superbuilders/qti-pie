@@ -65,7 +65,8 @@ import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plat
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
-import { framePage } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, selfAncestor } from "@qti-pie/plate/ui/pci-frame";
+import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
   besideParts,
@@ -341,10 +342,7 @@ const keyOf = (text: string): string => createHash("sha256").update(text).digest
  * @returns The request handler.
  */
 const serveWith =
-  (
-    page: { readonly headers: Readonly<Record<string, string>>; readonly html: string },
-    modules: ModuleFiles,
-  ) =>
+  (page: Pick<FramePage, "headersFor" | "html">, modules: ModuleFiles) =>
   (request: IncomingMessage, response: ServerResponse): void => {
     const url = new URL(request.url ?? "/", "http://localhost");
     const file = modules.get(
@@ -352,7 +350,7 @@ const serveWith =
     );
 
     if (url.pathname === "/frame") {
-      response.writeHead(200, page.headers).end(page.html);
+      response.writeHead(200, page.headersFor([selfAncestor])).end(page.html);
     } else if (file === undefined) {
       response.writeHead(404).end();
     } else {

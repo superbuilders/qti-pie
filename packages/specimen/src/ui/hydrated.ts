@@ -50,7 +50,7 @@ import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps, Renderers } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed, hideable } from "#specimen/ui/answering.tsx";
-import { framePage } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, selfAncestor } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import { createViteServer } from "vitest/node";
 import { clientExports, plateSource } from "#specimen/ui/clients.ts";
@@ -936,7 +936,7 @@ const pageServer = (
     const page = pages.get(request.url ?? "");
 
     if (new URL(request.url ?? "/", "http://localhost").pathname === pciLoader) {
-      response.writeHead(200, frame.headers).end(frame.html);
+      response.writeHead(200, frame.headersFor([selfAncestor])).end(frame.html);
 
       return;
     }

@@ -72,7 +72,7 @@ import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plat
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
-import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight, selfAncestor } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
@@ -616,7 +616,7 @@ const serveWith =
     if (pathname === "/") {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(pageHtml);
     } else if (pathname === loader) {
-      response.writeHead(200, frame.headers).end(frame.html);
+      response.writeHead(200, frame.headersFor([selfAncestor])).end(frame.html);
     } else if (file === undefined) {
       response.writeHead(404).end();
     } else {

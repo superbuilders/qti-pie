@@ -17,8 +17,11 @@
  * event-handler attribute or `javascript:` URL does: the markup the island sends is written with
  * `innerHTML`, and nothing in it runs. `script-src` carries no `'unsafe-inline'`. The policy's own
  * `sandbox allow-scripts` keeps the page's origin opaque even when it is opened outside a frame,
- * so it never runs as the host's origin, and `frame-ancestors 'self'` lets only the host's own
- * pages frame it.
+ * so it never runs as the host's origin, and its `frame-ancestors` lets only the pages the host
+ * names frame it: the host states them each time it serves the page ({@link FramePage}'s
+ * `headersFor`), its own origin (`'self'`) or an https origin ({@link frameAncestorOf}), since
+ * the directive holds every ancestor of the frame, and a player page framed by another origin (an
+ * MCP App's sandbox under its chat host, a learning platform) has ancestors plate cannot know.
  *
  * The page knows its own digest, the SHA-256 of its HTML as this build writes it, its digest
  * written empty ({@link framePage} computes it beside the policy's hash of the boot), which the
@@ -64,7 +67,8 @@
  * @see https://www.w3.org/TR/css-color-adjust-1/#color-scheme-effect
  * @see https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
  */
-import { Brand, Data, Effect } from "effect";
+import { Brand, Data, Effect, Option } from "effect";
+import type { Array as Arr } from "effect";
 import { Digest } from "effect/crypto";
 import { Base64 } from "effect/encoding";
 import { frameDigestHexOf, frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
@@ -126,6 +130,35 @@ export const frameDigestOf = (sha256: Uint8Array): FrameDigest => {
 export { landHeight } from "#plate/ui/portable-custom/landing.ts";
 
 /**
+ * A page a host lets frame the PCI frame page, as its content-security policy's `frame-ancestors`
+ * writes it: the host's own origin, `'self'` ({@link selfAncestor}), or an https origin
+ * ({@link frameAncestorOf}), and nothing wider, no scheme alone and no wildcard.
+ *
+ * @see https://www.w3.org/TR/CSP3/#directive-frame-ancestors
+ */
+export type FrameAncestor = Brand.Branded<string, "FrameAncestor">;
+
+/**
+ * The brand's constructor, for {@link selfAncestor} and {@link frameAncestorOf} alone.
+ */
+const frameAncestor = Brand.nominal<FrameAncestor>();
+
+/**
+ * The host's own origin as a frame ancestor: the page that serves the frame page may frame it.
+ */
+export const selfAncestor: FrameAncestor = frameAncestor("'self'");
+
+/**
+ * Give a URL's origin as a frame ancestor, where it is an https URL: its scheme, host and port,
+ * whatever path it names.
+ *
+ * @param url The URL of a page that frames the player, or of its origin.
+ * @returns The ancestor, none for a URL that is not https.
+ */
+export const frameAncestorOf = (url: URL): Option.Option<FrameAncestor> =>
+  url.protocol === "https:" ? Option.some(frameAncestor(url.origin)) : Option.none();
+
+/**
  * The frame page as a host serves it: its HTML, and the response headers it is served with, the
  * content-security policy among them.
  */
@@ -137,11 +170,18 @@ export interface FramePage {
    */
   readonly digest: FrameDigest;
   /**
-   * The response headers, by name, each to be sent as written: the content type, the
-   * content-security policy that allows the boot by its hash, `X-Content-Type-Options: nosniff`
-   * and `Referrer-Policy: no-referrer`, so no module request names the page that framed it.
+   * The response headers, by name, each to be sent as written, for the pages that may frame it: the
+   * content type, the content-security policy that allows the boot by its hash and lets only those
+   * pages frame the page, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, so
+   * no module request names the page that framed it.
+   *
+   * @param ancestors Every page that may stand above the frame page, as the host knows them: each
+   *   ancestor the frame has must be one, the player page and every page that frames it.
+   * @returns The headers.
    */
-  readonly headers: Readonly<Record<string, string>>;
+  readonly headersFor: (
+    ancestors: Arr.NonEmptyReadonlyArray<FrameAncestor>,
+  ) => Readonly<Record<string, string>>;
   /**
    * The page's HTML: a document whose body holds only the boot, as one inline script.
    */
@@ -149,12 +189,14 @@ export interface FramePage {
 }
 
 /**
- * Write the frame page's content-security policy, with the boot's hash as its one script source.
+ * Write the frame page's content-security policy, with the boot's hash as its one script source and
+ * the host's ancestors as the pages that may frame it.
  *
  * @param hash The SHA-256 of the boot's text, in base64.
+ * @param ancestors The pages that may frame it.
  * @returns The policy, its directives separated by `; `.
  */
-const policyOf = (hash: string): string =>
+const policyOf = (hash: string, ancestors: Arr.NonEmptyReadonlyArray<FrameAncestor>): string =>
   [
     "default-src 'none'",
     `script-src 'sha256-${hash}' 'strict-dynamic'`,
@@ -165,7 +207,7 @@ const policyOf = (hash: string): string =>
     "connect-src https:",
     "base-uri 'none'",
     "form-action 'none'",
-    "frame-ancestors 'self'",
+    `frame-ancestors ${ancestors.join(" ")}`,
     "sandbox allow-scripts",
   ].join("; ");
 
@@ -194,7 +236,7 @@ const htmlOf = (script: string): string =>
  *
  * @example
  *   const page = yield * framePage;
- *   return new Response(page.html, { headers: page.headers });
+ *   return new Response(page.html, { headers: page.headersFor([selfAncestor]) });
  *
  * @returns The page, its policy allowing the boot by the boot's SHA-256, and its digest, the
  *   SHA-256 of its HTML with its own digest written empty, both of which the host's `Digest`
@@ -209,16 +251,18 @@ export const framePage: Effect.Effect<FramePage, never, Digest.Digest> = Effect.
     );
     const digest = frameDigestOf(unsigned);
     const script = frameScriptOf(digest);
-    const hash = yield* digests.digest(Digest.sha256, new TextEncoder().encode(script));
+    const hash = Base64.encode(
+      yield* digests.digest(Digest.sha256, new TextEncoder().encode(script)),
+    );
 
     return {
       digest,
-      headers: {
-        "Content-Security-Policy": policyOf(Base64.encode(hash)),
+      headersFor: (ancestors) => ({
+        "Content-Security-Policy": policyOf(hash, ancestors),
         "Content-Type": "text/html; charset=utf-8",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
-      },
+      }),
       html: htmlOf(script),
     };
   },

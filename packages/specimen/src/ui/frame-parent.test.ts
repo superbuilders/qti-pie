@@ -51,7 +51,7 @@ import {
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { awaited, watched } from "#specimen/ui/frame-messages.ts";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
-import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight, selfAncestor } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 
 /**
@@ -1130,7 +1130,10 @@ const lived = (browser: Browser, page: FramePage, life: Life) =>
           if (pathname === "/") {
             await route.fulfill({ body: host, contentType: "text/html" });
           } else if (pathname === "/frame.html") {
-            await route.fulfill({ body: page.html, headers: { ...page.headers } });
+            await route.fulfill({
+              body: page.html,
+              headers: { ...page.headersFor([selfAncestor]) },
+            });
           } else if (body === undefined) {
             await route.fulfill({ body: "", status: 404 });
           } else if (body !== hung) {
@@ -1417,17 +1420,17 @@ describe("plate's PCI frame page in Chrome", () => {
         const page = yield* Effect.promise(() =>
           Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
         );
-        const plates = yield* laidIn(page.html, page.headers, contracting);
+        const plates = yield* laidIn(page.html, page.headersFor([selfAncestor]), contracting);
         const hosts = yield* laidIn(
           page.html.replace("<title></title>", `<title></title>${hostSheet}`),
-          page.headers,
+          page.headersFor([selfAncestor]),
           contracting,
         );
-        const policy = page.headers["Content-Security-Policy"] ?? "";
+        const policy = page.headersFor([selfAncestor])["Content-Security-Policy"] ?? "";
         const refused = yield* laidIn(
           page.html,
           {
-            ...page.headers,
+            ...page.headersFor([selfAncestor]),
             "Content-Security-Policy": policy.replace(
               "style-src https: 'unsafe-inline'",
               "style-src https:",
@@ -1477,7 +1480,10 @@ describe("plate's PCI frame page in Chrome", () => {
               if (pathname === "/") {
                 await route.fulfill({ body: host, contentType: "text/html" });
               } else if (pathname === "/frame.html") {
-                await route.fulfill({ body: page.html, headers: { ...page.headers } });
+                await route.fulfill({
+                  body: page.html,
+                  headers: { ...page.headersFor([selfAncestor]) },
+                });
               } else if (pathname === "/modules/a.js") {
                 await route.fulfill({
                   body: "define(function () { return 1; });",
@@ -1561,7 +1567,10 @@ describe("plate's PCI frame page in Chrome", () => {
         const page = yield* Effect.promise(() =>
           Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
         );
-        const { computed, left, right } = yield* swipedIn(page.html, page.headers);
+        const { computed, left, right } = yield* swipedIn(
+          page.html,
+          page.headersFor([selfAncestor]),
+        );
 
         assert.strictEqual(
           computed,
@@ -1644,8 +1653,12 @@ describe("plate's PCI frame page in Chrome", () => {
           dictated,
           posts: relayed,
           scripted,
-        } = yield* presentIn(page.html, page.headers, true);
-        const { posts: dropped } = yield* presentIn(page.html, page.headers, false);
+        } = yield* presentIn(page.html, page.headersFor([selfAncestor]), true);
+        const { posts: dropped } = yield* presentIn(
+          page.html,
+          page.headersFor([selfAncestor]),
+          false,
+        );
         const every = (until: number): readonly number[] =>
           Array.from(
             { length: until / presenceSteps.by + 1 },
@@ -1685,16 +1698,20 @@ describe("plate's PCI frame page in Chrome", () => {
         );
         const scripted = yield* Effect.forEach(outrankingScripts, ({ name, script }) =>
           Effect.map(
-            laidIn(page.html, page.headers, contractingThen(script)),
+            laidIn(page.html, page.headersFor([selfAncestor]), contractingThen(script)),
             (laid) => `${name}: ${failureIn(laid)}`,
           ),
         );
-        const maximum = yield* laidIn(page.html, page.headers, contractingThen(maximumScript));
+        const maximum = yield* laidIn(
+          page.html,
+          page.headersFor([selfAncestor]),
+          contractingThen(maximumScript),
+        );
         const ends = yield* Effect.forEach(outranking, ({ attribute, element }) =>
           Effect.map(
             laidIn(
               page.html.replace(element, `${element} ${attribute}`),
-              page.headers,
+              page.headersFor([selfAncestor]),
               contracting,
             ),
             (laid) => `${element} ${attribute}: ${failureIn(laid)}`,
@@ -1734,7 +1751,7 @@ describe("plate's PCI frame page in Chrome", () => {
             "<title></title>",
             "<title></title><style>:root{interpolate-size:allow-keywords}html,body{transition:height 1s}</style>",
           ),
-          page.headers,
+          page.headersFor([selfAncestor]),
           contracting,
         );
 
@@ -1760,7 +1777,7 @@ describe("plate's PCI frame page in Chrome", () => {
               "<title></title>",
               "<title></title><style>:root{interpolate-size:allow-keywords}</style>",
             ),
-          page.headers,
+          page.headersFor([selfAncestor]),
           contracting,
         );
         const fade = yield* laidIn(
@@ -1768,7 +1785,7 @@ describe("plate's PCI frame page in Chrome", () => {
             "<title></title>",
             "<title></title><style>html{transition:background-color 2s linear}</style>",
           ),
-          page.headers,
+          page.headersFor([selfAncestor]),
           contractingThen(
             'document.documentElement.style.backgroundColor = "rgb(0, 0, 255)"; setTimeout(function () { document.title = document.documentElement.getAnimations().map(function (each) { return each.playState; }).join() || "none"; }, 1000);',
           ),
@@ -1780,17 +1797,17 @@ describe("plate's PCI frame page in Chrome", () => {
               "<title></title>",
               "<title></title><style>@keyframes pulse{from{background:#fff}to{background:#eee}}body{animation:pulse 1s infinite alternate}</style>",
             ),
-          page.headers,
+          page.headersFor([selfAncestor]),
           contracting,
         );
         const k10 = yield* laidIn(
           page.html.replace("<body", '<body style="height:5000px!important"'),
-          page.headers,
+          page.headersFor([selfAncestor]),
           contracting,
         );
         const k11 = yield* laidIn(
           page.html,
-          page.headers,
+          page.headersFor([selfAncestor]),
           contractingThen(
             'var shadow = document.body.attachShadow({ mode: "open" }); shadow.innerHTML = "<style>:host{height:5000px!important;display:block}</style><slot></slot>";',
           ),
@@ -1831,7 +1848,7 @@ describe("plate's PCI frame page in Chrome", () => {
           Effect.map(
             laidIn(
               page.html.replace("<title></title>", `<title></title><style>${sheet}</style>`),
-              page.headers,
+              page.headersFor([selfAncestor]),
               contracting,
             ),
             (laid) => `${sheet}: ${endOf(laid)}`,

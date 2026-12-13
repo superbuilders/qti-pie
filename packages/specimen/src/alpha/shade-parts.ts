@@ -50,7 +50,8 @@ import { hostedRouteOf, watchedChromeFor } from "#specimen/ui/chrome.ts";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
-import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight, selfAncestor } from "@qti-pie/plate/ui/pci-frame";
+import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
   focusInto,
@@ -317,23 +318,21 @@ const ListeningAddress = Schema.Struct({ port: Schema.Number });
  * and the module file at the path the items name; nothing else.
  *
  * @param frame The frame page.
- * @param frame.headers Its response headers, its content-security policy among them.
+ * @param frame.headersFor Its response headers for the pages that may frame it, its
+ *   content-security policy among them.
  * @param frame.html Its HTML.
  * @param module The module file's bytes, as plate carries it.
  * @returns The request handler.
  */
 const serveWith =
-  (
-    frame: { readonly headers: Readonly<Record<string, string>>; readonly html: string },
-    module: Uint8Array,
-  ) =>
+  (frame: Pick<FramePage, "headersFor" | "html">, module: Uint8Array) =>
   (request: IncomingMessage, response: ServerResponse): void => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
 
     if (pathname === "/") {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(hostHtml);
     } else if (pathname === "/frame.html") {
-      response.writeHead(200, frame.headers).end(frame.html);
+      response.writeHead(200, frame.headersFor([selfAncestor])).end(frame.html);
     } else if (pathname === `/${shadeParts.path}`) {
       response
         .writeHead(200, {

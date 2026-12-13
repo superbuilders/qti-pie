@@ -62,7 +62,7 @@ import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
-import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight, selfAncestor } from "@qti-pie/plate/ui/pci-frame";
 import type { FrameDigest } from "@qti-pie/plate/ui/pci-frame";
 import { framesIn, listening, pciFrameOf, settledFor } from "#specimen/alpha/delivered.ts";
 import type { FrameLayout, HostStart, NotRelayedOf } from "#specimen/alpha/pci-host-page.ts";
@@ -555,7 +555,7 @@ export const pciServer = (harness: string): Effect.Effect<PciServer, HarnessFail
     const files = new Map<string, Served>([
       ["/", pageOf(hostHtml)],
       ["/host.js", yield* browserModule(harness, new URL("pci-host-page.ts", import.meta.url))],
-      ["/frame.html", { body: frame.html, headers: frame.headers }],
+      ["/frame.html", { body: frame.html, headers: frame.headersFor([selfAncestor]) }],
     ]);
     const origin = yield* loopbackServer(
       harness,
