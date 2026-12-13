@@ -16,40 +16,43 @@
  *
  * @module
  */
+import { Option } from "effect";
 import type { ReactNode } from "react";
 import { messageText } from "#plate/messages.ts";
-import { trimmed } from "@qti-pie/crust/text.ts";
+import { collapsedText } from "#plate/model/whitespace.ts";
 import type { Paired } from "#plate/payload.ts";
 import { EndAttempt } from "#plate/ui/end-attempt/end-attempt.tsx";
 import type { Face } from "#plate/ui/end-attempt/end-attempt.tsx";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
-import { controlNameOf, rootOf } from "#plate/ui/item/interactions/labels.ts";
+import { rootOf } from "#plate/ui/item/interactions/labels.ts";
 
 /**
- * Give an End Attempt's button its face: its `title` where the title shows text, and no other
- * name, which would rename it away from what it shows (WCAG 2.5.3); where the title is blank, the
- * author's `aria-labelledby` ids that name an element, scoped, else the author's `aria-label` that
- * is not blank, else the catalog's own name for the button.
+ * Give an End Attempt's button its face, the text it shows and is named by, never blank: its
+ * `title` where the title shows text; where it is blank, the author's `aria-label` that is not
+ * blank, else the catalog's own name for the button, shown, so no button is blank to the eye and
+ * named only to a screen reader. An `aria-labelledby` the author wrote names no face: a name read
+ * from elsewhere would rename the button away from what it shows (WCAG 2.5.3).
  *
  * @param payload The End Attempt's payload: its `title` and the author's names.
- * @param context What the shell knows: the instance, the redacted body and the locale.
+ * @param context What the shell knows: the locale.
  * @returns The face.
  */
 const faceOf = (
   payload: Paired<"end-attempt">["payload"],
-  context: Pick<IslandContext, "body" | "instance" | "locale">,
-): Face =>
-  trimmed(payload.title) === ""
-    ? {
-        kind: "named",
-        naming: controlNameOf(
-          undefined,
-          payload,
-          messageText(context.locale, "endAttempt"),
-          context,
-        ),
-      }
-    : { kind: "titled", title: payload.title };
+  context: Pick<IslandContext, "locale">,
+): Face => {
+  const title = collapsedText(payload.title);
+  const label = collapsedText(Option.getOrElse(payload.ariaLabel, () => ""));
+
+  return {
+    text:
+      title !== ""
+        ? payload.title
+        : label !== ""
+          ? label
+          : messageText(context.locale, "endAttempt"),
+  };
+};
 
 /**
  * Render an End Attempt's island.
@@ -76,8 +79,8 @@ export const island = (
 /**
  * Render an End Attempt's review or solution: the island's root, holding the button's title as
  * words in a `plate-end-attempt-title` part, and no button, so nothing a review shows can end an
- * attempt, post its response or be taken for a control. A blank title, whose button shows no text,
- * shows nothing. Neither mode marks it.
+ * attempt, post its response or be taken for a control: the text the button showed
+ * ({@link faceOf}). Neither mode marks it.
  *
  * @param paired The End Attempt.
  * @param paired.model Its model node: the author's `data-*`.
@@ -89,13 +92,9 @@ export const review = (
   { model, payload }: Paired<"end-attempt">,
   context: ReviewContext,
 ): ReactNode => {
-  const face = faceOf(payload, context);
-
   return (
     <span {...rootOf(model, context)} data-slot="plate-end-attempt">
-      {face.kind === "titled" ? (
-        <span data-slot="plate-end-attempt-title">{face.title}</span>
-      ) : null}
+      <span data-slot="plate-end-attempt-title">{faceOf(payload, context).text}</span>
     </span>
   );
 };

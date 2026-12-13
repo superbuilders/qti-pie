@@ -37,14 +37,13 @@ import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 
 /**
- * What an End Attempt's button shows and is named by: `titled`, its `title`, the text that names it
- * and so takes no other name, since a name that left its visible text out would fail WCAG 2.5.3
- * (Label in Name); or `named`, for a `title` that is blank, the name the server resolved for a
- * button that shows no text.
+ * What an End Attempt's button shows: its `text`, never blank, which is also all that names it,
+ * since a name that left its visible text out would fail WCAG 2.5.3 (Label in Name), and a button
+ * that shows nothing is one a sighted child cannot read.
  */
-export type Face =
-  | { readonly kind: "named"; readonly naming: Named }
-  | { readonly kind: "titled"; readonly title: string };
+export interface Face {
+  readonly text: string;
+}
 
 /**
  * What the server gives an End Attempt's island, as QTI's `qti-end-attempt-interaction` and
@@ -78,7 +77,7 @@ export interface EndAttemptProps extends Pick<Authored<Named>, "root"> {
  * - `plate-end-attempt`, the root, a `span`, with the author's `class` and `data-*`, and
  *   `data-pending` while the host's form submits;
  * - UI SDK's `button`, a native `button type="submit"` named `endedName(instance)`, its `value` the
- *   response's identifier, showing and named as its `face` says.
+ *   response's identifier, showing its `face`'s text, named by it.
  *
  * While the host's form is submitting, by this button or any other, the button takes no press: it
  * is disabled, `data-disabled`, but stays focusable with `aria-disabled`, so a child's second tap
@@ -101,14 +100,13 @@ export const EndAttempt = (props: EndAttemptProps) => {
   return (
     <span {...root} data-pending={flag(pending)} data-slot="plate-end-attempt">
       <Button
-        {...(face.kind === "named" ? face.naming : {})}
         disabled={pending}
         focusableWhenDisabled
         name={endedName(instance)}
         type="submit"
         value={response.identifier}
       >
-        {face.kind === "titled" ? face.title : null}
+        {face.text}
       </Button>
     </span>
   );

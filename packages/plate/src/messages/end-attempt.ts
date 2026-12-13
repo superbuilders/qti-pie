@@ -6,9 +6,10 @@
  */
 
 /**
- * End Attempt's texts, keyed by the role each plays: `endAttempt` names the button where its
- * `title` shows no text and the author named it nothing else, and `endAttemptMany` says why an
- * answer that pressed more than one such button was not taken (admission's `endAttemptMany`).
+ * End Attempt's texts, keyed by the role each plays: `endAttempt` is the button's text and name
+ * where its `title` shows no text and the author named it nothing else, and `endAttemptMany` says
+ * why an answer that pressed more than one such button was not taken (admission's
+ * `endAttemptMany`).
  */
 export const endAttemptMessages = {
   endAttempt: "End attempt",
