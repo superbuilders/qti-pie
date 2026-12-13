@@ -224,6 +224,45 @@ export const servedTextsOf = (reply: ReplyReads, addressOf: AddressOf): ServedTe
 };
 
 /**
+ * What a key's current version was stored from, as `storedFromOf` of `#timeback/logins.ts`
+ * delivers it: its source's bytes and slots, and the bytes its writer sent, where the store holds
+ * them (none for a source of no slot, which is those very bytes, and none where the raw pass has
+ * not written a loaded version's).
+ */
+export interface StoredFrom {
+  readonly bytes: Uint8Array;
+  readonly rawXml: readonly { readonly bytes: Uint8Array }[];
+  readonly sourceSlots: readonly DigestSlot[];
+}
+
+/**
+ * The text a re-munge publishes a key's current version from ("Media superseded",
+ * `remunge<Kind>Published` of `#timeback/logins.ts`): the text it was stored from. That is the
+ * bytes its writer sent, each media address as written, where the store holds them (a repaired
+ * version's repair, never its raw form); a source of no slot, which is those bytes; or, for a
+ * loaded version the raw pass has not reached, its source with each slot filled with its file's
+ * address (`addressOf`, the media origin's `media/<sha256>`, which munge resolves to the same file
+ * by `mediaExtensionsOf`), its writer's spelling of those addresses being kept nowhere else.
+ *
+ * @param stored - What the version was stored from.
+ * @param addressOf - The media origin's address of a file's digest.
+ * @returns The text.
+ * @throws RangeError where a stored text is not UTF-8, or where {@link spliced} refuses a slot.
+ */
+export const storedFromTextOf = (stored: StoredFrom, addressOf: AddressOf): string => {
+  const [sent] = stored.rawXml;
+  if (sent !== undefined) {
+    return utf8.decode(sent.bytes);
+  }
+  const address = onceEach(addressOf);
+
+  return spliced(
+    utf8.decode(stored.bytes),
+    stored.sourceSlots.map((slot) => ({ slot, value: address(slot.mediaDigest) })),
+  );
+};
+
+/**
  * The characters XML 1.0 holds nowhere, not even as a reference (§2.2, Char): C0 controls but tab,
  * line feed and carriage return, and U+FFFE and U+FFFF.
  */

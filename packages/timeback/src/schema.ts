@@ -110,10 +110,11 @@
  * - **{@link MediaAddress}** `urlDigest → url, verdict`, with **{@link MediaUrl}** `urlDigest →
  *   mediaDigest, extension` or **{@link MediaAbsent}** `urlDigest → status`: each outside media
  *   address's one verdict, which the loader writes from MEDIA-CRAWL, a live write states for each
- *   address it fetched, and a live write resolves its source's addresses against; with
- *   **{@link MediaContentName}** where `contentNameOf` names the address, and
- *   **{@link ModulePath}** `(configDigest, module) → path`, a PCI module resolution file's
- *   `paths`.
+ *   address it fetched, and a live write resolves its source's addresses against; an absence
+ *   superseded by a file the bucket later holds, **{@link MediaSuperseded}** `urlDigest →
+ *   mediaDigest`, appended beside it; with **{@link MediaContentName}** where `contentNameOf` names
+ *   the address, and **{@link ModulePath}** `(configDigest, module) → path`, a PCI module
+ *   resolution file's `paths`.
  *
  * The level stands over the rubric versions' level, `Rubrics` (`@qti-pie/ledger/rubrics.ts`), the
  * one level of rubric versions the ledger extends too: each rubric version an item version's
@@ -270,6 +271,10 @@ export const documentLaws = {
   "Media slot": {
     source:
       "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored) and design T: each media reference of a reply's text is a slot of its UTF-8 byte range, in text order, within its text, keyed by the text's digest, so a read fills each address without parsing the text",
+  },
+  "Media superseded": {
+    source:
+      "QTI-service's ruling on lane MEDIA-SUPERSEDE (2026-12-13, PS-1280's 771 postimg addresses): an address stated absent whose bytes the media bucket later holds is superseded by its file, a fact appended once and never removed, beside the absence it supersedes, which stays as stated; every reader of verdicts answers the file, and only an absent address is superseded",
   },
   "Module path": {
     source:
@@ -1599,6 +1604,8 @@ export const MediaAbsentStatus = g.closed.unordered("MediaAbsentStatus", [
  * verdicts before any document; a live write states the verdict of each address it fetched that
  * the store held none of (LIVE-MEDIA, 2026-12-12), so the loader and the writer resolve through one
  * mapping (QTI-service, 2026-12-11). A verdict is the first one stated: an address is fetched once.
+ * An absence is superseded by a file where the bucket later holds the address's bytes
+ * ({@link MediaSuperseded}), appended beside it, never in its place.
  */
 export const MediaAddress = named(
   "Media address",
@@ -1635,6 +1642,23 @@ export const MediaAbsent = named(
   g.relation("MediaAbsent", { status: g.closedId(MediaAbsentStatus), urlDigest: g.sha256 }, [
     "urlDigest",
   ]),
+);
+
+/**
+ * Each outside media address stated absent whose bytes the media bucket now holds ("Media
+ * superseded"), by its address's digest: the digest of its stored file ({@link MediaFile}),
+ * `media/<sha256>` in the bucket, whose extension is the file's own, stated once there and never
+ * here, so a supersede names no extension the file does not hold. Appended once by
+ * `mediaSupersedeWrite` of `#timeback/logins.ts`, beside the address's {@link MediaAbsent} row,
+ * which stays as stated, so no fact is changed or removed and no address goes back to absent: a
+ * closed relation, whose rows only an insert adds. Only an absent address is superseded, by a
+ * stored file (two containments, each into its target's primary key). Every reader of verdicts
+ * answers it as a file (`mediaUrlsOf`) and not as an absence (`mediaAbsentOf`), so a publish naming
+ * the address slots the file, as a load's munge slots an address MEDIA-CRAWL found.
+ */
+export const MediaSuperseded = named(
+  "Media superseded",
+  g.relation("MediaSuperseded", { mediaDigest: g.sha256, urlDigest: g.sha256 }, ["urlDigest"]),
 );
 
 /**
@@ -2143,6 +2167,7 @@ export const TimebackStored = g.schema.extend(
     MediaAddress,
     MediaUrl,
     MediaAbsent,
+    MediaSuperseded,
     MediaContentName,
     MediaFile,
     ModulePath,
@@ -2918,6 +2943,14 @@ export const TimebackStored = g.schema.extend(
           "urlDigest",
         ),
       ),
+    ),
+    named(
+      "Media superseded",
+      g.contained(g.on(MediaSuperseded, "urlDigest"), g.on(MediaAbsent, "urlDigest")),
+    ),
+    named(
+      "Media superseded",
+      g.contained(g.on(MediaSuperseded, "mediaDigest"), g.on(MediaFile, "mediaDigest")),
     ),
     named("Source kept", g.contained(g.on(VersionDocument, "source"), g.on(SourceBytes, "source"))),
     named("Media slot", g.key(g.on(SourceSlot, "source", "place", "to"))),

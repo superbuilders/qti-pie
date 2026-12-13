@@ -70,9 +70,11 @@ const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
  * (lane FILTER-KEYED); and `ModulePath`, each PCI module resolution file's `paths` by the file's
  * digest (lane CONTENT-NAMES); and `RawXmlBytes` and `VersionRawXml`, the bytes the writer of a
  * version whose source has a media slot sent and the version's name for them, which a list's
- * `rawXml~` reads in place of the source's placeholders (lane PARETO-RAW), as generated.
+ * `rawXml~` reads in place of the source's placeholders (lane PARETO-RAW); and `MediaSuperseded`,
+ * each absent address a file the bucket later holds supersedes (lane MEDIA-SUPERSEDE), as
+ * generated.
  */
-const tableBudget = 67;
+const tableBudget = 68;
 
 /**
  * The indexes the level installs at grizzle 47f03b72, primary keys included, with the lists (lane
@@ -119,10 +121,11 @@ const tableBudget = 67;
  * `RawXmlBytes`'s key, its digest, and `VersionRawXml`'s, `(identifier, kind, number)`, which a
  * `rawXml~` check probes at each key and whose prefix serves its containment in its version (lane
  * PARETO-RAW, +2). `VersionPrompt`'s `(kind, identifier)`, the one pass `filterPrompt*` reads an
- * items' `search=` by, grizzle serving no read by a sequential scan (lane FILTER-F c10, +1). As
- * generated.
+ * items' `search=` by, grizzle serving no read by a sequential scan (lane FILTER-F c10, +1).
+ * `MediaSuperseded`'s key, its address's digest, whose containment of a superseding file references
+ * `MediaFile`'s own key (lane MEDIA-SUPERSEDE, +1). As generated.
  */
-const indexBudget = 140;
+const indexBudget = 141;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.
