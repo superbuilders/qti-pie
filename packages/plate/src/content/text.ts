@@ -639,51 +639,155 @@ export const formulaText = (formula: {
 
 /**
  * How a reading of content takes what it shows: `named`, as the accessible-name computation reads
- * content, each formula as the text it says ({@link formulaText}), an image as its `alt` and an
- * element carrying a non-blank `aria-label` as that label in place of what it holds; `said`, its
+ * content, each formula as its own `aria-label` or the text it says ({@link formulaText}), an image
+ * as its `alt` and an element whose role takes a name and that carries a non-blank `aria-label` as
+ * that label in place of what it holds ({@link ownLabel}); `said`, its
  * text and each formula as the text it says, no `alt` and no `aria-label`; `unread`, its text
  * alone, as Chrome reads a name from content, which takes no MathML, `alttext` included.
  */
 type Reading = "named" | "said" | "unread";
 
 /**
- * Give an element's own `aria-label`, collapsed, empty where it carries none or a blank one.
+ * The roles that take no name of their own (ARIA 1.2's roles where naming is prohibited, among them
+ * `generic`, the role a `span` or a `div` has, and `presentation` and `none`), so an `aria-label`
+ * written on them names nothing, and a name read from content reads what they hold.
+ *
+ * @see https://www.w3.org/TR/wai-aria-1.2/#namefromprohibited
+ */
+const unnamedRoles: ReadonlySet<string> = new Set([
+  "caption",
+  "code",
+  "deletion",
+  "emphasis",
+  "generic",
+  "insertion",
+  "none",
+  "paragraph",
+  "presentation",
+  "strong",
+  "subscript",
+  "superscript",
+]);
+
+/**
+ * The body's elements a name read from content sets apart from what stands beside them, as a
+ * browser does a block or a line break (accname 1.2, step 2F: a block's text is joined with a
+ * space): the HTML subset's block elements, and `br`.
+ */
+const blockTags: ReadonlySet<string> = new Set([
+  "address",
+  "article",
+  "aside",
+  "blockquote",
+  "br",
+  "caption",
+  "dd",
+  "details",
+  "div",
+  "dl",
+  "dt",
+  "figcaption",
+  "figure",
+  "footer",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hr",
+  "li",
+  "nav",
+  "ol",
+  "p",
+  "pre",
+  "section",
+  "summary",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "ul",
+]);
+
+/**
+ * Give an element's explicit `role`, its first token, empty where it writes none.
  *
  * @param attributes The element's attributes.
- * @returns The label.
+ * @returns The role.
  */
-const ownLabel = (attributes: readonly BodyAttribute[]): string =>
-  Option.match(bodyAttributeOf(attributes, "aria-label"), {
+const roleOf = (attributes: readonly BodyAttribute[]): string =>
+  Option.match(bodyAttributeOf(attributes, "role"), {
     onNone: () => "",
-    onSome: collapsedText,
+    onSome: (value) => collapsedText(value).split(" ")[0] ?? "",
   });
 
 /**
- * Give an image's `alt`, collapsed, empty where it has none.
+ * Give the `aria-label` an element is named by, collapsed: its own, where its role takes a name,
+ * an explicit role that does or, with none, an `a` or an `img`, whose own roles do; empty where it
+ * carries none, a blank one, or its role takes no name ({@link unnamedRoles}).
+ *
+ * @param element The element.
+ * @param element.attributes Its attributes.
+ * @param element.tag Its local name.
+ * @returns The label.
+ */
+const ownLabel = ({
+  attributes,
+  tag,
+}: {
+  readonly attributes: readonly BodyAttribute[];
+  readonly tag: string;
+}): string => {
+  const role = roleOf(attributes);
+  const named = role === "" ? tag === "a" || tag === "img" : !unnamedRoles.has(role);
+
+  return named
+    ? Option.match(bodyAttributeOf(attributes, "aria-label"), {
+        onNone: () => "",
+        onSome: collapsedText,
+      })
+    : "";
+};
+
+/**
+ * Give an image's `alt`, collapsed: empty where it has none, or where its role makes it
+ * presentational (`presentation`, `none`), which takes it out of every name.
  *
  * @param attributes The image's attributes.
  * @returns The alternative text.
  */
-const altOf = (attributes: readonly BodyAttribute[]): string =>
-  Option.match(bodyAttributeOf(attributes, "alt"), { onNone: () => "", onSome: collapsedText });
+const altOf = (attributes: readonly BodyAttribute[]): string => {
+  const role = roleOf(attributes);
+
+  return role === "presentation" || role === "none"
+    ? ""
+    : Option.match(bodyAttributeOf(attributes, "alt"), { onNone: () => "", onSome: collapsedText });
+};
 
 /**
- * Tell whether a formula is hidden from assistive technology by its own `aria-hidden`.
+ * Give a formula's own attribute, as written, empty where it carries none.
  *
  * @param formula The formula's `math` element.
  * @param formula.attributes Its attributes.
- * @returns Whether it carries `aria-hidden="true"`.
+ * @param name The attribute's name.
+ * @returns The value.
  */
-const hiddenFormula = (formula: {
-  readonly attributes: readonly { readonly name: string; readonly value: string }[];
-}): boolean =>
-  formula.attributes.some(({ name, value }) => name === "aria-hidden" && trimmed(value) === "true");
+const formulaAttribute = (
+  formula: { readonly attributes: readonly { readonly name: string; readonly value: string }[] },
+  name: string,
+): string => formula.attributes.find((attribute) => attribute.name === name)?.value ?? "";
 
 /**
  * Give the text nodes show, at any depth, in document order, as a reading takes it: each text as
  * written, a notice as plate's Notice part writes it, a formula, an image and an element's own
- * `aria-label` as the reading takes them ({@link Reading}), each set apart by spaces, nothing below
- * an element or of a formula hidden from assistive technology, and nothing of an interaction's or
+ * `aria-label` as the reading takes them ({@link Reading}), a formula and a block or a line break
+ * ({@link blockTags}) set apart by spaces and inline content joined as it stands, nothing below an
+ * element or of a formula hidden from assistive technology, and nothing of an interaction's or
  * another content module's node, which no choice's content holds.
  *
  * @param nodes The content, as the redacted body holds it.
@@ -704,20 +808,20 @@ const textOf = (nodes: readonly RedactedNode[], locale: Locale, reading: Reading
           return "";
         }
 
-        const label = reading === "named" ? ownLabel(node.attributes) : "";
+        const label = reading === "named" ? ownLabel(node) : "";
         const alt = reading === "named" && node.tag === "img" ? altOf(node.attributes) : "";
+        const text = label === "" && alt === "" ? textOf(node.children, locale, reading) : "";
+        const own = label === "" ? (alt === "" ? text : alt) : label;
 
-        if (label !== "" || alt !== "") {
-          return ` ${label === "" ? alt : label} `;
-        }
-
-        return textOf(node.children, locale, reading);
+        return blockTags.has(node.tag) ? ` ${own} ` : own;
       }
 
       if (node.kind === "content" && node.element === "math") {
-        return reading === "unread" || hiddenFormula(node.node)
+        const label = collapsedText(formulaAttribute(node.node, "aria-label"));
+
+        return reading === "unread" || formulaAttribute(node.node, "aria-hidden") === "true"
           ? ""
-          : ` ${formulaText(node.node)} `;
+          : ` ${reading === "named" && label !== "" ? label : formulaText(node.node)} `;
       }
 
       return node.kind === "unsupported"
@@ -913,20 +1017,44 @@ export const formulaName = (nodes: readonly RedactedNode[], locale: Locale): str
 };
 
 /**
- * Name a chip or a target, always, by its {@link choiceText}: the name its content gives, read in
- * document order, an image by its `alt`, a formula as {@link formulaText} says it, nothing hidden.
- * The part's text on the page reads no `alt`, runs a formula's tokens together ("1250×24×60" for a
- * fraction) and holds a hidden formula's tokens, so no part is left to a name read from its text.
+ * Tell whether content is text alone: text, and elements that hold only text, none hidden from
+ * assistive technology, none an image and none carrying an `aria-label`, and no formula or notice.
+ * Its part is named by the browser from what it shows, as the page shows it, translated with it
+ * and read in the voice of its own `lang`, so plate writes no name over it.
+ *
+ * @param nodes The content.
+ * @returns Whether it is text alone.
+ */
+const textAlone = (nodes: readonly RedactedNode[]): boolean =>
+  nodes.every(
+    (node) =>
+      node.kind === "text" ||
+      (node.kind === "element" &&
+        node.tag !== "img" &&
+        !hidden(node.attributes) &&
+        Option.isNone(bodyAttributeOf(node.attributes, "aria-label")) &&
+        textAlone(node.children)),
+  );
+
+/**
+ * Name a chip or a target whose content is more than text ({@link textAlone}) by its
+ * {@link choiceText}: the name its content gives, read in document order, an image by its `alt`, a
+ * formula as {@link formulaText} says it, nothing hidden, since its text on the page reads no
+ * `alt`, runs a formula's tokens together ("1250×24×60" for a fraction) and holds a hidden
+ * formula's tokens. None for text alone, which names the part as it shows.
  *
  * @param content The choice's content.
  * @param objectLabel A `qti-gap-img`'s `object-label`, none for any other choice.
  * @param place The choice's place among its set as presented.
  * @param locale The locale of plate's own text.
- * @returns The name, never empty.
+ * @returns The name, undefined for content of text alone, which names the part.
  */
 export const chipName = (
   content: readonly RedactedNode[],
   objectLabel: Option.Option<string>,
   place: Place,
   locale: Locale,
-): string => choiceText(content, objectLabel, place, locale);
+): string | undefined =>
+  textAlone(content) && shownText(content, locale) !== ""
+    ? undefined
+    : choiceText(content, objectLabel, place, locale);

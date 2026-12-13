@@ -670,8 +670,8 @@ export const placement = definePrimitive({
     };
 
     /**
-     * Read a chip's name, for an announcement: the `aria-label` its caller named it by, as a
-     * target's is read ({@link targetName}), else its own text.
+     * Read a chip's name, for an announcement: the `aria-label` its caller named it by, where it
+     * is not blank, else its own text.
      *
      * @param chip A chip identifier.
      * @param at Where it is, when it has several elements.
@@ -683,7 +683,9 @@ export const placement = definePrimitive({
     const chipName = (chip: string, at: Place): string => {
       const el = chipElement(chip, at);
 
-      return el === undefined ? "" : (el.getAttribute("aria-label") ?? labelOf(el));
+      const label = el?.getAttribute("aria-label")?.trim() ?? "";
+
+      return el === undefined ? "" : label === "" ? labelOf(el) : label;
     };
 
     /**
