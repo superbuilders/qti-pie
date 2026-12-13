@@ -43,10 +43,11 @@ const movedLayerOf = (suite: MovedLogin, connection: gRuntime.DbConnection) =>
   );
 
 /**
- * The installation's clock, `qti.__now()`: every stamp and guard of the composition reads it, and
- * it moves only for a login granted EXECUTE on it (grizzle's docs/operations.md, "No login holds
- * EXECUTE on the installation's clock"), so the moved login is granted it on the file's copy, as
- * its owner, before any case opens it. Production grants it to no login.
+ * The installation's clock, `__grizzle_qti.__now()` (grizzle 195 keeps its internals in
+ * `__grizzle_<root>`): every stamp and guard of the composition reads it, and it moves only for a
+ * login granted EXECUTE on it (grizzle's docs/operations.md, "No login holds EXECUTE on the
+ * installation's clock"), so the moved login is granted it on the file's copy, as its owner, before
+ * any case opens it. Production grants it to no login.
  */
 const clockGrantedTo = (connection: gRuntime.DbConnection, suite: MovedLogin) =>
   Effect.acquireUseRelease(
@@ -59,7 +60,7 @@ const clockGrantedTo = (connection: gRuntime.DbConnection, suite: MovedLogin) =>
     (client) =>
       Effect.promise(() =>
         client.query(
-          `GRANT EXECUTE ON FUNCTION "qti"."__now"() TO "${gRuntime.roleNameOf(suite, connection.roleSpace)}"`,
+          `GRANT EXECUTE ON FUNCTION "__grizzle_qti"."__now"() TO "${gRuntime.roleNameOf(suite, connection.roleSpace)}"`,
         ),
       ),
     (client) => Effect.promise(() => client.end()),

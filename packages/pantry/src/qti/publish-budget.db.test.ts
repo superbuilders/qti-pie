@@ -92,12 +92,13 @@ const textSearchBound = 3;
 const prologueSearches = 2;
 
 /**
- * Whether an index is grizzle's own, its call prologue's, rather than a relation of `Qti`'s.
+ * Whether an index is grizzle's own, its call prologue's (its sessions table, in `__grizzle_qti`
+ * since grizzle 195 keeps its internals in `__grizzle_<root>`), rather than a relation of `Qti`'s.
  *
  * @param index - The index, as `regclass` prints it.
  * @returns Whether it is the sessions table's.
  */
-const prologueIndex = (index: string) => index.startsWith("qti.__sessions");
+const prologueIndex = (index: string) => index.startsWith("__grizzle_qti.__sessions");
 
 /**
  * Run `statement` as the owner of the file's database.
