@@ -23,7 +23,10 @@
  *    island hears neither `registered` nor `failed`, and in the suites the gate's progress watch
  *    judges the hang.
  * 3. On the island's choice it calls `factory.getInstance(dom, configuration, state)` through the
- *    bridge, the configuration the island's with the bridge's own `onready` and `ondone`.
+ *    bridge, the configuration the island's with the bridge's own `onready` and `ondone`. The PCI
+ *    hands its instance by `onready`'s first argument, as QTI 3's contract has it, its
+ *    `getInstance` returning nothing, now or later; or by `getInstance`'s return; the first handed
+ *    is the one the frame holds ({@link PciPhase}).
  * 4. It relays `onready`, `ondone`, each `qti-interaction-changed` fired at the `dom`, and, after each
  *    input event the frame sees, the PCI's `getResponse()` whenever it differs from the last one
  *    relayed: a PCI that never fires the event still has its response reach the page, which cannot
@@ -59,7 +62,10 @@
  * as it runs is its location's failure, set aside once that location's load is decided. Once the
  * load is answered, an error answers nothing again, as one after `getInstance` has given the PCI
  * is the PCI's own and leaves it running. The island's `instantiate` is answered by the PCI's
- * `ready`, or by a `failed`: no interaction from the factory, or the factory's own error. A `load`
+ * `ready`, once it has handed an instance, or by a `failed`: an `onready` with no instance handed
+ * by it or by `getInstance`, or the factory's own error. A PCI that never calls `onready` leaves
+ * the island waiting, as a script that never answers does: no clock judges it. Once the PCI is
+ * completed, its `onready` and `ondone` are relayed no more. A `load`
  * for another frame page is refused as `stale`, and not taken.
  *
  * It names the DOM's lib itself (`/// <reference lib="dom" />`), so a program that reaches it
@@ -116,6 +122,20 @@ interface PciInstance {
   readonly getState: () => unknown;
   readonly oncompleted?: () => void;
 }
+
+/**
+ * Where the frame's PCI stands, one state for what the frame may do with it: `unasked` before the
+ * island's `instantiate`; `asked` once the factory's `getInstance` was called and no instance has
+ * been handed yet (a QTI 3 PCI's `getInstance` returns nothing and hands its instance to `onready`,
+ * maybe later); `running`, its instance handed, by `getInstance`'s return or by `onready`,
+ * whichever came first; `completed` once the frame completed it, after which the frame relays
+ * nothing of it.
+ */
+type PciPhase =
+  | { readonly kind: "asked" }
+  | { readonly kind: "completed" }
+  | { readonly instance: PciInstance; readonly kind: "running" }
+  | { readonly kind: "unasked" };
 
 /**
  * What a PCI hands `ondone`, as the PCI contract lets it: the interaction, its response and its
@@ -1097,10 +1117,13 @@ export const bootFrame = (
    * The island's device pixel ratio as its `load` gave it, for the frame's first posts.
    */
   let placed = 1;
-  let instance: PciInstance | undefined;
+  let pci: PciPhase = { kind: "unasked" };
   let responseIdentifier = "";
-  let relayed: string | undefined;
-  let completed = false;
+  /**
+   * The last change relayed, its response's JSON text and its validity, so a change of either
+   * alone is relayed.
+   */
+  let relayed: { readonly text: string; readonly valid: boolean | undefined } | undefined;
   /**
    * Why the frame stopped posting heights, a pinned property an `!important` style attribute holds
    * (`unpinned`), none while the pins hold.
@@ -1677,7 +1700,8 @@ export const bootFrame = (
   };
 
   /**
-   * Relay the PCI's response when it differs from the last one relayed, by its JSON text.
+   * Relay the PCI's response when it, by its JSON text, or what the PCI said of its validity
+   * differs from the last one relayed.
    *
    * @param value The response, in the Appendix C JSON binding, or `undefined` for none.
    * @param valid What the PCI said of its validity, `undefined` when it said nothing.
@@ -1686,8 +1710,8 @@ export const bootFrame = (
   const relay = (value: unknown, valid: boolean | undefined, identifier: string): void => {
     const text = jsonOf(value) ?? "undefined";
 
-    if (text !== relayed) {
-      relayed = text;
+    if (relayed === undefined || text !== relayed.text || valid !== relayed.valid) {
+      relayed = { text, valid };
       post({ kind: "changed", nonce, responseIdentifier: identifier, valid, value });
     }
   };
@@ -1702,9 +1726,18 @@ export const bootFrame = (
     const detail: unknown = event instanceof CustomEvent ? event.detail : undefined;
     const fields = isObject(detail) ? detail : {};
     const given = fields["interaction"];
-    const interaction = isInstance(given) ? given : instance;
 
-    if (interaction === undefined || completed) {
+    if (pci.kind === "completed") {
+      return;
+    }
+
+    const interaction = isInstance(given)
+      ? given
+      : pci.kind === "running"
+        ? pci.instance
+        : undefined;
+
+    if (interaction === undefined) {
       return;
     }
 
@@ -1724,27 +1757,38 @@ export const bootFrame = (
    */
   const onInput = (): void => {
     setTimeout(() => {
-      if (instance !== undefined && !completed) {
-        relay(instance.getResponse(), undefined, responseIdentifier);
+      if (pci.kind === "running") {
+        relay(pci.instance.getResponse(), undefined, responseIdentifier);
       }
     }, 0);
   };
 
   /**
    * Complete the PCI, once: `getResponse()`, then `getState()`, then `oncompleted()` when it has
-   * one, and tell the island the two values.
+   * one, and tell the island the two values. Each call runs as a listener does
+   * ({@link runReporting}), so one the PCI throws in is reported as the PCI's own error, its value
+   * none, and the island is told `completed` whatever the PCI threw.
    */
   const complete = (): void => {
-    if (completed) {
+    if (pci.kind === "completed") {
       return;
     }
 
-    completed = true;
+    const held = pci.kind === "running" ? pci.instance : undefined;
 
-    const response = instance?.getResponse();
-    const state = instance?.getState();
+    pci = { kind: "completed" };
 
-    instance?.oncompleted?.();
+    const [response] = held === undefined ? [] : runReporting(() => held.getResponse());
+    const [state] = held === undefined ? [] : runReporting(() => held.getState());
+
+    if (held?.oncompleted !== undefined) {
+      const { oncompleted } = held;
+
+      runReporting(() => {
+        oncompleted.call(held);
+      });
+    }
+
     post({ kind: "completed", nonce, response, state });
   };
 
@@ -1880,17 +1924,62 @@ export const bootFrame = (
    * @param message The island's choice.
    */
   const instantiate = (message: Extract<PageMessage, { readonly kind: "instantiate" }>): void => {
-    if (dom === undefined || instance !== undefined) {
+    if (dom === undefined || pci.kind !== "unasked") {
       return;
     }
 
+    /**
+     * Take the instance a PCI hands, by `onready` or by `getInstance`'s return, unless it already
+     * handed one or has completed.
+     *
+     * @param offered What it handed.
+     */
+    const take = (offered: unknown): void => {
+      if (pci.kind === "asked" && isInstance(offered)) {
+        pci = { instance: offered, kind: "running" };
+      }
+    };
+    /**
+     * The state of an `onready` called inside `getInstance` before the PCI handed an instance,
+     * judged once `getInstance` returns, which may hand it.
+     */
+    let early: { readonly state: unknown } | undefined;
+    /**
+     * Tell the island the PCI is ready, with the state `onready` gave, or that it handed no
+     * instance.
+     *
+     * @param state The state.
+     */
+    const ready = (state: unknown): void => {
+      post(
+        pci.kind === "running"
+          ? { kind: "ready", nonce, state }
+          : {
+              failure: { cause: "no-instance", typeIdentifier: message.typeIdentifier },
+              kind: "failed",
+              nonce,
+            },
+      );
+    };
     const configuration: GivenConfiguration = {
       ...message.configuration,
       ondone: (...[, response, state, status]) => {
-        post({ kind: "done", nonce, response, state, status });
+        if (pci.kind !== "completed") {
+          post({ kind: "done", nonce, response, state, status });
+        }
       },
-      onready: (_interaction, state) => {
-        post({ kind: "ready", nonce, state });
+      onready: (interaction, state) => {
+        if (pci.kind === "completed") {
+          return;
+        }
+
+        take(interaction);
+
+        if (pci.kind === "asked" && answering.instantiating) {
+          early = { state };
+        } else {
+          ready(state);
+        }
       },
     };
 
@@ -1898,21 +1987,17 @@ export const bootFrame = (
 
     const before = answering.refusals;
 
+    pci = { kind: "asked" };
     answering.instantiating = true;
 
     const made = bridge.getInstance(message.typeIdentifier, dom, configuration, message.state);
     const refused = answering.refusals !== before;
 
     answering.instantiating = false;
+    take(made);
 
-    if (isInstance(made)) {
-      instance = made;
-    } else if (!refused) {
-      post({
-        failure: { cause: "no-instance", typeIdentifier: message.typeIdentifier },
-        kind: "failed",
-        nonce,
-      });
+    if (early !== undefined && !refused) {
+      ready(early.state);
     }
   };
 
@@ -4308,7 +4393,11 @@ export const bootFrame = (
    * @see https://dom.spec.whatwg.org/#dom-event-istrusted
    */
   const touched = (event: Event): void => {
-    if (!completed && childInput(event) && event.timeStamp - touchedAt >= touchPeriodMs) {
+    if (
+      pci.kind !== "completed" &&
+      childInput(event) &&
+      event.timeStamp - touchedAt >= touchPeriodMs
+    ) {
       touchedAt = event.timeStamp;
       post({ kind: "touched", nonce });
     }
