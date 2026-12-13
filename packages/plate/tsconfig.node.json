@@ -27,6 +27,7 @@
     "src/alpha/timeback-repairs.ts",
     "src/codec/values.ts",
     "src/colour-vocabulary.ts",
+    "src/interactions/area.ts",
     "src/rich-text/xhtml.ts",
     "src/speech/qc.ts",
     "src/speech/said.ts",

@@ -171,8 +171,24 @@ const figureFrom = (
 };
 
 /**
+ * Give the shape an area's `shape` and coordinates draw ({@link AreaShape}): `default`, the whole
+ * image, as itself; any other geometry its figure, as the HTML Standard's image map reads it. Pure:
+ * the one reading of an area's shape, which {@link shapeOf} applies to an area it reads and a
+ * renderer applies to the geometry and coordinates it holds.
+ *
+ * @param geometry The area's `shape`.
+ * @param coords Its coordinates, in written order.
+ * @returns The shape, none where a figure's coordinates hold no point.
+ */
+export const shapeFrom = (
+  geometry: AreaGeometry,
+  coords: readonly AreaCoordinate[],
+): Option.Option<AreaShape> =>
+  geometry === "default" ? Option.some({ geometry }) : figureFrom(geometry, coords);
+
+/**
  * Read an area's `shape` and `coords` into its shape ({@link AreaShape}), once, as the module
- * reads them.
+ * reads them ({@link shapeFrom}).
  *
  * @param read The reader kit.
  * @param area The `qti-hotspot-choice` or `qti-associable-hotspot`.
@@ -186,9 +202,8 @@ export const shapeOf = (read: ReaderKit, area: SourceElement): Option.Option<Are
     read.requiredAttribute(area, "shape"),
     areaGeometries,
   );
-  const coords = coordinatesOf(read, area);
 
-  return geometry === "default" ? Option.some({ geometry }) : figureFrom(geometry, coords);
+  return shapeFrom(geometry, coordinatesOf(read, area));
 };
 
 /**
