@@ -285,7 +285,8 @@ const loadOf = (published: PublishedFacts, marked: boolean) => {
 
 /**
  * Asserts a write was refused by the named law: its failure, as Effect prints it and as its JSON
- * holds the refused laws, names the law's catalog entry or its relation. A write that was not refused so fails with what it was.
+ * holds the refused laws, names the law's catalog entry or its relation. A write that was not
+ * refused so fails with what it was.
  *
  * @param exit - The write's exit.
  * @param names - The law's entry and its relation.
