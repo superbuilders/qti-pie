@@ -44,9 +44,9 @@ the specifications.
 
 ## Toolchain
 
-- Effect is pinned to `4.1.7`, one copy in the workspace. plate's UI SDK (`@ui-sdk/core`, `@ui-sdk/react`) is at
-  `0.1.0-beta.24`, the lockfile's resolution of the catalog's `>=0.1.0-beta.24`. Versions live in this repository's
-  catalog (`pnpm-workspace.yaml`).
+- Effect is pinned to `4.1.7`, one copy in the workspace. plate's UI SDK (`@ui-sdk/core`, `@ui-sdk/react`) is pinned
+  exactly to `0.1.0-beta.24`: a prerelease changes its API between betas, so a bump is a commit of its own, read
+  against the docs it ships. Versions live in this repository's catalog (`pnpm-workspace.yaml`).
 - grizzle is this repository's submodule `vendor/grizzle`, at its pinned commit. Move it one exact commit at a time, never
   floating, and run the whole gate on the bump before pushing it.
 - After an edit, typecheck the packages it touches and what depends on them, each on its own (`pnpm --filter
