@@ -24,7 +24,9 @@ export interface WordCountLabels {
 /**
  * Render an essay's word count.
  *
- * The part: `plate-word-count`, a polite live region holding the count's words.
+ * The part: `plate-word-count`, holding the count's words. It is no live region: a polite one
+ * announced the count again at every word a child typed, talking over the child's own echo, so a
+ * screen reader reads it where it stands, as it reads the essay's other text.
  *
  * @param props The answer's text, how it is read, and the count's words.
  * @param props.labels What the count says ({@link WordCountLabels}).
@@ -45,7 +47,7 @@ export const WordCount = ({
   const words = wordsIn(text, read);
 
   return (
-    <p aria-live="polite" data-slot="plate-word-count">
+    <p data-slot="plate-word-count">
       {words === 1 ? labels.one : fillLabel(labels.other, { n: words })}
     </p>
   );
