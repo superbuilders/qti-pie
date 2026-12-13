@@ -148,8 +148,10 @@ interface EditorHooks {
  * Make the editor in its place once Quill's module has loaded, unless the island has gone by then:
  * AlphaTest's toolbar, the toolbar's formats alone, indent at most 5 deep
  * (`#plate/ui/extended-text/quill.ts`), an undo that holds the child's own edits alone (a value
- * plate draws in is no edit to undo), opened at the response's document, its editing area named as
- * the Extended Text's box is, and writing its value on every change. The editor goes with the
+ * plate draws in is no edit to undo), Tab handed back to the browser so it leaves the editor
+ * (`tabBindings`), opened at the response's document, its editing area named as the Extended
+ * Text's box is and, as that box does, with no spelling, correction or capitals of the browser's,
+ * and writing its value on every change. The editor goes with the
  * island.
  *
  * @param place The element the editor stands in.
@@ -162,7 +164,7 @@ const makeEditor = async (
   gone: AbortSignal,
   hooksNow: () => EditorHooks,
 ): Promise<void> => {
-  const { Editor } = await import("#plate/ui/extended-text/quill.ts");
+  const { Editor, tabBindings } = await import("#plate/ui/extended-text/quill.ts");
 
   if (gone.aborted) {
     return;
@@ -175,7 +177,7 @@ const makeEditor = async (
 
   const editor: Quill = new Editor(area, {
     formats: [...formats],
-    modules: { history: { userOnly: true }, toolbar },
+    modules: { history: { userOnly: true }, keyboard: { bindings: tabBindings }, toolbar },
     placeholder: hooks.placeholder,
     theme: "snow",
   });
@@ -183,6 +185,9 @@ const makeEditor = async (
 
   editor.root.setAttribute("role", "textbox");
   editor.root.setAttribute("aria-multiline", "true");
+  editor.root.setAttribute("autocapitalize", "off");
+  editor.root.setAttribute("autocorrect", "off");
+  editor.root.setAttribute("spellcheck", "false");
 
   if (label !== undefined) {
     editor.root.setAttribute("aria-label", label);
