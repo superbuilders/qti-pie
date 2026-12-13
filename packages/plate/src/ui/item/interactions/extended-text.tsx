@@ -7,8 +7,8 @@
  * `expected-lines`, `format`, `pattern-mask` with the author's `data-patternmask-message` in place
  * of the catalog's, its placeholder, prompt and response; an `xhtml` one bound to a single string
  * or a record, with no `pattern-mask`, is the rich-text essay's editor ({@link richOf}). The review
- * shows each string in a read-only textarea, an `xhtml` one as its formatted document, sized and
- * named as the island's boxes are, and by the host's marks marks each box and writes the right
+ * shows each string in a read-only textarea, a rich-text essay's as its formatted document, sized
+ * and named as the island's boxes are, and by the host's marks marks each box and writes the right
  * answers the strings miss ({@link marksOf}). Where `min-strings` asks for more boxes than plate
  * shows, both are the cap's notice in its place.
  *
@@ -274,11 +274,13 @@ const answerPart = (
 
 /**
  * Render an Extended Text's review: each string in a read-only textarea in its
- * `plate-extended-text-box`, an `xhtml` one as the document its XHTML holds, formatted
- * (`RichAnswer`), and one box bound to a string with its word count after it (`WordCount`), as
- * AlphaTest's review counted it, named as the island names its boxes, marked by the host's marks
- * with the mark's words, each right answer it misses after its box or after the last ({@link
- * marksOf}); or the cap's notice where its `min-strings` asks for more boxes than plate shows.
+ * `plate-extended-text-box`, a rich-text essay's ({@link richOf}, the island's own reading, so a
+ * plain answer the island took in a textarea is never read as XHTML) as the document its XHTML
+ * holds, formatted (`RichAnswer`), and one box bound to a string with its word count after it
+ * (`WordCount`), as AlphaTest's review counted it, named as the island names its boxes, marked by
+ * the host's marks with the mark's words, each right answer it misses after its box or after the
+ * last ({@link marksOf}); or the cap's notice where its `min-strings` asks for more boxes than
+ * plate shows.
  *
  * A box is a place, not an item: it keeps its place whatever its text, so its place is its key.
  *
@@ -302,6 +304,7 @@ export const review = (
   const naming = controlNameOf(prompt, node, ownName(model, context), context);
   const grouped = node.restores.length > 1;
   const [only, ...others] = node.restores;
+  const rich = Option.isSome(richOf(node.declared, node.format, model.patternMask));
   const size = sizeOf(model, node);
   const box = messageText(locale, extendedTextKeys.box);
   const marks = marksOf(
@@ -327,7 +330,7 @@ export const review = (
 
         return [
           <div key={`box-${String(index)}`} data-mark={mark} data-slot="plate-extended-text-box">
-            {node.format === "xhtml" ? (
+            {rich ? (
               <RichAnswer naming={boxNaming} xhtml={text} />
             ) : (
               <textarea
@@ -355,8 +358,8 @@ export const review = (
             one: messageText(locale, extendedTextKeys.wordOne),
             other: messageText(locale, extendedTextKeys.words),
           }}
-          read={node.format === "xhtml" ? "rich" : "plain"}
-          text={node.format === "xhtml" ? textOfXhtml(only) : only}
+          read={rich ? "rich" : "plain"}
+          text={rich ? textOfXhtml(only) : only}
         />
       ) : null}
     </div>
