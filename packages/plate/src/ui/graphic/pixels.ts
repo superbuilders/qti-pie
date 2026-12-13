@@ -21,9 +21,23 @@ import type { ImagePoint } from "#plate/graphic/geometry.ts";
 export type Pixel = Brand.Branded<ImagePoint, "Pixel">;
 
 /**
- * Mint a {@link Pixel}, for the constructors here alone, which round.
+ * The brand of a {@link Pixel}, which {@link pixel} alone applies.
  */
-const pixel = Brand.nominal<Pixel>();
+const branded = Brand.nominal<Pixel>();
+
+/**
+ * Mint a {@link Pixel}: the one mint, which rounds each coordinate itself, so no pixel holds a
+ * fraction whatever its caller computed, and every pixel's coordinates are integers `BigInt`
+ * takes ({@link valuesOf}).
+ *
+ * @param x The coordinate across, finite.
+ * @param y The coordinate down, finite.
+ * @returns The pixel, each coordinate the whole number nearest it.
+ * @constraint An image's size is fractional where its author wrote one dimension alone (`sizeOf`
+ *   scales the other by the natural aspect), so a coordinate clamped to that size is a fraction at
+ *   the far edge, and `BigInt` throws `RangeError` on a fraction, mid-answer.
+ */
+const pixel = (x: number, y: number): Pixel => branded({ x: Math.round(x), y: Math.round(y) });
 
 /**
  * Give the whole pixel nearest a point, off the image included, where a dragged point is drawn.
@@ -31,18 +45,18 @@ const pixel = Brand.nominal<Pixel>();
  * @param at The point, in the image's pixels, finite.
  * @returns The pixel.
  */
-export const nearestPixel = (at: ImagePoint): Pixel =>
-  pixel({ x: Math.round(at.x), y: Math.round(at.y) });
+export const nearestPixel = (at: ImagePoint): Pixel => pixel(at.x, at.y);
 
 /**
- * Give the whole number nearest a coordinate, no lower than 0 and no higher than a bound.
+ * Give the whole number nearest a coordinate, no lower than 0 and no higher than the last whole
+ * pixel of a side, which a fractional side's far edge passes.
  *
  * @param value The coordinate.
- * @param bound The image's side along it.
- * @returns The coordinate on the image.
+ * @param bound The image's side along it, a fraction where the author wrote one dimension alone.
+ * @returns The coordinate on the image, a whole number.
  */
 const onSide = (value: number, bound: number): number =>
-  Math.min(bound, Math.max(0, Math.round(value)));
+  Math.min(Math.floor(bound), Math.max(0, Math.round(value)));
 
 /**
  * Give the pixel of the image a point lands on: the nearest whole pixel, held to the image, from 0
@@ -55,7 +69,7 @@ const onSide = (value: number, bound: number): number =>
  * @returns The pixel.
  */
 export const pixelOn = (at: ImagePoint, size: ImageSize): Pixel =>
-  pixel({ x: onSide(at.x, size.width), y: onSide(at.y, size.height) });
+  pixel(onSide(at.x, size.width), onSide(at.y, size.height));
 
 /**
  * Give the middle of the image, on a whole pixel: where Select Point's cross starts, and where a
@@ -75,7 +89,7 @@ export const middleOf = (size: ImageSize): Pixel =>
  * @returns The pixels, in order.
  */
 export const pixelsOf = (values: readonly (readonly [bigint, bigint])[]): readonly Pixel[] =>
-  values.map(([x, y]) => pixel({ x: Number(x), y: Number(y) }));
+  values.map(([x, y]) => pixel(Number(x), Number(y)));
 
 /**
  * Write the point values pixels hold: each pixel's two coordinates, x then y.
