@@ -67,6 +67,7 @@
  * @see https://www.w3.org/TR/css-color-adjust-1/#color-scheme-effect
  * @see https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
  */
+import { regex } from "arkregex";
 import { Brand, Data, Effect, Option } from "effect";
 import type { Array as Arr } from "effect";
 import { Digest } from "effect/crypto";
@@ -149,14 +150,30 @@ const frameAncestor = Brand.nominal<FrameAncestor>();
 export const selfAncestor: FrameAncestor = frameAncestor("'self'");
 
 /**
- * Give a URL's origin as a frame ancestor, where it is an https URL: its scheme, host and port,
- * whatever path it names.
+ * A host a content-security policy's host source names one host by, as the URL standard writes it
+ * parsed: dot-separated labels of ASCII letters, digits and hyphens (CSP3's `host-char`), so no
+ * wildcard, no `;` or `,` that would end a directive or a policy, and no IP literal. An
+ * internationalized name is written in its ASCII form, which this admits.
  *
- * @param url The URL of a page that frames the player, or of its origin.
- * @returns The ancestor, none for a URL that is not https.
+ * @see https://www.w3.org/TR/CSP3/#grammardef-host-part
  */
-export const frameAncestorOf = (url: URL): Option.Option<FrameAncestor> =>
-  url.protocol === "https:" ? Option.some(frameAncestor(url.origin)) : Option.none();
+const sourceHost = regex("^[a-z0-9-]+(?:\\.[a-z0-9-]+)*$", "u");
+
+/**
+ * Give the origin of a URL as a frame ancestor, where it is an https URL whose host names one host:
+ * its scheme, host and port, whatever path it names. The text is parsed here, so no object shaped
+ * like a URL stands in for one.
+ *
+ * @param href The URL of a page that frames the player, or of its origin, as text.
+ * @returns The ancestor; none for text that is no URL, a URL that is not https, or a host no host
+ *   source names alone, a wildcard (`https://*`, which the URL standard parses as a host) among
+ *   them.
+ */
+export const frameAncestorOf = (href: string): Option.Option<FrameAncestor> =>
+  Option.fromNullishOr(URL.parse(href)).pipe(
+    Option.filter((url) => url.protocol === "https:" && sourceHost.test(url.hostname)),
+    Option.map((url) => frameAncestor(url.origin)),
+  );
 
 /**
  * The frame page as a host serves it: its HTML, and the response headers it is served with, the
