@@ -9,8 +9,9 @@
  * (`mathlive/fonts.css`), so the host's build serves them from its own origin; and the field plays
  * no sound, as AlphaTest's never did, and has no speech of its own, so nothing it does competes
  * with read-aloud; and MathLive's static math elements, which would speak, are taken first and
- * silent (`#plate/alpha/math-entry/silent-static.ts`, imported before MathLive). The keyboard's
- * keys get counted ids (`countKeycaps`).
+ * silent (`#plate/alpha/math-entry/silent-static.ts`, imported before MathLive and read, so no
+ * bundler drops it). The keyboard is the page's own, in a frame too, and its keys get counted ids
+ * (`countKeycaps`).
  *
  * It is a page's module alone: plate's imports map gives it under `browser` and `default`, and
  * every server build, under `react-server`, `edge-light`, `workerd` or `worker` ahead of
@@ -23,34 +24,51 @@
  * @module
  * @see {@link https://github.com/arnog/mathlive/blob/v0.105.3/package.json | MathLive 0.105.3's package.json, its exports map}
  */
-import "#plate/alpha/math-entry/silent-static.ts";
-import { MathfieldElement } from "mathlive";
+import { staticsSilenced } from "#plate/alpha/math-entry/silent-static.ts";
+import { initVirtualKeyboardInCurrentBrowsingContext, MathfieldElement } from "mathlive";
 import { countKeycaps, setUpElement } from "#plate/alpha/math-entry/field.ts";
 import type { FieldMaker } from "#plate/alpha/math-entry/field.ts";
 
 /**
- * Set MathLive up for the page, once: no fonts or sounds of its own, no sound and no speech, and
- * counted keycap ids.
- *
- * @returns MathLive's field element, set up.
+ * MathLive as the page has it set up: its field element, and the token that its static math
+ * elements were made silent before it loaded, read here so no bundler drops that module.
  */
-const setUpPage = (): typeof MathfieldElement => {
+interface PageSetUp {
+  readonly Field: typeof MathfieldElement;
+  readonly staticsSilenced: true;
+}
+
+/**
+ * Set MathLive up for the page, once: no fonts or sounds of its own, no sound and no speech, the
+ * virtual keyboard the page's own, and counted keycap ids.
+ *
+ * @returns MathLive's field element, set up, and the token of its silent statics.
+ * @constraint In a frame (`window !== window.top`), MathLive makes `window.mathVirtualKeyboard` a
+ *   proxy that posts every keyboard request to the top window, its target origin the frame's own,
+ *   so a player page framed by another origin (an MCP App's sandbox, a learning platform) shows no
+ *   keyboard, and the keycaps counted and the layouts set go to the proxy. MathLive's
+ *   `initVirtualKeyboardInCurrentBrowsingContext` mounts the real keyboard in this page in its
+ *   place; the proxy, made on its first read, is never made.
+ * @see {@link https://github.com/arnog/mathlive/blob/master/src/virtual-keyboard/global.ts | MathLive's global.ts, the proxy in a frame}
+ */
+const setUpPage = (): PageSetUp => {
   setUpElement(MathfieldElement);
+  initVirtualKeyboardInCurrentBrowsingContext();
   countKeycaps(window.mathVirtualKeyboard);
 
-  return MathfieldElement;
+  return { Field: MathfieldElement, staticsSilenced };
 };
 
 /**
- * MathLive's field element, in a page MathLive is set up for, set up as the module loads, once.
+ * MathLive in a page it is set up for, set up as the module loads, once.
  */
-const Field = setUpPage();
+const page = setUpPage();
 
 /**
- * Make a math field of MathLive's, in the page MathLive is set up for. It reads {@link Field}, so
+ * Make a math field of MathLive's, in the page MathLive is set up for. It reads {@link page}, so
  * a bundler that drops a side-effect-free package's unread values still runs {@link setUpPage}
  * before a field is made.
  *
  * @returns The field, not yet in the page.
  */
-export const madeField: FieldMaker = () => new Field();
+export const madeField: FieldMaker = () => new page.Field();
