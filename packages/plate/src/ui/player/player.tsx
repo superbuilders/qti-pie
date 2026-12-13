@@ -126,15 +126,24 @@ import { collapsedText } from "#plate/model/whitespace.ts";
  * draws every other media element of the content with it (`#plate/ui/item/content.tsx`), played by
  * the browser's own controls, counted by nothing.
  *
+ * It is `crossorigin="anonymous"`: an item's files are served from the media CDN, another origin
+ * than the page, and HTML fetches a media element's `track` in CORS mode only when the element
+ * says so; without it a caption or description track from the CDN is blocked, and a deaf child
+ * sees no captions. So every fetch of the element, its sources, poster and tracks, is a CORS read
+ * with no credentials, which the CDN admits from any origin (metis's media module,
+ * `anyOriginReads`).
+ *
  * @param props The media.
  * @param props.media The media's data.
  * @returns The element.
+ * @see https://html.spec.whatwg.org/multipage/media.html#sourcing-out-of-band-text-tracks
  */
 export const Played = ({ media }: { readonly media: PlayedMedia }) =>
   createElement(
     media.kind,
     {
       controls: media.controls ? true : undefined,
+      crossOrigin: "anonymous",
       height: media.height,
       loop: media.loop ? true : undefined,
       muted: media.muted ? true : undefined,
