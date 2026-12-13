@@ -572,8 +572,6 @@ const reviewedUnrun: readonly string[] = [
   '= 0, width = 0, height = 0] = (svg.getAttribute("viewBox")  ⟨?? ""⟩',
   'e) => node.nodeType !== node.TEXT_NODE || (node.textContent  ⟨?? ""⟩',
   "{\n      if (event.altKey || event.ctrlKey || event.metaKey)  ⟨{\n        return;\n      }⟩",
-  "Math.min(xMost, Math.max(0, cursor[0] + (step[0]  ⟨?? 0⟩",
-  "Math.min(yMost, Math.max(0, cursor[1] + (step[1]  ⟨?? 0⟩",
 ];
 
 layer(HostedLayer)("the tap-point PCI", (it) => {
