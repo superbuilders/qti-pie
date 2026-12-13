@@ -876,7 +876,7 @@ export const spokenBefore = (key: string, walk: Pick<Walk, "spoken">): readonly 
  * @param glossed What the glossary gives the term.
  * @returns The props with the term's.
  */
-export const termProps = (props: ReturnType<typeof propsOf>, glossed: Glossed) => {
+const termProps = (props: ReturnType<typeof propsOf>, glossed: Glossed) => {
   const authored = props["aria-details"];
 
   return {
@@ -928,7 +928,7 @@ const referentTags: ReadonlySet<string> = new Set([
  * @param locale The locale of plate's own text.
  * @returns The props, with the name where it is due.
  */
-export const referentProps = (
+const referentProps = (
   props: Readonly<Record<string, boolean | string>>,
   element: Pick<BodyElement<RedactedLevel>, "children" | "tag">,
   locale: Locale,

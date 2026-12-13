@@ -7,7 +7,7 @@
  *
  * The page is the island's part of plate's frame protocol: it answers the frame's `booted` with a
  * `load` of a life's routes, posts the life's messages, and writes each posted height as the
- * frame's height. The lives are the boot's `node:vm` run's (`frame-boot.test.ts` in plate): its
+ * frame's height. The lives are the boot's: its
  * whole life (named and anonymous modules, `require` each way, a factory chosen that is not
  * registered and then one that is, inputs, the PCI's `qti-interaction-changed`, `ondone`, a
  * resize, an uncaught error and a rejection, `complete`, and its unload), a fallback, a route

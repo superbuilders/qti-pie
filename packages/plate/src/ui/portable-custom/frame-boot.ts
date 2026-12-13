@@ -74,9 +74,8 @@
  *
  * **Why the floor.** The text runs as written, in the learner's browser, with no polyfill and no
  * bundler between: so it uses only what the hosts' browser floor (`#plate/browser-floor.ts`) fully
- * supports, in MDN's browser compatibility data. `#plate/ui/portable-custom/frame-boot.test.ts`
- * runs every block of the boot in a realm without the members the floor lacks, and refuses in its
- * source each global, static member and syntax the floor lacks.
+ * supports, in MDN's browser compatibility data. Specimen's frame-parent suite runs the boot in
+ * Chrome with the members the floor lacks removed (`#specimen/ui/frame-parent.test.ts`).
  *
  * @module
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
@@ -3438,7 +3437,7 @@ export const bootFrame = (
    *   viewport the tween ended at read `V + c` as a slope of 0.81 and ran it to 1599 px (RED i7″'s
    *   script-animated host, P1, `car-i7/accept/diag-red.mjs`). An echo judged where the viewport
    *   had not yet moved made each echo of `V + c` a chain at the viewport's later move, 88 px more
-   *   each time (`frame-boot.test.ts`, the settled word after the frame looked).
+   *   each time (the settled word after the frame looked).
    * @constraint Every echo is taken, whatever moves the frame: the wait lasts only while each look
    *   finds the viewport nearer the post, or finds it where the look before did with the box
    *   observed since. The viewport is measured on a finite grid (`measured`'s search, in steps of

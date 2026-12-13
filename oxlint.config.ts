@@ -320,20 +320,6 @@ const frameWaitProperties: ReadonlyArray<RestrictedProperty> = [
 ];
 
 /**
- * The property the boot's vm suite never reads: it waits for a frame's message through `postedBy`
- * alone, which fails by name once the frame goes quiet without it, and a stub's own promise is
- * `#plate/test/stub-promise.ts`'s.
- */
-const bootWaitProperties: ReadonlyArray<RestrictedProperty> = [
-  {
-    message:
-      "The boot's vm suite waits for a frame's message through postedBy alone, which fails by name once the frame goes quiet without it; a stub's own promise is #plate/test/stub-promise.ts's.",
-    object: "Promise",
-    property: "withResolvers",
-  },
-];
-
-/**
  * Plate's modules, tests included, read once as the configuration loads, for the lists it derives
  * from plate's module graph.
  */
@@ -564,10 +550,6 @@ const placed: ReadonlyArray<Restriction> = [
     ["packages/plate/src/test/", ...pathsOf("packages/plate/src/**/*.test.{ts,tsx}")],
     coreRefusesAlpha,
   ),
-  {
-    ...importsOn(["packages/plate/src/ui/portable-custom/frame-boot.test.ts"], coreRefusesAlpha),
-    restrictedProperties: bootWaitProperties,
-  },
   importsOn(plateClientModules, joined(coreRefusesAlpha, plateCore, pageLoadsLittle)),
   ...pathsOf("packages/*/src/alpha").map((folder) => alphaFolder(`${folder}/`)),
   importsOn(["packages/checks/"], serverRefusesUi),
@@ -900,7 +882,6 @@ export default defineConfig(
                 "packages/plate/src/ui/item/interactions/index.tsx",
                 "packages/plate/src/ui/item/interactions/labels.ts",
                 "packages/plate/src/ui/item/item.tsx",
-                "packages/plate/src/ui/portable-custom/island.test.tsx",
                 "packages/plate/src/ui/position-object/position-object.tsx",
                 "packages/plate/src/ui/select-point/select-point.tsx",
               ],

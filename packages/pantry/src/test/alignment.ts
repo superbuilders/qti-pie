@@ -1304,7 +1304,7 @@ const readingEntries = {
   },
   "pci-configuration-waits": {
     owner:
-      "the ledger's \"Module held\", every `primary-configuration` and `secondary-configuration` a PCI of an item writes one of the item's `ServedFile` rows (`ItemConfiguration`, `ServedConfiguration`, `src/module-held.ts`), held by `module-held.db.test.ts`; plate's R2, a configuration's `waitSeconds` read and its `paths` never (`#plate/pci/resolve.ts`), held by `pci/modules.test.ts`, and its frame arming no timer for a wait past a timer's bound (`#plate/ui/portable-custom/frame-boot.ts`), held by `frame-boot.test.ts`; pantry stores both configuration attributes as written and resolves them from the package root (`resolveFromRoot`)",
+      "the ledger's \"Module held\", every `primary-configuration` and `secondary-configuration` a PCI of an item writes one of the item's `ServedFile` rows (`ItemConfiguration`, `ServedConfiguration`, `src/module-held.ts`), held by `module-held.db.test.ts`; plate's R2, a configuration's `waitSeconds` read and its `paths` never (`#plate/pci/resolve.ts`), held by `pci/modules.test.ts`, and its frame arming no timer for a wait past a timer's bound (`#plate/ui/portable-custom/frame-boot.ts`); pantry stores both configuration attributes as written and resolves them from the package root (`resolveFromRoot`)",
     status: "G",
   },
   "pci-interaction-markup": { owner: "N5 / N7 (the XSD's `once`)", status: "G" },
@@ -1320,7 +1320,7 @@ const readingEntries = {
   "pci-secondary-configuration": { owner: "codec", status: "G" },
   "pci-wait-before-fallback": {
     owner:
-      "plate's R3 and R4 (`#plate/pci/resolve.ts`): a route carries the primary configuration's `waitSeconds` only inside its fallback (`ModuleFallback`, the frame protocol's `PciFrameFallback`), held by `pci/modules.test.ts`; its frame timing a primary with a fallback alone and waiting for any other location's script, never a clock (`#plate/ui/portable-custom/frame-boot.ts`), held by `frame-boot.test.ts`; the ledger's routing dropping a fallback it does not serve with its wait (`pciFactsOf`), held by `module-held.db.test.ts`; pantry stores both configuration attributes as written",
+      "plate's R3 and R4 (`#plate/pci/resolve.ts`): a route carries the primary configuration's `waitSeconds` only inside its fallback (`ModuleFallback`, the frame protocol's `PciFrameFallback`), held by `pci/modules.test.ts`; its frame timing a primary with a fallback alone and waiting for any other location's script, never a clock (`#plate/ui/portable-custom/frame-boot.ts`); the ledger's routing dropping a fallback it does not serve with its wait (`pciFactsOf`), held by `module-held.db.test.ts`; pantry stores both configuration attributes as written",
     status: "G",
   },
   "plate-details-admission": {
