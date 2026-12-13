@@ -1864,7 +1864,9 @@
    * A Gap Match drawn as a comparison of two numbers (`alpha-symbol-compare` on the interaction),
    * as the comparison form closes it: its gapped content one author paragraph whose one element is
    * its gap, between the two numerals, with three single symbol cards, and beside them no author
-   * element (plate's own parts, the latest refusal among them, never count). Each rule below holds
+   * element (plate's own parts, the latest refusal among them and read-aloud's control for the
+   * sentence, the paragraph's last child, never count, so a child whose supports read aloud sees
+   * the same comparison). Each rule below holds
    * only there; any other content draws as a plain Gap Match. Where the cards stand is the author's
    * (`qti-choices-bottom` in the form, plate's base sheet); this draws only what the shared
    * vocabulary cannot say: the sentence on one line, its numerals large and bold in figures of one
@@ -1875,7 +1877,11 @@
    */
   .alpha-symbol-compare:where(
       :has(
-          > [data-slot="plate-placement"] > p:not([data-slot]) > [data-slot="plate-gap"]:only-child
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]:first-child:nth-last-child(
+              1 of :not([data-slot="plate-read-aloud"])
+            )
         ):has(
           [data-slot="plate-placement-bank"] > :nth-child(3 of [data-slot="plate-placement-chip"])
         ):not(
@@ -1900,7 +1906,11 @@
 
   .alpha-symbol-compare:where(
       :has(
-          > [data-slot="plate-placement"] > p:not([data-slot]) > [data-slot="plate-gap"]:only-child
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]:first-child:nth-last-child(
+              1 of :not([data-slot="plate-read-aloud"])
+            )
         ):has(
           [data-slot="plate-placement-bank"] > :nth-child(3 of [data-slot="plate-placement-chip"])
         ):not(
@@ -1935,7 +1945,11 @@
 
   .alpha-symbol-compare:where(
       :has(
-          > [data-slot="plate-placement"] > p:not([data-slot]) > [data-slot="plate-gap"]:only-child
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]:first-child:nth-last-child(
+              1 of :not([data-slot="plate-read-aloud"])
+            )
         ):has(
           [data-slot="plate-placement-bank"] > :nth-child(3 of [data-slot="plate-placement-chip"])
         ):not(
@@ -1964,7 +1978,11 @@
 
   .alpha-symbol-compare:where(
       :has(
-          > [data-slot="plate-placement"] > p:not([data-slot]) > [data-slot="plate-gap"]:only-child
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]:first-child:nth-last-child(
+              1 of :not([data-slot="plate-read-aloud"])
+            )
         ):has(
           [data-slot="plate-placement-bank"] > :nth-child(3 of [data-slot="plate-placement-chip"])
         ):not(
@@ -1994,7 +2012,11 @@
 
   .alpha-symbol-compare:where(
       :has(
-          > [data-slot="plate-placement"] > p:not([data-slot]) > [data-slot="plate-gap"]:only-child
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]:first-child:nth-last-child(
+              1 of :not([data-slot="plate-read-aloud"])
+            )
         ):has(
           [data-slot="plate-placement-bank"] > :nth-child(3 of [data-slot="plate-placement-chip"])
         ):not(
@@ -2031,7 +2053,11 @@
 
   .alpha-symbol-compare:where(
       :has(
-          > [data-slot="plate-placement"] > p:not([data-slot]) > [data-slot="plate-gap"]:only-child
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]:first-child:nth-last-child(
+              1 of :not([data-slot="plate-read-aloud"])
+            )
         ):has(
           [data-slot="plate-placement-bank"] > :nth-child(3 of [data-slot="plate-placement-chip"])
         ):not(
