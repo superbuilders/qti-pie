@@ -9,8 +9,8 @@ import { dictionary } from "@bjornpagen/testing/dictionary";
 /**
  * The settings scripts/db.sh requires, and a subcommand that requires it: every subcommand the
  * grizzle checkout whose pin it reads, the host, the port, the CA, the database, the migration
- * identity, the routing and, with no password command, its password file and the logins' password
- * folder.
+ * identity, the routing, the migrate lock wait and, with no password command, its password file and
+ * the logins' password folder.
  */
 export const requiredSettings = dictionary<{
   readonly setting: string;
@@ -23,6 +23,7 @@ export const requiredSettings = dictionary<{
   { setting: "QTI_PIE_PG_DATABASE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_MIGRATION_ROLE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_ROUTING", subcommand: "check-clear" },
+  { setting: "QTI_PIE_PG_LOCK_WAIT", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_MIGRATION_PASSWORD_FILE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_SECRETS", subcommand: "check-clear" },
 ]);

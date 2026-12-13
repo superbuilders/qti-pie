@@ -67,6 +67,7 @@ const cleared = {
   QTI_PIE_GRIZZLE_DIR: undefined,
   QTI_PIE_PG_DATABASE: undefined,
   QTI_PIE_PG_HOST: undefined,
+  QTI_PIE_PG_LOCK_WAIT: undefined,
   QTI_PIE_PG_MIGRATION_PASSWORD: undefined,
   QTI_PIE_PG_PASSWORD_COMMAND: undefined,
   QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT: undefined,
@@ -97,9 +98,9 @@ const refusedCase: Gen<RefusedCase> = (source) => ({
 });
 
 /**
- * How many cases {@link refusedCase} draws: 9 settings, each unset and empty.
+ * How many cases {@link refusedCase} draws: 10 settings, each unset and empty.
  */
-const REFUSED_CASES = 9 * 2;
+const REFUSED_CASES = 10 * 2;
 
 /**
  * A case's scratch folder, with the stub psql in `bin/`, a CA file that only exists, the migration
@@ -151,6 +152,7 @@ const scriptScratch = Effect.gen(function* scriptScratch() {
       QTI_PIE_PG_CA: `${root}/ca.crt`,
       QTI_PIE_PG_DATABASE: "qti_pie",
       QTI_PIE_PG_HOST: "localhost",
+      QTI_PIE_PG_LOCK_WAIT: "1",
       QTI_PIE_PG_MIGRATION_PASSWORD_FILE: `${root}/owner.password`,
       QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
       QTI_PIE_PG_PORT: "1",

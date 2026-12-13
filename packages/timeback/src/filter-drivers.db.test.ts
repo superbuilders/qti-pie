@@ -578,45 +578,43 @@ describe("an owner= filter with a clause of another family", () => {
       );
     }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
-  it.live.fails(
-    "type: keeps every choice item, its arm a probe a key (red: VersionItemType is read whole a key, a sequential scan under the generic plan; grizzle NO-ADVICE-LAW-2's filter rule)",
-    () =>
-      Effect.gen(function* typeCase() {
-        const { rows, scan } = yield* ownerStore;
-        yield* Effect.provide(
-          Effect.gen(function* read() {
-            const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
-            const params = {
-              kind: "item",
-              owner: "alice",
-              textAll: [{ field: "type", op: "eq", value: "choice" }],
-              timeAll: [{ field: "updatedAt", op: "ge", value: documentTime(since) }],
-            } as const;
-            const page = yield* db.workload.filterOwnerCreatedAtAsc.once({
-              facts: {},
-              params,
-              window: wholePage,
-            });
-            const [counted] = [
-              ...(yield* db.workload.filterOwnerCountOf.once({ facts: {}, params })),
-            ];
-            const executed = yield* db.workload.filterOwnerCreatedAtAsc.explainAnalyze({
-              facts: {},
-              params,
-              window: wholePage,
-            });
-            yield* checkedOwnerCase(
-              "type",
-              ownedMatching(rows, since).map((row) => row.identifier),
-              [...page].map((row) => row.identifier),
-              counted?.found ?? 0n,
-              executed.plan,
-            );
-          }),
-          scan,
-          { local: true },
-        );
-      }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
+  it.live("type: keeps every choice item, its arm a probe a key", () =>
+    Effect.gen(function* typeCase() {
+      const { rows, scan } = yield* ownerStore;
+      yield* Effect.provide(
+        Effect.gen(function* read() {
+          const db = yield* gRuntime.Db.open(scanLogin.roles.scan, {});
+          const params = {
+            kind: "item",
+            owner: "alice",
+            textAll: [{ field: "type", op: "eq", value: "choice" }],
+            timeAll: [{ field: "updatedAt", op: "ge", value: documentTime(since) }],
+          } as const;
+          const page = yield* db.workload.filterOwnerCreatedAtAsc.once({
+            facts: {},
+            params,
+            window: wholePage,
+          });
+          const [counted] = [
+            ...(yield* db.workload.filterOwnerCountOf.once({ facts: {}, params })),
+          ];
+          const executed = yield* db.workload.filterOwnerCreatedAtAsc.explainAnalyze({
+            facts: {},
+            params,
+            window: wholePage,
+          });
+          yield* checkedOwnerCase(
+            "type",
+            ownedMatching(rows, since).map((row) => row.identifier),
+            [...page].map((row) => row.identifier),
+            counted?.found ?? 0n,
+            executed.plan,
+          );
+        }),
+        scan,
+        { local: true },
+      );
+    }).pipe(bounded, Effect.scoped, Effect.provide(NodeServices.layer)),
   );
   it.live.fails(
     "count: keeps no key, an item counting no items as a test does, its arm a probe a key (red: VersionItemCount is read by a sequential scan a key under the generic plan; grizzle NO-ADVICE-LAW-2's filter rule)",

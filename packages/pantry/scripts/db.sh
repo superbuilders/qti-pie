@@ -16,7 +16,9 @@
 # and every schema grizzle migrate installs), QTI_PIE_PG_MIGRATION_PASSWORD_FILE (the owner's password, a mode-600
 # file) and QTI_PIE_PG_SECRETS (the folder of the logins' password files) unless QTI_PIE_PG_PASSWORD_COMMAND gives
 # every password, and QTI_PIE_PG_ROUTING (how every connection names its role to the server: direct, the role itself,
-# for a server with no router in front of it, this machine's; or branch:<id>, <role>.<id>, for a PlanetScale branch).
+# for a server with no router in front of it, this machine's; or branch:<id>, <role>.<id>, for a PlanetScale branch),
+# and QTI_PIE_PG_LOCK_WAIT (whole seconds `grizzle migrate --lock-wait` waits at most for a folder's locks taken at
+# once; grizzle requires it of every migrate and states no default, so neither does this script).
 #
 # The database's name is its installation's role prefix (src/db/connection.ts), so grizzle names every role here.
 # QTI_PIE_PG_DATABASE must be a role prefix grizzle admits (rolePrefixOf, scripts/role-prefix.ts), or every command
@@ -55,6 +57,7 @@ required QTI_PIE_PG_CA
 required QTI_PIE_PG_DATABASE
 required QTI_PIE_PG_MIGRATION_ROLE
 required QTI_PIE_PG_ROUTING
+required QTI_PIE_PG_LOCK_WAIT
 if [[ -z "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
 	required QTI_PIE_PG_MIGRATION_PASSWORD_FILE
 	required QTI_PIE_PG_SECRETS
@@ -116,9 +119,9 @@ as_migration() {
 	local password
 	password="$(owner_password)" || return
 	if [[ -n "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
-		node_modules/.bin/grizzle "$1" "$config"
+		node_modules/.bin/grizzle "$1" "$config" --lock-wait "$QTI_PIE_PG_LOCK_WAIT"
 	else
-		QTI_PIE_PG_MIGRATION_PASSWORD="$password" node_modules/.bin/grizzle "$1" "$config"
+		QTI_PIE_PG_MIGRATION_PASSWORD="$password" node_modules/.bin/grizzle "$1" "$config" --lock-wait "$QTI_PIE_PG_LOCK_WAIT"
 	fi
 }
 

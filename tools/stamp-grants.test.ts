@@ -71,6 +71,16 @@ const clockTrigger = regex(
 );
 
 /**
+ * An object a folder moves to another schema (grizzle 195's `__grizzle_<root>` crossing): its
+ * quoted name as created, and the schema it moves to. The object keeps its identity, so a trigger
+ * or a grant that named it before the move still reaches it.
+ */
+const movedObject = regex(
+  `^ALTER (?:FUNCTION|TABLE|TYPE|DOMAIN|SEQUENCE|VIEW|AGGREGATE) (${qualified})(?:\\(.*\\))? SET SCHEMA ("[a-z_0-9]+")$`,
+  "iu",
+);
+
+/**
  * A grant of privileges on tables: the privileges, the tables, the grantees.
  */
 const tableGrant = regex("^GRANT (.+?) ON TABLE (.+?) TO (.+)$", "iu");
@@ -159,25 +169,41 @@ describe("the committed installations", () => {
             (statement) => [file, statement] as const,
           ),
         );
+      const movedTo = new Map<string, string>(
+        statements.flatMap(([, statement]) => {
+          const [, from, schema] = movedObject.exec(statement) ?? [];
+
+          return from === undefined || schema === undefined
+            ? []
+            : [[from, `${schema}.${from.slice(from.indexOf('"."') + 2)}`] as const];
+        }),
+      );
+      const current = (name: string): string => {
+        const next = movedTo.get(name);
+
+        return next === undefined || next === name ? name : current(next);
+      };
       const headOfStamp = new Map(
         statements.flatMap(([, statement]) => {
           const [, stamp, head] = createdStamp.exec(statement) ?? [];
 
-          return stamp === undefined || head === undefined ? [] : [[stamp, head] as const];
+          return stamp === undefined || head === undefined
+            ? []
+            : [[current(stamp), current(head)] as const];
         }),
       );
       const heads = new Set(
         statements.flatMap(([, statement]) => {
           const [, head] = createdHead.exec(statement) ?? [];
 
-          return head === undefined ? [] : [head];
+          return head === undefined ? [] : [current(head)];
         }),
       );
       const bodies = new Map(
         statements.flatMap(([, statement]) => {
           const [, name] = createdFunction.exec(statement) ?? [];
 
-          return name === undefined ? [] : [[name, statement] as const];
+          return name === undefined ? [] : [[current(name), statement] as const];
         }),
       );
       const clocked = (head: string): readonly string[] =>
@@ -186,8 +212,8 @@ describe("the committed installations", () => {
 
           return relation !== undefined &&
             guard !== undefined &&
-            (bodies.get(guard) ?? "").includes(`INSERT INTO ${head} `)
-            ? [relation]
+            (bodies.get(current(guard)) ?? "").includes(`INSERT INTO ${head} `)
+            ? [current(relation)]
             : [];
         });
       const inserters = (relations: readonly string[]): ReadonlySet<string> =>
@@ -197,7 +223,8 @@ describe("the committed installations", () => {
               tableGrant.exec(statement) ?? [];
             const inserts = regex("\\b(?:INSERT|ALL)\\b", "iu").test(privileges);
 
-            return inserts && relations.some((relation) => tables.split(", ").includes(relation))
+            return inserts &&
+              relations.some((relation) => tables.split(", ").map(current).includes(relation))
               ? granteesOf(grantees)
               : [];
           }),
@@ -206,7 +233,16 @@ describe("the committed installations", () => {
         [...headOfStamp].map(([stamp, head]) => [stamp, inserters(clocked(head))] as const),
       );
 
-      return { allowed, headOfStamp, heads, installation, statements, units: clocked };
+      return {
+        allowed,
+        current,
+        headOfStamp,
+        heads,
+        installation,
+        movedTo,
+        statements,
+        units: clocked,
+      };
     });
 
     assert.isNotEmpty(
@@ -242,11 +278,12 @@ describe("the committed installations", () => {
       "each stamp's unit clocks a relation, by a __clocked trigger that inserts into its head table",
     );
     assert.deepStrictEqual(
-      read.flatMap(({ allowed, heads, statements }) =>
+      read.flatMap(({ allowed, current, heads, movedTo, statements }) =>
         statements.flatMap(([file, statement]) => {
-          const named = [...allowed.keys(), ...heads].filter((name) =>
-            statement.includes(`${name}(`),
-          );
+          const named = [...allowed.keys(), ...heads, ...movedTo.keys()]
+            .filter((name) => statement.includes(`${name}(`))
+            .map(current)
+            .filter((name) => allowed.has(name) || heads.has(name));
           const refused =
             broadGrant.test(statement) ||
             (regex("^GRANT\\b", "iu").test(statement) &&

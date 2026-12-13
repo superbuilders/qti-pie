@@ -69,6 +69,7 @@ const install = (command: Extract<Command, { readonly kind: "install" }>) =>
         path.dirname(fileURLToPath(import.meta.resolve("@bjornpagen/grizzle/package.json"))),
         "src/cli/bin.ts",
       ),
+      lockWait: yield* Config.Int("QTI_PIE_PG_LOCK_WAIT"),
       packageDir: process.cwd(),
       port,
       secrets: path.join(homedir(), ".local/var/plan-budget", database),

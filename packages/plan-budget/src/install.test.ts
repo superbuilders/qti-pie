@@ -124,6 +124,7 @@ describe("a fresh installation's secrets folder", () => {
                     env: {},
                     extensions: [],
                     grizzle: "grizzle",
+                    lockWait: 1,
                     packageDir: scratch,
                     port: 5432,
                     secrets,

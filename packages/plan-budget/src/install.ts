@@ -77,6 +77,11 @@ interface Installation {
   readonly grizzle: string;
   readonly config: string;
   /**
+   * The whole seconds `grizzle migrate --lock-wait` waits at most for a folder's locks taken at
+   * once; grizzle requires it of every migrate and states no default.
+   */
+  readonly lockWait: number;
+  /**
    * Settings the config reads besides the installation's own.
    */
   readonly env: Readonly<Record<string, string>>;
@@ -345,6 +350,8 @@ export const installFresh = (install: Installation) =>
             install.grizzle,
             "migrate",
             install.config,
+            "--lock-wait",
+            String(install.lockWait),
           ],
           {
             cwd: install.packageDir,
