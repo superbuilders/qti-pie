@@ -30,6 +30,7 @@
  */
 import { useMemo } from "react";
 import type { ReactNode } from "react";
+import { positionName } from "#plate/interactions/position-labels.ts";
 import type { Position as Shown } from "#plate/interactions/position-labels.ts";
 import type { Declared } from "#plate/model/values.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
@@ -190,11 +191,10 @@ const useSpots = (positions: readonly Shown[]) =>
  *   markers as a list, which would lose "1 of 4" for a screen reader;
  * - `plate-placement-target`, each position, an `li` with `data-over` under a dragged chip and
  *   `data-empty` while it holds none. It holds its `plate-placement-target-label`, its label, where
- *   the root asks for one, then the chip placed there; its name, its number, names it in every
- *   announcement and slot, and names the position itself (`Position.by`): by its label where the
- *   label shows its number, else by an `aria-label`, so "a." or no label still reads "1". A
- *   position never shows `data-full` or `data-refuses`: a taken one swaps, and each takes any
- *   choice;
+ *   the root asks for one, then the chip placed there; its name names it in every announcement and
+ *   slot, and names the position itself (`Position.by`): by its label part where it shows a label,
+ *   so its name is what it shows, else by an `aria-label` of its number. A position never shows
+ *   `data-full` or `data-refuses`: a taken one swaps, and each takes any choice;
  * - `plate-placement-slot`, in every empty position, which the primitive names with the `slot` label
  *   for that position: a drop, a tap or a key on it puts the held chip in that position. A press on
  *   a placed chip while another is held swaps the two;
@@ -257,7 +257,7 @@ export const Order = (props: OrderProps) => {
           {spots.map(({ shown, spot }) => (
             <PlacementTarget
               key={spot.index}
-              name={{ by: shown.by, text: shown.name }}
+              name={{ by: shown.by, text: positionName(shown) }}
               render={<li />}
               spot={spot}
             >
@@ -336,7 +336,7 @@ export const OrderList = (props: OrderListProps) => {
           {spots.map(({ shown, spot }) => (
             <PlacementTarget
               key={spot.index}
-              name={{ by: shown.by, text: shown.name }}
+              name={{ by: shown.by, text: positionName(shown) }}
               render={<li />}
               spot={spot}
             >

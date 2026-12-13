@@ -19,9 +19,10 @@
  * suffix class without a labeling class suffixes that default ("A right parenthesis ")" character
  * is displayed after the order target label"); with neither, the number stands alone.
  *
- * The label is what the eye reads. A position's name, which names it to a screen reader and in
- * every announcement, is its number whatever its label, since a position is a place in an order and
- * stays one where it shows no label or another label.
+ * The label is what the eye reads, and a position that shows one is named by it, to a screen reader
+ * and in every announcement, so a voice-control user says what they see (WCAG 2.5.3, Label in
+ * Name): "a." is named "a.", never "1". A position that shows no label, under `qti-labels-none`, is
+ * named by its number.
  *
  * @module
  */
@@ -31,18 +32,23 @@ import { numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 
 /**
- * One position of an Order as the island shows it: its name, its number as plate's catalog writes
- * numbers; the label it shows, undefined where the root asks for none, since the island is handed
- * it as a plain prop; and how the page names it,
- * by its label part only where the label shows its name (the primitive's `label-part` names a
- * target by its label's text), else by an `aria-label` of its name, so a position labelled "a." or
- * "1)" is still named "1".
+ * One position of an Order as the island shows it, a plain prop: `label-part`, a position showing
+ * its `label`, named by that label part (the primitive names a target by its label's text), so its
+ * name is its label and no other; or `aria-label`, a position showing no label, named by an
+ * `aria-label` of its `name`, its number as plate's catalog writes numbers.
  */
-export interface Position {
-  readonly by: "aria-label" | "label-part";
-  readonly label: string | undefined;
-  readonly name: string;
-}
+export type Position =
+  | { readonly by: "aria-label"; readonly label?: never; readonly name: string }
+  | { readonly by: "label-part"; readonly label: string };
+
+/**
+ * Give the name a position is known by: its label where it shows one, else its number.
+ *
+ * @param position The position.
+ * @returns Its name.
+ */
+export const positionName = (position: Position): string =>
+  position.by === "label-part" ? position.label : position.name;
 
 /**
  * Give an Order's positions, each its name and the label its root's classes ask for.
@@ -66,6 +72,6 @@ export const positionsOf = (
       ? Option.getOrUndefined(choiceLabel(classes, index + 1))
       : `${name}${suffix}`;
 
-    return { by: label === name ? "label-part" : "aria-label", label, name };
+    return label === undefined ? { by: "aria-label", name } : { by: "label-part", label };
   });
 };
