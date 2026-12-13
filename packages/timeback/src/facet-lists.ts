@@ -94,25 +94,24 @@ const facetIdentifierListingOf = (order: "asc" | "desc") =>
   facetedOf.orderBy(["identifier", order], ["at", order]);
 
 /**
- * A facet list's `total`: the keys holding the value, one range of the facet's rows.
+ * A facet list's `total`: the count of the rows {@link facetedOf}, which its pages read, holds,
+ * so its total and its pages are one relation by construction (lane LIVE-COUNT); one range of the
+ * facet's rows.
  */
 const facetCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
-    const f = g.v(LiveFacet, "counted");
+    const listed = facetedOf.bind({ facet, kind: listKind, value: facetValue });
+    const e = g.v(listed, "counted");
 
     return r
-      .match(LiveFacet, {
-        at: f.at,
-        createdAt: f.createdAt,
-        facet,
-        identifier: f.identifier,
-        kind: listKind,
-        ordinal: f.ordinal,
-        titleFolded: f.titleFolded,
-        titleOrder: f.titleOrder,
-        updatedAt: f.updatedAt,
-        value: facetValue,
-        valueDigest: g.Crypto.sha256(facetValue),
+      .match(listed, {
+        at: e.at,
+        createdAt: e.createdAt,
+        identifier: e.identifier,
+        kind: e.kind,
+        ordinal: e.ordinal,
+        titleOrder: e.titleOrder,
+        updatedAt: e.updatedAt,
       })
       .find({ found: r.count() });
   }),
@@ -212,134 +211,94 @@ const identifiedIn = g.query(TimebackLists).rule((r) => {
 });
 
 /**
- * A range on `createdAt`'s `total`: the keys in it, one range of the sort's index.
+ * A range on `createdAt`'s `total`: the count of the rows {@link createdIn}, which its pages read,
+ * holds, one range of the sort's index.
  */
 const rangeCreatedAtCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
-    const e = g.v(LiveEntry, "rangeCreatedAtCountOf");
+    const listed = createdIn.bind({ before: timeBefore, from: timeFrom, kind: listKind });
+    const e = g.v(listed, "rangeCreatedAtCountOf");
 
     return r
-      .match(LiveEntry, {
+      .match(listed, {
         at: e.at,
         createdAt: e.createdAt,
-        hasMetadata: e.hasMetadata,
-        hasOwner: e.hasOwner,
         identifier: e.identifier,
-        identifierFolded: e.identifierFolded,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
+        kind: e.kind,
         ordinal: e.ordinal,
-        ownerSeq: e.ownerSeq,
-        titleFolded: e.titleFolded,
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
-        version: e.version,
       })
-      .where(
-        g.Logic.and([
-          g.Logic.ge(g.Type.base(e.createdAt), timeFrom),
-          g.Logic.lt(g.Type.base(e.createdAt), timeBefore),
-        ]),
-      )
       .find({ found: r.count() });
   }),
 );
 
 /**
- * A range on `updatedAt`'s `total`.
+ * A range on `updatedAt`'s `total`: the count of {@link updatedIn}'s rows.
  */
 const rangeUpdatedAtCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
-    const e = g.v(LiveEntry, "rangeUpdatedAtCountOf");
+    const listed = updatedIn.bind({ before: timeBefore, from: timeFrom, kind: listKind });
+    const e = g.v(listed, "rangeUpdatedAtCountOf");
 
     return r
-      .match(LiveEntry, {
+      .match(listed, {
         at: e.at,
         createdAt: e.createdAt,
-        hasMetadata: e.hasMetadata,
-        hasOwner: e.hasOwner,
         identifier: e.identifier,
-        identifierFolded: e.identifierFolded,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
+        kind: e.kind,
         ordinal: e.ordinal,
-        ownerSeq: e.ownerSeq,
-        titleFolded: e.titleFolded,
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
-        version: e.version,
       })
-      .where(
-        g.Logic.and([
-          g.Logic.ge(g.Type.base(e.updatedAt), timeFrom),
-          g.Logic.lt(g.Type.base(e.updatedAt), timeBefore),
-        ]),
-      )
       .find({ found: r.count() });
   }),
 );
 
 /**
- * A range on the title's order key's `total`.
+ * A range on the title's order key's `total`: the count of {@link titledIn}'s rows.
  */
 const rangeTitleCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
-    const e = g.v(LiveEntry, "rangeTitleCountOf");
+    const listed = titledIn.bind({ before: textBefore, from: textFrom, kind: listKind });
+    const e = g.v(listed, "rangeTitleCountOf");
 
     return r
-      .match(LiveEntry, {
+      .match(listed, {
         at: e.at,
         createdAt: e.createdAt,
-        hasMetadata: e.hasMetadata,
-        hasOwner: e.hasOwner,
         identifier: e.identifier,
-        identifierFolded: e.identifierFolded,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
+        kind: e.kind,
         ordinal: e.ordinal,
-        ownerSeq: e.ownerSeq,
-        titleFolded: e.titleFolded,
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
-        version: e.version,
       })
-      .where(
-        g.Logic.and([g.Logic.ge(e.titleOrder, textFrom), g.Logic.lt(e.titleOrder, textBefore)]),
-      )
       .find({ found: r.count() });
   }),
 );
 
 /**
- * A range on `identifier`'s `total`.
+ * A range on `identifier`'s `total`: the count of {@link identifiedIn}'s rows.
  */
 const rangeIdentifierCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
-    const e = g.v(LiveEntry, "rangeIdentifierCountOf");
+    const listed = identifiedIn.bind({
+      before: identifierBefore,
+      from: identifierFrom,
+      kind: listKind,
+    });
+    const e = g.v(listed, "rangeIdentifierCountOf");
 
     return r
-      .match(LiveEntry, {
+      .match(listed, {
         at: e.at,
         createdAt: e.createdAt,
-        hasMetadata: e.hasMetadata,
-        hasOwner: e.hasOwner,
         identifier: e.identifier,
-        identifierFolded: e.identifierFolded,
-        kind: listKind,
-        metadataSeq: e.metadataSeq,
+        kind: e.kind,
         ordinal: e.ordinal,
-        ownerSeq: e.ownerSeq,
-        titleFolded: e.titleFolded,
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
-        version: e.version,
       })
-      .where(
-        g.Logic.and([
-          g.Logic.ge(e.identifier, identifierFrom),
-          g.Logic.lt(e.identifier, identifierBefore),
-        ]),
-      )
       .find({ found: r.count() });
   }),
 );
