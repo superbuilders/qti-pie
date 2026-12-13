@@ -26,18 +26,33 @@ export type Pixel = Brand.Branded<ImagePoint, "Pixel">;
 const branded = Brand.nominal<Pixel>();
 
 /**
- * Mint a {@link Pixel}: the one mint, which rounds each coordinate itself, so no pixel holds a
- * fraction whatever its caller computed, and every pixel's coordinates are integers `BigInt`
- * takes ({@link valuesOf}).
+ * Give the whole number a coordinate stands for, for any number at all: the nearest whole number,
+ * held within the largest finite numbers (themselves whole), and 0 for NaN, so `BigInt` takes
+ * whatever it gives.
  *
- * @param x The coordinate across, finite.
- * @param y The coordinate down, finite.
- * @returns The pixel, each coordinate the whole number nearest it.
+ * @param value The coordinate.
+ * @returns A finite whole number.
+ * @constraint A response's integer is unbounded (reading `integer-unbounded`), and `Number` of a
+ *   `bigint` from 2^1024 up is `Infinity`, which `BigInt` refuses with `RangeError`.
+ */
+const whole = (value: number): number =>
+  Number.isNaN(value)
+    ? 0
+    : Math.round(Math.min(Number.MAX_VALUE, Math.max(-Number.MAX_VALUE, value)));
+
+/**
+ * Mint a {@link Pixel}: the one mint, which makes each coordinate a finite whole number itself
+ * ({@link whole}), so no pixel holds a fraction or an infinity whatever its caller computed, and
+ * every pixel's coordinates are integers `BigInt` takes ({@link valuesOf}).
+ *
+ * @param x The coordinate across.
+ * @param y The coordinate down.
+ * @returns The pixel.
  * @constraint An image's size is fractional where its author wrote one dimension alone (`sizeOf`
  *   scales the other by the natural aspect), so a coordinate clamped to that size is a fraction at
  *   the far edge, and `BigInt` throws `RangeError` on a fraction, mid-answer.
  */
-const pixel = (x: number, y: number): Pixel => branded({ x: Math.round(x), y: Math.round(y) });
+const pixel = (x: number, y: number): Pixel => branded({ x: whole(x), y: whole(y) });
 
 /**
  * Give the whole pixel nearest a point, off the image included, where a dragged point is drawn.
