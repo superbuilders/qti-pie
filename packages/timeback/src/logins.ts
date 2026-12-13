@@ -94,7 +94,9 @@ import {
   MediaAddress,
   MediaContentName,
   MediaContentNameText,
+  MediaExtension,
   MediaFile,
+  MediaSuperseded,
   MediaUrl,
   MetadataFacet,
   MetadataFacetKind,
@@ -108,6 +110,7 @@ import {
   ResponseValueShift,
   PutAttempt,
   PutOutcome,
+  RawXmlBytes,
   RevisionFloor,
   SourceBytes,
   SourceSlot,
@@ -1092,30 +1095,93 @@ export const sourceOf = g.answered(
 );
 
 /**
+ * What a key's live current version was stored from, for a re-munge ("Media superseded",
+ * `remunge<Kind>Published`): its number, its source's bytes and slots, and the bytes its writer
+ * sent where its source has a slot (`rawXml`, one row, or none where the raw pass has not written
+ * them yet). `storedFromTextOf` of `#timeback/splice.ts` makes the text of them: the sent bytes,
+ * the repair a repaired version was stored from among them, so a re-munge never restates a repaired
+ * version from its raw form. One probe of the key's current change, its version and its source,
+ * one range of its slots and one probe of its sent bytes. No row: no live key.
+ */
+export const storedFromOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const identifier = g.param("identifier", DocumentIdentifier);
+      const kind = g.param("kind", g.closedId(DocumentRoot));
+      const { version } = g.v(CurrentChange, "storedFromCurrent");
+      const { source } = g.v(VersionDocument, "storedFromVersion");
+      const { bytes, slots: sourceSlotCount } = g.v(SourceBytes, "storedFromSource");
+
+      return r
+        .match(CurrentChange, { identifier, kind, standing: "live", version })
+        .match(VersionDocument, { identifier, kind, number: version, source })
+        .match(SourceBytes, { bytes, slots: sourceSlotCount, source })
+        .find({ bytes, identifier, kind, source, sourceSlotCount, version });
+    })
+    .attach("sourceSlots", (row) => sourceSlotsOf(row), "array")
+    .attach(
+      "rawXml",
+      (row) =>
+        g.query(Timeback).rule((r) => {
+          const { rawXmlDigest } = g.v(VersionRawXml, "storedFromRawKey");
+          const { bytes } = g.v(RawXmlBytes, "storedFromRaw");
+
+          return r
+            .match(VersionRawXml, {
+              identifier: row.identifier,
+              kind: row.kind,
+              number: row.version,
+              rawXmlDigest,
+            })
+            .match(RawXmlBytes, { bytes, rawXmlDigest })
+            .find({ bytes });
+        }),
+      "array",
+    ),
+);
+
+/**
  * Each address a live write's source names whose verdict is a file, by the SHA-256 of the
  * address's bytes (`urls`): its file's digest and extension, so the writer slots it and names its
  * package entry (`mediaPathOf` of `#timeback/munged.ts`) as the loader's munge did, and fetches no
- * address it answers ("Media address"). One probe of `MediaUrl`'s key an address.
+ * address it answers ("Media address"); an absent address the bucket's file supersedes is a file
+ * here ("Media superseded"). One probe of `MediaUrl`'s key and one of `MediaSuperseded`'s an
+ * address; an address is in at most one of them (`MediaSuperseded` holds only absent addresses).
  */
 export const mediaUrlsOf = g.answered(
-  g.query(Timeback).rule((r) => {
-    const urls = r.relation("urls", { urlDigest: g.sha256 });
-    const { urlDigest } = g.v(urls, "url");
-    const { extension, mediaDigest } = g.v(MediaUrl, "mediaUrl");
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const urls = r.relation("urls", { urlDigest: g.sha256 });
+      const { urlDigest } = g.v(urls, "url");
+      const { extension, mediaDigest } = g.v(MediaUrl, "mediaUrl");
 
-    return r
-      .match(urls, { urlDigest })
-      .match(MediaUrl, { extension, mediaDigest, urlDigest })
-      .find({ extension, mediaDigest, urlDigest });
-  }),
+      return r
+        .match(urls, { urlDigest })
+        .match(MediaUrl, { extension, mediaDigest, urlDigest })
+        .find({ extension, mediaDigest, urlDigest });
+    })
+    .rule((r) => {
+      const urls = r.relation("urls", { urlDigest: g.sha256 });
+      const { urlDigest } = g.v(urls, "supersededUrl");
+      const { extension, mediaDigest } = g.v(MediaSuperseded, "superseded");
+
+      return r
+        .match(urls, { urlDigest })
+        .match(MediaSuperseded, { extension, mediaDigest, urlDigest })
+        .find({ extension, mediaDigest, urlDigest });
+    }),
 );
 
 /**
  * Each address a live write's source names whose verdict is an absence, by the SHA-256 of the
  * address's bytes (`urls`), and why: munge admits the document as the load does
  * (C-MEDIA-ABSENT-BODY, `absentAt` of the live `Publish`), and the writer fetches no address it
- * answers ("Media absent"). With {@link mediaUrlsOf}, every address the store holds a verdict on;
- * the writer states a verdict for no other. One probe of `MediaAbsent`'s key an address.
+ * answers ("Media absent"), but one a file supersedes, which {@link mediaUrlsOf} answers ("Media
+ * superseded"). With {@link mediaUrlsOf}, every address the store holds a verdict on, each in one
+ * of them; the writer states a verdict for no other. One probe of `MediaAbsent`'s key and one of
+ * `MediaSuperseded`'s an address.
  */
 export const mediaAbsentOf = g.answered(
   g.query(Timeback).rule((r) => {
@@ -1126,6 +1192,7 @@ export const mediaAbsentOf = g.answered(
     return r
       .match(urls, { urlDigest })
       .match(MediaAbsent, { status, urlDigest })
+      .where(r.not(MediaSuperseded, { urlDigest }))
       .find({ status, urlDigest });
   }),
 );
@@ -1979,6 +2046,46 @@ export const mediaVerdictsWrite = g.ChangeSet.union(
 );
 
 /**
+ * The file a supersede names: its digest (`mediaDigest`, `media/<sha256>` in the bucket) and its
+ * package entry path's extension (`extension`, `mediaPathOf` of `#timeback/munged.ts`).
+ */
+const supersedingFile = {
+  extension: g.param("extension", MediaExtension),
+  mediaDigest: g.param("mediaDigest", g.sha256),
+} as const;
+
+/**
+ * The digest of the address a supersede names (`url`, its bytes as documents write them and its
+ * `MediaAddress` holds them), computed by PostgreSQL as `MediaAddress` generates its key.
+ */
+const supersededDigest = g.Crypto.sha256(g.param("url", g.bytea));
+
+/**
+ * An absent address superseded by its file ("Media superseded"): the swap job's call, once the
+ * bucket holds the address's bytes at `media/<mediaDigest>`, for an absence of any status (lane
+ * MEDIA-SUPERSEDE, PS-1280's 771 addresses). One write appends the address's
+ * {@link MediaSuperseded} row and the file's {@link MediaFile}, and changes and removes nothing:
+ * the address's {@link MediaAbsent} row stays as stated, so no address goes back to absent. Then
+ * `mediaUrlsOf` answers the file and `mediaAbsentOf` does not, so a publish of a document naming
+ * the address slots the file; a document already stored keeps the version it was published as,
+ * until `remunge<Kind>Published` restates it.
+ *
+ * The same call again changes nothing (`unchanged`). Refused, the store unchanged: an address that
+ * is no absence, unknown or a file, by the containment into `MediaAbsent`; another file for an
+ * address already superseded, by `MediaSuperseded`'s key; and a digest the store holds under
+ * another extension, by `MediaFile`'s key.
+ */
+export const mediaSupersedeWrite = g.ChangeSet.empty(Timeback)
+  .insert(
+    MediaSuperseded,
+    g.query(Timeback).rule((r) => r.find({ ...supersedingFile, urlDigest: supersededDigest })),
+  )
+  .insert(
+    MediaFile,
+    g.query(Timeback).rule((r) => r.find(supersedingFile)),
+  );
+
+/**
  * The revision floor, written once at the freeze, after TimeBack takes its last write: the
  * greatest revision upstream committed across items, tests and stimuli, tombstoned rows included,
  * read after the write pause (`floor`, as the driver gives it), its documents' greatest row
@@ -2582,8 +2689,9 @@ const putVersion = {
  * The one decision of a PUT, made once before it writes: the change it inserts where it stores
  * something new, its seq, revision, times and version, each fact's seq, and which facts it writes
  * (`newVersion`, where its sent digest is not the current version's; `setsMetadata`, `claimsOwner`,
- * `setsTools`). No row where the PUT is not admitted or stores nothing new, so it writes nothing
- * and its revision and `updatedAt` stay as they were.
+ * `setsTools`), and the sent digest a new version holds (`sent`, the PUT's own). No row where the
+ * PUT is not admitted or stores nothing new, so it writes nothing and its revision and `updatedAt`
+ * stay as they were.
  */
 const putAdvanced = g.query(Timeback).rule((r) => {
   const subject = r.relation("subject", putSubjectFields);
@@ -2622,7 +2730,8 @@ const putAdvanced = g.query(Timeback).rule((r) => {
     (y) => g.Type.cast(y, g.natural),
     c.seq,
   );
-  const newVersion = g.Logic.ne(g.Crypto.sha256(g.Bytes.fromBase64(putVersion.sentKey)), current);
+  const sent = g.Crypto.sha256(g.Bytes.fromBase64(putVersion.sentKey));
+  const newVersion = g.Logic.ne(sent, current);
   const setsMetadata = r.exists(metadataChange, {});
   const claimsOwner = r.exists(ownerClaim, {});
   const setsTools = r.exists(toolsChange, {});
@@ -2677,6 +2786,7 @@ const putAdvanced = g.query(Timeback).rule((r) => {
         (y) => g.Type.cast(y, g.natural),
         c.revision,
       ),
+      sent,
       seq: nextSeq,
       setsMetadata: g.Logic.cond(setsMetadata, yes, false),
       setsTools: g.Logic.cond(setsTools, yes, false),
@@ -2702,6 +2812,7 @@ const advancedFields = {
   number: g.natural,
   ownerSeq: g.natural,
   revision: g.natural,
+  sent: g.sha256,
   seq: g.natural,
   setsMetadata: g.bool,
   setsTools: g.bool,
@@ -2788,14 +2899,11 @@ const putFacts = g.ChangeSet.empty(Timeback)
   .insert(
     VersionSent,
     g.query(Timeback).rule((r) => {
-      const { number } = g.v(r.relation("advanced", advancedFields), "sentOf");
+      const { number, sent } = g.v(r.relation("advanced", advancedFields), "sentOf");
 
-      return r.match(r.relation("advanced", advancedFields), { newVersion: true, number }).find({
-        identifier: putIdentifier,
-        kind: putKind,
-        number,
-        sent: g.Crypto.sha256(g.Bytes.fromBase64(putVersion.sentKey)),
-      });
+      return r
+        .match(r.relation("advanced", advancedFields), { newVersion: true, number, sent })
+        .find({ identifier: putIdentifier, kind: putKind, number, sent });
     }),
   )
   .insert(
@@ -3340,6 +3448,7 @@ const putAdvancedAtExpected = g.query(Timeback).rule((r) => {
     number: a.number,
     ownerSeq: a.ownerSeq,
     revision: a.revision,
+    sent: a.sent,
     seq: a.seq,
     setsMetadata: a.setsMetadata,
     setsTools: a.setsTools,
@@ -3352,6 +3461,98 @@ const putAdvancedAtExpected = g.query(Timeback).rule((r) => {
     .match(advanced, fields)
     .match(r.relation("expected", { revision: g.natural }), { revision: a.followed })
     .find(fields);
+});
+
+/**
+ * A re-munge's decision ("Media superseded"): a PUT's, where the version it sends was munged again
+ * from the text the key's current version was stored from (`storedFromOf`), so it adds a version
+ * exactly where its stored source differs from the current version's (`source`), an address the
+ * current version left absent now slotted to the file that supersedes it, and sets nothing else.
+ * The new version holds the current version's sent digest, not one of its own: it is the same
+ * document as its writer sent it (QTI-service's ruling K), restated, so a later PUT of those bytes
+ * still stores nothing, and a repaired version's raw form stays no change. No row where the source
+ * is the current version's, so a re-munge run again writes nothing (`unchanged`).
+ */
+const remungeAdvanced = g.query(Timeback).rule((r) => {
+  const admitted = putLiveWritable.bind({
+    admin: putAdmin,
+    identifier: putIdentifier,
+    kind: putKind,
+    ownOnly: putOwnOnly,
+    subject: r.relation("subject", putSubjectFields),
+  });
+  const greatest = putGreatestVersion.bind({ identifier: putIdentifier, kind: putKind });
+  const c = g.v(admitted, "remungedBefore");
+  const { number: top } = g.v(greatest, "remungedTop");
+  const { floor } = g.v(RevisionFloor, "remungeFloor");
+  const { sent } = g.v(VersionSent, "remungedSent");
+  const { source: stored } = g.v(VersionDocument, "remungedSource");
+  const now = stampedNow;
+  const yes = g.Type.literal(g.bool, true);
+  const no = g.Type.literal(g.bool, false);
+  const number = g.Logic.when(
+    g.Num.within(g.Num.add(g.Type.base(top), 1n), 0n, naturalTop),
+    (y) => g.Type.cast(y, g.natural),
+    top,
+  );
+
+  return r
+    .match(admitted, {
+      createdAt: c.createdAt,
+      hasMetadata: c.hasMetadata,
+      hasOwner: c.hasOwner,
+      hasTools: c.hasTools,
+      metadataSeq: c.metadataSeq,
+      ownerSeq: c.ownerSeq,
+      revision: c.revision,
+      seq: c.seq,
+      toolsSeq: c.toolsSeq,
+      updatedAt: c.updatedAt,
+      version: c.version,
+    })
+    .match(greatest, { number: top })
+    .match(RevisionFloor, { floor, source: "store" })
+    .match(VersionSent, { identifier: putIdentifier, kind: putKind, number: c.version, sent })
+    .match(VersionDocument, {
+      identifier: putIdentifier,
+      kind: putKind,
+      number: c.version,
+      source: stored,
+    })
+    .where(g.Logic.ne(putVersion.source, stored))
+    .find({
+      claimsOwner: no,
+      createdAt: c.createdAt,
+      floor,
+      followed: c.revision,
+      hasMetadata: c.hasMetadata,
+      hasOwner: c.hasOwner,
+      hasTools: c.hasTools,
+      metadataSeq: c.metadataSeq,
+      newVersion: yes,
+      number,
+      ownerSeq: c.ownerSeq,
+      revision: g.Logic.when(
+        g.Num.within(
+          g.Num.add(g.Logic.greatest(g.Type.base(c.revision), g.Type.base(floor)), 1n),
+          0n,
+          naturalTop,
+        ),
+        (y) => g.Type.cast(y, g.natural),
+        c.revision,
+      ),
+      sent,
+      seq: g.Logic.when(
+        g.Num.within(g.Num.add(g.Type.base(c.seq), 1n), 0n, naturalTop),
+        (y) => g.Type.cast(y, g.natural),
+        c.seq,
+      ),
+      setsMetadata: no,
+      setsTools: no,
+      toolsSeq: c.toolsSeq,
+      updatedAt: g.Logic.greatest(now, c.updatedAt, c.createdAt),
+      version: number,
+    });
 });
 
 /**
@@ -3381,6 +3582,15 @@ const putConditional = {
   ...putShared,
   admitted: putLiveAtExpected,
   advanced: putAdvancedAtExpected,
+} as const;
+
+/**
+ * A re-munge's decision ({@link remungeAdvanced}), its admission an unconditional PUT's.
+ */
+const remungeBound = {
+  ...putShared,
+  admitted: putLiveWritable,
+  advanced: remungeAdvanced,
 } as const;
 
 /**
@@ -3448,6 +3658,41 @@ export const putIfMatchTestPublished = g.ChangeSet.union(
 )
   .read("reply", () => testReplyRead)
   .bind(putConditional);
+
+/**
+ * A re-munge of an item ("Media superseded"): the swap job's restatement of a key's current version
+ * once an address it names is superseded (`mediaSupersedeWrite`), never a route's. Its version is
+ * published, as a PUT's is, from the text the current version was stored from (`storedFromOf`),
+ * munged again, and stored as the key's next version where its source differs
+ * ({@link remungeAdvanced}), with the current version's sent digest; otherwise it writes nothing.
+ * It answers the key's reply, or is refused as a PUT is (404, 403). Its caller is QTI's admin.
+ */
+export const remungeItemPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertItemWrite, putFacts),
+  putItemPublishFacts,
+)
+  .read("reply", () => itemReplyRead)
+  .bind(remungeBound);
+
+/**
+ * A re-munge of a stimulus, as {@link remungeItemPublished}.
+ */
+export const remungeStimulusPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertStimulusWrite, putFacts),
+  putPublishFacts,
+)
+  .read("reply", () => stimulusReplyRead)
+  .bind(remungeBound);
+
+/**
+ * A re-munge of a test, as {@link remungeItemPublished}.
+ */
+export const remungeTestPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertTestWrite, putFacts),
+  putTestPublishFacts,
+)
+  .read("reply", () => testReplyRead)
+  .bind(remungeBound);
 
 /**
  * A revival that publishes a new item package.
@@ -3957,6 +4202,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         liveFeedbackOf,
         mediaAbsentOf,
         mediaExtensionsOf,
+        mediaSupersedeWrite,
         mediaUrlsOf,
         modulePathsOf,
         putIfMatchItemPublished: g.clocked(putIfMatchItemPublished, clock),
@@ -3965,6 +4211,9 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         putItemPublished: g.clocked(putItemPublished, clock),
         putStimulusPublished: g.clocked(putStimulusPublished, clock),
         putTestPublished: g.clocked(putTestPublished, clock),
+        remungeItemPublished: g.clocked(remungeItemPublished, clock),
+        remungeStimulusPublished: g.clocked(remungeStimulusPublished, clock),
+        remungeTestPublished: g.clocked(remungeTestPublished, clock),
         revisionFloor,
         reviveItemPublished: g.clocked(reviveItemPublished, clock),
         reviveStimulusPublished: g.clocked(reviveStimulusPublished, clock),
@@ -3972,6 +4221,7 @@ export const timebackWriterOf = (limit: LoginLimit) =>
         reviveWrite: g.clocked(reviveWrite, clock),
         sourceOf,
         standingsOf,
+        storedFromOf,
         stimulusReplyOf,
         testReplyOf,
         ...keyReads,

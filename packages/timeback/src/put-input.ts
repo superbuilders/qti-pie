@@ -2,8 +2,8 @@
  * The one mapping from a publish's facts ({@link publishFactsOf}) to a write of the writer's login
  * that publishes a version: a PUT (`put<Kind>Published` and `putIfMatch<Kind>Published` of
  * `#timeback/logins.ts`, through {@link putInputOf} and {@link putIfMatchInputOf}), a create
- * (`create<Kind>Published`, {@link createInputOf}) and a revival (`revive<Kind>Published`,
- * {@link reviveInputOf}): the live
+ * (`create<Kind>Published`, {@link createInputOf}), a revival (`revive<Kind>Published`,
+ * {@link reviveInputOf}) and a re-munge (`remunge<Kind>Published`, {@link remungeInputOf}): the live
  * service's PUT and the load's corrections phase both state a new version through it, so a version
  * a PUT stores is the version a load of the same facts stores (QTI-service, 2026-12-11). Pantry's
  * facts of its package and Timeback's facts of its texts are host rows; its version, listing,
@@ -12,7 +12,7 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Option, Struct } from "effect";
 import { folded } from "#timeback/fold.ts";
 import type { MetadataFacts } from "#timeback/metadata.ts";
 import type { PublishedFacts } from "#timeback/publish.ts";
@@ -134,6 +134,21 @@ const byKind = <P>(published: PublishedFacts, params: P) => {
  */
 export const putInputOf = (published: PublishedFacts, caller: PutCaller, sets: PutSets) =>
   byKind(published, paramsOf(published, caller, sets));
+
+/**
+ * The input of a re-munge (`remunge<Kind>Published` of `#timeback/logins.ts`, "Media superseded")
+ * that restates its key's current version as `published`, munged again from the text it was stored
+ * from: an unconditional PUT's by QTI's admin that sets nothing beside its version, without the
+ * sent key, since the version keeps the current version's sent digest.
+ *
+ * @param published - The version's facts, as {@link publishFactsOf} made them.
+ * @returns The input, tagged by its document's kind.
+ */
+export const remungeInputOf = (published: PublishedFacts) =>
+  byKind(
+    published,
+    Struct.omit(paramsOf(published, { admin: true, ownOnly: false }, keepsStored), ["sentKey"]),
+  );
 
 /**
  * The input of a conditional PUT (with If-Match) that publishes `published` as its key's next
