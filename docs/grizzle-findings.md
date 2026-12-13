@@ -4981,3 +4981,89 @@ probe at loops 1,000, rows 1, correlated to the walked key through its `VersionD
 sources read where 50 suffice. Fix sought: an existence test over a union of rules reads its arms in rule
 order as `UNION ALL` and stops at the first row. Workaround: none. At `a0047237` the count reads at most the range's 51 sources, a live assertion of
 `raw-xml.db.test.ts`.
+
+## A migration folder that changes a unit's borrow mode and installs no SQL was classed COMPATIBLE, though clients of the old and new modes running at once break isolation (grizzle defect, item 197 LOCK-PROTOCOL-CLASS; met on grizzle's BULK-SET draft over T1, fixed by `afa4dc6a` (SCHEMA-195), an ancestor of the pin `5b29a12d`; lane TRAIN-L, 2026-12-13)
+
+grizzle's compatibility verdict (the one line `grizzle plan` and `grizzle migrate` print per schema, COMPATIBLE or
+BREAKING, from FENCE-COMPAT `3ce0a410`) classed a folder by its SQL alone. BULK-SET's draft folder `3_bulk-units`,
+which moves units' borrows from keyed to bulk, holds no SQL, so it printed COMPATIBLE. It is breaking for mixed
+clients: a client compiled at the old snapshot borrows keyed and skips the unit lock a bulk client takes, so old and new
+clients running at once leave an isolation hole. The one safe route for such a change is a coordinated deploy: every
+writer stopped, the application among them, then migrate, then redeploy with the new served files.
+
+Cause (grizzle, item 197): the classifier read a folder's SQL only, and a change of lock protocol is not SQL. Fix: the
+installation records its lock protocol, a digest of its lock order, as the body of `__grizzle_<root>.__lock_protocol()`
+(`packages/engine/src/physical/ddl/lock-protocol.ts`, whose header names item 197); a change of the order replaces that
+function, a `CREATE OR REPLACE` the folder classifier reads as breaking, so the snapshot guard admits no client of the
+old protocol past it. It landed in `afa4dc6a`, the SCHEMA-195 commit.
+
+Checked beside it: SEALED-REPEAT's folder `3_sealed-repeat` (item 194, grizzle `98ea00b807`), also SQL-less, is
+genuinely COMPATIBLE: its lock protocol is T1's, and grizzle gave a written verdict that mixed T1 and 194 clients are
+safe.
+
+Status: FIXED at the pin. Workaround: none in code; Gate A takes grizzle's mixed-client verdict, not the plan line
+alone.
+
+## A TEMPLATE copy of an installation cannot migrate: its roles' prefix is the original database's name, and the copy's own name prefixes no role (SQLSTATE 42704) (finding, not triaged; at the 195 pin `5b29a12d`, lane FILTER-F, 2026-12-13)
+
+FILTER-F, timing the 195 crossing at full size, copied the loaded store `metis_filterf2` with `CREATE DATABASE …
+TEMPLATE` to `metis_filterf2_195`, to migrate the copy. Migrate refused with SQLSTATE 42704 (undefined object). Every
+role grizzle installs is `<database>__<role>` (pantry's `scripts/db.sh`: the database's name is its installation's
+role prefix). A copy holds the original's objects and grants, which name the original's roles, while migrate looks for
+roles under the copy's own name, where none exist.
+
+Cause: recorded only as "role prefix = db name; 42704". Not recorded: the statement that failed, the role it named, and
+whether the defect is grizzle's (migrate assuming the prefix is the database's name) or the naming rule pantry chose.
+No `file:line` cause, no reproduction and no grizzle item number are recorded.
+
+Status: OPEN, not triaged. Workaround: a fresh install at `52c65d68` into `metis_filterf2_195`, loaded with the same
+data. An installation copied by template is not a way to rehearse a migration.
+
+## A stored table a migration rebuilds is dropped and filled again inside one breaking folder, so the rebuild cannot be staged ahead of a crossing as a compatible step (grizzle limit; at the pin `5b29a12d`, lanes COUNT-LIVE and TRAIN-L, 2026-12-13)
+
+The 42P07 half of a stored rebuild, its access indexes created under names the old table still held, is the entry "A
+rebuilt stored table's unchanged access indexes are created again …" above, fixed by grizzle `cca35903` (an ancestor of
+the pin): the index is built under a temporary name, concurrently, and swapped in at publish, and a name collision is
+an internal compiler error at draft time.
+
+What stays is the rebuild's shape. COUNT-LIVE's migration rebuilds `LiveEntry`, `LiveFacet` and `LiveOwner`; at the pin
+grizzle drops and fills a rebuilt stored table in the one breaking folder of the migration, so the fill cannot run
+early, beside the old table and the clients reading it, as a compatible step, with only the swap left for the crossing.
+COUNT-LIVE could ride the 195 crossing only if its rebuild measured seconds at full size.
+
+Status: OPEN, a post-freeze ask of grizzle: a staged rebuild of a stored table (fill beside the standing table, swap at
+the crossing). Not recorded: an item number. Workaround: none; a rebuild waits for a crossing that can take its whole
+fill.
+
+## A plan law's verdict depends on the statistics of tiny tables, so filters.db's row 6 is flaky under concurrent suites (grizzle defect, item 205; at the pins `afa4dc6a` and `5b29a12d`, lanes TRAIN-L and FILTER-F, 2026-12-13)
+
+The plan law in `packages/timeback/src/filters.db.test.ts` for GRADE's row 6 (`subject=Math` beside `type=choice`:
+an item's subject is driven from the item facet's tests, type tested a key, never the type's keys) was red at
+`afa4dc6a`, the 195 image's pin, with sequential scans; it passed at `5b29a12d`, and was red again in the 195b gate on
+qti-pie `35931798`.
+
+Cause (grizzle): the plan the law reads depends on the statistics PostgreSQL holds for the test's tiny tables under a
+generic plan (`pg_class` state), which concurrent suites leave in different states; it is not a regression of any
+commit. No `file:line` cause is recorded. grizzle owns it as item 205: a plan law independent of tiny-table statistics.
+
+Separate from it: at full size FILTER-F found row 6 10 to 16 percent slower at 195 than at T1, answers equal, from
+PERKEY-BOUND A's facet lowering; that is a cost regression, not this flake.
+
+Status: OPEN, item 205 (no grizzle commit names it on the hub's `main`). Workaround: none; the law stays as written.
+Reproduction: the test above under a concurrent run of the database suites.
+
+## A warm item publish takes 82 relation locks against the budget of 63, from SEALED-REPEAT's founding probe (grizzle regression; caused by `98ea00b807`, an ancestor of the pin `5b29a12d`; owned by grizzle's FOUNDING-PROBE in SCHEMA-195-L3; lane TRAIN-L, 2026-12-13)
+
+`packages/pantry/src/qti/publish-budget.db.test.ts` holds a warm item publish to 63 relation locks (`warmLockBudget`).
+The 195b gate at grizzle `5b29a12d` took 82, 19 over. The lock capture (`~/.cache/qti-pie/research/LOCKS-195/`,
+`warm-publish-locks.diff.tsv`): the warm publish takes ACCESS SHARE on 17 client tables and their primary keys that
+T1's does not (`custom_operator_call`, `media`, `media_reference`, `document_reference`, `scorer_rubric` among them),
+so the F-LOCKS statement of a write's locks no longer holds.
+
+Cause (grizzle): `98ea00b807` (SEALED-REPEAT, item 194) borrows a key's lock only where a `NOT EXISTS` probe finds no
+founded row, and probes once per member relation of the Package unit, adding the 17 tables and their keys. Fix: lane
+FOUNDING-PROBE, one probe per unit key against the founding table, expected to bring the warm publish to about 49; it
+lands in SCHEMA-195-L3.
+
+Status: OPEN (no FOUNDING-PROBE or SCHEMA-195-L3 commit on the hub's `main` yet). Workaround: none; the budget is not
+raised, and qti-pie's landing of `85af0358` and `35931798` waits for the fix's sha and a repin.
