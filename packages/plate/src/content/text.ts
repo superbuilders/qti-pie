@@ -4,11 +4,15 @@
  * image's alternative text, and whether a label's content names anything. The server names a part
  * from these when its content alone would leave it nameless.
  *
- * Two readers are told apart. The placement primitive's announcements and a select's typeahead read
- * a part's text, as `textContent` gives it, then its `aria-label`, and never an image's `alt`, so a
- * chip whose content is a picture needs a `label` of its own ({@link showsText}). A label element,
- * an Inline Choice's `qti-label`, names its control through the accessible-name computation, which
- * does read `alt` and `aria-label` ({@link namesSomething}).
+ * Two readers are told apart. A select's typeahead reads a part's text, as `textContent` gives
+ * it, then its `aria-label`, and never an image's `alt`. A label element, an Inline Choice's
+ * `qti-label`, names its control through the accessible-name computation, which does read `alt`
+ * and `aria-label` ({@link namesSomething}). Where plate names a part itself, a choice, a chip, a
+ * target, a part holding a formula, it names it by one walk of its content in document order, as
+ * the accessible-name computation reads content (`named`, {@link choiceText}): each text, each
+ * image's `alt`, an element's own `aria-label` in place of what it holds, each formula as it says
+ * it, nothing hidden from assistive technology; so "Up arrow 10%" and "Down arrow 10%" are two
+ * names, and no hidden formula's tokens leak into one.
  *
  * @module
  * @see https://www.w3.org/TR/accname-1.2/#comp_name_from_content
@@ -634,24 +638,61 @@ export const formulaText = (formula: {
 };
 
 /**
- * How a reading of content takes its formulas: `said`, each as the text it says
- * ({@link formulaText}); `unread`, as nothing, as Chrome reads a name from content, which takes no
- * MathML, `alttext` included.
+ * How a reading of content takes what it shows: `named`, as the accessible-name computation reads
+ * content, each formula as the text it says ({@link formulaText}), an image as its `alt` and an
+ * element carrying a non-blank `aria-label` as that label in place of what it holds; `said`, its
+ * text and each formula as the text it says, no `alt` and no `aria-label`; `unread`, its text
+ * alone, as Chrome reads a name from content, which takes no MathML, `alttext` included.
  */
-type Formulas = "said" | "unread";
+type Reading = "named" | "said" | "unread";
 
 /**
- * Give the text nodes show, at any depth, as the page writes them: each text as written, a notice
- * as plate's Notice part writes it, a formula as its reading takes it, set apart by spaces, nothing
- * below an element hidden from assistive technology, and nothing of an interaction's or another
- * content module's node, which no choice's content holds.
+ * Give an element's own `aria-label`, collapsed, empty where it carries none or a blank one.
+ *
+ * @param attributes The element's attributes.
+ * @returns The label.
+ */
+const ownLabel = (attributes: readonly BodyAttribute[]): string =>
+  Option.match(bodyAttributeOf(attributes, "aria-label"), {
+    onNone: () => "",
+    onSome: collapsedText,
+  });
+
+/**
+ * Give an image's `alt`, collapsed, empty where it has none.
+ *
+ * @param attributes The image's attributes.
+ * @returns The alternative text.
+ */
+const altOf = (attributes: readonly BodyAttribute[]): string =>
+  Option.match(bodyAttributeOf(attributes, "alt"), { onNone: () => "", onSome: collapsedText });
+
+/**
+ * Tell whether a formula is hidden from assistive technology by its own `aria-hidden`.
+ *
+ * @param formula The formula's `math` element.
+ * @param formula.attributes Its attributes.
+ * @returns Whether it carries `aria-hidden="true"`.
+ */
+const hiddenFormula = (formula: {
+  readonly attributes: readonly { readonly name: string; readonly value: string }[];
+}): boolean =>
+  formula.attributes.some(({ name, value }) => name === "aria-hidden" && trimmed(value) === "true");
+
+/**
+ * Give the text nodes show, at any depth, in document order, as a reading takes it: each text as
+ * written, a notice as plate's Notice part writes it, a formula, an image and an element's own
+ * `aria-label` as the reading takes them ({@link Reading}), each set apart by spaces, nothing below
+ * an element or of a formula hidden from assistive technology, and nothing of an interaction's or
+ * another content module's node, which no choice's content holds.
  *
  * @param nodes The content, as the redacted body holds it.
  * @param locale The locale a notice's text is written in.
- * @param formulas How the reading takes a formula.
+ * @param reading What the reading takes.
  * @returns The text, concatenated, its whitespace as written.
+ * @see https://www.w3.org/TR/accname-1.2/#computation-steps
  */
-const textOf = (nodes: readonly RedactedNode[], locale: Locale, formulas: Formulas): string =>
+const textOf = (nodes: readonly RedactedNode[], locale: Locale, reading: Reading): string =>
   nodes
     .map((node) => {
       if (node.kind === "text") {
@@ -659,11 +700,24 @@ const textOf = (nodes: readonly RedactedNode[], locale: Locale, formulas: Formul
       }
 
       if (node.kind === "element") {
-        return hidden(node.attributes) ? "" : textOf(node.children, locale, formulas);
+        if (hidden(node.attributes)) {
+          return "";
+        }
+
+        const label = reading === "named" ? ownLabel(node.attributes) : "";
+        const alt = reading === "named" && node.tag === "img" ? altOf(node.attributes) : "";
+
+        if (label !== "" || alt !== "") {
+          return ` ${label === "" ? alt : label} `;
+        }
+
+        return textOf(node.children, locale, reading);
       }
 
       if (node.kind === "content" && node.element === "math") {
-        return formulas === "said" ? ` ${formulaText(node.node)} ` : "";
+        return reading === "unread" || hiddenFormula(node.node)
+          ? ""
+          : ` ${formulaText(node.node)} `;
       }
 
       return node.kind === "unsupported"
@@ -694,6 +748,18 @@ export const shownText = (nodes: readonly RedactedNode[], locale: Locale): strin
  */
 const showsText = (nodes: readonly RedactedNode[], locale: Locale): boolean =>
   collapsedText(textOf(nodes, locale, "unread")) !== "";
+
+/**
+ * Give the name content gives the part holding it, as the accessible-name computation reads
+ * content, in document order: its text, each image's `alt`, an element's own `aria-label` in place
+ * of what it holds, each formula as it says it, nothing hidden ({@link textOf}'s `named`).
+ *
+ * @param nodes The content.
+ * @param locale The locale a notice's text is written in.
+ * @returns The name, collapsed; empty when the content names nothing.
+ */
+const namedText = (nodes: readonly RedactedNode[], locale: Locale): string =>
+  collapsedText(textOf(nodes, locale, "named"));
 
 /**
  * Give the alternative text of the first image the content shows that has one: an `img`'s `alt`,
@@ -774,11 +840,12 @@ export interface Place {
 }
 
 /**
- * Give the text a choice is known by: its content's text, each formula as it says it; else, for
- * content that shows none, its `object-label`, else its image's alternative text, else the
- * `aria-label` an element of it carries, else "Choice n of count", `n` its place among its set as
- * presented. A select's typeahead finds an Inline Choice's choice by it, and a review's
- * "Right answer: …" names one by it.
+ * Give the text a choice is known by: for content that shows no text, its `object-label` where it
+ * has one; else the name its content gives ({@link namedText}: its text, its images' alternative
+ * texts and its elements' own `aria-label`s in document order, each formula as it says it); else
+ * "Choice n of count", `n` its place among its set as presented. A select's typeahead finds an
+ * Inline Choice's choice by it, and a review's "Right answer: …" names one by it, so two choices
+ * that differ only in a picture's `alt` have two names.
  *
  * @param content The choice's content.
  * @param objectLabel A `qti-gap-img`'s `object-label`, none for any other choice.
@@ -792,25 +859,20 @@ export const choiceText = (
   place: Place,
   locale: Locale,
 ): string => {
-  const text = shownText(content, locale);
   const label = collapsedText(Option.getOrElse(objectLabel, () => ""));
 
-  if (text !== "") {
-    return text;
-  }
-
-  if (label !== "") {
+  if (label !== "" && shownText(content, locale) === "") {
     return label;
   }
 
-  return (
-    imageText(content) ??
-    labelText(content) ??
-    message(locale, "choiceOf", {
-      count: numeral(locale, place.count),
-      n: numeral(locale, place.n),
-    })
-  );
+  const named = namedText(content, locale);
+
+  return named === ""
+    ? message(locale, "choiceOf", {
+        count: numeral(locale, place.count),
+        n: numeral(locale, place.n),
+      })
+    : named;
 };
 
 /**
@@ -827,15 +889,14 @@ export const holdsFormula = (nodes: readonly RedactedNode[]): boolean =>
   );
 
 /**
- * Give the name a part takes from content that shows a formula: the content's text with each
- * formula said by {@link formulaText} ({@link shownText}), for the part to carry as its own
- * `aria-label`, since a name Chrome computes from the content reads no MathML, `alttext` included,
- * and the rendered `math` carries no label of its own. None for content that shows no formula,
- * whose name a computation from content reads whole.
+ * Give the name a part takes from content that shows a formula: the name the content gives
+ * ({@link namedText}), each formula said by {@link formulaText} and each image by its `alt`, for
+ * the part to carry as its own `aria-label`, since a name Chrome computes from the content reads no
+ * MathML, `alttext` included, and the rendered `math` carries no label of its own. None for content
+ * that shows no formula, whose name a computation from content reads whole.
  *
- * None too where that text is empty, a formula of spaces alone among it: an empty `aria-label`
- * would name the part nothing in place of what a computation from its content reads, an image's
- * `alt` beside the formula among it.
+ * None too where that name is empty, a formula of spaces alone: an empty `aria-label` would name
+ * the part nothing.
  *
  * @param nodes The content.
  * @param locale The locale of plate's own text.
@@ -846,29 +907,26 @@ export const formulaName = (nodes: readonly RedactedNode[], locale: Locale): str
     return undefined;
   }
 
-  const name = shownText(nodes, locale);
+  const name = namedText(nodes, locale);
 
   return name === "" ? undefined : name;
 };
 
 /**
- * Name a chip or a target whose content shows no text, as UI SDK's announcements read a part's
- * text and never an image's `alt`, or shows a formula, whose text on the page runs its tokens
- * together ("1250×24×60" for a fraction): its {@link choiceText}, which says each formula as
- * {@link formulaText} does.
+ * Name a chip or a target, always, by its {@link choiceText}: the name its content gives, read in
+ * document order, an image by its `alt`, a formula as {@link formulaText} says it, nothing hidden.
+ * The part's text on the page reads no `alt`, runs a formula's tokens together ("1250×24×60" for a
+ * fraction) and holds a hidden formula's tokens, so no part is left to a name read from its text.
  *
  * @param content The choice's content.
  * @param objectLabel A `qti-gap-img`'s `object-label`, none for any other choice.
  * @param place The choice's place among its set as presented.
  * @param locale The locale of plate's own text.
- * @returns The name, undefined where the content shows text and no formula, which names the part.
+ * @returns The name, never empty.
  */
 export const chipName = (
   content: readonly RedactedNode[],
   objectLabel: Option.Option<string>,
   place: Place,
   locale: Locale,
-): string | undefined =>
-  showsText(content, locale) && !holdsFormula(content)
-    ? undefined
-    : choiceText(content, objectLabel, place, locale);
+): string => choiceText(content, objectLabel, place, locale);

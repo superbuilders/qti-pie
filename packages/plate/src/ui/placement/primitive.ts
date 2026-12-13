@@ -670,16 +670,20 @@ export const placement = definePrimitive({
     };
 
     /**
-     * Read a chip's visible text, for an announcement.
+     * Read a chip's name, for an announcement: the `aria-label` its caller named it by, as a
+     * target's is read ({@link targetName}), else its own text.
      *
      * @param chip A chip identifier.
      * @param at Where it is, when it has several elements.
-     * @returns Its text, or its `aria-label` when it shows none.
+     * @returns Its name.
+     * @constraint UI SDK's `labelOf` is a typeahead's reading, a part's visible text before its
+     *   `aria-label`, which reads no image's `alt` and runs a formula's tokens together, so an
+     *   announcement would name "Up arrow 10%" and "Down arrow 10%" alike, "10%".
      */
     const chipName = (chip: string, at: Place): string => {
       const el = chipElement(chip, at);
 
-      return el === undefined ? "" : labelOf(el);
+      return el === undefined ? "" : (el.getAttribute("aria-label") ?? labelOf(el));
     };
 
     /**

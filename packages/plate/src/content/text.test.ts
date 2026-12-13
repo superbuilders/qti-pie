@@ -1,10 +1,11 @@
 /**
  * The name a part takes from content that shows a formula (`formulaName` in
- * `#plate/content/text.ts`), which the part carries as its `aria-label`: an `aria-label` that is
- * empty names nothing (WAI-ARIA 1.2, `aria-label`: "Authors MUST NOT specify an empty
- * `aria-label`"; accessible name computation step 2D reads it only when "not the empty string"), so
- * content whose formulas say nothing gives no label, and the part keeps the name a computation from
- * its content reads, an image's `alt` beside the formula among it.
+ * `#plate/content/text.ts`), which the part carries as its `aria-label`, in place of the name a
+ * computation from its content reads: so it reads what that computation reads beside the formula,
+ * an image's `alt` (accessible name computation 1.2, step 2F, each child's name in turn, an `img`'s
+ * from its `alt`), and an `aria-label` that would be empty is none (WAI-ARIA 1.2, `aria-label`:
+ * "Authors MUST NOT specify an empty `aria-label`"; step 2D reads it only when "not the empty
+ * string").
  *
  * @module
  */
@@ -47,7 +48,11 @@ const spaceBesideImage: readonly RedactedNode[] = [
 ];
 
 describe("the name content showing a formula gives its part", () => {
-  it("is none where its formulas say nothing, so no empty aria-label overrides the image's alt", () => {
-    assert.strictEqual(formulaName(spaceBesideImage, "en"), undefined);
+  it("reads the image's alt beside a formula that says nothing", () => {
+    assert.strictEqual(formulaName(spaceBesideImage, "en"), "triangle");
+  });
+
+  it("is none where the content says nothing at all, so no empty aria-label names the part", () => {
+    assert.strictEqual(formulaName(spaceBesideImage.slice(0, 1), "en"), undefined);
   });
 });
