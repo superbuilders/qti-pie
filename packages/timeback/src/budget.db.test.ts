@@ -145,9 +145,9 @@ const metadataPerKey = 31;
  * HIST-CONTENT). At L′'s from-scratch regeneration (qti-pie 27202996) a key costs 56, owned 61, at
  * grizzle e832127c and e09f6a89 alike (lane BASE-REDS, 2026-12-12): `DocumentChange` 25 where it
  * was 30, `CurrentChange`'s stored rows 2 where they were 3, and `DocumentVersion` none where it
- * was 1.
+ * was 1. Beside them, the probes of "Closed key current" ({@link closedKeyCurrentPerKey}).
  */
-const metadataRegressedPerKey: Readonly<Record<string, number>> = {
+const metadataBeforeClosedKeyPerKey: Readonly<Record<string, number>> = {
   ChangeRevision: 4,
   CurrentChange: 2,
   DocumentChange: 25,
@@ -163,6 +163,33 @@ const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   VersionListing: 3,
   __timeback_key_head: 2,
 };
+
+/**
+ * The descents "Closed key current" (lane LIVE-COUNT) adds a key a write moves, its bound a probe
+ * of each relation the law joins at the written key, one B-tree descent each: `KeyClosed` 2, its
+ * judge over the key's moved `LiveEntry` row and its judge over the key's moved `CurrentChange` row
+ * each probing the key's close, and `CurrentChange` 1, the judge over the moved live entry probing
+ * the key's current change. Derived here, never re-measured, so a judge that reads more fails.
+ */
+const closedKeyCurrentPerKey: Readonly<Record<string, number>> = { CurrentChange: 1, KeyClosed: 2 };
+
+/**
+ * The descents a key makes of each relation at qti-pie's pin: {@link metadataBeforeClosedKeyPerKey}
+ * and {@link closedKeyCurrentPerKey}, summed relation by relation.
+ */
+const metadataRegressedPerKey: Readonly<Record<string, number>> = Object.fromEntries(
+  [
+    ...new Set([
+      ...Object.keys(metadataBeforeClosedKeyPerKey),
+      ...Object.keys(closedKeyCurrentPerKey),
+    ]),
+  ]
+    .toSorted()
+    .map((relation) => [
+      relation,
+      (metadataBeforeClosedKeyPerKey[relation] ?? 0) + (closedKeyCurrentPerKey[relation] ?? 0),
+    ]),
+);
 
 /**
  * The descents an owned key makes of each relation in an `itemsMetadataWrite` call, held exactly

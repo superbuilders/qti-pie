@@ -2515,11 +2515,13 @@ const itemFacetIdentifierListingOf = (order: "asc" | "desc") =>
   itemFacetDrivenOf.orderBy(["identifier", order], ["at", order]);
 
 /**
- * A filtered list's `total` driven by no clause: the count of the keys it lists.
+ * A filtered list's `total` driven by no clause: the count of the rows {@link filteredOf}, which its
+ * pages read, holds, so its total and its pages are one relation by construction (lane
+ * LIVE-COUNT).
  */
 export const filterCountOf = g.answered(
   g.query(TimebackLists).rule((r) => {
-    const listed = matching.bind({
+    const listed = filteredOf.bind({
       ...clausesOf(r),
       ...clausesOf(r),
       ...clausesOf(r),
@@ -2528,9 +2530,11 @@ export const filterCountOf = g.answered(
       ...clausesOf(r),
       kind: listKind,
     });
-    const { identifier } = g.v(listed, "counted");
+    const { at, createdAt, identifier, ordinal, titleOrder, updatedAt } = g.v(listed, "counted");
 
-    return r.match(listed, { identifier }).find({ found: r.count() });
+    return r
+      .match(listed, { at, createdAt, identifier, kind: listKind, ordinal, titleOrder, updatedAt })
+      .find({ found: r.count() });
   }),
 );
 

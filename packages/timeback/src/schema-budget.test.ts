@@ -123,9 +123,11 @@ const tableBudget = 68;
  * PARETO-RAW, +2). `VersionPrompt`'s `(kind, identifier)`, the one pass `filterPrompt*` reads an
  * items' `search=` by, grizzle serving no read by a sequential scan (lane FILTER-F c10, +1).
  * `MediaSuperseded`'s key, its address's digest, whose containment of a superseding file references
- * `MediaFile`'s own key (lane MEDIA-SUPERSEDE, +1). As generated.
+ * `MediaFile`'s own key (lane MEDIA-SUPERSEDE, +1). `KeyClosed`'s key `(identifier, kind)`, which
+ * "Closed key current"'s judge probes at a key and `openKeysOf` probes a stored key by (lane
+ * LIVE-COUNT, +1). As generated.
  */
-const indexBudget = 141;
+const indexBudget = 142;
 
 /**
  * The stored texts whose length the installation generates beside them: pantry's `Content` alone.

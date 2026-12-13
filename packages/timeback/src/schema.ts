@@ -188,6 +188,10 @@ export const documentLaws = {
     source:
       "timeback-qti-merge plan §2, Neon round (c) 11, timeback-layer-review B7 and QTI-service's ruling of 2026-12-11: renames per interaction and set, each new identifier one source identifier's, one rename forward per (response, set, old), never the identity",
   },
+  "Closed key current": {
+    source:
+      "lane LIVE-COUNT (2026-12-13; the coordinator's and QTI-service's rulings the same day): PS-1280's T0 load had its final withdrawals skipped, which left 282,816 keys whose latest change was a revision-less history row, counted by a list's total and served by none of its pages or reads; a key is closed by the write that states its current row (a create, or the load's call of its last planned change) or by the loader's close of a verified key, and every live entry of a closed key is its current change, judged in the key's unit, so a later revision-less history row at a closed key is refused at COMMIT and a history loaded one call a change before its close stays legal; whether every key was closed is the done gate's read (openKeysOf), not a law",
+  },
   "Content JSON": {
     source:
       "Echo (QTI-service, 2026-12-11): QTI-service's JSON of a source is a function of the source, so it is keyed by the source's digest, stored once; a version TimeBack kept only in its history has none, since beyond-qti-2 9d08345 kept no JSON there and served none for ?version=N (lane HIST-CONTENT); T-ADMIT: it carries the source as rawXml through one slot, filled with the served source, so each source is sent and stored once",
@@ -569,6 +573,19 @@ export const RevisionFloor = named(
     },
     ["source"],
   ),
+);
+
+/**
+ * A closed key: one whose current row its writes have stated, its create's change 0, the load's
+ * call of its last planned change, or the loader's close of a key the done gate verified ("Closed
+ * key current"). From then on every live entry of the key is its current change
+ * ({@link ClosedWithoutCurrent}). In the key's unit, so every write of the key and its close take
+ * turns at the key's borrow. Insert-only: a close stated again is an exact repeat and inserts
+ * nothing.
+ */
+export const KeyClosed = named(
+  "Closed key current",
+  g.relation("KeyClosed", { ...keyed }, ["identifier", "kind"]),
 );
 
 /**
@@ -2110,6 +2127,7 @@ export const TimebackStored = g.schema.extend(
     ChangeSource,
     DocumentKey,
     RevisionFloor,
+    KeyClosed,
     RepairedRevision,
     Standing,
     DocumentChange,
@@ -4269,9 +4287,49 @@ export const LiveOwner = g.derived(
  * relation it reads, and the law that a live key has one current owner. Every login of the
  * installation is over it, so each write keeps them.
  */
+/**
+ * Each live entry ({@link LiveEntry}) of a closed key ({@link KeyClosed}) that has no current
+ * change ({@link CurrentChange}): what "Closed key current" holds empty, every row of it contained
+ * in a current change that by its definition it has none of. A key's changes are one gapless chain
+ * ("Changes gapless": `(kind, identifier, seq)` a key and each seq's predecessor stated), so it has
+ * one change no change follows; `LiveEntry`'s row and `CurrentChange`'s are each that change, so
+ * where both stand they are one, and the law's emptiness makes every live entry of a closed key its
+ * current change, live: what a list's pages, its counts and a read by key serve alike (lane
+ * LIVE-COUNT). Every relation it reads is the key's unit's, read at the key, its negation
+ * correlated there, so it is unit-local: the law is judged in the unit of each key a write touched,
+ * under that write's borrow of the key, so a history call and the key's close take turns and no
+ * close commits beside an unrevised live entry of its key. A key not closed holds no row of it, so
+ * a history loaded one call a change stays legal until its key closes. Its rule reads the closed
+ * keys first: the law's full violation query, which the migration that adds it runs, walks
+ * `KeyClosed` (empty at that migration) and probes `LiveEntry` and `CurrentChange` a closed key,
+ * where read from `LiveEntry` first it walked every live entry, 6.35M on PS-1280, inside the
+ * migration's refusal window.
+ */
+export const ClosedWithoutCurrent = g.derived(
+  "ClosedWithoutCurrent",
+  g.query(Timeback).rule((r) => {
+    const { identifier, kind } = g.v(KeyClosed, "closedKey");
+
+    return r
+      .match(KeyClosed, { identifier, kind })
+      .match(LiveEntry, { identifier, kind })
+      .where(r.not(CurrentChange, { identifier, kind }))
+      .find({ identifier, kind });
+  }),
+);
+
 export const TimebackLists = g.schema.extend(
   [Timeback],
   "TimebackLists",
-  [LiveFacet, LiveOwner],
-  [named("Owner live once", g.key(g.on(LiveOwner, "identifier", "kind")))],
+  [LiveFacet, LiveOwner, ClosedWithoutCurrent],
+  [
+    named("Owner live once", g.key(g.on(LiveOwner, "identifier", "kind"))),
+    named(
+      "Closed key current",
+      g.contained(
+        g.on(ClosedWithoutCurrent, "identifier", "kind"),
+        g.on(CurrentChange, "identifier", "kind"),
+      ),
+    ),
+  ],
 );

@@ -89,6 +89,7 @@ import {
   ListFactValue,
   ListFold,
   PromptFold,
+  KeyClosed,
   LiveEntry,
   MediaAbsent,
   MediaAddress,
@@ -1777,7 +1778,8 @@ const keyRow = g.query(Timeback).rule((r) => {
  * floor (past the greatest bigint, which the floor's own law keeps out of reach, the floor itself,
  * which "Above the floor" refuses and nothing reaches), with its key. Before the freeze no floor
  * stands, so it inserts no change, and its key, which no change names, is refused ("Current
- * change").
+ * change"). It closes its key ({@link KeyClosed}): its change 0 is its current row, with its
+ * revision.
  */
 export const createWrite = g.ChangeSet.empty(Timeback)
   .insert(
@@ -1825,7 +1827,16 @@ export const createWrite = g.ChangeSet.empty(Timeback)
     }),
   )
   .insertAll(changeFacts)
-  .insert(DocumentKey, keyRow);
+  .insert(DocumentKey, keyRow)
+  .insert(
+    KeyClosed,
+    g.query(Timeback).rule((r) =>
+      r.find({
+        identifier: g.param("identifier", DocumentIdentifier),
+        kind: g.param("kind", g.closedId(DocumentRoot)),
+      }),
+    ),
+  );
 
 /**
  * A change of a live key: inserted only where the change it read (`read`, with `seq` the one after)
@@ -2018,6 +2029,39 @@ export const loadWrite = g.ChangeSet.empty(Timeback).insertAll({
   DocumentKey: [],
   RepairedRevision: [],
 });
+
+/**
+ * The loader's close of keys ("Closed key current"): each a `KeyClosed` row, stated by the done
+ * gate for every key its pairing verified holding its plan's head, in batches, and by the load in
+ * the call after a key's last planned change. A key closed already is an exact repeat, which
+ * inserts nothing, so a batch run again answers `unchanged`; a key whose latest live change has no
+ * revision is refused, the batch with it, naming the law. Each row borrows its key's unit, so a
+ * close and every other write of the key take turns.
+ */
+export const closeKeysWrite = g.ChangeSet.empty(Timeback).insertAll({ KeyClosed: [] });
+
+/**
+ * The keys of a kind no write has closed ({@link KeyClosed}), in identifier order, a page at a
+ * time: what the done gate reads, empty, before the store is loaded (lane LIVE-COUNT). A walk of
+ * the kind's `DocumentKey` rows with one probe of `KeyClosed`'s key a row, O(keys of the kind)
+ * whole, O(log n + offset + size) a page.
+ */
+export const openKeysOf = g.answered(
+  g.paged(
+    g
+      .query(Timeback)
+      .rule((r) => {
+        const kind = g.param("kind", g.closedId(DocumentRoot));
+        const { identifier } = g.v(DocumentKey, "openKey");
+
+        return r
+          .match(DocumentKey, { identifier, kind })
+          .where(r.not(KeyClosed, { identifier, kind }))
+          .find({ identifier, kind });
+      })
+      .orderBy(["identifier", "asc"]),
+  ),
+);
 
 /**
  * Outside media addresses' verdicts as a published write states them ("Media address", "Media
@@ -4393,6 +4437,7 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
     sla: timebackLoaderSla,
     workload: [
       g.workload(Loader, {
+        closeKeysWrite,
         documentOf,
         feedbackLoad,
         feedbackRowsOf,
@@ -4408,6 +4453,7 @@ export const timebackLoaderOf = (limit: LoginLimit) =>
         mediaExtensionsOf,
         mediaUrlsOf,
         mediaVerdictsWrite,
+        openKeysOf,
         rawXmlPendingOf,
         storedContentOf,
         versionDigestsOf,
@@ -4576,27 +4622,27 @@ const identifierSearchListingOf = (order: "asc" | "desc") =>
   searchMatchesOf.orderBy(["identifier", order], ["at", order]);
 
 /**
- * A kind's count of live keys: a list's `total` with no filter. A count of every key of a kind can
+ * A kind's count of live keys: a list's `total` with no filter, the count of the rows
+ * {@link listedOf}, the one listing every `list*` member pages, holds, so a list's total and its
+ * pages are one relation by construction (lane LIVE-COUNT). A count of every key of a kind can
  * be kept in no row without every write of the kind waiting on that row (grizzle stores no
  * aggregate whose groups span units), so it counts `LiveEntry`'s range of the kind: its cost is
  * the kind's live keys, as TimeBack's count was.
  */
 export const liveCountOf = g.answered(
   g.query(Timeback).rule((r) => {
-    const e = g.v(LiveEntry, "counted");
+    const listed = listedOf.bind({ kind: listKind });
+    const e = g.v(listed, "counted");
 
     return r
-      .match(LiveEntry, {
+      .match(listed, {
         at: e.at,
         createdAt: e.createdAt,
         identifier: e.identifier,
-        identifierFolded: e.identifierFolded,
-        kind: listKind,
+        kind: e.kind,
         ordinal: e.ordinal,
-        titleFolded: e.titleFolded,
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
-        version: e.version,
       })
       .find({ live: r.count() });
   }),
