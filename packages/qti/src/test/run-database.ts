@@ -31,9 +31,33 @@ import type { QueryResultRow } from "pg";
 import { grizzleDir } from "#qti/test/grizzle-dir.ts";
 
 /**
- * The shared server's host and port, which its certificate names.
+ * The server a run's databases are made on and the CA its certificate is verified against: the
+ * declared \`QTI_PIE_PG_HOST\` and \`QTI_PIE_PG_PORT\` (required, as scripts/db.sh requires them:
+ * the machine's shared server, or a private cluster a run is pointed at) and \`PGSSLROOTCERT\`.
  */
-const server = { host: "localhost", port: 5432 } as const;
+interface RunServer {
+  readonly ca: string;
+  readonly host: string;
+  readonly port: number;
+}
+
+/**
+ * The run's server ({@link RunServer}), read from its declared settings, each required, none
+ * defaulted: a missing one fails with Effect's \`ConfigError\`, naming it.
+ */
+const runServer = Config.all({
+  ca: Config.NonEmptyString("PGSSLROOTCERT"),
+  host: Config.NonEmptyString("QTI_PIE_PG_HOST"),
+  port: Config.Port("QTI_PIE_PG_PORT"),
+});
+
+/**
+ * A server as a refusal names it, \`host:port\`.
+ *
+ * @param server - The server.
+ * @returns Its text.
+ */
+const serverText = (server: RunServer): string => `${server.host}:${String(server.port)}`;
 
 /**
  * Take a pg client's `error` event, which it emits when its session ends between statements (a
@@ -101,6 +125,7 @@ interface RunDatabase {
   }[];
   readonly name: string;
   readonly owner: string;
+  readonly server: RunServer;
   readonly settings: Readonly<Record<string, string>>;
 }
 
@@ -110,13 +135,13 @@ interface RunDatabase {
  */
 export class RunDatabaseRefused extends Schema.TaggedError<RunDatabaseRefused>()(
   "RunDatabaseRefused",
-  { detail: Schema.String, statement: Schema.String, user: Schema.String },
+  { detail: Schema.String, server: Schema.String, statement: Schema.String, user: Schema.String },
 ) {
   /**
    * The statement, the user and the server, why, and what to check.
    */
   override get message(): string {
-    return `The test run's database setup ran ${this.statement} as ${this.user} on ${server.host}:${String(server.port)}, and it failed: ${this.detail}. Check that the shared server runs (\`systemctl --user status postgres\`), that PGSSLROOTCERT names its CA, and that ${this.user} is its superuser, then run the tests again.`;
+    return `The test run's database setup ran ${this.statement} as ${this.user} on ${this.server}, and it failed: ${this.detail}. Check that the shared server runs (\`systemctl --user status postgres\`), that PGSSLROOTCERT names its CA, and that ${this.user} is its superuser, then run the tests again.`;
   }
 }
 
@@ -184,13 +209,13 @@ const superuser = userInfo().username;
  * Statements on one session of the maintenance database as the machine's user, over verify-full
  * TLS against the CA, each run by the function `use` is given in `use`'s order.
  *
- * @param ca - The CA's file.
+ * @param server - The server and its CA.
  * @param use - The statements.
  * @returns What `use` returns, once the session has ended; a failed statement or connection fails
  *   with {@link RunDatabaseRefused}.
  */
 const asSuperuser = <A, E, R>(
-  ca: string,
+  server: RunServer,
   use: (
     run: <Row extends QueryResultRow>(
       statement: string,
@@ -201,11 +226,12 @@ const asSuperuser = <A, E, R>(
   Effect.acquireUseRelease(
     Effect.gen(function* connected() {
       const fs = yield* FileSystem.FileSystem;
-      const authority = yield* fs.readFileString(ca).pipe(
+      const authority = yield* fs.readFileString(server.ca).pipe(
         Effect.mapError(
           (error) =>
             new RunDatabaseRefused({
-              detail: `the CA ${ca} could not be read: ${error.message}`,
+              detail: `the CA ${server.ca} could not be read: ${error.message}`,
+              server: serverText(server),
               statement: "the connection",
               user: superuser,
             }),
@@ -224,6 +250,7 @@ const asSuperuser = <A, E, R>(
         catch: (cause) =>
           new RunDatabaseRefused({
             detail: String(cause),
+            server: serverText(server),
             statement: "the connection",
             user: superuser,
           }),
@@ -238,6 +265,7 @@ const asSuperuser = <A, E, R>(
           catch: (cause) =>
             new RunDatabaseRefused({
               detail: String(cause),
+              server: serverText(server),
               statement: `\`${statement}\``,
               user: superuser,
             }),
@@ -314,13 +342,13 @@ const dbScriptRun = Effect.fn("runDatabase.dbScriptRun")(function* dbScriptRun(
  * Makes the run's folder, its owner's password file, the owner role, and each installation.
  *
  * @param run - The run's database.
- * @param ca - The CA's file.
+ * @param server - The server and its CA.
  * @param password - The owner's password.
  * @returns Completes once every installation is migrated.
  */
 const runMade = Effect.fn("runDatabase.runMade")(function* runMade(
   run: RunDatabase,
-  ca: string,
+  server: RunServer,
   password: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -337,7 +365,7 @@ const runMade = Effect.fn("runDatabase.runMade")(function* runMade(
     ),
     Effect.mapError(folderFailed),
   );
-  yield* asSuperuser(ca, (statement) =>
+  yield* asSuperuser(server, (statement) =>
     Effect.andThen(
       statement(
         `CREATE ROLE ${escapeIdentifier(run.owner)} LOGIN CREATEDB CREATEROLE REPLICATION PASSWORD ${escapeLiteral(password)}`,
@@ -367,13 +395,13 @@ const runMade = Effect.fn("runDatabase.runMade")(function* runMade(
  * Drops each database whose name starts with `prefix` but those `kept` names, its sessions ended
  * (`WITH (FORCE)`, which the superuser may use on any backend).
  *
- * @param ca - The CA's file.
+ * @param server - The server and its CA.
  * @param prefix - The names' start.
  * @param kept - Names not dropped.
  * @returns Completes once they are dropped.
  */
-const databasesDropped = (ca: string, prefix: string, kept: readonly string[]) =>
-  asSuperuser(ca, (statement) =>
+const databasesDropped = (server: RunServer, prefix: string, kept: readonly string[]) =>
+  asSuperuser(server, (statement) =>
     Effect.gen(function* dropDatabases() {
       const found = yield* statement<{ datname: string }>(
         "SELECT datname FROM pg_database WHERE starts_with(datname, $1) AND NOT datname = ANY($2::text[]) ORDER BY datname",
@@ -394,12 +422,12 @@ const databasesDropped = (ca: string, prefix: string, kept: readonly string[]) =
  * shared objects revoked first (`DROP OWNED BY`, as the owner's on `session_preload_libraries`),
  * since every database under the name is gone.
  *
- * @param ca - The CA's file.
+ * @param server - The server and its CA.
  * @param run - The run's database.
  * @returns Completes once they are dropped.
  */
-const rolesDropped = (ca: string, run: RunDatabase) =>
-  asSuperuser(ca, (statement) =>
+const rolesDropped = (server: RunServer, run: RunDatabase) =>
+  asSuperuser(server, (statement) =>
     Effect.gen(function* dropRoles() {
       const found = yield* statement<{ rolname: string }>(
         "SELECT rolname FROM pg_roles WHERE starts_with(rolname, $1) ORDER BY rolname = $2, rolname",
@@ -422,12 +450,12 @@ const rolesDropped = (ca: string, run: RunDatabase) =>
  * Every role and database under the run's name the server still holds, as `role <name>` or
  * `database <name>`.
  *
- * @param ca - The CA's file.
+ * @param server - The server and its CA.
  * @param name - The run's name.
  * @returns What is left.
  */
-const leftUnder = (ca: string, name: string) =>
-  asSuperuser(ca, (statement) =>
+const leftUnder = (server: RunServer, name: string) =>
+  asSuperuser(server, (statement) =>
     statement<{ left: string }>(
       "SELECT 'role ' || rolname AS left FROM pg_roles WHERE starts_with(rolname, $1) UNION ALL SELECT 'database ' || datname FROM pg_database WHERE starts_with(datname, $1) ORDER BY 1",
       [name],
@@ -448,17 +476,17 @@ export const runCleared = Effect.fn("runDatabase.runCleared")(function* runClear
   run: RunDatabase,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const ca = run.settings["QTI_PIE_PG_CA"] ?? "";
+  const { server } = run;
   const installations = run.installed.map(({ settings }) => settings["QTI_PIE_PG_DATABASE"] ?? "");
   const steps: readonly Effect.Effect<
     void,
     RunDatabaseRefused | RunFolderFailed | RunInstallFailed,
     ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
   >[] = [
-    databasesDropped(ca, `${run.name}_`, installations),
+    databasesDropped(server, `${run.name}_`, installations),
     ...run.installed.map((installed) => dbScriptRun("drop", installed)),
-    databasesDropped(ca, run.name, []),
-    rolesDropped(ca, run),
+    databasesDropped(server, run.name, []),
+    rolesDropped(server, run),
     Effect.forEach(
       run.folders,
       (folder) =>
@@ -472,7 +500,7 @@ export const runCleared = Effect.fn("runDatabase.runCleared")(function* runClear
   const failures = outcomes.flatMap((outcome) =>
     Result.isFailure(outcome) ? [outcome.failure.message] : [],
   );
-  const left = yield* leftUnder(ca, run.name).pipe(
+  const left = yield* leftUnder(server, run.name).pipe(
     Effect.catch((refused) => Effect.succeed([`unread: ${refused.message}`])),
   );
 
@@ -500,8 +528,8 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
   installations: readonly Installation[],
   processes: number,
 ) {
-  const { ca, home, lockWait } = yield* Config.all({
-    ca: Config.NonEmptyString("PGSSLROOTCERT"),
+  const server = yield* runServer;
+  const { home, lockWait } = yield* Config.all({
     home: Config.NonEmptyString("HOME"),
     lockWait: Config.NonEmptyString("QTI_PIE_PG_LOCK_WAIT"),
   });
@@ -513,7 +541,7 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
   const settings = {
     QTI_PIE_GRIZZLE_DIR: grizzle,
     QTI_PIE_MEDIA: path.join(secrets, "media-store"),
-    QTI_PIE_PG_CA: ca,
+    QTI_PIE_PG_CA: server.ca,
     QTI_PIE_PG_DATABASE: name,
     QTI_PIE_PG_HOST: server.host,
     QTI_PIE_PG_LOCK_WAIT: lockWait,
@@ -538,10 +566,11 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
     installed,
     name,
     owner,
+    server,
     settings,
   };
 
-  yield* runMade(run, ca, password).pipe(
+  yield* runMade(run, server, password).pipe(
     Effect.onError(() => runCleared(run).pipe(Effect.catch((left) => Console.error(left.message)))),
   );
   yield* Effect.sync(() => {
