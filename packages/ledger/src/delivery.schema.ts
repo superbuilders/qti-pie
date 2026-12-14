@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { levelOver } from "@qti-pie/qti/level.ts"
+import { layerName, levelOver } from "@qti-pie/qti/level.ts"
 import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
@@ -2172,7 +2172,7 @@ const SittingOrderRules = g
     ...operands.laws,
   ] as const;
 
-  return levelOver(`${root}_delivery`, [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]);
+  return levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]);
 };
 
 /**

@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { levelOver } from "@qti-pie/qti/level.ts"
+import { layerName, levelOver } from "@qti-pie/qti/level.ts"
 import type { QtiLevel } from "@qti-pie/qti/qti/schema.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
 import { rubricBodySource, rubricForms } from "@qti-pie/processing/rubric.schema"
@@ -133,7 +133,7 @@ export const versionsOf = (kind: keyof typeof CombineKind.value) =>
  * @returns The level.
  */
 export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<Root>) =>
-  levelOver(`${root}_rubrics`, [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
+  levelOver(layerName(root, "rubrics"), [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
     named(
       "Rubric version from 1",
       g.tupleConstraint("Rubric_version_from_1", g.hidden, RubricVersion, (v) => g.ge(v.version, 1n)),

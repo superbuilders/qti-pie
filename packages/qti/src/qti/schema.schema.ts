@@ -1,5 +1,5 @@
 import type * as g from "@bjornpagen/grizzle/schema"
-import { levelOver } from "#qti/level.ts"
+import { layerName, levelOver } from "#qti/level.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
 import { traitsOf } from "#qti/qti/traits.schema.ts"
 
@@ -15,7 +15,7 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
 export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLevel<Root>) => {
   const traits = traitsOf(base);
 
-  return levelOver(`${root}_traits`, [base], traits.relations, traits.laws);
+  return levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws);
 };
 
 /**

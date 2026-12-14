@@ -1,6 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { Array as Arr, Option, pipe } from "effect";
-import { levelOver } from "@qti-pie/qti/level.ts";
+import { layerName, levelOver } from "@qti-pie/qti/level.ts";
 import {
   BaseType,
   Cardinality,
@@ -535,7 +535,7 @@ export const registryOf = <const Root extends string>(
     formKinds.map(({ form, kind }) => ({ form: OperandForm.one.of(form), kind: OperandKind.one.of(kind) })),
   );
 
-  const RegistryRoster = levelOver(`${root}_registry_roster`, [qti], [
+  const RegistryRoster = levelOver(layerName(root, "registryRoster"), [qti], [
       CustomOperator,
       DefinitionClass,
       OperatorResultValue,
@@ -1069,7 +1069,7 @@ export const registryOf = <const Root extends string>(
     },
   );
 
-  return levelOver(`${root}_registry`, [RegistryRoster], [
+  return levelOver(layerName(root, "registry"), [RegistryRoster], [
       OutsideProfile,
       BoundOperator,
       RecordedApplication,

@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import { levelOver } from "@qti-pie/qti/level.ts"
+import { layerName, levelOver } from "@qti-pie/qti/level.ts"
 import type { LedgerLevel } from "#ledger/ledger.schema.ts"
 
 /**
@@ -109,7 +109,7 @@ const SittingStageRules = g
    */
   const catRegistrations = catRegistrationViewsOf(ledger);
 
-  return levelOver(`${root}_sessions`, [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
+  return levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
       named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
       named(
         "Snapshot of its session",

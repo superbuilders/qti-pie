@@ -1,5 +1,5 @@
 import type * as g from "@bjornpagen/grizzle/schema"
-import { rootLevel } from "#qti/level.ts"
+import { layerName, rootLevel } from "#qti/level.ts"
 import { declarationLaws, declarationRelations } from "#qti/qti/declarations.schema.ts"
 import { interactionLaws, interactionRelations } from "#qti/qti/interactions.schema.ts"
 import { operatorLaws, operatorRelations } from "#qti/qti/operators.schema.ts"
@@ -47,7 +47,7 @@ export const storedLaws: readonly g.Member[] = Object.values(storedLawsByName).f
 
 /**
  * The stored level of `Qti`, design T (design.md §(a)), under the installation's root
- * (`${root}_content`): its closed relation, a package's stored texts, documents and media
+ * (`${root}_documents`): its closed relation, a package's stored texts, documents and media
  * (`#qti/qti/package.ts`), and the facts other parts of the system read, each keyed by its
  * document and its element's position, with the keys and containments among them. No relation of it
  * is derived; the level over it ({@link qtiOf}, `#qti/qti/schema.ts`) holds the item-trait laws,
@@ -58,7 +58,7 @@ export const storedLaws: readonly g.Member[] = Object.values(storedLawsByName).f
  * @returns The level: its layer and its relations by name.
  */
 export const qtiStoredOf = <const Root extends string>(root: Root) =>
-  rootLevel(`${root}_content`, Object.values(storedRelations), storedLaws);
+  rootLevel(layerName(root, "documents"), Object.values(storedRelations), storedLaws);
 
 /**
  * The stored level under the root `Root`, {@link qtiStoredOf}'s.
