@@ -112,6 +112,7 @@
  * stamp, is admitted, the latest save winning.
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { presenceGraceMicros } from "#ledger/delivery.schema.ts";
 import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
@@ -236,8 +237,9 @@ export type Instant = typeof g.timestamp;
  * @param delivery The delivery level, the installation's composition of qti-pie's levels, whose
  *   laws judge every response these programs write (`#delivery.ts`).
  * @returns The queries and transitions of a sitting.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const sittingProgramsOf = (delivery: DeliveryLevel) => {
+export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const ItemRef = QtiIdentifier;
 
@@ -2305,7 +2307,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       u.readBack("standing", standingBack),
     ]);
 
-  return {
+  const built = {
     answerAttempt: attemptAndMove,
     beaconTest,
     crossedParts,
@@ -2328,4 +2330,38 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     suspendTest,
     take,
   };
-};
+
+  return declaring(built, [
+    openVisit,
+    sittingMember,
+    memberTarget,
+    crossedParts,
+    openPart,
+    latestWindows,
+    endReaches,
+    responseTarget,
+    standing,
+    closedSitting,
+    pastAdaptive,
+    takenRanked,
+    takenRanks,
+    takenPredecessors,
+    takenCounts,
+    takenPlaces,
+    lastPresented,
+    firstEntries,
+    lastEntries,
+    namedEntries,
+    startingSitting,
+    resumingSitting,
+    timedOutParts,
+    presentableResumptions,
+    signReadings,
+    staleReadings,
+    presenceReadings,
+    signWindows,
+    presenceClocks,
+    presenceStretches,
+    endingParts,
+  ]);
+});

@@ -14,6 +14,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.schema.ts";
 import { latestSavesAtOf } from "#ledger/sitting-queries.schema.ts";
 import type { SittingKey } from "#ledger/keys.schema.ts";
@@ -60,8 +61,9 @@ const keyOf = (key: SaveKey) => ({
  * @param delivery The Delivery level.
  * @returns The sitting's saves as a child read (`.nest({ saved }, g.many)`), each row's `single`,
  *   `multiple`, `ordered` and `record` its value rows, each nested `g.many`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const savedRowsOf = (delivery: DeliveryLevel) => {
+export const savedRowsOf = perLevel((delivery: DeliveryLevel) => {
   const { SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SnapshotSingle } = delivery.relations;
   const saves = latestSavesAtOf("savesAt", delivery);
 
@@ -101,7 +103,7 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
         .project({ field, value, variable });
     });
 
-  return (c: DeliveryRead, sitting: SittingTerms) =>
+  const built = (c: DeliveryRead, sitting: SittingTerms) =>
     c
       .rule((r) => {
         const savesAt = saves.bind({ child: sitting.child, stage: sitting.stage });
@@ -115,4 +117,6 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
         { multiple: multiplesOf, ordered: orderedsOf, record: recordsOf, single: singlesOf },
         g.many,
       );
-};
+
+  return declaring(built, [saves]);
+});

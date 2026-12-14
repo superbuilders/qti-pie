@@ -7,6 +7,7 @@
  * sittingOfSessionOf}).
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
@@ -50,8 +51,10 @@ export const takenHeadingOf = (delivery: DeliveryLevel) =>
  * reads back as `standing`, after its writes, so an application maps the call's outcome in its own
  * transaction: a write that found its sitting in no state it acts on answers `unchanged` with the
  * standing that explains it.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) => {
+export const sittingStandingOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { SittingEnd, SittingFinal, TestSession, TestSuspension, TestVisit } = delivery.relations;
 
   /**
@@ -66,7 +69,7 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
       .project({ child, stage });
   });
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
@@ -123,17 +126,21 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
         .atom(SittingFinal, { child, stage })
         .project({ child, stage, standing: SittingStanding.value.final });
     });
-};
+
+  return declaring(built, [built, unsuspended]);
+});
 
 /**
  * The sitting of the item session a call names by its key, `child`, `stage`, `package` and
  * `path`, where the session is one: what a write over one attempt binds `sittings` to (an
  * evaluation, a person's value, an assertion), so it settles that attempt's sitting.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
+export const sittingOfSessionOf = perLevel((delivery: DeliveryLevel) => {
   const { ItemSession, ResponseSnapshot } = delivery.relations;
 
-  return g
+  const built = g
     .query("sittingOfSession", delivery.layer)
     .params({
       package: ResponseSnapshot.heading.package,
@@ -154,7 +161,9 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
         .select(g.and(g.eq(child, p.child), g.eq(stage, p.stage)))
         .project({ child, stage });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * Each sitting that has not ended, by its key, with its test: a test session with no end. What a
@@ -163,11 +172,13 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
  * unended writes nothing, so two concurrent takes, which both read none, conflict under
  * SERIALIZABLE, where one is refused and its retry writes nothing; and what the take reads back,
  * the sitting it made or the one that stood. The twin of an answer's guard on its session open.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const unendedSittingsOf = (delivery: DeliveryLevel) => {
+export const unendedSittingsOf = perLevel((delivery: DeliveryLevel) => {
   const { UnendedSitting } = delivery.relations;
 
-  return g.query("unendedSittings", delivery.layer).rule((r) => {
+  const built = g.query("unendedSittings", delivery.layer).rule((r) => {
     const {
       child,
       stage,
@@ -179,7 +190,9 @@ export const unendedSittingsOf = (delivery: DeliveryLevel) => {
       .atom(UnendedSitting, { child, package: pkg, path, stage })
       .project({ child, package: pkg, path, stage });
   });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * The parts a close reads the members of, the `parts` relation parameter: each a sitting's part by
@@ -193,11 +206,13 @@ export const partHeadingOf = (delivery: DeliveryLevel) => ({ ...sittingHeadingOf
 
 /**
  * Each item session of the call's sittings that has a save, with its latest save's instant.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const latestSavesOf = (queryName: string, delivery: DeliveryLevel) => {
+export const latestSavesOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
@@ -210,18 +225,22 @@ export const latestSavesOf = (queryName: string, delivery: DeliveryLevel) => {
         .atom(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
         .project({ at: r.max(at), child, package: pkg, path, stage });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * Each item session of the one sitting a call names by its key, `child` and `stage`, that has a
  * save, with its latest save's instant: {@link latestSavesOf}'s derivation at one sitting, which
  * a read nested under a sitting's row binds to that row's key (a nested read binds a query's
  * scalar parameters, never its relation parameters).
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const latestSavesAtOf = (queryName: string, delivery: DeliveryLevel) => {
+export const latestSavesAtOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params(sittingHeadingOf(delivery))
     .rule((r, p) => {
@@ -238,7 +257,9 @@ export const latestSavesAtOf = (queryName: string, delivery: DeliveryLevel) => {
         })
         .project({ at: r.max(at), child: p.child, package: pkg, path, stage: p.stage });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * The latest saves of the call's sittings ({@link latestSavesOf}), the one value every read of a
@@ -248,11 +269,13 @@ type LatestSaves = ReturnType<typeof latestSavesOf>;
 
 /**
  * The instant of each of the call's sittings' latest presentation.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const lastShownOf = (queryName: string, delivery: DeliveryLevel) => {
+const lastShownOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
@@ -265,17 +288,21 @@ const lastShownOf = (queryName: string, delivery: DeliveryLevel) => {
         .atom(TestPresented, { at, child, stage })
         .project({ at: r.max(at), child, stage });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * The member on screen in each of the call's sittings, the item of its latest presentation: what
  * a resumption presents again, and the member a linear part's end submits.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const shownMemberOf = (queryName: string, delivery: DeliveryLevel) => {
+export const shownMemberOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
   const lastShown = lastShownOf("lastShown", delivery);
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
@@ -288,18 +315,22 @@ export const shownMemberOf = (queryName: string, delivery: DeliveryLevel) => {
         .atom(TestPresented, { at, child, package: pkg, path, stage })
         .project({ child, package: pkg, path, stage });
     });
-};
+
+  return declaring(built, [built, lastShown]);
+});
 
 /**
  * The test parts the close rule tells apart, by their test's document and their place: an
  * individual linear part, whose end submits only the member on screen, and a part whose end submits
  * every presented member, an individual nonlinear part's and a simultaneous part's alike (the close
  * rule, {@link closingOf}).
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const partsOf = (delivery: DeliveryLevel) => {
+const partsOf = perLevel((delivery: DeliveryLevel) => {
   const { TestPart } = delivery.relations;
 
-  return {
+  const built = {
     linear: g.query("linear", delivery.layer).rule((r) => {
       const { package: pkg, path, start } = r.vars({ linearPart: TestPart }).linearPart;
 
@@ -345,7 +376,9 @@ const partsOf = (delivery: DeliveryLevel) => {
           .project({ package: pkg, path, start });
       }),
   } as const;
-};
+
+  return declaring(built, [built.linear, built.presented]);
+});
 
 /**
  * Each item session of the call's sittings whose attempt is in progress, what a submission ends:
@@ -353,6 +386,8 @@ const partsOf = (delivery: DeliveryLevel) => {
  * `max-attempts` 0) whose latest save is later than its every attempt, a response given since its
  * last submission, the other. A member under QTI's default `max-attempts`, 1, is closed by its one
  * attempt (Table 7.19.1, §2.2.1); an unlimited member's next attempt begins when its last ends.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestSaves) => {
   const { ItemSession, ResponseSnapshot, TestMember, TestSession, UnlimitedMember } =
@@ -381,7 +416,7 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
         .project({ child, package: pkg, path, stage });
     });
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
@@ -414,6 +449,8 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
         )
         .project({ child, package: itemPackage, path: document, stage });
     });
+
+  return declaring(built, [built, attemptedSince, saves]);
 };
 
 /**
@@ -436,6 +473,8 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
  *
  * A presentation after its part's end is refused ("Ended part never presented"), so every
  * presentation a close reads was made while its part was open.
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const closingOf = (queryName: string, delivery: DeliveryLevel, saves: LatestSaves) => {
   const { TestMember, TestPresented, TestSession } = delivery.relations;
@@ -447,7 +486,7 @@ export const closingOf = (queryName: string, delivery: DeliveryLevel, saves: Lat
    */
   const shown = shownMemberOf("shown", delivery);
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)), parts: g.relationParam(partHeadingOf(delivery)) })
     .rule((r, p) => {
@@ -489,18 +528,24 @@ export const closingOf = (queryName: string, delivery: DeliveryLevel, saves: Lat
         .atom(inProgressAt, { child, package: itemPackage, path: item, stage })
         .project({ child, package: itemPackage, path: item, stage });
     });
+
+  return declaring(built, [built, parts, inProgress, shown]);
 };
 
 /**
  * What a close reads, each once: the latest saves of the call's sittings ({@link latestSavesOf}),
  * the one value its in-progress members and every copy of a save read, and the members the ends of
  * the call's `parts` submit ({@link closingOf}).
+ *
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const closeReadsOf = (delivery: DeliveryLevel) => {
+export const closeReadsOf = perLevel((delivery: DeliveryLevel) => {
   const saves = latestSavesOf("saves", delivery);
 
-  return { closing: closingOf("closing", delivery, saves), saves } as const;
-};
+  const built = { closing: closingOf("closing", delivery, saves), saves } as const;
+
+  return declaring(built, [built.closing, built.saves]);
+});
 
 /**
  * A close's reads ({@link closeReadsOf}).
