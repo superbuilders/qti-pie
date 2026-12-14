@@ -1434,7 +1434,9 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             stage,
           });
       },
-    ), u.put(f.CatTestOutcomeLatest,
+    ),
+    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
+    u.put(f.CatTestOutcomeLatest,
       (r, p) => {
         const sittings = p.sittings;
         const latest = p.catTestOutcomeLatest;
@@ -1453,7 +1455,9 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             target: last.target,
           });
       },
-    ), u.put(f.CatItemOutcomeLatest,
+    ),
+    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
+    u.put(f.CatItemOutcomeLatest,
       (r, p) => {
         const sittings = p.sittings;
         const latest = p.catItemOutcomeLatest;

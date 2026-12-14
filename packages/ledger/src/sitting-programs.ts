@@ -1817,6 +1817,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * @returns The changes.
    */
   const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u) => [
+    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.Presence, (r, p) => {
       const windows = signWindows.bind({
         now: p.now,
@@ -1839,18 +1840,21 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           stage,
         });
     }),
+    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.PresenceLatest, (r, p) => {
       const windows = signWindows.bind({ now: p.now, sittings: p.sittings });
       const { child, stage, k, n } = r.vars({ signLatest: windows }).signLatest;
 
       return r.atom(windows, { child, k, n, stage }).project({ child, k, n, stage });
     }),
+    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.PresenceSessionLast, (r, p) => {
       const windows = signWindows.bind({ now: p.now, sittings: p.sittings });
       const { child, stage, k, n } = r.vars({ signSessionLast: windows }).signSessionLast;
 
       return r.atom(windows, { child, k, n, stage }).project({ child, k, n, stage });
     }),
+    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.PartClock, (r, p) => {
       const clocks = presenceClocks.bind({ now: p.now, sittings: p.sittings });
       const { banked, child, during, n, part, stage, window } = r.vars({

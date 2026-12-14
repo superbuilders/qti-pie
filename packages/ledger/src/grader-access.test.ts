@@ -1,11 +1,14 @@
 /**
- * The grader's isolation, as its policies state it (`#ledger/grader-access.schema.ts`): over the real level chain an
- * application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → deliveryOf, with a roster, under a
- * probe root), with a stand-in Session and ClerkAccount above it, every relation holding a learner's data is reached
- * only at the session's own learner's tuples, no relation without a learner is ever written, and nothing is deleted.
+ * The grader's isolation, as its row scopes and policies state it (`#ledger/grader-access.schema.ts`): over the real
+ * level chain an application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → deliveryOf, with a
+ * roster, under a probe root and a probe learner type), with a stand-in Session, ClerkAccount and a learner's relation
+ * of its own above it, every relation holding a learner's data is reached only at the session's own learner's tuples,
+ * whatever its learner column is called, and a column named as a learner's of another type is refused.
  *
- * The oracle is the lowered policies themselves, the description grizzle's engine emits RLS and grants from, read
- * against each relation's heading: a learner's relation is one whose heading names `child` or `person`. No database.
+ * The oracle is each relation's heading read by name: a learner's relation is one naming `child` or `person` (every
+ * learner column the ledger declares is a `child`, the account's a `person`), or the stand-in's `pupil`. The
+ * policies' assertions read the lowered policies, the description grizzle's engine emits RLS and grants from. No
+ * database.
  *
  * @module
  */
@@ -16,7 +19,6 @@ import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { graderAccessOf } from "#ledger/grader-access.schema.ts";
-import { LearnerId } from "#ledger/keys.schema.ts";
 import { ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
@@ -45,6 +47,9 @@ const grader = {
   version: "rubric-score-1",
 } as const;
 
+/** The probe application's learner type: a named refinement, as an application's is (metis's TimebackUser). */
+const ProbeLearner = g.refinement("ProbeLearner", g.str.bytes(64));
+
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);
 const rubrics = rubricsOf("probe", traits);
@@ -53,17 +58,29 @@ const registry = registryOf("probe", rubrics, {
   graders: [grader],
   operators: customOperators,
 });
-const ledger = ledgerOf("probe", registry);
+const ledger = ledgerOf("probe", registry, ProbeLearner);
 const delivery = deliveryOf("probe", ledger);
 
 /** A Clerk user's id, the stand-in's. */
 const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
-/** The stand-in session: the verified Clerk user. */
+/** The stand-in session: the verified Clerk user, no learner claim of its own. */
 const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: LearnerId }, (r) => [r.clerk]);
-/** The stand-in application's top level, over delivery. */
-const app = levelOver("probe_app", [delivery], [ClerkAccount], [Session]);
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+/** A learner's relation of the application's own whose learner column is named neither `child` nor `person`. */
+const PupilNote = g.relation("PupilNote", { note: g.str.bytes(64), pupil: ProbeLearner }, (r) => [r.pupil, r.note]);
+/** The stand-in application's top level, over delivery, carrying its learner type up as deliveryOf does. */
+const app = {
+  ...levelOver("probe_app", [delivery], [ClerkAccount, PupilNote], [Session]),
+  learner: delivery.learner,
+};
+/** The stand-in's learner scope: the session's `sub` through the account to its `person`. */
+const scope = {
+  claimKey: "sub",
+  claims: Session,
+  columns: (a: typeof ClerkAccount.row) => [a.clerk, a.person] as const,
+  mapping: ClerkAccount,
+} as const;
 /** One tiny program: the learner a Clerk user signs in as. */
 const personOf = g
   .query("personOf", app.layer)
@@ -75,15 +92,106 @@ const personOf = g
   });
 
 const access = graderAccessOf({
-  account: ClerkAccount,
   connections: 1,
-  learners: ["child", "person"],
   level: app,
   reads: [personOf],
-  session: Session,
+  scope,
   slaMillis: 1_000,
   updates: [],
 });
+
+/** Every relation of the level the grader is built over (delivery and the stand-ins above it), by whether its heading names a learner. */
+const relations = Object.values(app.relations).flatMap((value) =>
+  typeof value === "object" && value !== null && "row" in value && "name" in value && typeof value.name === "string"
+    ? [
+        {
+          learner:
+            typeof value.row === "object" &&
+            value.row !== null &&
+            ("child" in value.row || "person" in value.row || "pupil" in value.row),
+          name: value.name,
+        },
+      ]
+    : [],
+);
+const learners = new Set(relations.filter((r) => r.learner).map((r) => r.name));
+const content = new Set(relations.filter((r) => !r.learner).map((r) => r.name));
+/** Each row scope, by its relation's name. */
+const scopes = new Map(access.scopes.map((s) => [s.relation.name, s] as const));
+
+/** A relation whose `person` is a plain text, not the learner type. */
+const PlainPerson = g.relation("PlainPerson", { note: g.str.bytes(64), person: g.str.bytes(64) }, (r) => [r.person]);
+
+/** The probe application's level with {@link PlainPerson} beside its own relations. */
+const mistyped = {
+  ...levelOver("probe_mistyped", [delivery], [ClerkAccount, PlainPerson], [Session]),
+  learner: delivery.learner,
+};
+
+describe("the grader's row scopes", () => {
+  it("scope every learner's relation to the session's learner, and no other", () => {
+    assert.isAbove(learners.size, 0);
+    assert.isAbove(content.size, 0);
+    assert.deepStrictEqual(
+      [...learners].filter((name) => scopes.get(name)?.tuples.kind !== "where"),
+      [],
+    );
+    assert.deepStrictEqual(
+      [...content].filter((name) => scopes.get(name)?.tuples.kind !== "all"),
+      [],
+    );
+    assert.deepStrictEqual(
+      access.scopes.filter((s) => (s.learners.length > 0) !== learners.has(s.relation.name)).map((s) => s.relation.name),
+      [],
+    );
+  });
+
+  it("scope a learner's column by its type, whatever it is called", () => {
+    assert.deepStrictEqual(scopes.get("PupilNote")?.learners, ["pupil"]);
+    assert.strictEqual(scopes.get("PupilNote")?.tuples.kind, "where");
+  });
+
+  it("refuse a column named as a learner's of another type, at the call's types and at the build", () => {
+    /** The refusal tsc gives: a precisely typed level holding a plain-text `person`. Typed only, never run. */
+    const typed = () =>
+      graderAccessOf({
+        connections: 1,
+        // @ts-expect-error PlainPerson.person is a text, not the level's learner type.
+        level: mistyped,
+        reads: [],
+        scope,
+        slaMillis: 1_000,
+        updates: [],
+      });
+    void typed;
+    /** The refusal tsc gives a mapping whose learner column is not of the learner type. Typed only, never run. */
+    const unmapped = () =>
+      graderAccessOf({
+        connections: 1,
+        level: app,
+        reads: [],
+        scope: {
+          ...scope,
+          // @ts-expect-error The account's clerk is a text, not the level's learner type.
+          columns: (a: typeof ClerkAccount.row) => [a.clerk, a.clerk] as const,
+        },
+        slaMillis: 1_000,
+        updates: [],
+      });
+    void unmapped;
+    /** The same level with its record widened past its headings, which tsc cannot see into: the build throws. */
+    const widened: { readonly layer: g.Layer<string>; readonly relations: object; readonly learner: typeof ProbeLearner } =
+      mistyped;
+    assert.throws(
+      () => graderAccessOf({ connections: 1, level: widened, reads: [], scope, slaMillis: 1_000, updates: [] }),
+      /PlainPerson\.person[\s\S]*ProbeLearner/,
+    );
+  });
+});
+
+// PENDING(N-GRANTS rows-only, Wed 16 Dec 18:00Z): the assertions below read the operations each policy grants (what
+// it reads, inserts, updates or deletes), which grizzle derives from the served programs when its policies become rows
+// only; they are deleted then with graderAccessOf's operation block, a hard cutover, and the row scopes' above remain.
 
 /** Every name a lowering reached that a policy must not: another installation's declaration, a program parameter. */
 const strays: Array<string> = [];
@@ -116,21 +224,6 @@ const lowered = access.policies.map((policy): LoweredPolicy | string => {
 });
 const policies = lowered.filter((p): p is LoweredPolicy => typeof p !== "string");
 
-/** Every relation of the level the grader is built over (delivery and the account above it), by whether its heading names a learner. */
-const relations = Object.values(app.relations).flatMap((value) =>
-  typeof value === "object" && value !== null && "row" in value && "name" in value && typeof value.name === "string"
-    ? [
-        {
-          learner:
-            typeof value.row === "object" && value.row !== null && ("child" in value.row || "person" in value.row),
-          name: value.name,
-        },
-      ]
-    : [],
-);
-const learners = new Set(relations.filter((r) => r.learner).map((r) => r.name));
-const content = new Set(relations.filter((r) => !r.learner).map((r) => r.name));
-
 /** The tuples a policy rule admits: its `using`, and its `check` where it has one. */
 const tuplesOf = (rule: Rule): ReadonlyArray<RuleTuples> =>
   rule.kind === "read" || rule.kind === "delete"
@@ -146,8 +239,6 @@ describe("the grader's policies", () => {
       [],
     );
     assert.deepStrictEqual(strays, []);
-    assert.isAbove(learners.size, 0);
-    assert.isAbove(content.size, 0);
   });
 
   it("(a) read every learner's relation, scoped to the session's learner", () => {
@@ -166,9 +257,7 @@ describe("the grader's policies", () => {
   });
 
   it("(b) give no learner's relation all tuples", () => {
-    const all = policies.filter(
-      (p) => learners.has(p.relation) && tuplesOf(p.rule).some((t) => t.kind === "all"),
-    );
+    const all = policies.filter((p) => learners.has(p.relation) && tuplesOf(p.rule).some((t) => t.kind === "all"));
     assert.deepStrictEqual(
       all.map((p) => `${p.rule.kind} ${p.relation}`),
       [],
@@ -193,9 +282,7 @@ describe("the grader's policies", () => {
   });
 
   it("read every content relation at every attribute", () => {
-    const read = new Map(
-      policies.flatMap((p) => (p.rule.kind === "read" ? [[p.relation, p.rule] as const] : [])),
-    );
+    const read = new Map(policies.flatMap((p) => (p.rule.kind === "read" ? [[p.relation, p.rule] as const] : [])));
     assert.deepStrictEqual(
       [...content].filter((name) => !read.has(name)),
       [],
