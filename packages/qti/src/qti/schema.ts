@@ -16,5 +16,4 @@ export * from "#qti/qti/schema.schema.ts";
  * Where a document stands in its package: `Document`'s key, its package's name and its path there,
  * which every fact of the document leads its key with.
  */
-// PENDING(N-SURFACE CallerRow): g.CallerRow<typeof Document> once it lands.
-export type Place = Pick<g.Addition<typeof Document>, "package" | "path">;
+export type Place = Pick<g.CallerRow<typeof Document>, "package" | "path">;

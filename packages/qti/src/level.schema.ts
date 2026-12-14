@@ -158,3 +158,11 @@ export const layerName = <const Root extends string, const K extends keyof typeo
   root: Root,
   level: K,
 ): `${Root}_${(typeof levelSuffixes)[K]}` => `${root}_${levelSuffixes[level]}`;
+
+/**
+ * The rows a caller writes into each writable relation of a level, by relation name (grizzle's `g.CallerRows`), read
+ * from the level's own typed relations record, so a host builds its inserts at each relation's caller-written heading.
+ */
+export type CallerRowsOf<Lv extends { readonly relations: object }> = g.CallerRows<{
+  readonly relations: ReadonlyArray<Extract<Lv["relations"][keyof Lv["relations"]], AnyRelation>>;
+}>;

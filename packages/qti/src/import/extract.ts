@@ -34,7 +34,8 @@ import { fileReferencesOf } from "#qti/import/references.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmElement } from "#qti/model/xdm.ts";
 import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.ts";
-import type { Qti } from "#qti/qti/schema.ts";
+import type { CallerRowsOf } from "#qti/level.schema.ts";
+import type { QtiLevel } from "#qti/qti/schema.schema.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
 
 /**
@@ -106,8 +107,7 @@ export type WrittenRelation = (typeof writtenRelations)[number];
 /**
  * The rows one write inserts, relation by relation, every row stating its own package.
  */
-// PENDING(N-SURFACE CallerRows): g.CallerRows<typeof Qti.layer>, Qti now qtiOf(root, ...); v1 InsertAllRowsOf kept until it lands.
-export type Insert = { readonly [K in WrittenRelation]: g.InsertAllRowsOf<typeof Qti>[K] };
+export type Insert = { readonly [K in WrittenRelation]: CallerRowsOf<QtiLevel<string>>[K] };
 
 /**
  * One relation's row.

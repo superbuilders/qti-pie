@@ -64,8 +64,6 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
    * interaction, `fileDeclaration` where it declares a variable of base type `file`, and `unscored`
    * where it declares no `SCORE` ({@link scoredItems}).
    */
-  // PENDING(N-SURFACE A5): each arm projects the enumeration literal ItemTraitKind.value.<x>, Next's
-  // documented enum literal; describe refuses a projected non-scalar term today (GZ0108, schema rule.ts).
   const itemTraits = g
     .query("itemTraits", stored.layer)
     .rule((r) => {

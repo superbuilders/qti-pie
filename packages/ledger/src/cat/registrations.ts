@@ -92,6 +92,7 @@ import { anyText } from "#ledger/keys.ts";
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.ts";
 import { named } from "#ledger/laws.ts";
 import type { LedgerLevel } from "#ledger/ledger.schema.ts";
+import type { CallerRowsOf } from "@qti-pie/qti/level.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
@@ -132,9 +133,7 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  // PENDING(N-SURFACE CallerRows): becomes g.CallerRows<typeof level.layer>[K] (one host row of the attributes the
-  // caller writes, as g.tuples takes it) when N-SURFACE lands it on next (by Tue 15 Dec 12:00Z).
-  readonly [K in CatRegistrationName]: g.InsertAllRowsOf<LedgerLevel<string>>[K];
+  readonly [K in CatRegistrationName]: CallerRowsOf<LedgerLevel<string>>[K];
 };
 
 /**
