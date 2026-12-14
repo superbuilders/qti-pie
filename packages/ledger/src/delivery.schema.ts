@@ -1465,6 +1465,9 @@ const UnclockedEndedRules = g
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
    */
+  // PENDING(grizzle: a union over one layer's derived relations): grizzle approved this sum as a derived
+  // relation of its own (602b54a); ItemDuration's union is a query, which must stand over the sessions layer, so it
+  // cannot read a delivery-layer relation (GZ0105). A query until grizzle names the form.
   const ranOutDurations = g.query("ranOutDurations", ledger.layer).rule((r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
@@ -1513,6 +1516,9 @@ const UnclockedEndedRules = g
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
    */
+  // PENDING(grizzle: a union over one layer's derived relations): grizzle approved this sum as a derived
+  // relation of its own (602b54a); ItemDuration's union is a query, which must stand over the sessions layer, so it
+  // cannot read a delivery-layer relation (GZ0105). A query until grizzle names the form.
   const inTimeDurations = g.query("inTimeDurations", ledger.layer).rule((r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
