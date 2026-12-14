@@ -24,6 +24,7 @@ export const requiredSettings = dictionary<{
   { setting: "QTI_PIE_PG_MIGRATION_ROLE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_ROUTING", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_ROLE_SPACE", subcommand: "check-clear" },
+  { setting: "QTI_PIE_PG_LOCK_WAIT", subcommand: "migrate" },
   { setting: "QTI_PIE_PG_MIGRATION_PASSWORD_FILE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_SECRETS", subcommand: "check-clear" },
 ]);

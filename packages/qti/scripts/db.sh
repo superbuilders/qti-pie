@@ -119,9 +119,9 @@ as_migration() {
 	local password
 	password="$(owner_password)" || return
 	if [[ -n "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
-		node_modules/.bin/grizzle "$1" "$config"
+		node_modules/.bin/grizzle "$1" "$config" "${@:2}"
 	else
-		QTI_PIE_PG_MIGRATION_PASSWORD="$password" node_modules/.bin/grizzle "$1" "$config"
+		QTI_PIE_PG_MIGRATION_PASSWORD="$password" node_modules/.bin/grizzle "$1" "$config" "${@:2}"
 	fi
 }
 
@@ -198,9 +198,12 @@ self_granting() {
 	as_owner postgres -c "ALTER ROLE $owner SET createrole_self_grant = 'inherit'"
 }
 
+# grizzle migrate needs --lock-wait <seconds>: how long it waits for the locks a folder takes at once, the window the run
+# may hold the installation's writers off. QTI_PIE_PG_LOCK_WAIT states it, required here and never defaulted.
 migrate() {
+	required QTI_PIE_PG_LOCK_WAIT
 	self_granting
-	as_migration migrate
+	as_migration migrate --lock-wait "$QTI_PIE_PG_LOCK_WAIT"
 }
 
 dropped() {

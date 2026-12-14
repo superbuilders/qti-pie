@@ -500,9 +500,10 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
   installations: readonly Installation[],
   processes: number,
 ) {
-  const { ca, home } = yield* Config.all({
+  const { ca, home, lockWait } = yield* Config.all({
     ca: Config.NonEmptyString("PGSSLROOTCERT"),
     home: Config.NonEmptyString("HOME"),
+    lockWait: Config.NonEmptyString("QTI_PIE_PG_LOCK_WAIT"),
   });
   const name = `${runMark}${randomBytes(6).toString("hex")}`;
   const owner = `${name}_owner`;
@@ -515,6 +516,7 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
     QTI_PIE_PG_CA: ca,
     QTI_PIE_PG_DATABASE: name,
     QTI_PIE_PG_HOST: server.host,
+    QTI_PIE_PG_LOCK_WAIT: lockWait,
     QTI_PIE_PG_MIGRATION_PASSWORD: password,
     QTI_PIE_PG_MIGRATION_PASSWORD_FILE: path.join(secrets, "owner.password"),
     QTI_PIE_PG_MIGRATION_ROLE: owner,
