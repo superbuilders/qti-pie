@@ -181,7 +181,25 @@ export class PasswordFileEmpty extends Schema.TaggedError<PasswordFileEmpty>()(
    * The file, and how to give it its password again.
    */
   override get message(): string {
-    return `The password file ${this.path} holds no password. Delete it and run scripts/db.sh migrate, which writes the login a new one and signs it in by it, or set QTI_PIE_PG_SECRETS to the folder that holds them.`;
+    return `The password file ${this.path} holds no password. Write the login's existing password there, or set QTI_PIE_PG_SECRETS to the folder that holds them; only scripts/db.sh secrets writes a new one, and only for a database where none of the installation's roles exists yet.`;
+  }
+}
+
+/**
+ * A login's password file, `<QTI_PIE_PG_SECRETS>/<role>.password`, is absent: the cause of a
+ * connection attempt's or a sign-in's `CredentialRefused`. Nothing here ever writes one, so a role
+ * that already exists keeps the password it has: a role renamed by a crossing keeps its former
+ * role's password, which the operator carries to the new name's file before migrate.
+ */
+export class PasswordFileMissing extends Schema.TaggedError<PasswordFileMissing>()(
+  "PasswordFileMissing",
+  { path: Schema.String, role: Schema.String },
+) {
+  /**
+   * The role, the file it expects, and the two ways to give it.
+   */
+  override get message(): string {
+    return `The login role ${this.role} has no password file at ${this.path}, and no sign-in or connection writes one. Write the role's existing password there (a role renamed by the V1 crossing keeps its former role's password: copy the former role's file to this name), or, for a fresh database where none of the installation's roles exists yet, run scripts/db.sh secrets before scripts/db.sh migrate.`;
   }
 }
 
@@ -746,23 +764,29 @@ export interface PantryConnection extends gRuntime.DbConnection {
 }
 
 /**
- * The password of a connection attempt for a role where no password command is set: the one
- * scripts/db.sh gave the role, in `<QTI_PIE_PG_SECRETS>/<role>.password`, trimmed, failing the
- * attempt with grizzle's `CredentialRefused` where the file is absent, and where it holds nothing
- * but whitespace, whose cause is then a {@link PasswordFileEmpty} naming it.
+ * The password of a connection attempt or a sign-in for a role where no password command is set:
+ * the one in `<QTI_PIE_PG_SECRETS>/<role>.password`, trimmed. It only reads: where the file is
+ * absent it fails with grizzle's `CredentialRefused`, its cause a {@link PasswordFileMissing}
+ * naming the role and the path, and where the file holds nothing but whitespace, a
+ * {@link PasswordFileEmpty}. It never writes a password, so a role that exists keeps its own.
  *
  * @param fs - The file system it is read from.
  * @param secrets - The folder of the logins' password files.
  * @param role - The PostgreSQL role, which names the file.
  * @returns The attempt's password Effect.
  */
-const filePassword = (
+export const filePassword = (
   fs: FileSystem.FileSystem,
   secrets: string,
   role: string,
 ): Effect.Effect<Redacted.Redacted, g.CredentialRefused> =>
   Effect.gen(function* passwordFileRead() {
     const path = `${secrets}/${role}.password`;
+
+    if (!(yield* fs.exists(path))) {
+      return yield* new PasswordFileMissing({ path, role });
+    }
+
     const password = (yield* fs.readFileString(path)).trim();
 
     if (password === "") {
@@ -771,39 +795,6 @@ const filePassword = (
 
     return Redacted.make(password);
   }).pipe(Effect.mapError((cause) => new g.CredentialRefused({ cause })));
-
-/**
- * The password `grizzle migrate` signs a login in by where no password command is set: the one in
- * `<QTI_PIE_PG_SECRETS>/<role>.password` ({@link filePassword}), first written there where the file
- * is absent, 24 random bytes in hex (printable ASCII, the alphabet grizzle's SCRAM verifier takes),
- * in a folder and a file only the owner reads (modes 700 and 600). So the file a login's connection
- * reads ({@link installationConnection}) holds the password migrate set, and a reset keeps it.
- *
- * @param fs - The file system the secrets folder is on.
- * @param secrets - The folder of the logins' password files.
- * @param role - The login's PostgreSQL role, which names the file.
- * @returns The login's password; fails with grizzle's `CredentialRefused`, as {@link filePassword}.
- */
-const keptPassword = (
-  fs: FileSystem.FileSystem,
-  secrets: string,
-  role: string,
-): Effect.Effect<Redacted.Redacted, g.CredentialRefused> =>
-  Effect.gen(function* passwordKept() {
-    const path = `${secrets}/${role}.password`;
-
-    if (yield* fs.exists(path)) {
-      return;
-    }
-    yield* fs.makeDirectory(secrets, { mode: 0o700, recursive: true });
-    yield* fs.chmod(secrets, 0o700);
-    const random = crypto.getRandomValues(new Uint8Array(24));
-    const hex = Array.from(random, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    yield* fs.writeFileString(path, `${hex}\n`, { flag: "wx", mode: 0o600 });
-  }).pipe(
-    Effect.mapError((cause) => new g.CredentialRefused({ cause })),
-    Effect.andThen(filePassword(fs, secrets, role)),
-  );
 
 /**
  * The installation's connection ({@link installationConnection}) from settings already read, so a
@@ -938,9 +929,12 @@ export const primedAuthoringConnection = (login: g.AnyLogin, key: g.Installation
  *
  * Its `signIn`, the sign-in `grizzle migrate` sets on each login's role after every apply, is a
  * password: the password command's for the login where one is set, else the login's password file
- * ({@link keptPassword}), written first where it is absent. It reads those settings only when
- * migrate calls it, never when the connection is built, so a missing one fails that sign-in with
- * grizzle's `CredentialRefused`. migrate sends only its SCRAM verifier.
+ * ({@link filePassword}), which it only reads: an absent file refuses the sign-in with a
+ * {@link PasswordFileMissing} naming the role and the path, so migrate never sets a new password on
+ * a role. scripts/db.sh secrets alone writes new files, for a database where none of the
+ * installation's roles exists. It reads those settings only when migrate calls it, never when the
+ * connection is built, so a missing one fails that sign-in with grizzle's `CredentialRefused`.
+ * migrate sends only its SCRAM verifier.
  *
  * Building it fails with Effect's `ConfigError` for a missing or malformed setting, the migration
  * password among them where no command is set, and with a {@link ClusterConfigError} when the CA is
@@ -960,7 +954,7 @@ export const migrationConnection = Effect.gen(function* migrationConnection() {
       Effect.mapError((cause) => new g.CredentialRefused({ cause })),
       Effect.flatMap((logins) =>
         logins._tag === "files"
-          ? keptPassword(fs, logins.secrets, login)
+          ? filePassword(fs, logins.secrets, login)
           : attemptPassword(logins.command, login),
       ),
       Effect.map((secret): g.SignIn => ({ kind: "password", password: secret })),

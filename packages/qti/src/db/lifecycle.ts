@@ -14,20 +14,23 @@
  * copy's drop leaves the roles its template still holds.
  *
  * Each grizzle configuration of qti-pie runs {@link databaseCommand} when it is run as a command
- * (`node grizzle.config.ts ensure|drop`, as pantry's `scripts/db.sh` runs it): it acts on the
- * database the configuration's connection names, under the settings that connection reads
- * (`QTI_PIE_PG_*`), and writes what it did, `<database>: created`, `exists`, `dropped` or
- * `absent`. Its command line is read once: the command alone. Any other is refused
- * ({@link UsageRefused}), its message written to standard error, the exit code 2.
+ * (`node grizzle.config.ts ensure|drop|logins`, as pantry's `scripts/db.sh` runs it): ensure and
+ * drop act on the database the configuration's connection names, under the settings that connection
+ * reads (`QTI_PIE_PG_*`), and write what they did, `<database>: created`, `exists`, `dropped` or
+ * `absent`; logins writes each login's role ({@link loginRolesOf}). Its command line is read once:
+ * the command alone. Any other is refused ({@link UsageRefused}), its message written to standard
+ * error, the exit code 2.
  *
  * @module
  * @see https://www.postgresql.org/docs/19/runtime-config-client.html#GUC-SESSION-PRELOAD-LIBRARIES
  */
 import path from "node:path";
-import type * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import * as gDeploy from "@bjornpagen/grizzle/deploy";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Effect, Exit, Schema } from "effect";
+import { clusterRoleSpace } from "#qti/db/connection.ts";
 
 /**
  * The cluster's database every lifecycle statement runs on, never the database it acts on.
@@ -80,19 +83,66 @@ export const databaseDropped = (deployment: gDeploy.Deployment) =>
   gDeploy.dropDatabase(deployment, maintenanceDatabase);
 
 /**
+ * A configuration's installation key that grizzle's key rule refuses, which grizzle's own commands
+ * refuse first, so a configuration that reaches here holds none.
+ */
+class InstallationKeyRefused extends Schema.TaggedError<InstallationKeyRefused>()(
+  "InstallationKeyRefused",
+  { key: Schema.String },
+) {
+  override get message(): string {
+    return `The configuration's installation key ${this.key} is no key grizzle admits; run grizzle check on the configuration, which names the rule it breaks.`;
+  }
+}
+
+/**
+ * The PostgreSQL role of each login of the configuration's installations, under the role space
+ * every connection states (`QTI_PIE_PG_ROLE_SPACE`, {@link clusterRoleSpace}), one per line, in the
+ * configuration's order: the roles whose password files scripts/db.sh secrets writes. It imports
+ * each installation's module and connects nowhere.
+ *
+ * @param config - The configuration.
+ * @returns The roles, one per line.
+ */
+export const loginRolesOf = Effect.fn("lifecycle.loginRolesOf")(function* loginRolesOf(
+  config: g.GrizzleConfig,
+) {
+  const space = yield* clusterRoleSpace;
+  const roles: string[] = [];
+
+  for (const [text, load] of Object.entries(config.installations)) {
+    const parsed = g.parseInstallationKey(text);
+
+    if (!parsed.ok) {
+      return yield* new InstallationKeyRefused({ key: text });
+    }
+
+    const key = parsed.value;
+    const installation = yield* Effect.promise(load);
+
+    for (const entry of installation.logins) {
+      roles.push(gRuntime.roleNameOf(entry.kind === "mcp" ? entry.login : entry, key, space));
+    }
+  }
+
+  return roles.join("\n");
+});
+
+/**
  * The command line's commands, by name.
  */
 const commands = {
-  drop: (deployment: gDeploy.Deployment) =>
+  drop: (config: g.GrizzleConfig, directory: string) =>
     Effect.map(
-      databaseDropped(deployment),
+      databaseDropped(deploymentOf(config, directory)),
       ({ database, outcome }) => `${database}: ${outcome === "dropped" ? "dropped" : "absent"}`,
     ),
-  ensure: (deployment: gDeploy.Deployment) =>
+  ensure: (config: g.GrizzleConfig, directory: string) =>
     Effect.map(
-      databaseEnsured(deployment),
+      databaseEnsured(deploymentOf(config, directory)),
       ({ database, outcome }) => `${database}: ${outcome === "made" ? "created" : "exists"}`,
     ),
+  logins: (config: g.GrizzleConfig) => loginRolesOf(config),
 } as const;
 
 /**
@@ -102,11 +152,11 @@ class UsageRefused extends Schema.TaggedError<UsageRefused>()("UsageRefused", {
   given: Schema.Number,
 }) {
   override get message(): string {
-    return `A grizzle configuration run as a command takes one command, ensure or drop; ${String(this.given)} arguments were given, or the command is neither. Run node grizzle.config.ts ensure|drop.`;
+    return `A grizzle configuration run as a command takes one command, ensure, drop or logins; ${String(this.given)} arguments were given, or the command is none of them. Run node grizzle.config.ts ensure|drop|logins.`;
   }
 }
 
-const Arguments = Schema.Tuple([Schema.Literals(["drop", "ensure"])]);
+const Arguments = Schema.Tuple([Schema.Literals(["drop", "ensure", "logins"])]);
 
 /**
  * Run a grizzle configuration's command line: its database ensured or dropped, as the command
@@ -123,7 +173,7 @@ export const databaseCommand = (config: g.GrizzleConfig, directory: string): Pro
       Effect.mapError(() => new UsageRefused({ given: argv.length })),
     );
 
-    return yield* commands[command](deploymentOf(config, directory));
+    return yield* commands[command](config, directory);
   }).pipe(Effect.provide(NodeServices.layer));
 
   return Effect.runPromiseExit(run).then((exit) => {

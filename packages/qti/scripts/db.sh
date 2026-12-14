@@ -3,8 +3,10 @@
 # which this script never starts or makes: a lane takes a database and an owner role of its own there, never a server.
 #
 #   scripts/db.sh create    create the database through grizzle's deploy entry, owned by the migration identity
+#   scripts/db.sh secrets   write each login's new password file, only where none of the installation's login roles
+#                           exists yet (a fresh database): the one place a new password is made; run before migrate
 #   scripts/db.sh migrate   grizzle migrate, which signs each of this package's logins in by its password
-#   scripts/db.sh reset     drop the database and the installation's roles, then create and migrate
+#   scripts/db.sh reset     drop the database and the installation's roles, then create, secrets and migrate
 #   scripts/db.sh drop      drop the database, the installation's roles and the password directory
 #   scripts/db.sh check-clear  list the installation's roles and the database left on the server, read from the
 #                              server's catalog without connecting to the database; exit 1 if any, 2 if it cannot
@@ -143,10 +145,43 @@ create() {
 	lifecycle ensure
 }
 
+# Usage: secrets. Writes each login's password file, <QTI_PIE_PG_SECRETS>/<role>.password, 24 random bytes in hex (mode
+# 600, the folder 700), where the file is absent, and only for a database where none of the installation's login roles
+# exists yet: the one place a new password is made. The roles are the configuration's logins under the declared role
+# space (node <config> logins, src/db/lifecycle.ts loginRolesOf). grizzle migrate's sign-in only reads these files, so a
+# role that already exists keeps the password it has; a role renamed by a crossing keeps its former role's, which the
+# operator carries to the new name's file before migrate. Refused, exit 2, where QTI_PIE_PG_PASSWORD_COMMAND is set (the
+# command gives every password) or where any login role already stands in the cluster's catalog, naming them; an
+# existing file is never overwritten (noclobber).
+secrets() {
+	if [[ -n "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
+		echo "scripts/db.sh secrets writes the logins' password files, but QTI_PIE_PG_PASSWORD_COMMAND is set, so the command gives every login its password: give it each login's password, or unset it to use the files in QTI_PIE_PG_SECRETS." >&2
+		return 2
+	fi
+	local roles list existing role file
+	roles="$(node "$config" logins)" || return 2
+	[[ -n "$roles" ]] || return 0
+	list="$(printf "'%s'," $roles)"
+	existing="$(as_owner postgres -c "SELECT rolname FROM pg_roles WHERE rolname IN (${list%,}) ORDER BY 1")" || return 2
+	if [[ -n "$existing" ]]; then
+		echo "scripts/db.sh secrets makes new passwords only for a database where none of the installation's login roles exists, and these stand: $(echo $existing). An existing role keeps the password it has: write each one's existing password to $QTI_PIE_PG_SECRETS/<role>.password (a role renamed by the V1 crossing keeps its former role's), then run scripts/db.sh migrate." >&2
+		return 2
+	fi
+	mkdir -p "$QTI_PIE_PG_SECRETS"
+	chmod 700 "$QTI_PIE_PG_SECRETS"
+	for role in $roles; do
+		file="$QTI_PIE_PG_SECRETS/$role.password"
+		[[ -e "$file" ]] && continue
+		(set -o noclobber && umask 077 && openssl rand -hex 24 > "$file") || return 2
+		echo "$role: written"
+	done
+}
+
 # grizzle reads no environment variable for where to connect: the config's connection (src/db/connection.ts) reads
 # the settings exported above, the CA among them. grizzle migrate signs every login in by its password (the config's
-# signIn): the password command's for the login where one is set, else the login's file in QTI_PIE_PG_SECRETS, written
-# there first where it is absent.
+# signIn): the password command's for the login where one is set, else the login's file in QTI_PIE_PG_SECRETS, which it
+# only reads: a login whose file is absent refuses the migrate, naming the role and the path (PasswordFileMissing), and
+# no step but secrets ever writes one.
 #
 # Before any role is made, the owner's sessions are set to grant each role they create to the owner WITH INHERIT
 # (`createrole_self_grant = 'inherit'`, a default of the owner's own, ALTER ROLE ... SET), so the owner holds the
@@ -179,10 +214,11 @@ drop() {
 
 # A fresh database every time: the one standing is dropped, so the new one passes through the one creation (create)
 # and carries what it sets, the libraries every session preloads among them, whatever the old one was made under.
-# Keeps the password files, which migrate sets on the new login roles.
+# Keeps the password files, which migrate sets on the new login roles; secrets writes only those that are absent.
 reset() {
 	dropped
 	create
+	secrets
 	migrate
 }
 
@@ -205,12 +241,13 @@ check_clear() {
 
 case "${1:-}" in
 	create) create ;;
+	secrets) secrets ;;
 	migrate) migrate ;;
 	reset) reset ;;
 	drop) drop ;;
 	check-clear) check_clear ;;
 	*)
-		echo "usage: scripts/db.sh create|migrate|reset|drop|check-clear" >&2
+		echo "usage: scripts/db.sh create|secrets|migrate|reset|drop|check-clear" >&2
 		exit 2
 		;;
 esac

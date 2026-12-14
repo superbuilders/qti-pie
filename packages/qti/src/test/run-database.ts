@@ -270,7 +270,7 @@ const unnamed = (settings: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
  * @returns Completes once the script exits 0; otherwise fails with {@link RunInstallFailed}.
  */
 const dbScriptRun = Effect.fn("runDatabase.dbScriptRun")(function* dbScriptRun(
-  command: "create" | "drop" | "migrate",
+  command: "create" | "drop" | "migrate" | "secrets",
   installed: RunDatabase["installed"][number],
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -355,7 +355,10 @@ const runMade = Effect.fn("runDatabase.runMade")(function* runMade(
   yield* Effect.forEach(
     run.installed,
     (installed) =>
-      Effect.andThen(dbScriptRun("create", installed), dbScriptRun("migrate", installed)),
+      dbScriptRun("create", installed).pipe(
+        Effect.andThen(dbScriptRun("secrets", installed)),
+        Effect.andThen(dbScriptRun("migrate", installed)),
+      ),
     { discard: true },
   );
 });

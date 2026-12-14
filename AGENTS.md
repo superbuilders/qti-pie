@@ -101,15 +101,20 @@ From `packages/qti-pie/packages/qti`:
 
 ```sh
 scripts/db.sh create    # the database, from template0 under grizzle's locale, owned by the owner role
+scripts/db.sh secrets   # each login's NEW password file, only where none of the installation's login roles exists yet
 scripts/db.sh migrate   # grizzle migrate, which signs each login in by its password
-scripts/db.sh reset     # drop the database and the installation's roles, then create and migrate
+scripts/db.sh reset     # drop the database and the installation's roles, then create, secrets and migrate
 scripts/db.sh drop      # drop the database, the installation's roles and its password folder
 scripts/db.sh check-clear  # list this installation's roles (the catalog's ${db}__ role space) and database left on the server
 ```
 
 Run `grizzle migrate` through `scripts/db.sh`, which exports the settings and the owner's password for the config's
 migration connection; migrate sets each login's password (the config's `signIn`). Login passwords live in
-`QTI_PIE_PG_SECRETS` (`<role>.password` in that folder, written there by migrate where absent);
+`QTI_PIE_PG_SECRETS` (`<role>.password` in that folder), which the sign-in only reads: a login whose file is absent
+refuses the migrate, naming the role and the path, and only `scripts/db.sh secrets` writes new files, for a database
+where none of the installation's login roles exists (a fresh lane database: `create`, `secrets`, `migrate`). A role
+that exists keeps its password; a role renamed by a crossing keeps its former role's, carried to the new name's file
+before migrate;
 `QTI_PIE_PG_PASSWORD_COMMAND` gives every role's password in their place. `QTI_PIE_PG_PROCESSES` is how many processes open the installation's logins at once (1 for
 the command line); each takes that share of every login's connection limit as its pool (`src/db/pool.ts`), and a
 test run sets it for its workers. The command line's media store is the
@@ -129,7 +134,7 @@ Tests never run on a lane's database, whatever `QTI_PIE_PG_*` the shell sets. Ea
 (pantry's `*.db.test.ts` and `*.packaging.test.ts`, checks', the ledger's, `pnpm run test:specimen-db`) opens one of its
 own in its global setup (`packages/qti/src/test/run-database.ts`): as `bjorn` it takes a name no other run holds,
 `qtitest_` and twelve hexadecimal digits, makes `<name>_owner` with a random password in
-`~/.local/var/qti-pie/<name>`, and creates and migrates each of the suite's installations through `scripts/db.sh`:
+`~/.local/var/qti-pie/<name>`, and creates, writes the secrets of and migrates each of the suite's installations through `scripts/db.sh`:
 pantry's in `<name>`, checks' in `<name>_k`, the ledger's result composition in `<name>_r`. Each file that writes runs
 on a copy of its own (`src/test/file-database.ts`), `<database>_<file>`. When the run ends, its teardown drops every
 database and role under the name, the owner last, and its folders, then reads the catalog again and fails the run,
