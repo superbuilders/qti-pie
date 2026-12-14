@@ -36,8 +36,8 @@ export interface MungedRename {
   readonly fresh: string;
   readonly old: string;
   readonly response: string;
-  readonly set: (typeof ChoiceSet.handles)[number];
-  readonly shape: (typeof ChoiceShape.handles)[number];
+  readonly set: keyof typeof ChoiceSet.value;
+  readonly shape: keyof typeof ChoiceShape.value;
 }
 
 /**
@@ -222,7 +222,7 @@ export interface Munged {
    * An item's interaction type as the old service's `extractType` named it (`unknown` where it
    * holds none); a test's or a stimulus's is ignored.
    */
-  readonly interactionType: (typeof InteractionType.handles)[number];
+  readonly interactionType: keyof typeof InteractionType.value;
   /**
    * The `title` attribute the source's root carried, its value's UTF-8 bytes as attribute-value
    * normalization leaves them, empty where the root has none (`VersionDocument.rootTitle`).

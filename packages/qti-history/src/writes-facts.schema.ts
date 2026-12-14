@@ -6,7 +6,7 @@
  */
 
 import * as g from "@bjornpagen/grizzle/schema"
-import { insertItemOf, insertStimulusOf, insertTestOf } from "@qti-pie/qti/qti/logins.ts"
+import { insertItemOf, insertStimulusOf, insertTestOf } from "@qti-pie/qti/qti/logins.schema.ts"
 import {
 	RubricAllAny,
 	RubricApplied,
@@ -217,7 +217,7 @@ export const stampedAfter = <V extends string>(
 ) => g.cast(DocumentTime, g.greatest(stampedNow, updatedAt, createdAt))
 
 /**
- * Pantry's publishes over the installation's level (`@qti-pie/qti/qti/logins.ts`), one a document root: a package's
+ * Pantry's publishes over the installation's level (`@qti-pie/qti/qti/logins.schema.ts`), one a document root: a package's
  * name, its stored texts, its documents and its media, which every publish inserts, each row stating its own package,
  * so one call founds any number of packages, with an item's or a test's declaration, processing and own facts. Each
  * reads back `founded`, the packages whose `Package` row the call added, so a caller tells each package of a batch

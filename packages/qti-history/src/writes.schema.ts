@@ -6,7 +6,7 @@
  */
 
 import * as g from "@bjornpagen/grizzle/schema"
-import { storedContentOf } from "@qti-pie/qti/qti/logins.ts"
+import { storedContentOf } from "@qti-pie/qti/qti/logins.schema.ts"
 import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema.ts"
 import {
 	DocumentRoot
@@ -94,13 +94,6 @@ import {
 
 /** The installation's top level, every program's layer. */
 const qti = TimebackLists.layer
-
-/**
- * The top level as pantry's publishes are built over it (`AtopQti`, any level holding `Qti`'s relations, its layer of
- * any relation names): the layer of each program that composes one, so the program's transitions meet at one layer
- * type.
- */
-const publishing: g.Layer<string> = qti
 
 /** A key's identifier. */
 const DocumentIdentifier = DocumentKey.heading.identifier
@@ -579,7 +572,7 @@ const testPublishReplying = g.parallel(
 /** A create that publishes a new item package. */
 export const createItemPublished = g.updateProgram(
 	"createItemPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertItem, createWriteChanges, itemPublishReplying),
 	[],
@@ -590,7 +583,7 @@ export const createItemPublished = g.updateProgram(
 /** A create that publishes a new stimulus package. */
 export const createStimulusPublished = g.updateProgram(
 	"createStimulusPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertStimulus, createWriteChanges, stimulusPublishReplying),
 	[],
@@ -601,7 +594,7 @@ export const createStimulusPublished = g.updateProgram(
 /** A create that publishes a new test package. */
 export const createTestPublished = g.updateProgram(
 	"createTestPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertTest, createWriteChanges, testPublishReplying),
 	[],
@@ -612,7 +605,7 @@ export const createTestPublished = g.updateProgram(
 /** A change of a live key that publishes a new item package. */
 export const continueItemPublished = g.updateProgram(
 	"continueItemPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertItem, continueWriteChanges, itemPublishReplying),
 	[],
@@ -623,7 +616,7 @@ export const continueItemPublished = g.updateProgram(
 /** A change of a live key that publishes a new stimulus package. */
 export const continueStimulusPublished = g.updateProgram(
 	"continueStimulusPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertStimulus, continueWriteChanges, stimulusPublishReplying),
 	[],
@@ -634,7 +627,7 @@ export const continueStimulusPublished = g.updateProgram(
 /** A change of a live key that publishes a new test package. */
 export const continueTestPublished = g.updateProgram(
 	"continueTestPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertTest, continueWriteChanges, testPublishReplying),
 	[],
@@ -645,7 +638,7 @@ export const continueTestPublished = g.updateProgram(
 /** A revival that publishes a new item package. */
 export const reviveItemPublished = g.updateProgram(
 	"reviveItemPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertItem, reviveWriteChanges, itemPublishReplying),
 	[],
@@ -656,7 +649,7 @@ export const reviveItemPublished = g.updateProgram(
 /** A revival that publishes a new stimulus package. */
 export const reviveStimulusPublished = g.updateProgram(
 	"reviveStimulusPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertStimulus, reviveWriteChanges, stimulusPublishReplying),
 	[],
@@ -667,7 +660,7 @@ export const reviveStimulusPublished = g.updateProgram(
 /** A revival that publishes a new test package. */
 export const reviveTestPublished = g.updateProgram(
 	"reviveTestPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertTest, reviveWriteChanges, testPublishReplying),
 	[],
@@ -681,7 +674,7 @@ export const reviveTestPublished = g.updateProgram(
  */
 export const loadItemPublished = g.updateProgram(
 	"loadItemPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertItem, loadChangeFacts, changeFacts, itemPublishFacts),
 	[],
@@ -692,7 +685,7 @@ export const loadItemPublished = g.updateProgram(
 /** {@link loadItemPublished} for stimuli. */
 export const loadStimulusPublished = g.updateProgram(
 	"loadStimulusPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertStimulus, loadChangeFacts, changeFacts, publishFacts),
 	[],
@@ -703,7 +696,7 @@ export const loadStimulusPublished = g.updateProgram(
 /** {@link loadItemPublished} for tests. */
 export const loadTestPublished = g.updateProgram(
 	"loadTestPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertTest, loadChangeFacts, changeFacts, testPublishFacts),
 	[],
@@ -851,7 +844,7 @@ export const documentOf = g
 
 /**
  * Which of the given texts' digests the store already holds, and the traits of the item documents of a set of
- * packages: pantry's reads (`storedContentOf` of `@qti-pie/qti/qti/logins.ts`, `itemTraitsOf` of
+ * packages: pantry's reads (`storedContentOf` of `@qti-pie/qti/qti/logins.schema.ts`, `itemTraitsOf` of
  * `@qti-pie/qti/qti/traits.schema.ts`) over the installation's level, which the loader reads before a publish.
  */
 export const storedContentRead = storedContentOf(TimebackLists)

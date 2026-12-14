@@ -64,8 +64,8 @@ export interface ToolsChange {
  * inserts it, so a field the schema adds or drops fails this module's type, not a load.
  */
 export interface ToolsFacts {
-  readonly TestTool: readonly g.Addition<typeof TestTool>[];
-  readonly TestTools: readonly g.Addition<typeof TestTools>[];
+  readonly TestTool: readonly g.CallerRow<typeof TestTool>[];
+  readonly TestTools: readonly g.CallerRow<typeof TestTools>[];
 }
 
 /**

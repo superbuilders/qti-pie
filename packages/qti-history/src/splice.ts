@@ -40,7 +40,7 @@ export const sourcePlaceholderOf = (digest: g.Sha256): string =>
 /**
  * How a slot's value is written into its text: a handle of the schema's `SlotEncoding`.
  */
-export type SlotWriting = (typeof SlotEncoding.handles)[number];
+export type SlotWriting = keyof typeof SlotEncoding.value;
 
 /**
  * A slot as every reply read delivers it, of either kind: where in its text it stands, in the

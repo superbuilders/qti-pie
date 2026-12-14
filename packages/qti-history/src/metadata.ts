@@ -13,6 +13,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { Result, Schema } from "effect";
+import { nfcTextMaxBytes, regexTextMaxBytes } from "#qti-history/bounds.schema.ts";
 import { metadataFacetsOf } from "#qti-history/list-facts.ts";
 import type { DocumentMetadata, MetadataFacet, MetadataString } from "#qti-history/schema.ts";
 
@@ -32,7 +33,7 @@ export type MetadataValue =
  * The most UTF-8 bytes of a metadata value's canonical text, `MetadataJson`'s bound: the most bytes
  * of a stored text PostgreSQL checks as NFC (grizzle's `nfcTextMaxBytes`, 178,956,971).
  */
-export const metadataTextMaxBytes = g.nfcTextMaxBytes;
+export const metadataTextMaxBytes = nfcTextMaxBytes;
 
 /**
  * The most a stored value's canonical text ({@link metadataTextOf}) grows over any JSON source
@@ -101,7 +102,7 @@ export class MetadataRefused extends Schema.TaggedError<MetadataRefused>()("Meta
     const why: Record<MetadataRefusalReason, string> = {
       nul: "holds U+0000, which PostgreSQL's jsonb refuses",
       path: `names a path of more than ${String(metadataPathMaxBytes)} UTF-8 bytes`,
-      string: `holds a string of more than ${String(g.regexTextMaxBytes)} UTF-8 bytes`,
+      string: `holds a string of more than ${String(regexTextMaxBytes)} UTF-8 bytes`,
       surrogate: "holds an unpaired surrogate, which PostgreSQL's jsonb refuses",
     };
 
@@ -278,7 +279,7 @@ const stringsOf = (value: MetadataValue): Result.Result<MetadataStringRow[], Met
         return refusal(keys, why);
       }
       const stored = node.normalize("NFC");
-      if (bytesOf(stored) > g.regexTextMaxBytes) {
+      if (bytesOf(stored) > regexTextMaxBytes) {
         return refusal(keys, "string");
       }
       if (walked && arrays <= stringArrayDepthMax) {
@@ -345,9 +346,9 @@ export interface MetadataChange {
  * and seq, as a ChangeSet inserts them.
  */
 export interface MetadataFacts {
-  readonly DocumentMetadata: readonly g.Addition<typeof DocumentMetadata>[];
-  readonly MetadataFacet: readonly g.Addition<typeof MetadataFacet>[];
-  readonly MetadataString: readonly g.Addition<typeof MetadataString>[];
+  readonly DocumentMetadata: readonly g.CallerRow<typeof DocumentMetadata>[];
+  readonly MetadataFacet: readonly g.CallerRow<typeof MetadataFacet>[];
+  readonly MetadataString: readonly g.CallerRow<typeof MetadataString>[];
 }
 
 /**

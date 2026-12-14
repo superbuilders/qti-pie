@@ -73,13 +73,6 @@ import {
 
 /** The installation's top level, every program's layer. */
 const qti = TimebackLists.layer
-
-/**
- * The top level as pantry's publishes are built over it (`AtopQti`, any level holding `Qti`'s relations, its layer of
- * any relation names): the layer of each program that composes one, so the program's transitions meet at one layer
- * type.
- */
-const publishing: g.Layer<string> = qti
 import type { QtiRule } from "#qti-history/reads-keys.schema.ts"
 
 /** A key's identifier. */
@@ -1068,7 +1061,7 @@ const conditionally = (reply: ReplyBody) => putFactsOf(reply)
  */
 export const putItemPublished = g.updateProgram(
 	"putItemPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(
 		insertItem,
@@ -1087,7 +1080,7 @@ export const putItemPublished = g.updateProgram(
  */
 export const putIfMatchItemPublished = g.updateProgram(
 	"putIfMatchItemPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(
 		insertItem,
@@ -1103,7 +1096,7 @@ export const putIfMatchItemPublished = g.updateProgram(
 /** An unconditional PUT of a stimulus, as {@link putItemPublished}. */
 export const putStimulusPublished = g.updateProgram(
 	"putStimulusPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertStimulus, unconditionally(stimulusReplyRow), putPublishFacts),
 	[],
@@ -1114,7 +1107,7 @@ export const putStimulusPublished = g.updateProgram(
 /** A conditional PUT of a stimulus, as {@link putIfMatchItemPublished}. */
 export const putIfMatchStimulusPublished = g.updateProgram(
 	"putIfMatchStimulusPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(insertStimulus, conditionally(stimulusReplyRow), putPublishFacts),
 	[],
@@ -1125,7 +1118,7 @@ export const putIfMatchStimulusPublished = g.updateProgram(
 /** An unconditional PUT of a test, as {@link putItemPublished}. */
 export const putTestPublished = g.updateProgram(
 	"putTestPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(
 		insertTest,
@@ -1141,7 +1134,7 @@ export const putTestPublished = g.updateProgram(
 /** A conditional PUT of a test, as {@link putIfMatchItemPublished}. */
 export const putIfMatchTestPublished = g.updateProgram(
 	"putIfMatchTestPublished",
-	publishing,
+	qti,
 	g.call,
 	g.parallel(
 		insertTest,

@@ -32,17 +32,12 @@ import { compileItem, rubricKey, rubricsOf } from "@qti-pie/processing";
 import type { Insert } from "@qti-pie/qti/import/extract.ts";
 import { extractorVersion, packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, programNamed } from "@qti-pie/qti/import/program.ts";
-import {
-  itemRelations,
-  packageRelations,
-  processingRelations,
-  testRelations,
-} from "@qti-pie/qti/qti/logins.ts";
 import type { PackageFile } from "@qti-pie/qti/package/read.ts";
 import { PackagePath } from "@qti-pie/qti/qti/limits.ts";
 import { Effect, Option, Schema, Struct } from "effect";
 import type { BundleStructure } from "#qti-history/bundle.ts";
 import { bundleDigestOf, noStructure } from "#qti-history/bundle.ts";
+import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { folded, titleBoundBreachOf, titleOrderOf } from "#qti-history/fold.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#qti-history/munged.ts";
 import {
@@ -55,11 +50,8 @@ import type { MediaAbsentStatus } from "#qti-history/schema.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import { attributeOf, type SentDocument, sentKeyOf } from "#qti-history/sent.ts";
 import { referenceUrnOf } from "#qti-history/urn.ts";
-import {
-  holdsPlaceholder,
-  sourcePlaceholderOf,
-  sourceXmlPlaceholder,
-} from "#qti-history/splice.ts";
+import { holdsPlaceholder, sourcePlaceholderOf } from "#qti-history/splice.ts";
+import { insertItem, insertStimulus, insertTest } from "#qti-history/writes-facts.schema.ts";
 
 /**
  * The entry path a Timeback package holds its one document at, by the document's kind: pinned, so
@@ -193,7 +185,7 @@ const addressText = new TextDecoder("utf-8", { ignoreBOM: true });
  * The one address each content name is held under, where every copy of it is one file: munge's
  * `indexMedia` rule (metis's `alphatest-import/src/media.ts`, C-MEDIA-CONTENT-NAME), the least
  * address in JavaScript's string order among the name's copies, and none where two copies hold
- * different files. Folds `contentNameKeysOf`'s rows of `#qti-history/logins.ts`, the stored copies
+ * different files. Folds `contentNameKeysOf`'s rows of `#qti-history/writes.schema.ts`, the stored copies
  * of the asked names, into `contentNameKeys` of metis's `StoreReads`.
  *
  * @param copies - Every stored copy of some names: its name, its address's bytes and its file.
@@ -226,7 +218,7 @@ export const contentNameKeysFrom = (
  */
 export interface MediaVerdicts {
   readonly absent: readonly {
-    readonly status: (typeof MediaAbsentStatus.handles)[number];
+    readonly status: keyof typeof MediaAbsentStatus.value;
     readonly url: Uint8Array<ArrayBuffer>;
   }[];
   readonly configurations: readonly {
@@ -250,7 +242,7 @@ export const noMediaVerdicts: MediaVerdicts = { absent: [], configurations: [], 
  * The rows every writer of outside media verdicts states, the loader's `mediaVerdictsWrite` and
  * every published write alike: each address with its verdict, its file or its absence, its content
  * name wherever {@link contentNameOf} names it (so no writer states a name of its own, and every
- * copy of a name is read over stored rows, `contentNameKeysOf` of `#qti-history/logins.ts`), and
+ * copy of a name is read over stored rows, `contentNameKeysOf` of `#qti-history/writes.schema.ts`), and
  * each configuration's file with its module paths. A file's rows are a function of its digest, so a
  * repeat of them is no change.
  *
@@ -1113,9 +1105,11 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     return yield* refused("renames");
   }
   const shifts = munged.responseShifts.flatMap((shift) => {
-    const parsed = g.Numeric.fromString(shift.offset);
+    const parsed = g.Decimal.fromText(shift.offset);
 
-    return decimalText.test(shift.offset) && parsed.ok && !parsed.value.isZero()
+    return decimalText.test(shift.offset) &&
+      parsed.tag === "Read" &&
+      !g.Decimal.equals(parsed.value, g.Decimal.zero)
       ? [{ offset: parsed.value, response: shift.response }]
       : [];
   });
@@ -1380,20 +1374,18 @@ export const versionFactsAt = (
 export type PublishedFacts = Effect.Success<ReturnType<typeof publishFactsOf>>;
 
 /**
- * Pantry's facts of an admission, only the relations a write of a kind inserts (pantry's own lists,
- * `#qti/qti/logins.ts`), each as admission gave it.
+ * Pantry's facts of an admitted package that one of pantry's publishes writes: the rows of each
+ * relation the publish takes a parameter of (`insertItem`, `insertStimulus` and `insertTest` of
+ * `#qti-history/writes-facts.schema.ts`, each pantry's publish over the installation's level).
  *
- * @param relations - The write's relations.
- * @param insert - The admission's facts.
- * @returns The write's pantry facts.
+ * @param publish - The publish.
+ * @param insert - The package's facts.
+ * @returns The facts of the relations it writes.
  */
-const pantryFactsOf = <const R extends Readonly<Partial<Record<keyof Insert, readonly []>>>>(
-  relations: R,
-  insert: Insert,
-) =>
+const pantryFactsOf = <P extends g.ParamSpecs>(publish: g.Transition<string, P>, insert: Insert) =>
   Struct.pick(
     insert,
-    Struct.keys(relations).filter((name): name is keyof R & keyof Insert => name in insert),
+    Struct.keys(publish.params).filter((name): name is keyof P & keyof Insert => name in insert),
   );
 
 /**
@@ -1428,14 +1420,14 @@ const rubricRelations = [
 
 /**
  * The facts of the version's package and texts a publish of an item writes (`createItemPublished`
- * and its kin, `#qti-history/logins.ts`): pantry's facts of an item write and Timeback's beside
+ * and its kin, `#qti-history/writes.schema.ts`): pantry's facts of an item write and Timeback's beside
  * them, the version's own facts aside ({@link versionFactsAt}).
  *
  * @param published - The publish's facts.
  * @returns The facts.
  */
 export const itemFactsOf = ({ qti, timeback }: PublishedFacts) => ({
-  ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...itemRelations }, qti),
+  ...pantryFactsOf(insertItem, qti),
   ...Struct.omit(timeback, structureRelations),
 });
 
@@ -1446,7 +1438,7 @@ export const itemFactsOf = ({ qti, timeback }: PublishedFacts) => ({
  * @returns The facts.
  */
 export const stimulusFactsOf = ({ qti, timeback }: PublishedFacts) => ({
-  ...pantryFactsOf(packageRelations, qti),
+  ...pantryFactsOf(insertStimulus, qti),
   ...Struct.omit(timeback, [...structureRelations, ...rubricRelations]),
 });
 
@@ -1457,6 +1449,6 @@ export const stimulusFactsOf = ({ qti, timeback }: PublishedFacts) => ({
  * @returns The facts.
  */
 export const testFactsOf = ({ qti, timeback }: PublishedFacts) => ({
-  ...pantryFactsOf({ ...packageRelations, ...processingRelations, ...testRelations }, qti),
+  ...pantryFactsOf(insertTest, qti),
   ...Struct.omit(timeback, rubricRelations),
 });
