@@ -208,15 +208,5 @@ export const nameOfHex = (text: string): Option.Option<Sha256> => {
   }
   const read = Sha256.fromHex(text);
 
-  return read.ok ? Option.some(read.value) : Option.none();
+  return read.tag === "Read" ? Option.some(read.value) : Option.none();
 };
-
-/**
- * The lexical form of an integer `Type.cast` reads exactly: `xs:integer`'s, within PostgreSQL's
- * signed 64-bit range, a stated limit of the representation. Spec reading `count-range` holds a
- * `qti-equal-rounded` `figures` to that range, so every integer AL1's lexical half admits is in it,
- * and a MathML alignment `selection` outside it counts as 0, which no child has. The schema's casts
- * (`#qti/qti/operators.ts`, `#qti/qti/mathml-align.ts`) and the importer's reading of a
- * selection (`#qti/import/overlays/mathml-align.ts`) share this one statement.
- */
-export const integerForm = __v1_g_lexicalForm__awaits_port(/* v1: g.lexicalForm(g.int8) */);

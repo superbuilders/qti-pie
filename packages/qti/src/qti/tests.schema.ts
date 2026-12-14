@@ -387,7 +387,7 @@ export const testLawsByName = {
     ),
     g.inclusion(
       "Document_where_package_path_in_TestRoot_package_path", g.hidden, g.on(
-        g.select(Document, (d) => g.eq(d.root, "test")), (x) => [x.package, x.path]),
+        g.select(Document, (d) => g.eq(d.root, DocumentRoot.value.test)), (x) => [x.package, x.path]),
       g.on(TestRoot, (x) => [x.package, x.path]),
     ),
     g.inclusion("Scope_package_path_in_Document_package_path", g.hidden, g.on(Scope, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
@@ -509,17 +509,17 @@ export const testLawsByName = {
     ),
     g.inclusion("MaxTime_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MaxTime, (x) => [x.package, x.path, x.scope]), g.on(Scope, (x) => [x.package, x.path, x.start])),
     g.tupleConstraint("Max_time_finite", g.hidden, MaxTime, (t) =>
-      g.and(g.ge(t.seconds, 0), g.le(t.seconds, Number.MAX_VALUE)),
+      g.and(g.ge(t.seconds, g.float8.of("0")), g.le(t.seconds, g.float8.of(String(Number.MAX_VALUE)))),
     ),
     g.inclusion("MinTime_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MinTime, (x) => [x.package, x.path, x.scope]), g.on(Scope, (x) => [x.package, x.path, x.start])),
     g.tupleConstraint("Min_time_finite", g.hidden, MinTime, (t) =>
-      g.and(g.ge(t.seconds, 0), g.le(t.seconds, Number.MAX_VALUE)),
+      g.and(g.ge(t.seconds, g.float8.of("0")), g.le(t.seconds, g.float8.of(String(Number.MAX_VALUE)))),
     ),
     g.inclusion(
       "MaxAttempts_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MaxAttempts, (x) => [x.package, x.path, x.scope]),
       g.on(Scope, (x) => [x.package, x.path, x.start]),
     ),
-    g.tupleConstraint("Max_attempts_counted", g.hidden, MaxAttempts, (a) => g.ge(a.attempts, 1)),
+    g.tupleConstraint("Max_attempts_counted", g.hidden, MaxAttempts, (a) => g.ge(a.attempts, 1n)),
     g.inclusion(
       "UnlimitedAttempts_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(UnlimitedAttempts, (x) => [x.package, x.path, x.scope]),
       g.on(Scope, (x) => [x.package, x.path, x.start]),

@@ -80,6 +80,7 @@ import type { RubricBlockView, ScorerRubric } from "#qti/qti/rubrics.ts";
  * A document's processing facts, one array of rows per relation, each row stating its package.
  */
 export interface ProcessingFacts {
+  // PENDING(N-SURFACE CallerRow): each g.Addition<typeof R> below is g.CallerRow<typeof R> once it lands.
   readonly CustomOperatorCall: readonly g.Addition<typeof CustomOperatorCall>[];
   readonly CustomOperatorDefinition: readonly g.Addition<typeof CustomOperatorDefinition>[];
   readonly CustomOperatorOperand: readonly g.Addition<typeof CustomOperatorOperand>[];
@@ -443,6 +444,7 @@ export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): Pr
     languages.set(held.path, rootLanguage.get(held.kind) ?? carried);
   }
 
+  // PENDING(N-SURFACE CallerRow): each g.Addition<typeof R> below is g.CallerRow<typeof R> once it lands.
   const calls: g.Addition<typeof CustomOperatorCall>[] = [];
   const definitions: g.Addition<typeof CustomOperatorDefinition>[] = [];
   const operands: g.Addition<typeof CustomOperatorOperand>[] = [];

@@ -102,6 +102,7 @@ export interface ForeignItemRef {
 /**
  * A relation's row as a write inserts it.
  */
+// PENDING(N-SURFACE CallerRow): g.CallerRow<R> once it lands.
 type Row<R> = g.Addition<R>;
 
 /**

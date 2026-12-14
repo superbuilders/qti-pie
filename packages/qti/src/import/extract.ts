@@ -106,6 +106,7 @@ export type WrittenRelation = (typeof writtenRelations)[number];
 /**
  * The rows one write inserts, relation by relation, every row stating its own package.
  */
+// PENDING(N-SURFACE CallerRows): g.CallerRows<typeof Qti.layer>, Qti now qtiOf(root, ...); v1 InsertAllRowsOf kept until it lands.
 export type Insert = { readonly [K in WrittenRelation]: g.InsertAllRowsOf<typeof Qti>[K] };
 
 /**
@@ -149,8 +150,8 @@ const choiceKinds: ReadonlySet<string> = new Set([
  */
 const digestOfHex = (hex: string): Sha256 => {
   const read = Sha256.fromHex(hex);
-  if (!read.ok) {
-    throw new Error(`Node's SHA-256 wrote ${hex}, which is no digest's hex: ${read.error}`);
+  if (read.tag === "Refused") {
+    throw new Error(`Node's SHA-256 wrote ${hex}, which is no digest's hex: ${read.fault}`);
   }
 
   return read.value;
