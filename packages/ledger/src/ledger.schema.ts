@@ -606,6 +606,8 @@ const SessionVariableNameRules = g
    * so a multiple holds its distinct values as the cell's one equality tells them apart (`-0` and
    * `0` two values, every NaN one) and a string of any length by 32 bytes.
    */
+  // PENDING(N-SUMS2): v1's QtiValue.digest; N-SUMS2 sends the framedSha256 form of a sum cell (tag and arm
+  // fields framed distinctly) and the spelling for keying a multiple's members by it.
   const imaged = (row: { readonly value: Parameters<typeof QtiValue.digest>[0] }) => ({
     ...tagged(row),
     image: g.computed(g.sha256, QtiValue.digest(row.value)),
