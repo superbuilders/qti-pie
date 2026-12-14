@@ -16,11 +16,12 @@
  *   them, and none of the sitting's own, which the take writes none of before a start; a sitting
  *   that holds a test session already has none.
  *
- * Each is clocked (`readAt`, the database's instant as it read), the instant a step stamps a test's
+ * Each row carries `readAt`, the database's instant at the read's transaction in microseconds
+ * since the epoch (`g.epochMicros(g.transactionTimestamp)`), the instant a step stamps a test's
  * end at where it ends the sitting after its last adaptive section (`#ledger/cat-step.ts`
  * CatFinish).
  *
- * Attached to the row, each keyed by the sitting, the test's read through the row's own package and
+ * Nested under the row (`g.many`), each keyed by the sitting, the test's read through the row's own package and
  * document, as it holds them:
  *
  * - `members`: its test's members, each by its item document, its item ref's identifier and place,
@@ -80,7 +81,8 @@ import type { DecisionSeed } from "#ledger/keys.ts";
 import { orderingRank } from "#ledger/ordering.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import { takenHeading } from "#ledger/sitting-queries.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import type { DeliveryLevel, DeliveryNames, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.ts";
+import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
@@ -98,37 +100,59 @@ export const catPriorDataHeading = {
 } as const;
 
 /**
- * The CAT read's row as it carries it to its attachments: the sitting's key, its test's package and
+ * The relation parameter every CAT read declares for its `priorData` child: the prior data the
+ * application gives the sitting's requests ({@link catPriorDataHeading}).
+ */
+const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorDataHeading) } as const;
+
+/**
+ * A read's start over the delivery level, declared only for its type: grizzle exports no name for
+ * a nested read (`Read`), so {@link CatPriorDataRead} is read off the start's `params`.
+ */
+declare const deliveryRead: ReturnType<typeof g.query<DeliveryNames>>;
+
+/**
+ * A nested read under a parent that declares {@link catPriorDataParams}, as its `.nest` hands it
+ * to a child: the `priorData` child reads the parent's `catPriorDataOf` through it.
+ */
+type CatPriorDataRead = Parameters<
+  Parameters<
+    ReturnType<ReturnType<typeof deliveryRead.params<typeof catPriorDataParams>>["rule"]>["nest"]
+  >[0][string]
+>[0];
+
+/**
+ * The CAT read's row as it carries it to the reads nested under it: the sitting's key, its test's package and
  * document, and its decision's seed.
  */
 type CatSittingTerms = SittingTerms &
   Readonly<{
-    package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-    seed: g.TermOf<typeof DecisionSeed, unknown, g.InputOrigin>;
-    test: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+    package: OuterTerm<typeof PackageName>;
+    seed: OuterTerm<typeof DecisionSeed>;
+    test: OuterTerm<typeof EntryPath>;
   }>;
 
 /**
- * A natural number as a parent row carries it to the reads attached to it, an input of theirs.
+ * A natural number as a parent row carries it to the reads nested under it.
  */
-type NaturalTerm = g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+type NaturalTerm = OuterTerm<typeof g.natural>;
 
 /**
- * A reported outcome's key as a parent row carries it, each field an input ({@link NaturalTerm}):
- * its session's sitting and section's place, its submission and its number.
+ * A reported outcome's key as a parent row carries it ({@link NaturalTerm}): its session's sitting
+ * and section's place, its submission and its number.
  */
 type ReportedTerms = Readonly<{
-  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  child: OuterTerm<typeof LearnerId>;
   o: NaturalTerm;
   s: NaturalTerm;
   section: NaturalTerm;
-  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
+  stage: OuterTerm<typeof SittingKey>;
 }>;
 
 /**
  * The reads of what an engine gave a reported outcome.
  *
- * - Attached under a row that carries the outcome's key ({@link ReportedTerms}): its views, and its
+ * - Nested under a row that carries the outcome's key ({@link ReportedTerms}): its views, and its
  *   values, each by its place `v` from 0, with the field of each a record holds.
  * - Matched in the parent row's rule at the outcome's key, each total over `CatOutcome`, one row an
  *   outcome, two rules apart by the negation of its attribute's relation: `baseTypes`
@@ -152,7 +176,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
 
   return {
     baseTypes: g
-      .query("baseTypes", delivery)
+      .query("baseTypes", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedBaseTypeOutcome: f.CatOutcome }).statedBaseTypeOutcome;
         const { baseType } = r.vars({ statedBaseType: f.CatOutcomeBaseType }).statedBaseType;
@@ -161,7 +185,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .atom(f.CatOutcomeBaseType, { baseType, child, o, s, section, stage })
           .project({
-            attribute: OutcomeBaseType.make("stated", { baseType }),
+            attribute: OutcomeBaseType.make.stated({ baseType }),
             child,
             o,
             s,
@@ -175,16 +199,16 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .select(r.antijoin(f.CatOutcomeBaseType, { child, o, s, section, stage }))
-          .project({ attribute: OutcomeBaseType.make("unstated", {}), child, o, s, section, stage });
+          .project({ attribute: OutcomeBaseType.make.unstated({}), child, o, s, section, stage });
       }),
-    fields: (at: ReportedTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    fields: (c: DeliveryRead, at: ReportedTerms) =>
+      c.rule((r) => {
         const { field, v } = r.vars({ reportedField: f.CatOutcomeValueField }).reportedField;
 
         return r.atom(f.CatOutcomeValueField, { ...keyOf(at), field, v }).project({ field, v });
       }),
     interpretations: g
-      .query("interpretations", delivery)
+      .query("interpretations", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedInterpretationOutcome: f.CatOutcome }).statedInterpretationOutcome;
         const { text } = r.vars({ statedInterpretation: f.CatOutcomeInterpretation }).statedInterpretation;
@@ -193,7 +217,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .atom(f.CatOutcomeInterpretation, { child, o, s, section, stage, text })
           .project({
-            attribute: OutcomeInterpretation.make("stated", { text }),
+            attribute: OutcomeInterpretation.make.stated({ text }),
             child,
             o,
             s,
@@ -208,7 +232,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .select(r.antijoin(f.CatOutcomeInterpretation, { child, o, s, section, stage }))
           .project({
-            attribute: OutcomeInterpretation.make("unstated", {}),
+            attribute: OutcomeInterpretation.make.unstated({}),
             child,
             o,
             s,
@@ -217,7 +241,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           });
       }),
     longInterpretations: g
-      .query("longInterpretations", delivery)
+      .query("longInterpretations", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedLongInterpretationOutcome: f.CatOutcome }).statedLongInterpretationOutcome;
         const { uri } = r.vars({ statedLongInterpretation: f.CatOutcomeLongInterpretation }).statedLongInterpretation;
@@ -226,7 +250,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .atom(f.CatOutcomeLongInterpretation, { child, o, s, section, stage, uri })
           .project({
-            attribute: OutcomeLongInterpretation.make("stated", { uri }),
+            attribute: OutcomeLongInterpretation.make.stated({ uri }),
             child,
             o,
             s,
@@ -241,7 +265,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .select(r.antijoin(f.CatOutcomeLongInterpretation, { child, o, s, section, stage }))
           .project({
-            attribute: OutcomeLongInterpretation.make("unstated", {}),
+            attribute: OutcomeLongInterpretation.make.unstated({}),
             child,
             o,
             s,
@@ -250,7 +274,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           });
       }),
     masteryValues: g
-      .query("masteryValues", delivery)
+      .query("masteryValues", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedMasteryValueOutcome: f.CatOutcome }).statedMasteryValueOutcome;
         const { value } = r.vars({ statedMasteryValue: f.CatOutcomeMasteryValue }).statedMasteryValue;
@@ -259,7 +283,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .atom(f.CatOutcomeMasteryValue, { child, o, s, section, stage, value })
           .project({
-            attribute: OutcomeMasteryValue.make("stated", { value }),
+            attribute: OutcomeMasteryValue.make.stated({ value }),
             child,
             o,
             s,
@@ -274,7 +298,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .select(r.antijoin(f.CatOutcomeMasteryValue, { child, o, s, section, stage }))
           .project({
-            attribute: OutcomeMasteryValue.make("unstated", {}),
+            attribute: OutcomeMasteryValue.make.unstated({}),
             child,
             o,
             s,
@@ -283,7 +307,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           });
       }),
     normalMaximums: g
-      .query("normalMaximums", delivery)
+      .query("normalMaximums", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedNormalMaximumOutcome: f.CatOutcome }).statedNormalMaximumOutcome;
         const { value } = r.vars({ statedNormalMaximum: f.CatOutcomeNormalMaximum }).statedNormalMaximum;
@@ -292,7 +316,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .atom(f.CatOutcomeNormalMaximum, { child, o, s, section, stage, value })
           .project({
-            attribute: OutcomeNormalMaximum.make("stated", { value }),
+            attribute: OutcomeNormalMaximum.make.stated({ value }),
             child,
             o,
             s,
@@ -307,7 +331,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .select(r.antijoin(f.CatOutcomeNormalMaximum, { child, o, s, section, stage }))
           .project({
-            attribute: OutcomeNormalMaximum.make("unstated", {}),
+            attribute: OutcomeNormalMaximum.make.unstated({}),
             child,
             o,
             s,
@@ -316,7 +340,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           });
       }),
     normalMinimums: g
-      .query("normalMinimums", delivery)
+      .query("normalMinimums", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedNormalMinimumOutcome: f.CatOutcome }).statedNormalMinimumOutcome;
         const { value } = r.vars({ statedNormalMinimum: f.CatOutcomeNormalMinimum }).statedNormalMinimum;
@@ -325,7 +349,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .atom(f.CatOutcomeNormalMinimum, { child, o, s, section, stage, value })
           .project({
-            attribute: OutcomeNormalMinimum.make("stated", { value }),
+            attribute: OutcomeNormalMinimum.make.stated({ value }),
             child,
             o,
             s,
@@ -340,7 +364,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
           .atom(f.CatOutcome, { child, o, s, section, stage })
           .select(r.antijoin(f.CatOutcomeNormalMinimum, { child, o, s, section, stage }))
           .project({
-            attribute: OutcomeNormalMinimum.make("unstated", {}),
+            attribute: OutcomeNormalMinimum.make.unstated({}),
             child,
             o,
             s,
@@ -348,14 +372,14 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
             stage,
           });
       }),
-    values: (at: ReportedTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    values: (c: DeliveryRead, at: ReportedTerms) =>
+      c.rule((r) => {
         const { v, value } = r.vars({ reportedValue: f.CatOutcomeValue }).reportedValue;
 
         return r.atom(f.CatOutcomeValue, { ...keyOf(at), v, value }).project({ v, value });
       }),
-    views: (at: ReportedTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    views: (c: DeliveryRead, at: ReportedTerms) =>
+      c.rule((r) => {
         const { view } = r.vars({ reportedView: f.CatOutcomeView }).reportedView;
 
         return r.atom(f.CatOutcomeView, { ...keyOf(at), view }).project({ view });
@@ -364,10 +388,10 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
 };
 
 /**
- * The CAT read's attachments, each a read of the row it is attached to ({@link CatSittingTerms}).
+ * The CAT read's nested children, each a read of the row it is nested under ({@link CatSittingTerms}).
  *
  * @param delivery - The Delivery level.
- * @returns The attachments, by name.
+ * @returns The children, by name, each nested `g.many`.
  */
 const catAttachmentsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -376,8 +400,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
   const reported = reportedReadsOf(delivery);
 
   return {
-    adaptive: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    adaptive: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { section } = r.vars({ catAdaptive: f.AdaptiveSection }).catAdaptive;
 
         return r
@@ -388,16 +412,16 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
     contexts: reads.contextsOf,
     counts: reads.countsOf,
     durations: reads.durationsOf,
-    ends: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    ends: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { by, s, section } = r.vars({ catEnded: f.CatSessionEnd }).catEnded;
 
         return r
           .atom(f.CatSessionEnd, { by, child: sitting.child, s, section, stage: sitting.stage })
           .project({ by, s, section });
       }),
-    graded: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    graded: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { at, package: pkg, path } = r.vars({ catGraded: f.LatestAttempt }).catGraded;
         const { readAt } = r.vars({ catGradedRead: f.GradedRead }).catGradedRead;
 
@@ -419,99 +443,43 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ package: pkg, path, readAt });
       }),
-    incidents: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    incidents: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { i, section } = r.vars({ catMet: f.CatSessionIncident }).catMet;
 
         return r
           .atom(f.CatSessionIncident, { child: sitting.child, i, section, stage: sitting.stage })
           .project({ i, section });
       }),
-    keptItems: (sitting: CatSittingTerms) =>
-      __v1_query_attach__awaits_nest_child_read(/* v1: g
-        .query(delivery)
+    keptItems: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c
         .rule((r) => {
-          const {
-            child,
-            o,
-            package: pkg,
-            path,
-            s,
-            section,
-            stage,
-            target,
-          } = g.v(f.CatItemOutcomeLatest, "catKeptItem");
-          const { cardinality, identifier } = g.v(f.CatOutcome, "catKeptItemOutcome");
-          const { attribute: baseType } = g.v(reported.baseTypes, "catKeptItemBaseType");
-          const { attribute: interpretation } = g.v(
-            reported.interpretations,
-            "catKeptItemInterpretation",
-          );
-          const { attribute: longInterpretation } = g.v(
-            reported.longInterpretations,
-            "catKeptItemLongInterpretation",
-          );
-          const { attribute: masteryValue } = g.v(
-            reported.masteryValues,
-            "catKeptItemMasteryValue",
-          );
-          const { attribute: normalMaximum } = g.v(
-            reported.normalMaximums,
-            "catKeptItemNormalMaximum",
-          );
-          const { attribute: normalMinimum } = g.v(
-            reported.normalMinimums,
-            "catKeptItemNormalMinimum",
-          );
+          const { child, o, package: pkg, path, s, section, stage, target } = r.vars({ catKeptItem: f.CatItemOutcomeLatest }).catKeptItem;
+          const { cardinality, identifier } = r.vars({ catKeptItemOutcome: f.CatOutcome }).catKeptItemOutcome;
+          const baseTypes = reported.baseTypes.bind({});
+          const interpretations = reported.interpretations.bind({});
+          const longInterpretations = reported.longInterpretations.bind({});
+          const masteryValues = reported.masteryValues.bind({});
+          const normalMaximums = reported.normalMaximums.bind({});
+          const normalMinimums = reported.normalMinimums.bind({});
+          const { attribute: baseType } = r.vars({ catKeptItemBaseType: baseTypes }).catKeptItemBaseType;
+          const { attribute: interpretation } = r.vars({ catKeptItemInterpretation: interpretations }).catKeptItemInterpretation;
+          const { attribute: longInterpretation } = r.vars({ catKeptItemLongInterpretation: longInterpretations }).catKeptItemLongInterpretation;
+          const { attribute: masteryValue } = r.vars({ catKeptItemMasteryValue: masteryValues }).catKeptItemMasteryValue;
+          const { attribute: normalMaximum } = r.vars({ catKeptItemNormalMaximum: normalMaximums }).catKeptItemNormalMaximum;
+          const { attribute: normalMinimum } = r.vars({ catKeptItemNormalMinimum: normalMinimums }).catKeptItemNormalMinimum;
 
           return r
-            .match(f.CatItemOutcomeLatest, {
-              child,
-              o,
-              package: pkg,
-              path,
-              s,
-              section,
-              stage,
-              target,
-            })
-            .match(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
-            .match(reported.baseTypes, { attribute: baseType, child, o, s, section, stage })
-            .match(reported.interpretations, {
-              attribute: interpretation,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .match(reported.longInterpretations, {
-              attribute: longInterpretation,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .match(reported.masteryValues, { attribute: masteryValue, child, o, s, section, stage })
-            .match(reported.normalMaximums, {
-              attribute: normalMaximum,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .match(reported.normalMinimums, {
-              attribute: normalMinimum,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
-            .find({
+            .atom(f.CatItemOutcomeLatest, { child, o, package: pkg, path, s, section, stage, target })
+            .atom(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
+            .atom(baseTypes, { attribute: baseType, child, o, s, section, stage })
+            .atom(interpretations, { attribute: interpretation, child, o, s, section, stage })
+            .atom(longInterpretations, { attribute: longInterpretation, child, o, s, section, stage })
+            .atom(masteryValues, { attribute: masteryValue, child, o, s, section, stage })
+            .atom(normalMaximums, { attribute: normalMaximum, child, o, s, section, stage })
+            .atom(normalMinimums, { attribute: normalMinimum, child, o, s, section, stage })
+            .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+            .project({
               baseType,
               cardinality,
               child,
@@ -530,81 +498,38 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
               target,
             });
         })
-        .attach("views", reported.views, "array")
-        .attach("values", reported.values, "array")
-        .attach("fields", reported.fields, "array") */),
-    keptTest: (sitting: CatSittingTerms) =>
-      __v1_query_attach__awaits_nest_child_read(/* v1: g
-        .query(delivery)
+        .nest({ fields: reported.fields, values: reported.values, views: reported.views }, g.many),
+    keptTest: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c
         .rule((r) => {
-          const { child, o, s, section, stage, target } = g.v(
-            f.CatTestOutcomeLatest,
-            "catKeptTest",
-          );
-          const { engine } = g.v(f.CatSession, "catKeptTestSession");
-          const { cardinality, identifier } = g.v(f.CatOutcome, "catKeptTestOutcome");
-          const { attribute: baseType } = g.v(reported.baseTypes, "catKeptTestBaseType");
-          const { attribute: interpretation } = g.v(
-            reported.interpretations,
-            "catKeptTestInterpretation",
-          );
-          const { attribute: longInterpretation } = g.v(
-            reported.longInterpretations,
-            "catKeptTestLongInterpretation",
-          );
-          const { attribute: masteryValue } = g.v(
-            reported.masteryValues,
-            "catKeptTestMasteryValue",
-          );
-          const { attribute: normalMaximum } = g.v(
-            reported.normalMaximums,
-            "catKeptTestNormalMaximum",
-          );
-          const { attribute: normalMinimum } = g.v(
-            reported.normalMinimums,
-            "catKeptTestNormalMinimum",
-          );
+          const { child, o, s, section, stage, target } = r.vars({ catKeptTest: f.CatTestOutcomeLatest }).catKeptTest;
+          const { engine } = r.vars({ catKeptTestSession: f.CatSession }).catKeptTestSession;
+          const { cardinality, identifier } = r.vars({ catKeptTestOutcome: f.CatOutcome }).catKeptTestOutcome;
+          const baseTypes = reported.baseTypes.bind({});
+          const interpretations = reported.interpretations.bind({});
+          const longInterpretations = reported.longInterpretations.bind({});
+          const masteryValues = reported.masteryValues.bind({});
+          const normalMaximums = reported.normalMaximums.bind({});
+          const normalMinimums = reported.normalMinimums.bind({});
+          const { attribute: baseType } = r.vars({ catKeptTestBaseType: baseTypes }).catKeptTestBaseType;
+          const { attribute: interpretation } = r.vars({ catKeptTestInterpretation: interpretations }).catKeptTestInterpretation;
+          const { attribute: longInterpretation } = r.vars({ catKeptTestLongInterpretation: longInterpretations }).catKeptTestLongInterpretation;
+          const { attribute: masteryValue } = r.vars({ catKeptTestMasteryValue: masteryValues }).catKeptTestMasteryValue;
+          const { attribute: normalMaximum } = r.vars({ catKeptTestNormalMaximum: normalMaximums }).catKeptTestNormalMaximum;
+          const { attribute: normalMinimum } = r.vars({ catKeptTestNormalMinimum: normalMinimums }).catKeptTestNormalMinimum;
 
           return r
-            .match(f.CatTestOutcomeLatest, { child, o, s, section, stage, target })
-            .match(f.CatSession, { child, engine, section, stage })
-            .match(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
-            .match(reported.baseTypes, { attribute: baseType, child, o, s, section, stage })
-            .match(reported.interpretations, {
-              attribute: interpretation,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .match(reported.longInterpretations, {
-              attribute: longInterpretation,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .match(reported.masteryValues, { attribute: masteryValue, child, o, s, section, stage })
-            .match(reported.normalMaximums, {
-              attribute: normalMaximum,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .match(reported.normalMinimums, {
-              attribute: normalMinimum,
-              child,
-              o,
-              s,
-              section,
-              stage,
-            })
-            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
-            .find({
+            .atom(f.CatTestOutcomeLatest, { child, o, s, section, stage, target })
+            .atom(f.CatSession, { child, engine, section, stage })
+            .atom(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
+            .atom(baseTypes, { attribute: baseType, child, o, s, section, stage })
+            .atom(interpretations, { attribute: interpretation, child, o, s, section, stage })
+            .atom(longInterpretations, { attribute: longInterpretation, child, o, s, section, stage })
+            .atom(masteryValues, { attribute: masteryValue, child, o, s, section, stage })
+            .atom(normalMaximums, { attribute: normalMaximum, child, o, s, section, stage })
+            .atom(normalMinimums, { attribute: normalMinimum, child, o, s, section, stage })
+            .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+            .project({
               baseType,
               cardinality,
               child,
@@ -622,25 +547,23 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
               target,
             });
         })
-        .attach("views", reported.views, "array")
-        .attach("values", reported.values, "array")
-        .attach("fields", reported.fields, "array") */),
-    linear: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+        .nest({ fields: reported.fields, values: reported.values, views: reported.views }, g.many),
+    linear: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { start } = r.vars({ catLinearPart: f.TestPart }).catLinearPart;
 
         return r
           .atom(f.TestPart, {
-            navigation: f.NavigationMode.handle("linear"),
+            navigation: NavigationMode.value.linear,
             package: sitting.package,
             path: sitting.test,
             start,
-            submission: f.SubmissionMode.handle("individual"),
+            submission: SubmissionMode.value.individual,
           })
           .project({ start });
       }),
-    members: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    members: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { document, item, itemPackage, part, section, start } = r.vars({ catMember: f.TestMember }).catMember;
 
         return r
@@ -656,16 +579,16 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ item, package: itemPackage, part, path: document, section, start });
       }),
-    partEnds: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    partEnds: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { part } = r.vars({ catPartEnded: f.PartEnd }).catPartEnded;
 
         return r
           .atom(f.PartEnd, { child: sitting.child, part, stage: sitting.stage })
           .project({ part });
       }),
-    parts: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    parts: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { part, start } = r.vars({ catPart: f.TestPart }).catPart;
 
         return r
@@ -673,8 +596,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           .project({ part, start });
       }),
     pending: ended.pending,
-    places: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    places: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { package: pkg, path, place } = r.vars({ catPlaced: f.MemberPlace }).catPlaced;
 
         return r
@@ -687,8 +610,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ package: pkg, path, place });
       }),
-    priorData: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ catPriorDataOf: g.relationParam(catPriorDataHeading) }).rule((r, p) => {
+    priorData: (c: CatPriorDataRead, sitting: CatSittingTerms) =>
+      c.rule((r, p) => {
         const provided = p.catPriorDataOf;
         const { k, key, section, value } = r.vars({ catProvided: provided }).catProvided;
 
@@ -696,8 +619,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           .atom(provided, { child: sitting.child, k, key, section, stage: sitting.stage, value })
           .project({ k, key, section, value });
       }),
-    ranks: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    ranks: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { document, item, itemPackage, section } = r.vars({ catRanked: f.TestMember }).catRanked;
 
         return r
@@ -720,9 +643,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
             }),
           });
       }),
-    registrations: (sitting: CatSittingTerms) =>
-      g
-        .query(__v1_query_name__awaits_query_name(), delivery)
+    registrations: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c
         .rule((r) => {
           const { n, section } = r.vars({ catRequestedOn: f.CatSessionRequest }).catRequestedOn;
           const { engine, identifier } = r.vars({ catRequestedSection: f.CatSection }).catRequestedSection;
@@ -772,8 +694,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
             })
             .project({ engine, identifier, n, section });
         }),
-    reported: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    reported: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { package: pkg, path, section } = r.vars({ catReported: f.CatSubmissionAttempt }).catReported;
 
         return r
@@ -786,16 +708,16 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ package: pkg, path, section });
       }),
-    requests: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    requests: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { section } = r.vars({ catRequested: f.CatSessionRequest }).catRequested;
 
         return r
           .atom(f.CatSessionRequest, { child: sitting.child, section, stage: sitting.stage })
           .project({ section });
       }),
-    sessions: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    sessions: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { engine, identifier, section } = r.vars({ catCreated: f.CatSession }).catCreated;
 
         return r
@@ -808,16 +730,16 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ engine, identifier, section });
       }),
-    shuffled: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    shuffled: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { section } = r.vars({ catShuffled: f.SectionShuffle }).catShuffled;
 
         return r
           .atom(f.SectionShuffle, { package: sitting.package, path: sitting.test, section })
           .project({ section });
       }),
-    stageItems: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    stageItems: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { i, item, s, section } = r.vars({ catListed: f.CatStageItem }).catListed;
 
         return r
@@ -831,8 +753,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ i, item, s, section });
       }),
-    stageLengths: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    stageLengths: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { length, s, section } = r.vars({ catLength: f.CatStageLength }).catLength;
 
         return r
@@ -845,24 +767,24 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ length, s, section });
       }),
-    stages: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    stages: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { s, section } = r.vars({ catArrived: f.CatStage }).catArrived;
 
         return r
           .atom(f.CatStage, { child: sitting.child, s, section, stage: sitting.stage })
           .project({ s, section });
       }),
-    started: (at: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    started: (c: DeliveryRead, at: CatSittingTerms) =>
+      c.rule((r) => {
         const { at: started } = r.vars({ catStarted: f.TestVisit }).catStarted;
 
         return r
           .atom(f.TestVisit, { at: started, child: at.child, k: 0n, stage: at.stage })
           .project({ at: started });
       }),
-    states: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    states: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { s, section, state } = r.vars({ catHeld: f.CatSessionState }).catHeld;
 
         return r
@@ -875,8 +797,8 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ s, section, state });
       }),
-    submissions: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    submissions: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { s, section, takenAt } = r.vars({ catSubmitted: f.CatSubmission }).catSubmitted;
 
         return r
@@ -889,17 +811,16 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           })
           .project({ s, section, takenAt });
       }),
-    unlimited: (sitting: CatSittingTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    unlimited: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c.rule((r) => {
         const { start } = r.vars({ catUnlimited: f.UnlimitedMember }).catUnlimited;
 
         return r
           .atom(f.UnlimitedMember, { package: sitting.package, path: sitting.test, start })
           .project({ start });
       }),
-    usable: (sitting: CatSittingTerms) =>
-      g
-        .query(__v1_query_name__awaits_query_name(), delivery)
+    usable: (c: DeliveryRead, sitting: CatSittingTerms) =>
+      c
         .rule((r) => {
           const { n, section } = r.vars({ catStillRequested: f.CatSessionRequest }).catStillRequested;
 
@@ -948,52 +869,27 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
  */
 export const catInputsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const a = catAttachmentsOf(delivery);
 
-  return __v1_query_attach__awaits_nest_child_read(/* v1: g
-    .query(delivery)
-    .rule((r) => {
-      const child = g.param("child", LearnerId);
-      const stage = g.param("stage", SittingKey);
-      const { package: pkg, path: test, seed } = g.v(f.TestSession, "catTest");
-      const { section } = g.v(f.AdaptiveSection, "catTestAdaptive");
+  return g
+    .query("catInputs", delivery.layer)
+    .params({ child: LearnerId, stage: SittingKey, ...catPriorDataParams })
+    .rule((r, p) => {
+      const { package: pkg, path: test, seed } = r.vars({ catTest: f.TestSession }).catTest;
+      const { section } = r.vars({ catTestAdaptive: f.AdaptiveSection }).catTestAdaptive;
 
       return r
-        .match(f.TestSession, { child, package: pkg, path: test, seed, stage })
-        .match(f.AdaptiveSection, { package: pkg, path: test, section })
-        .find({ child, package: pkg, readAt: g.param("readAt", g.int8), seed, stage, test });
+        .atom(f.TestSession, { child: p.child, package: pkg, path: test, seed, stage: p.stage })
+        .atom(f.AdaptiveSection, { package: pkg, path: test, section })
+        .project({
+          child: p.child,
+          package: pkg,
+          readAt: g.epochMicros(g.transactionTimestamp),
+          seed,
+          stage: p.stage,
+          test,
+        });
     })
-    .attach("members", a.members, "array")
-    .attach("parts", a.parts, "array")
-    .attach("partEnds", a.partEnds, "array")
-    .attach("linear", a.linear, "array")
-    .attach("unlimited", a.unlimited, "array")
-    .attach("adaptive", a.adaptive, "array")
-    .attach("shuffled", a.shuffled, "array")
-    .attach("ranks", a.ranks, "array")
-    .attach("places", a.places, "array")
-    .attach("registrations", a.registrations, "array")
-    .attach("usable", a.usable, "array")
-    .attach("requests", a.requests, "array")
-    .attach("sessions", a.sessions, "array")
-    .attach("ends", a.ends, "array")
-    .attach("stages", a.stages, "array")
-    .attach("stageItems", a.stageItems, "array")
-    .attach("stageLengths", a.stageLengths, "array")
-    .attach("states", a.states, "array")
-    .attach("submissions", a.submissions, "array")
-    .attach("reported", a.reported, "array")
-    .attach("incidents", a.incidents, "array")
-    .attach("priorData", a.priorData, "array")
-    .attach("attempts", a.attempts, "array")
-    .attach("graded", a.graded, "array")
-    .attach("counts", a.counts, "array")
-    .attach("durations", a.durations, "array")
-    .attach("keptTest", a.keptTest, "array")
-    .attach("keptItems", a.keptItems, "array")
-    .attach("contexts", a.contexts, "array")
-    .attach("pending", a.pending, "array")
-    .attach("started", a.started, "array") */);
+    .nest(catAttachmentsOf(delivery), g.many);
 };
 
 /**
@@ -1006,54 +902,33 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
  */
 export const catOpenInputsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const a = catAttachmentsOf(delivery);
 
-  return __v1_query_attach__awaits_nest_child_read(/* v1: g
-    .query(delivery)
-    .rule((r) => {
-      const child = g.param("child", takenHeading.child);
-      const stage = g.param("stage", takenHeading.stage);
-      const pkg = g.param("package", takenHeading.package);
-      const test = g.param("path", takenHeading.path);
-      const seed = g.param("seed", takenHeading.seed);
-      const { section } = g.v(f.AdaptiveSection, "catOpenAdaptive");
+  return g
+    .query("catOpenInputs", delivery.layer)
+    .params({
+      child: takenHeading.child,
+      package: takenHeading.package,
+      path: takenHeading.path,
+      seed: takenHeading.seed,
+      stage: takenHeading.stage,
+      ...catPriorDataParams,
+    })
+    .rule((r, p) => {
+      const { section } = r.vars({ catOpenAdaptive: f.AdaptiveSection }).catOpenAdaptive;
 
       return r
-        .match(f.AdaptiveSection, { package: pkg, path: test, section })
-        .where(r.not(f.TestSession, { child, stage }))
-        .find({ child, package: pkg, readAt: g.param("readAt", g.int8), seed, stage, test });
+        .atom(f.AdaptiveSection, { package: p.package, path: p.path, section })
+        .select(r.antijoin(f.TestSession, { child: p.child, stage: p.stage }))
+        .project({
+          child: p.child,
+          package: p.package,
+          readAt: g.epochMicros(g.transactionTimestamp),
+          seed: p.seed,
+          stage: p.stage,
+          test: p.path,
+        });
     })
-    .attach("members", a.members, "array")
-    .attach("parts", a.parts, "array")
-    .attach("partEnds", a.partEnds, "array")
-    .attach("linear", a.linear, "array")
-    .attach("unlimited", a.unlimited, "array")
-    .attach("adaptive", a.adaptive, "array")
-    .attach("shuffled", a.shuffled, "array")
-    .attach("ranks", a.ranks, "array")
-    .attach("places", a.places, "array")
-    .attach("registrations", a.registrations, "array")
-    .attach("usable", a.usable, "array")
-    .attach("requests", a.requests, "array")
-    .attach("sessions", a.sessions, "array")
-    .attach("ends", a.ends, "array")
-    .attach("stages", a.stages, "array")
-    .attach("stageItems", a.stageItems, "array")
-    .attach("stageLengths", a.stageLengths, "array")
-    .attach("states", a.states, "array")
-    .attach("submissions", a.submissions, "array")
-    .attach("reported", a.reported, "array")
-    .attach("incidents", a.incidents, "array")
-    .attach("priorData", a.priorData, "array")
-    .attach("attempts", a.attempts, "array")
-    .attach("graded", a.graded, "array")
-    .attach("counts", a.counts, "array")
-    .attach("durations", a.durations, "array")
-    .attach("keptTest", a.keptTest, "array")
-    .attach("keptItems", a.keptItems, "array")
-    .attach("contexts", a.contexts, "array")
-    .attach("pending", a.pending, "array")
-    .attach("started", a.started, "array") */);
+    .nest(catAttachmentsOf(delivery), g.many);
 };
 
 /**
@@ -1068,7 +943,8 @@ export const catLuidOf = (delivery: DeliveryLevel) => {
   const { CatSection, CatSession } = delivery.relations;
 
   return g
-    .query(__v1_query_name__awaits_query_name(), delivery).params({ engine: CatSession.fields.engine, identifier: CatSession.fields.identifier })
+    .query("catLuid", delivery.layer)
+    .params({ engine: CatSession.heading.engine, identifier: CatSession.heading.identifier })
     .rule((r, p) => {
       const { child } = r.vars({ luidSession: CatSession }).luidSession;
 
@@ -1100,7 +976,7 @@ export const catUnknownSectionsOf = (delivery: DeliveryLevel) => {
   const { CatSection, CatSectionEnd, CatSession, CatSessionEnd, CatSessionRequest, TestSession } =
     delivery.relations;
 
-  return g.query(__v1_query_name__awaits_query_name(), delivery).params({ child: CatSessionEnd.fields.child, stage: CatSessionEnd.fields.stage }).rule((r, p) => {
+  return g.query("catUnknownSections", delivery.layer).params({ child: CatSessionEnd.heading.child, stage: CatSessionEnd.heading.stage }).rule((r, p) => {
     const { section } = r.vars({ unknownEnded: CatSessionEnd }).unknownEnded;
     const { n } = r.vars({ unknownRequest: CatSessionRequest }).unknownRequest;
     const { package: testPackage, path } = r.vars({ unknownTest: TestSession }).unknownTest;

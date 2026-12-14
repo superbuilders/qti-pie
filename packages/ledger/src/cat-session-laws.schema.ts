@@ -1,6 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { CatInvalidRule, CatSessionEndBy } from "#ledger/cat/rosters.schema.ts"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 
 /**
@@ -9,7 +8,7 @@ import { named } from "#ledger/laws.schema.ts"
  * @param ledger - The Sessions level, the stored relations and pantry's views beneath it.
  * @returns The derived relations and their laws.
  */
-export const catSessionLawsOf = (ledger: LedgerLevel) => {
+export const catSessionLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,
@@ -33,7 +32,6 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     CatSubmissionClosing,
     CatTestOutcomeLatest,
     PartEnd,
-    PartEndBy,
     SittingFinal,
     TestMember,
     TestPart,
@@ -43,7 +41,7 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
 
   /** The rules of CatSessionSection, one per arm of its union. */
 const CatSessionSectionRules = g
-      .query("CatSessionSectionRules", ledger)
+      .query("CatSessionSectionRules", ledger.layer)
       .rule((r) => {
         const { child, section, stage } = r.vars({ requested: CatSessionRequest }).requested;
         const { package: pkg, path } = r.vars({ requestedSitting: TestSession }).requestedSitting;
@@ -222,7 +220,7 @@ const CatSessionSectionRules = g
       return r
         .atom(CatSessionEnd, {
           at,
-          by: CatSessionEndBy.handle("withdrawn"),
+          by: "withdrawn",
           child,
           section,
           stage,
@@ -238,7 +236,7 @@ const CatSessionSectionRules = g
    * member or another section's pool item, or a part after it.
    */
   const followedSections = g
-    .query("followedSections", ledger)
+    .query("followedSections", ledger.layer)
     .rule((r) => {
       const { package: pkg, path, section } = r.vars({ memberFollowed: AdaptiveSection }).memberFollowed;
       const { section: holder, start } = r.vars({ followingMember: TestMember }).followingMember;
@@ -295,7 +293,7 @@ const CatSessionSectionRules = g
       return r
         .atom(CatSessionEnd, {
           at,
-          by: CatSessionEndBy.handle("withdrawn"),
+          by: "withdrawn",
           child,
           section,
           stage,
@@ -321,7 +319,7 @@ const CatSessionSectionRules = g
         .atom(CatSubmissionClosing, { child, s, section, stage })
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(AdaptiveSection, { package: pkg, part, path, section })
-        .atom(PartEnd, { by: PartEndBy.handle("event"), child, part, stage })
+        .atom(PartEnd, { by: "event", child, part, stage })
         .project({ child, s, section, stage });
     },
   );
@@ -458,7 +456,7 @@ const CatSessionSectionRules = g
         .atom(CatSessionIncidentInvalid, {
           child,
           i,
-          rule: CatInvalidRule.handle("statusTerm"),
+          rule: "statusTerm",
           section,
           stage,
         })
@@ -551,7 +549,7 @@ const CatSessionSectionRules = g
 
   /** The rules of FeedBesideLatest, one per arm of its union. */
 const FeedBesideLatestRules = g
-      .query("FeedBesideLatestRules", ledger)
+      .query("FeedBesideLatestRules", ledger.layer)
       .rule((r) => {
         const { child, o, s, section, stage, target } = r.vars({ testFed: CatOutcomeFeeds }).testFed;
         const {
