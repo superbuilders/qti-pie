@@ -1,5 +1,5 @@
 import type * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "#qti/level.ts"
+import { layerName, levelOver } from "#qti/level.schema.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
 import { traitsOf } from "#qti/qti/traits.schema.ts"
 

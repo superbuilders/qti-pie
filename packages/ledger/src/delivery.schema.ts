@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "@qti-pie/qti/level.ts"
+import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts"

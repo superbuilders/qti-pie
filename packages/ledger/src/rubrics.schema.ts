@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "@qti-pie/qti/level.ts"
+import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import type { QtiLevel } from "@qti-pie/qti/qti/schema.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
 import { rubricBodySource, rubricForms } from "@qti-pie/processing/rubric.schema"

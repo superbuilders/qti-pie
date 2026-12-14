@@ -5,7 +5,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { describe, expect, it } from "vitest";
-import { levelOver, rootLevel } from "#qti/level.ts";
+import { levelOver, rootLevel } from "#qti/level.schema.ts";
 
 const Doc = g.relation("Doc", { path: g.natural, title: g.natural }, (r) => [r.path]);
 const Note = g.relation("Note", { path: g.natural, n: g.natural }, (r) => [r.path, r.n]);

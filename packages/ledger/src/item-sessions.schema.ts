@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import { layerName, levelOver } from "@qti-pie/qti/level.ts"
+import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import type { LedgerLevel } from "#ledger/ledger.schema.ts"
 
 /**

@@ -1,5 +1,5 @@
 import type * as g from "@bjornpagen/grizzle/schema"
-import { layerName, rootLevel } from "#qti/level.ts"
+import { layerName, rootLevel } from "#qti/level.schema.ts"
 import { declarationLaws, declarationRelations } from "#qti/qti/declarations.schema.ts"
 import { interactionLaws, interactionRelations } from "#qti/qti/interactions.schema.ts"
 import { operatorLaws, operatorRelations } from "#qti/qti/operators.schema.ts"

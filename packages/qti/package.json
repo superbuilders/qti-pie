@@ -62,7 +62,7 @@
 		"./qti/stored.schema": "./src/qti/stored.schema.ts",
 		"./qti/law-entries.schema": "./src/qti/law-entries.schema.ts",
 		"./qti/traits.schema": "./src/qti/traits.schema.ts",
-		"./level.ts": "./src/level.ts"
+		"./level.schema.ts": "./src/level.schema.ts"
 	},
 	"scripts": {
 		"typecheck": "toolchain-typecheck",
