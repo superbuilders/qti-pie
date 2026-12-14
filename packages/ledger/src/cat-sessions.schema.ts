@@ -271,13 +271,19 @@ export const catSessionsOf = <const Root extends string>(
     "Submissions in turn",
     g.relationUnder(learner, "CatSubmissionAnswer", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
+  /**
+   * Each reported item's processed attempt: `at` is that attempt's own instant, a stored reference
+   * the one writer (`#ledger/cat-writes.ts` reports) projects from the attempt it joins
+   * (`LatestAttempt` and `ProcessedAttempt` at one `at`), never the reporting write's clock: an
+   * attempt processed by an earlier write keeps its instant, as v1's did.
+   */
   const CatSubmissionAttempt = named(
     "Reported once",
     g.relationUnder(
       learner,
       "CatSubmissionAttempt",
       {
-        at: g.transactionTime,
+        at: g.timestamp,
         child: LearnerId,
         package: Package.heading.package,
         path: Document.heading.path,
