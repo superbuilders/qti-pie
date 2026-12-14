@@ -1,3 +1,4 @@
+import { PartEndBy } from "#ledger/sittings.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
@@ -689,7 +690,7 @@ const FeedBesideLatestRules = g
       g.inclusion(
         "WithdrawnPart_child_stage_part_in_PartEnd_where_child_stage_part", g.hidden, g.on(WithdrawnPart, (x) => [x.child, x.stage, x.part]),
         g.on(
-          g.select(PartEnd, (p) => g.eq(p.by, "event")), (x) => [x.child, x.stage, x.part]),
+          g.select(PartEnd, (p) => g.eq(p.by, PartEndBy.value.event)), (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(

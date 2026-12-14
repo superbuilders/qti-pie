@@ -2169,7 +2169,11 @@ const SittingOrderRules = g
     ...operands.laws,
   ] as const;
 
-  return levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]);
+  return {
+    ...levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]),
+    /** The registry's roster enumerations, carried up so a level built on this one reads them. */
+    enumerations: ledger.enumerations,
+  };
 };
 
 /**

@@ -109,7 +109,8 @@ const SittingStageRules = g
    */
   const catRegistrations = catRegistrationViewsOf(ledger);
 
-  return levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
+  return {
+    ...levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
       named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
       named(
         "Snapshot of its session",
@@ -126,7 +127,10 @@ const SittingStageRules = g
         ),
       ),
       ...catRegistrations.laws,
-    ]);
+    ]),
+    /** The registry's roster enumerations, carried up so a level built on this one reads them. */
+    enumerations: ledger.enumerations,
+  };
 };
 
 /**

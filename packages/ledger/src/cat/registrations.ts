@@ -326,7 +326,6 @@ export const catSectionsUsableOf = (level: DeliveryLevel) => {
  */
 export const catRegistrationReadsOf = (level: DeliveryLevel) => {
   const {
-    CatEngine,
     CatSection,
     CatSectionEnd,
     CatSectionIncident,
@@ -336,6 +335,7 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
     CatSectionRequestMetadata,
     CatSectionRequestUsagedata,
   } = level.relations;
+  const { CatEngine } = level.enumerations;
 
   /**
    * One section's key, the parameters of each read of a section.
