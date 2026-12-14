@@ -36,13 +36,11 @@
  * @module
  */
 import { Sha256 } from "@bjornpagen/grizzle/run";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
 import { domainsHeldOf } from "@qti-pie/qti/import/qti-domains.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts"
-import { itemTraitsOf } from "@qti-pie/qti/qti/logins.ts"
 
 
 import {
@@ -78,22 +76,9 @@ import { RubricApplied } from "./rubrics.ts"
 
 import { RubricUse } from "./rubrics.ts"
 
-import { CompileVerdict } from "../../../../../packages/schema/src/levels.ts"
-import { RecordedItemRef } from "../../../../../packages/schema/src/levels.ts"
 
-import { publisherOf } from "./publication.schema.ts"
 export * from "./publication.schema.ts"
 
-/**
- * The relations a publication writes beside pantry's, by name and by the mode a role writes each
- * by: the compile's verdicts and the item refs whose item holds an application of a recorded class,
- * closed, so the publisher's insert list names them.
- */
-export const publicationWrites = {
-  CompileVerdict: "insert",
-  RecordedItemRef: "insert",
-  ...rubricWrites,
-} as const;
 
 /**
  * One document of a package as pantry admitted it: its path, its root and its canonical text, the
@@ -275,15 +260,25 @@ export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* r
  * own (spec reading `package-item-ref`), each a member of the publisher's own workload
  * ({@link publisherOf}): the traits of their items (pantry's `itemTraitsOf`) and their items that
  * hold an application of a recorded class ({@link recordedItemsOf}). A write that founds a package
- * reads no other package's rows, so its caller reads them; the laws over what it states ("Every
+ * reads no other package's rows, so its caller reads them, each a read of the publisher's login
+ * bound by the caller (`R.read(program, input, who)`); the laws over what it states ("Every
  * trait stated", "Trait of its item", "Recorded at its item", "Every recorded item stated") hold
  * it to them at its COMMIT.
  */
-export interface ForeignReads {
-  readonly itemTraitsOf: Pick<gRuntime.MemberHandle<typeof itemTraitsOf>, "once">;
-  readonly recordedItemsOf: Pick<
-    gRuntime.MemberHandle<ReturnType<typeof publisherOf>["recordedItemsOf"]>,
-    "once"
+export interface ForeignReads<Trait, E, R> {
+  /** pantry's `itemTraitsOf`: the traits of the items of the given packages. */
+  readonly itemTraitsOf: (input: {
+    readonly packages: readonly { readonly package: Sha256 }[];
+  }) => Effect.Effect<
+    Iterable<{ readonly package: Sha256; readonly path: string; readonly trait: Trait }>,
+    E,
+    R
+  >;
+  /** {@link publisherOf}'s `recordedItemsOf`: one package's items that hold an application of a recorded class. */
+  readonly recordedItemsOf: (input: { readonly package: Sha256 }) => Effect.Effect<
+    Iterable<{ readonly path: string }>,
+    E,
+    R
   >;
 }
 
@@ -359,15 +354,16 @@ export const foreignRecordedOf = <
  *   publishes them (C6's form-kit export): every version an item's `rubric-score` names, whether or
  *   not an earlier package published it, so its items compile against them and its use of each is
  *   held to the version stored.
- * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
+ * @returns `input`, what the publisher's `publish` takes (`R.write(publish, input, who)`), its
+ *   parameters: each relation's rows by its name and the package, the media files to store first, and the
  *   read-aloud refusals, which hold only plate's (`SpeechRefused`); pantry's `ImportRefused` where
  *   its admission refuses the package, and `RubricMisfit` (`#ledger/rubrics.ts`) where a version's
  *   parts do not fit, each of which publishes nothing; or `PrintedTextTooLarge` or
  *   `RubricPrintedTextTooLarge` naming the first document refused.
  */
-export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
+export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf<Trait, E, R>(
   pkg: QtiPackage,
-  reads: ForeignReads,
+  reads: ForeignReads<Trait, E, R>,
   rubrics: readonly PublishedRubric[],
 ) {
   const rows = yield* admitPackage(pkg, packageNameOf(pkg));
@@ -381,32 +377,25 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   yield* printedTextOf(rows.documents, items, tests);
   const readAloudRefused = yield* readAloudRefusedOf(hex, rows.documents);
   const traits = yield* foreignTraitsOf(rows.package, rows.foreign, (itemPackages) =>
-    reads.itemTraitsOf.once({
-      facts: {},
-      params: { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
-    }),
+    reads.itemTraitsOf({ packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) }),
   );
   const recorded = yield* foreignRecordedOf(rows.foreign, (itemPackage) =>
-    reads.recordedItemsOf.once({ facts: {}, params: { package: itemPackage } }),
+    reads.recordedItemsOf({ package: itemPackage }),
   );
   const { RubricUse, ...versions } = rubricRows;
 
   return {
     input: {
-      facts: {
-        insert: {
-          ...rows.insert,
-          ...versions,
-          CompileVerdict: verdicts,
-          ItemRefTrait: [...rows.insert.ItemRefTrait, ...traits],
-          RecordedItemRef: recorded,
-          RubricApplied: [...items].flatMap(([path, item]) =>
-            Array.from(item.rubrics.values(), ({ family, version }) => ({ family, path, version })),
-          ),
-          RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
-        },
-      },
-      params: { package: rows.package },
+      ...rows.insert,
+      ...versions,
+      CompileVerdict: verdicts,
+      ItemRefTrait: [...rows.insert.ItemRefTrait, ...traits],
+      RecordedItemRef: recorded,
+      RubricApplied: [...items].flatMap(([path, item]) =>
+        Array.from(item.rubrics.values(), ({ family, version }) => ({ family, path, version })),
+      ),
+      RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
+      package: rows.package,
     },
     media: rows.media,
     readAloudRefused,
