@@ -106,6 +106,7 @@ export type WrittenRelation = (typeof writtenRelations)[number];
 /**
  * The rows one write inserts, relation by relation, every row stating its own package.
  */
+// PENDING(N-SURFACE CallerRows): g.CallerRows<typeof Qti.layer>, Qti now qtiOf(root, ...); v1 InsertAllRowsOf kept until it lands.
 export type Insert = { readonly [K in WrittenRelation]: g.InsertAllRowsOf<typeof Qti>[K] };
 
 /**
