@@ -43,6 +43,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { catStrataOf } from "#ledger/cat-writes.schema.ts";
 import { evaluationProgramsOf } from "#ledger/evaluation-programs.schema.ts";
 import { SnapshotKind } from "#ledger/ledger.schema.ts";
@@ -95,11 +96,12 @@ export const gradeWrites = {
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const finalOf = (delivery: DeliveryLevel) => {
+const finalOf = perLevel((delivery: DeliveryLevel) => {
   const { SettledSitting, SittingFinal } = delivery.relations;
 
-  return g
+  const built = g
     .transition(delivery.layer)
     .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .changes((u) => [
@@ -114,7 +116,9 @@ const finalOf = (delivery: DeliveryLevel) => {
           .project({ child, stage });
       }),
     ]);
-};
+
+  return declaring(built, []);
+});
 
 /**
  * The grade of the attempts a write inserts (G5 §3, step 3), one stratum after them: for each
@@ -129,8 +133,9 @@ const finalOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and those parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const gradesOf = (delivery: DeliveryLevel) => {
+export const gradesOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const processedHeading = {
     completionStatus: f.ProcessedAttempt.heading.completionStatus,
@@ -570,8 +575,10 @@ export const gradesOf = (delivery: DeliveryLevel) => {
       }),
     ]);
 
-  return { completed: overResults.changes(resultsOf(pendingAttempt)), grades } as const;
-};
+  const built = { completed: overResults.changes(resultsOf(pendingAttempt)), grades } as const;
+
+  return declaring(built, [ungradedAttempt, pendingAttempt]);
+});
 
 /**
  * The test's outcome processing a done sitting's grade ran for each of the call's ended sittings,
@@ -581,8 +588,9 @@ export const gradesOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and those parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const settledOf = (delivery: DeliveryLevel) => {
+const settledOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const runHeading = { stage: f.PartEnd.heading.stage } as const;
   const { variable } = f.SnapshotSingle.heading;
@@ -616,7 +624,7 @@ const settledOf = (delivery: DeliveryLevel) => {
         .select(r.antijoin(f.SittingFinal, { child, stage }))
         .project({ child, stage });
     });
-  return g
+  const built = g
     .transition(delivery.layer)
     .params({
       run: g.relationParam(runHeading),
@@ -678,7 +686,9 @@ const settledOf = (delivery: DeliveryLevel) => {
           .project({ child, field, stage, value, variable: name });
       }),
     ]);
-};
+
+  return declaring(built, [runSitting]);
+});
 
 /**
  * The headings of an end grade's relation parameters, one each across a write, whichever stratum
@@ -732,8 +742,9 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
  *   part's end's read, by the part's place), `endPending` (each attempt an end's grade read as
  *   pending, by the part's place) and `endDurations` (at the sitting's end, each member's presented
  *   time).
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const closeOf = (delivery: DeliveryLevel) => {
+const closeOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const { closing } = closeReadsOf(delivery);
   const { crossedParts } = sittingProgramsOf(delivery);
@@ -996,8 +1007,17 @@ const closeOf = (delivery: DeliveryLevel) => {
       }),
     ]);
 
-  return close.bind({ parts: unreadEnds });
-};
+  const built = close.bind({ parts: unreadEnds });
+
+  return declaring(built, [
+    closeReadsOf(delivery),
+    sittingProgramsOf(delivery),
+    unreadEnds,
+    closedSave,
+    closedDefault,
+    closed,
+  ]);
+});
 
 /**
  * The heading of a finish's section (`#ledger/cat-step.ts` FinishParams `finish`): the place of
@@ -1027,8 +1047,9 @@ const finishHeadingOf = (delivery: DeliveryLevel) =>
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings`, `finish`, `finishPending` and the end grade's
  *   `endReads`, `endPending` and `endDurations`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const finishEndOf = (delivery: DeliveryLevel) => {
+const finishEndOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const { endReaches, openVisit } = sittingProgramsOf(delivery);
   const { endDurationHeading, endPendingHeading, endReadHeading } = endHeadingsOf(delivery);
@@ -1065,7 +1086,7 @@ const finishEndOf = (delivery: DeliveryLevel) => {
         .project({ at, child, k, package: pkg, part, stage });
     });
 
-  return g
+  const built = g
     .transition(delivery.layer)
     .params({
       endDurations: g.relationParam(endDurationHeading),
@@ -1151,7 +1172,9 @@ const finishEndOf = (delivery: DeliveryLevel) => {
           .project({ child, micros, package: pkg, path: item, stage });
       }),
     ]);
-};
+
+  return declaring(built, [sittingProgramsOf(delivery), finishing]);
+});
 
 /**
  * A finish's candidate session at a start (`#ledger/cat-step.ts` CatFinish): where the call's
@@ -1163,12 +1186,13 @@ const finishEndOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and `finish`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const finishStartOf = (delivery: DeliveryLevel) => {
+const finishStartOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const finishHeading = finishHeadingOf(delivery);
 
-  return g
+  const built = g
     .transition(delivery.layer)
     .params({ finish: g.relationParam(finishHeading), sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .changes((u) => [
@@ -1191,7 +1215,9 @@ const finishStartOf = (delivery: DeliveryLevel) => {
           .project({ child, k: f.TestVisit.heading.k.of(0n), stage });
       }),
     ]);
-};
+
+  return declaring(built, []);
+});
 
 /**
  * An end through the part the call's `part` names (`#ledger/sitting-programs.ts` endPart: every
@@ -1202,9 +1228,14 @@ const finishStartOf = (delivery: DeliveryLevel) => {
  * @param delivery - The Delivery level.
  * @returns The write, over the call's `sittings`, its `part`, an empty `next` (it moves to no
  *   member, so its close is of the ends it stores, {@link closeOf}) and the grade's parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const endPartGradedOf = (delivery: DeliveryLevel) =>
-  g.sequential(endPartStrataOf(delivery), finalOf(delivery));
+export const endPartGradedOf = perLevel((delivery: DeliveryLevel) =>
+  declaring(g.sequential(endPartStrataOf(delivery), finalOf(delivery)), [
+    endPartStrataOf(delivery),
+    finalOf(delivery),
+  ]),
+);
 
 /**
  * The strata of {@link endPartGradedOf} before its last, the sitting turning final ({@link
@@ -1215,14 +1246,19 @@ export const endPartGradedOf = (delivery: DeliveryLevel) =>
  * @param delivery - The Delivery level.
  * @returns The strata, over the call's `sittings`, its `part`, an empty `next` and the grade's
  *   parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const endPartStrataOf = (delivery: DeliveryLevel) =>
-  g.sequential(
-    sittingProgramsOf(delivery).endPart,
-    closeOf(delivery),
-    gradesOf(delivery).grades,
-    settledOf(delivery),
-  );
+export const endPartStrataOf = perLevel((delivery: DeliveryLevel) =>
+  declaring(
+    g.sequential(
+      sittingProgramsOf(delivery).endPart,
+      closeOf(delivery),
+      gradesOf(delivery).grades,
+      settledOf(delivery),
+    ),
+    [sittingProgramsOf(delivery), closeOf(delivery), gradesOf(delivery), settledOf(delivery)],
+  ),
+);
 
 /**
  * A part's end whose sessions a CAT 1.0 step meets (`#ledger/cat-step.ts` catEndPart), graded,
@@ -1234,11 +1270,12 @@ export const endPartStrataOf = (delivery: DeliveryLevel) =>
  *
  * @param delivery - The Delivery level.
  * @returns The write, over {@link endPartGradedOf}'s parameters and the strata's (`CatParams`).
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catEndPartGradedOf = (delivery: DeliveryLevel) => {
+export const catEndPartGradedOf = perLevel((delivery: DeliveryLevel) => {
   const { facts, reports } = catStrataOf(delivery);
 
-  return g.sequential(
+  const built = g.sequential(
     g.parallel(sittingProgramsOf(delivery).endPart, facts),
     closeOf(delivery),
     gradesOf(delivery).grades,
@@ -1246,7 +1283,16 @@ export const catEndPartGradedOf = (delivery: DeliveryLevel) => {
     settledOf(delivery),
     finalOf(delivery),
   );
-};
+
+  return declaring(built, [
+    catStrataOf(delivery),
+    sittingProgramsOf(delivery),
+    closeOf(delivery),
+    gradesOf(delivery),
+    settledOf(delivery),
+    finalOf(delivery),
+  ]);
+});
 
 /**
  * A presentation of the member the call's `item` names (`#ledger/sitting-programs.ts`
@@ -1256,15 +1302,20 @@ export const catEndPartGradedOf = (delivery: DeliveryLevel) => {
  * @param delivery - The Delivery level.
  * @returns The write, over the call's `sittings`, its `item`, an empty `next` (its move is its
  *   `item`'s, whose ends it stores before its close, {@link closeOf}) and the grade's parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const presentGradedOf = (delivery: DeliveryLevel) =>
-  g.sequential(
-    sittingProgramsOf(delivery).presentItem,
-    closeOf(delivery),
-    gradesOf(delivery).grades,
-    settledOf(delivery),
-    finalOf(delivery),
-  );
+export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
+  declaring(
+    g.sequential(
+      sittingProgramsOf(delivery).presentItem,
+      closeOf(delivery),
+      gradesOf(delivery).grades,
+      settledOf(delivery),
+      finalOf(delivery),
+    ),
+    [sittingProgramsOf(delivery), closeOf(delivery), gradesOf(delivery), settledOf(delivery), finalOf(delivery)],
+  ),
+);
 
 /**
  * The strata of an answer or a skip in an individual part through its grades: the attempt, its
@@ -1277,8 +1328,9 @@ export const presentGradedOf = (delivery: DeliveryLevel) =>
  *
  * @param delivery - The Delivery level.
  * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const answerStrataOf = (delivery: DeliveryLevel) => {
+const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const { answerAttempt, presenceAt, responseTarget, snapshotValues } = sittingProgramsOf(delivery);
 
@@ -1310,8 +1362,10 @@ const answerStrataOf = (delivery: DeliveryLevel) => {
     ]);
   const answer = g.parallel(answerAttempt, snapshotValues, defaults);
 
-  return g.sequential(g.parallel(answer, closeOf(delivery)), presenceAt, gradesOf(delivery).grades);
-};
+  const built = g.sequential(g.parallel(answer, closeOf(delivery)), presenceAt, gradesOf(delivery).grades);
+
+  return declaring(built, [sittingProgramsOf(delivery), closeOf(delivery), gradesOf(delivery)]);
+});
 
 /**
  * An answer or a skip in an individual part, graded, over a Delivery level: its strata through its
@@ -1322,9 +1376,15 @@ const answerStrataOf = (delivery: DeliveryLevel) => {
  * @returns The write, over the call's `sittings`, `item`, `given`, `next`, `now` and value lists,
  *   `submittedDefaults` (the session's item document, one row where the grade graded its defaults,
  *   a skip) and the grade's.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const answerGradedOf = (delivery: DeliveryLevel) =>
-  g.sequential(answerStrataOf(delivery), settledOf(delivery), finalOf(delivery));
+export const answerGradedOf = perLevel((delivery: DeliveryLevel) =>
+  declaring(g.sequential(answerStrataOf(delivery), settledOf(delivery), finalOf(delivery)), [
+    answerStrataOf(delivery),
+    settledOf(delivery),
+    finalOf(delivery),
+  ]),
+);
 
 /**
  * An answer whose move a CAT 1.0 step decides (`#ledger/cat-step.ts`), graded, over a Delivery
@@ -1336,17 +1396,26 @@ export const answerGradedOf = (delivery: DeliveryLevel) =>
  *
  * @param delivery - The Delivery level.
  * @returns The write, over {@link answerGradedOf}'s parameters and the strata's (`CatParams`).
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catAnswerGradedOf = (delivery: DeliveryLevel) => {
+export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   const { facts, reports } = catStrataOf(delivery);
 
-  return g.sequential(
+  const built = g.sequential(
     g.parallel(answerStrataOf(delivery), facts),
     g.parallel(reports, finishEndOf(delivery)),
     settledOf(delivery),
     finalOf(delivery),
   );
-};
+
+  return declaring(built, [
+    catStrataOf(delivery),
+    answerStrataOf(delivery),
+    finishEndOf(delivery),
+    settledOf(delivery),
+    finalOf(delivery),
+  ]);
+});
 
 /**
  * A start whose first member a CAT 1.0 step decides (`#ledger/cat-step.ts` catStartStep), graded,
@@ -1372,8 +1441,9 @@ export const catAnswerGradedOf = (delivery: DeliveryLevel) => {
  * @param delivery - The Delivery level.
  * @returns The write, over the call's `sittings`, `next`, `now`, the strata's parameters and the
  *   finish's (`#ledger/cat-step.ts` CatStartParams).
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catStartGradedOf = (delivery: DeliveryLevel) => {
+export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const programs = sittingProgramsOf(delivery);
   const entries = g
@@ -1410,13 +1480,23 @@ export const catStartGradedOf = (delivery: DeliveryLevel) => {
 
   const { facts, reports } = catStrataOf(delivery);
 
-  return g.sequential(
+  const built = g.sequential(
     g.parallel(programs.startTest.bind({ entries }), facts, finishStartOf(delivery)),
     g.parallel(reports, finishEndOf(delivery)),
     settledOf(delivery),
     finalOf(delivery),
   );
-};
+
+  return declaring(built, [
+    programs,
+    entries,
+    catStrataOf(delivery),
+    finishStartOf(delivery),
+    finishEndOf(delivery),
+    settledOf(delivery),
+    finalOf(delivery),
+  ]);
+});
 
 /**
  * The evaluator's call, graded, over a Delivery level: its replies, feedbacks and declines
@@ -1428,12 +1508,15 @@ export const catStartGradedOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The write, over the call's rows, its `sittings` and the completion's parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const evaluationGradedOf = (delivery: DeliveryLevel) => {
+export const evaluationGradedOf = perLevel((delivery: DeliveryLevel) => {
   const { record } = evaluationProgramsOf(delivery);
 
-  return g.sequential(record, gradesOf(delivery).completed, settledOf(delivery), finalOf(delivery));
-};
+  const built = g.sequential(record, gradesOf(delivery).completed, settledOf(delivery), finalOf(delivery));
+
+  return declaring(built, [evaluationProgramsOf(delivery), gradesOf(delivery), settledOf(delivery), finalOf(delivery)]);
+});
 
 /**
  * An answer or a skip of an item stage's item, graded, over a Delivery level: the attempt of the
@@ -1448,8 +1531,9 @@ export const evaluationGradedOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The write, over those parameters and the grade's.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
+export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   /**
    * The item session the answer is given in: the item stage's, open for another attempt.
@@ -1581,5 +1665,7 @@ export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
       ),
     ]);
 
-  return g.sequential(answer, gradesOf(delivery).grades);
-};
+  const built = g.sequential(answer, gradesOf(delivery).grades);
+
+  return declaring(built, [target, gradesOf(delivery)]);
+});

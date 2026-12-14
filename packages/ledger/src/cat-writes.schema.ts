@@ -37,6 +37,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 import { sittingHeadingOf } from "#ledger/sitting-queries.schema.ts";
@@ -135,15 +136,18 @@ export const catStrataWrites = [
  *
  * @param delivery - The Delivery level.
  * @returns The relations, by change.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catWritesOf = (delivery: DeliveryLevel) => {
+export const catWritesOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
 
-  return {
+  const built = {
     inserted: [...catClaims, "CatSessionCall"].map((name) => f[name]),
     put: catPuts.map((name) => f[name]),
   } as const;
-};
+
+  return declaring(built, []);
+});
 
 /**
  * The CAT strata: every row `CatParams` (`#ledger/cat-writes.ts`) carries, of the call's sitting, in two. `facts`, every
@@ -157,8 +161,9 @@ export const catWritesOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The two, each over the call's `sittings` and its `cat…` relation parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catStrataOf = (delivery: DeliveryLevel) => {
+export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const section = f.CatSession.heading.section;
   const s = f.CatStage.heading.s;
@@ -1166,5 +1171,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       },
     )]);
 
-  return { facts, reports } as const;
-};
+  const built = { facts, reports } as const;
+
+  return declaring(built, []);
+});

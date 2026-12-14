@@ -34,6 +34,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
 /**
@@ -57,8 +58,9 @@ export const evaluationWrites = {
  *
  * @param delivery The delivery level, the installation's composition of qti-pie's levels.
  * @returns The transition, over its four row lists.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
+export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
 
   /**
@@ -346,5 +348,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       },
     )]);
 
-  return { record } as const;
-};
+  const built = { record } as const;
+
+  return declaring(built, [pendingReplies, pendingDeclines]);
+});

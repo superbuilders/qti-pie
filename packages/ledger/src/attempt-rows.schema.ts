@@ -27,6 +27,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { AttemptProcessing } from "#ledger/ledger.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
 import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.schema.ts";
@@ -77,11 +78,12 @@ const keyOf = (key: AttemptKey) => ({
  *
  * @param delivery The Delivery level.
  * @returns The read, its fields the attempt's key and `state`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const processingOf = (queryName: string, delivery: DeliveryLevel) => {
+export const processingOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { ProcessedAttempt, ResponseSnapshot } = delivery.relations;
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .rule((r) => {
       const {
@@ -125,7 +127,9 @@ export const processingOf = (queryName: string, delivery: DeliveryLevel) => {
           state: AttemptProcessing.make.processed({ completionStatus }),
         });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * Give the reads of an attempt's rows over the Delivery level, each a child read a parent's
@@ -142,8 +146,9 @@ export const processingOf = (queryName: string, delivery: DeliveryLevel) => {
  *   `evaluations`, each nested `g.many`, each row's `single`, `multiple`, `ordered` and `record`
  *   its value rows, `processing` where its response processing stands ({@link processingOf}, in
  *   the head), `credit` its credit and `marks` its mark rows.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const attemptRowsOf = (delivery: DeliveryLevel) => {
+export const attemptRowsOf = perLevel((delivery: DeliveryLevel) => {
   const {
     ApplicationDemand,
     AttemptCredit,
@@ -297,7 +302,7 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     single: attempt.single,
   } as const;
 
-  return {
+  const built = {
     attempt,
     evaluations: (c: DeliveryRead, sitting: SittingTerms) =>
       sittingLatest(c, sitting).nest(
@@ -314,4 +319,6 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     sitting: (c: DeliveryRead, sitting: SittingTerms) =>
       sittingLatest(c, sitting).nest(shown, g.many),
   } as const;
-};
+
+  return declaring(built, [processing]);
+});

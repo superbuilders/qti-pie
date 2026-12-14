@@ -37,6 +37,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { attemptRowsOf, processingOf } from "#ledger/attempt-rows.schema.ts";
 import { PriorGrade, Submission } from "#ledger/ledger.schema.ts";
 import type { AttemptKey as AttemptTerms, SessionTerms } from "#ledger/attempt-rows.schema.ts";
@@ -58,8 +59,9 @@ import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
  * @returns Each attached read: the test's members and parts, every item session's attempt count
  *   and presented time, the context values, and the variables CAT 1.0 engines fed, the test's and
  *   its items', each at its latest feed's values.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const sittingReadsOf = (delivery: DeliveryLevel) => {
+export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
   const {
     AdaptivePoolItem,
     CatItemOutcomeLatest,
@@ -313,7 +315,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
         g.many,
       );
 
-  return {
+  const built = {
     contextsOf,
     countsOf,
     durationsOf,
@@ -324,7 +326,9 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     sittingAt,
     unselectedOf,
   } as const;
-};
+
+  return declaring(built, [sittingAt]);
+});
 
 /**
  * An attempt's key as a match states it.
@@ -352,8 +356,9 @@ const keyOf = (attempt: AttemptTerms) => ({
  *
  * @param delivery - The Delivery level.
  * @returns The state's read and the saved values' reads.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const submissionOf = (delivery: DeliveryLevel) => {
+const submissionOf = perLevel((delivery: DeliveryLevel) => {
   const {
     DefaultSubmission,
     ResponseSnapshot,
@@ -463,8 +468,10 @@ const submissionOf = (delivery: DeliveryLevel) => {
       }),
   } as const;
 
-  return { saved: savedValues, state } as const;
-};
+  const built = { saved: savedValues, state } as const;
+
+  return declaring(built, [state]);
+});
 
 /**
  * The processed attempt an attempt's grade followed: `state`, one row a graded attempt, by its
@@ -476,8 +483,9 @@ const submissionOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The state's read and the predecessor's values' reads.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const priorOf = (delivery: DeliveryLevel) => {
+const priorOf = perLevel((delivery: DeliveryLevel) => {
   const {
     GradedFirst,
     GradedOn,
@@ -572,8 +580,10 @@ const priorOf = (delivery: DeliveryLevel) => {
       }),
   } as const;
 
-  return { state, values } as const;
-};
+  const built = { state, values } as const;
+
+  return declaring(built, [state]);
+});
 
 /**
  * The rows a rebuild of a sitting's grades reads, attached under a row that carries the sitting's
@@ -599,8 +609,9 @@ const priorOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The attachment, an `"array"` one.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const pendingRowsOf = (delivery: DeliveryLevel) => {
+const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
   const {
     ApplicationDemand,
     CountedAttempt,
@@ -621,7 +632,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
   const submission = submissionOf(delivery);
   const priors = priorOf(delivery);
 
-  return (c: DeliveryRead, sitting: SittingTerms) =>
+  const built = (c: DeliveryRead, sitting: SittingTerms) =>
     c
       .rule((r, p) => {
         const {
@@ -956,7 +967,9 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
         },
         g.many,
       );
-};
+
+  return declaring(built, [attemptRowsOf(delivery), processing, submission, priors]);
+});
 
 /**
  * The reads an end's read attaches beside its parts: the members, the save, attempt, count,
@@ -968,8 +981,9 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns Each attachment's read, by its name.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const endReadsOf = (delivery: DeliveryLevel) => {
+export const endReadsOf = perLevel((delivery: DeliveryLevel) => {
   const { LatestAttempt } = delivery.relations;
   const { closing } = closeReadsOf(delivery);
   const { attempt } = attemptRowsOf(delivery);
@@ -987,7 +1001,7 @@ export const endReadsOf = (delivery: DeliveryLevel) => {
     unselectedOf,
   } = sittingReadsOf(delivery);
 
-  return {
+  const built = {
     attempts: (c: DeliveryRead, sitting: SittingTerms) =>
       c
         .rule((r, p) => {
@@ -1053,7 +1067,17 @@ export const endReadsOf = (delivery: DeliveryLevel) => {
     sittingAt,
     unselectedOf,
   } as const;
-};
+
+  return declaring(built, [
+    closeReadsOf(delivery),
+    attemptRowsOf(delivery),
+    processing,
+    submission,
+    sittingReadsOf(delivery),
+    built.pending,
+    built.saved,
+  ]);
+});
 
 /**
  * The parts an end through the part `through` names (its `qti-test-part` identifier) would end in
@@ -1062,11 +1086,12 @@ export const endReadsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The query, over the parameters `child`, `stage` and `through`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
+export const partsThroughOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { PartEnd, TestPart, TestSession } = delivery.relations;
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ child: delivery.learner, stage: SittingKey, through: QtiIdentifier })
     .rule((r, p) => {
@@ -1088,7 +1113,9 @@ export const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
         )
         .project({ child: p.child, part, stage: p.stage });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * The parts a move to the member whose item ref `next` names would end in the sitting `child` and
@@ -1097,11 +1124,12 @@ export const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The query, over the parameters `child`, `stage` and `next`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
+export const partsBeforeOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ child: delivery.learner, stage: SittingKey, next: QtiIdentifier })
     .rule((r, p) => {
@@ -1123,7 +1151,9 @@ export const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
         )
         .project({ child: p.child, part, stage: p.stage });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * Whether a move to the member whose item ref the call's `item` names ends a part in the sitting
@@ -1134,11 +1164,12 @@ export const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `child`, `stage` and `item`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const moveEndingOf = (delivery: DeliveryLevel) => {
+export const moveEndingOf = perLevel((delivery: DeliveryLevel) => {
   const before = partsBeforeOf("before", delivery);
 
-  return g
+  const built = g
     .query("moveEnding", delivery.layer)
     .params({ child: delivery.learner, item: QtiIdentifier, stage: SittingKey })
     .rule((r, p) => {
@@ -1151,7 +1182,9 @@ export const moveEndingOf = (delivery: DeliveryLevel) => {
 
       return r.atom(ending, { child, part, stage }).project({ part });
     });
-};
+
+  return declaring(built, [built, before]);
+});
 
 /**
  * Whether an answer or a skip of the member whose item ref the call's `item` names, moving on to
@@ -1163,12 +1196,13 @@ export const moveEndingOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `child`, `stage`, `item` and `next`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const answerEndingOf = (delivery: DeliveryLevel) => {
+export const answerEndingOf = perLevel((delivery: DeliveryLevel) => {
   const { TestMember, TestPart, TestSession } = delivery.relations;
   const before = partsBeforeOf("before", delivery);
 
-  return g
+  const built = g
     .query("answerEnding", delivery.layer)
     .params({ child: delivery.learner, next: QtiIdentifier, stage: SittingKey, item: QtiIdentifier })
     .rule((r, p) => {
@@ -1194,7 +1228,9 @@ export const answerEndingOf = (delivery: DeliveryLevel) => {
         })
         .project({ part });
     });
-};
+
+  return declaring(built, [built, before]);
+});
 
 /**
  * An end's read over a Delivery level: the call's sitting as the grade of an end through the part
@@ -1203,13 +1239,14 @@ export const answerEndingOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`, its `part` and its `readAt`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const endInputsOf = (delivery: DeliveryLevel) => {
+export const endInputsOf = perLevel((delivery: DeliveryLevel) => {
   const { TestSession, TestVisit } = delivery.relations;
   const reads = endReadsOf(delivery);
   const through = partsThroughOf("through", delivery);
 
-  return g
+  const built = g
     .query("endInputs", delivery.layer)
     .params({ child: delivery.learner, part: QtiIdentifier, readAt: g.int8, stage: SittingKey })
     .rule((r, p) => {
@@ -1281,7 +1318,9 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
       },
       g.many,
     );
-};
+
+  return declaring(built, [built, reads, through]);
+});
 
 /**
  * A move's read over a Delivery level: the call's sitting as the grade of a move to the member
@@ -1291,13 +1330,14 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const moveInputsOf = (delivery: DeliveryLevel) => {
+export const moveInputsOf = perLevel((delivery: DeliveryLevel) => {
   const { TestSession, TestVisit } = delivery.relations;
   const reads = endReadsOf(delivery);
   const before = partsBeforeOf("before", delivery);
 
-  return g
+  const built = g
     .query("moveInputs", delivery.layer)
     .params({ child: delivery.learner, item: QtiIdentifier, readAt: g.int8, stage: SittingKey })
     .rule((r, p) => {
@@ -1365,7 +1405,9 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
       },
       g.many,
     );
-};
+
+  return declaring(built, [built, reads, before]);
+});
 
 /**
  * The reads an answer read attaches under an item session's row, by its key: its attempts
@@ -1374,11 +1416,12 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The two attachments' reads.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const sessionReadsOf = (delivery: DeliveryLevel) => {
+const sessionReadsOf = perLevel((delivery: DeliveryLevel) => {
   const { CountedAttempt, ItemDuration } = delivery.relations;
 
-  return {
+  const built = {
     countOf: (c: DeliveryRead, session: SessionTerms) =>
       c.rule((r) => {
         const { at } = r.vars({ counted: CountedAttempt }).counted;
@@ -1408,7 +1451,9 @@ const sessionReadsOf = (delivery: DeliveryLevel) => {
           .project({ micros });
       }),
   } as const;
-};
+
+  return declaring(built, []);
+});
 
 /**
  * The answer read over a Delivery level: one item session's, the one an answer to the call's `item`
@@ -1422,15 +1467,16 @@ const sessionReadsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const answerInputsOf = (queryName: string, delivery: DeliveryLevel) => {
+export const answerInputsOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { TestMember, TestSession } = delivery.relations;
   const attempts = attemptRowsOf(delivery);
   const session = sessionReadsOf(delivery);
   const { responseTarget } = sittingProgramsOf(delivery);
   const { contextsOf, membersOf, sittingAt } = sittingReadsOf(delivery);
 
-  return g
+  const built = g
     .query(queryName, delivery.layer)
     .params({ child: delivery.learner, item: QtiIdentifier, readAt: g.int8, stage: SittingKey })
     .rule((r, p) => {
@@ -1479,7 +1525,9 @@ export const answerInputsOf = (queryName: string, delivery: DeliveryLevel) => {
     .nest({ members: membersOf, attempts: attempts.session }, g.many)
     .nest({ count: session.countOf }, g.one)
     .nest({ duration: session.durationOf, contexts: contextsOf }, g.many);
-};
+
+  return declaring(built, [built, attempts, session, sittingProgramsOf(delivery), sittingReadsOf(delivery)]);
+});
 
 /**
  * The item-stage answer read over a Delivery level: the item session of the call's `package` and
@@ -1493,14 +1541,15 @@ export const answerInputsOf = (queryName: string, delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `child`, `stage`, `package`, `path` and `readAt`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
+export const itemAnswerInputsOf = perLevel((delivery: DeliveryLevel) => {
   const { ItemSessionOpen, ItemStage } = delivery.relations;
   const attempts = attemptRowsOf(delivery);
   const session = sessionReadsOf(delivery);
   const { contextsOf } = sittingReadsOf(delivery);
 
-  return g
+  const built = g
     .query("itemAnswerInputs", delivery.layer)
     .params({
       child: delivery.learner,
@@ -1524,7 +1573,9 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
     .nest({ attempts: attempts.session }, g.many)
     .nest({ count: session.countOf }, g.one)
     .nest({ duration: session.durationOf, contexts: contextsOf }, g.many);
-};
+
+  return declaring(built, [built, attempts, session, sittingReadsOf(delivery)]);
+});
 
 /**
  * The completion read over a Delivery level: a sitting whose recorded replies may complete a
@@ -1540,8 +1591,9 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const evaluationInputsOf = (delivery: DeliveryLevel) => {
+export const evaluationInputsOf = perLevel((delivery: DeliveryLevel) => {
   const {
     CountedAttempt,
     EndDuration,
@@ -1557,7 +1609,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
   const { contextsOf, fedItemsOf, fedTestOf, membersOf, partsOf, unselectedOf } =
     sittingReadsOf(delivery);
 
-  return g
+  const built = g
     .query("evaluationInputs", delivery.layer)
     .params({ child: delivery.learner, stage: SittingKey })
     .rule((r, p) => {
@@ -1689,4 +1741,12 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
       },
       g.many,
     );
-};
+
+  return declaring(built, [
+    built,
+    attemptRowsOf(delivery),
+    submission,
+    sittingReadsOf(delivery),
+    pendingRowsOf(delivery),
+  ]);
+});
