@@ -2,7 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
-import { Chars, ExpressionLanguage, natural, OperandKind, ValueBase, ValueCardinality } from "#qti/qti/rosters.schema.ts"
+import { Chars, CharsPattern, ExpressionLanguage, natural, OperandKind, ValueBase, ValueCardinality } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each custom operator call, by its element's position (QTI 3.0.1 §7.29): its `class`, its count
@@ -12,7 +12,7 @@ import { Chars, ExpressionLanguage, natural, OperandKind, ValueBase, ValueCardin
 export const CustomOperatorCall = g.relation(
     "CustomOperatorCall",
     {
-      className: boundedText(128, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
+      className: boundedText(128, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
       elementChildren: natural,
       hasOpenAttribute: g.bool,
       language: ExpressionLanguage.one,
@@ -30,7 +30,7 @@ export const CustomOperatorCall = g.relation(
 export const CustomOperatorDefinition = g.relation(
     "CustomOperatorDefinition",
     {
-      definition: boundedText(512, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
+      definition: boundedText(512, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
       package: PackageName,
       path: EntryPath,
       start: natural,

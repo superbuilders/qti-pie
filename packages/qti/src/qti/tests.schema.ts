@@ -4,7 +4,7 @@ import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/lim
 import { DeclarationName } from "#qti/qti/declarations.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
 import { DocumentReference } from "#qti/qti/references.schema.ts"
-import { AdaptiveRefRole, Chars, ItemTraitKind, NavigationMode, natural, ReferenceAttribute, SessionSetting, SubmissionMode, ScopeKind, UndeliveredRule } from "#qti/qti/rosters.schema.ts"
+import { AdaptiveRefRole, Chars, CharsPattern, ItemTraitKind, NavigationMode, natural, ReferenceAttribute, SessionSetting, SubmissionMode, ScopeKind, UndeliveredRule } from "#qti/qti/rosters.schema.ts"
 import type { DocumentRoot, ReferenceKind } from "#qti/qti/rosters.ts"
 
 /**
@@ -86,7 +86,7 @@ export const TestPartTitle = g.relation(
       package: PackageName,
       path: EntryPath,
       start: natural,
-      title: boundedText(512, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
+      title: boundedText(512, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
     },
     (r) => [r.package, r.path, r.start],
   );
@@ -240,7 +240,7 @@ export const AdaptiveSection = g.relation(
 export const AdaptiveRef = g.relation(
     "AdaptiveRef",
     {
-      href: boundedText(adaptiveHrefBytes, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
+      href: boundedText(adaptiveHrefBytes, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
       package: PackageName,
       path: EntryPath,
       role: AdaptiveRefRole.one,
