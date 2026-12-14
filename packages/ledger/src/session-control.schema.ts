@@ -18,7 +18,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
    * Each item session of a member whose part has ended (`#ledger/part-ends.ts`): closed from its
    * part's end on, whatever its attempts.
    */
-  const endedMembers = endedMembersOf("endedMembers", ledger);
+  const endedMembers = endedMembersOf("endedMembers", ledger).bind({});
 
   /**
    * Each item session's control: a member's from its test, an item stage's from its stage.
@@ -64,7 +64,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
         .project({
           allowReview,
           child,
-          maxAttempts: maxAttempts,
+          maxAttempts: g.cast(g.int8, maxAttempts),
           package: pkg,
           path,
           showFeedback,
@@ -75,8 +75,8 @@ export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
 
   const ItemSessionControl = g.derivedRelation("ItemSessionControl", (r) => { const source = controls.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }).project({ allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }) });
 
-  const counted = countedAttemptsOf(ledger);
-  const completed = completedSessionsOf(ledger);
+  const counted = countedAttemptsOf("controlCountedAttempts", ledger).bind({});
+  const completed = completedSessionsOf("controlCompletedSessions", ledger).bind({});
 
   /**
    * Each item session's counted attempts, `numAttempts` after its last, where it has one.

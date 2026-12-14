@@ -11,6 +11,7 @@ import { QtiValue } from "#ledger/scalars.schema.ts"
  * that button, which `numAttempts` does not count; grading reads this query beside the attempt it
  * is given, and {@link countedAttemptsOf} beside the stored ones.
  *
+ * @param queryName - The query's name.
  * @param ledger - The ledger level.
  * @returns The query.
  */
@@ -32,14 +33,15 @@ export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<s
  * the candidate ended through an End Attempt whose `count-attempt` is false ({@link
  * uncountingResponsesOf}).
  *
+ * @param queryName - The query's name, which prefixes the names of the queries it reads.
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const countedAttemptsOf = (ledger: SessionsLevel<string>) => {
+export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<string>) => {
   const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
-  const uncountingResponses = uncountingResponsesOf("uncountingResponses", ledger);
+  const uncountingResponses = uncountingResponsesOf(`${queryName}Uncounting`, ledger).bind({});
 
-  const uncountedAttempts = g.query("uncountedAttempts", ledger.layer).rule((r) => {
+  const uncountedAttempts = g.query(`${queryName}Uncounted`, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ uncounted: ResponseSnapshot }).uncounted;
     const { identifier } = r.vars({ uncounting: uncountingResponses }).uncounting;
 
@@ -52,13 +54,13 @@ export const countedAttemptsOf = (ledger: SessionsLevel<string>) => {
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("boolean", { value: true }),
+        value: QtiValue.make.boolean({ value: g.bool.of(true) }),
         variable: identifier,
       })
       .project({ at, child, package: pkg, path, stage });
   });
 
-  return g.query(__v1_query_name__awaits_query_name(), ledger.layer).rule((r) => {
+  return g.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ counted: ResponseSnapshot }).counted;
 
     return r
@@ -72,13 +74,14 @@ export const countedAttemptsOf = (ledger: SessionsLevel<string>) => {
  * Each item session of an adaptive item one of whose attempts' response processing set
  * `completionStatus` to `completed` (the ledger's `ProcessedAttempt`), as a plain query.
  *
+ * @param queryName - The query's name.
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const completedSessionsOf = (ledger: SessionsLevel<string>) => {
+export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<string>) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
-  return g.query(__v1_query_name__awaits_query_name(), ledger.layer).rule((r) => {
+  return g.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ completing: ProcessedAttempt }).completing;
 
     return r
@@ -100,13 +103,29 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string>) => {
    * Each attempt the built-in `numAttempts` counts: every attempt but those ended through a hint
    * that counts none.
    */
-  const CountedAttempt = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("CountedAttempt", countedAttemptsOf(ledger)) */);
+  const countedAttempts = countedAttemptsOf("countedAttempts", ledger);
+  const CountedAttempt = g.derivedRelation("CountedAttempt", (r) => {
+    const source = countedAttempts.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r
+      .atom(source, { at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each item session of an adaptive item one of whose attempts' response processing set
    * `completionStatus` to `completed` (the ledger's `ProcessedAttempt`).
    */
-  const CompletedSession = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("CompletedSession", completedSessionsOf(ledger)) */);
+  const completedSessions = completedSessionsOf("completedSessions", ledger);
+  const CompletedSession = g.derivedRelation("CompletedSession", (r) => {
+    const source = completedSessions.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   return [CountedAttempt, CompletedSession] as const;
 };
