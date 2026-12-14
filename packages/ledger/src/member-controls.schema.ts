@@ -39,6 +39,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { SessionSetting, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
+import type { Declaration } from "@qti-pie/qti/level.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 
 /**
@@ -48,7 +49,7 @@ import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
  * @param qti The level holding pantry's test views: the Registry, or a level above it.
  * @returns `memberControls`, each member's settings in force, and `individualRefs`,
  *   `validatedMembers` and `unlimitedMembers`, each keyed by the test's package and path and the
- *   item ref's place, `start`, with its identifier, `item`.
+ *   item ref's place, `start`, with its identifier, `item`; and `declarations`, every query built here.
  */
 export const memberControlsOf = (qti: RegistryLevel<string>) => {
   const {
@@ -207,7 +208,7 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * @param name The query's name.
    * @param setting The setting.
    * @param byDefault Its default where no scope writes it.
-   * @returns The query, bound, by the member, with its `value`.
+   * @returns The query, by the member, with its `value`.
    */
   const inForceOr = (
     name: string,
@@ -243,12 +244,14 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
             }),
           )
           .project({ package: pkg, path, start, value: g.bool.of(byDefault) });
-      })
-      .bind({});
+      });
 
-  const feedbackInForce = inForceOr("feedbackInForce", "show-feedback", false);
-  const solutionInForce = inForceOr("solutionInForce", "show-solution", false);
-  const reviewInForce = inForceOr("reviewInForce", "allow-review", true);
+  const feedbackQuery = inForceOr("feedbackInForce", "show-feedback", false);
+  const solutionQuery = inForceOr("solutionInForce", "show-solution", false);
+  const reviewQuery = inForceOr("reviewInForce", "allow-review", true);
+  const feedbackInForce = feedbackQuery.bind({});
+  const solutionInForce = solutionQuery.bind({});
+  const reviewInForce = reviewQuery.bind({});
 
   /**
    * Each member's `max-attempts`, `show-feedback`, `show-solution` and `allow-review` in force, one
@@ -331,5 +334,23 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
       .project({ item, package: pkg, path, start });
   });
 
-  return { individualRefs, memberControls, unlimitedMembers, validatedMembers } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [
+    refScopes,
+    statingScopes,
+    nearestSettings,
+    settingsInForce,
+    attemptScopes,
+    nearestAttempts,
+    attemptsInForce,
+    feedbackQuery,
+    solutionQuery,
+    reviewQuery,
+    memberControls,
+    individualRefs,
+    validatedMembers,
+    unlimitedMembers,
+  ];
+
+  return { declarations, individualRefs, memberControls, unlimitedMembers, validatedMembers } as const;
 };
