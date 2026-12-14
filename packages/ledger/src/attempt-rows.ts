@@ -33,7 +33,7 @@ import type { AttemptProcessingValue } from "#ledger/ledger.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import type { LearnerId, SittingKey } from "#ledger/keys.ts";
-import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * An attempt's key as a parent row carries it: its item session's and its instant.

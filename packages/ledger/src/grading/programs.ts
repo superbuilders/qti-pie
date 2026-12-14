@@ -1,7 +1,7 @@
 /**
  * The compiled programs a grade runs (M2): each published document compiled in memory from the
  * canonical text it is stored as, each element at the `start` pantry's facts number it by
- * (`@qti-pie/pantry/export/text.ts` elementOfText), so every place a program names, a demand's
+ * (`@qti-pie/qti/export/text.ts` elementOfText), so every place a program names, a demand's
  * operator and an evaluation's key among them, is the ledger's own numbering of the document, by
  * construction. A package is sealed at founding ("Package sealed"), so a document's key, its
  * package and path, names one program forever, and the cache keys on it alone, for the life of the
@@ -9,9 +9,9 @@
  *
  * @module
  */
-import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import * as g from "@bjornpagen/grizzle";
-import { elementOfText } from "@qti-pie/pantry/export/text.ts";
+import { elementOfText } from "@qti-pie/qti/export/text.ts";
 import { acceptedItem, openAdmitted } from "@qti-pie/plate";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, Digest, XmlElement } from "@qti-pie/processing";

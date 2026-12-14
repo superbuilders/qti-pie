@@ -1,7 +1,7 @@
 /**
  * The cases specimen's free suites draw: the first {@link floorSize} cases of `everyCase` on the
  * floor stream of the label `specimen/floor`, the same on every run seed. The database admits each
- * one once per landing (the admission run, `packages/qti-pie/packages/pantry/scripts/admit.ts`),
+ * one once per landing (the admission run, `packages/qti-pie/packages/qti/scripts/admit.ts`),
  * and a free suite opens only documents the database admitted, so its searches draw among these.
  * Every case's item, drawn afresh each run, is the specimen database suite's to admit.
  *

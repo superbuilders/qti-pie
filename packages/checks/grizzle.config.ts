@@ -1,6 +1,6 @@
 import * as g from "@bjornpagen/grizzle";
-import { databaseCommand } from "@qti-pie/pantry/db/lifecycle.ts";
-import { leaseNameBytes, grizzleConnection } from "@qti-pie/pantry/db/connection.ts";
+import { databaseCommand } from "@qti-pie/qti/db/lifecycle.ts";
+import { leaseNameBytes, grizzleConnection } from "@qti-pie/qti/db/connection.ts";
 import { checksSuffix } from "#checks/database.ts";
 
 /**
@@ -13,7 +13,7 @@ import { checksSuffix } from "#checks/database.ts";
  */
 const config = g.defineConfig({
   connection: grizzleConnection,
-  installations: () => import("#checks/installations.ts"),
+  installations: { checks: () => import("#checks/installations.ts") },
   migrations: "migrations",
   /**
    * The database loads pg_plan_advice, as the machine's PostgreSQL 19 does for every database

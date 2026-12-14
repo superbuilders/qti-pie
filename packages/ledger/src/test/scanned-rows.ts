@@ -1,6 +1,5 @@
 /**
- * The counted work of the result suite's reads, and its installation's objects, as grizzle gives
- * them.
+ * The counted work of a read, as grizzle gives it.
  *
  * - A read's rows: its served generic plan run under EXPLAIN ANALYZE, under the read's advice, in a
  *   read-only transaction rolled back (a handle's `explainAnalyze`, grizzle
@@ -8,15 +7,11 @@
  *   reads, over all its loops: those it returns and those its filter or its index's recheck drops,
  *   a keyed probe's one row among them ({@link scannedRows}). Rows, not pages: a probe's pages grow
  *   with its index's depth, the bound's own log factor, where its rows do not.
- * - The installation's objects, each as grizzle's installationMapOf states what it is
- *   ({@link resultInstallation}), never by a COMMENT or a pattern of its name.
  *
  * @module
  */
-import * as gCompile from "@bjornpagen/grizzle/compile";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect } from "effect";
-import { Seating } from "#ledger/test/result-level.ts";
 
 /**
  * The rows a node reads itself, over all its loops: a scan of a relation's, the rows it returned
@@ -65,18 +60,3 @@ export const scannedRows = (node: gRuntime.ExecutedPlan): number =>
  */
 export const scannedRowsOf = <E, R>(explained: Effect.Effect<gRuntime.ExecutedStatement, E, R>) =>
   Effect.map(explained, ({ plan }) => scannedRows(plan));
-
-/**
- * The result suite's installation as data (grizzle's installationMapOf of the composition every
- * suite login is compiled over): each table by its schema and name, with what it is, and each
- * function with what it is and its advice. Compiled at its first use, once.
- */
-export const resultInstallation = (() => {
-  let compiled: gCompile.InstallationMap | undefined;
-
-  return (): gCompile.InstallationMap => {
-    compiled ??= gCompile.installationMapOf(Seating);
-
-    return compiled;
-  };
-})();

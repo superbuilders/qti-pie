@@ -49,7 +49,7 @@ import { SnapshotKind } from "#ledger/ledger.ts";
 import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { closeReadsOf, sittingHeading } from "#ledger/sitting-queries.ts";
-import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * The relations the graded writes insert beside the sitting programs'

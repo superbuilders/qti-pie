@@ -5,12 +5,12 @@
  * @module
  */
 import { checksConnections } from "#checks/connections.ts";
-import { checkLoaderOf, checkReaderOf, Checks } from "#checks/schema.ts";
+import { checkLoaderOf, checkReaderOf } from "#checks/schema.ts";
 
 /**
- * The schemas the configuration installs.
+ * The installation's one top-level schema, which its key in grizzle.config.ts names.
  */
-export const schemas = [Checks] as const;
+export { Checks as schema } from "#checks/schema.ts";
 
 /**
  * The logins installed with them.

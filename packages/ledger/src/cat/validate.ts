@@ -52,7 +52,7 @@ import {
   tokens,
 } from "@bjornpagen/grizzle-text/text";
 import { utf8Length } from "@bjornpagen/grizzle-text/utf8";
-import { identifierBytes } from "@qti-pie/pantry/qti/limits.ts";
+import { identifierBytes } from "@qti-pie/qti/qti/limits.ts";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import { Array as Arr, Predicate } from "effect";
 

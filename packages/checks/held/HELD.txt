@@ -1,0 +1,54 @@
+packages/checks/held/  —  checks' v1 migration history, held (not deleted)
+
+WHAT IS HELD
+  packages/checks/held/migrations/checks/  — byte-identical copy of checks' committed v1 history as it stood at
+  qti-pie 1e9f4c6a (T1): folders 1_init, 2_f, snapshot.json,
+  manifest.json, served/, openapi/. Plain data: neither grizzle nor the TypeScript program reads this folder.
+
+WHY
+  - METIS-ONLY scope (Bjorn): NO DELETION; legacy state is kept until a written disposition is reviewed by Bjorn.
+  - GRZ-2349 / grizzle V1 (INSTALL-KEY): an installation is keyed, here `checks`. grizzle's crossing carries a
+    former-format snapshot in place only where the key equals the former root; checks' former snapshot is keyless,
+    so its history cannot be carried. QTI-service ruled (a): hold the history here; checks is generated FRESH under key `checks` by grizzle's
+    V1-ADOPT, the single generating owner, so packages/checks/migrations/ is left empty in this tree.
+
+NOTHING IS ORPHANED (evidence)
+  C3-INVENTORY's frozen catalogs (~/.cache/qti-service/cutover3/catalog/, DISPOSITION.md:106 "Installation `checks`
+  … No deployed instance found"):
+  - PS-1280 (catalog/ps1280-timeback/relations.csv): 635 relations in 12 schemas, the timeback installation's
+    qti, qti_traits, rubrics, timeback, timeback_lists, timeback_stored and their __* internals. No checks or
+    check_pulls schema.
+  - metis RDS (catalog/rds-metis/relations.csv): 4,262 relations in 44 schemas. No checks or check_pulls schema.
+  No database anywhere holds a ledger of this history, so no deployed installation depends on it.
+
+HOW TO RESTORE
+  Move the folder back, byte for byte, and drop the fresh history:
+    git mv packages/checks/held/migrations/checks packages/checks/migrations/checks
+  (after removing the fresh packages/checks/migrations/checks), then regenerate under the grizzle that reads it.
+  The held bytes are the committed v1 history; restore from git history if this folder was ever changed.
+
+TRACKING
+  Disposition pending Bjorn's review of legacy state (METIS-ONLY NO DELETION). Decide: restore, archive, or delete.
+
+
+FILES (sha256 of the held bytes, path under held/)
+  80d488a6f221576e4e8277de4f0f7fb666773b0f78e3e85f840455979052019c  migrations/checks/1_init/01-setup.sql
+  509ced21a353a028c55b134058df5984bff040f1171ec38c73973156b8b704fe  migrations/checks/1_init/02-structure.sql
+  269cc229855171bd710040a8e03a8e9b8f928e27af649f5eff58a1cfb01e5cf7  migrations/checks/1_init/03-indexes.sql
+  f1ec4238165329cae941c053693bb00f546cc7727cede28672b0819291da5d04  migrations/checks/1_init/04-validate.sql
+  a834ea6dafe0649468989db7ec811c191896cab4d2018a7c8149a2ce4da7d266  migrations/checks/1_init/05-publish.sql
+  e216591af6e4df2184c385ee5a34eae493f6f43405f168bdf6686c84534c9887  migrations/checks/1_init/meta.json
+  6074fb1f361917c401c374d3c45c6dc26a34cb0e41464347de313440958f8960  migrations/checks/2_f/01-setup.sql
+  f23bef67d1f95d6c4d2b95431e31dface96d6c2aac4cc397adeabde6159f89d7  migrations/checks/2_f/meta.json
+  fd5fabd016131a166715f6b9ed70b117c597defd5cec8017c909d4e30f630763  migrations/checks/manifest.json
+  77f890f4c24957ac9f2f765e09310412d418d3f9c4931c9a22f0e8350a7d2849  migrations/checks/openapi/check_loader.json
+  f74ad789da8f3ac3ff0e69ce3b0ad79b96ee6a829b2076bcd8942cf75c29e94e  migrations/checks/openapi/check_reader.json
+  bc2582b811dc01f8bd45c434d87fb449bd143e5e9c72f48f35eaf3dbe4ab79a7  migrations/checks/served/check_loader.json.d.mts
+  020045f23256c9ac66649b38fd13ca1c86ee1a56a5173a9ba94bfc0201016617  migrations/checks/served/check_loader.json.mjs
+  6d4287c62421f5d81fe75dd649f5854a3bc66b8b3d6c9c7909e67ba2511f44be  migrations/checks/served/check_loader.json
+  f2aaf91de96212b113a8355bdf2d323111b4c81b7079e52aa9485863359172e7  migrations/checks/served/check_loader.ts
+  50befdb713cedd8407ef13a11b478bf402c05877419329ec39c2d17c86dea58e  migrations/checks/served/check_reader.json.d.mts
+  f5ec06ce720bcb98fe2c3578803691f8342873e0263acea25f5af94f8165aef4  migrations/checks/served/check_reader.json.mjs
+  1b17fe7c4d66b6c85507e9753e12ba5809e2b2cdb72e0b3ac25c5c6f76564e74  migrations/checks/served/check_reader.json
+  e09c84a394b88d5b880cfeab6971ac8e41e2c916388f3db0165ba73848d4ee6c  migrations/checks/served/check_reader.ts
+  7050f39501db08ddf62283b3c82b799be8905d024efc030188a67368471d030d  migrations/checks/snapshot.json

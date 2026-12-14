@@ -16,15 +16,15 @@
  *
  * @module
  */
-import { bounded } from "@qti-pie/pantry/test/deadline.ts";
+import { bounded } from "@qti-pie/qti/test/deadline.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { acceptedItem, openAdmitted, redact } from "@qti-pie/plate";
 import type { Redacted } from "@qti-pie/plate";
-import { readPackageInMemory } from "@qti-pie/pantry/test/admission.ts";
-import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { readPackageInMemory } from "@qti-pie/qti/test/admission.ts";
+import { PackageLocation } from "@qti-pie/qti/package/read.ts";
 import {
   compileItem,
   compileTest,

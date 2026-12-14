@@ -17,7 +17,7 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle";
-import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { gradeAnswer, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
   AnswerGrade,

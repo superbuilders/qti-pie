@@ -6,7 +6,7 @@ description: qti-pie's JSDoc conventions - what gets a doc comment, the tags eac
 # Documenting code in qti-pie
 
 Models to copy: `packages/crust/src/uri.ts` (a module doc citing its specifications), `packages/crust/src/errors.ts`
-(error classes), `packages/pantry/src/db/connection.ts` (services and their failures).
+(error classes), `packages/qti/src/db/connection.ts` (services and their failures).
 
 ## What gets a doc comment
 

@@ -39,7 +39,7 @@ const itemCount = 20;
 
 /**
  * The package's label: its manifest's identifier and its folder's prefix. Its name is its content's
- * digest, which the store computes (`packageNameOf` of `@qti-pie/pantry/import/extract.ts`).
+ * digest, which the store computes (`packageNameOf` of `@qti-pie/qti/import/extract.ts`).
  */
 export const choiceLabel = "plan-budget";
 

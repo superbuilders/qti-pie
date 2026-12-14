@@ -12,7 +12,7 @@ machine and has no deploy target. The code is pre-release, and nothing here is p
 | Package                     | Does                                                                     |
 | --------------------------- | ------------------------------------------------------------------------ |
 | [`crust`](packages/crust)   | Reads and writes XML, bytes to a tree and back.                          |
-| [`pantry`](packages/pantry) | Imports QTI 3.0.1 packages into a strict PostgreSQL model, exports them. |
+| [`pantry`](packages/qti) | Imports QTI 3.0.1 packages into a strict PostgreSQL model, exports them. |
 | [`plate`](packages/plate)   | Renders QTI 3.0.1.                                                       |
 
 ## Install
@@ -51,7 +51,7 @@ pantry needs a database and an owner role of its own on the machine's shared Pos
 through the `QTI_PIE_PG_*` settings, as [`AGENTS.md`](AGENTS.md#local-database) describes:
 
 ```console
-$ cd packages/pantry
+$ cd packages/qti
 $ scripts/db.sh create
 $ scripts/db.sh migrate
 $ node src/qti-import.ts ./my-package my-package

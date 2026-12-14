@@ -40,7 +40,7 @@
 import * as g from "@bjornpagen/grizzle";
 import type { deliveryOf, LedgerLevel } from "#ledger/delivery.ts";
 import type { LearnerId, SittingKey } from "#ledger/keys.ts";
-import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 import { named } from "#ledger/laws.ts";
 import { endedMembersOf } from "#ledger/part-ends.ts";
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.ts";

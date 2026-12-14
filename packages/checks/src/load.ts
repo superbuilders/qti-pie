@@ -11,7 +11,7 @@
  */
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { installationConnection } from "@qti-pie/pantry/db/connection.ts";
+import { installationConnection } from "@qti-pie/qti/db/connection.ts";
 import { Context, Effect, Formatter, Layer, Schema } from "effect";
 import checkLoader from "#migrations/checks/served/check_loader.ts";
 import checkReader from "#migrations/checks/served/check_reader.ts";

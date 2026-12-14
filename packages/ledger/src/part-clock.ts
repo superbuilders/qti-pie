@@ -23,7 +23,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { Qti } from "@qti-pie/qti/qti/schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { asMicros, Micros, PartEndedBy, toMicros } from "#ledger/sittings.ts";

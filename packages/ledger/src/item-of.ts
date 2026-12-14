@@ -7,7 +7,7 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle";
-import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * An item session's item within its sitting, its own package and its document.

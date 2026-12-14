@@ -74,8 +74,8 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { BaseType } from "@qti-pie/pantry/qti/rosters.ts";
-import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { BaseType } from "@qti-pie/qti/qti/rosters.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 import type { catRegistrationsOf } from "#ledger/cat/registrations.ts";
 import {
   CatIncidentKind,

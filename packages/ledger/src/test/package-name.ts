@@ -9,11 +9,11 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import { Effect, Result } from "effect";
-import { admitHeldEntries } from "@qti-pie/pantry/import/admit.ts";
-import { packageNameOf, sha256Of } from "@qti-pie/pantry/import/extract.ts";
-import { memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
-import type { HeldFile } from "@qti-pie/pantry/package/read.ts";
-import { parsePackagePath } from "@qti-pie/pantry/qti/limits.ts";
+import { admitHeldEntries } from "@qti-pie/qti/import/admit.ts";
+import { packageNameOf, sha256Of } from "@qti-pie/qti/import/extract.ts";
+import { memoryMediaStore } from "@qti-pie/qti/package/media.ts";
+import type { HeldFile } from "@qti-pie/qti/package/read.ts";
+import { parsePackagePath } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * The name of the package that holds `files`, by its content.

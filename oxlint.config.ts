@@ -180,7 +180,7 @@ const plateRefusesHostless: RestrictedImports = joined(
     ],
   },
   modulesBanned(
-    ["@qti-pie/pantry", "@bjornpagen/grizzle", "@bjornpagen/grizzle-text"],
+    ["@qti-pie/qti", "@bjornpagen/grizzle", "@bjornpagen/grizzle-text"],
     "plate depends on crust, never on pantry, grizzle or grizzle-text, a type-only import included: it reads grizzle-text through crust's re-exports (@qti-pie/crust/regex.ts, @qti-pie/crust/text.ts, @qti-pie/crust/uri.ts).",
     false,
   ),
@@ -488,7 +488,7 @@ const alphaFolder = (folder: string): Restriction => {
   if (folder.startsWith("packages/plate/")) {
     return importsOn([folder], plateCore);
   }
-  if (folder.startsWith("packages/ledger/") || folder.startsWith("packages/pantry/")) {
+  if (folder.startsWith("packages/ledger/") || folder.startsWith("packages/qti/")) {
     return importsOn([folder], serverRefusesUi);
   }
   if (folder.startsWith("packages/specimen/")) {
@@ -539,7 +539,7 @@ const placed: ReadonlyArray<Restriction> = [
     ),
     restrictedProperties: frameWaitProperties,
   },
-  importsOn(["packages/ledger/", "packages/pantry/"], joined(serverRefusesUi, coreRefusesAlpha)),
+  importsOn(["packages/ledger/", "packages/qti/"], joined(serverRefusesUi, coreRefusesAlpha)),
   effectFreeOn(["packages/processing/src/"], joined(coreRefusesAlpha, effectFreeImports)),
   importsOn(processingTests, coreRefusesAlpha),
   importsOn(["packages/plate/src/"], joined(coreRefusesAlpha, plateCore)),
@@ -837,12 +837,7 @@ const browserOnlyImports = [
  */
 const frameworkImports = [
   { file: "packages/checks/grizzle.config.ts", specifier: "#checks/installations.ts" },
-  {
-    file: "packages/ledger/grizzle.result.config.ts",
-    specifier: "#ledger/test/result-installations.ts",
-  },
-  { file: "packages/pantry/grizzle.config.ts", specifier: "#pantry/installations.ts" },
-  { file: "packages/timeback/grizzle.config.ts", specifier: "#timeback/installations.ts" },
+  { file: "packages/qti-history/grizzle.config.ts", specifier: "#qti-history/installations.ts" },
 ] as const;
 
 /**
@@ -1086,7 +1081,7 @@ export default defineConfig(
         rules: active({ "jsx-a11y/media-has-caption": "off" }),
       },
       {
-        files: ["packages/pantry/src/test/oracle-complete/row-edits-nodes.ts"],
+        files: ["packages/qti/src/test/oracle-complete/row-edits-nodes.ts"],
         /**
          * The oracle's N4 edit plants a node row whose parent kind is outside the NodeKind roster,
          * which the row's type excludes and N4 refuses: its suite judges folded rows on the host,
@@ -1107,7 +1102,7 @@ export default defineConfig(
         rules: active({ "typescript/no-unnecessary-type-parameters": "off" }),
       },
       {
-        files: ["packages/pantry/src/grammar/stored.ts"],
+        files: ["packages/qti/src/grammar/stored.ts"],
         /**
          * The stored composition's decoder states the data it decodes at the composition's type
          * unchecked: the text is the generator's own output of `composeFacts(vocabularies)`, which
@@ -1129,7 +1124,7 @@ export default defineConfig(
       "single-permit-owners": {
         owners: [
           {
-            file: "packages/pantry/src/test/admission.ts",
+            file: "packages/qti/src/test/admission.ts",
             reason:
               "A write judged alone takes every lane of the process's admissions; the one-permit turnstile stops arriving writes overtaking it, since Effect's Semaphore.take lets a smaller take overtake a larger waiting one (edullm-bd, 2026-11-28).",
           },

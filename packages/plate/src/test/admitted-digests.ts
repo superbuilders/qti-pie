@@ -7,7 +7,7 @@
  * one-document package. A test opens only these (`#plate/test/admitted.ts`), and a sweep reads only
  * these.
  *
- * Written by the admission run (`packages/qti-pie/packages/pantry/scripts/admit.ts`) at edullm
+ * Written by the admission run (`packages/qti-pie/packages/qti/scripts/admit.ts`) at edullm
  * 98d15c69d5d5333721442fccfa57dd126a2fd21e: 1251 documents judged, 1156 admitted, by the schema's
  * laws at that commit. The two synthetic Gap Match items of Alpha's fixtures
  * (`#plate/alpha/fixtures/gap-match/`, the comparison and number line forms), collected alone, were

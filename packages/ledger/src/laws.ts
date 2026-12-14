@@ -3,7 +3,7 @@
  * statement comes from, the one statement of both. Each statement of the ledger's levels takes its
  * entry here once (grizzle's `law({ name, source }, statement)`, by {@link named}), so a refusal of
  * a ledger law, in this package or a level above, names it as its author does. pantry's laws take
- * theirs from its own table (`@qti-pie/pantry/vocab/laws.ts` `lawTable`), in the same form: a QTI
+ * theirs from its own table (`@qti-pie/qti/vocab/laws.ts` `lawTable`), in the same form: a QTI
  * rule's source is the information model's page and anchor, then the section, the class and its
  * words; a rule of the ledger's own representation is the module and the relation that state it.
  * A relation's primary key, a generated field, a text type's pattern and a contract take theirs

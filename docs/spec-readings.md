@@ -11,7 +11,7 @@ Each reading is a bulleted list item that opens with its slug, its permanent nam
 its headline in bold. A reading has no number: a citation names it by its slug alone, the word reading and the
 slug in backticks, so two lanes that add a reading at once each take a slug of their own and neither fights the other
 over a number nor renumbers a ruling another lane or a host already cites. A new reading takes a slug no reading bears,
-stands at the end, and has its entry in pantry's census (`readingEntries` in `packages/pantry/src/test/alignment.ts`).
+stands at the end, and has its entry in pantry's census (`readingEntries` in `packages/qti/src/test/alignment.ts`).
 The root's `tools/reading-census.test.ts` holds the register to that form, each slug named once and every reading held
 by the census, and `tools/reading-citations.test.ts` holds every file git tracks to citing a reading by a slug this
 list holds.
@@ -31,7 +31,7 @@ list holds.
   - **Key-text bound** (`key-text-bound`): a text a key holds is at most what the widest key it stands in leaves it,
     a text a query reads by a pattern at most what PostgreSQL's regex engine reads, and a decimal a query parses at
     most what the parse reads, one bound per kind of text, each in reading `key-text-length`'s one table
-    (`packages/pantry/src/qti/limits.ts`). A longer one is valid QTI the store cannot hold. An href, a target that
+    (`packages/qti/src/qti/limits.ts`). A longer one is valid QTI the store cannot hold. An href, a target that
     names no entry and a `srcset` value meet no bound, and the served AlphaTest item whose string correct response is
     433 bytes is admitted.
   - **Element depth** (`element-depth`): at most 256 elements are open at once, the bound `@qti-pie/crust`'s reader
@@ -327,7 +327,7 @@ list holds.
     `m:sep` or an entity reference, or whose `base` was outside 2 to 36, had only its part count judged, and its
     `double` and `hexdouble` parts went unread under such a `base`, which the oracle's "MathML cn form" reads in any
     base. (Amended 2026-12-11: admission's judge reads a `cn` as the oracle does, part by part, `cnPartsOf` and
-    `cnPattern` in `#pantry/grammar/judge-rules.ts` beside `cnPartsOf` in `src/test/oracle.ts`, so the two no longer
+    `cnPattern` in `#qti/grammar/judge-rules.ts` beside `cnPartsOf` in `src/test/oracle.ts`, so the two no longer
     differ here.)
   - a cell's alignment where the database and the oracle read the tree differently
     (the database's walk, `src/qti/overlay-queries/mathml-align.ts`,
@@ -1267,7 +1267,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   apart: a section that writes `show-feedback` alone leaves `max-attempts` to the scope above it. So pantry stores
   each setting a control writes by its scope, a boolean by its value in `xs:boolean`'s lexical space (reading
   `boolean-lexical`), and `max-attempts` as the limit it writes, 1 or more, or as no limit where it writes 0 (`SessionControl`,
-  `MaxAttempts` and `UnlimitedAttempts`, `#pantry/qti/tests.ts`), and the ledger takes, for each member of a delivered test, the setting of
+  `MaxAttempts` and `UnlimitedAttempts`, `#qti/qti/tests.ts`), and the ledger takes, for each member of a delivered test, the setting of
   the nearest scope that writes it, else QTI's default: `max-attempts` 1 for a non-adaptive item and `show-feedback`
   and `show-solution` false (Tables 7.19.1, 7.19.2 and 7.19.4; `#ledger/member-controls.ts`), which a served item and
   the delivery's laws read. This binds pantry, which stores the settings, and the ledger, which resolves them. This is
@@ -3005,7 +3005,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   entry a text could make outgrow `BTMaxItemSize` (`UnrepresentableKey`), so each kind of text a key holds is
   bounded by what the widest key it stands in leaves it beside the key's other columns, by grizzle's `keyTextBytes`.
   Each bound is a stated limit of the representation (reading `nothing-valid-refused`, the key-text bound), stated
-  once in `packages/pantry/src/qti/limits.ts`, where each names its owner and derivation, and a longer text is
+  once in `packages/qti/src/qti/limits.ts`, where each names its owner and derivation, and a longer text is
   refused at import under `key-text-bound`. In UTF-8 bytes:
   - a package's name, 32 bytes, no text: the SHA-256 of its content (`nameBytes`, reading `package-name`); the
     bounds below were derived beside a name of 255 bytes, so each key holds them with bytes to spare;
@@ -3037,7 +3037,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   that names a text's bound cites this table. The served AlphaTest item whose string correct response is 433 bytes
   (one of 82,352, measured 2026-11-20 on production Silver) is admitted. (Restated 2026-11-20 by PANTRY-CONFORM on
   LIMITS6, 2026-11-21 under REPRKEY, which ended the keys that held a text by its image, and 2026-12-08 as the one
-  table, each bound checked against `packages/pantry/src/qti/limits.ts`.)
+  table, each bound checked against `packages/qti/src/qti/limits.ts`.)
 
 - [`languages-by-records`] **An item's or a test's languages are listed by its records' general categories, compared as language tags.** The
   QTI 3.0 Metadata binding says "There must be one value for each of the languages referred to by the language
@@ -4139,7 +4139,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   (`PackageName`, a `g.sha256`, `src/qti/limits.ts`) is the digest of everything its rows hold: pantry's own import
   names a package by its `Package.digest`, the SHA-256 of its sorted (path, entry digest) list (`packageNameOf`,
   `src/import/extract.ts`); a level above pantry that stores more of a package names it by the digest of all it
-  stores (Timeback's bundle, `bundleDigestOf` of `@qti-pie/timeback`'s `bundle.ts`, which adds the extractor and the
+  stores (Timeback's bundle, `bundleDigestOf` of `@qti-pie/qti-history`'s `bundle.ts`, which adds the extractor and the
   external references' targets). The name is the key `Package` and every row of the package hold. So two imports of
   one content are one name, the second stating exactly the first's facts, which insert nothing; two contents are two
   names, so a changed package is another package and no import replaces one; and two concurrent writers of one
@@ -5075,7 +5075,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   XInclude 1.0 Second Edition, W3C Recommendation, 15 November 2006). Neither plate nor the delivery merges a
   fragment into the document that includes it: plate's verdict leaves a document holding an XInclude `include`
   unchecked, reason `xinclude`, so no host redacts, scores or renders it (`#plate/validate/verdict.ts`), and
-  admission keeps no document that holds one (`xi-include`, `strictSubset` in `#pantry/import/admit.ts`), so the
+  admission keeps no document that holds one (`xi-include`, `strictSubset` in `#qti/import/admit.ts`), so the
   delivery performs no include and no module of a fragment's portable custom interaction is ever loaded. It moves no verdict of pantry's. What would lift it is a
   delivery that serves the merged document pantry's placement states. This binds plate and the delivery; pantry
   places as reading `include-target` reads. This is not a case of documents in conflict. (Proposed by lane
@@ -5092,10 +5092,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   types it `xs:int`, so a negative value is valid. Read as a count, a negative limit admits no attempt and leaves an
   item no candidate can answer, which no sentence asks for; the information model's own counts read a value that
   bounds nothing as no restriction (reading `max-strings-zero`). So a negative `max-attempts` limits nothing. pantry
-  stores no limit of it (`MaxAttempts`, `#pantry/qti/tests.ts`, holds a limit of 1 or more) and keeps no test that
+  stores no limit of it (`MaxAttempts`, `#qti/qti/tests.ts`, holds a limit of 1 or more) and keeps no test that
   writes one deliverable: a test is undeliverable unless every control's `max-attempts` is 1, or 0 on an individual
   ref's own control (the `UndeliverableTest` rows `test-max-attempts-value` and
-  `test-unlimited-attempts-outside-individual`, `#pantry/import/extract-test.ts`), so a negative one never reaches a
+  `test-unlimited-attempts-outside-individual`, `#qti/import/extract-test.ts`), so a negative one never reaches a
   candidate. This binds pantry and the ledger. This is not a case of documents in conflict. (Re-enacted 2026-12-08:
   withdrawn 2026-11-17 when plate's test-delivery engine was deleted and pantry stored no test, a premise reading
   `tests-stored-as-defined` reversed on 2026-11-20.)
@@ -5672,7 +5672,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   follows it (reading `pci-wait-before-fallback`), so a stated wait is never dropped where it can time anything; and
   it reads no `paths`, a security rule on the URLs it loads script from, so a module loads only from its own
   `primary-path` and `fallback-path`, the locations admission holds to files the delivery serves (`pci-module-location`,
-  plate's R2, `#plate/pci/resolve.ts`; `strictSubset` in `#pantry/import/admit.ts`). Without it, a configuration's
+  plate's R2, `#plate/pci/resolve.ts`; `strictSubset` in `#qti/import/admit.ts`). Without it, a configuration's
   `paths` could stand in for a module's missing primary path and load another file than the one admission held,
   first. Admission holds the wait too (`pci-configuration-location`): every `primary-configuration` and `secondary-configuration` a PCI of an item document writes names a
   file among the item's served files (pantry's `ServedFile`), so the delivery can always read it, and a publish whose
@@ -5716,7 +5716,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   `qti-value`, a `qti-base-value`, a `map-key`, a default and a correct response alike, trimmed in element text and
   collapsed in an attribute (reading `typed-value-whitespace`), at any size (reading `integer-unbounded`); `7.0`, `1e3`, `0x7`, a fullwidth `７`, `7 7`, `+`
   and `-` are no integer. plate's attribute reader (`#plate/model/attributes.ts`), pantry's integer domain
-  (`integerPattern`, `#pantry/grammar/domains.ts`) and `@qti-pie/processing`'s lexical reader (`readInteger`,
+  (`integerPattern`, `#qti/grammar/domains.ts`) and `@qti-pie/processing`'s lexical reader (`readInteger`,
   `#processing/lexical.ts`) read it so.
 
   A response variable's value is a value of its base type, an integer for an integer response, never text, and QTI
@@ -6177,7 +6177,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     (`normalize-text`, then `markup-text` and `normalize-space`, the one reading of blank of `rubric-score.ts`), so
     the essays it scores 0 with no request are exactly those the guard scored 0 (held over a box of blanks against
     the guard compiled apart, `src/alpha/timeback/rubric-essays.test.ts`), and its score is never NULL. A store
-    publishes the version beside the item (`timebackRubricsOf`, `@qti-pie/timeback`'s `publishFactsOf`), which its
+    publishes the version beside the item (`timebackRubricsOf`, `@qti-pie/qti-history`'s `publishFactsOf`), which its
     grading compiles the item against; an item of any other shape, or whose blocks derive no version that fits,
     is left as it is.
   - `choice-identity-per-interaction`: an item whose interactions repeat one another's choice identifiers
@@ -6584,7 +6584,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   `lower()` only where lowering composes a letter with a mark that follows.** TimeBack's `query=` and `search=` read
   `lower(title COLLATE "en_US.utf8")` (beyond-qti-2 `src/db/list-predicates.ts`), which Aurora computed by glibc
   2.26's `towlower`, one code point to one, and normalized nothing; the store holds every text in NFC, so a fold
-  (`@qti-pie/timeback/fold.ts` `folded`, stored as `DocumentKey.identifierFolded`, `VersionListing.titleFolded` and
+  (`@qti-pie/qti-history/fold.ts` `folded`, stored as `DocumentKey.identifierFolded`, `VersionListing.titleFolded` and
   `VersionPrompt.promptFolded`) is that lowercase normalized to NFC. Lowering leaves NFC at 27 code points, each
   before a combining mark its lowercase composes with: `H` `J` `T` `W` `Y` `Ĥ` `İ` `Ȟ` `Ά` `Ή` `Ώ` `Α` `Η` `Ι` `Ρ` `Υ`
   `Ω` `Ϊ` `Ϋ` `Ḣ` `Ḧ` `Ὰ` `ᾼ` `Ὴ` `ῌ` `Ὼ` `ῼ` (`T` and U+0308 lowers to `t` and U+0308, whose NFC is `ẗ`;
@@ -6599,7 +6599,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
 - [`title-order-prefix`] **A title's order key is the longest prefix of its bytes' codes within 2,048 bytes, so titles
   that agree on those bytes order by a list's tie-break, not by the rest of their bytes.** TimeBack ordered a list
   by `title COLLATE "C"`, every byte of the title (beyond-qti-2 `src/db/list-predicates.ts`); the store sorts by
-  `titleOrderOf` (`@qti-pie/timeback/fold.ts`), whose key is a B-tree's and so bounded (`listOrderMaxBytes`, 2,048,
+  `titleOrderOf` (`@qti-pie/qti-history/fold.ts`), whose key is a B-tree's and so bounded (`listOrderMaxBytes`, 2,048,
   within PostgreSQL's 2,704-byte B-tree row with the key's other columns). A longer title is never refused for its key:
   its key keeps the codes of as many leading bytes as fit, wherever two titles differ within those bytes they order as
   upstream's did, and two that agree on them have one key (`src/fold.test.ts`, "titleOrderOf past its bound"). A title
@@ -6621,7 +6621,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   switch, recorded as a fate and blocking nothing.** Upstream's `(raw_xml COLLATE "en_US.utf8") ~* p` had no index
   under it (beyond-qti-2 9d08345 indexes no `raw_xml`), and each list ran its page and `count(*)` under the same
   predicate (`src/db/document-store.ts`, `list`), so upstream scanned too: its 61 GB of `raw_xml` TOAST, by a
-  parallel sequential scan. Ours tests each walked key's source (`@qti-pie/timeback/filters.ts`, `sourceMatches`),
+  parallel sequential scan. Ours tests each walked key's source (`@qti-pie/qti-history/filters.ts`, `sourceMatches`),
   4,692,725 live items and 77.9 GB, on one backend at the 100 to 190 MB/s measured on the full load
   (`edullm_tbutf8`, lane UTF8-RAWXML-2): over 300 s, against upstream's 39 to 90 s for the four such calls its
   access log timed at 200. In 90 days 111 calls had this shape (QTI-service, `~/.cache/qti-service/rawx/who.py`):
@@ -6642,7 +6642,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   nothing (beyond-qti-2 `src/db/document-store.ts`), so a PUT of a string in no NFC answered 200 and read back as sent,
   and an object two of whose member names have one NFC held both. The store holds every text in NFC (grizzle refuses
   any other form and normalizes none), so the value's stored text (`DocumentMetadata.value`, `metadataTextOf` of
-  `@qti-pie/timeback/metadata.ts`, which `metadataFactsOf`, the one builder of every write's metadata facts, the
+  `@qti-pie/qti-history/metadata.ts`, which `metadataFactsOf`, the one builder of every write's metadata facts, the
   loader's and the live PUT's alike, stores) is RFC 8785's canonical text of the value as sent but for one spelling: a
   string or member name in no NFC is written in ASCII, each UTF-16 code unit above U+007F its `\uXXXX` escape. The
   text is then in NFC, since every other token is a string's token in NFC or ASCII and the one character beside a
@@ -6676,10 +6676,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   (beyond-qti-2 9d08345 `src/http/request.ts` `MAX_BODY_BYTES`); the store holds a value's RFC 8785 canonical text
   in NFC (`DocumentMetadata.value`, `MetadataJson`), a stored text, so within grizzle's `nfcTextMaxBytes`, the most
   PostgreSQL checks as NFC. A canonical text grows at most 21/4 over any JSON source of its value (`canonicalGrowth`
-  of `@qti-pie/timeback/metadata.ts`: the number `1e20`, four bytes written as 21 digits; a string's character at
+  of `@qti-pie/qti-history/metadata.ts`: the number `1e20`, four bytes written as 21 digits; a string's character at
   most threefold, by the escape a text in no NFC is spelled with), so every source of at most ⌊178,956,971 × 4 / 21⌋ = 34,087,042 bytes
   (`metadataSourceBytesMax`) is stored, and a value whose canonical text is longer is refused whole as
-  `MetadataTooLong` (exported by `@qti-pie/timeback/metadata.ts`, naming its bytes and both bounds), where upstream
+  `MetadataTooLong` (exported by `@qti-pie/qti-history/metadata.ts`, naming its bytes and both bounds), where upstream
   could have stored a source up to 50 MiB. The evidence (lane META-NFC, 2026-12-12): T0's largest metadata is
   1,998,714 bytes as canonical text (sub21's full scan, a test of `playcademy`'s, refused under the 1 MiB bound this
   replaced), and over the 86-day replay the largest metadata a write carried is 161,233 bytes of compact JSON
@@ -7448,7 +7448,7 @@ decision, and were added under their own slugs on 2026-12-08; the code that cite
   child attribute is not required, if omitted then the modules child element is mandatory." The XSD makes both
   optional; this follows the information model. Pantry admits all three forms; the delivery serves an item's PCI only
   in the third, its `module` named and listed by `id` with a location the item's media is served from, and admission
-  refuses any other (`pci-entry-module`, `#pantry/import/admit.ts`; edullm-bd's ruling, 2026-11-25, lane
+  refuses any other (`pci-entry-module`, `#qti/import/admit.ts`; edullm-bd's ruling, 2026-11-25, lane
   MODULE-HELD, moved from the ledger's law "Module held" to admission by design T).
 
 - [`data-ssml-value`] **A `data-ssml` value, on an element that declares the attribute, is one JSON object that

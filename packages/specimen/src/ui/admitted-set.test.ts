@@ -81,7 +81,7 @@ describe("the admitted set", () => {
     expect(documents.length).toBeGreaterThan(floorItems.length);
     expect(
       missing,
-      "not in plate's admitted set: run the admission over them (packages/pantry/scripts/admit.ts, as its header says)",
+      "not in plate's admitted set: run the admission over them (packages/qti/scripts/admit.ts, as its header says)",
     ).toStrictEqual([]);
   });
 });

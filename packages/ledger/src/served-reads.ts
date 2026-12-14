@@ -13,9 +13,9 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { documentTextOf } from "@qti-pie/pantry/export/text.ts";
-import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { documentTextOf } from "@qti-pie/qti/export/text.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
+import { Qti } from "@qti-pie/qti/qti/schema.ts";
 import { Rubrics, rubricRowsOf } from "#ledger/rubrics.ts";
 
 const { Document, Media, MediaReference, PackagedReference, RubricBlockView, TestPart, TestRoot } =

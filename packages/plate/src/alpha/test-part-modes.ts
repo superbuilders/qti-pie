@@ -5,7 +5,7 @@
  *
  * QTI 3.0.1 already requires both attributes: `TestPartDType` declares `navigation-mode` and
  * `submission-mode` with `use="required"` (`imsqti_asiv3p0p1_v1p0.xsd` lines 33365 and 33379, as
- * pantry's inventory reads them, `#pantry/vocab/inventory/attributes.ts`), each an `xs:string`
+ * pantry's inventory reads them, `#qti/vocab/inventory/attributes.ts`), each an `xs:string`
  * enumeration with `whiteSpace="preserve"`, so a value is compared as written. This law states that
  * requirement itself, so a reader of a document no validator saw still refuses a part that omits
  * one, and adds Alpha's restriction: of QTI's four pairs a part serves only two (BACK-BUTTON's

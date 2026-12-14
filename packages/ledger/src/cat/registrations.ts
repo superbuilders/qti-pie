@@ -62,7 +62,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { QtiIdentifier, identifierBytes } from "@qti-pie/pantry/qti/limits.ts";
+import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.ts";
 import { Effect, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import {

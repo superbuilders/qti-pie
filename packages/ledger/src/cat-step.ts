@@ -66,7 +66,7 @@
  *
  * @module
  */
-import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/processing";
 import type { AnswerGrade, CompiledTest, MemberRef, Submitted } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";

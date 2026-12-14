@@ -13,7 +13,7 @@ description: How qti-pie writes failures - tagged error classes whose message na
 - The class carries the facts as fields; its `override get message()` builds the text from them. Callers branch on
   `_tag` and the fields, never on the text.
 - The message says what failed, naming the thing (the file, the setting, the role, the command, the element and the
-  rule it breaks), then the repair a reader can do now. The model is `packages/pantry/src/db/connection.ts`:
+  rule it breaks), then the repair a reader can do now. The model is `packages/qti/src/db/connection.ts`:
 
   ```ts
   override get message(): string {
@@ -36,7 +36,7 @@ one."`.
 
 ## The command line
 
-pantry's CLI (`packages/pantry/src/cli/errors.ts`) gives every failure a `Kind` from a closed roster, an exit code by
+pantry's CLI (`packages/qti/src/cli/errors.ts`) gives every failure a `Kind` from a closed roster, an exit code by
 kind (1 refused or failed, 2 the command line is wrong, 70 a defect in qti, 74 I/O, 78 the local set-up) and a next
 step from `kindHelp` when the failure has no remedy of its own, so every failure ends on one. A new failure gets a
 kind there. Under `--json` it prints one error object (`kind`, `exit_code`, `message`, `help`, and the failure's

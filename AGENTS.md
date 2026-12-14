@@ -22,7 +22,7 @@ qti-pie change in its own tree.
   (`@bjornpagen/grizzle-text/regex/xml`).
   Its XSD oracle's schemas are pinned in `~/.cache/qti-pie/afa-pnp-3p0/xsd/`, which its suite fetches itself
   (`src/test/inputs.ts`).
-- `pantry` (`@qti-pie/pantry`) imports QTI 3.0.1 packages into a strict PostgreSQL model on grizzle, and exports them
+- `pantry` (`@qti-pie/qti`) imports QTI 3.0.1 packages into a strict PostgreSQL model on grizzle, and exports them
   back.
 - `plate` (`@qti-pie/plate`) renders QTI 3.0.1 and scores the responses, for the supports `@qti-pie/afa-pnp` reads
   (`<Item>`'s `supports`). Its UI is UI SDK through React: `<Item>` from
@@ -96,7 +96,7 @@ export QTI_PIE_PG_SECRETS=$secrets QTI_PIE_MEDIA=$secrets/media-store QTI_PIE_PG
 export QTI_PIE_GRIZZLE_DIR="$PWD/vendor/grizzle"   # from qti-pie's root: the grizzle whose pinned psql db.sh runs
 ```
 
-From `packages/qti-pie/packages/pantry`:
+From `packages/qti-pie/packages/qti`:
 
 ```sh
 scripts/db.sh create    # the database, from template0 under grizzle's locale, owned by the owner role
@@ -126,7 +126,7 @@ psql -h localhost -d postgres -c "DROP ROLE ${db}_owner"
 
 Tests never run on a lane's database, whatever `QTI_PIE_PG_*` the shell sets. Each run of a suite with database files
 (pantry's `*.db.test.ts` and `*.packaging.test.ts`, checks', the ledger's, `pnpm run test:specimen-db`) opens one of its
-own in its global setup (`packages/pantry/src/test/run-database.ts`): as `bjorn` it takes a name no other run holds,
+own in its global setup (`packages/qti/src/test/run-database.ts`): as `bjorn` it takes a name no other run holds,
 `qtitest_` and twelve hexadecimal digits, makes `<name>_owner` with a random password in
 `~/.local/var/qti-pie/<name>`, and creates and migrates each of the suite's installations through `scripts/db.sh`:
 pantry's in `<name>`, checks' in `<name>_k`, the ledger's result composition in `<name>_r`. Each file that writes runs
@@ -185,7 +185,7 @@ Read `node_modules/effect/AGENTS.md` before writing Effect code, and UI SDK's do
   module's `parse` reads nothing of its declaration but its type (`BoundDeclaration`), so no island's props can carry
   one, of any type. Only a review is handed the shell's server data (`InteractionContext`).
 
-The corpus verdict file `packages/pantry/verdicts/<corpus tarball basename>.tsv` records what the importer did with
+The corpus verdict file `packages/qti/verdicts/<corpus tarball basename>.tsv` records what the importer did with
 each 1EdTech example zip (`file`, `verdict`, `rule`; sorted; no 1EdTech content). Regenerate it with the corpus witness
 (`QTI_PIE_CORPUS=1`, pantry's `src/cli.corpus.db.test.ts`, on the run's own database) and adopt the file its failure
 message names.

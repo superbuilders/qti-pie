@@ -14,7 +14,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
-import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
+import { clusterDatabase } from "@qti-pie/qti/db/connection.ts";
 import { ConfigProvider, Effect, Layer, Option, Result, Schema } from "effect";
 import {
   closePull,
@@ -37,7 +37,7 @@ import {
   registryVersion,
 } from "#checks/pull.ts";
 import { checksSettingsOf } from "#checks/test/install.ts";
-import { bounded } from "@qti-pie/pantry/test/deadline.ts";
+import { bounded } from "@qti-pie/qti/test/deadline.ts";
 
 /**
  * The run's database, which the suite's global setup names (`#checks/test/install.ts`).

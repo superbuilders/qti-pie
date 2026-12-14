@@ -46,7 +46,7 @@ import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { closeReadsOf } from "#ledger/sitting-queries.ts";
-import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * The reads a grade attaches under a sitting's row, keyed by the sitting, and an application's own

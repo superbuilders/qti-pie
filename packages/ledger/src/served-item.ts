@@ -24,9 +24,9 @@
  *
  * @module
  */
-import { nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import * as g from "@bjornpagen/grizzle";
-import { MediaStore } from "@qti-pie/pantry/package/media.ts";
+import { MediaStore } from "@qti-pie/qti/package/media.ts";
 import {
   acceptedItem,
   acceptedStimulus,

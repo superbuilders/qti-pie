@@ -16,7 +16,7 @@ import * as g from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { latestSavesOf } from "#ledger/sitting-queries.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
-import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * A sitting's key as a parent row carries it: its child and its stage.

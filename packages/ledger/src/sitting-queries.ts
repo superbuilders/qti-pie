@@ -7,7 +7,7 @@
  * sittingOfSessionOf}).
  */
 import * as g from "@bjornpagen/grizzle";
-import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 

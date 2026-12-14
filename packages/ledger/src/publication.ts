@@ -37,14 +37,14 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { packageNameOf } from "@qti-pie/pantry/import/extract.ts";
-import { admitPackage, foreignTraitsOf } from "@qti-pie/pantry/import/program.ts";
-import { domainsHeldOf } from "@qti-pie/pantry/import/qti-domains.ts";
-import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
-import { PackageName, QtiIdentifier, nameHexOf } from "@qti-pie/pantry/qti/limits.ts";
-import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/pantry/qti/logins.ts";
-import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
-import { Qti } from "@qti-pie/pantry/qti/schema.ts";
+import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
+import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
+import { domainsHeldOf } from "@qti-pie/qti/import/qti-domains.ts";
+import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
+import { PackageName, QtiIdentifier, nameHexOf } from "@qti-pie/qti/qti/limits.ts";
+import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/qti/qti/logins.ts";
+import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
+import { Qti } from "@qti-pie/qti/qti/schema.ts";
 import {
   acceptedItem,
   acceptedTest,
@@ -340,7 +340,7 @@ export const foreignRecordedOf = <
  * `importPackage` puts them.
  *
  * @param pkg - The package, as `readPackage` or `admitEntries` read it. Its name is its content's
- *   digest (`packageNameOf` of `@qti-pie/pantry/import/extract.ts`), which no caller gives.
+ *   digest (`packageNameOf` of `@qti-pie/qti/import/extract.ts`), which no caller gives.
  * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
  * @param rubrics - The rubric versions its items apply, each whole, as the host's rubric source
  *   publishes them (C6's form-kit export): every version an item's `rubric-score` names, whether or

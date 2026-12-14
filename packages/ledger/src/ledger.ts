@@ -1,6 +1,6 @@
 import * as g from "@bjornpagen/grizzle";
 import type { RefusalCode } from "@qti-pie/processing";
-import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
 import { catRosters } from "#ledger/cat/rosters.ts";
 import { CatView, catSessionsOf } from "#ledger/cat-sessions.ts";
@@ -327,7 +327,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
    * package, the item's `identifier` and the declared identifier, with its cardinality, its base
    * type and the kind of declaration: pantry's name views `DeclarationName` and
-   * `TypedDeclarationName`, matched as they stand, never their joins restated (`@qti-pie/pantry`'s
+   * `TypedDeclarationName`, matched as they stand, never their joins restated (`@qti-pie/qti`'s
    * level `QtiViews`, the one home of the shared views, its name views the one definition of what a
    * name names). A query over pantry's own rows, so nothing copies them: an item's identifier is
    * its root's, and a declared name is one per item (pantry's Item key and Declaration key).

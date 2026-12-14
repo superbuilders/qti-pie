@@ -27,6 +27,6 @@
     "isolatedModules": true,
     "incremental": true
   },
-  "include": ["suites", "tools", "oxlint.config.ts", "toolchain.config.ts"],
+  "include": ["tools", "oxlint.config.ts", "toolchain.config.ts"],
   "exclude": ["**/node_modules", "**/work"]
 }

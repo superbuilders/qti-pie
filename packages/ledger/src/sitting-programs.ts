@@ -132,7 +132,7 @@ import {
   readingKey,
   toMicros,
 } from "#ledger/sittings.ts";
-import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name

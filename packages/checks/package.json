@@ -7,7 +7,8 @@
   "sideEffects": false,
   "imports": {
     "#checks/*": "./src/*",
-    "#migrations/*": "./migrations/*"
+    "#migrations/*": "./migrations/*",
+    "#grizzle.config.ts": "./grizzle.config.ts"
   },
   "exports": {
     "./*": "./src/*"
@@ -23,8 +24,8 @@
     "@bjornpagen/grizzle": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@qti-pie/crust": "workspace:*",
-    "@qti-pie/pantry": "workspace:*",
     "@qti-pie/plate": "workspace:*",
+    "@qti-pie/qti": "workspace:*",
     "arkregex": "catalog:",
     "effect": "catalog:",
     "pg": "catalog:"

@@ -1,0 +1,753 @@
+/**
+ * The importer's front door: packages admission kept (`#qti/import/admit.ts`) in, each stored
+ * under the name its caller gave it, or one named refusal.
+ *
+ * Each package is built into its rows once (`admitPackage` of `#qti/import/program.ts`); its
+ * media files' bytes are already in the content-addressed store (`MediaStore` of
+ * `#qti/package/media.ts`), put there by its caller before admission took each by its digest
+ * (`heldEntriesOf` of `#qti/import/admit.ts`), so no stored row names bytes the store lacks;
+ * then the rows of the whole batch are written by one call of the
+ * uploader login's narrowest write that holds every relation they fill (`#qti/qti/logins.ts`): a
+ * batch of stimuli by `insertStimulusWrite`, of items and stimuli by `insertItemWrite`, of tests
+ * alone by `insertTestWrite`, any other by `insertPackageWrite`, so an item's publish never names a
+ * test relation (design T, "Writes"). Every row states its own package, so one call founds the
+ * batch, one transaction.
+ *
+ * The write only inserts, and every row is keyed by its package's name, so a package under a new
+ * name is inserted whole, the same package again under its name is grizzle's `unchanged`, and
+ * another package under a stored name is refused on the keys the two share: nothing stored is ever
+ * replaced, and nothing is minted. A commit with no answer, grizzle's `commitUnknown`, is settled
+ * by importing the batch again, which answers `unchanged` for each package that commit stored. No
+ * retry lives here.
+ *
+ * @module
+ */
+import type * as g from "@bjornpagen/grizzle";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
+import type { QtiPackage } from "#qti/import/admit.ts";
+import {
+  appendAll,
+  emptyInsert,
+  packageNameOf,
+  textDigestOf,
+  writtenRelations,
+} from "#qti/import/extract.ts";
+import type { Insert, WrittenRelation } from "#qti/import/extract.ts";
+import { admitPackage, batchTraitsOf, foreignTraitsOf } from "#qti/import/program.ts";
+import type { PackageProgram } from "#qti/import/program.ts";
+import { domainsHeldOf } from "#qti/import/qti-domains.ts";
+import { refusalOf } from "#qti/import/refusal.ts";
+import { ImportRefused } from "#qti/import/rules.ts";
+import { nameHexOf } from "#qti/qti/limits.ts";
+import type {
+  insertItemWrite,
+  insertPackageWrite,
+  insertStimulusWrite,
+  insertTestWrite,
+  itemTraitsOf,
+  storedContentOf,
+} from "#qti/qti/logins.ts";
+
+/**
+ * Grizzle's call errors but the `refused` one, which the import names as a `PackagesRefused`.
+ */
+export type UnrefusedCallError = Exclude<gRuntime.CallError, { readonly _tag: "refused" }>;
+
+/**
+ * A refusal of a batch by the database, or by the read of another package's item traits one of its
+ * packages needs, with the packages it is of: the package of the row its witness keys; the packages
+ * whose item refs name the package whose read was refused; and every package of the batch where it
+ * names none. The batch is one transaction, so a refusal stores none of its packages; the caller
+ * imports the rest again without the ones named.
+ */
+export class PackagesRefused extends Schema.TaggedError<PackagesRefused>()("PackagesRefused", {
+  packages: Schema.NonEmptyArray(Schema.String),
+  refusal: ImportRefused,
+}) {
+  /**
+   * The packages and the refusal, in one sentence.
+   */
+  override get message(): string {
+    return this.packages.length === 1
+      ? `The package ${this.packages[0]} was refused: ${this.refusal.message}`
+      : `One of the packages ${this.packages.join(", ")} was refused, the database naming no one of them: ${this.refusal.message}`;
+  }
+}
+
+/**
+ * What an import did with one package, under its name: stored it under a name the database did
+ * not hold (`accepted`), or found the database holding it already (`unchanged`).
+ */
+export interface Imported {
+  readonly outcome: "accepted" | "unchanged";
+  readonly package: g.Sha256;
+}
+
+/**
+ * The uploader workload's members an import calls: the four writes, `itemTraitsOf` and
+ * `storedContentOf`, of any login that serves them.
+ */
+export interface ImportWorkload {
+  readonly insertItemWrite: gRuntime.MemberHandle<typeof insertItemWrite>;
+  readonly insertPackageWrite: gRuntime.MemberHandle<typeof insertPackageWrite>;
+  readonly insertStimulusWrite: gRuntime.MemberHandle<typeof insertStimulusWrite>;
+  readonly insertTestWrite: gRuntime.MemberHandle<typeof insertTestWrite>;
+  readonly itemTraitsOf: gRuntime.MemberHandle<typeof itemTraitsOf>;
+  readonly storedContentOf: gRuntime.MemberHandle<typeof storedContentOf>;
+}
+
+/**
+ * The calls an import makes ({@link importCallsOf} for pantry's uploader workload): write a
+ * batch's rows, given the batch's packages they are of, naming the packages the write founded;
+ * read which of some texts the database stores, by their digests' hex; and read another package's
+ * item traits. The one seam every published write is driven through: a caller whose write unions
+ * the batch's Qti rows with rows of its own level (Timeback's `load*Published`) builds them from
+ * the packages it is handed, its own documents `P`, a split half handed only its own; and a test of
+ * the batch's split drives it with calls of its own. The write names the packages it founded, which
+ * the import keys by their names' hex ({@link nameHexOf}) itself.
+ */
+export interface ImportCalls<P = QtiPackage, R = gRuntime.CallDeadline> {
+  readonly itemTraits: (itemPackages: readonly g.Sha256[]) => Effect.Effect<
+    readonly {
+      readonly package: g.Sha256;
+      readonly path: string;
+      readonly trait: Insert["ItemRefTrait"][number]["trait"];
+    }[],
+    gRuntime.CallError,
+    R
+  >;
+  readonly storedContent: (
+    digests: readonly g.Sha256[],
+  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R>;
+  readonly write: (
+    insert: Insert,
+    packages: Arr.NonEmptyReadonlyArray<P>,
+  ) => Effect.Effect<Iterable<g.Sha256>, gRuntime.CallError, R>;
+}
+
+/**
+ * Write a batch's rows in one call of the narrowest write that names every relation they fill, and
+ * name the packages it founded from the call's read-back.
+ *
+ * @param workload - The uploader workload.
+ * @param insert - The batch's rows.
+ * @returns The packages the call founded. Fails with the call's error.
+ */
+const writeRowsOf = (
+  workload: ImportWorkload,
+  insert: Insert,
+): Effect.Effect<readonly g.Sha256[], gRuntime.CallError, gRuntime.CallDeadline> => {
+  const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
+  const founded = (outcome: {
+    readonly reads: { readonly founded: Iterable<{ readonly package: g.Sha256 }> };
+  }): readonly g.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
+  const holds = (relations: ReadonlySet<string>) =>
+    filled.every((relation) => relations.has(relation));
+
+  if (holds(writeRelations.insertStimulusWrite)) {
+    return Effect.map(
+      workload.insertStimulusWrite.once({
+        facts: { insert: stimulusInsertOf(insert) },
+        params: {},
+      }),
+      founded,
+    );
+  }
+
+  if (holds(writeRelations.insertItemWrite)) {
+    return Effect.map(
+      workload.insertItemWrite.once({
+        facts: { insert: itemInsertOf(insert) },
+        params: {},
+      }),
+      founded,
+    );
+  }
+
+  if (holds(writeRelations.insertTestWrite)) {
+    return Effect.map(
+      workload.insertTestWrite.once({
+        facts: { insert: testInsertOf(insert) },
+        params: {},
+      }),
+      founded,
+    );
+  }
+
+  return Effect.map(workload.insertPackageWrite.once({ facts: { insert }, params: {} }), founded);
+};
+
+/**
+ * The import's calls through an uploader workload: each write by the narrowest write program that
+ * names every relation the batch fills ({@link writeRowsOf}), `storedContentOf` and `itemTraitsOf`.
+ * They write the rows alone and read nothing of the documents they are handed, so they serve any
+ * caller's documents `P`, `bulkLoad`'s among them.
+ *
+ * @param workload - The uploader workload.
+ * @returns The calls.
+ */
+export const importCallsOf = <P = QtiPackage>(workload: ImportWorkload): ImportCalls<P> => ({
+  itemTraits: (itemPackages) =>
+    Effect.map(
+      workload.itemTraitsOf.once({
+        facts: {},
+        params: { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
+      }),
+      (rows) => [...rows],
+    ),
+  storedContent: (digests) =>
+    Effect.map(
+      workload.storedContentOf.once({
+        facts: {},
+        params: { digests: digests.map((digest) => ({ digest })) },
+      }),
+      (rows) => new Set(Array.from(rows, ({ digest }) => digest.toHex())),
+    ),
+  write: (insert) => writeRowsOf(workload, insert),
+});
+
+/**
+ * A refusal's witness, as grizzle reports it.
+ */
+type RefusalWitness = Extract<gRuntime.CallError, { readonly _tag: "refused" }>["witness"];
+
+/**
+ * The package of the row a refusal's witness keys, where it keys one by its `package`, as its
+ * name's hex ({@link nameHexOf}).
+ *
+ * @param witness - The refusal's witness.
+ * @returns The package's name's hex, or none.
+ */
+const keyedPackageOf = (witness: RefusalWitness): string | undefined => {
+  const keyed =
+    witness.kind === "key" || witness.kind === "drawn" ? witness.values["package"] : undefined;
+
+  return keyed instanceof Uint8Array ? keyed.toHex() : undefined;
+};
+
+/**
+ * Name a refused call's refusal (`refusalOf` of `#qti/import/refusal.ts`) as a refusal of
+ * `names`' packages, the one its witness keys where it keys one of them; fail with any other call
+ * error as it is.
+ *
+ * @param names - The packages the call writes, or whose read it is, by their names' hex.
+ * @returns A handler of the call's error.
+ */
+const refusedAs =
+  (names: Arr.NonEmptyReadonlyArray<string>) =>
+  (error: gRuntime.CallError): Effect.Effect<never, PackagesRefused | UnrefusedCallError> => {
+    if (error._tag !== "refused") {
+      return Effect.fail(error);
+    }
+
+    if (error.refused.kind === "missing") {
+      return Effect.die(
+        new Error(
+          `an import's write was refused as an update of a missing row, but no import writes an update: ${error.message}`,
+        ),
+      );
+    }
+
+    const keyed = keyedPackageOf(error.witness);
+    const packages: Arr.NonEmptyReadonlyArray<string> =
+      keyed !== undefined && names.includes(keyed) ? [keyed] : names;
+    const refusal = refusalOf(error.refused, error.witness);
+
+    return Effect.annotateCurrentSpan({
+      refusedKind: error.refused.kind,
+      rules: refusal.rules.join("|"),
+    }).pipe(Effect.andThen(Effect.fail(new PackagesRefused({ packages, refusal }))));
+  };
+
+/**
+ * A stimulus write's rows of an insert (`insertStimulusWrite`): its package, texts, documents and
+ * media.
+ *
+ * @param insert - The batch's rows.
+ * @returns The write's rows.
+ */
+const stimulusInsertOf = (insert: Insert) => ({
+  Content: insert.Content,
+  DigitalMaterial: insert.DigitalMaterial,
+  Document: insert.Document,
+  Media: insert.Media,
+  MediaReference: insert.MediaReference,
+  Package: insert.Package,
+});
+
+/**
+ * An item write's rows of an insert (`insertItemWrite`): a stimulus write's, the declaration and
+ * processing facts, and an item's own.
+ *
+ * @param insert - The batch's rows.
+ * @returns The write's rows.
+ */
+const itemInsertOf = (insert: Insert) => ({
+  Choice: insert.Choice,
+  Content: insert.Content,
+  CustomOperatorCall: insert.CustomOperatorCall,
+  CustomOperatorDefinition: insert.CustomOperatorDefinition,
+  CustomOperatorOperand: insert.CustomOperatorOperand,
+  DeclarationName: insert.DeclarationName,
+  DigitalMaterial: insert.DigitalMaterial,
+  Document: insert.Document,
+  DocumentReference: insert.DocumentReference,
+  Interaction: insert.Interaction,
+  InteractionExpectedLength: insert.InteractionExpectedLength,
+  InteractionExpectedLines: insert.InteractionExpectedLines,
+  ItemMode: insert.ItemMode,
+  Media: insert.Media,
+  MediaReference: insert.MediaReference,
+  NormalMaximum: insert.NormalMaximum,
+  OperandLiteral: insert.OperandLiteral,
+  OperandVariable: insert.OperandVariable,
+  OutcomeExternalScored: insert.OutcomeExternalScored,
+  OutcomeHiddenFromCandidate: insert.OutcomeHiddenFromCandidate,
+  Package: insert.Package,
+  RubricBlockView: insert.RubricBlockView,
+  Scope: insert.Scope,
+  ScorerRubric: insert.ScorerRubric,
+  TypedDeclarationName: insert.TypedDeclarationName,
+  UncountingEndAttempt: insert.UncountingEndAttempt,
+});
+
+/**
+ * A test write's rows of an insert (`insertTestWrite`): a stimulus write's, the declaration and
+ * processing facts, and a test's own.
+ *
+ * @param insert - The batch's rows.
+ * @returns The write's rows.
+ */
+const testInsertOf = (insert: Insert) => ({
+  AdaptivePoolItem: insert.AdaptivePoolItem,
+  AdaptiveRef: insert.AdaptiveRef,
+  AdaptiveRefTarget: insert.AdaptiveRefTarget,
+  AdaptiveSection: insert.AdaptiveSection,
+  Content: insert.Content,
+  CustomOperatorCall: insert.CustomOperatorCall,
+  CustomOperatorDefinition: insert.CustomOperatorDefinition,
+  CustomOperatorOperand: insert.CustomOperatorOperand,
+  DeclarationName: insert.DeclarationName,
+  DigitalMaterial: insert.DigitalMaterial,
+  Document: insert.Document,
+  DocumentReference: insert.DocumentReference,
+  ForeignPrefixedRead: insert.ForeignPrefixedRead,
+  ItemRefSection: insert.ItemRefSection,
+  ItemRefTrait: insert.ItemRefTrait,
+  LateSubmission: insert.LateSubmission,
+  MaxAttempts: insert.MaxAttempts,
+  MaxTime: insert.MaxTime,
+  Media: insert.Media,
+  MediaReference: insert.MediaReference,
+  MinTime: insert.MinTime,
+  NormalMaximum: insert.NormalMaximum,
+  OperandLiteral: insert.OperandLiteral,
+  OperandVariable: insert.OperandVariable,
+  OutcomeExternalScored: insert.OutcomeExternalScored,
+  OutcomeHiddenFromCandidate: insert.OutcomeHiddenFromCandidate,
+  Package: insert.Package,
+  PackagedReference: insert.PackagedReference,
+  RubricBlockView: insert.RubricBlockView,
+  Scope: insert.Scope,
+  ScorerRubric: insert.ScorerRubric,
+  Section: insert.Section,
+  SectionShuffle: insert.SectionShuffle,
+  SessionControl: insert.SessionControl,
+  Subsection: insert.Subsection,
+  TestIdentifier: insert.TestIdentifier,
+  TestMember: insert.TestMember,
+  TestPart: insert.TestPart,
+  TestPartTitle: insert.TestPartTitle,
+  TestRoot: insert.TestRoot,
+  TypedDeclarationName: insert.TypedDeclarationName,
+  UndeliverableTest: insert.UndeliverableTest,
+  UnlimitedAttempts: insert.UnlimitedAttempts,
+});
+
+/**
+ * The relations each narrow write names, read off its rows' builder, so the two never disagree;
+ * the package write names every one.
+ */
+const writeRelations = {
+  insertItemWrite: new Set<string>(Object.keys(itemInsertOf(emptyInsert()))),
+  insertStimulusWrite: new Set<string>(Object.keys(stimulusInsertOf(emptyInsert()))),
+  insertTestWrite: new Set<string>(Object.keys(testInsertOf(emptyInsert()))),
+} as const;
+
+/**
+ * A program with its texts by digest, each text hashed once for the batch's every use, and every
+ * caller's document of the batch admitted to it: one content is one package, written once, while
+ * each document that holds it is handed to the write, whose own rows (a Timeback key's version)
+ * are each document's.
+ */
+interface Written<P = QtiPackage> extends PackageProgram {
+  readonly sources: Arr.NonEmptyReadonlyArray<P>;
+  readonly texts: ReadonlyMap<string, Insert["Content"][number]>;
+}
+
+/**
+ * Every relation the writes insert but `Content`, whose rows a batch states once each.
+ */
+const factRelations = writtenRelations.filter(
+  (relation): relation is Exclude<WrittenRelation, "Content"> => relation !== "Content",
+);
+
+/**
+ * Concatenate a batch's inserts, relation by relation, a row at a time: a spread of a relation's
+ * rows would pass each as an argument. The arrays hold the packages' rows, never copies. Each text
+ * is one row however many packages state it, none where the database stores it already
+ * (`storedContentOf`: a text is sent once), and the texts are sorted by digest, so two writes never
+ * deadlock on them.
+ *
+ * @param programs - The batch's programs.
+ * @param stored - The digests, as hex, of the batch's texts the database stores.
+ * @returns The batch's rows.
+ */
+const batchInsertOf = <P>(
+  programs: Arr.NonEmptyReadonlyArray<Written<P>>,
+  stored: ReadonlySet<string>,
+): Insert => {
+  const into = emptyInsert();
+  const texts = new Map<string, Insert["Content"][number]>();
+  for (const program of programs) {
+    appendAll(into, program.insert, factRelations);
+
+    for (const [digest, row] of program.texts) {
+      if (!stored.has(digest)) {
+        texts.set(digest, row);
+      }
+    }
+  }
+
+  into.Content = [...texts]
+    .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([, row]) => row);
+
+  return into;
+};
+
+/**
+ * The digests, as hex, of a batch's texts the database stores already, read once for the batch by
+ * `storedContentOf`, so a split never reads them again.
+ *
+ * @param calls - The import's calls.
+ * @param programs - The batch's programs.
+ * @returns The stored digests.
+ */
+const storedDigestsOf = <P, R>(
+  calls: ImportCalls<P, R>,
+  programs: readonly Written<P>[],
+): Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R> => {
+  const digests = new Map(
+    programs.flatMap((program) =>
+      [...program.texts.keys()].map(
+        (hex) => [hex, textDigestOf(program.texts.get(hex)?.text ?? "")] as const,
+      ),
+    ),
+  );
+
+  return calls.storedContent([...digests.values()]);
+};
+
+/**
+ * What a batch's writes did: the packages they founded.
+ */
+interface WriteOutcome {
+  readonly founded: ReadonlySet<string>;
+}
+
+/**
+ * Write a batch, splitting it where grizzle refuses the call's input as past a bound of its
+ * transport (`input` of reason `tooLarge`, raised on the host before any SQL, naming the bound):
+ * the batch in two halves, in order, each written alone, recursing, so a batch near the bound is
+ * split by construction and no number of the bound is restated here. A single package past the
+ * bound is refused with grizzle's error, naming the bound. Each half is its own transaction: where
+ * a later half is refused, the halves before it stay stored, and the refusal names the refused
+ * half's packages alone ({@link refusedAs} at each write). The halves keep the batch's order, so an
+ * item is written before a test of the batch that names it, and a text a half wrote is sent by no
+ * later half.
+ *
+ * @param calls - The import's calls.
+ * @param programs - The batch's programs, in order.
+ * @param stored - The digests, as hex, of the texts the database holds before the batch.
+ * @returns The packages the writes founded.
+ */
+const writeSplit = <P, R>(
+  calls: ImportCalls<P, R>,
+  programs: Arr.NonEmptyReadonlyArray<Written<P>>,
+  stored: ReadonlySet<string>,
+): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError, R> =>
+  calls
+    .write(
+      batchInsertOf(programs, stored),
+      Arr.flatMap(programs, ({ sources }) => sources),
+    )
+    .pipe(
+      Effect.map((founded): WriteOutcome => ({
+        founded: new Set(Array.from(founded, (name) => nameHexOf(name))),
+      })),
+      Effect.catch(
+        (error): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError, R> => {
+          if (error._tag !== "input" || error.reason._tag !== "tooLarge" || programs.length === 1) {
+            return refusedAs(Arr.map(programs, ({ package: name }) => nameHexOf(name)))(error);
+          }
+
+          const [left, right] = Arr.splitAtNonEmpty(programs, Math.ceil(programs.length / 2));
+          if (!Arr.isReadonlyArrayNonEmpty(right)) {
+            return refusedAs(Arr.map(programs, ({ package: name }) => nameHexOf(name)))(error);
+          }
+
+          return Effect.flatMap(writeSplit(calls, left, stored), (first) =>
+            Effect.map(
+              writeSplit(
+                calls,
+                right,
+                new Set([...stored, ...left.flatMap((program) => [...program.texts.keys()])]),
+              ),
+              (second): WriteOutcome => ({
+                founded: new Set([...first.founded, ...second.founded]),
+              }),
+            ),
+          );
+        },
+      ),
+    );
+
+/**
+ * Order a batch for its writes: every package before a test of the batch that names one of its
+ * items (`qti-package:`), then by name, so two batches that share packages write them, and lock
+ * their keys, in one order.
+ *
+ * @param programs - The batch's programs.
+ * @returns Them, ordered.
+ */
+const orderedOf = <P>(
+  programs: Arr.NonEmptyReadonlyArray<Written<P>>,
+): Arr.NonEmptyReadonlyArray<Written<P>> => {
+  const named = new Set(
+    programs.flatMap(({ foreign }) => foreign.map(({ itemPackage }) => nameHexOf(itemPackage))),
+  );
+  const rank = (program: Written<P>): number =>
+    program.insert.TestRoot.length > 0 && !named.has(nameHexOf(program.package)) ? 1 : 0;
+
+  return Arr.sort(
+    programs,
+    Order.combine(
+      Order.mapInput(Order.Number, rank),
+      Order.mapInput(Order.String, (program: Written<P>): string => nameHexOf(program.package)),
+    ),
+  );
+};
+
+/**
+ * Import packages admission kept, each named by its content, through a `Db`'s workload,
+ * `db.workload` of any uploader login. A package imported alone is a batch of one.
+ *
+ * Builds every package's rows, reads the traits of each item of a package outside the batch that an
+ * item ref names, all of them in one read across the batch (`itemTraitsOf`), states the traits of
+ * the batch's own items for the batch's tests (`batchTraitsOf`), reads once which of its texts the
+ * database stores, then writes the batch in one call ({@link writeSplit}), every package before a
+ * test that names it and then by name. Each package is named by its content ({@link
+ * packageNameOf}) and judged by the same laws as alone: a package no stored package has the content
+ * of is `accepted`; the same content again is the same name, `unchanged`, and inserts nothing; a
+ * batch holding one content twice writes it once and reports it twice. The call
+ * is one transaction, so a refusal refuses it whole, `PackagesRefused` naming the package where the
+ * database names it, unless the transport refused it as too large and it was written in halves,
+ * each its own transaction ({@link writeSplit}).
+ *
+ * A bulk load's contract, for its callers: a load runs in phases, stimuli and items before tests,
+ * each phase committed whole by every writer before the next starts, and each phase ends by
+ * refreshing the planner's statistics: `bulkLoad` (`#qti/import/bulk.ts`) drives it.
+ *
+ * @param calls - The import's calls, an uploader workload's ({@link importCallsOf}).
+ * @param packages - The packages, at least one.
+ * @returns What the import did with each package, in the batch's order. Fails with
+ *   `PackagesRefused` naming the package and the rules the database refused it under; and with
+ *   grizzle's own error otherwise.
+ */
+export const importPackagesThrough = <P extends QtiPackage, R>(
+  calls: ImportCalls<P, R>,
+  packages: Arr.NonEmptyReadonlyArray<P>,
+): Effect.Effect<Arr.NonEmptyReadonlyArray<Imported>, PackagesRefused | UnrefusedCallError, R> =>
+  Effect.withSpan(importBatch(calls, packages), "import.importPackages");
+
+/**
+ * The body of {@link importPackagesThrough}.
+ *
+ * @param calls - The import's calls.
+ * @param packages - The packages.
+ * @returns What the import did with each package.
+ */
+const importBatch = <P extends QtiPackage, R>(
+  calls: ImportCalls<P, R>,
+  packages: Arr.NonEmptyReadonlyArray<P>,
+) =>
+  Effect.flatMap(
+    Effect.forEach(packages, (pkg) => {
+      const name = packageNameOf(pkg);
+
+      return admitPackage(pkg, name).pipe(
+        Effect.map((program): Admitted<P> => ({ program, source: pkg })),
+        Effect.mapError((refusal) => new PackagesRefused({ packages: [nameHexOf(name)], refusal })),
+      );
+    }),
+    (admitted) => importAdmittedThrough(calls, admitted),
+  );
+
+/**
+ * One package of a batch as its write takes it: its program (`admitPackage` of
+ * `#qti/import/program.ts`, in this thread or an admission worker's) and the caller's document
+ * it is of, which the write is handed.
+ */
+export interface Admitted<P> {
+  readonly program: PackageProgram;
+  readonly source: P;
+}
+
+/**
+ * Refuse a program whose rows hold a value its column's domain refuses, as the write would
+ * (`domainsHeldOf` of `#qti/import/qti-domains.ts`), naming its package.
+ *
+ * @param program - The program.
+ * @returns Nothing, or `PackagesRefused` naming the package.
+ */
+const domainsHeld = (program: PackageProgram): Effect.Effect<void, PackagesRefused> =>
+  Effect.mapError(
+    domainsHeldOf(program),
+    (refusal) => new PackagesRefused({ packages: [nameHexOf(program.package)], refusal }),
+  );
+
+/**
+ * Write a batch of admitted packages through a write's calls: {@link importPackagesThrough} past
+ * admission, for a caller that built the programs itself, as `bulkLoad`'s admission workers do.
+ *
+ * @param calls - The write's calls.
+ * @param admitted - The batch's programs, each with the caller's document. Two of one name are one
+ *   package, written once.
+ * @returns What the import did with each package, in the batch's order. Fails with
+ *   `PackagesRefused` before any call where a value of a package's rows is outside its column's
+ *   domain ({@link domainsHeld}), as the write would refuse it.
+ */
+export const importAdmittedThrough = <P, R>(
+  calls: ImportCalls<P, R>,
+  admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>,
+) =>
+  Effect.gen(function* importPackages() {
+    const byName = new Map<string, { readonly program: PackageProgram; readonly sources: P[] }>();
+    for (const { program, source } of admitted) {
+      const hex = nameHexOf(program.package);
+      const held = byName.get(hex);
+      if (held === undefined) {
+        byName.set(hex, { program, sources: [source] });
+      } else {
+        held.sources.push(source);
+      }
+    }
+    const [oneName, ...moreNames] = [...byName.values()];
+    if (oneName === undefined) {
+      return yield* Effect.die(new Error("a batch of at least one package named none"));
+    }
+    const once: Arr.NonEmptyReadonlyArray<typeof oneName> = [oneName, ...moreNames];
+    const programs = Arr.map(once, ({ program }) => program);
+    yield* Effect.forEach(programs, domainsHeld, { discard: true });
+    const writtenAll = once.flatMap(({ program, sources }): Written<P>[] => {
+      const [first, ...rest] = sources;
+
+      return first === undefined
+        ? []
+        : [
+            {
+              ...program,
+              sources: [first, ...rest],
+              texts: new Map(
+                program.insert.Content.map((row) => [textDigestOf(row.text).toHex(), row] as const),
+              ),
+            },
+          ];
+    });
+    const [oneWritten, ...moreWritten] = writtenAll;
+    if (oneWritten === undefined) {
+      return yield* Effect.die(new Error("a batch of at least one package wrote none"));
+    }
+    const written: Arr.NonEmptyReadonlyArray<Written<P>> = [oneWritten, ...moreWritten];
+    const batched = batchTraitsOf(programs);
+    const outside = Map.groupBy(
+      programs.flatMap((program) =>
+        program.foreign
+          .filter(({ itemPackage }) => !batched.has(nameHexOf(itemPackage)))
+          .map(({ itemPackage }) => ({ itemPackage, referrer: nameHexOf(program.package) })),
+      ),
+      ({ itemPackage }) => nameHexOf(itemPackage),
+    );
+    const names = Arr.map(programs, ({ package: name }) => nameHexOf(name));
+    const outsideNames = [...outside.values()].flatMap(([first]) =>
+      first === undefined ? [] : [first.itemPackage],
+    );
+    const naming = Arr.dedupe(
+      [...outside].flatMap(([, referrers]) => referrers.map(({ referrer }) => referrer)),
+    );
+    const read = Map.groupBy(
+      outsideNames.length === 0
+        ? []
+        : yield* calls
+            .itemTraits(outsideNames)
+            .pipe(Effect.catch(refusedAs(Arr.isReadonlyArrayNonEmpty(naming) ? naming : names))),
+      ({ package: itemPackage }) => nameHexOf(itemPackage),
+    );
+    const traits = yield* Effect.forEach(written, (program) =>
+      foreignTraitsOf(program.package, program.foreign, (itemPackages) =>
+        Effect.succeed(
+          itemPackages.flatMap((itemPackage) =>
+            (batched.get(nameHexOf(itemPackage)) ?? read.get(nameHexOf(itemPackage)) ?? []).map(
+              ({ path, trait }) => ({
+                package: itemPackage,
+                path,
+                trait,
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    const withTraits = Arr.map(written, (program, at): Written<P> => ({
+      ...program,
+      insert: {
+        ...program.insert,
+        ItemRefTrait: [...program.insert.ItemRefTrait, ...(traits[at] ?? [])],
+      },
+    }));
+    const stored = yield* storedDigestsOf(calls, withTraits).pipe(Effect.catch(refusedAs(names)));
+    const [elapsed, outcome] = yield* writeSplit(calls, orderedOf(withTraits), stored).pipe(
+      Effect.timed,
+    );
+
+    yield* Effect.annotateCurrentSpan({
+      applyMillis: Duration.toMillis(elapsed),
+      founded: outcome.founded.size,
+      media: programs.reduce((sum, program) => sum + program.media.length, 0),
+      packages: admitted.length,
+    });
+    yield* Effect.logDebug("import applied", {
+      applyMillis: Duration.toMillis(elapsed),
+      founded: [...outcome.founded],
+    });
+
+    return Arr.map(admitted, ({ program }): Imported => ({
+      outcome: outcome.founded.has(nameHexOf(program.package)) ? "accepted" : "unchanged",
+      package: program.package,
+    }));
+  });
+
+/**
+ * Import packages through an uploader `Db`'s workload, `db.workload` of any uploader login
+ * ({@link importPackagesThrough} over {@link importCallsOf}).
+ *
+ * @param workload - The uploader workload.
+ * @param packages - The packages, at least one.
+ * @returns What the import did with each package, as {@link importPackagesThrough}.
+ */
+export const importPackages = (
+  workload: ImportWorkload,
+  packages: Arr.NonEmptyReadonlyArray<QtiPackage>,
+) => importPackagesThrough(importCallsOf(workload), packages);

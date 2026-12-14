@@ -4,7 +4,7 @@
  * so a rule, a parser under it, a package's lockfile entry or the Node runtime changed without
  * `pnpm run generate` fails here. And the package starts no process: no module of its source names
  * `node:child_process`; its database suite's setup is pantry's
- * (`@qti-pie/pantry/test/run-database.ts`).
+ * (`@qti-pie/qti/test/run-database.ts`).
  *
  * @module
  */

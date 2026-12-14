@@ -54,8 +54,8 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { Qti } from "@qti-pie/pantry/qti/schema.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { Qti } from "@qti-pie/qti/qti/schema.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 import { rubricBodySource, rubricForms, rubricMisfit, rubricsOf } from "@qti-pie/processing";
 import type {
   Cap,

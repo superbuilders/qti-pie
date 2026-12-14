@@ -3,7 +3,7 @@
  *
  * The database is the only judge of a document's validity (pantry's laws), and plate judges none.
  * So every document a free suite opens is one the database admitted, which is to say that its
- * SHA-256 is in {@link admittedDocuments}. The admission run (`packages/pantry/scripts/admit.ts`)
+ * SHA-256 is in {@link admittedDocuments}. The admission run (`packages/qti/scripts/admit.ts`)
  * produces that set once per landing, through the machine's one database lock, from every document
  * the suites open and every QTI document of the trees they and plate's harnesses read whole. A test
  * holds no database of its own.
@@ -61,7 +61,7 @@ class NotAdmitted extends Data.TaggedError("NotAdmitted")<{
    * What the test author does about it.
    */
   override get message(): string {
-    return `The database has not admitted ${this.location} (sha256 ${this.digest}). A free suite opens only documents the admission run admitted: run it (packages/qti-pie/packages/pantry/scripts/admit.ts, as its header says), and where the database refuses the document, make it valid QTI 3.0.1 or delete the case.`;
+    return `The database has not admitted ${this.location} (sha256 ${this.digest}). A free suite opens only documents the admission run admitted: run it (packages/qti-pie/packages/qti/scripts/admit.ts, as its header says), and where the database refuses the document, make it valid QTI 3.0.1 or delete the case.`;
   }
 }
 

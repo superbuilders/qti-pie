@@ -11,8 +11,8 @@ no submodule). Take every API spelling from there; this file holds the recipes a
 
 ## Where it runs
 
-- pantry: `packages/pantry/grizzle.config.ts`, installation `Qti`, logins `UploaderApp` and `AuthorApp`, migrations in
-  `packages/pantry/migrations/qti/`. From `packages/pantry`: `pnpm grizzle <command> grizzle.config.ts`.
+- pantry: `packages/qti/grizzle.config.ts`, installation `Qti`, logins `UploaderApp` and `AuthorApp`, migrations in
+  `packages/qti/migrations/qti/`. From `packages/qti`: `pnpm grizzle <command> grizzle.config.ts`.
 - ledger: `packages/ledger/grizzle.result.config.ts` is the installation of `src/results.db.test.ts` alone, test-only
   and never deployed, so nothing commits it: the ledger's vitest global setup generates it from nothing into
   `packages/ledger/work/result-migrations/` (`pnpm run result:generate`) and installs it in `<name>_r`, beside the

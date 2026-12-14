@@ -4,7 +4,7 @@
  * any size (grizzle's `exactInteger`).
  */
 import * as g from "@bjornpagen/grizzle";
-import { BaseType } from "@qti-pie/pantry/qti/rosters.ts";
+import { BaseType } from "@qti-pie/qti/qti/rosters.ts";
 import { someText } from "#ledger/keys.ts";
 
 /**

@@ -13,18 +13,16 @@
   },
   "scripts": {
     "typecheck": "toolchain-typecheck -p tsconfig.json -p tsconfig.node.json",
-    "test": "vitest run",
-    "result:generate": "rm -rf work/result-migrations && grizzle generate grizzle.result.config.ts --name init",
-    "plan-budget": "node --disable-proto=delete --disable-sigusr1 budget/plan-budget.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@bjornpagen/grizzle": "workspace:*",
     "@bjornpagen/grizzle-text": "workspace:*",
     "@qti-pie/afa-pnp": "workspace:*",
     "@qti-pie/crust": "workspace:*",
-    "@qti-pie/pantry": "workspace:*",
     "@qti-pie/plate": "workspace:*",
     "@qti-pie/processing": "workspace:*",
+    "@qti-pie/qti": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
@@ -33,7 +31,6 @@
     "@bjornpagen/testing": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@qti-pie/plan-budget": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "@types/react": "catalog:",

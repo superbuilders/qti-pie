@@ -81,7 +81,7 @@ import { orderingRank } from "#ledger/ordering.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import { takenHeading } from "#ledger/sitting-queries.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * The prior data an application gives a section's request (IM §7.1.7 `priorData`; reading
