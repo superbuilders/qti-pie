@@ -1063,7 +1063,7 @@ export const endReadsOf = (delivery: DeliveryLevel) => {
  * @param delivery - The Delivery level.
  * @returns The query, over the parameters `child`, `stage` and `through`.
  */
-const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
+export const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
   const { PartEnd, TestPart, TestSession } = delivery.relations;
 
   return g
@@ -1098,7 +1098,7 @@ const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
  * @param delivery - The Delivery level.
  * @returns The query, over the parameters `child`, `stage` and `next`.
  */
-const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
+export const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
   const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
 
   return g

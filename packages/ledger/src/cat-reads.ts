@@ -103,7 +103,7 @@ export const catPriorDataHeading = {
  * The relation parameter every CAT read declares for its `priorData` child: the prior data the
  * application gives the sitting's requests ({@link catPriorDataHeading}).
  */
-const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorDataHeading) } as const;
+export const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorDataHeading) } as const;
 
 /**
  * A read's start over the delivery level, declared only for its type: grizzle exports no name for
