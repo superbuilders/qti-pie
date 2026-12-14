@@ -37,21 +37,14 @@ import { Context } from "effect";
  * A `CatOperation` term.
  */
 import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, severityTerms, codeMinorTerms } from "./seam.schema.ts"
-import type { catSectionOperationTerms } from "./seam.schema.ts"
+import type { catSectionOperationTerms, catSessionOperationTerms } from "./seam.schema.ts"
 export * from "./seam.schema.ts"
 
 export type CatOperationTerm = (typeof catOperationTerms)[number];
 
 export type CatSectionOperationTerm = (typeof catSectionOperationTerms)[number];
 
-/**
- * The operations of a candidate session (IM §5.3), the operations of a session's incidents.
- */
-export const catSessionOperationTerms = [
-  "createSession",
-  "submitResults",
-  "endSession",
-] as const satisfies ReadonlyArray<CatOperationTerm>;
+
 
 /**
  * A session operation's term.

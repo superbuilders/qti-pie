@@ -110,3 +110,8 @@ export const catRosters = [
   CatSessionEndBy,
   CatOutcomeIgnoreCause,
 ] as const;
+
+/**
+ * A `CatIncidentKind` term.
+ */
+export type CatIncidentKindTerm = (typeof catIncidentKindTerms)[number];

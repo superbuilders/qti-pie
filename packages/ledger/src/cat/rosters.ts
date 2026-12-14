@@ -13,13 +13,8 @@
 
 
 
-/**
- * A `CatIncidentKind` term.
- */
-import { catSessionEndByTerms, catIncidentKindTerms, catSectionEndByTerms, catOutcomeIgnoreCauseTerms } from "./rosters.schema.ts"
+import { catSessionEndByTerms, catSectionEndByTerms, catOutcomeIgnoreCauseTerms } from "./rosters.schema.ts"
 export * from "./rosters.schema.ts"
-
-export type CatIncidentKindTerm = (typeof catIncidentKindTerms)[number];
 
 
 

@@ -13,7 +13,6 @@ import { sessionAttemptsOf } from "#ledger/session-attempts.schema.ts"
 import { sessionControlsOf } from "#ledger/session-control.schema.ts"
 import { asMicros, clockTop } from "#ledger/sittings.schema.ts"
 import { testLawsOf } from "#ledger/test-laws.schema.ts"
-import type { presenceGraceMicros } from "./delivery.ts"
 
 /**
  * InFlightGrace: how long after a timed part's run-out a response may still arrive, by the
@@ -2179,3 +2178,22 @@ const SittingOrderRules = g
  * The Delivery level of the installation whose root is `Root`.
  */
 export type DeliveryLevel<Root extends string> = ReturnType<typeof deliveryOf<Root>>;
+
+/**
+ * PresenceGrace: how long after a sitting's latest presence window ends a beacon still extends it,
+ * in microseconds on the database's clock, three seconds, three beacon periods: a beacon later than
+ * this opens a window of its own, so the gap between them is credited to nothing. A false split
+ * only undercounts the gap, never overcounts.
+ *
+ * @limitKind published
+ * @owner Bjorn, the owner, in the presence design he approved on 2026-11-23
+ * @unit microseconds
+ * @scope the longest gap, on the database's clock, between a sitting's latest window's last beacon
+ *   and the beacon that extends it
+ * @constraint protocol constant
+ * @source edullm's out/rc-cutover/decisions-for-bjorn.html, items 1 and 2a, approved "1 yes (ii) ·
+ *   2 a yes"; the design is out/rc-cutover/PRESENCE.md, "The write: the beacon"
+ * @quote if the sitting's latest window ended within **3 s**, extend its range to now.
+ * @verified 2026-11-23
+ */
+export const presenceGraceMicros = 3_000_000n;

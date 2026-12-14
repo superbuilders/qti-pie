@@ -78,3 +78,12 @@ export const catSectionOperationTerms = [
 /**
  * A section operation's term.
  */
+
+/**
+ * The operations of a candidate session (IM §5.3), the operations of a session's incidents.
+ */
+export const catSessionOperationTerms = [
+  "createSession",
+  "submitResults",
+  "endSession",
+] as const satisfies ReadonlyArray<CatOperationTerm>;
