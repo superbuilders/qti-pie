@@ -30,4 +30,4 @@
 
 
 
-export * from "./stored.schema.ts"
+export * from "#qti/qti/stored.schema.ts"

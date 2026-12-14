@@ -28,4 +28,4 @@
 
 
 
-export * from "./operators.schema.ts"
+export * from "#qti/qti/operators.schema.ts"

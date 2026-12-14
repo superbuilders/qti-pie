@@ -2,8 +2,8 @@ import * as g from "@bjornpagen/grizzle/schema";
 import type { RefusalCode } from "@qti-pie/processing";
 
 import type { SumValueOf } from "#ledger/scalars.ts";
-import { CompileOutcome, CompletionStatus } from "./ledger.schema.ts"
-export * from "./ledger.schema.ts"
+import { CompileOutcome, CompletionStatus } from "#ledger/ledger.schema.ts"
+export * from "#ledger/ledger.schema.ts"
 
 
 

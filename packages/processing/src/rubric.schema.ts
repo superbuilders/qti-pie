@@ -1,4 +1,4 @@
-import type { qti, layout } from "./rubric.ts"
+import type { qti, layout } from "#processing/rubric.ts"
 
 /**
  * The forms a version's text takes, each the `use` its item's rubric block carries after `ext:`:

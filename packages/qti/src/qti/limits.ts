@@ -20,8 +20,8 @@ import { Sha256 } from "@bjornpagen/grizzle/run";
 
 
 
-import { textBounds, entryPathSource } from "./limits.schema.ts"
-export * from "./limits.schema.ts"
+import { textBounds, entryPathSource } from "#qti/qti/limits.schema.ts"
+export * from "#qti/qti/limits.schema.ts"
 
 /**
  * The bytes a package's name holds in every key: a SHA-256 digest's 32 ({@link PackageName}).

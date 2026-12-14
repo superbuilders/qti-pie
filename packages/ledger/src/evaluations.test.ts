@@ -51,9 +51,11 @@ const Ledger = ledgerOf(
 /**
  * Grizzle's evaluator of the ledger's rows, the one evaluator it judges a refused write's rows by.
  */
+// PENDING(Bjorn: host law eval): v1's gCompile.rowEvaluator has no Next form, and grizzle writes no hand evaluator
+// (a second semantics); admission refusals come from the database's witnesses until Bjorn rules.
 const evaluator = Result.getOrThrow(gCompile.rowEvaluator(Ledger));
+const { OperatorDecline, OperatorEvaluation } = Ledger.relations;
 
-import { OperatorDecline, OperatorEvaluation } from "../../../../../packages/schema/src/levels.ts"
 
 /**
  * A request's SHA-256: the empty body's, 32 raw bytes, the form the ledger stores.

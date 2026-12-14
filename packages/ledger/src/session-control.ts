@@ -43,7 +43,7 @@ import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
 import type { LearnerId, SittingKey } from "#ledger/keys.schema.ts";
 import type { ChildRead } from "#ledger/ledger.schema.ts";
-export * from "./session-control.schema.ts"
+export * from "#ledger/session-control.schema.ts"
 
 /**
  * The relations of the Delivery level, which an item session's read reads.

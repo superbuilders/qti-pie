@@ -77,8 +77,8 @@
  * Instants are microseconds on the database's clock; a duration is the difference of two instants
  * of the sitting's clock, read as the bigint it is (`Type.base`).
  */
-import { PieceStart, PieceEnd, LastBeacon } from "./delivery.schema.ts"
-export * from "./delivery.schema.ts"
+import { PieceStart, PieceEnd, LastBeacon } from "#ledger/delivery.schema.ts"
+export * from "#ledger/delivery.schema.ts"
 
 
 

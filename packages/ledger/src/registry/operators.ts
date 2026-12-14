@@ -35,4 +35,4 @@
 
 
 
-export * from "./operators.schema.ts"
+export * from "#ledger/registry/operators.schema.ts"

@@ -28,4 +28,4 @@
 
 
 
-export * from "./results.schema.ts"
+export * from "#ledger/results.schema.ts"

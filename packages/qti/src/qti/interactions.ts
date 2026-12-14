@@ -26,4 +26,4 @@
 
 
 
-export * from "./interactions.schema.ts"
+export * from "#qti/qti/interactions.schema.ts"

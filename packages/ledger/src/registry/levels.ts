@@ -4,4 +4,4 @@
  *
  * @module
  */
-export * from "./levels.schema.ts"
+export * from "#ledger/registry/levels.schema.ts"

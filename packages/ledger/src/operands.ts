@@ -32,4 +32,4 @@
  * content, so no publish judges them. A Ledger law cannot state them: each reads a join of its
  * relations, and a level states a law over a join as a rule over a query of the level above.
  */
-export * from "./operands.schema.ts"
+export * from "#ledger/operands.schema.ts"

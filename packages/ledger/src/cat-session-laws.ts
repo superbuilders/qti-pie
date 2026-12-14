@@ -54,4 +54,4 @@
 
 
 
-export * from "./cat-session-laws.schema.ts"
+export * from "#ledger/cat-session-laws.schema.ts"

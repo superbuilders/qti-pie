@@ -27,8 +27,8 @@ import type { Array as Arr } from "effect";
 
 
 
-import { baseTypes, operandBases, operandCardinalities, operandForms } from "./contract.schema.ts"
-export * from "./contract.schema.ts"
+import { baseTypes, operandBases, operandCardinalities, operandForms } from "#ledger/registry/contract.schema.ts"
+export * from "#ledger/registry/contract.schema.ts"
 
 export type BaseTypeName = (typeof baseTypes)[number];
 

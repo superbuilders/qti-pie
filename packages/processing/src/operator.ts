@@ -52,8 +52,8 @@ import type {
  * record, a base type in any cardinality but a record's (`single-or-container`: a single, a
  * multiple or an ordered of it), or any present value.
  */
-import { graderChecks } from "./operator.schema.ts"
-export * from "./operator.schema.ts"
+import { graderChecks } from "#processing/operator.schema.ts"
+export * from "#processing/operator.schema.ts"
 
 export type TypeSpec =
   | ValueType

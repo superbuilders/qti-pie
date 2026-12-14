@@ -13,8 +13,8 @@
 
 
 
-import { catSessionEndByTerms, catSectionEndByTerms, catOutcomeIgnoreCauseTerms } from "./rosters.schema.ts"
-export * from "./rosters.schema.ts"
+import { catSessionEndByTerms, catSectionEndByTerms, catOutcomeIgnoreCauseTerms } from "#ledger/cat/rosters.schema.ts"
+export * from "#ledger/cat/rosters.schema.ts"
 
 
 

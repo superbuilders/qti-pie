@@ -67,8 +67,8 @@
 
 
 
-import { testLawsByName } from "./tests.schema.ts"
-export * from "./tests.schema.ts"
+import { testLawsByName } from "#qti/qti/tests.schema.ts"
+export * from "#qti/qti/tests.schema.ts"
 
 /**
  * Every law of this module, in one list.

@@ -11,8 +11,8 @@
  */
 
 
-import { named } from "./laws.schema.ts"
-export * from "./laws.schema.ts"
+import { named } from "#ledger/laws.schema.ts"
+export * from "#ledger/laws.schema.ts"
 
 /**
  * QTI 3.0.1's information model, the page every QTI source names an anchor of.

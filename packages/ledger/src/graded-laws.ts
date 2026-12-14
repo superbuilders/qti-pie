@@ -35,4 +35,4 @@
 
 
 
-export * from "./graded-laws.schema.ts"
+export * from "#ledger/graded-laws.schema.ts"

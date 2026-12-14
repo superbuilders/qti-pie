@@ -95,8 +95,8 @@ import type { LedgerLevel } from "#ledger/ledger.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
-import { catLuid } from "./registrations.schema.ts"
-export * from "./registrations.schema.ts"
+import { catLuid } from "#ledger/cat/registrations.schema.ts"
+export * from "#ledger/cat/registrations.schema.ts"
 
 /**
  * The relations of a section's registrations, by name and by the mode a role writes each by: every

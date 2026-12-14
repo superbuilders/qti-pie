@@ -1,4 +1,4 @@
-import type { CatOperationTerm } from "./seam.ts"
+import type { CatOperationTerm } from "#ledger/cat/seam.ts"
 
 
 /**

@@ -24,7 +24,7 @@ import { extensionMediaTypes } from "#qti/qti/media-policy.ts";
 
 
 import type { baseTypeValues, cardinalityValues } from "#qti/qti/rosters.schema.ts"
-export * from "./rosters.schema.ts"
+export * from "#qti/qti/rosters.schema.ts"
 
 /**
  * The roots whose documents declare variables and hold processing: items and tests (QTI 3.0.1

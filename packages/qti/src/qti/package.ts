@@ -39,8 +39,8 @@
 
 
 
-import { packageLawsByName } from "./package.schema.ts"
-export * from "./package.schema.ts"
+import { packageLawsByName } from "#qti/qti/package.schema.ts"
+export * from "#qti/qti/package.schema.ts"
 
 /**
  * Every law of this module, in one list.

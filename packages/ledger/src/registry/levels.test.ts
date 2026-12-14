@@ -11,9 +11,11 @@ import { createHash } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { Rubrics } from "#ledger/rubrics.ts";
-import { registryOf } from "#ledger/registry/levels.ts";
+import { registryOf } from "#ledger/registry/levels.schema.ts";
+import { rubricsOf } from "#ledger/rubrics.schema.ts";
+import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
+import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
-import { Grader } from "../../../../../../packages/schema/src/levels.ts"
 
 /**
  * Metis's AlphaTest grader version 1, its text as metis's roster writes it.
@@ -38,7 +40,7 @@ const metisDigest = "073e20fb8d88fa6f92d076daf15016a6c86c7acaa4a3cb39f2e4bebe519
 
 describe("the grader roster", () => {
   it("stores each grader version's prompt digest computed from its instructions and criteria", () => {
-    const { RegistryRoster } = registryOf(Rubrics, {
+    const registry = registryOf("probe", rubricsOf("probe", qtiOf("probe", qtiStoredOf("probe"))), {
       catEngines: [],
       graders: [alphaTest, { ...alphaTest, criteria: "{{rubric}}", version: "rubric-score-2" }],
       operators: customOperators,
@@ -50,7 +52,7 @@ describe("the grader roster", () => {
 
     assert.strictEqual(digestOf(alphaTest.instructions, alphaTest.criteria), metisDigest);
     assert.deepStrictEqual(
-      Grader.rows.map(({ prompt, version }) => [version, prompt]),
+      registry.relations.Grader.rows.map(({ prompt, version }) => [version, prompt]),
       [
         ["rubric-score-1", metisDigest],
         ["rubric-score-2", digestOf(alphaTest.instructions, "{{rubric}}")],

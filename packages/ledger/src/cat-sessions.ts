@@ -114,4 +114,4 @@
 
 
 
-export * from "./cat-sessions.schema.ts"
+export * from "#ledger/cat-sessions.schema.ts"

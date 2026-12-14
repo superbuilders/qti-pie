@@ -15,8 +15,8 @@ import * as g from "@bjornpagen/grizzle/schema";
  * One single as the ledger holds it on the host, a {@link QtiValue}'s value: its tag, the base type,
  * and its arm's fields (`{ tag: "pair", greatest: "B", least: "A" }`).
  */
-import { QtiValue } from "./scalars.schema.ts"
-export * from "./scalars.schema.ts"
+import { QtiValue } from "#ledger/scalars.schema.ts"
+export * from "#ledger/scalars.schema.ts"
 
 /**
  * A field type's host value as a row carries it: a float's a `number` (grizzle Next's wire decodes `float8` and

@@ -33,4 +33,4 @@
 
 
 
-export * from "./declarations.schema.ts"
+export * from "#qti/qti/declarations.schema.ts"

@@ -19,4 +19,4 @@
 
 
 
-export * from "./rubrics.schema.ts"
+export * from "#qti/qti/rubrics.schema.ts"

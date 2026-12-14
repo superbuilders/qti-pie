@@ -10,7 +10,7 @@
 import type * as g from "@bjornpagen/grizzle/schema";
 import type { Document } from "#qti/qti/package.schema.ts";
 
-export * from "./schema.schema.ts";
+export * from "#qti/qti/schema.schema.ts";
 
 /**
  * Where a document stands in its package: `Document`'s key, its package's name and its path there,

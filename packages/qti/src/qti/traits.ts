@@ -33,4 +33,4 @@
 
 
 
-export * from "./traits.schema.ts"
+export * from "#qti/qti/traits.schema.ts"

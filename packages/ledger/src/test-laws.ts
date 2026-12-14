@@ -94,4 +94,4 @@
 
 
 
-export * from "./test-laws.schema.ts"
+export * from "#ledger/test-laws.schema.ts"

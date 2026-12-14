@@ -7,4 +7,4 @@
  *
  * @module
  */
-export * from "./law-entries.schema.ts"
+export * from "#qti/qti/law-entries.schema.ts"

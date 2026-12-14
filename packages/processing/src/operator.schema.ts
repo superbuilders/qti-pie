@@ -1,4 +1,4 @@
-import type { asked } from "./operator.ts"
+import type { asked } from "#processing/operator.ts"
 
 /**
  * The zero-checks a grader replies, beside those its operator computes with no request

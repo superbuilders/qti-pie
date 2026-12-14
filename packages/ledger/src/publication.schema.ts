@@ -4,8 +4,8 @@ import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
 import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.ts";
 import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { publisherSla } from "./publication.ts";
-import type { publishInputOf, ForeignReads } from "./publication.ts";
+import { publisherSla } from "#ledger/publication.ts";
+import type { publishInputOf, ForeignReads } from "#ledger/publication.ts";
 
 /**
  * Every attribute of a relation's row: what a principal that reads the relation whole is granted.

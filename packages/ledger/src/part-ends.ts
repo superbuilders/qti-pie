@@ -43,4 +43,4 @@
 
 
 
-export * from "./part-ends.schema.ts"
+export * from "#ledger/part-ends.schema.ts"

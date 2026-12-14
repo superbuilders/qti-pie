@@ -36,9 +36,9 @@ import { Context } from "effect";
 /**
  * A `CatOperation` term.
  */
-import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, severityTerms, codeMinorTerms } from "./seam.schema.ts"
-import type { catSectionOperationTerms, catSessionOperationTerms } from "./seam.schema.ts"
-export * from "./seam.schema.ts"
+import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, severityTerms, codeMinorTerms } from "#ledger/cat/seam.schema.ts"
+import type { catSectionOperationTerms, catSessionOperationTerms } from "#ledger/cat/seam.schema.ts"
+export * from "#ledger/cat/seam.schema.ts"
 
 export type CatOperationTerm = (typeof catOperationTerms)[number];
 

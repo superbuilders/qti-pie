@@ -48,6 +48,6 @@
 
 
 
-export * from "./servable.schema.ts"
+export * from "#ledger/servable.schema.ts"
 
 

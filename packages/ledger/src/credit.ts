@@ -10,4 +10,4 @@
 
 
 
-export * from "./credit.schema.ts"
+export * from "#ledger/credit.schema.ts"

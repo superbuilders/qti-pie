@@ -69,15 +69,15 @@ import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
-import { RubricApplied } from "./rubrics.ts"
+import { RubricApplied } from "#ledger/rubrics.ts"
 
 
 
 
-import { RubricUse } from "./rubrics.ts"
+import { RubricUse } from "#ledger/rubrics.ts"
 
 
-export * from "./publication.schema.ts"
+export * from "#ledger/publication.schema.ts"
 
 
 /**

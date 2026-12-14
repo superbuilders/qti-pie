@@ -27,8 +27,8 @@ import * as g from "@bjornpagen/grizzle/schema";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
 import { asMicros, Micros, PartEndedBy } from "#ledger/sittings.ts";
-import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "./part-clock.schema.ts"
-export * from "./part-clock.schema.ts"
+import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "#ledger/part-clock.schema.ts"
+export * from "#ledger/part-clock.schema.ts"
 
 /**
  * The read a nested relation starts from, as a parent query's `.nest` hands it to each child with

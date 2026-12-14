@@ -25,4 +25,4 @@
  *
  * @module
  */
-export * from "./item-sessions.schema.ts"
+export * from "#ledger/item-sessions.schema.ts"

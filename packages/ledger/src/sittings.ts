@@ -52,7 +52,7 @@
  * containments and the `pred` chain of candidate sessions. Every law that reads a join is a rule
  * over a query of the level above, `#delivery.ts`.
  */
-export * from "./sittings.schema.ts"
+export * from "#ledger/sittings.schema.ts"
 
 /**
  * A browser's reading as a value: a bigint, microseconds since the Unix epoch. A plain type: grizzle

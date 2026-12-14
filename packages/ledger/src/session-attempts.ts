@@ -32,4 +32,4 @@
 
 
 
-export * from "./session-attempts.schema.ts"
+export * from "#ledger/session-attempts.schema.ts"

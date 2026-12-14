@@ -21,4 +21,4 @@
 
 
 
-export * from "./references.schema.ts"
+export * from "#qti/qti/references.schema.ts"
