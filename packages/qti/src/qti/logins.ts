@@ -263,10 +263,10 @@ export const insertPackageOf = <L extends AtopQti>(level: L) =>
  * @returns The programs.
  */
 export const publishesOf = <L extends AtopQti>(level: L) => ({
-  insertItemWrite: g.updateProgram("insertItemWrite", level.layer, g.call, insertItemOf(level), [], () => []),
-  insertPackageWrite: g.updateProgram("insertPackageWrite", level.layer, g.call, insertPackageOf(level), [], () => []),
-  insertStimulusWrite: g.updateProgram("insertStimulusWrite", level.layer, g.call, insertStimulusOf(level), [], () => []),
-  insertTestWrite: g.updateProgram("insertTestWrite", level.layer, g.call, insertTestOf(level), [], () => []),
+  insertItemWrite: g.updateProgram("insertItemWrite", level.layer, g.call, insertItemOf(level), [], [], () => []),
+  insertPackageWrite: g.updateProgram("insertPackageWrite", level.layer, g.call, insertPackageOf(level), [], [], () => []),
+  insertStimulusWrite: g.updateProgram("insertStimulusWrite", level.layer, g.call, insertStimulusOf(level), [], [], () => []),
+  insertTestWrite: g.updateProgram("insertTestWrite", level.layer, g.call, insertTestOf(level), [], [], () => []),
 });
 
 /**

@@ -198,6 +198,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     g.call,
     g.parallel(insertPackageOf(delivery), g.sequential(verdicts, recorded)),
     [],
+    [],
     () => [],
   );
 
