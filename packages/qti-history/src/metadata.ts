@@ -193,11 +193,19 @@ const asciiTokenOf = (token: string): string => {
  * @param text - The string or member name, as sent.
  * @returns Its token.
  */
-const stringTokenOf = (text: string): string => {
+const stringTokenOf = (text: string): `"${string}` => {
   const token = JSON.stringify(text);
+  // `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling keeps.
+  const rest = (isNfc(token) ? token : asciiTokenOf(token)).slice(1);
 
-  return isNfc(token) ? token : asciiTokenOf(token);
+  return `"${rest}`;
 };
+
+/**
+ * A stored metadata text as the schema types it (`MetadataJson`): a text that leads with a JSON
+ * value's first character.
+ */
+export type MetadataText = g.CallerRow<typeof DocumentMetadata>["value"];
 
 /**
  * A metadata value's stored text: the value exactly as its writer sent it, one spelling of it, in
@@ -223,12 +231,20 @@ const stringTokenOf = (text: string): string => {
  * @returns Its stored text.
  * @see {@link https://www.rfc-editor.org/rfc/rfc8785 | RFC 8785, JSON Canonicalization Scheme}
  */
-export const metadataTextOf = (value: MetadataValue): string => {
+export const metadataTextOf = (value: MetadataValue): MetadataText => {
   if (typeof value === "string") {
     return stringTokenOf(value);
   }
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value);
+  if (value === null) {
+    return "null";
+  }
+  if (typeof value === "boolean") {
+    return value ? "true" : "false";
+  }
+  if (typeof value === "number") {
+    // A finite number's token is `JSON.stringify`'s, which is its `toString` (ECMAScript's
+    // Number::toString); a non-finite one is `null`, as `JSON.stringify` writes it.
+    return Number.isFinite(value) ? `${value}` : "null";
   }
   if (isList(value)) {
     return `[${value.map(metadataTextOf).join(",")}]`;

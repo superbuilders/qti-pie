@@ -5,25 +5,25 @@
  * `src/db/feedback.ts` (beyond-qti-2 9d08345) (lane TIMEBACK-FEEDBACK), are
  * `#qti-history/writes-feedback.schema.ts`'s and `#qti-history/reads-keys.schema.ts`'s.
  *
- * The relations are `#qti-history/relations.schema.ts`'s {@link Feedback}, {@link FeedbackQuestion},
- * {@link FeedbackWithdrawn} and {@link FeedbackQuestionWithdrawn}, all closed and keyed by a
- * feedback row's identifier and ordinal (TimeBack's row id where loaded, the creation instant where
- * created): a create inserts a feedback row, a DELETE inserts its withdrawal, and nothing is ever
- * updated or removed, so a withdrawn feedback stays for good. An identifier has at most one live
- * row (`LiveFeedback`), the one every route addresses by the identifier, as TimeBack's
- * `findLive` does. Whether a question's QUESTION feedback is live is read from
- * `LiveQuestionFeedback`, inside the question's unit (`FeedbackSubject`), which every create
+ * The relations are `#qti-history/relations.schema.ts`'s {@link Feedback},
+ * {@link FeedbackQuestion}, {@link FeedbackWithdrawn} and {@link FeedbackQuestionWithdrawn}, all
+ * closed and keyed by a feedback row's identifier and ordinal (TimeBack's row id where loaded, the
+ * creation instant where created): a create inserts a feedback row, a DELETE inserts its
+ * withdrawal, and nothing is ever updated or removed, so a withdrawn feedback stays for good. An
+ * identifier has at most one live row (`LiveFeedback`), the one every route addresses by the
+ * identifier, as TimeBack's `findLive` does. Whether a question's QUESTION feedback is live is read
+ * from `LiveQuestionFeedback`, inside the question's unit (`FeedbackSubject`), which every create
  * and withdrawal of a feedback naming the question borrows: so a withdrawal that reads "no other
  * live QUESTION feedback names the question" reads it with every earlier such write committed and
  * none running beside it.
  *
  * The routes, as the QTI service serves them over these programs:
  *
- * - **POST `/feedback/question` and `/feedback/lesson`**: `feedbackCreate`, the identifier
- *   minted by the service, `createdAt` and `updatedAt` the database's clock (microseconds; the
- *   reply serializes them as TimeBack's `timestamptz(3)` did, rounded to milliseconds), `__v` 0,
- *   each read back. The question route's `humanApproved: true` with a `questionId` first marks the
- *   item, as TimeBack does, in a call of its own before the create.
+ * - **POST `/feedback/question` and `/feedback/lesson`**: `feedbackCreate`, the identifier minted by
+ *   the service, `createdAt` and `updatedAt` the database's clock (microseconds; the reply
+ *   serializes them as TimeBack's `timestamptz(3)` did, rounded to milliseconds), `__v` 0, each
+ *   read back. The question route's `humanApproved: true` with a `questionId` first marks the item,
+ *   as TimeBack does, in a call of its own before the create.
  * - **markHumanApproved(questionId, value)**: `#qti-history/logins.ts`'s `itemsMetadataWrite` with
  *   one edit, on the writer's login: the item's live change followed by one that sets the patched
  *   metadata, keeps `version` (TimeBack's `__v`), moves `updatedAt` to the clock and raises the
@@ -31,10 +31,10 @@
  *   owner check; where the patch leaves the metadata as it is, the caller writes nothing and
  *   answers 1, as TimeBack's `patchMetadata` writes no row it leaves unchanged.
  * - **DELETE `/feedback/:id`**: the caller reads `liveFeedbackOf` (none: 404), then
- *   `feedbackQuestionOf` and, for a feedback that names a question, `documentOf` the item,
- *   and {@link withdrawalOf} picks the one write; a write that answers `unchanged`, or is refused
- *   at a key another call took first, lost a race, and the caller reads again and decides again.
- *   The withdrawal and the clearing of the item's `metadata.humanApproved` are one transaction
+ *   `feedbackQuestionOf` and, for a feedback that names a question, `documentOf` the item, and
+ *   {@link withdrawalOf} picks the one write; a write that answers `unchanged`, or is refused at a
+ *   key another call took first, lost a race, and the caller reads again and decides again. The
+ *   withdrawal and the clearing of the item's `metadata.humanApproved` are one transaction
  *   (`feedbackWithdrawClearing`): a deliberate difference from TimeBack, which wrote the soft
  *   delete and the metadata in two transactions, unordered against any other write, so a create
  *   racing a DELETE could leave a question with live QUESTION feedback and its approval cleared, or
@@ -57,7 +57,6 @@ import type {
   Feedback,
   FeedbackQuestion,
   FeedbackQuestionWithdrawn,
-  FeedbackText,
   FeedbackWithdrawn,
 } from "#qti-history/relations.schema.ts";
 
@@ -179,7 +178,10 @@ export const feedbackFactsOf = (
   readonly Feedback: ReadonlyArray<g.CallerRow<typeof Feedback>>;
   readonly FeedbackQuestion: ReadonlyArray<g.CallerRow<typeof FeedbackQuestion>>;
   readonly FeedbackQuestionWithdrawn: ReadonlyArray<g.CallerRow<typeof FeedbackQuestionWithdrawn>>;
-  readonly FeedbackText: ReadonlyArray<g.CallerRow<typeof FeedbackText>>;
+  // grizzle's CallerRow types a bytea attribute as its literal's PostgreSQL text (`g.bytea`'s
+  // `Typed<Bytea, string>`), while its runtime encodes a bytea from its bytes (run's kit.ts
+  // `bytea`): the host sends the text's bytes. UNSURE(grizzle): CallerRow of a bytea.
+  readonly FeedbackText: ReadonlyArray<{ readonly text: Uint8Array }>;
   readonly FeedbackWithdrawn: ReadonlyArray<g.CallerRow<typeof FeedbackWithdrawn>>;
 } => {
   const encoder = new TextEncoder();

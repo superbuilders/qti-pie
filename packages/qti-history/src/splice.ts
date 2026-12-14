@@ -13,16 +13,15 @@ import { regex } from "arkregex";
 import { reservedPrefixes } from "#qti-history/bounds.schema.ts";
 import type { SlotEncoding } from "#qti-history/schema.ts";
 
-
 /**
- * Whether a sent text holds a placeholder's namespace (`reservedPrefixes` of `#qti-history/bounds.schema.ts`).
+ * Whether a sent text holds a placeholder's namespace (`reservedPrefixes` of
+ * `#qti-history/bounds.schema.ts`).
  *
  * @param text - The sent text.
  * @returns Whether it does.
  */
 export const holdsPlaceholder = (text: string): boolean =>
   reservedPrefixes.some((prefix) => text.includes(prefix));
-
 
 /**
  * The placeholder a stored source writes where its writer sent a media address (Echo): the urn of

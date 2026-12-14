@@ -185,8 +185,8 @@ const addressText = new TextDecoder("utf-8", { ignoreBOM: true });
  * The one address each content name is held under, where every copy of it is one file: munge's
  * `indexMedia` rule (metis's `alphatest-import/src/media.ts`, C-MEDIA-CONTENT-NAME), the least
  * address in JavaScript's string order among the name's copies, and none where two copies hold
- * different files. Folds `contentNameKeysOf`'s rows of `#qti-history/writes.schema.ts`, the stored copies
- * of the asked names, into `contentNameKeys` of metis's `StoreReads`.
+ * different files. Folds `contentNameKeysOf`'s rows of `#qti-history/writes.schema.ts`, the stored
+ * copies of the asked names, into `contentNameKeys` of metis's `StoreReads`.
  *
  * @param copies - Every stored copy of some names: its name, its address's bytes and its file.
  * @returns Each name held by one file, with the least address holding it.
@@ -242,9 +242,9 @@ export const noMediaVerdicts: MediaVerdicts = { absent: [], configurations: [], 
  * The rows every writer of outside media verdicts states, the loader's `mediaVerdictsWrite` and
  * every published write alike: each address with its verdict, its file or its absence, its content
  * name wherever {@link contentNameOf} names it (so no writer states a name of its own, and every
- * copy of a name is read over stored rows, `contentNameKeysOf` of `#qti-history/writes.schema.ts`), and
- * each configuration's file with its module paths. A file's rows are a function of its digest, so a
- * repeat of them is no change.
+ * copy of a name is read over stored rows, `contentNameKeysOf` of `#qti-history/writes.schema.ts`),
+ * and each configuration's file with its module paths. A file's rows are a function of its digest,
+ * so a repeat of them is no change.
  *
  * @param verdicts - The verdicts to state.
  * @returns The rows, by relation; `MediaFile` holds each configuration's file.
@@ -1420,8 +1420,8 @@ const rubricRelations = [
 
 /**
  * The facts of the version's package and texts a publish of an item writes (`createItemPublished`
- * and its kin, `#qti-history/writes.schema.ts`): pantry's facts of an item write and Timeback's beside
- * them, the version's own facts aside ({@link versionFactsAt}).
+ * and its kin, `#qti-history/writes.schema.ts`): pantry's facts of an item write and Timeback's
+ * beside them, the version's own facts aside ({@link versionFactsAt}).
  *
  * @param published - The publish's facts.
  * @returns The facts.

@@ -1,11 +1,11 @@
 /**
  * Timeback's five logins and their principals, each login's connections and SLA, and the bounds its
- * calls are held to: the reader's (`reader_app`), every GET whose cost its input bounds, by key or by
- * page; the scan login's (`scan_app`), every list read whose cost the store's data bounds, under
+ * calls are held to: the reader's (`reader_app`), every GET whose cost its input bounds, by key or
+ * by page; the scan login's (`scan_app`), every list read whose cost the store's data bounds, under
  * upstream's 110 s; the writer's (`writer_app`), every write of one key; the bulk metadata call's
- * (`metadata_app`), one atomic call of up to {@link itemsMetadataMax} keys, its own login so its SLA
- * and sessions are none of the writer's; and the loader's (`loader_app`), the bulk load until the
- * freeze. Each login's connections are its total across the QTI service's tasks
+ * (`metadata_app`), one atomic call of up to {@link itemsMetadataMax} keys, its own login so its
+ * SLA and sessions are none of the writer's; and the loader's (`loader_app`), the bulk load until
+ * the freeze. Each login's connections are its total across the QTI service's tasks
  * ({@link timebackConnections}). Each principal holds its login's workload: its reads
  * (`#qti-history/reads.schema.ts`) and updates (`#qti-history/writes.schema.ts`), and a policy for
  * every relation and operation they touch: every principal reads every relation whole; the writer
@@ -14,25 +14,27 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import {
-	readerBoundReads,
-	readerReads,
-	scanBoundReads,
-	scanReads
-} from "#qti-history/reads.schema.ts"
+  readerBoundReads,
+  readerReads,
+  scanBoundReads,
+  scanReads,
+} from "#qti-history/reads.schema.ts";
 import {
-	loaderReads,
-	loaderUpdates,
-	metadataReads,
-	metadataUpdates,
-	writerReads,
-	writerUpdates
-} from "#qti-history/writes.schema.ts"
-import { TimebackLists } from "#qti-history/schema.schema.ts"
+  loaderReads,
+  loaderUpdates,
+  metadataReads,
+  metadataUpdates,
+  writerReads,
+  writerUpdates,
+} from "#qti-history/writes.schema.ts";
+import { TimebackLists } from "#qti-history/schema.schema.ts";
 
-/** The installation's top level, every program's layer. */
-const qti = TimebackLists.layer
+/**
+ * The installation's top level, every program's layer.
+ */
+const qti = TimebackLists.layer;
 
 /**
  * An ECS service's deployment as the scheduler reads it: the tasks it keeps running
@@ -90,17 +92,16 @@ export const timebackTasksAtOnce = tasksAtOnce(qtiServiceDeployment);
  *   estimates).
  * - `metadata` 2: a bulk call is one session for its whole transaction, so 2 a task lets a task run a
  *   bulk call beside another without either waiting for a session.
- * - `scan` 2: the scan login's ({@link scan_app}), every list read
- *   whose cost the store's data bounds. A task's scan sessions are a queue of their own behind an
- *   ALB that knows nothing of them, so at 1 a task two, three or four slow scans at once meet on
- *   one task with probability 16.7%, 44.4% and 72.2% across 6 tasks (lane SCAN-LOGIN's Neon round),
- *   and one 110 s scan stops every list of its task; 2 a task lets a fast count pass a long scan.
- *   Timeback's share holds the 24 since metis raised the server's max_connections to 160, whose
- *   memory check found about 64 GB of 128 GiB in use at it (QTI-service's ruling, 2026-12-12); the
- *   tasks' four logins hold 48 + 24 + 24 + 24 = 120 at the bake's 12 tasks. The demand is
- *   unmeasured: the 86-day replay's kind-bound list calls (325,836, a median day about 1,100, a
- *   spike day 118,795 counts on 2026-09-15) carry no timestamps or durations, so no overlap of long
- *   scans is counted from it.
+ * - `scan` 2: the scan login's ({@link scan_app}), every list read whose cost the store's data
+ *   bounds. A task's scan sessions are a queue of their own behind an ALB that knows nothing of
+ *   them, so at 1 a task two, three or four slow scans at once meet on one task with probability
+ *   16.7%, 44.4% and 72.2% across 6 tasks (lane SCAN-LOGIN's Neon round), and one 110 s scan stops
+ *   every list of its task; 2 a task lets a fast count pass a long scan. Timeback's share holds the
+ *   24 since metis raised the server's max_connections to 160, whose memory check found about 64 GB
+ *   of 128 GiB in use at it (QTI-service's ruling, 2026-12-12); the tasks' four logins hold 48 + 24 +
+ *   24 + 24 = 120 at the bake's 12 tasks. The demand is unmeasured: the 86-day replay's kind-bound
+ *   list calls (325,836, a median day about 1,100, a spike day 118,795 counts on 2026-09-15) carry
+ *   no timestamps or durations, so no overlap of long scans is counted from it.
  *
  * @limitKind provisional
  * @owner the QTI service's installation of Timeback (`#qti-history/logins.schema.ts` reader_app,
@@ -169,13 +170,13 @@ export const timebackConnections = {
 export const testItemRefsMax = 69_000 - 2;
 
 /**
- * The most items one `itemsMetadataWrite` (`#qti-history/writes.schema.ts`) call changes: TimeBack's own request limit (its
- * `request-limits.ts`, `questionIds`), which the route keeps. Each item is one exclusive advisory
- * lock of the call's transaction (grizzle's `__borrow` of its key's unit, measured in
- * `reply.db.test.ts`), so a maximal call holds about 850,002 slots of PostgreSQL's shared lock
- * table. Until grizzle bounds a borrow's lock demand by construction (its N-PM-3), grizzle's
- * interim rule holds: such calls run one at a time, never concurrently, and the server's
- * `max_locks_per_transaction` is sized for one maximal call beside the rest of the load.
+ * The most items one `itemsMetadataWrite` (`#qti-history/writes.schema.ts`) call changes:
+ * TimeBack's own request limit (its `request-limits.ts`, `questionIds`), which the route keeps.
+ * Each item is one exclusive advisory lock of the call's transaction (grizzle's `__borrow` of its
+ * key's unit, measured in `reply.db.test.ts`), so a maximal call holds about 850,002 slots of
+ * PostgreSQL's shared lock table. Until grizzle bounds a borrow's lock demand by construction (its
+ * N-PM-3), grizzle's interim rule holds: such calls run one at a time, never concurrently, and the
+ * server's `max_locks_per_transaction` is sized for one maximal call beside the rest of the load.
  *
  * @limitKind contract
  * @owner the API's `POST /api/assessment-items/metadata`
@@ -328,9 +329,9 @@ export const timebackMetadataSla = 1617215;
 export const timebackLoaderSla = 48319;
 
 /**
- * What one key of `versionDigestsOf` (`#qti-history/writes.schema.ts`) costs, at most, as measured: 5,000 keys in 52.4 to
- * 72.5 ms, client wall, four runs, at grizzle 47f03b72 on metis-box with a one-minute load average
- * of 226 (lane TIMEBACK-STRUCT, 2026-12-11); the worst run's.
+ * What one key of `versionDigestsOf` (`#qti-history/writes.schema.ts`) costs, at most, as measured:
+ * 5,000 keys in 52.4 to 72.5 ms, client wall, four runs, at grizzle 47f03b72 on metis-box with a
+ * one-minute load average of 226 (lane TIMEBACK-STRUCT, 2026-12-11); the worst run's.
  *
  * @limitKind observed
  * @unit microseconds of a call's client wall a key
@@ -339,9 +340,9 @@ export const timebackLoaderSla = 48319;
 const versionDigestMicrosPerKey = 14.5;
 
 /**
- * The most keys one `versionDigestsOf` (`#qti-history/writes.schema.ts`) call asks, by the loader's own rule for its `sla`
- * (twice the measured worst): its sla over twice the measured cost a key, so a call within it ends
- * within the login's sla.
+ * The most keys one `versionDigestsOf` (`#qti-history/writes.schema.ts`) call asks, by the loader's
+ * own rule for its `sla` (twice the measured worst): its sla over twice the measured cost a key, so
+ * a call within it ends within the login's sla.
  *
  * @limitKind derived
  * @derivation `timebackLoaderSla * 1000 / (2 * versionDigestMicrosPerKey)`, 1,666,172 keys
@@ -387,110 +388,182 @@ export const timebackLoaderRate = 25970;
  */
 export const wireBytesPerMs = 12500;
 
-/** Every GET whose cost its input bounds, by key or by page. */
-export const reader = g.principal("reader", qti, [], [...readerReads, ...readerBoundReads], [], [], [])
-/** Every list read whose cost the store's data bounds, under upstream's 110 s. */
-export const scan = g.principal("scan", qti, [], [...scanReads, ...scanBoundReads], [], [], [])
-/** Every write of one key. */
-export const writer = g.principal("writer", qti, [], [...writerReads], [...writerUpdates], [], [])
-/** The bulk metadata call alone: one atomic call of up to 850,000 keys. */
-export const metadata = g.principal("metadata", qti, [], [...metadataReads], [...metadataUpdates], [], [])
-/** The bulk load until the freeze. */
-export const loader = g.principal("loader", qti, [], [...loaderReads], [...loaderUpdates], [], [])
-
-/** The reader's login, at {@link timebackConnections}' `reader` and {@link timebackReaderSla}. */
-export const reader_app = g.loginRole("reader_app", qti, [reader], timebackConnections.reader, timebackReaderSla)
-
-/** The scan login, at {@link timebackConnections}' `scan` and {@link timebackScanSla}. */
-export const scan_app = g.loginRole("scan_app", qti, [scan], timebackConnections.scan, timebackScanSla)
-
-/** The writer's login, at {@link timebackConnections}' `writer` and {@link timebackWriterSla}. */
-export const writer_app = g.loginRole("writer_app", qti, [writer], timebackConnections.writer, timebackWriterSla)
-
-/** The bulk metadata call's login, at {@link timebackConnections}' `metadata` and {@link timebackMetadataSla}. */
-export const metadata_app = g.loginRole(
-	"metadata_app",
-	qti,
-	[metadata],
-	timebackConnections.metadata,
-	timebackMetadataSla
-)
+/**
+ * Every GET whose cost its input bounds, by key or by page.
+ */
+export const reader = g.principal(
+  "reader",
+  qti,
+  [],
+  [...readerReads, ...readerBoundReads],
+  [],
+  [],
+  [],
+);
+/**
+ * Every list read whose cost the store's data bounds, under upstream's 110 s.
+ */
+export const scan = g.principal("scan", qti, [], [...scanReads, ...scanBoundReads], [], [], []);
+/**
+ * Every write of one key.
+ */
+export const writer = g.principal("writer", qti, [], [...writerReads], [...writerUpdates], [], []);
+/**
+ * The bulk metadata call alone: one atomic call of up to 850,000 keys.
+ */
+export const metadata = g.principal(
+  "metadata",
+  qti,
+  [],
+  [...metadataReads],
+  [...metadataUpdates],
+  [],
+  [],
+);
+/**
+ * The bulk load until the freeze.
+ */
+export const loader = g.principal("loader", qti, [], [...loaderReads], [...loaderUpdates], [], []);
 
 /**
- * The loader's login, at {@link timebackConnections}' `loader` and {@link timebackLoaderSla}: dropped from the
- * installation once the freeze's last delta is loaded, so no loaded change follows the store's.
+ * The reader's login, at {@link timebackConnections}' `reader` and {@link timebackReaderSla}.
  */
-export const loader_app = g.loginRole("loader_app", qti, [loader], timebackConnections.loader, timebackLoaderSla)
+export const reader_app = g.loginRole(
+  "reader_app",
+  qti,
+  [reader],
+  timebackConnections.reader,
+  timebackReaderSla,
+);
+
+/**
+ * The scan login, at {@link timebackConnections}' `scan` and {@link timebackScanSla}.
+ */
+export const scan_app = g.loginRole(
+  "scan_app",
+  qti,
+  [scan],
+  timebackConnections.scan,
+  timebackScanSla,
+);
+
+/**
+ * The writer's login, at {@link timebackConnections}' `writer` and {@link timebackWriterSla}.
+ */
+export const writer_app = g.loginRole(
+  "writer_app",
+  qti,
+  [writer],
+  timebackConnections.writer,
+  timebackWriterSla,
+);
+
+/**
+ * The bulk metadata call's login, at {@link timebackConnections}' `metadata` and
+ * {@link timebackMetadataSla}.
+ */
+export const metadata_app = g.loginRole(
+  "metadata_app",
+  qti,
+  [metadata],
+  timebackConnections.metadata,
+  timebackMetadataSla,
+);
+
+/**
+ * The loader's login, at {@link timebackConnections}' `loader` and {@link timebackLoaderSla}: dropped
+ * from the installation once the freeze's last delta is loaded, so no loaded change follows the
+ * store's.
+ */
+export const loader_app = g.loginRole(
+  "loader_app",
+  qti,
+  [loader],
+  timebackConnections.loader,
+  timebackLoaderSla,
+);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Policies: v1's roles, each over `g.wholeEntriesOf(TimebackLists)` (logins.ts g.role): every principal reads every
 // relation whole; the writer and the loader insert into every stored relation (every v1 relation is closed: insert
 // only); the metadata role inserts into the four relations its one program writes (v1 `g.writesUnder("insert", [...])`).
 
-type StoredMode = "insertOnly" | "mutable"
-type AnyRelation = g.Relation<string, g.Heading, g.Mode>
+type StoredMode = "insertOnly" | "mutable";
+type AnyRelation = g.Relation<string, g.Heading, g.Mode>;
 
-const isRelation = (m: g.Member): m is AnyRelation => "mode" in m && "row" in m && "heading" in m
+const isRelation = (m: g.Member): m is AnyRelation => "mode" in m && "row" in m && "heading" in m;
 
-/** Every relation of `layer` and of every layer below it, each once, layers bottom first. */
+/**
+ * Every relation of `layer` and of every layer below it, each once, layers bottom first.
+ */
 const relationsOf = (layer: g.Layer<string>): ReadonlyArray<AnyRelation> => {
-	const seen = new Set<string>()
-	const out: Array<AnyRelation> = []
-	const walk = (info: g.Layer<string>["info"]): void => {
-		if (seen.has(info.name)) {
-			return
-		}
-		seen.add(info.name)
-		for (const b of info.bases) {
-			walk(b)
-		}
-		for (const m of info.members) {
-			if (isRelation(m)) {
-				out.push(m)
-			}
-		}
-	}
-	walk(layer.info)
-	return out
-}
+  const seen = new Set<string>();
+  const out: Array<AnyRelation> = [];
+  const walk = (info: g.Layer<string>["info"]): void => {
+    if (seen.has(info.name)) {
+      return;
+    }
+    seen.add(info.name);
+    for (const b of info.bases) {
+      walk(b);
+    }
+    for (const m of info.members) {
+      if (isRelation(m)) {
+        out.push(m);
+      }
+    }
+  };
+  walk(layer.info);
+  return out;
+};
 
-const isReadable = (
-	r: AnyRelation
-): r is g.Relation<string, g.Heading, StoredMode | "derived"> => r.mode !== "imported"
+const isReadable = (r: AnyRelation): r is g.Relation<string, g.Heading, StoredMode | "derived"> =>
+  r.mode !== "imported";
 
 const isStored = (r: AnyRelation): r is g.Relation<string, g.Heading, StoredMode> =>
-	r.mode === "insertOnly" || r.mode === "mutable"
+  r.mode === "insertOnly" || r.mode === "mutable";
 
-/** A field of any relation's row. */
-type AnyField = AnyRelation["row"][string]
-type Fields = readonly [AnyField, ...Array<AnyField>]
+/**
+ * A field of any relation's row.
+ */
+type AnyField = AnyRelation["row"][string];
+type Fields = readonly [AnyField, ...Array<AnyField>];
 
-const isNonEmpty = (fields: ReadonlyArray<AnyField>): fields is Fields => fields.length > 0
+const isNonEmpty = (fields: ReadonlyArray<AnyField>): fields is Fields => fields.length > 0;
 
-/** A relation's whole entry: every attribute of its row, in its order (a relation has at least one). */
+/**
+ * A relation's whole entry: every attribute of its row, in its order (a relation has at least one).
+ */
 const wholeOf = (r: AnyRelation): ReadonlyArray<Fields> => {
-	const fields = Object.values<AnyField>(r.row)
-	return isNonEmpty(fields) ? [fields] : []
-}
+  const fields = Object.values<AnyField>(r.row);
+  return isNonEmpty(fields) ? [fields] : [];
+};
 
-const all = relationsOf(qti)
+const all = relationsOf(qti);
 
 const readsWhole = (p: g.Principal): ReadonlyArray<g.Policy> =>
-	all.filter(isReadable).flatMap((r) => wholeOf(r).map((fields) => g.readPolicy(p, r, () => fields, g.allTuples)))
+  all
+    .filter(isReadable)
+    .flatMap((r) => wholeOf(r).map((fields) => g.readPolicy(p, r, () => fields, g.allTuples)));
 
 const insertsWhole = (p: g.Principal): ReadonlyArray<g.Policy> =>
-	all.filter(isStored).map((r) => g.insertPolicy(p, r, g.allTuples))
+  all.filter(isStored).map((r) => g.insertPolicy(p, r, g.allTuples));
 
-const metadataWrites = new Set(["ChangeRevision", "DocumentChange", "DocumentMetadata", "MetadataString"])
+const metadataWrites = new Set([
+  "ChangeRevision",
+  "DocumentChange",
+  "DocumentMetadata",
+  "MetadataString",
+]);
 
-export const readerPolicies = readsWhole(reader)
-export const scanPolicies = readsWhole(scan)
-export const writerPolicies = [...readsWhole(writer), ...insertsWhole(writer)]
+export const readerPolicies = readsWhole(reader);
+export const scanPolicies = readsWhole(scan);
+export const writerPolicies = [...readsWhole(writer), ...insertsWhole(writer)];
 export const metadataPolicies = [
-	...readsWhole(metadata),
-	...all
-		.filter(isStored)
-		.filter((r) => metadataWrites.has(r.name))
-		.map((r) => g.insertPolicy(metadata, r, g.allTuples))
-]
-export const loaderPolicies = [...readsWhole(loader), ...insertsWhole(loader)]
+  ...readsWhole(metadata),
+  ...all
+    .filter(isStored)
+    .filter((r) => metadataWrites.has(r.name))
+    .map((r) => g.insertPolicy(metadata, r, g.allTuples)),
+];
+export const loaderPolicies = [...readsWhole(loader), ...insertsWhole(loader)];
