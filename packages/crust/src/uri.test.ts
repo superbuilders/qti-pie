@@ -11,9 +11,9 @@
  *   and §5.2.2 and §5.3 transform and recompose the components (`test/uri-oracle.ts`).
  * - Property: over the same drawn bases and references, percent-encoded dots among their segments
  *   (`%2E`, which is no dot segment), resolveWithin answers Within exactly when no `..` of the path
- *   the resolution walks climbs past its root, its target then resolveReference's and the
- *   oracle's, and AboveBase otherwise, by the count of such climbs. Oracle: a depth over the walked
- *   path's segments, read apart from §5.2.4's rules (`test/uri-oracle.ts` climbsOf).
+ *   the resolution walks climbs past its root, its target then resolveReference's and the oracle's,
+ *   and AboveBase otherwise, by the count of such climbs. Oracle: a depth over the walked path's
+ *   segments, read apart from §5.2.4's rules (`test/uri-oracle.ts` climbsOf).
  * - Property: over drawn percent-encoded paths (literals, escapes of one- to four-octet UTF-8 in
  *   either case, and, half the time, one refused token: ill-formed octets, an escape run broken by
  *   a literal, an escaped `/` or U+0000, a segment of dots written `%2E`, a stray `%`), decodedPath
@@ -67,45 +67,46 @@ const STEERED = 200;
 const kills: readonly Kill[] = [
   {
     file: "packages/crust/src/uri.ts",
-    original: '\tconst path = walked(r.path.startsWith("/") ? r.path : merge(b, r.path))',
+    original: '  const path = walked(r.path.startsWith("/") ? r.path : merge(b, r.path));',
     replacement:
-      '\tconst path = { path: r.path.startsWith("/") ? r.path : merge(b, r.path), climbed: 0 }',
+      '  const path = { path: r.path.startsWith("/") ? r.path : merge(b, r.path), climbed: 0 };',
     why: "A relative reference's dot segments are left in its target's path; a reference of `.` or `..` resolves to a path that still holds them.",
   },
   {
     file: "packages/crust/src/uri.ts",
-    original: "\t\tif (depth === 0) {\n\t\t\tclimbed += 1\n\t\t} else {\n\t\t\tdepth -= 1\n\t\t}\n",
-    replacement: "\t\tdepth = Math.max(0, depth - 1)\n",
+    original:
+      "    if (depth === 0) {\n      climbed += 1;\n    } else {\n      depth -= 1;\n    }\n",
+    replacement: "    depth = Math.max(0, depth - 1);\n",
     why: "A `..` past the root is clamped, as the RFC clamps it, and not counted: a reference that climbs above its base resolves Within.",
   },
   {
     file: "packages/crust/src/uri.ts",
-    original: '\t\tif (input.startsWith("/")) {\n\t\t\tdepth += 1\n\t\t}\n',
+    original: '    if (input.startsWith("/")) {\n      depth += 1;\n    }\n',
     replacement: "",
     why: "The empty segment a leading `./` or `../` leaves before a `/` is not passed, so the `..` that steps back up from it, as `.//..` does, is counted a climb past the root and the reference resolves AboveBase.",
   },
   {
     file: "packages/crust/src/uri.ts",
-    original: "\t\tif (octet === 0x00 || octet === 0x2f) {",
-    replacement: "\t\tif (octet === 0x00) {",
+    original: "    if (octet === 0x00 || octet === 0x2f) {",
+    replacement: "    if (octet === 0x00) {",
     why: "An escaped slash stands, so `a%2Fb` decodes to `a/b`, two segments, where the oracle refuses it.",
   },
   {
     file: "packages/crust/src/uri.ts",
-    original: '\treturn literal.length < segment.length && literal.replaceAll(".", "") === ""',
-    replacement: '\treturn literal.length < segment.length && literal === ""',
+    original: '  return literal.length < segment.length && literal.replaceAll(".", "") === "";',
+    replacement: '  return literal.length < segment.length && literal === "";',
     why: "A segment of a literal dot and a `%2E`, `.%2E`, decodes to the dot segment `..`, where the oracle refuses it.",
   },
   {
     file: "packages/crust/src/uri.ts",
-    original: "\tdigits.length === 2 &&\n\thexDigits.includes(digits.charAt(0)) &&",
-    replacement: "\thexDigits.includes(digits.charAt(0)) &&",
+    original: "  digits.length === 2 &&\n  hexDigits.includes(digits.charAt(0)) &&",
+    replacement: "  hexDigits.includes(digits.charAt(0)) &&",
     why: "A `%` before one hex digit at the text's end, `%4`, decodes to its octet, where §2.1 gives it none.",
   },
   {
     file: "packages/crust/src/uri.ts",
-    original: "\t\t\tpath += decoded + piece.slice(2)\n\t\t\trun = []\n",
-    replacement: "\t\t\tpath += decoded + piece.slice(2)\n",
+    original: "      path += decoded + piece.slice(2);\n      run = [];\n",
+    replacement: "      path += decoded + piece.slice(2);\n",
     why: "A run is not ended by the literal after it, so its escapes are written again with the next run's, the decoded path doubling them.",
   },
 ];
@@ -256,7 +257,6 @@ describe("decodedPath", () => {
         ),
       ),
   );
-
 });
 
 describe("the kills of resolution and decoding", () => {

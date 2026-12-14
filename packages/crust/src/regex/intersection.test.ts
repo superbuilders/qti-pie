@@ -134,14 +134,14 @@ const kills: readonly Kill[] = [
   },
   {
     file: "packages/crust/src/regex/intersection.ts",
-    original: "\tif (mineInTheirs || theirsInMine) {",
-    replacement: "\tif (false) {",
+    original: "  if (mineInTheirs || theirsInMine) {",
+    replacement: "  if (false) {",
     why: "An included side is read through the other's DFA as a product: the intersection is the same language and no longer the included node.",
   },
   {
     file: "packages/crust/src/regex/intersection.ts",
-    original: "\t\tif (keepsWhere(n, state)) {",
-    replacement: "\t\tif (true) {",
+    original: "    if (keepsWhere(n, state)) {",
+    replacement: "    if (true) {",
     why: "Every subtree stays whole at every state, as if every code point kept the automaton where it is: the intersection is the first language.",
   },
   {
@@ -152,14 +152,14 @@ const kills: readonly Kill[] = [
   },
   {
     file: "packages/crust/src/regex/intersection.ts",
-    original: '\tconst returns = builder.repeat(cell(fromState, 0), 0, "unbounded")',
-    replacement: '\tconst returns = builder.repeat(cell(fromState, 0), 1, "unbounded")',
+    original: '  const returns = builder.repeat(cell(fromState, 0), 0, "unbounded");',
+    replacement: '  const returns = builder.repeat(cell(fromState, 0), 1, "unbounded");',
     why: "An unbounded repetition's closure loses its empty word: a word that iterates it no time is dropped.",
   },
   {
     file: "packages/crust/src/regex/intersection.ts",
-    original: "\t\tofThroughMine < ofThroughTheirs ||",
-    replacement: "\t\tfalse ||",
+    original: "    ofThroughMine < ofThroughTheirs ||",
+    replacement: "    false ||",
     why: "Each side is read through the DFA of fewer states whatever the reading's size: ((([ab]){2,}){2,}){2,}'s texts of an even length are 64,198 bytes of nested repetitions read through the two states, which ECMAScript's backtracking does not decide within the case's hang limit on an odd text, where the even texts read through its own DFA are 92 bytes.",
   },
 ];
@@ -245,14 +245,20 @@ describe("the intersection of two languages of whole texts", () => {
                       ? "only the second holds"
                       : "neither holds",
               );
-              assert.strictEqual(ofBoth(text), l && r, `${Formatter.format(text)}: the intersection`);
+              assert.strictEqual(
+                ofBoth(text),
+                l && r,
+                `${Formatter.format(text)}: the intersection`,
+              );
               assert.strictEqual(
                 ofSwapped(text),
                 l && r,
                 `${Formatter.format(text)}: the intersection, its sides swapped`,
               );
             }
-            const any = set(charSet(Arr.map(alphabet, (cp): readonly [number, number] => [cp, cp])));
+            const any = set(
+              charSet(Arr.map(alphabet, (cp): readonly [number, number] => [cp, cp])),
+            );
             const builder = new RegexBuilder();
             const even = builder.repeat(seq([any, any]), 0, "unbounded");
             const nonempty = builder.repeat(any, 1, "unbounded");

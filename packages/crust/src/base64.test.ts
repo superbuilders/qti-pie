@@ -1,5 +1,5 @@
 /**
- * base64 (`base64.ts` base64Bytes), RFC 4648 §4: the bytes a text spells in base64's one spelling.
+ * Base64 (`base64.ts` base64Bytes), RFC 4648 §4: the bytes a text spells in base64's one spelling.
  *
  * - Property: over drawn bytes' own base64 and texts one edit from it (its padding dropped or
  *   doubled, a digit of another alphabet, whitespace, a group cut short, a nonzero padding bit),
@@ -130,14 +130,14 @@ const bufferRead = (text: string): Uint8Array<ArrayBuffer> | undefined => {
 const kills: readonly Kill[] = [
   {
     file: "packages/crust/src/base64.ts",
-    original: "\treturn bytes.toBase64() === text ? bytes : undefined",
-    replacement: "\treturn bytes",
+    original: "  return bytes.toBase64() === text ? bytes : undefined;",
+    replacement: "  return bytes;",
     why: "A text whose padding bits are not zero spells the bytes another text spells, so two texts read as one value.",
   },
   {
     file: "packages/crust/src/base64.ts",
-    original: "\tunit === 0x2b ||",
-    replacement: "\tunit === 0x2b ||\n\tunit === 0x5f ||",
+    original: "  unit === 0x2b ||",
+    replacement: "  unit === 0x2b ||\n  unit === 0x5f ||",
     why: "A base64url digit passes the shape and Uint8Array.fromBase64 throws on it, where the reader answers no bytes.",
   },
 ];

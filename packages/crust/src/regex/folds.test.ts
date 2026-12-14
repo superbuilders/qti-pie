@@ -3,15 +3,15 @@
  * patterns of each family's alphabet, each read as a whole text, `^(?:pattern)$`, with a drawn set
  * of code points and drawn texts:
  *
- * - FirstIn narrows the pattern to exactly its nonempty texts whose first code point lies in the
- *   set, and lastIn to those whose last does.
+ * - FirstIn narrows the pattern to exactly its nonempty texts whose first code point lies in the set,
+ *   and lastIn to those whose last does.
  * - Reversed holds exactly the pattern's texts read backwards.
  * - AlphabetOf holds every code point of every text the pattern holds.
  * - MapSets, each set narrowed to the drawn set, holds exactly the pattern's texts whose every code
  *   point lies in it.
  *
- * Oracle: ECMAScript's RegExp test (`test/regex.ts` jsMatcher) of the pattern as written and of each
- * fold printed in the engine's grammar (`regex/print.ts` printSource), against the definitions
+ * Oracle: ECMAScript's RegExp test (`test/regex.ts` jsMatcher) of the pattern as written and of
+ * each fold printed in the engine's grammar (`regex/print.ts` printSource), against the definitions
  * restated over the text's code points.
  *
  * - FirstIn of a node every match of which consumes, over the node's own alphabet, is the node
@@ -103,40 +103,41 @@ const kills: readonly Kill[] = [
   {
     file: "packages/crust/src/regex/ir.ts",
     original:
-      '\t\t\t\tthis.zeroPart(n).kind === "never" &&\n\t\t\t\tsize(intersection(firsts, within)) === size(firsts)',
-    replacement: "\t\t\t\tfalse &&\n\t\t\t\tsize(intersection(firsts, within)) === size(firsts)",
+      '        this.zeroPart(n).kind === "never" &&\n        size(intersection(firsts, within)) === size(firsts)',
+    replacement: "        false &&\n        size(intersection(firsts, within)) === size(firsts)",
     why: "firstIn rebuilds a node it narrows nothing of: the node is no longer itself, and every collapse and token fold over it grows.",
   },
   {
     file: "packages/crust/src/regex/ir.ts",
-    original: "\t\t\t\t\tconst kept = intersection(n.set, within)",
-    replacement: "\t\t\t\t\tconst kept = n.set",
+    original: "          const kept = intersection(n.set, within);",
+    replacement: "          const kept = n.set;",
     why: "firstIn keeps a set whole: a text whose first code point lies outside the set is kept.",
   },
   {
     file: "packages/crust/src/regex/folds.ts",
-    original: "\t\t\t\treturn seq(n.items.map((item) => of(item)).toReversed())",
-    replacement: "\t\t\t\treturn seq(n.items.map((item) => of(item)))",
+    original: "        return seq(n.items.map((item) => of(item)).toReversed());",
+    replacement: "        return seq(n.items.map((item) => of(item)));",
     why: "reversed keeps a sequence's order: a text of two parts reads backwards as the parts in their own order, and lastIn narrows the first code point.",
   },
   {
     file: "packages/crust/src/regex/folds.ts",
-    original: '\t\t\tcase "start":\n\t\t\t\treturn end\n\t\t\tcase "end":\n\t\t\t\treturn start',
-    replacement: '\t\t\tcase "start":\n\t\t\t\treturn start\n\t\t\tcase "end":\n\t\t\t\treturn end',
+    original: '      case "start":\n        return end;\n      case "end":\n        return start;',
+    replacement:
+      '      case "start":\n        return start;\n      case "end":\n        return end;',
     why: "reversed keeps each assertion where it stands, so a whole text's mirror is anchored at no end it reads.",
   },
   {
     file: "packages/crust/src/regex/folds.ts",
     original:
-      '\t\t\tcase "repeat":\n\t\t\t\treturn of(n.body)\n\t\t\tcase "empty":\n\t\t\tcase "start":\n\t\t\tcase "end":\n\t\t\tcase "never":\n\t\t\t\treturn []',
+      '      case "repeat":\n        return of(n.body);\n      case "empty":\n      case "start":\n      case "end":\n      case "never":\n        return [];',
     replacement:
-      '\t\t\tcase "repeat":\n\t\t\t\treturn []\n\t\t\tcase "empty":\n\t\t\tcase "start":\n\t\t\tcase "end":\n\t\t\tcase "never":\n\t\t\t\treturn []',
+      '      case "repeat":\n        return [];\n      case "empty":\n      case "start":\n      case "end":\n      case "never":\n        return [];',
     why: "alphabetOf drops a repetition's code points.",
   },
   {
     file: "packages/crust/src/regex/folds.ts",
-    original: '\t\t\tcase "set":\n\t\t\t\treturn map(n.set)',
-    replacement: '\t\t\tcase "set":\n\t\t\t\treturn n',
+    original: '      case "set":\n        return map(n.set);',
+    replacement: '      case "set":\n        return n;',
     why: "mapSets leaves a set unmapped, so a text of a code point outside the drawn set is kept.",
   },
 ];

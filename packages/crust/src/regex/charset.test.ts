@@ -122,33 +122,33 @@ const FLOOR = 100;
 const kills: readonly Kill[] = [
   {
     file: "packages/crust/src/regex/charset.ts",
-    original: "\t\tconst hi = Math.min(ahi, bhi)",
-    replacement: "\t\tconst hi = Math.max(ahi, bhi)",
+    original: "    const hi = Math.min(ahi, bhi);",
+    replacement: "    const hi = Math.max(ahi, bhi);",
     why: "the intersection keeps the longer of two overlapping intervals: a code point in one set alone is in it.",
   },
   {
     file: "packages/crust/src/regex/charset.ts",
-    original: "\t\t\thi = mid - 1",
-    replacement: "\t\t\thi = mid - 2",
+    original: "      hi = mid - 1;",
+    replacement: "      hi = mid - 2;",
     why: "Census mutant cd0910928b (regex/charset.ts has, `hi = mid - 0`, a search that never ends once the code point lies below an interval, so its trial hangs and is never judged), restated as the search stepping past the interval below: a code point in an interval just before the one the search tried is read as outside the set.",
   },
   {
     file: "packages/crust/src/regex/charset.ts",
-    original: "\t\tif (lo < blo || hi > bhi) {",
-    replacement: "\t\tif (hi > bhi) {",
+    original: "    if (lo < blo || hi > bhi) {",
+    replacement: "    if (hi > bhi) {",
     why: "within reads an interval as inside one of the other set's that ends past it, however early it starts: a set reaching below the other's is within it.",
   },
   {
     file: "packages/crust/src/regex/charset.ts",
-    original: "\t\tif (hi >= surrogateHi + 1) {",
-    replacement: "\t\tif (hi > 0x10ffff) {",
+    original: "    if (hi >= surrogateHi + 1) {",
+    replacement: "    if (hi > 0x10ffff) {",
     why: "the complement drops every gap's part above the surrogates: a code point above them in no set is in no complement.",
   },
   {
     file: "packages/crust/src/regex/charset.ts",
     original:
-      "\t\tconst fromA = j >= b.length || (i < a.length && entry(a, i)[0] <= entry(b, j)[0])",
-    replacement: "\t\tconst fromA = i < a.length",
+      "    const fromA = j >= b.length || (i < a.length && entry(a, i)[0] <= entry(b, j)[0]);",
+    replacement: "    const fromA = i < a.length;",
     why: "the union takes every interval of the first set before any of the second's: an interval of the second set below the first's last is merged out of order, and a code point between is held.",
   },
   {
@@ -207,7 +207,11 @@ describe("the set algebra of admitted code points", () => {
                 ["union of all", all],
                 ["complement", outside],
               ] as const) {
-                assert.deepStrictEqual(charSet(result), result, `${shown}: the ${name} is canonical`);
+                assert.deepStrictEqual(
+                  charSet(result),
+                  result,
+                  `${shown}: the ${name} is canonical`,
+                );
               }
               let aWithinB = true;
               let bWithinA = true;
@@ -215,7 +219,11 @@ describe("the set algebra of admitted code points", () => {
               for (const cp of probes(sets)) {
                 const inA = has(a, cp);
                 const inB = has(b, cp);
-                assert.strictEqual(has(meet, cp), inA && inB, `${shown}: the intersection at ${cp}`);
+                assert.strictEqual(
+                  has(meet, cp),
+                  inA && inB,
+                  `${shown}: the intersection at ${cp}`,
+                );
                 assert.strictEqual(has(join, cp), inA || inB, `${shown}: the union at ${cp}`);
                 assert.strictEqual(
                   has(all, cp),

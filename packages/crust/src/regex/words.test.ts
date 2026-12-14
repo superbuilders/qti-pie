@@ -2,10 +2,10 @@
  * The IR's written-out languages (`regex/words.ts`), each over drawn bounds and drawn digit strings
  * near them, every text read whole:
  *
- * - Naturals(lo, hi) holds exactly the canonical decimal spellings (no leading zero but in 0
- *   itself) of the naturals from lo to hi, and naturals(lo, "unbounded") those from lo on.
- * - DigitRange(from, to) holds exactly the digit strings of their length from `from` to `to`,
- *   leading zeros digits like any other.
+ * - Naturals(lo, hi) holds exactly the canonical decimal spellings (no leading zero but in 0 itself)
+ *   of the naturals from lo to hi, and naturals(lo, "unbounded") those from lo on.
+ * - DigitRange(from, to) holds exactly the digit strings of their length from `from` to `to`, leading
+ *   zeros digits like any other.
  * - Literal(text) holds exactly the text, and runsOf(spec) exactly the code points its runs hold.
  *
  * Oracle: ECMAScript's RegExp test (`test/regex.ts` jsMatcher) of each language printed in the
@@ -216,26 +216,26 @@ const FLOOR = 100;
 const kills: readonly Kill[] = [
   {
     file: "packages/crust/src/regex/words.ts",
-    original: "\t\t\t\t\t...(d < 9 ? [seq([digitsFrom(d + 1, 9), anyDigits(b, rest)])] : [])",
-    replacement: "\t\t\t\t\t...(d < 8 ? [seq([digitsFrom(d + 2, 9), anyDigits(b, rest)])] : [])",
+    original: "          ...(d < 9 ? [seq([digitsFrom(d + 1, 9), anyDigits(b, rest)])] : []),",
+    replacement: "          ...(d < 8 ? [seq([digitsFrom(d + 2, 9), anyDigits(b, rest)])] : []),",
     why: "atLeast skips the digit after a bound's own: a natural one place up at that digit is refused.",
   },
   {
     file: "packages/crust/src/regex/words.ts",
-    original: '\t\treturn b.alt([...zeroArm, ...lower, lengths(firstRun, "unbounded")])',
-    replacement: '\t\treturn b.alt([...zeroArm, ...lower, lengths(firstRun + 1, "unbounded")])',
+    original: '    return b.alt([...zeroArm, ...lower, lengths(firstRun, "unbounded")]);',
+    replacement: '    return b.alt([...zeroArm, ...lower, lengths(firstRun + 1, "unbounded")]);',
     why: "An unbounded interval skips the length after its least's: every natural one digit longer is refused.",
   },
   {
     file: "packages/crust/src/regex/words.ts",
-    original: "\t\t...(firstRun <= lastRun ? [lengths(firstRun, lastRun)] : []),",
-    replacement: "\t\t...(firstRun < lastRun ? [lengths(firstRun, lastRun)] : []),",
+    original: "    ...(firstRun <= lastRun ? [lengths(firstRun, lastRun)] : []),",
+    replacement: "    ...(firstRun < lastRun ? [lengths(firstRun, lastRun)] : []),",
     why: "An interval drops its one length all of whose naturals it holds: a natural of that length is refused.",
   },
   {
     file: "packages/crust/src/regex/words.ts",
-    original: '\tconst leastWhole = allOf(least.slice(1), 0) && least.startsWith("1")',
-    replacement: '\tconst leastWhole = allOf(least.slice(1), 0) && least.startsWith("1") && false',
+    original: '  const leastWhole = allOf(least.slice(1), 0) && least.startsWith("1");',
+    replacement: '  const leastWhole = allOf(least.slice(1), 0) && least.startsWith("1") && false;',
     why: "A least that is its length's least natural keeps a range of its own beside the run of the lengths above it: the naturals from a power of ten print as an alternation.",
   },
 ];
@@ -330,7 +330,10 @@ describe("the IR's written-out languages", () => {
               holds(literal(k.literal))(k.literal),
               `literal(${Formatter.format(k.literal)})`,
             );
-            assert.isFalse(holds(literal(k.literal))(`${k.literal}x`), "literal holds its text alone");
+            assert.isFalse(
+              holds(literal(k.literal))(`${k.literal}x`),
+              "literal holds its text alone",
+            );
             c.note("literal held");
             const ofRuns = holds(set(runsOf(k.runs.spec)));
             for (const point of k.points) {

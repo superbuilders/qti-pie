@@ -4,9 +4,9 @@
  * the breaks, and drawn texts over that alphabet:
  *
  * - ReplacePreimage holds exactly the texts whose `replace`d form the language holds.
- * - CollapsePreimage holds exactly the texts whose `collapse`d form the language holds, or is
- *   refused where merging two spaces may leave the language, a refusal its proof never gives where
- *   every two spaces a word holds merge.
+ * - CollapsePreimage holds exactly the texts whose `collapse`d form the language holds, or is refused
+ *   where merging two spaces may leave the language, a refusal its proof never gives where every
+ *   two spaces a word holds merge.
  * - TokenOf holds exactly the language's nonempty texts of no whitespace.
  *
  * Oracle: ECMAScript's RegExp test (`test/regex.ts` jsMatcher) of the language and of each
@@ -68,7 +68,9 @@ const spacesWritten =
   (source) =>
     codePointsText(
       Arr.flatMap(codePoints(text), (cp) =>
-        cp === 0x20 ? source.draw(array(element([0x20, 0x09, 0x0a, 0x0d]), { max: 4, min: 1 })) : [cp],
+        cp === 0x20
+          ? source.draw(array(element([0x20, 0x09, 0x0a, 0x0d]), { max: 4, min: 1 }))
+          : [cp],
       ),
     );
 
@@ -116,26 +118,26 @@ const FLOOR = 150;
 const kills: readonly Kill[] = [
   {
     file: "packages/crust/src/regex/preimage.ts",
-    original: "\t\tset(has(s, space) ? union([s, breaks]) : intersection(s, complement(breaks)))",
-    replacement: "\t\tset(union([s, breaks]))",
+    original: "    set(has(s, space) ? union([s, breaks]) : intersection(s, complement(breaks))),",
+    replacement: "    set(union([s, breaks])),",
     why: "replace's pre-image lets a break stand where the language holds no space, so a text whose replaced form the language refuses is held.",
   },
   {
     file: "packages/crust/src/regex/preimage.ts",
-    original: "\tconst bare = mapSets(node, (s) => set(intersection(s, complement(whitespace))))",
-    replacement: "\tconst bare = mapSets(node, (s) => set(s))",
+    original: "  const bare = mapSets(node, (s) => set(intersection(s, complement(whitespace))));",
+    replacement: "  const bare = mapSets(node, (s) => set(s));",
     why: "A list item's tokens keep whitespace, so a word that holds a space is a token.",
   },
   {
     file: "packages/crust/src/regex/preimage.ts",
-    original: "\tfrom.space &&\n\tto.space &&",
-    replacement: "\tfalse &&\n\tto.space &&",
+    original: "  from.space &&\n  to.space &&",
+    replacement: "  false &&\n  to.space &&",
     why: "mergeSafe proves every two spaces merge, so a language whose words hold two spaces that do not merge gets a pre-image that holds texts its collapse leaves outside the language.",
   },
   {
     file: "packages/crust/src/regex/preimage.ts",
-    original: "\tconst core = builder.firstIn(lastIn(runs, solid), solid)",
-    replacement: "\tconst core = runs",
+    original: "  const core = builder.firstIn(lastIn(runs, solid), solid);",
+    replacement: "  const core = runs;",
     why: "collapse's pre-image keeps a core that begins or ends with whitespace, which no collapsed text holds at an edge, so a text the collapse trims out of the language is held.",
   },
 ];
