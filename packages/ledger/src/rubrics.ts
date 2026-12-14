@@ -53,10 +53,11 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
-import { Qti } from "@qti-pie/qti/qti/schema.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
-import { rubricBodySource, rubricForms, rubricMisfit, rubricsOf } from "@qti-pie/processing";
+import * as g from "@bjornpagen/grizzle/schema"
+import { Sha256 } from "@bjornpagen/grizzle/run";
+
+import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts"
+import { rubricMisfit, rubricsOf } from "@qti-pie/processing"
 import type {
   Cap,
   Combine,
@@ -67,268 +68,50 @@ import type {
   Rubrics as RubricLookup,
 } from "@qti-pie/processing";
 import { Array as Arr, Effect, Schema } from "effect";
-import { named } from "#ledger/laws.ts";
 
-const { Document, Package } = Qti.relations;
 
-/**
- * How a version's levels combine, one arm a version (`@qti-pie/processing`'s `Combine`). Appended,
- * since codes are history.
- */
-export const CombineKind = g.closed.ordered("CombineKind", ["weighted", "all-of-any-of", "k-of-n"]);
 
-/**
- * The form a version's text takes (`@qti-pie/processing`'s `RubricForm`). Appended, since codes
- * are history.
- */
-export const RubricForm = g.closed.ordered("RubricForm", rubricForms);
 
-/**
- * An all-of-any-of criterion's role. Appended, since codes are history.
- */
-export const CriterionRole = g.closed.ordered("CriterionRole", ["required", "optional"]);
 
-/**
- * A grader model's id, as the rubric version names it: some text of at most 255 bytes.
- */
-const ModelId = g.str.and(g.str.bytes(255), g.str.regex("^.+$", "su"));
 
-/**
- * A version's text's body, in the canonical form `@qti-pie/processing`'s `rubricMisfit` holds it
- * to, by its one pattern (`rubricBodySource`): XML characters but the carriage return, not empty,
- * starting and ending with no white space.
- */
-const RubricBody = named("Canonical rubric text", g.str.regex(rubricBodySource, "su"));
 
-/**
- * The fields a version's part is keyed under.
- */
-const versionFields = { family: QtiIdentifier, version: g.natural } as const;
 
-export const RubricVersion = named(
-  "One rubric version",
-  g.relation(
-    "RubricVersion",
-    {
-      ...versionFields,
-      body: RubricBody,
-      combine: g.closedId(CombineKind),
-      digest: g.sha256,
-      form: g.closedId(RubricForm),
-      model: ModelId,
-    },
-    ["family", "version"],
-  ),
-);
 
-export const RubricCriterion = named(
-  "One criterion a name",
-  g.relation(
-    "RubricCriterion",
-    { ...versionFields, criterion: QtiIdentifier, rank: g.natural, top: g.natural },
-    ["family", "version", "criterion"],
-  ),
-);
 
-export const RubricWeight = named(
-  "One weight a criterion",
-  g.relation("RubricWeight", { ...versionFields, criterion: QtiIdentifier, weight: g.natural }, [
-    "family",
-    "version",
-    "criterion",
-  ]),
-);
 
-export const RubricAllAny = named(
-  "One arm a version",
-  g.relation("RubricAllAny", { ...versionFields, points: g.natural }, ["family", "version"]),
-);
 
-export const RubricRole = named(
-  "One role a criterion",
-  g.relation(
-    "RubricRole",
-    { ...versionFields, criterion: QtiIdentifier, role: g.closedId(CriterionRole) },
-    ["family", "version", "criterion"],
-  ),
-);
 
-export const RubricKOfN = named(
-  "One arm a version",
-  g.relation("RubricKOfN", { ...versionFields, k: g.natural }, ["family", "version"]),
-);
 
-export const RubricCap = named(
-  "One cap a pair",
-  g.relation(
-    "RubricCap",
-    {
-      ...versionFields,
-      atMost: g.natural,
-      by: QtiIdentifier,
-      capped: QtiIdentifier,
-      whenByAtMost: g.natural,
-    },
-    ["family", "version", "capped", "by"],
-  ),
-);
 
-export const RubricApplied = named(
-  "One application a version",
-  g.relation("RubricApplied", { ...versionFields, package: PackageName, path: EntryPath }, [
-    "package",
-    "path",
-    "family",
-    "version",
-  ]),
-);
 
-export const RubricUse = named(
-  "One use a version",
-  g.relation("RubricUse", { ...versionFields, digest: g.sha256, package: PackageName }, [
-    "package",
-    "family",
-    "version",
-  ]),
-);
 
-/**
- * A version of an arm, by its key.
- *
- * @param kind - The arm.
- * @returns Its versions' key, a containment's side.
- */
-const versionsOf = (kind: (typeof CombineKind.handles)[number]) =>
-  g.on(
-    g.select(RubricVersion, (v) => g.Logic.eq(v.combine, kind)),
-    "family",
-    "version",
-  );
 
-/**
- * The rubric versions' level over the QTI levels.
- */
-export const Rubrics = g.schema.extend(
-  [Qti],
-  "Rubrics",
-  [
-    CombineKind,
-    RubricForm,
-    CriterionRole,
-    RubricVersion,
-    RubricCriterion,
-    RubricWeight,
-    RubricAllAny,
-    RubricRole,
-    RubricKOfN,
-    RubricCap,
-    RubricUse,
-    RubricApplied,
-  ],
-  [
-    named(
-      "Rubric version from 1",
-      g.check("Rubric_version_from_1", RubricVersion, (v) => g.Logic.ge(v.version, 1n)),
-    ),
-    named(
-      "Rubric versions from 1 without a gap",
-      g.contained(
-        g.on(
-          g.select(RubricVersion, (v) => g.Logic.ge(v.version, 2n)),
-          "family",
-          g.pred("version"),
-        ),
-        g.on(RubricVersion, "family", "version"),
-      ),
-    ),
-    named("One version a rubric's content", g.key(g.on(RubricVersion, "family", "digest"))),
-    named(
-      "Criterion in its version",
-      g.contained(
-        g.on(RubricCriterion, "family", "version"),
-        g.on(RubricVersion, "family", "version"),
-      ),
-    ),
-    named("One criterion a rank", g.key(g.on(RubricCriterion, "family", "version", "rank"))),
-    named(
-      "Weight of a criterion",
-      g.contained(
-        g.on(RubricWeight, "family", "version", "criterion"),
-        g.on(RubricCriterion, "family", "version", "criterion"),
-      ),
-    ),
-    named(
-      "Arm of its version",
-      g.contained(g.on(RubricWeight, "family", "version"), versionsOf("weighted")),
-    ),
-    named(
-      "Arm of its version",
-      g.contained(g.on(RubricAllAny, "family", "version"), versionsOf("all-of-any-of")),
-    ),
-    named(
-      "Arm of its version",
-      g.contained(versionsOf("all-of-any-of"), g.on(RubricAllAny, "family", "version")),
-    ),
-    named(
-      "Role of a criterion",
-      g.contained(
-        g.on(RubricRole, "family", "version", "criterion"),
-        g.on(RubricCriterion, "family", "version", "criterion"),
-      ),
-    ),
-    named(
-      "Arm of its version",
-      g.contained(g.on(RubricRole, "family", "version"), versionsOf("all-of-any-of")),
-    ),
-    named(
-      "Arm of its version",
-      g.contained(g.on(RubricKOfN, "family", "version"), versionsOf("k-of-n")),
-    ),
-    named(
-      "Arm of its version",
-      g.contained(versionsOf("k-of-n"), g.on(RubricKOfN, "family", "version")),
-    ),
-    named(
-      "Cap between criteria",
-      g.contained(
-        g.on(RubricCap, "family", "version", "capped"),
-        g.on(RubricCriterion, "family", "version", "criterion"),
-      ),
-    ),
-    named(
-      "Cap between criteria",
-      g.contained(
-        g.on(RubricCap, "family", "version", "by"),
-        g.on(RubricCriterion, "family", "version", "criterion"),
-      ),
-    ),
-    named("Use of a package", g.contained(g.on(RubricUse, "package"), g.on(Package, "package"))),
-    named(
-      "Application of a carried version",
-      g.contained(
-        g.on(RubricApplied, "package", "family", "version"),
-        g.on(RubricUse, "package", "family", "version"),
-      ),
-    ),
-    named(
-      "Application by a document",
-      g.contained(g.on(RubricApplied, "package", "path"), g.on(Document, "package", "path")),
-    ),
-    g.unit.sealed("RubricVersion", versionFields, "keyed"),
-    named(
-      "Use of its version",
-      g.contained(
-        g.on(RubricUse, "family", "version", "digest"),
-        g.on(RubricVersion, "family", "version", "digest"),
-      ),
-    ),
-  ],
-);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /**
  * The rubric versions' level, the level the registry is built over.
  */
-export type RubricsLevel = typeof Rubrics;
+import type { ChildRead } from "#ledger/ledger.schema.ts";
+import { CombineKind, RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied } from "#ledger/rubrics.schema.ts"
+export * from "#ledger/rubrics.schema.ts"
 
 /**
  * The relations a publication writes of the rubric versions it carries, by name and by the mode a
@@ -411,8 +194,8 @@ export type PublishedContent = Omit<PublishedRubric, "family" | "version">;
  * @param rubric - The content.
  * @returns The digest.
  */
-export const rubricDigestOf = (rubric: PublishedContent): g.Sha256 =>
-  g.Sha256.ofBytes(new TextEncoder().encode(canonicalOf(rubric)));
+export const rubricDigestOf = (rubric: PublishedContent): Sha256 =>
+  Sha256.ofBytes(new TextEncoder().encode(canonicalOf(rubric)));
 
 /**
  * The rows a publication inserts of the rubric versions it carries, each held to processing's fit
@@ -423,7 +206,7 @@ export const rubricDigestOf = (rubric: PublishedContent): g.Sha256 =>
  * @returns The rows, by relation; {@link RubricMisfit} for a version whose parts do not fit.
  */
 export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
-  function* publishedRubricRowsOf(pkg: g.Sha256, rubrics: readonly PublishedRubric[]) {
+  function* publishedRubricRowsOf(pkg: Sha256, rubrics: readonly PublishedRubric[]) {
     for (const rubric of rubrics) {
       const reason = rubricMisfit(rubric);
       if (reason !== undefined) {
@@ -507,111 +290,116 @@ export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
 );
 
 /**
+ * The relations a read of an item's rubric versions reads.
+ */
+type RubricRelationName =
+  | "RubricAllAny"
+  | "RubricApplied"
+  | "RubricCap"
+  | "RubricCriterion"
+  | "RubricKOfN"
+  | "RubricRole"
+  | "RubricVersion"
+  | "RubricWeight";
+
+/**
  * The rubric versions an item applies (`RubricApplied`), as a read delivers them: each version
- * with its parts, an `"array"` attachment. Its bound is the item's own: one probe of
+ * with its parts, a nested relation of `g.many` the read's parent states. Its bound is the item's own: one probe of
  * `RubricApplied`'s key by the item's (package, path), then, for each version the item applies,
  * one probe of each part relation by the version's key, so its rows and bytes are those of the
  * item's versions alone, whatever else its package carries (`#ledger/rubric-read.db.test.ts`).
  *
- * @param document - The item document's key.
+ * @param child - The nested relation's read, over a layer that holds the rubric versions.
+ * @param document - The item document's key: its parent's attributes.
  * @param document.package - Its package.
  * @param document.path - Its path.
  * @returns The read.
  */
-export const rubricRowsOf = (document: {
-  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-  readonly path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
-}) =>
-  g
-    .query(Rubrics)
+export const rubricRowsOf = <N extends string, P extends g.ParamSpecs>(
+  child: ChildRead<N | RubricRelationName, P>,
+  document: {
+    readonly package: g.Expr<(typeof PackageName)["ty"], never>;
+    readonly path: g.Expr<(typeof EntryPath)["ty"], never>;
+  },
+) =>
+  child
     .rule((r) => {
-      const { family, version } = g.v(RubricApplied, "applied");
-      const { body, combine, form, model } = g.v(RubricVersion, "version");
+      const { family, version } = r.vars({ applied: RubricApplied }).applied;
+      const { body, combine, form, model } = r.vars({ version: RubricVersion }).version;
 
       return r
-        .match(RubricApplied, { family, package: document.package, path: document.path, version })
-        .match(RubricVersion, { body, combine, family, form, model, version })
-        .find({ body, combine, family, form, model, version });
+        .atom(RubricApplied, { family, package: document.package, path: document.path, version })
+        .atom(RubricVersion, { body, combine, family, form, model, version })
+        .project({ body, combine, family, form, model, version });
     })
-    .attach(
-      "criteria",
-      (found) =>
-        g.query(Rubrics).rule((r) => {
-          const { criterion, rank, top } = g.v(RubricCriterion, "criterion");
+    .nest(
+      { criteria: (q, found) =>
+        q.rule((r) => {
+          const { criterion, rank, top } = r.vars({ criterion: RubricCriterion }).criterion;
 
           return r
-            .match(RubricCriterion, {
+            .atom(RubricCriterion, {
               criterion,
               family: found.family,
               rank,
               top,
               version: found.version,
             })
-            .find({ criterion, rank, top });
-        }),
-      "array",
+            .project({ criterion, rank, top });
+        }) }, g.many,
     )
-    .attach(
-      "weights",
-      (found) =>
-        g.query(Rubrics).rule((r) => {
-          const { criterion, weight } = g.v(RubricWeight, "weight");
+    .nest(
+      { weights: (q, found) =>
+        q.rule((r) => {
+          const { criterion, weight } = r.vars({ weight: RubricWeight }).weight;
 
           return r
-            .match(RubricWeight, {
+            .atom(RubricWeight, {
               criterion,
               family: found.family,
               version: found.version,
               weight,
             })
-            .find({ criterion, weight });
-        }),
-      "array",
+            .project({ criterion, weight });
+        }) }, g.many,
     )
-    .attach(
-      "roles",
-      (found) =>
-        g.query(Rubrics).rule((r) => {
-          const { criterion, role } = g.v(RubricRole, "role");
+    .nest(
+      { roles: (q, found) =>
+        q.rule((r) => {
+          const { criterion, role } = r.vars({ role: RubricRole }).role;
 
           return r
-            .match(RubricRole, { criterion, family: found.family, role, version: found.version })
-            .find({ criterion, role });
-        }),
-      "array",
+            .atom(RubricRole, { criterion, family: found.family, role, version: found.version })
+            .project({ criterion, role });
+        }) }, g.many,
     )
-    .attach(
-      "allAny",
-      (found) =>
-        g.query(Rubrics).rule((r) => {
-          const { points } = g.v(RubricAllAny, "allAny");
+    .nest(
+      { allAny: (q, found) =>
+        q.rule((r) => {
+          const { points } = r.vars({ allAny: RubricAllAny }).allAny;
 
           return r
-            .match(RubricAllAny, { family: found.family, points, version: found.version })
-            .find({ points });
-        }),
-      "array",
+            .atom(RubricAllAny, { family: found.family, points, version: found.version })
+            .project({ points });
+        }) }, g.many,
     )
-    .attach(
-      "kOfN",
-      (found) =>
-        g.query(Rubrics).rule((r) => {
-          const { k } = g.v(RubricKOfN, "kOfN");
+    .nest(
+      { kOfN: (q, found) =>
+        q.rule((r) => {
+          const { k } = r.vars({ kOfN: RubricKOfN }).kOfN;
 
           return r
-            .match(RubricKOfN, { family: found.family, k, version: found.version })
-            .find({ k });
-        }),
-      "array",
+            .atom(RubricKOfN, { family: found.family, k, version: found.version })
+            .project({ k });
+        }) }, g.many,
     )
-    .attach(
-      "caps",
-      (found) =>
-        g.query(Rubrics).rule((r) => {
-          const { atMost, by, capped, whenByAtMost } = g.v(RubricCap, "cap");
+    .nest(
+      { caps: (q, found) =>
+        q.rule((r) => {
+          const { atMost, by, capped, whenByAtMost } = r.vars({ cap: RubricCap }).cap;
 
           return r
-            .match(RubricCap, {
+            .atom(RubricCap, {
               atMost,
               by,
               capped,
@@ -619,9 +407,8 @@ export const rubricRowsOf = (document: {
               version: found.version,
               whenByAtMost,
             })
-            .find({ atMost, by, capped, whenByAtMost });
-        }),
-      "array",
+            .project({ atMost, by, capped, whenByAtMost });
+        }) }, g.many,
     );
 
 /**
@@ -636,7 +423,7 @@ export type RubricRows = readonly {
     readonly capped: string;
     readonly whenByAtMost: bigint;
   }[];
-  readonly combine: (typeof CombineKind.handles)[number];
+  readonly combine: keyof typeof CombineKind.value;
   readonly criteria: readonly {
     readonly criterion: string;
     readonly rank: bigint;

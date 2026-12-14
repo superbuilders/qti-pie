@@ -21,7 +21,7 @@
  *
  * @see {@link https://github.com/bjornpagen/grizzle/blob/9059cfc2/packages/engine/src/schema/relation.ts | grizzle's closedRows and admitRoster, at the vendored commit}
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import * as gDynamic from "@bjornpagen/grizzle/dynamic";
 import { Array as Arr, Option, Result } from "effect";
 import type { AnyField, AnyKeyField, Primitive, Roster } from "#qti/grammar/closed.ts";
@@ -55,7 +55,7 @@ export type RowFault = "a handle twice" | "outside its roster" | "two facts at o
 const declaring = <A>(declare: () => A): Result.Result<A, g.CompileError> =>
   Result.try({
     catch: (cause) => {
-      if (cause instanceof g.CompileError) {
+      if (cause instanceof __v1_g_CompileError__awaits_port(/* v1: g.CompileError */)) {
         return cause;
       }
 
@@ -149,12 +149,10 @@ export const declaredRelation = (
 
         return [
           field.name,
-          g.closedId(
-            gDynamic.closed.ordered(
+          gDynamic.closed.ordered(
               name,
               Arr.isReadonlyArrayNonEmpty(handles) ? handles : [noHandle],
-            ),
-          ),
+            ).one,
         ];
       }),
     );

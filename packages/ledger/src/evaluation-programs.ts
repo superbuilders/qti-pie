@@ -33,10 +33,10 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema"
+import { Sha256 } from "@bjornpagen/grizzle/run";
 import type { RecordedReply } from "@qti-pie/processing";
 import type { GraderReplyValue } from "#ledger/evaluations.ts";
-import { LearnerId } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 /**
@@ -95,7 +95,7 @@ export const evaluationRowsOf = <const A extends object>(
     readonly application: A;
     readonly grader: string;
     readonly reply: RubricReply;
-    readonly request: g.Sha256;
+    readonly request: Sha256;
   }[],
 ) => ({
   feedbacks: replies.flatMap(({ application, reply }) => {
@@ -121,10 +121,14 @@ export const evaluationRowsOf = <const A extends object>(
 });
 
 /**
- * The evaluator's write over a delivery level, `record`.
+ * The evaluator's write over a delivery level, `record`: a transition, which the installation
+ * serves as its update program (`g.updateProgram`) or composes with its own. An evaluation and a
+ * decline stamp `evaluated`, their clock; a level and a feedback carry the same instant, the call's
+ * (`g.transactionTimestamp`). A row names its attempt by the microseconds a read gave its instant
+ * (`g.epochMicros`).
  *
  * @param delivery The delivery level, the installation's composition of qti-pie's levels.
- * @returns The write, over its three row lists.
+ * @returns The transition, over its four row lists.
  */
 export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -135,40 +139,39 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    */
   const application = {
     at: g.int8,
-    operator: f.OperatorEvaluation.fields.operator,
-    package: f.ResponseSnapshot.fields.package,
-    path: f.ResponseSnapshot.fields.path,
-    stage: f.ResponseSnapshot.fields.stage,
+    operator: f.OperatorEvaluation.heading.operator,
+    package: f.ResponseSnapshot.heading.package,
+    path: f.ResponseSnapshot.heading.path,
+    stage: f.ResponseSnapshot.heading.stage,
   } as const;
   const replyHeading = {
     ...application,
-    grader: f.OperatorEvaluation.fields.grader,
-    reply: f.OperatorEvaluation.fields.reply,
-    request: f.OperatorEvaluation.fields.request,
+    grader: f.OperatorEvaluation.heading.grader,
+    reply: f.OperatorEvaluation.heading.reply,
+    request: f.OperatorEvaluation.heading.request,
   } as const;
   const levelHeading = {
     ...application,
-    criterion: f.OperatorLevel.fields.criterion,
-    level: f.OperatorLevel.fields.level,
+    criterion: f.OperatorLevel.heading.criterion,
+    level: f.OperatorLevel.heading.level,
   } as const;
   const feedbackHeading = {
     ...application,
-    feedback: f.OperatorFeedback.fields.feedback,
+    feedback: f.OperatorFeedback.heading.feedback,
   } as const;
   const declineHeading = {
     ...application,
-    grader: f.OperatorEvaluation.fields.grader,
-    reason: f.OperatorDecline.fields.reason,
-    request: f.OperatorEvaluation.fields.request,
+    grader: f.OperatorEvaluation.heading.grader,
+    reason: f.OperatorDecline.heading.reason,
+    request: f.OperatorEvaluation.heading.request,
   } as const;
 
   /**
    * The call's replies whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the reply read.
    */
-  const pendingReplies = g.query(delivery).rule((r) => {
-    const replies = r.relation("replies", replyHeading);
-    const child = g.param("child", LearnerId);
+  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading), child: delivery.learner }).rule((r, p) => {
+    const replies = p.replies;
     const {
       at: named,
       grader,
@@ -178,12 +181,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       request,
       reply,
       stage,
-    } = g.v(replies, "reply");
-    const { at } = g.v(f.PendingApplication, "pendingReply");
-    const { class: operatorClass } = g.v(f.RecordedApplication, "repliedApplication");
+    } = r.vars({ reply: replies }).reply;
+    const { at } = r.vars({ pendingReply: f.PendingApplication }).pendingReply;
+    const { class: operatorClass } = r.vars({ repliedApplication: f.RecordedApplication }).repliedApplication;
 
     return r
-      .match(replies, {
+      .atom(replies, {
         at: named,
         grader,
         operator,
@@ -193,12 +196,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         request,
         stage,
       })
-      .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-      .match(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .where(g.Logic.eq(g.Type.base(at), named))
-      .find({
+      .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+      .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
+      .select(g.eq(g.epochMicros(at), named))
+      .project({
         at,
-        child,
+        child: p.child,
         class: operatorClass,
         grader,
         operator,
@@ -214,9 +217,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    * The call's declines whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the decline read.
    */
-  const pendingDeclines = g.query(delivery).rule((r) => {
-    const declines = r.relation("declines", declineHeading);
-    const child = g.param("child", LearnerId);
+  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading), child: delivery.learner }).rule((r, p) => {
+    const declines = p.declines;
     const {
       at: named,
       grader,
@@ -226,12 +228,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       reason,
       request,
       stage,
-    } = g.v(declines, "decline");
-    const { at } = g.v(f.PendingApplication, "pendingDecline");
-    const { class: operatorClass } = g.v(f.RecordedApplication, "declinedApplication");
+    } = r.vars({ decline: declines }).decline;
+    const { at } = r.vars({ pendingDecline: f.PendingApplication }).pendingDecline;
+    const { class: operatorClass } = r.vars({ declinedApplication: f.RecordedApplication }).declinedApplication;
 
     return r
-      .match(declines, {
+      .atom(declines, {
         at: named,
         grader,
         operator,
@@ -241,12 +243,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         request,
         stage,
       })
-      .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-      .match(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .where(g.Logic.eq(g.Type.base(at), named))
-      .find({
+      .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+      .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
+      .select(g.eq(g.epochMicros(at), named))
+      .project({
         at,
-        child,
+        child: p.child,
         class: operatorClass,
         grader,
         operator,
@@ -258,13 +260,11 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       });
   });
 
-  const record = g.ChangeSet.empty(delivery)
-    .insert(
-      f.OperatorEvaluation,
-      g.query(delivery).rule((r) => {
+  const record = g.transition(delivery.layer).params({ child: delivery.learner, replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
+      (r, p) => {
         const replied = pendingReplies.bind({
-          child: g.param("child", LearnerId),
-          replies: r.relation("replies", replyHeading),
+          child: p.child,
+          replies: p.replies,
         });
         const {
           at,
@@ -277,10 +277,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           reply,
           request,
           stage,
-        } = g.v(replied, "repliedEvaluation");
+        } = r.vars({ repliedEvaluation: replied }).repliedEvaluation;
 
         return r
-          .match(replied, {
+          .atom(replied, {
             at,
             child,
             class: operatorClass,
@@ -292,7 +292,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             request,
             stage,
           })
-          .find({
+          .project({
             at,
             child,
             class: operatorClass,
@@ -304,13 +304,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             request,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.OperatorLevel,
-      g.query(delivery).rule((r) => {
-        const levels = r.relation("levels", levelHeading);
-        const child = g.param("child", LearnerId);
+      },
+    ), u.insert(f.OperatorLevel,
+      (r, p) => {
+        const levels = p.levels;
         const {
           at: named,
           criterion,
@@ -319,11 +316,11 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           package: pkg,
           path,
           stage,
-        } = g.v(levels, "level");
-        const { at } = g.v(f.PendingApplication, "pendingLevel");
+        } = r.vars({ level: levels }).level;
+        const { at } = r.vars({ pendingLevel: f.PendingApplication }).pendingLevel;
 
         return r
-          .match(levels, {
+          .atom(levels, {
             at: named,
             criterion,
             level,
@@ -332,16 +329,23 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             path,
             stage,
           })
-          .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .where(g.Logic.eq(g.Type.base(at), named))
-          .find({ at, child, criterion, level, operator, package: pkg, path, stage });
-      }),
-    )
-    .insert(
-      f.OperatorFeedback,
-      g.query(delivery).rule((r) => {
-        const feedbacks = r.relation("feedbacks", feedbackHeading);
-        const child = g.param("child", LearnerId);
+          .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+          .select(g.eq(g.epochMicros(at), named))
+          .project({
+            at,
+            child: p.child,
+            criterion,
+            evaluated: g.transactionTimestamp,
+            level,
+            operator,
+            package: pkg,
+            path,
+            stage,
+          });
+      },
+    ), u.insert(f.OperatorFeedback,
+      (r, p) => {
+        const feedbacks = p.feedbacks;
         const {
           at: named,
           feedback,
@@ -349,22 +353,29 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           package: pkg,
           path,
           stage,
-        } = g.v(feedbacks, "feedback");
-        const { at } = g.v(f.PendingApplication, "pendingFeedback");
+        } = r.vars({ feedback: feedbacks }).feedback;
+        const { at } = r.vars({ pendingFeedback: f.PendingApplication }).pendingFeedback;
 
         return r
-          .match(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
-          .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .where(g.Logic.eq(g.Type.base(at), named))
-          .find({ at, child, feedback, operator, package: pkg, path, stage });
-      }),
-    )
-    .insert(
-      f.OperatorDecline,
-      g.query(delivery).rule((r) => {
+          .atom(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
+          .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+          .select(g.eq(g.epochMicros(at), named))
+          .project({
+            at,
+            child: p.child,
+            evaluated: g.transactionTimestamp,
+            feedback,
+            operator,
+            package: pkg,
+            path,
+            stage,
+          });
+      },
+    ), u.insert(f.OperatorDecline,
+      (r, p) => {
         const declined = pendingDeclines.bind({
-          child: g.param("child", LearnerId),
-          declines: r.relation("declines", declineHeading),
+          child: p.child,
+          declines: p.declines,
         });
         const {
           at,
@@ -377,10 +388,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           reason,
           request,
           stage,
-        } = g.v(declined, "declinedEvaluation");
+        } = r.vars({ declinedEvaluation: declined }).declinedEvaluation;
 
         return r
-          .match(declined, {
+          .atom(declined, {
             at,
             child,
             class: operatorClass,
@@ -392,7 +403,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             request,
             stage,
           })
-          .find({
+          .project({
             at,
             child,
             class: operatorClass,
@@ -404,8 +415,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             request,
             stage,
           });
-      }),
-    );
+      },
+    )]);
 
   return { record } as const;
 };

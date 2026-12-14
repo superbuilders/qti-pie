@@ -23,7 +23,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { cellOf, feedbackOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
@@ -40,8 +40,7 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import { digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
-import { gradedWrite } from "#ledger/grading/shell.ts";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import {
   carriedResponsesOf,
   contextOf,
@@ -600,7 +599,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
  * @param programs - The compiled programs.
  * @returns The write's outcome.
  */
-export const completeSitting = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const completeSitting = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<CompletionRows, E, RR>;
     readonly write: (params: CompletionParams) => Effect.Effect<Outcome, W, WR>;

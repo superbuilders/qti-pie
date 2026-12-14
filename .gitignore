@@ -8,3 +8,4 @@ work/
 .claude/worktrees/
 docs/research/
 .turbo/
+*.tsbuildinfo

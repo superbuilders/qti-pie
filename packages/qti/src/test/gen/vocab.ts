@@ -8,7 +8,7 @@
  * generated from the model it must satisfy, and every mutant is one named edit of a valid word,
  * whose verdict the matcher decides independently of the deriver.
  */
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import { Array as Arr, Match, Option } from "effect";
 import type { ProbeWorld } from "#qti/test/gen/xmllint.ts";
 import type { ContentType, NamespaceConstraint, Particle } from "#qti/vocab/inventory/types.ts";

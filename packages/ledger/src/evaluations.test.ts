@@ -1,6 +1,6 @@
 import { standInName } from "#ledger/test/package-name.ts";
 import * as gCompile from "@bjornpagen/grizzle/compile";
-import * as g from "@bjornpagen/grizzle";
+import { Sha256 } from "@bjornpagen/grizzle/run";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element, map, oneOf } from "@bjornpagen/testing/gen";
@@ -51,14 +51,16 @@ const Ledger = ledgerOf(
 /**
  * Grizzle's evaluator of the ledger's rows, the one evaluator it judges a refused write's rows by.
  */
+// PENDING(Bjorn: host law eval): v1's gCompile.rowEvaluator has no Next form, and grizzle writes no hand evaluator
+// (a second semantics); admission refusals come from the database's witnesses until Bjorn rules.
 const evaluator = Result.getOrThrow(gCompile.rowEvaluator(Ledger));
-
 const { OperatorDecline, OperatorEvaluation } = Ledger.relations;
+
 
 /**
  * A request's SHA-256: the empty body's, 32 raw bytes, the form the ledger stores.
  */
-const emptyDigest = g.Sha256.ofBytes(new Uint8Array(0));
+const emptyDigest = Sha256.ofBytes(new Uint8Array(0));
 
 /**
  * The attempt and application every row below names: a child's attempt of an item, and its

@@ -22,123 +22,24 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
-import { Qti } from "@qti-pie/qti/qti/schema.ts";
+import { PartEndBy } from "#ledger/sittings.schema.ts";
+import * as g from "@bjornpagen/grizzle/schema";
+
 import type { SittingTerms } from "#ledger/saved-rows.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { asMicros, Micros, PartEndedBy, toMicros } from "#ledger/sittings.ts";
+import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
+import { asMicros, Micros, PartEndedBy } from "#ledger/sittings.ts";
+import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "#ledger/part-clock.schema.ts"
+import type { LearnerType } from "#ledger/ledger.schema.ts";
+export * from "#ledger/part-clock.schema.ts"
 
 /**
- * The arms of {@link PartTitle}.
+ * The read a nested relation starts from, as a parent query's `.nest` hands it to each child with
+ * the parent's parameters, over the layer whose relations `N` names: Next exports no name for it
+ * (grizzle query.ts `Read`).
  */
-export const PartTitleKind = g.closed.unordered("PartTitleKind", ["untitled", "titled"]);
-
-/**
- * A part's title as its reader gives it: `titled` with the `title` its `qti-test-part` states, or
- * `untitled` where it states none (the attribute is optional, Table 7.19.1), typed as pantry's
- * `TestPartTitle` holds it.
- */
-export const PartTitle = g.variant("PartTitle", PartTitleKind, {
-  titled: { title: Qti.relations.TestPartTitle.fields.title },
-  untitled: {},
-});
-
-/**
- * The arms of {@link PartQuestions}.
- */
-export const PartQuestionsKind = g.closed.unordered("PartQuestionsKind", ["memberless", "placed"]);
-
-/**
- * Where a part's members stand in the sitting's order (`PartRange`): `placed`, the first and last
- * place they take, each of `PartRange`'s own type (`first` its exact integer, `last` its count),
- * so nothing is cast where a read makes it, or `memberless`, a part with no item ref, which takes
- * no place.
- */
-export const PartQuestions = g.variant("PartQuestions", PartQuestionsKind, {
-  memberless: {},
-  placed: { first: g.exactInteger, last: g.natural },
-});
-
-/**
- * The arms of {@link PartLimit}.
- */
-export const PartLimitKind = g.closed.unordered("PartLimitKind", [
-  "untimed",
-  "unlimited",
-  "budgeted",
-  "ranOut",
-]);
-
-/**
- * A part's time limit as it stands (Table 7.40.2, AfA PNP 3.0 Table 5.6.3): `untimed`, a part with
- * no `max-time`; `unlimited`, a timed part whose candidate has unlimited time (`PartUnlimited`);
- * `budgeted`, a timed part's applied limit in microseconds (`PartBudget`) whose time has not run
- * out; `ranOut`, that limit and the instant its time ran out (`PartRunOut`), in microseconds on
- * the database's clock. "One budget a part" keeps the four apart.
- */
-export const PartLimit = g.variant("PartLimit", PartLimitKind, {
-  budgeted: { micros: Micros },
-  ranOut: { at: g.numeric, micros: Micros },
-  unlimited: {},
-  untimed: {},
-});
-
-/**
- * The arms of {@link PartFloor}.
- */
-export const PartFloorKind = g.closed.unordered("PartFloorKind", ["unfloored", "floored"]);
-
-/**
- * A part's minimum time (`PartMinimum`, its `min-time`, Table 7.40.1): `floored` with its
- * microseconds, or `unfloored`, a part with no `min-time`, whether or not it is on screen yet.
- */
-export const PartFloor = g.variant("PartFloor", PartFloorKind, {
-  floored: { micros: g.numeric },
-  unfloored: {},
-});
-
-/**
- * The arms of {@link PartStanding}.
- */
-export const PartStandingKind = g.closed.ordered("PartStandingKind", [
-  "entry",
-  "open",
-  "openTimed",
-  "openFloored",
-  "openTimedFloored",
-  "ended",
-]);
-
-/**
- * Where a sitting's part stands, with what each standing knows:
- *
- * - `entry`, before the sitting entered it.
- * - `open`, from its start to its end, with no projection: no clock yet (before its first sign of
- *   presence, while its clock has counted nothing), or a clock with neither an applied limit nor a
- *   minimum time.
- * - `openTimed`, an open part with a clock and an applied limit (`PartBudget`): `endsAt`, the instant
- *   it ends by time if the candidate stays on screen, its current stretch's first microsecond and
- *   the time the limit has left after its banked time.
- * - `openFloored`, an open part with a clock and a minimum time (`PartMinimum`, never scaled by
- *   additional time): `unlockAt`, the instant its counted time reaches the minimum if the candidate
- *   stays on screen ("Ended past its minimum"), its current stretch's first microsecond and what
- *   the minimum has left after its banked time, at or before that stretch's start where an earlier
- *   stretch reached it already. A projection, as `endsAt` is: the clock counts to the last sign and
- *   an end is no sign, so the candidate's end after `unlockAt` is admitted only once a sign at or
- *   after `unlockAt` has committed. A host that unlocks its control at `unlockAt` sends a beacon at
- *   or after it before the end.
- * - `openTimedFloored`, both: `endsAt` and `unlockAt`.
- * - `ended`, once it ended (`PartEnd`): `at`, its end's instant, and `by` ({@link PartEndedBy}),
- *   `time` where its time ran out by its end, else who ended it (`PartEnd.by`).
- */
-export const PartStanding = g.variant("PartStanding", PartStandingKind, {
-  ended: { at: g.instant.stored, by: g.closedId(PartEndedBy) },
-  entry: {},
-  open: {},
-  openFloored: { unlockAt: g.numeric },
-  openTimed: { endsAt: g.numeric },
-  openTimedFloored: { endsAt: g.numeric, unlockAt: g.numeric },
-});
+type ChildRead<N extends string> = Parameters<
+  Parameters<ReturnType<g.QueryBody<N, g.ParamSpecs>["rule"]>["nest"]>[0][string]
+>[0];
 
 /**
  * The parts of a sitting with their clocks, the read an application attaches under its own read of
@@ -163,14 +64,14 @@ export const PartStanding = g.variant("PartStanding", PartStandingKind, {
  * at the part's key, so each row holds exactly one of each.
  *
  * @param delivery The delivery level.
- * @returns The read of a sitting's parts, by the sitting's key.
+ * @returns The read of a sitting's parts, a nested relation of the parent's read of a sitting
+ *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's key.
  */
-export const partClockOf = (delivery: DeliveryLevel) => {
+export const partClockOf = <const Root extends string, const Learner extends LearnerType>(delivery: DeliveryLevel<Root, Learner>) => {
   const {
     PartBudget,
     PartClock,
     PartEnd,
-    PartEndBy,
     PartMinimum,
     PartRange,
     PartRunOut,
@@ -180,20 +81,19 @@ export const partClockOf = (delivery: DeliveryLevel) => {
     TestPart,
     TestPartTitle,
     TestSession,
-    TestVisit,
-  } = delivery.relations;
+    TestVisit,} = delivery.relations;
 
   /**
    * Each part of each sitting's test, with the sitting and its test: what each read restricts to
    * its own sitting, by its parent's key, in its own rules.
    */
-  const sittingParts = g.query(delivery).rule((r) => {
-    const { child, stage, package: pkg, path } = g.v(TestSession, "clockTest");
-    const { start: part, part: identifier, navigation, submission } = g.v(TestPart, "clockPart");
+  const sittingParts = g.query("sittingParts", delivery.layer).rule((r) => {
+    const { child, stage, package: pkg, path } = r.vars({ clockTest: TestSession }).clockTest;
+    const { start: part, part: identifier, navigation, submission } = r.vars({ clockPart: TestPart }).clockPart;
 
     return r
-      .match(TestSession, { child, package: pkg, path, stage })
-      .match(TestPart, {
+      .atom(TestSession, { child, package: pkg, path, stage })
+      .atom(TestPart, {
         navigation,
         package: pkg,
         part: identifier,
@@ -201,7 +101,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         start: part,
         submission,
       })
-      .find({ child, identifier, navigation, package: pkg, part, path, stage, submission });
+      .project({ child, identifier, navigation, package: pkg, part, path, stage, submission });
   });
 
   /**
@@ -209,42 +109,42 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * session, a later one at the end of the part before it (`PriorPart`), each by its key.
    */
   const enteredParts = g
-    .query(delivery)
+    .query("enteredParts", delivery.layer)
     .rule((r) => {
-      const parts = sittingParts;
-      const { child, stage, package: pkg, path, part } = g.v(parts, "enteredFirst");
+      const parts = sittingParts.bind({});
+      const { child, stage, package: pkg, path, part } = r.vars({ enteredFirst: parts }).enteredFirst;
 
       return r
-        .match(parts, { child, package: pkg, part, path, stage })
-        .match(TestVisit, { child, k: 0n, stage })
-        .where(r.not(PriorPart, { package: pkg, part, path }))
-        .find({ child, part, stage });
+        .atom(parts, { child, package: pkg, part, path, stage })
+        .atom(TestVisit, { child, k: 0n, stage })
+        .select(r.antijoin(PriorPart, { package: pkg, part, path }))
+        .project({ child, part, stage });
     })
     .rule((r) => {
-      const parts = sittingParts;
-      const { child, stage, package: pkg, path, part } = g.v(parts, "enteredLater");
-      const { prior } = g.v(PriorPart, "enteredAfter");
+      const parts = sittingParts.bind({});
+      const { child, stage, package: pkg, path, part } = r.vars({ enteredLater: parts }).enteredLater;
+      const { prior } = r.vars({ enteredAfter: PriorPart }).enteredAfter;
 
       return r
-        .match(parts, { child, package: pkg, part, path, stage })
-        .match(PriorPart, { package: pkg, part, path, prior })
-        .match(PartEnd, { child, part: prior, stage })
-        .find({ child, part, stage });
+        .atom(parts, { child, package: pkg, part, path, stage })
+        .atom(PriorPart, { package: pkg, part, path, prior })
+        .atom(PartEnd, { child, part: prior, stage })
+        .project({ child, part, stage });
     });
 
   /**
    * Each ended part whose time ran out by its stop (`PartStop`, its end or a later sign of presence
    * committed before it): the end by time.
    */
-  const endedByTime = g.query(delivery).rule((r) => {
-    const { child, stage, part, at } = g.v(PartStop, "timedOutStop");
-    const { at: ranOut } = g.v(PartRunOut, "timedOutRunOut");
+  const endedByTime = g.query("endedByTime", delivery.layer).rule((r) => {
+    const { child, stage, part, at } = r.vars({ timedOutStop: PartStop }).timedOutStop;
+    const { at: ranOut } = r.vars({ timedOutRunOut: PartRunOut }).timedOutRunOut;
 
     return r
-      .match(PartStop, { at, child, part, stage })
-      .match(PartRunOut, { at: ranOut, child, part, stage })
-      .where(g.Logic.le(ranOut, g.Type.cast(at, g.numeric)))
-      .find({ child, part, stage });
+      .atom(PartStop, { at, child, part, stage })
+      .atom(PartRunOut, { at: ranOut, child, part, stage })
+      .select(g.le(ranOut, g.cast(g.numeric, at)))
+      .project({ child, part, stage });
   });
 
   /**
@@ -252,30 +152,30 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * else its writer's `by`, three rules apart by the negation of the end by time.
    */
   const partEnds = g
-    .query(delivery)
+    .query("partEnds", delivery.layer)
     .rule((r) => {
-      const { at, child, part, stage } = g.v(PartEnd, "endByTime");
+      const { at, child, part, stage } = r.vars({ endByTime: PartEnd }).endByTime;
 
       return r
-        .match(PartEnd, { at, child, part, stage })
-        .match(endedByTime, { child, part, stage })
-        .find({ at, by: PartEndedBy.handle("time"), child, part, stage });
+        .atom(PartEnd, { at, child, part, stage })
+        .atom(endedByTime.bind({}), { child, part, stage })
+        .project({ at, by: PartEndedBy.value.time, child, part, stage });
     })
     .rule((r) => {
-      const { at, child, part, stage } = g.v(PartEnd, "endByCandidate");
+      const { at, child, part, stage } = r.vars({ endByCandidate: PartEnd }).endByCandidate;
 
       return r
-        .match(PartEnd, { at, by: PartEndBy.handle("candidate"), child, part, stage })
-        .where(r.not(endedByTime, { child, part, stage }))
-        .find({ at, by: PartEndedBy.handle("candidate"), child, part, stage });
+        .atom(PartEnd, { at, by: PartEndBy.value.candidate, child, part, stage })
+        .select(r.antijoin(endedByTime.bind({}), { child, part, stage }))
+        .project({ at, by: PartEndedBy.value.candidate, child, part, stage });
     })
     .rule((r) => {
-      const { at, child, part, stage } = g.v(PartEnd, "endByEvent");
+      const { at, child, part, stage } = r.vars({ endByEvent: PartEnd }).endByEvent;
 
       return r
-        .match(PartEnd, { at, by: PartEndBy.handle("event"), child, part, stage })
-        .where(r.not(endedByTime, { child, part, stage }))
-        .find({ at, by: PartEndedBy.handle("event"), child, part, stage });
+        .atom(PartEnd, { at, by: PartEndBy.value.event, child, part, stage })
+        .select(r.antijoin(endedByTime.bind({}), { child, part, stage }))
+        .project({ at, by: PartEndedBy.value.event, child, part, stage });
     });
 
   /**
@@ -284,254 +184,236 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * and ended with no clock, an untimed clock or a timed one.
    */
   const standings = g
-    .query(delivery)
+    .query("standings", delivery.layer)
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "entryPart");
+      const { child, part, stage } = r.vars({ entryPart: sittingParts.bind({}) }).entryPart;
 
       return r
-        .match(sittingParts, { child, part, stage })
-        .where(r.not(enteredParts, { child, part, stage }))
-        .find({
+        .atom(sittingParts.bind({}), { child, part, stage })
+        .select(r.antijoin(enteredParts.bind({}), { child, part, stage }))
+        .project({
           child,
-          counted: g.Type.literal(Micros, toMicros(0n)),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
           part,
           stage,
-          standing: PartStanding.make("entry", {}),
+          standing: PartStanding.make.entry({}),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "unclockedOpenPart");
+      const { child, part, stage } = r.vars({ unclockedOpenPart: sittingParts.bind({}) }).unclockedOpenPart;
       const key = { child, part, stage };
 
       return r
-        .match(sittingParts, key)
-        .match(enteredParts, key)
-        .where(r.not(PartEnd, key), r.not(PartClock, key))
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(enteredParts.bind({}), key)
+        .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartClock, key)))
+        .project({
           ...key,
-          counted: g.Type.literal(Micros, toMicros(0n)),
-          standing: PartStanding.make("open", {}),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
+          standing: PartStanding.make.open({}),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "untimedOpenPart");
+      const { child, part, stage } = r.vars({ untimedOpenPart: sittingParts.bind({}) }).untimedOpenPart;
       const key = { child, part, stage };
-      const { banked, during } = g.v(PartClock, "untimedOpenClock");
+      const { banked, during } = r.vars({ untimedOpenClock: PartClock }).untimedOpenClock;
 
       return r
-        .match(sittingParts, key)
-        .match(PartClock, { ...key, banked, during })
-        .where(r.not(PartEnd, key), r.not(PartBudget, key), r.not(PartMinimum, key))
-        .find({
-          ...key,
-          counted: asMicros(
-            g.Num.add(
-              g.Type.base(banked),
-              g.Type.cast(
-                g.Num.sub(
-                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
-                  1n,
-                ),
-                g.numeric,
-              ),
-            ),
-          ),
-          standing: PartStanding.make("open", {}),
-        });
-    })
-    .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "flooredOpenPart");
-      const key = { child, part, stage };
-      const { banked, during } = g.v(PartClock, "flooredOpenClock");
-      const { micros: floor } = g.v(PartMinimum, "flooredOpenMinimum");
-
-      return r
-        .match(sittingParts, key)
-        .match(PartClock, { ...key, banked, during })
-        .match(PartMinimum, { ...key, micros: floor })
-        .where(r.not(PartEnd, key), r.not(PartBudget, key))
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(PartClock, { ...key, banked, during })
+        .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartBudget, key), r.antijoin(PartMinimum, key)))
+        .project({
           ...key,
           counted: asMicros(
-            g.Num.add(
-              g.Type.base(banked),
-              g.Type.cast(
-                g.Num.sub(
-                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
+            g.add(
+              banked,
+              g.cast(g.numeric, g.sub(
+                  g.sub(g.upper(during), g.lower(during)),
                   1n,
-                ),
-                g.numeric,
-              ),
+                )),
             ),
           ),
-          standing: PartStanding.make("openFloored", {
-            unlockAt: g.Num.add(
-              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
-              g.Num.sub(floor, g.Type.base(banked)),
+          standing: PartStanding.make.open({}),
+        });
+    })
+    .rule((r) => {
+      const { child, part, stage } = r.vars({ flooredOpenPart: sittingParts.bind({}) }).flooredOpenPart;
+      const key = { child, part, stage };
+      const { banked, during } = r.vars({ flooredOpenClock: PartClock }).flooredOpenClock;
+      const { micros: floor } = r.vars({ flooredOpenMinimum: PartMinimum }).flooredOpenMinimum;
+
+      return r
+        .atom(sittingParts.bind({}), key)
+        .atom(PartClock, { ...key, banked, during })
+        .atom(PartMinimum, { ...key, micros: floor })
+        .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartBudget, key)))
+        .project({
+          ...key,
+          counted: asMicros(
+            g.add(
+              banked,
+              g.cast(g.numeric, g.sub(
+                  g.sub(g.upper(during), g.lower(during)),
+                  1n,
+                )),
+            ),
+          ),
+          standing: PartStanding.make.openFloored({
+            unlockAt: g.add(
+              g.cast(g.numeric, g.lower(during)),
+              g.sub(floor, banked),
             ),
           }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "timedOpenPart");
+      const { child, part, stage } = r.vars({ timedOpenPart: sittingParts.bind({}) }).timedOpenPart;
       const key = { child, part, stage };
-      const { banked, during } = g.v(PartClock, "timedOpenClock");
-      const { micros } = g.v(PartBudget, "timedOpenBudget");
+      const { banked, during } = r.vars({ timedOpenClock: PartClock }).timedOpenClock;
+      const { micros } = r.vars({ timedOpenBudget: PartBudget }).timedOpenBudget;
 
       return r
-        .match(sittingParts, key)
-        .match(PartClock, { ...key, banked, during })
-        .match(PartBudget, { ...key, micros })
-        .where(r.not(PartEnd, key), r.not(PartMinimum, key))
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(PartClock, { ...key, banked, during })
+        .atom(PartBudget, { ...key, micros })
+        .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartMinimum, key)))
+        .project({
           ...key,
           counted: asMicros(
-            g.Logic.least(
-              g.Num.add(
-                g.Type.base(banked),
-                g.Type.cast(
-                  g.Num.sub(
-                    g.Num.sub(
-                      g.Type.base(g.Range.upper(during)),
-                      g.Type.base(g.Range.lower(during)),
+            g.least(
+              g.add(
+                banked,
+                g.cast(g.numeric, g.sub(
+                    g.sub(
+                      g.upper(during),
+                      g.lower(during),
                     ),
                     1n,
-                  ),
-                  g.numeric,
-                ),
+                  )),
               ),
-              g.Type.cast(g.Type.base(micros), g.numeric),
+              g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("openTimed", {
-            endsAt: g.Num.add(
-              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
-              g.Num.sub(g.Type.base(micros), g.Type.base(banked)),
+          standing: PartStanding.make.openTimed({
+            endsAt: g.add(
+              g.cast(g.numeric, g.lower(during)),
+              g.sub(micros, banked),
             ),
           }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "timedFlooredOpenPart");
+      const { child, part, stage } = r.vars({ timedFlooredOpenPart: sittingParts.bind({}) }).timedFlooredOpenPart;
       const key = { child, part, stage };
-      const { banked, during } = g.v(PartClock, "timedFlooredOpenClock");
-      const { micros } = g.v(PartBudget, "timedFlooredOpenBudget");
-      const { micros: floor } = g.v(PartMinimum, "timedFlooredOpenMinimum");
+      const { banked, during } = r.vars({ timedFlooredOpenClock: PartClock }).timedFlooredOpenClock;
+      const { micros } = r.vars({ timedFlooredOpenBudget: PartBudget }).timedFlooredOpenBudget;
+      const { micros: floor } = r.vars({ timedFlooredOpenMinimum: PartMinimum }).timedFlooredOpenMinimum;
 
       return r
-        .match(sittingParts, key)
-        .match(PartClock, { ...key, banked, during })
-        .match(PartBudget, { ...key, micros })
-        .match(PartMinimum, { ...key, micros: floor })
-        .where(r.not(PartEnd, key))
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(PartClock, { ...key, banked, during })
+        .atom(PartBudget, { ...key, micros })
+        .atom(PartMinimum, { ...key, micros: floor })
+        .select(r.antijoin(PartEnd, key))
+        .project({
           ...key,
           counted: asMicros(
-            g.Logic.least(
-              g.Num.add(
-                g.Type.base(banked),
-                g.Type.cast(
-                  g.Num.sub(
-                    g.Num.sub(
-                      g.Type.base(g.Range.upper(during)),
-                      g.Type.base(g.Range.lower(during)),
+            g.least(
+              g.add(
+                banked,
+                g.cast(g.numeric, g.sub(
+                    g.sub(
+                      g.upper(during),
+                      g.lower(during),
                     ),
                     1n,
-                  ),
-                  g.numeric,
-                ),
+                  )),
               ),
-              g.Type.cast(g.Type.base(micros), g.numeric),
+              g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("openTimedFloored", {
-            endsAt: g.Num.add(
-              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
-              g.Num.sub(g.Type.base(micros), g.Type.base(banked)),
+          standing: PartStanding.make.openTimedFloored({
+            endsAt: g.add(
+              g.cast(g.numeric, g.lower(during)),
+              g.sub(micros, banked),
             ),
-            unlockAt: g.Num.add(
-              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
-              g.Num.sub(floor, g.Type.base(banked)),
+            unlockAt: g.add(
+              g.cast(g.numeric, g.lower(during)),
+              g.sub(floor, banked),
             ),
           }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "unclockedEndedPart");
+      const { child, part, stage } = r.vars({ unclockedEndedPart: sittingParts.bind({}) }).unclockedEndedPart;
       const key = { child, part, stage };
-      const { at, by } = g.v(partEnds, "unclockedEnd");
+      const { at, by } = r.vars({ unclockedEnd: partEnds.bind({}) }).unclockedEnd;
 
       return r
-        .match(sittingParts, key)
-        .match(partEnds, { ...key, at, by })
-        .where(r.not(PartClock, key))
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(partEnds.bind({}), { ...key, at, by })
+        .select(r.antijoin(PartClock, key))
+        .project({
           ...key,
-          counted: g.Type.literal(Micros, toMicros(0n)),
-          standing: PartStanding.make("ended", { at, by }),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
+          standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "untimedEndedPart");
+      const { child, part, stage } = r.vars({ untimedEndedPart: sittingParts.bind({}) }).untimedEndedPart;
       const key = { child, part, stage };
-      const { at, by } = g.v(partEnds, "untimedEnd");
-      const { banked, during } = g.v(PartClock, "untimedEndedClock");
+      const { at, by } = r.vars({ untimedEnd: partEnds.bind({}) }).untimedEnd;
+      const { banked, during } = r.vars({ untimedEndedClock: PartClock }).untimedEndedClock;
 
       return r
-        .match(sittingParts, key)
-        .match(partEnds, { ...key, at, by })
-        .match(PartClock, { ...key, banked, during })
-        .where(r.not(PartBudget, key))
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(partEnds.bind({}), { ...key, at, by })
+        .atom(PartClock, { ...key, banked, during })
+        .select(r.antijoin(PartBudget, key))
+        .project({
           ...key,
           counted: asMicros(
-            g.Num.add(
-              g.Type.base(banked),
-              g.Type.cast(
-                g.Num.sub(
-                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
+            g.add(
+              banked,
+              g.cast(g.numeric, g.sub(
+                  g.sub(g.upper(during), g.lower(during)),
                   1n,
-                ),
-                g.numeric,
-              ),
+                )),
             ),
           ),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "timedEndedPart");
+      const { child, part, stage } = r.vars({ timedEndedPart: sittingParts.bind({}) }).timedEndedPart;
       const key = { child, part, stage };
-      const { at, by } = g.v(partEnds, "timedEnd");
-      const { banked, during } = g.v(PartClock, "timedEndedClock");
-      const { micros } = g.v(PartBudget, "timedEndedBudget");
+      const { at, by } = r.vars({ timedEnd: partEnds.bind({}) }).timedEnd;
+      const { banked, during } = r.vars({ timedEndedClock: PartClock }).timedEndedClock;
+      const { micros } = r.vars({ timedEndedBudget: PartBudget }).timedEndedBudget;
 
       return r
-        .match(sittingParts, key)
-        .match(partEnds, { ...key, at, by })
-        .match(PartClock, { ...key, banked, during })
-        .match(PartBudget, { ...key, micros })
-        .find({
+        .atom(sittingParts.bind({}), key)
+        .atom(partEnds.bind({}), { ...key, at, by })
+        .atom(PartClock, { ...key, banked, during })
+        .atom(PartBudget, { ...key, micros })
+        .project({
           ...key,
           counted: asMicros(
-            g.Logic.least(
-              g.Num.add(
-                g.Type.base(banked),
-                g.Type.cast(
-                  g.Num.sub(
-                    g.Num.sub(
-                      g.Type.base(g.Range.upper(during)),
-                      g.Type.base(g.Range.lower(during)),
+            g.least(
+              g.add(
+                banked,
+                g.cast(g.numeric, g.sub(
+                    g.sub(
+                      g.upper(during),
+                      g.lower(during),
                     ),
                     1n,
-                  ),
-                  g.numeric,
-                ),
+                  )),
               ),
-              g.Type.cast(g.Type.base(micros), g.numeric),
+              g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     });
 
@@ -540,51 +422,51 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * row only for a part that writes `title`).
    */
   const titles = g
-    .query(delivery)
+    .query("titles", delivery.layer)
     .rule((r) => {
-      const { package: pkg, path, start: part } = g.v(TestPart, "titledPart");
-      const { title } = g.v(TestPartTitle, "partTitle");
+      const { package: pkg, path, start: part } = r.vars({ titledPart: TestPart }).titledPart;
+      const { title } = r.vars({ partTitle: TestPartTitle }).partTitle;
 
       return r
-        .match(TestPart, { package: pkg, path, start: part })
-        .match(TestPartTitle, { package: pkg, path, start: part, title })
-        .find({ package: pkg, part, path, title: PartTitle.make("titled", { title }) });
+        .atom(TestPart, { package: pkg, path, start: part })
+        .atom(TestPartTitle, { package: pkg, path, start: part, title })
+        .project({ package: pkg, part, path, title: PartTitle.make.titled({ title }) });
     })
     .rule((r) => {
-      const { package: pkg, path, start: part } = g.v(TestPart, "untitledPart");
+      const { package: pkg, path, start: part } = r.vars({ untitledPart: TestPart }).untitledPart;
 
       return r
-        .match(TestPart, { package: pkg, path, start: part })
-        .where(r.not(TestPartTitle, { package: pkg, path, start: part }))
-        .find({ package: pkg, part, path, title: PartTitle.make("untitled", {}) });
+        .atom(TestPart, { package: pkg, path, start: part })
+        .select(r.antijoin(TestPartTitle, { package: pkg, path, start: part }))
+        .project({ package: pkg, part, path, title: PartTitle.make.untitled({}) });
     });
 
   /**
    * Each test part's place in its sitting's order, two rules apart by the negation of its range.
    */
   const placements = g
-    .query(delivery)
+    .query("placements", delivery.layer)
     .rule((r) => {
-      const { package: pkg, path, start: part } = g.v(TestPart, "placedPart");
-      const { first, last } = g.v(PartRange, "partQuestions");
+      const { package: pkg, path, start: part } = r.vars({ placedPart: TestPart }).placedPart;
+      const { first, last } = r.vars({ partQuestions: PartRange }).partQuestions;
 
       return r
-        .match(TestPart, { package: pkg, path, start: part })
-        .match(PartRange, { first, last, package: pkg, part, path })
-        .find({
+        .atom(TestPart, { package: pkg, path, start: part })
+        .atom(PartRange, { first, last, package: pkg, part, path })
+        .project({
           package: pkg,
           part,
           path,
-          questions: PartQuestions.make("placed", { first, last }),
+          questions: PartQuestions.make.placed({ first, last }),
         });
     })
     .rule((r) => {
-      const { package: pkg, path, start: part } = g.v(TestPart, "memberlessPart");
+      const { package: pkg, path, start: part } = r.vars({ memberlessPart: TestPart }).memberlessPart;
 
       return r
-        .match(TestPart, { package: pkg, path, start: part })
-        .where(r.not(PartRange, { package: pkg, part, path }))
-        .find({ package: pkg, part, path, questions: PartQuestions.make("memberless", {}) });
+        .atom(TestPart, { package: pkg, path, start: part })
+        .select(r.antijoin(PartRange, { package: pkg, part, path }))
+        .project({ package: pkg, part, path, questions: PartQuestions.make.memberless({}) });
     });
 
   /**
@@ -592,95 +474,94 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * unlimited grant, and neither, which "One budget a part" keeps apart.
    */
   const limits = g
-    .query(delivery)
+    .query("limits", delivery.layer)
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "budgetedPart");
+      const { child, part, stage } = r.vars({ budgetedPart: sittingParts.bind({}) }).budgetedPart;
       const key = { child, part, stage };
-      const { micros } = g.v(PartBudget, "partBudget");
+      const { micros } = r.vars({ partBudget: PartBudget }).partBudget;
 
       return r
-        .match(sittingParts, key)
-        .match(PartBudget, { ...key, micros })
-        .where(r.not(PartRunOut, key))
-        .find({ ...key, limit: PartLimit.make("budgeted", { micros }) });
+        .atom(sittingParts.bind({}), key)
+        .atom(PartBudget, { ...key, micros })
+        .select(r.antijoin(PartRunOut, key))
+        .project({ ...key, limit: PartLimit.make.budgeted({ micros }) });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "ranOutPart");
+      const { child, part, stage } = r.vars({ ranOutPart: sittingParts.bind({}) }).ranOutPart;
       const key = { child, part, stage };
-      const { micros } = g.v(PartBudget, "ranOutBudget");
-      const { at } = g.v(PartRunOut, "partRanOut");
+      const { micros } = r.vars({ ranOutBudget: PartBudget }).ranOutBudget;
+      const { at } = r.vars({ partRanOut: PartRunOut }).partRanOut;
 
       return r
-        .match(sittingParts, key)
-        .match(PartBudget, { ...key, micros })
-        .match(PartRunOut, { ...key, at })
-        .find({ ...key, limit: PartLimit.make("ranOut", { at, micros }) });
+        .atom(sittingParts.bind({}), key)
+        .atom(PartBudget, { ...key, micros })
+        .atom(PartRunOut, { ...key, at })
+        .project({ ...key, limit: PartLimit.make.ranOut({ at, micros }) });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "unlimitedPart");
+      const { child, part, stage } = r.vars({ unlimitedPart: sittingParts.bind({}) }).unlimitedPart;
       const key = { child, part, stage };
 
       return r
-        .match(sittingParts, key)
-        .match(PartUnlimited, key)
-        .find({ ...key, limit: PartLimit.make("unlimited", {}) });
+        .atom(sittingParts.bind({}), key)
+        .atom(PartUnlimited, key)
+        .project({ ...key, limit: PartLimit.make.unlimited({}) });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "untimedPart");
+      const { child, part, stage } = r.vars({ untimedPart: sittingParts.bind({}) }).untimedPart;
       const key = { child, part, stage };
 
       return r
-        .match(sittingParts, key)
-        .where(r.not(PartBudget, key), r.not(PartUnlimited, key))
-        .find({ ...key, limit: PartLimit.make("untimed", {}) });
+        .atom(sittingParts.bind({}), key)
+        .select(g.and(r.antijoin(PartBudget, key), r.antijoin(PartUnlimited, key)))
+        .project({ ...key, limit: PartLimit.make.untimed({}) });
     });
 
   /**
    * Each sitting's part's minimum time, two rules apart by the negation of `PartMinimum`.
    */
   const floors = g
-    .query(delivery)
+    .query("floors", delivery.layer)
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "flooredPart");
+      const { child, part, stage } = r.vars({ flooredPart: sittingParts.bind({}) }).flooredPart;
       const key = { child, part, stage };
-      const { micros } = g.v(PartMinimum, "partMinimum");
+      const { micros } = r.vars({ partMinimum: PartMinimum }).partMinimum;
 
       return r
-        .match(sittingParts, key)
-        .match(PartMinimum, { ...key, micros })
-        .find({ ...key, minimum: PartFloor.make("floored", { micros }) });
+        .atom(sittingParts.bind({}), key)
+        .atom(PartMinimum, { ...key, micros })
+        .project({ ...key, minimum: PartFloor.make.floored({ micros }) });
     })
     .rule((r) => {
-      const { child, part, stage } = g.v(sittingParts, "unflooredPart");
+      const { child, part, stage } = r.vars({ unflooredPart: sittingParts.bind({}) }).unflooredPart;
       const key = { child, part, stage };
 
       return r
-        .match(sittingParts, key)
-        .where(r.not(PartMinimum, key))
-        .find({ ...key, minimum: PartFloor.make("unfloored", {}) });
+        .atom(sittingParts.bind({}), key)
+        .select(r.antijoin(PartMinimum, key))
+        .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
-  return (sitting: SittingTerms) =>
-    g
-      .query(delivery)
+  return (child: ChildRead<DeliveryLevel<Root, Learner>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
+    child
       .rule((r) => {
-        const row = g.v(sittingParts, "clockSittingPart");
+        const row = r.vars({ clockSittingPart: sittingParts.bind({}) }).clockSittingPart;
         const key = { child: row.child, part: row.part, stage: row.stage };
-        const { counted, standing } = g.v(standings, "clockStanding");
-        const { title } = g.v(titles, "clockTitle");
-        const { questions } = g.v(placements, "clockQuestions");
-        const { limit } = g.v(limits, "clockLimit");
-        const { minimum } = g.v(floors, "clockMinimum");
+        const { counted, standing } = r.vars({ clockStanding: standings.bind({}) }).clockStanding;
+        const { title } = r.vars({ clockTitle: titles.bind({}) }).clockTitle;
+        const { questions } = r.vars({ clockQuestions: placements.bind({}) }).clockQuestions;
+        const { limit } = r.vars({ clockLimit: limits.bind({}) }).clockLimit;
+        const { minimum } = r.vars({ clockMinimum: floors.bind({}) }).clockMinimum;
 
         return r
-          .match(sittingParts, row)
-          .where(g.Logic.eq(row.child, sitting.child), g.Logic.eq(row.stage, sitting.stage))
-          .match(standings, { ...key, counted, standing })
-          .match(titles, { package: row.package, part: row.part, path: row.path, title })
-          .match(placements, { package: row.package, part: row.part, path: row.path, questions })
-          .match(limits, { ...key, limit })
-          .match(floors, { ...key, minimum })
-          .find({ ...row, counted, limit, minimum, questions, standing, title });
+          .atom(sittingParts.bind({}), row)
+          .select(g.and(g.eq(row.child, sitting.child), g.eq(row.stage, sitting.stage)))
+          .atom(standings.bind({}), { ...key, counted, standing })
+          .atom(titles.bind({}), { package: row.package, part: row.part, path: row.path, title })
+          .atom(placements.bind({}), { package: row.package, part: row.part, path: row.path, questions })
+          .atom(limits.bind({}), { ...key, limit })
+          .atom(floors.bind({}), { ...key, minimum })
+          .project({ ...row, counted, limit, minimum, questions, standing, title });
       })
-      .orderBy(["part", "asc"]);
+      .orderBy((h) => [g.asc(h.part)]);
 };

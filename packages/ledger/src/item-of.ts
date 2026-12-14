@@ -6,7 +6,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 
 /**

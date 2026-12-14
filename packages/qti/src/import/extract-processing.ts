@@ -42,10 +42,10 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
-import { RubricView } from "#qti/qti/rosters.ts";
+import { rubricViewValues } from "#qti/qti/rosters.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import {
   expressionTypings,
@@ -80,13 +80,13 @@ import type { RubricBlockView, ScorerRubric } from "#qti/qti/rubrics.ts";
  * A document's processing facts, one array of rows per relation, each row stating its package.
  */
 export interface ProcessingFacts {
-  readonly CustomOperatorCall: readonly g.Addition<typeof CustomOperatorCall>[];
-  readonly CustomOperatorDefinition: readonly g.Addition<typeof CustomOperatorDefinition>[];
-  readonly CustomOperatorOperand: readonly g.Addition<typeof CustomOperatorOperand>[];
-  readonly OperandLiteral: readonly g.Addition<typeof OperandLiteral>[];
-  readonly OperandVariable: readonly g.Addition<typeof OperandVariable>[];
-  readonly RubricBlockView: readonly g.Addition<typeof RubricBlockView>[];
-  readonly ScorerRubric: readonly g.Addition<typeof ScorerRubric>[];
+  readonly CustomOperatorCall: readonly g.CallerRow<typeof CustomOperatorCall>[];
+  readonly CustomOperatorDefinition: readonly g.CallerRow<typeof CustomOperatorDefinition>[];
+  readonly CustomOperatorOperand: readonly g.CallerRow<typeof CustomOperatorOperand>[];
+  readonly OperandLiteral: readonly g.CallerRow<typeof OperandLiteral>[];
+  readonly OperandVariable: readonly g.CallerRow<typeof OperandVariable>[];
+  readonly RubricBlockView: readonly g.CallerRow<typeof RubricBlockView>[];
+  readonly ScorerRubric: readonly g.CallerRow<typeof ScorerRubric>[];
 }
 
 /**
@@ -442,14 +442,13 @@ export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): Pr
         : "none";
     languages.set(held.path, rootLanguage.get(held.kind) ?? carried);
   }
-
-  const calls: g.Addition<typeof CustomOperatorCall>[] = [];
-  const definitions: g.Addition<typeof CustomOperatorDefinition>[] = [];
-  const operands: g.Addition<typeof CustomOperatorOperand>[] = [];
-  const variables: g.Addition<typeof OperandVariable>[] = [];
-  const literals: g.Addition<typeof OperandLiteral>[] = [];
-  const views: g.Addition<typeof RubricBlockView>[] = [];
-  const scorers: g.Addition<typeof ScorerRubric>[] = [];
+  const calls: g.CallerRow<typeof CustomOperatorCall>[] = [];
+  const definitions: g.CallerRow<typeof CustomOperatorDefinition>[] = [];
+  const operands: g.CallerRow<typeof CustomOperatorOperand>[] = [];
+  const variables: g.CallerRow<typeof OperandVariable>[] = [];
+  const literals: g.CallerRow<typeof OperandLiteral>[] = [];
+  const views: g.CallerRow<typeof RubricBlockView>[] = [];
+  const scorers: g.CallerRow<typeof ScorerRubric>[] = [];
 
   for (const held of visited) {
     const { element, kind, start } = held;
@@ -513,7 +512,7 @@ export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): Pr
           Option.match(value(element, "view"), {
             onNone: () => [],
             onSome: (list) => (list === "" ? [] : list.split(" ")),
-          }).flatMap((token) => Option.toArray(handleOf(RubricView.handles, token))),
+          }).flatMap((token) => Option.toArray(handleOf(rubricViewValues, token))),
         ),
       ];
       const scope =

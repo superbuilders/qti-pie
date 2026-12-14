@@ -40,8 +40,8 @@
  * @see {@link https://www.postgresql.org/docs/current/functions-matching.html#POSIX-SYNTAX-DETAILS | PostgreSQL, Regular Expression Details}
  */
 import { regex } from "arkregex";
-import { isNcName, nameChar, nameStart, xmlChar } from "@bjornpagen/grizzle-text/regex/xml";
-import { collapsed, replaced } from "@bjornpagen/grizzle-text/text";
+import { isNcName, nameChar, nameStart, xmlChar } from "@qti-pie/crust/regex/xml.ts";
+import { collapsed, replaced } from "@qti-pie/crust/text.ts";
 import { Array as Arr, Option, Result, Schema } from "effect";
 import type { Domain, Facet, FacetName, Primitive } from "#qti/vocab/inventory/types.ts";
 

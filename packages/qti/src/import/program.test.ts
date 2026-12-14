@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";

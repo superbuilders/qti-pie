@@ -3,7 +3,7 @@
  * a test that holds the schema's laws over the import's rows to the law oracle compares the two by
  * law name, as the oracle's breaches name them.
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Option } from "effect";
 import { lawNameOf } from "#qti/import/refusal.ts";
 

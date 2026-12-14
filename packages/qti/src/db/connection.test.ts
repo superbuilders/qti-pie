@@ -4,7 +4,7 @@
  * refusal that script gives them, a required setting left unset or empty refused, naming it, and
  * every combination of them is exhausted.
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
@@ -55,7 +55,7 @@ const work = fileURLToPath(new URL("../../work/", import.meta.url));
 /**
  * A scratch installation, as small as grizzle builds one: one relation, read by one role.
  */
-const ProbeRoot = g.schema("ConnectionProbe", [g.relation("Probe", { id: g.natural }, ["id"])], []);
+const ProbeRoot = g.schema(__v1_layer_name__awaits_ROOT_CUT_layer_map(/* v1: "ConnectionProbe" */), [g.relation("Probe", { id: g.natural }, (r) => [r.id])], []);
 
 /**
  * The scratch login's SLA: it has no calls, so nothing to bound, and its SLA is the most grizzle
@@ -80,7 +80,7 @@ const noCallsSla = { millis: 2_147_483_646 } as const;
  * key the rule refuses fails the file before any case runs.
  */
 const qtiKey = ((): g.InstallationKey => {
-  const parsed = g.parseInstallationKey("qti");
+  const parsed = __v1_g_parseInstallationKey__awaits_port(/* v1: g.parseInstallationKey("qti") */);
   if (!parsed.ok) {
     throw new Error(`the installation key qti is refused: ${parsed.error.kind}`);
   }
@@ -88,7 +88,7 @@ const qtiKey = ((): g.InstallationKey => {
   return parsed.value;
 })();
 
-const rootLogin = g.login(
+const rootLogin = __v1_g_login_principals__awaits_workload_entry_kinds(/* v1: g.login(
   ProbeRoot,
   "app",
   [
@@ -99,7 +99,7 @@ const rootLogin = g.login(
     }),
   ],
   { connections: 1, sla: noCallsSla, workload: [] },
-);
+) */);
 
 /**
  * The role space every case declares, `QTI_PIE_PG_ROLE_SPACE`: under a prefix of its own, which no
@@ -657,7 +657,7 @@ const isPasswordCommandError = (cause: unknown): cause is PasswordCommandError =
 const attemptCause = (
   failure: g.CredentialFailure | Effect.Error<SideBuild> | undefined,
 ): PasswordCommandError | undefined => {
-  assert.instanceOf(failure, g.CredentialRefused);
+  assert.instanceOf(failure, __v1_g_CredentialRefused__awaits_port(/* v1: g.CredentialRefused */));
 
   return isPasswordCommandError(failure.cause) ? failure.cause : undefined;
 };

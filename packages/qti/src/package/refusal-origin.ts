@@ -11,7 +11,7 @@
  * alone, and it sits with the package's readers rather than the importer, so the command line reads
  * a refusal without loading the importer: its startup graph reaches no `#qti/import/` module.
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Schema } from "effect";
 
 /**

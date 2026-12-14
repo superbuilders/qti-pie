@@ -26,7 +26,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { regex } from "arkregex";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";

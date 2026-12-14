@@ -1,37 +1,47 @@
 /**
  * The sitting queries of a part's end and its close (`#ledger/grading/writes.ts` closeOf) and
  * of the sitting programs (`#ledger/sitting-programs.ts`): each over the call's subject sittings,
- * the `sittings` relation parameter ({@link sittingHeading}), which a rule that reads one passes on
- * to it as its own and a program binds once, to its caller's sittings (`ChangeSet.bind`): an
+ * the `sittings` relation parameter ({@link sittingHeadingOf}), which a rule that reads one passes on
+ * to it as its own and a program binds once, to its caller's sittings (`t.bind`): an
  * application's own query, or the sitting of the item session a call names ({@link
  * sittingOfSessionOf}).
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
-import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
+import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import { SittingStanding } from "#ledger/sittings.ts";
+import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**
  * The ledger's subject sittings, the `sittings` relation parameter every sitting builder reads: a
  * sitting by its key, the learner and the stage that holds it (TestSession's for a test,
  * ItemSession's for an item's stage). Each application binds it once per program to its own query;
- * a write that names an item session binds it to {@link sittingOfSessionOf}.
+ * a write that names an item session binds it to {@link sittingOfSessionOf}. The learner is the
+ * level's own type (`ledgerOf`'s `learner`).
+ *
+ * @param delivery The Delivery level, whose learner type `child` is.
+ * @returns The heading.
  */
-export const sittingHeading = { child: LearnerId, stage: SittingKey } as const;
+export const sittingHeadingOf = (delivery: DeliveryLevel) => ({ child: delivery.learner, stage: SittingKey }) as const;
 
 /**
  * The take's sittings, the `taken` relation parameter its writes read
  * (`#ledger/sitting-programs.ts` take): a sitting an application's decision made, by its key
- * ({@link sittingHeading}), its test, the package and the path TestSession names it by, and its
+ * ({@link sittingHeadingOf}), its test, the package and the path TestSession names it by, and its
  * decision's seed, which its item sessions' seeds derive from. The application binds it once, to
  * its query of what its decision wrote, for the take and its own writes of the same sittings alike.
+ *
+ * @param delivery The Delivery level, whose learner type `child` is.
+ * @returns The heading.
  */
-export const takenHeading = {
-  ...sittingHeading,
-  package: PackageName,
-  path: EntryPath,
-  seed: DecisionSeed,
-} as const;
+export const takenHeadingOf = (delivery: DeliveryLevel) =>
+  ({
+    ...sittingHeadingOf(delivery),
+    package: PackageName,
+    path: EntryPath,
+    seed: DecisionSeed,
+  }) as const;
 
 /**
  * Each of the call's sittings with its standing (`SittingStanding`): `unstarted` before its first
@@ -41,72 +51,77 @@ export const takenHeading = {
  * transaction: a write that found its sitting in no state it acts on answers `unchanged` with the
  * standing that explains it.
  */
-export const sittingStandingOf = (delivery: DeliveryLevel) => {
-  const { SittingEnd, SittingFinal, SittingStanding, TestSession, TestSuspension, TestVisit } =
-    delivery.relations;
+export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) => {
+  const { SittingEnd, SittingFinal, TestSession, TestSuspension, TestVisit } = delivery.relations;
 
   /**
    * Each sitting's candidate session that is not suspended: its open one, or the one it ended in.
    */
-  const unsuspended = g.query(delivery).rule((r) => {
-    const { child, stage, k } = g.v(TestVisit, "unsuspendedVisit");
+  const unsuspended = g.query("unsuspended", delivery.layer).rule((r) => {
+    const { child, stage, k } = r.vars({ unsuspendedVisit: TestVisit }).unsuspendedVisit;
 
     return r
-      .match(TestVisit, { child, k, stage })
-      .where(r.not(TestSuspension, { child, k, stage }))
-      .find({ child, stage });
+      .atom(TestVisit, { child, k, stage })
+      .select(r.antijoin(TestSuspension, { child, k, stage }))
+      .project({ child, stage });
   });
 
   return g
-    .query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = g.v(sittings, "unstartedSitting");
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ unstartedSitting: sittings }).unstartedSitting;
 
       return r
-        .match(sittings, { child, stage })
-        .match(TestSession, { child, stage })
-        .where(r.not(TestVisit, { child, stage }))
-        .find({ child, stage, standing: SittingStanding.handle("unstarted") });
+        .atom(sittings, { child, stage })
+        .atom(TestSession, { child, stage })
+        .select(r.antijoin(TestVisit, { child, stage }))
+        .project({ child, stage, standing: SittingStanding.value.unstarted });
     })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = g.v(sittings, "openSitting");
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ openSitting: sittings }).openSitting;
 
       return r
-        .match(sittings, { child, stage })
-        .match(unsuspended, { child, stage })
-        .where(r.not(SittingEnd, { child, stage }))
-        .find({ child, stage, standing: SittingStanding.handle("open") });
+        .atom(sittings, { child, stage })
+        .atom(unsuspended.bind({}), { child, stage })
+        .select(r.antijoin(SittingEnd, { child, stage }))
+        .project({ child, stage, standing: SittingStanding.value.open });
     })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = g.v(sittings, "suspendedSitting");
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ suspendedSitting: sittings }).suspendedSitting;
 
       return r
-        .match(sittings, { child, stage })
-        .match(TestSuspension, { child, stage })
-        .where(r.not(unsuspended, { child, stage }), r.not(SittingEnd, { child, stage }))
-        .find({ child, stage, standing: SittingStanding.handle("suspended") });
+        .atom(sittings, { child, stage })
+        .atom(TestSuspension, { child, stage })
+        .select(
+          g.and(
+            r.antijoin(unsuspended.bind({}), { child, stage }),
+            r.antijoin(SittingEnd, { child, stage }),
+          ),
+        )
+        .project({ child, stage, standing: SittingStanding.value.suspended });
     })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = g.v(sittings, "endedSitting");
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ endedSitting: sittings }).endedSitting;
 
       return r
-        .match(sittings, { child, stage })
-        .match(SittingEnd, { child, stage })
-        .where(r.not(SittingFinal, { child, stage }))
-        .find({ child, stage, standing: SittingStanding.handle("ended") });
+        .atom(sittings, { child, stage })
+        .atom(SittingEnd, { child, stage })
+        .select(r.antijoin(SittingFinal, { child, stage }))
+        .project({ child, stage, standing: SittingStanding.value.ended });
     })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = g.v(sittings, "finalSitting");
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ finalSitting: sittings }).finalSitting;
 
       return r
-        .match(sittings, { child, stage })
-        .match(SittingFinal, { child, stage })
-        .find({ child, stage, standing: SittingStanding.handle("final") });
+        .atom(sittings, { child, stage })
+        .atom(SittingFinal, { child, stage })
+        .project({ child, stage, standing: SittingStanding.value.final });
     });
 };
 
@@ -118,22 +133,27 @@ export const sittingStandingOf = (delivery: DeliveryLevel) => {
 export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
   const { ItemSession, ResponseSnapshot } = delivery.relations;
 
-  return g.query(delivery).rule((r) => {
-    const { child, stage } = g.v(ItemSession, "session");
+  return g
+    .query("sittingOfSession", delivery.layer)
+    .params({
+      package: ResponseSnapshot.heading.package,
+      path: ResponseSnapshot.heading.path,
+      child: delivery.learner,
+      stage: ResponseSnapshot.heading.stage,
+    })
+    .rule((r, p) => {
+      const { child, stage } = r.vars({ session: ItemSession }).session;
 
-    return r
-      .match(ItemSession, {
-        child,
-        package: g.param("package", ResponseSnapshot.fields.package),
-        path: g.param("path", ResponseSnapshot.fields.path),
-        stage,
-      })
-      .where(
-        g.Logic.eq(child, g.param("child", LearnerId)),
-        g.Logic.eq(stage, g.param("stage", ResponseSnapshot.fields.stage)),
-      )
-      .find({ child, stage });
-  });
+      return r
+        .atom(ItemSession, {
+          child,
+          package: p.package,
+          path: p.path,
+          stage,
+        })
+        .select(g.and(g.eq(child, p.child), g.eq(stage, p.stage)))
+        .project({ child, stage });
+    });
 };
 
 /**
@@ -147,12 +167,17 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
 export const unendedSittingsOf = (delivery: DeliveryLevel) => {
   const { UnendedSitting } = delivery.relations;
 
-  return g.query(delivery).rule((r) => {
-    const { child, stage, package: pkg, path } = g.v(UnendedSitting, "unendedSitting");
+  return g.query("unendedSittings", delivery.layer).rule((r) => {
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+    } = r.vars({ unendedSitting: UnendedSitting }).unendedSitting;
 
     return r
-      .match(UnendedSitting, { child, package: pkg, path, stage })
-      .find({ child, package: pkg, path, stage });
+      .atom(UnendedSitting, { child, package: pkg, path, stage })
+      .project({ child, package: pkg, path, stage });
   });
 };
 
@@ -160,25 +185,59 @@ export const unendedSittingsOf = (delivery: DeliveryLevel) => {
  * The parts a close reads the members of, the `parts` relation parameter: each a sitting's part by
  * its place (`PartEnd.part`, the part's `TestPart.start`), which a grade's read binds to the parts
  * the end it grades would end, and the end's write to the parts it has just ended.
+ *
+ * @param delivery The Delivery level, whose learner type `child` is.
+ * @returns The heading.
  */
-export const partHeading = { ...sittingHeading, part: g.natural } as const;
+export const partHeadingOf = (delivery: DeliveryLevel) => ({ ...sittingHeadingOf(delivery), part: g.natural }) as const;
 
 /**
  * Each item session of the call's sittings that has a save, with its latest save's instant.
  */
-export const latestSavesOf = (delivery: DeliveryLevel) => {
+export const latestSavesOf = (queryName: string, delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
 
-  return g.query(delivery).rule((r) => {
-    const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = g.v(sittings, "savedSitting");
-    const { package: pkg, path, at } = g.v(ResponseSnapshot, "save");
+  return g
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ savedSitting: sittings }).savedSitting;
+      const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
 
-    return r
-      .match(sittings, { child, stage })
-      .match(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
-      .find({ at: r.max(at), child, package: pkg, path, stage });
-  });
+      return r
+        .atom(sittings, { child, stage })
+        .atom(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
+        .project({ at: r.max(at), child, package: pkg, path, stage });
+    });
+};
+
+/**
+ * Each item session of the one sitting a call names by its key, `child` and `stage`, that has a
+ * save, with its latest save's instant: {@link latestSavesOf}'s derivation at one sitting, which
+ * a read nested under a sitting's row binds to that row's key (a nested read binds a query's
+ * scalar parameters, never its relation parameters).
+ */
+export const latestSavesAtOf = (queryName: string, delivery: DeliveryLevel) => {
+  const { ResponseSnapshot } = delivery.relations;
+
+  return g
+    .query(queryName, delivery.layer)
+    .params(sittingHeadingOf(delivery))
+    .rule((r, p) => {
+      const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
+
+      return r
+        .atom(ResponseSnapshot, {
+          at,
+          child: p.child,
+          kind: "save",
+          package: pkg,
+          path,
+          stage: p.stage,
+        })
+        .project({ at: r.max(at), child: p.child, package: pkg, path, stage: p.stage });
+    });
 };
 
 /**
@@ -190,39 +249,45 @@ type LatestSaves = ReturnType<typeof latestSavesOf>;
 /**
  * The instant of each of the call's sittings' latest presentation.
  */
-const lastShownOf = (delivery: DeliveryLevel) => {
+const lastShownOf = (queryName: string, delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
 
-  return g.query(delivery).rule((r) => {
-    const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = g.v(sittings, "shownSitting");
-    const { at } = g.v(TestPresented, "shown");
+  return g
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ shownSitting: sittings }).shownSitting;
+      const { at } = r.vars({ shown: TestPresented }).shown;
 
-    return r
-      .match(sittings, { child, stage })
-      .match(TestPresented, { at, child, stage })
-      .find({ at: r.max(at), child, stage });
-  });
+      return r
+        .atom(sittings, { child, stage })
+        .atom(TestPresented, { at, child, stage })
+        .project({ at: r.max(at), child, stage });
+    });
 };
 
 /**
  * The member on screen in each of the call's sittings, the item of its latest presentation: what
  * a resumption presents again, and the member a linear part's end submits.
  */
-export const shownMemberOf = (delivery: DeliveryLevel) => {
+export const shownMemberOf = (queryName: string, delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
-  const lastShown = lastShownOf(delivery);
+  const lastShown = lastShownOf("lastShown", delivery);
 
-  return g.query(delivery).rule((r) => {
-    const lastShownAt = lastShown.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, stage, at } = g.v(lastShownAt, "lastShown");
-    const { package: pkg, path } = g.v(TestPresented, "onScreen");
+  return g
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const lastShownAt = lastShown.bind({ sittings: p.sittings });
+      const { child, stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
+      const { package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
 
-    return r
-      .match(lastShownAt, { at, child, stage })
-      .match(TestPresented, { at, child, package: pkg, path, stage })
-      .find({ child, package: pkg, path, stage });
-  });
+      return r
+        .atom(lastShownAt, { at, child, stage })
+        .atom(TestPresented, { at, child, package: pkg, path, stage })
+        .project({ child, package: pkg, path, stage });
+    });
 };
 
 /**
@@ -232,48 +297,52 @@ export const shownMemberOf = (delivery: DeliveryLevel) => {
  * rule, {@link closingOf}).
  */
 const partsOf = (delivery: DeliveryLevel) => {
-  const { NavigationMode, SubmissionMode, TestPart } = delivery.relations;
+  const { TestPart } = delivery.relations;
 
   return {
-    linear: g.query(delivery).rule((r) => {
-      const { package: pkg, path, start } = g.v(TestPart, "linearPart");
+    linear: g.query("linear", delivery.layer).rule((r) => {
+      const { package: pkg, path, start } = r.vars({ linearPart: TestPart }).linearPart;
 
       return r
-        .match(TestPart, {
-          navigation: NavigationMode.handle("linear"),
+        .atom(TestPart, {
+          navigation: NavigationMode.value.linear,
           package: pkg,
           path,
           start,
-          submission: SubmissionMode.handle("individual"),
+          submission: SubmissionMode.value.individual,
         })
-        .find({ package: pkg, path, start });
+        .project({ package: pkg, path, start });
     }),
     presented: g
-      .query(delivery)
+      .query("presented", delivery.layer)
       .rule((r) => {
-        const { package: pkg, path, start } = g.v(TestPart, "nonlinearPart");
+        const { package: pkg, path, start } = r.vars({ nonlinearPart: TestPart }).nonlinearPart;
 
         return r
-          .match(TestPart, {
-            navigation: NavigationMode.handle("nonlinear"),
+          .atom(TestPart, {
+            navigation: NavigationMode.value.nonlinear,
             package: pkg,
             path,
             start,
-            submission: SubmissionMode.handle("individual"),
+            submission: SubmissionMode.value.individual,
           })
-          .find({ package: pkg, path, start });
+          .project({ package: pkg, path, start });
       })
       .rule((r) => {
-        const { package: pkg, path, start } = g.v(TestPart, "simultaneousPart");
+        const {
+          package: pkg,
+          path,
+          start,
+        } = r.vars({ simultaneousPart: TestPart }).simultaneousPart;
 
         return r
-          .match(TestPart, {
+          .atom(TestPart, {
             package: pkg,
             path,
             start,
-            submission: SubmissionMode.handle("simultaneous"),
+            submission: SubmissionMode.value.simultaneous,
           })
-          .find({ package: pkg, path, start });
+          .project({ package: pkg, path, start });
       }),
   } as const;
 };
@@ -285,53 +354,65 @@ const partsOf = (delivery: DeliveryLevel) => {
  * last submission, the other. A member under QTI's default `max-attempts`, 1, is closed by its one
  * attempt (Table 7.19.1, §2.2.1); an unlimited member's next attempt begins when its last ends.
  */
-const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
+const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestSaves) => {
   const { ItemSession, ResponseSnapshot, TestMember, TestSession, UnlimitedMember } =
     delivery.relations;
   /**
    * Each item session of the call's sittings with an attempt at or after its latest save.
    */
-  const attemptedSince = g.query(delivery).rule((r) => {
-    const savesAt = saves.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, stage, at: saved } = g.v(savesAt, "sinceSave");
-    const { at } = g.v(ResponseSnapshot, "attemptSince");
+  const attemptedSince = g
+    .query("attemptedSince", delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const savesAt = saves.bind({ sittings: p.sittings });
+      const {
+        child,
+        package: pkg,
+        path,
+        stage,
+        at: saved,
+      } = r.vars({ sinceSave: savesAt }).sinceSave;
+      const { at } = r.vars({ attemptSince: ResponseSnapshot }).attemptSince;
 
-    return r
-      .match(savesAt, { at: saved, child, package: pkg, path, stage })
-      .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-      .where(g.Logic.ge(at, saved))
-      .find({ child, package: pkg, path, stage });
-  });
+      return r
+        .atom(savesAt, { at: saved, child, package: pkg, path, stage })
+        .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .select(g.ge(at, saved))
+        .project({ child, package: pkg, path, stage });
+    });
 
   return g
-    .query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = g.v(sittings, "unattemptedSitting");
-      const { package: pkg, path } = g.v(ItemSession, "unattempted");
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ unattemptedSitting: sittings }).unattemptedSitting;
+      const { package: pkg, path } = r.vars({ unattempted: ItemSession }).unattempted;
 
       return r
-        .match(sittings, { child, stage })
-        .match(ItemSession, { child, package: pkg, path, stage })
-        .where(r.not(ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
-        .find({ child, package: pkg, path, stage });
+        .atom(sittings, { child, stage })
+        .atom(ItemSession, { child, package: pkg, path, stage })
+        .select(r.antijoin(ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
+        .project({ child, package: pkg, path, stage });
     })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
+    .rule((r, p) => {
+      const sittings = p.sittings;
       const savesAt = saves.bind({ sittings });
       const attemptedSinceAt = attemptedSince.bind({ sittings });
-      const { child, stage } = g.v(sittings, "resavedSitting");
-      const { package: pkg, path: test } = g.v(TestSession, "resavedTest");
-      const { document, item, itemPackage } = g.v(TestMember, "resavedMember");
+      const { child, stage } = r.vars({ resavedSitting: sittings }).resavedSitting;
+      const { package: pkg, path: test } = r.vars({ resavedTest: TestSession }).resavedTest;
+      const { document, item, itemPackage } = r.vars({ resavedMember: TestMember }).resavedMember;
 
       return r
-        .match(sittings, { child, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document, item, itemPackage, package: pkg, path: test })
-        .match(UnlimitedMember, { item, package: pkg, path: test })
-        .match(savesAt, { child, package: itemPackage, path: document, stage })
-        .where(r.not(attemptedSinceAt, { child, package: itemPackage, path: document, stage }))
-        .find({ child, package: itemPackage, path: document, stage });
+        .atom(sittings, { child, stage })
+        .atom(TestSession, { child, package: pkg, path: test, stage })
+        .atom(TestMember, { document, item, itemPackage, package: pkg, path: test })
+        .atom(UnlimitedMember, { item, package: pkg, path: test })
+        .atom(savesAt, { child, package: itemPackage, path: document, stage })
+        .select(
+          r.antijoin(attemptedSinceAt, { child, package: itemPackage, path: document, stage }),
+        )
+        .project({ child, package: itemPackage, path: document, stage });
     });
 };
 
@@ -356,54 +437,57 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
  * A presentation after its part's end is refused ("Ended part never presented"), so every
  * presentation a close reads was made while its part was open.
  */
-const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
+export const closingOf = (queryName: string, delivery: DeliveryLevel, saves: LatestSaves) => {
   const { TestMember, TestPresented, TestSession } = delivery.relations;
   const parts = partsOf(delivery);
-  const inProgress = inProgressOf(delivery, saves);
+  const inProgress = inProgressOf("inProgress", delivery, saves);
   /**
    * The member on screen, the sitting's latest presentation: in an individual linear part, the one
    * member of it whose attempt its end may find in progress.
    */
-  const shown = shownMemberOf(delivery);
+  const shown = shownMemberOf("shown", delivery);
 
   return g
-    .query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const ending = r.relation("parts", partHeading);
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)), parts: g.relationParam(partHeadingOf(delivery)) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const ending = p.parts;
       const inProgressAt = inProgress.bind({ sittings });
-      const { child, stage, part } = g.v(ending, "presentedPart");
-      const { package: pkg, path: test } = g.v(TestSession, "presentedTest");
-      const { package: itemPackage, path: item } = g.v(TestPresented, "presentedShown");
+      const { child, stage, part } = r.vars({ presentedPart: ending }).presentedPart;
+      const { package: pkg, path: test } = r.vars({ presentedTest: TestSession }).presentedTest;
+      const { package: itemPackage, path: item } = r.vars({
+        presentedShown: TestPresented,
+      }).presentedShown;
 
       return r
-        .match(sittings, { child, stage })
-        .match(ending, { child, part, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(parts.presented, { package: pkg, path: test, start: part })
-        .match(TestPresented, { child, package: itemPackage, path: item, stage })
-        .match(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
-        .match(inProgressAt, { child, package: itemPackage, path: item, stage })
-        .find({ child, package: itemPackage, path: item, stage });
+        .atom(sittings, { child, stage })
+        .atom(ending, { child, part, stage })
+        .atom(TestSession, { child, package: pkg, path: test, stage })
+        .atom(parts.presented.bind({}), { package: pkg, path: test, start: part })
+        .atom(TestPresented, { child, package: itemPackage, path: item, stage })
+        .atom(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
+        .atom(inProgressAt, { child, package: itemPackage, path: item, stage })
+        .project({ child, package: itemPackage, path: item, stage });
     })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const ending = r.relation("parts", partHeading);
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const ending = p.parts;
       const shownAt = shown.bind({ sittings });
       const inProgressAt = inProgress.bind({ sittings });
-      const { child, stage, part } = g.v(ending, "linearPart");
-      const { package: pkg, path: test } = g.v(TestSession, "linearTest");
-      const { package: itemPackage, path: item } = g.v(shownAt, "linearShown");
+      const { child, stage, part } = r.vars({ linearPart: ending }).linearPart;
+      const { package: pkg, path: test } = r.vars({ linearTest: TestSession }).linearTest;
+      const { package: itemPackage, path: item } = r.vars({ linearShown: shownAt }).linearShown;
 
       return r
-        .match(sittings, { child, stage })
-        .match(ending, { child, part, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(parts.linear, { package: pkg, path: test, start: part })
-        .match(shownAt, { child, package: itemPackage, path: item, stage })
-        .match(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
-        .match(inProgressAt, { child, package: itemPackage, path: item, stage })
-        .find({ child, package: itemPackage, path: item, stage });
+        .atom(sittings, { child, stage })
+        .atom(ending, { child, part, stage })
+        .atom(TestSession, { child, package: pkg, path: test, stage })
+        .atom(parts.linear.bind({}), { package: pkg, path: test, start: part })
+        .atom(shownAt, { child, package: itemPackage, path: item, stage })
+        .atom(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
+        .atom(inProgressAt, { child, package: itemPackage, path: item, stage })
+        .project({ child, package: itemPackage, path: item, stage });
     });
 };
 
@@ -413,9 +497,9 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
  * the call's `parts` submit ({@link closingOf}).
  */
 export const closeReadsOf = (delivery: DeliveryLevel) => {
-  const saves = latestSavesOf(delivery);
+  const saves = latestSavesOf("saves", delivery);
 
-  return { closing: closingOf(delivery, saves), saves } as const;
+  return { closing: closingOf("closing", delivery, saves), saves } as const;
 };
 
 /**

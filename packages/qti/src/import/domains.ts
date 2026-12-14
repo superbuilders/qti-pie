@@ -18,7 +18,7 @@
  * @module
  */
 import * as gCompile from "@bjornpagen/grizzle/compile";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Predicate, Result } from "effect";
 import { once } from "#qti/grammar/closed.ts";
 

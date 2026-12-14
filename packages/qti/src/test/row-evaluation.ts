@@ -5,7 +5,7 @@
  * loads, and holds a row it builds to a check of it.
  */
 import * as gCompile from "@bjornpagen/grizzle/compile";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { assert } from "@effect/vitest";
 import { Option, Result } from "effect";
 

@@ -26,8 +26,8 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
-import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
+import { Sha256 } from "@bjornpagen/grizzle/run";
+import { compareCodePoints } from "@qti-pie/crust/text.ts";
 import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
@@ -61,10 +61,10 @@ type CellWriters = {
  * @param file - The file.
  * @returns Its digest's bytes.
  */
-const fileDigestOf = (file: Scalars["file"]): Effect.Effect<g.Sha256> => {
-  const read = g.Sha256.fromHex(file.digest.sha256);
+const fileDigestOf = (file: Scalars["file"]): Effect.Effect<Sha256> => {
+  const read = Sha256.fromHex(file.digest.sha256);
 
-  return read.ok
+  return read.tag === "Read"
     ? Effect.succeed(read.value)
     : Effect.die(
         `a file's digest is ${JSON.stringify(file.digest.sha256)}, not a SHA-256's 64 lowercase hexadecimal digits`,
@@ -171,7 +171,7 @@ const scalarOfCell: ScalarReaders = {
           Effect.all([textOf(cell, cell.contentType), textOf(cell, cell.name)]),
           ([contentType, name]) => ({
             contentType,
-            digest: { sha256: g.Sha256.toHex(cell.digest) },
+            digest: { sha256: Sha256.toHex(cell.digest) },
             name,
           }),
         )
@@ -341,7 +341,7 @@ export const identityOf = (cell: QtiSingle): string =>
         duration: ({ tag, value }) => [tag, doubleImage(value)],
         file: ({ contentType, digest, name, tag }) => [
           tag,
-          g.Sha256.toHex(digest),
+          Sha256.toHex(digest),
           contentType,
           name,
         ],

@@ -39,7 +39,7 @@
  */
 import { regex } from "arkregex";
 import { Brand, Option, Schema } from "effect";
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import { codePointOf, isXmlCharacter } from "@qti-pie/crust/charset.ts";
 import { isFloatValue } from "#afa-pnp/float.ts";
 

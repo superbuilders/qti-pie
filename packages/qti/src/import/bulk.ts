@@ -36,7 +36,7 @@
  * @module
  */
 import type { FileSystem, Path } from "effect";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import * as gDeploy from "@bjornpagen/grizzle/deploy";
 import * as gLocks from "@bjornpagen/grizzle/locks";
 import { Array as Arr, Config, Effect, Fiber, Option, Ref, Schema } from "effect";

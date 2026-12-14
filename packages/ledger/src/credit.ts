@@ -6,6 +6,8 @@
  * kind (`#ledger/grading/params.ts`), and the ledger (`#ledger.ts`) lists the roster: grizzle
  * numbers its handles from 0 in this order and never renumbers them.
  */
-import * as g from "@bjornpagen/grizzle";
 
-export const CreditKind = g.closed.ordered("CreditKind", ["none", "partial", "full"]);
+
+
+
+export * from "#ledger/credit.schema.ts"

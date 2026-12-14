@@ -15,8 +15,8 @@
  * one of the two sides.
  */
 import { regex as arkregex } from "arkregex";
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { matching } from "@bjornpagen/testing/pattern";
 import { floorSeed } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";

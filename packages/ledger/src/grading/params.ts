@@ -9,7 +9,7 @@
  */
 import type { ItemResult, MemberGrade } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
-import * as g from "@bjornpagen/grizzle";
+import { Sha256 } from "@bjornpagen/grizzle/run";
 import { Effect, Schema } from "effect";
 import { CompletionStatus } from "#ledger/ledger.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
@@ -30,7 +30,15 @@ export class GradeMismatch extends Schema.TaggedError<GradeMismatch>()("GradeMis
 /**
  * A completion status as the ledger holds it.
  */
-type Status = (typeof CompletionStatus.handles)[number];
+type Status = keyof typeof CompletionStatus.value;
+
+/**
+ * Whether a text is one of the four completion statuses the ledger holds.
+ *
+ * @param text - The text.
+ * @returns Whether it names a value of `CompletionStatus`.
+ */
+const isStatus = (text: string): text is Status => Object.hasOwn(CompletionStatus.value, text);
 
 /**
  * A row of a value list, with the item document of the attempt it is of.
@@ -69,7 +77,7 @@ export interface GradeParams {
   readonly unscored: readonly AtItem<object>[];
   readonly reads: readonly AtItem<{
     readonly duration: bigint;
-    readonly inputDigest: g.Sha256;
+    readonly inputDigest: Sha256;
     readonly readAt: bigint;
   }>[];
 }
@@ -87,8 +95,8 @@ export interface GradedAttempt {
   /**
    * The digest of the grade's whole input (its proof's `inputDigest`).
    */
-  readonly inputDigest: g.Sha256;
-  readonly package: g.Sha256;
+  readonly inputDigest: Sha256;
+  readonly package: Sha256;
   readonly path: string;
   readonly prior: MemberGrade["prior"];
   /**
@@ -104,10 +112,10 @@ export interface GradedAttempt {
  * @param digest - The digest.
  * @returns Its bytes, or the mismatch, a defect.
  */
-export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<g.Sha256> => {
-  const read = g.Sha256.fromHex(digest.sha256);
+export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<Sha256> => {
+  const read = Sha256.fromHex(digest.sha256);
 
-  return read.ok
+  return read.tag === "Read"
     ? Effect.succeed(read.value)
     : Effect.die(new GradeMismatch({ identifier: digest.sha256, reason: "digest not hex" }));
 };
@@ -122,8 +130,8 @@ export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<g.S
  */
 const statusOf = (identifier: string, status: Value): Effect.Effect<Status> => {
   const handle =
-    status.kind === "single" && status.base === "identifier"
-      ? CompletionStatus.handles.find((each) => each === status.value)
+    status.kind === "single" && status.base === "identifier" && isStatus(status.value)
+      ? status.value
       : undefined;
 
   return handle === undefined

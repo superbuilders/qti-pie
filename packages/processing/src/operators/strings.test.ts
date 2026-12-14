@@ -7,7 +7,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import type { Expression, VariableRef, VariableRole } from "#processing/ir.ts";
 import { singleBoolean } from "#processing/operators/operator.ts";
-import { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import { WholeMatcher } from "@qti-pie/crust/regex/whole.ts";
 import { foldCase, stringsOperators } from "#processing/operators/strings.ts";
 import { patternRead } from "#processing/pattern.ts";
 import { valuesOperators } from "#processing/operators/values.ts";

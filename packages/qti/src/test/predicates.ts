@@ -21,7 +21,7 @@
  * `src/grammar/purity.test.ts` holds it to that, so it imports nothing of grizzle's but types.
  */
 import { regex as arkregex } from "arkregex";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Array as Arr, Option, Order, pipe, Predicate, Schema } from "effect";
 
 /**

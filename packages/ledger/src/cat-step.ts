@@ -71,8 +71,8 @@ import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/proc
 import type { AnswerGrade, CompiledTest, MemberRef, Submitted } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
-import * as g from "@bjornpagen/grizzle";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle/schema"
+import { Sha256 } from "@bjornpagen/grizzle/run";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { choiceSequences, shuffleSeed } from "@qti-pie/plate";
@@ -121,7 +121,8 @@ import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
 import type { EndClosed, EndParams, OwnMember } from "#ledger/grading/end.ts";
-import { gradedWrite } from "#ledger/grading/shell.ts";
+import type { SumValueOf } from "#ledger/scalars.ts";
+import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
 import {
   builtInStatus,
@@ -140,7 +141,7 @@ import type { ItemOf } from "#ledger/item-of.ts";
 /**
  * How a candidate session ended (`CatSessionEndBy`).
  */
-type EndBy = (typeof CatSessionEndBy.handles)[number];
+type EndBy = keyof typeof CatSessionEndBy.value;
 
 /**
  * A variable an engine fed, at its latest feed, as the CAT read gives it (`#ledger/cat-reads.ts`
@@ -149,14 +150,14 @@ type EndBy = (typeof CatSessionEndBy.handles)[number];
  * a `variable-identifier-ref` maps), its cardinality and what else the engine gave it.
  */
 export interface KeptRows extends FedRows {
-  readonly baseType: g.VariantValueOf<typeof OutcomeBaseType.arms>;
+  readonly baseType: SumValueOf<typeof OutcomeBaseType.arms>;
   readonly cardinality: CardinalityTerm;
   readonly identifier: string;
-  readonly interpretation: g.VariantValueOf<typeof OutcomeInterpretation.arms>;
-  readonly longInterpretation: g.VariantValueOf<typeof OutcomeLongInterpretation.arms>;
-  readonly masteryValue: g.VariantValueOf<typeof OutcomeMasteryValue.arms>;
-  readonly normalMaximum: g.VariantValueOf<typeof OutcomeNormalMaximum.arms>;
-  readonly normalMinimum: g.VariantValueOf<typeof OutcomeNormalMinimum.arms>;
+  readonly interpretation: SumValueOf<typeof OutcomeInterpretation.arms>;
+  readonly longInterpretation: SumValueOf<typeof OutcomeLongInterpretation.arms>;
+  readonly masteryValue: SumValueOf<typeof OutcomeMasteryValue.arms>;
+  readonly normalMaximum: SumValueOf<typeof OutcomeNormalMaximum.arms>;
+  readonly normalMinimum: SumValueOf<typeof OutcomeNormalMinimum.arms>;
   readonly o: bigint;
   readonly s: bigint;
   readonly section: bigint;
@@ -191,7 +192,7 @@ export interface CatRows {
     readonly section: bigint;
     readonly start: bigint;
   })[];
-  readonly package: g.Sha256;
+  readonly package: Sha256;
   readonly partEnds: readonly { readonly part: bigint }[];
   readonly parts: SubmitRows["parts"];
   readonly pending: SubmitRows["pending"];
@@ -202,7 +203,7 @@ export interface CatRows {
     readonly section: bigint;
     readonly value: string;
   }[];
-  readonly ranks: readonly (ItemOf & { readonly rank: g.Sha256 })[];
+  readonly ranks: readonly (ItemOf & { readonly rank: Sha256 })[];
   readonly readAt: bigint;
   readonly registrations: readonly {
     readonly engine: string;
@@ -253,7 +254,7 @@ export interface SectionRef {
   readonly n: bigint;
   readonly path: string;
   readonly section: bigint;
-  readonly testPackage: g.Sha256;
+  readonly testPackage: Sha256;
 }
 
 /**
@@ -273,7 +274,12 @@ export type ChildPnp =
   | { readonly kind: "unstated" };
 
 export interface CatEnv<E, R> {
-  readonly luidTaken: (engine: string, luid: string) => Effect.Effect<boolean, E, R>;
+  /**
+   * Whether the session's own learner already holds a CAT session under this engine's identifier: the read is
+   * learner-scoped (`#ledger/cat-reads.ts` catLuidOf), and reuse across learners is refused at the write by
+   * CatSession's (engine, identifier) key, whatever the read saw.
+   */
+  readonly luidTaken: (child: string, engine: string, luid: string) => Effect.Effect<boolean, E, R>;
   readonly pnpOf: (child: string) => Effect.Effect<ChildPnp, E, R>;
   readonly programs: Programs<E, R>;
   readonly sectionOf: (registration: SectionRef) => Effect.Effect<Section, E, R>;
@@ -290,9 +296,9 @@ export interface CatEnv<E, R> {
  */
 const sentPnpOf = (
   profile: AccessForAllPnp,
-): { readonly digest: g.Sha256; readonly text: string } => {
+): { readonly digest: Sha256; readonly text: string } => {
   const bytes = new TextEncoder().encode(writePnpDocument({ _tag: "access-for-all-pnp", profile }));
-  return { digest: g.Sha256.ofBytes(bytes), text: Base64.encode(bytes) };
+  return { digest: Sha256.ofBytes(bytes), text: Base64.encode(bytes) };
 };
 
 /**
@@ -1031,7 +1037,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const checked =
         draft._tag === "checked"
           ? draft.checked
-          : draft.finish(yield* env.luidTaken(registration.engine, draft.luid));
+          : draft.finish(yield* env.luidTaken(rows.child, registration.engine, draft.luid));
       switch (checked.outcome) {
         case "success":
         case "warning": {
@@ -2373,7 +2379,7 @@ type EndBuilt =
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
  */
-export const catEndPart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const catEndPart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly by: CatEnded["by"];
     readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
@@ -2500,7 +2506,7 @@ const staticStart: StaticStart = { _tag: "static" };
  * @param env - What the step reads beside its row.
  * @returns The write's outcome, or the static start, which wrote nothing.
  */
-export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const catStart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
@@ -2566,7 +2572,7 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Found<CatRows>) =
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
  */
-export const catOpen = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const catOpen = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;

@@ -42,7 +42,7 @@
  *
  * @module
  */
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import {
   codePointAt,
   codePointUnits,
@@ -50,7 +50,7 @@ import {
   isAsciiDigit,
   isAsciiDigits,
   tokens,
-} from "@bjornpagen/grizzle-text/text";
+} from "@qti-pie/crust/text.ts";
 import { utf8Length } from "@bjornpagen/grizzle-text/utf8";
 import { identifierBytes } from "@qti-pie/qti/qti/limits.ts";
 import { readValue } from "@qti-pie/processing/lexical.ts";

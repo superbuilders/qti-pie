@@ -6,7 +6,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 
 /**
  * The most UTF-8 bytes of a language tag a key held.
@@ -26,7 +26,7 @@ export const literalTextBytes = 1501;
 /**
  * The most UTF-8 bytes of a text a query matched by a pattern: PostgreSQL's regex engine's.
  */
-export const matchedTextBytes = g.regexTextMaxBytes;
+export const matchedTextBytes = __v1_g_regexTextMaxBytes__awaits_port(/* v1: g.regexTextMaxBytes */);
 
 /**
  * The most UTF-8 bytes of a foreign element's local name: half of {@link matchedTextBytes}.
@@ -37,4 +37,4 @@ export const foreignNameBytes = Math.floor((matchedTextBytes - 1) / 2);
  * The most UTF-8 bytes of a decimal text a query read by a parse: grizzle's `numericText` bound.
  */
 export const parsedNumericBytes: number =
-  g.numericText.bytes.kind === "within" ? g.numericText.bytes.octets : Number.POSITIVE_INFINITY;
+  __v1_g_numericText_bytes_kind__awaits_port(/* v1: g.numericText.bytes.kind */) === "within" ? __v1_g_numericText_bytes_octets__awaits_port(/* v1: g.numericText.bytes.octets */) : Number.POSITIVE_INFINITY;

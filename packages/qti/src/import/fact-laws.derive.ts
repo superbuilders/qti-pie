@@ -19,7 +19,7 @@
  * @module
  */
 import * as gCompile from "@bjornpagen/grizzle/compile";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { writtenRelations } from "#qti/import/extract.ts";
 import type { WrittenRelation } from "#qti/import/extract.ts";
 import { QtiStored } from "#qti/qti/stored.ts";

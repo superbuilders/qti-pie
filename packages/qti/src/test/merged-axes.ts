@@ -2,7 +2,7 @@
  * A schema's families' axes, each with every law its foreign key carries, as grizzle's riding rule
  * merges them ({@link mergedAxes}): the laws one `some` refusal of a family's axis names together.
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import type { Array as Arr } from "effect";
 
 /**

@@ -29,12 +29,15 @@
  *
  * @module
  */
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import { regex } from "arkregex";
 
 /**
  * One criterion of a rubric version: its identifier and its top level.
  */
+import { rubricBodySource, rubricForms } from "#processing/rubric.schema.ts"
+export * from "#processing/rubric.schema.ts"
+
 export interface Criterion {
   readonly criterion: string;
   readonly top: number;
@@ -68,13 +71,7 @@ export type Combine =
   | { readonly k: number; readonly kind: "k-of-n" }
   | { readonly kind: "weighted"; readonly weights: ReadonlyMap<string, number> };
 
-/**
- * The forms a version's text takes, each the `use` its item's rubric block carries after `ext:`:
- * `criteria`, the rubric's criteria and instructions, which the grader's own prompt holds where it
- * names the rubric; `grading-prompt`, the whole prompt, which names the passage, the question and
- * the response it is filled with. Appended, since a form is published history.
- */
-export const rubricForms = ["criteria", "grading-prompt"] as const;
+
 
 /**
  * A form a version's text takes.
@@ -138,16 +135,7 @@ export const rubricsOf = (versions: readonly Rubric[]): Rubrics =>
  */
 export const reservedFields: ReadonlySet<string> = new Set(["feedback", "score", "zero-check"]);
 
-/**
- * A canonical body's language, which the ledger's column holds too (`@qti-pie/ledger` rubrics.ts
- * `RubricBody`), one source: XML 1.0 `Char`s but the carriage return, so it is valid UTF-8 with no
- * NUL and has a well-formed block that shows it, starting and ending with no XML white space
- * (#x20, #x9, #xA), so its block's layout is no part of it.
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-Char | XML 1.0, Char}
- */
-export const rubricBodySource =
-  "^[\\u{21}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}](?:[\\t\\n\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*[\\u{21}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}])?$";
+
 
 /**
  * A canonical body ({@link rubricBodySource}).
@@ -441,7 +429,7 @@ export const rubricBodyOf = (blocks: readonly [RubricBlock, ...RubricBlock[]]): 
 /**
  * QTI 3.0.1's namespace, of every element a rubric text block may hold.
  */
-const qti = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+export const qti = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
  * The attributes a rubric text block may write: its `use`, its `view` and its `id`.
@@ -476,7 +464,7 @@ type RubricElement = Extract<RubricNode, { readonly kind: "element" }>;
  * #xA), what {@link rubricBodyOf} trims. A carriage return in parsed character data is a `&#13;`
  * its source wrote, never layout (XML 1.0 §2.11).
  */
-const layout = regex("^[\\t\\n ]*$", "u");
+export const layout = regex("^[\\t\\n ]*$", "u");
 
 /**
  * Whether a node is layout: character data of white space alone.

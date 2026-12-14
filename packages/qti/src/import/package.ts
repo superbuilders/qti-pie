@@ -22,7 +22,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
 import type { QtiPackage } from "#qti/import/admit.ts";

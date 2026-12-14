@@ -6,43 +6,50 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { Effect } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import type { EntryPath, PackageName } from "#qti/qti/limits.ts";
-import { Qti } from "#qti/qti/schema.ts";
+import { Content, Document } from "#qti/qti/package.ts";
 
 /**
- * The key of a stored document, as grizzle terms: parent variables of the read a text attaches
- * to, or parameters.
+ * The relations {@link documentTextOf} reads, by name: a read over any level that holds them nests it.
+ */
+type TextNames = (typeof Document)["name"] | (typeof Content)["name"];
+
+/**
+ * The key of a stored document, as grizzle terms: attributes of the parent read a text is nested
+ * in, or parameters.
  */
 export interface DocumentTerms {
-  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-  readonly path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+  readonly package: g.Expr<(typeof PackageName)["ty"], never>;
+  readonly path: g.Expr<(typeof EntryPath)["ty"], never>;
 }
 
 /**
  * One document's canonical text, by its key: its `Document` row, then its `Content` row by the
- * digest, two index descents and the text's TOAST read (design T, section (b)). An application
- * attaches it inside its own read, where the key's terms are in scope: `.attach("document",
- * (served) => documentTextOf({ package: served.package, path: served.item }), "array")`.
+ * digest, two index descents and the text's TOAST read (design T, section (b)). A rule body, which
+ * an application nests inside its own read, where the key's terms are in scope:
+ * `.nest({ document: (child, served) => child.rule(documentTextOf({ package: served.package,
+ * path: served.item })) }, g.many)`.
  *
  * @param document - The document's key.
- * @returns The read, one row `{ text }` for a stored document, none for another key.
+ * @returns The rule body, one row `{ text }` for a stored document, none for another key.
  */
-export const documentTextOf = (document: DocumentTerms) =>
-  g.query(Qti).rule((r) => {
-    const { digest } = g.v(Qti.relations.Document, "document");
-    const { text } = g.v(Qti.relations.Content, "content");
+export const documentTextOf =
+  <P>(document: DocumentTerms): g.RuleBody<TextNames, P, { readonly text: g.Text }> =>
+  (r) => {
+    const { digest } = r.vars({ document: Document }).document;
+    const { text } = r.vars({ content: Content }).content;
 
     return r
-      .match(Qti.relations.Document, { digest, package: document.package, path: document.path })
-      .match(Qti.relations.Content, { digest, text })
-      .find({ text });
-  });
+      .atom(Document, { digest, package: document.package, path: document.path })
+      .atom(Content, { digest, text })
+      .project({ text });
+  };
 
 /**
  * An attribute: its local name, its namespace name (`""` for none) and its value.

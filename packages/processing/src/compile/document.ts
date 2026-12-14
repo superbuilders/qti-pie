@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { regex } from "arkregex";
 import type { Digest } from "#processing/value.ts";
 import type { Expression, ExpressionKind, VariableRef } from "#processing/ir.ts";

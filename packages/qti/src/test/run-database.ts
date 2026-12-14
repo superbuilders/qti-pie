@@ -22,7 +22,7 @@
 import { randomBytes } from "node:crypto";
 import { userInfo } from "node:os";
 import path from "node:path";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Console, Effect, FileSystem, Function, Result, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";

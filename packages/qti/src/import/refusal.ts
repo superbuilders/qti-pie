@@ -17,7 +17,7 @@
  *   its rule, and the witness grizzle gives, its key or none, which places it: a fact's key is its
  *   package, its document's path and its element's `start`.
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Array as Arr, Formatter, Option, pipe, Predicate } from "effect";
 import type { LawRefusal, RefusedLaw, RefusalDecision } from "#qti/package/refusal-origin.ts";
 import { ruleOrder, ImportRefused } from "#qti/import/rules.ts";

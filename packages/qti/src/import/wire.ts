@@ -9,7 +9,7 @@
  * @module
  */
 import { Option } from "effect";
-import * as g from "@bjornpagen/grizzle";
+import { Sha256 } from "@bjornpagen/grizzle/run";
 import type { PackageProgram } from "#qti/import/program.ts";
 import type { ImportRefused } from "#qti/import/rules.ts";
 import type { PackageFile } from "#qti/package/read.ts";
@@ -81,7 +81,7 @@ export interface WorkerReply {
  * @param value - A value of a program.
  * @returns Whether it is one.
  */
-const isDigest = (value: unknown): value is g.Sha256 =>
+const isDigest = (value: unknown): value is Sha256 =>
   typeof value === "object" &&
   value !== null &&
   !(value instanceof Uint8Array) &&
@@ -141,8 +141,8 @@ const unwired = (value: unknown): unknown => {
   }
 
   if (isWireDigest(value)) {
-    const read = g.Sha256.fromHex(value.sha256);
-    if (!read.ok) {
+    const read = Sha256.fromHex(value.sha256);
+    if (read.tag === "Refused") {
       throw new Error(`an admission worker sent ${value.sha256}, which is no digest's hex`);
     }
 

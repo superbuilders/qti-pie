@@ -3,7 +3,7 @@
  * its shape (`#ledger/value-cells.ts` `ValueRows`), its credit and its marks: what a review of the
  * sitting shows of each of its questions, `#ledger/served-item.ts` `recordAfterOf` and `judgedOf`
  * reading it into the record after the attempt and what the database judged of it.
- * An application attaches it under its own read of the sitting, so every member's attempt is part
+ * An application nests it under its own read of the sitting, so every member's attempt is part
  * of that read's one statement.
  *
  * - **The attempts**: each item session of the sitting at its latest attempt, processed or not (the
@@ -26,34 +26,34 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { Effect, Schema } from "effect";
 import { AttemptProcessing } from "#ledger/ledger.ts";
 import type { AttemptProcessingValue } from "#ledger/ledger.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import type { LearnerId, SittingKey } from "#ledger/keys.ts";
+import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.ts";
+import type { SittingKey } from "#ledger/keys.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * An attempt's key as a parent row carries it: its item session's and its instant.
  */
 export type AttemptKey = Readonly<{
-  at: g.TermOf<typeof g.instant, unknown, g.InputOrigin>;
-  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
-  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
-  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
+  at: OuterTerm<Instant>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
+  package: OuterTerm<typeof PackageName>;
+  path: OuterTerm<typeof EntryPath>;
+  stage: OuterTerm<typeof SittingKey>;
 }>;
 
 /**
  * An item session's key as a parent row carries it.
  */
 export type SessionTerms = Readonly<{
-  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
-  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
-  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
+  package: OuterTerm<typeof PackageName>;
+  path: OuterTerm<typeof EntryPath>;
+  stage: OuterTerm<typeof SittingKey>;
 }>;
 
 /**
@@ -80,24 +80,30 @@ const keyOf = (key: AttemptKey) => ({
  * @param delivery The Delivery level.
  * @returns The read, its fields the attempt's key and `state`.
  */
-export const processingOf = (delivery: DeliveryLevel) => {
+export const processingOf = (queryName: string, delivery: DeliveryLevel) => {
   const { ProcessedAttempt, ResponseSnapshot } = delivery.relations;
 
   return g
-    .query(delivery)
+    .query(queryName, delivery.layer)
     .rule((r) => {
-      const { at, child, package: pkg, path, stage } = g.v(ResponseSnapshot, "pendingAttempt");
+      const {
+        at,
+        child,
+        package: pkg,
+        path,
+        stage,
+      } = r.vars({ pendingAttempt: ResponseSnapshot }).pendingAttempt;
 
       return r
-        .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-        .where(r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }))
-        .find({
+        .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .select(r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }))
+        .project({
           at,
           child,
           package: pkg,
           path,
           stage,
-          state: AttemptProcessing.make("pending", {}),
+          state: AttemptProcessing.make.pending({}),
         });
     })
     .rule((r) => {
@@ -108,35 +114,36 @@ export const processingOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-      } = g.v(ProcessedAttempt, "processedAttempt");
+      } = r.vars({ processedAttempt: ProcessedAttempt }).processedAttempt;
 
       return r
-        .match(ProcessedAttempt, { at, child, completionStatus, package: pkg, path, stage })
-        .find({
+        .atom(ProcessedAttempt, { at, child, completionStatus, package: pkg, path, stage })
+        .project({
           at,
           child,
           package: pkg,
           path,
           stage,
-          state: AttemptProcessing.make("processed", { completionStatus }),
+          state: AttemptProcessing.make.processed({ completionStatus }),
         });
     });
 };
 
 /**
- * Give the reads of an attempt's rows over the Delivery level: `attempt`, each a read to attach
- * under a row that carries an attempt's key and its sitting's stage, by its attachment's name (the
- * every value it holds as it stands by cardinality, its
- * credit and its marks), which every reader of an attempt's rows attaches as they stand; and
- * `sitting`, a read to attach under an application's read of a sitting, by the sitting's key its
- * parent row carries: each item session of it that has an attempt, by its key, at its latest
- * attempt, with those reads attached.
+ * Give the reads of an attempt's rows over the Delivery level, each a child read a parent's
+ * `.nest` takes (`(c, outer) => ...`): `attempt`, each a read to nest under a row that carries an
+ * attempt's key, by its nested name (every value it holds as it stands by cardinality, its credit
+ * and its marks), which every reader of an attempt's rows nests as they stand; `sitting`, a read
+ * to nest under an application's read of a sitting, by the sitting's key its parent row carries:
+ * each item session of it that has an attempt, by its key, at its latest attempt, with those reads
+ * nested; `session`, the same of one item session; and `evaluations`, the sitting's latest
+ * attempts with their evaluation's rows.
  *
  * @param delivery The Delivery level.
- * @returns `attempt`, the reads of one attempt's rows, and `sitting`, the sitting's attempts, an
- *   `"array"` attachment, each row's `single`, `multiple`, `ordered` and `record` its value rows,
- *   `processing` where its response processing stands ({@link processingOf}, in the head),
- *   `credit` its credit and `marks` its mark rows.
+ * @returns `attempt`, the reads of one attempt's rows, and `sitting`, `session` and
+ *   `evaluations`, each nested `g.many`, each row's `single`, `multiple`, `ordered` and `record`
+ *   its value rows, `processing` where its response processing stands ({@link processingOf}, in
+ *   the head), `credit` its credit and `marks` its mark rows.
  */
 export const attemptRowsOf = (delivery: DeliveryLevel) => {
   const {
@@ -153,91 +160,87 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     SnapshotSingle,
   } = delivery.relations;
 
-  const singlesOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { value, variable } = g.v(SnapshotSingle, "value");
+  const singlesOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { value, variable } = r.vars({ value: SnapshotSingle }).value;
 
       return r
-        .match(SnapshotSingle, { ...keyOf(attempt), value, variable })
-        .find({ value, variable });
+        .atom(SnapshotSingle, { ...keyOf(attempt), value, variable })
+        .project({ value, variable });
     });
 
-  const multiplesOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { count, value, variable } = g.v(SnapshotMultiple, "value");
+  const multiplesOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { count, value, variable } = r.vars({ value: SnapshotMultiple }).value;
 
       return r
-        .match(SnapshotMultiple, { ...keyOf(attempt), count, value, variable })
-        .find({ count, value, variable });
+        .atom(SnapshotMultiple, { ...keyOf(attempt), count, value, variable })
+        .project({ count, value, variable });
     });
 
-  const orderedsOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { place, value, variable } = g.v(SnapshotOrdered, "value");
+  const orderedsOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { place, value, variable } = r.vars({ value: SnapshotOrdered }).value;
 
       return r
-        .match(SnapshotOrdered, { ...keyOf(attempt), place, value, variable })
-        .find({ place, value, variable });
+        .atom(SnapshotOrdered, { ...keyOf(attempt), place, value, variable })
+        .project({ place, value, variable });
     });
 
-  const recordsOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { field, value, variable } = g.v(SnapshotRecord, "value");
+  const recordsOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { field, value, variable } = r.vars({ value: SnapshotRecord }).value;
 
       return r
-        .match(SnapshotRecord, { ...keyOf(attempt), field, value, variable })
-        .find({ field, value, variable });
+        .atom(SnapshotRecord, { ...keyOf(attempt), field, value, variable })
+        .project({ field, value, variable });
     });
 
-  const creditOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { earned, kind, maximum } = g.v(AttemptCredit, "credit");
+  const creditOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { earned, kind, maximum } = r.vars({ credit: AttemptCredit }).credit;
 
       return r
-        .match(AttemptCredit, { ...keyOf(attempt), earned, kind, maximum })
-        .find({ earned, kind, maximum });
+        .atom(AttemptCredit, { ...keyOf(attempt), earned, kind, maximum })
+        .project({ earned, kind, maximum });
     });
 
-  const marksOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { copies, mark, place, value, variable } = g.v(AttemptMark, "mark");
+  const marksOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { copies, mark, place, value, variable } = r.vars({ mark: AttemptMark }).mark;
 
       return r
-        .match(AttemptMark, { ...keyOf(attempt), copies, mark, place, value, variable })
-        .find({ copies, mark, place, value, variable });
+        .atom(AttemptMark, { ...keyOf(attempt), copies, mark, place, value, variable })
+        .project({ copies, mark, place, value, variable });
     });
 
-  const unscoredOf = (attempt: AttemptKey) =>
-    g
-      .query(delivery)
-      .rule((r) =>
-        r.match(AttemptUnscored, keyOf(attempt)).find({ unscored: g.Type.literal(g.bool, true) }),
-      );
+  const unscoredOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => r.atom(AttemptUnscored, keyOf(attempt)).project({ unscored: g.bool.of(true) }));
 
-  const demandsOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { operator } = g.v(ApplicationDemand, "demand");
+  const demandsOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { operator } = r.vars({ demand: ApplicationDemand }).demand;
 
-      return r.match(ApplicationDemand, { ...keyOf(attempt), operator }).find({ operator });
+      return r.atom(ApplicationDemand, { ...keyOf(attempt), operator }).project({ operator });
     });
 
-  const repliesOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { operator } = g.v(OperatorEvaluation, "reply");
+  const repliesOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { operator } = r.vars({ reply: OperatorEvaluation }).reply;
 
-      return r.match(OperatorEvaluation, { ...keyOf(attempt), operator }).find({ operator });
+      return r.atom(OperatorEvaluation, { ...keyOf(attempt), operator }).project({ operator });
     });
 
-  const declinesOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { operator, reason } = g.v(OperatorDecline, "decline");
+  const declinesOf = (c: DeliveryRead, attempt: AttemptKey) =>
+    c.rule((r) => {
+      const { operator, reason } = r.vars({ decline: OperatorDecline }).decline;
 
       return r
-        .match(OperatorDecline, { ...keyOf(attempt), operator, reason })
-        .find({ operator, reason });
+        .atom(OperatorDecline, { ...keyOf(attempt), operator, reason })
+        .project({ operator, reason });
     });
 
-  const processing = processingOf(delivery);
+  const processing = processingOf("processing", delivery);
 
   const attempt = {
     credit: creditOf,
@@ -252,68 +255,66 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     unscored: unscoredOf,
   } as const;
 
+  /**
+   * The latest attempt of each item session of the sitting a parent row names, with where its
+   * response processing stands.
+   */
+  const sittingLatest = (c: DeliveryRead, sitting: SittingTerms) =>
+    c.rule((r) => {
+      const { at, package: pkg, path } = r.vars({ latest: LatestAttempt }).latest;
+      const { state } = r.vars({ latestProcessing: processing.bind({}) }).latestProcessing;
+      const { child, stage } = sitting;
+
+      return r
+        .atom(LatestAttempt, { at, child, package: pkg, path, stage })
+        .atom(processing.bind({}), { at, child, package: pkg, path, stage, state })
+        .project({ at, child, package: pkg, path, processing: state, stage });
+    });
+
+  /**
+   * The latest attempt of the item session a parent row names, with where its response
+   * processing stands.
+   */
+  const sessionLatest = (c: DeliveryRead, session: SessionTerms) =>
+    c.rule((r) => {
+      const { at } = r.vars({ latest: LatestAttempt }).latest;
+      const { state } = r.vars({ latestProcessing: processing.bind({}) }).latestProcessing;
+      const { child, package: pkg, path, stage } = session;
+
+      return r
+        .atom(LatestAttempt, { at, child, package: pkg, path, stage })
+        .atom(processing.bind({}), { at, child, package: pkg, path, stage, state })
+        .project({ at, child, package: pkg, path, processing: state, stage });
+    });
+
+  /**
+   * The reads nested under each latest attempt, as a review shows it.
+   */
+  const shown = {
+    credit: attempt.credit,
+    marks: attempt.marks,
+    multiple: attempt.multiple,
+    ordered: attempt.ordered,
+    record: attempt.record,
+    single: attempt.single,
+  } as const;
+
   return {
     attempt,
-    evaluations: (sitting: SittingTerms) =>
-      g
-        .query(delivery)
-        .rule((r) => {
-          const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "evaluated");
-          const { state } = g.v(processing, "evaluatedProcessing");
-
-          return r
-            .match(LatestAttempt, { at, child, package: pkg, path, stage })
-            .match(processing, { at, child, package: pkg, path, stage, state })
-            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
-            .find({ at, child, package: pkg, path, processing: state, stage });
-        })
-        .attach("unscored", attempt.unscored, "array")
-        .attach("demands", attempt.demands, "array")
-        .attach("replies", attempt.replies, "array")
-        .attach("declines", attempt.declines, "array"),
-    session: (session: SessionTerms) =>
-      g
-        .query(delivery)
-        .rule((r) => {
-          const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "latest");
-          const { state } = g.v(processing, "latestProcessing");
-
-          return r
-            .match(LatestAttempt, { at, child, package: pkg, path, stage })
-            .match(processing, { at, child, package: pkg, path, stage, state })
-            .where(
-              g.Logic.eq(child, session.child),
-              g.Logic.eq(stage, session.stage),
-              g.Logic.eq(pkg, session.package),
-              g.Logic.eq(path, session.path),
-            )
-            .find({ at, child, package: pkg, path, processing: state, stage });
-        })
-        .attach("single", attempt.single, "array")
-        .attach("multiple", attempt.multiple, "array")
-        .attach("ordered", attempt.ordered, "array")
-        .attach("record", attempt.record, "array")
-        .attach("credit", attempt.credit, "array")
-        .attach("marks", attempt.marks, "array"),
-    sitting: (sitting: SittingTerms) =>
-      g
-        .query(delivery)
-        .rule((r) => {
-          const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "latest");
-          const { state } = g.v(processing, "latestProcessing");
-
-          return r
-            .match(LatestAttempt, { at, child, package: pkg, path, stage })
-            .match(processing, { at, child, package: pkg, path, stage, state })
-            .where(g.Logic.eq(child, sitting.child), g.Logic.eq(stage, sitting.stage))
-            .find({ at, child, package: pkg, path, processing: state, stage });
-        })
-        .attach("single", attempt.single, "array")
-        .attach("multiple", attempt.multiple, "array")
-        .attach("ordered", attempt.ordered, "array")
-        .attach("record", attempt.record, "array")
-        .attach("credit", attempt.credit, "array")
-        .attach("marks", attempt.marks, "array"),
+    evaluations: (c: DeliveryRead, sitting: SittingTerms) =>
+      sittingLatest(c, sitting).nest(
+        {
+          declines: attempt.declines,
+          demands: attempt.demands,
+          replies: attempt.replies,
+          unscored: attempt.unscored,
+        },
+        g.many,
+      ),
+    session: (c: DeliveryRead, session: SessionTerms) =>
+      sessionLatest(c, session).nest(shown, g.many),
+    sitting: (c: DeliveryRead, sitting: SittingTerms) =>
+      sittingLatest(c, sitting).nest(shown, g.many),
   } as const;
 };
 

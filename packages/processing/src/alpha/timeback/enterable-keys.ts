@@ -32,7 +32,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";

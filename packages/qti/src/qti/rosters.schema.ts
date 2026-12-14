@@ -1,0 +1,352 @@
+import * as g from "@bjornpagen/grizzle/schema"
+import type { ServedType } from "#qti/qti/rosters.ts"
+
+/**
+ * Grizzle's contract `natural`, a bigint never below zero, with its law's entry: the type of every
+ * element's preorder position (`start`), every ordinal and every count a fact holds.
+ */
+export const natural = g.natural;
+
+/**
+ * A run of XML 1.0's `Char`, tabs, line feeds and carriage returns included.
+ *
+ * @see {@link https://www.w3.org/TR/xml/#NT-Char | XML 1.0, Char}
+ */
+export const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*$";
+
+/**
+ * {@link charsPattern} as a grizzle pattern: what {@link Chars} matches, and what every
+ * byte-bounded text a fact holds matches within its bound (`g.str.matchingWithin(CharsPattern,
+ * bytes)`, `#qti/qti/limits.schema.ts`).
+ */
+export const CharsPattern = g.regex(charsPattern);
+
+/**
+ * Any text a document holds as character data or an attribute's value: a run of XML `Char`s. Every
+ * byte-bounded text a fact holds cuts this language within its bound ({@link CharsPattern}). One
+ * pattern, so grizzle analyzes it once.
+ */
+export const Chars = g.str.matching(CharsPattern);
+
+/**
+ * What a document's root element is: an assessment item, a stimulus or an assessment test. A
+ * manifest is no document of `Document`: a multi-document package's manifest is a
+ * `PackageManifest` text alone. Ordered, though nothing compares roots: a derived relation over a
+ * key that holds one (Timeback's current version, keyed by its document's kind) needs an order.
+ */
+export const DocumentRoot = g.enumeration("DocumentRoot", ["item", "stimulus", "test"]);
+
+/** {@link BaseType}'s values, in its order. */
+export const baseTypeValues = [
+  "boolean",
+  "integer",
+  "float",
+  "string",
+  "identifier",
+  "uri",
+  "duration",
+  "point",
+  "pair",
+  "directedPair",
+  "file",
+] as const;
+
+/**
+ * QTI's base types, each spelled as its lexical form, in the order pantry has always coded them. A
+ * record has none ("Variables with record cardinality have no base-type", QTI 3.0.1 Table 4.5.3),
+ * so no handle stands for its absence: a record's declaration has no `TypedDeclarationName`.
+ */
+export const BaseType = g.enumeration("BaseType", baseTypeValues);
+
+/** {@link Cardinality}'s values, in its order. */
+export const cardinalityValues = [
+  "single",
+  "multiple",
+  "ordered",
+  "record",
+] as const;
+
+/**
+ * A variable's cardinality, each spelled as its lexical form (QTI 3.0.1 Table 4.5.3).
+ */
+export const Cardinality = g.enumeration("Cardinality", cardinalityValues);
+
+/**
+ * The base type an operand of a custom operator has as the registry fits it: a base type, or
+ * `unknown`, where its type is decided only when it runs, or `any`, where it may be any.
+ */
+export const ValueBase = g.enumeration("ValueBase", [...baseTypeValues, "unknown", "any"]);
+
+/**
+ * The cardinality an operand of a custom operator has as the registry fits it: a cardinality, or
+ * `unknown` and `any` as {@link ValueBase} reads them.
+ */
+export const ValueCardinality = g.enumeration("ValueCardinality", [
+  ...cardinalityValues,
+  "unknown",
+  "any",
+]);
+
+/**
+ * The kind of a variable declaration, by the element that declares it (QTI 3.0.1 §4.5).
+ */
+export const DeclarationKind = g.enumeration("DeclarationKind", [
+  "context",
+  "response",
+  "template",
+  "outcome",
+]);
+
+/**
+ * The processing a custom operator call stands in: response, outcome or template processing.
+ */
+export const ExpressionLanguage = g.enumeration("ExpressionLanguage", [
+  "response",
+  "outcome",
+  "template",
+]);
+
+/**
+ * What a custom operator's operand is, by its element: a base value, a null, a multiple or ordered
+ * container, a variable's default, a variable, or any other expression.
+ */
+export const OperandKind = g.enumeration("OperandKind", [
+  "baseValue",
+  "null",
+  "multiple",
+  "ordered",
+  "default",
+  "variable",
+  "other",
+]);
+
+/** {@link InteractionKind}'s values, in its order. */
+export const interactionKindValues = [
+  "qti-associate-interaction",
+  "qti-choice-interaction",
+  "qti-custom-interaction",
+  "qti-drawing-interaction",
+  "qti-end-attempt-interaction",
+  "qti-extended-text-interaction",
+  "qti-gap-match-interaction",
+  "qti-graphic-associate-interaction",
+  "qti-graphic-gap-match-interaction",
+  "qti-graphic-order-interaction",
+  "qti-hotspot-interaction",
+  "qti-hottext-interaction",
+  "qti-inline-choice-interaction",
+  "qti-match-interaction",
+  "qti-media-interaction",
+  "qti-order-interaction",
+  "qti-portable-custom-interaction",
+  "qti-position-object-interaction",
+  "qti-select-point-interaction",
+  "qti-slider-interaction",
+  "qti-text-entry-interaction",
+  "qti-upload-interaction",
+] as const;
+
+/**
+ * The interactions of QTI 3.0.1, each named by its element's local name.
+ */
+export const InteractionKind = g.unorderedEnumeration("InteractionKind", interactionKindValues);
+
+/** {@link NavigationMode}'s values, in its order. */
+export const navigationModeValues = ["linear", "nonlinear"] as const;
+
+/**
+ * A test part's navigation mode (QTI 3.0.1 §5.159.4, `NavigationModeEnum`).
+ */
+export const NavigationMode = g.unorderedEnumeration("NavigationMode", navigationModeValues);
+
+/** {@link SubmissionMode}'s values, in its order. */
+export const submissionModeValues = ["individual", "simultaneous"] as const;
+
+/**
+ * A test part's submission mode (QTI 3.0.1 §5.159.5, `SubmissionModeEnum`).
+ */
+export const SubmissionMode = g.unorderedEnumeration("SubmissionMode", submissionModeValues);
+
+/**
+ * The boolean settings of an item session control (QTI 3.0.1 §5.80), each named by its attribute.
+ * `max-attempts` is a number, stored apart (`MaxAttempts`).
+ */
+export const SessionSetting = g.unorderedEnumeration("SessionSetting", [
+  "allow-comment",
+  "allow-review",
+  "allow-skipping",
+  "show-feedback",
+  "show-solution",
+  "validate-responses",
+]);
+
+/**
+ * The type a media entry is served as: every type of the player's media policy
+ * (`#qti/qti/media-policy.ts`, `#qti/qti/kinded-media-policy.ts` and
+ * `#qti/qti/configuration-media-policy.ts`), which admission holds each media entry to before it
+ * is stored; or `withheld`, an entry no document references that the policy serves as no type (a
+ * stylesheet, a schema, an HTML page), stored so an export round-trips and served to no one. A
+ * referenced entry the policy does not serve is refused at admission (`media-policy-type`).
+ */
+export const MediaType = g.unorderedEnumeration("MediaType", [
+  "application/json",
+  "application/pdf",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "image/avif",
+  "image/bmp",
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/svg+xml",
+  "image/webp",
+  "text/javascript",
+  "text/vtt",
+  "video/mp4",
+  "video/ogg",
+  "video/webm",
+  "withheld",
+] as const satisfies readonly (ServedType | "withheld")[]);
+
+/**
+ * The extractor that wrote a document's facts: one deterministic function of the canonical text
+ * and its location, so a changed extractor is a new handle and never leaves stale facts under a
+ * document an older one wrote (design.md §(a), principle 6).
+ */
+export const ExtractorVersion = g.enumeration("ExtractorVersion", ["t1"]);
+
+/** {@link RubricView}'s values, in its order. */
+export const rubricViewValues = [
+  "author",
+  "candidate",
+  "proctor",
+  "scorer",
+  "testConstructor",
+  "tutor",
+] as const;
+
+/**
+ * A view a rubric block is shown in (QTI 3.0.1 §5.122.1, `ViewEnum`).
+ */
+export const RubricView = g.unorderedEnumeration("RubricView", rubricViewValues);
+
+/** {@link ExternalScored}'s values, in its order. */
+export const externalScoredValues = ["human", "externalMachine"] as const;
+
+/**
+ * Whether an outcome declared `external-scored` is scored by a human or by an external machine
+ * (QTI 3.0.1 Table 4.5.7, `ExternalScoredEnum`).
+ */
+export const ExternalScored = g.unorderedEnumeration("ExternalScored", externalScoredValues);
+
+/**
+ * The attribute a document reference's href is written in: a stimulus or item reference's `href`.
+ */
+export const ReferenceAttribute = g.unorderedEnumeration("ReferenceAttribute", ["href"]);
+
+/**
+ * A trait of an item a test member names, written at the test's publish from the item's own facts
+ * (its `ItemMode`, `Interaction` and `TypedDeclarationName`): what delivery's cross-document rules
+ * read without reading the item's package.
+ */
+export const ItemTraitKind = g.unorderedEnumeration("ItemTraitKind", [
+  "adaptive",
+  "templateProcessing",
+  "upload",
+  "fileDeclaration",
+  "unscored",
+  "partialCredit",
+  "autoplay",
+]);
+
+/**
+ * The role of an adaptive section's reference (CAT 1.0): its engine's settings, its usage data or
+ * its metadata.
+ */
+export const AdaptiveRefRole = g.enumeration("AdaptiveRefRole", [
+  "settings",
+  "usagedata",
+  "metadata",
+]);
+
+/**
+ * What a document reference is: a stimulus reference of an item, or an item reference of a test.
+ */
+export const ReferenceKind = g.unorderedEnumeration("ReferenceKind", ["stimulusRef", "itemRef"]);
+
+/**
+ * Where a reference's href resolves: `entry`, a document of its own package; `external`, outside
+ * the package, which a TimeBack version resolves by its stored key (`ReferenceTarget`); `document`,
+ * a place in its own document.
+ */
+export const ReferenceScope = g.unorderedEnumeration("ReferenceScope", [
+  "entry",
+  "external",
+  "document",
+]);
+
+/**
+ * The root a reference's target has, by the reference's kind: a stimulus reference names a
+ * stimulus, an item reference an item.
+ */
+export const RefKindRoot = g.constant(
+  "RefKindRoot",
+  { kind: ReferenceKind.one, root: DocumentRoot.one },
+  (r) => [r.kind, r.root],
+  [
+    { kind: ReferenceKind.value.itemRef, root: DocumentRoot.value.item },
+    { kind: ReferenceKind.value.stimulusRef, root: DocumentRoot.value.stimulus },
+  ],
+);
+
+/**
+ * What a scope-owning element is: an item's root, a test itself, a test part, a section, or a test
+ * member (an item reference). Every time limit, session control and rubric block names one.
+ */
+export const ScopeKind = g.enumeration("ScopeKind", [
+  "item",
+  "test",
+  "part",
+  "section",
+  "member",
+]);
+
+/** {@link UndeliveredRule}'s values, in its order. */
+export const undeliveredRuleValues = [
+  "test-undelivered-element",
+  "test-section-rubric",
+  "test-printed-variable",
+  "test-time-limits-scope",
+  "test-min-time-bound",
+  "test-min-exceeds-max-time",
+  "test-multipart-root-time-limits",
+  "test-max-time-bound",
+  "test-both-root-and-part-time-limits",
+  "test-item-ref-control-outside-individual",
+  "test-disallow-skipping",
+  "test-allow-comment",
+  "test-validate-responses-outside-individual",
+  "test-max-attempts-value",
+  "test-unlimited-attempts-outside-individual",
+  "test-ordering-extension",
+  "test-shuffle-nested-section",
+  "test-shuffle-fixed-item-ref",
+  "test-section-ref",
+  "test-section-include",
+  "test-adaptive-refused",
+  "test-selection-with-replacement",
+  "test-item-ref-unresolved",
+  "test-adaptive-nonlinear",
+  "test-adaptive-simultaneous",
+] as const;
+
+/**
+ * The test-local rules a test breaks where the runtime does not deliver it: the ledger's 18
+ * test-local delivery clauses (`delivery.ts`), pantry's own deliverable-test causes and delivery's
+ * rules 23 and 24 (design.md §(a), "Delivery's undelivered checks"), judged at admission and stored
+ * as sparse `UndeliverableTest` rows, so a delivered test is one negation probe.
+ */
+export const UndeliveredRule = g.unorderedEnumeration("UndeliveredRule", undeliveredRuleValues);

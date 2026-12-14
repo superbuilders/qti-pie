@@ -1,0 +1,159 @@
+import * as g from "@bjornpagen/grizzle/schema"
+import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
+import { named } from "#ledger/laws.schema.ts"
+import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
+import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
+
+/**
+ * The Sessions level over the ledger's stored relations.
+ *
+ * @param root - The installation's root, which names its layer (`${root}_sessions`).
+ * @param ledger - The Ledger level.
+ * @returns The level with ItemSession and the laws that hold each session's facts
+ * to it, and every declaration the levels to it build that no level record carries.
+ */
+export const itemSessionsOf = <const Root extends string, const Learner extends LearnerType>(
+  root: Root,
+  ledger: LedgerLevel<Root, Learner>,
+) => {
+  const {
+    AdaptivePoolItem,
+    ItemStage,
+    MemberPlace,
+    ResponseSnapshot,
+    TestMember,
+    TestPresented,
+    TestSession,
+  } = ledger.relations;
+
+  /**
+   * Each sitting's item sessions with the decision seed its sitting draws under: a test's
+   * sitting's one per member of its test but a pool item, by the member's item, its package and
+   * its document (`TestMember`'s `itemPackage` and `document`, the test's own package or the one
+   * its item ref names, spec reading `package-item-ref`); one per pool item its sitting placed; and
+   * an item stage's its one item.
+   */
+  const stagedItems = g
+    .query("stagedItems", ledger.layer)
+    .rule((r) => {
+      const {
+        child,
+        stage,
+        package: testPackage,
+        path: test,
+        seed,
+      } = r.vars({ testSitting: TestSession }).testSitting;
+      const { document, itemPackage, start } = r.vars({ sittingMember: TestMember }).sittingMember;
+
+      return r
+        .atom(TestSession, { child, package: testPackage, path: test, seed, stage })
+        .atom(TestMember, { document, itemPackage, package: testPackage, path: test, start })
+        .select(r.antijoin(AdaptivePoolItem, { package: testPackage, path: test, start }))
+        .project({ child, package: itemPackage, path: document, seed, stage });
+    })
+    .rule((r) => {
+      const {
+        child,
+        stage,
+        package: testPackage,
+        path: test,
+        seed,
+      } = r.vars({ poolSitting: TestSession }).poolSitting;
+      const { package: itemPackage, path } = r.vars({ placedPoolItem: MemberPlace }).placedPoolItem;
+
+      return r
+        .atom(TestSession, { child, package: testPackage, path: test, seed, stage })
+        .atom(MemberPlace, { child, package: itemPackage, path, stage })
+        .atom(AdaptivePoolItem, { document: path, itemPackage, package: testPackage, path: test })
+        .project({ child, package: itemPackage, path, seed, stage });
+    })
+    .rule((r) => {
+      const { child, stage, package: pkg, path, seed } = r.vars({ itemStage: ItemStage }).itemStage;
+
+      return r
+        .atom(ItemStage, { child, package: pkg, path, seed, stage })
+        .project({ child, package: pkg, path, seed, stage });
+    });
+
+  /** The rules of SittingStage, one per arm of its union. */
+const SittingStageRules = g
+      .query("SittingStageRules", ledger.layer)
+      .rule((r) => {
+        const { child, stage } = r.vars({ testStage: TestSession }).testStage;
+
+        return r.atom(TestSession, { child, stage }).project({ child, stage, test: g.bool.of(true) });
+      })
+      .rule((r) => {
+        const { child, stage } = r.vars({ itemStage: ItemStage }).itemStage;
+
+        return r.atom(ItemStage, { child, stage }).project({ child, stage, test: g.bool.of(false) });
+      })
+
+/**
+   * Each stage by what it delivers: a test's sitting (`test` true) or an item stage (`test` false).
+   * A stage is one of them, never both ("One sitting a stage"), so its item sessions are one
+   * sitting's.
+   */
+  const SittingStage = g.derivedRelation("SittingStage", (r) => { const source = SittingStageRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, stage: row.stage, test: row.test }).project({ child: row.child, stage: row.stage, test: row.test }) });
+
+  const ItemSession = g.derivedRelation(
+    "ItemSession",
+    (r) => {
+      const { child, stage, package: pkg, path } = r.vars({ session: stagedItems.bind({}) }).session;
+
+      return r
+        .atom(stagedItems.bind({}), { child, package: pkg, path, stage })
+        .project({ child, package: pkg, path, stage });
+    },
+  );
+
+  /**
+   * CAT 1.0's registrations' derived relations and laws (`#ledger/cat/registrations.ts`).
+   */
+  const catRegistrations = catRegistrationViewsOf(ledger);
+
+  /**
+   * The declarations the level builds that no level record carries, its base's first: every query its relations
+   * and laws read.
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...ledger.declarations,
+    stagedItems,
+    SittingStageRules,
+    ...catRegistrations.declarations,
+  ];
+
+  return {
+    ...levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
+      named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
+      named(
+        "Snapshot of its session",
+        g.inclusion(
+          "ResponseSnapshot_child_stage_package_path_in_ItemSession_child_stage_package_path", g.hidden, g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
+          g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
+        ),
+      ),
+      named(
+        "Presented item session",
+        g.inclusion(
+          "TestPresented_child_stage_package_path_in_ItemSession_child_stage_package_path", g.hidden, g.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
+          g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
+        ),
+      ),
+      ...catRegistrations.laws,
+    ]),
+    /** The registry's roster enumerations, carried up so a level built on this one reads them. */
+    enumerations: ledger.enumerations,
+    /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
+    learner: ledger.learner,
+    declarations,
+  };
+};
+
+/**
+ * The sessions level: the ledger's stored relations with its derived item sessions, the level the
+ * delivery level is built over.
+ */
+export type SessionsLevel<Root extends string, Learner extends LearnerType> = ReturnType<
+  typeof itemSessionsOf<Root, Learner>
+>;

@@ -26,7 +26,7 @@
  * `qti-companion-materials-info`.
  */
 import { regex } from "arkregex";
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Array as Arr, Context, Effect, FileSystem, Layer, Option, Ref } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";

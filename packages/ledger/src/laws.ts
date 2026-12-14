@@ -9,7 +9,10 @@
  * A relation's primary key, a generated field, a text type's pattern and a contract take theirs
  * at their declarations the same way.
  */
-import * as g from "@bjornpagen/grizzle";
+
+
+import { named } from "#ledger/laws.schema.ts"
+export * from "#ledger/laws.schema.ts"
 
 /**
  * QTI 3.0.1's information model, the page every QTI source names an anchor of.
@@ -291,7 +294,7 @@ export const ledgerLaws = {
   },
   "Learner id": {
     source:
-      "src/keys.ts LearnerId: 'an opaque text of one byte or more the application assigns ... of at most learnerIdBytes UTF-8 bytes' (69, edullm's Clerk user ids)",
+      "src/ledger.schema.ts ledgerOf's learner: the application's own type of a learner, which QTI names nowhere (a candidate is the delivery system's own); every learner position of the ledger (each `child`, the Learner lock group's key, each read's `child` parameter) is typed by that one value, and the grader is scoped by it (src/grader-access.schema.ts)",
   },
   "Least first": {
     source: `${info}#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum: 'pair' - 'The association is undirected so (A,B) and (B,A) are equivalent'): 'pair its two identifiers in code-point order, least and greatest, so the two orders of one pair are one value' (src/scalars.ts QtiValue)`,
@@ -364,7 +367,7 @@ export const ledgerLaws = {
       "src/rubrics.ts RubricAllAny, RubricKOfN: an all-of-any-of version's points and a k-of-n version's k, one a version",
   },
   "One attempt": {
-    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.ts)`,
+    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.schema.ts)`,
   },
   "One budget a part": {
     source:
@@ -642,6 +645,9 @@ export const ledgerLaws = {
   "Reported attempt processed": {
     source: `${catIg} §2.4 ('The results sent to the CAT engine include the values set in the Step 2 processing'), §4.3.1: every reported attempt is a ProcessedAttempt of its item at its instant (a skip's DefaultSubmission among them), committed at or before its submission's claim, of a submission of the session, its item a pool item of the session's section (spec readings cat-processed-before-submit, cat-skipped-item; src/cat-sessions.ts CatSubmissionAttempt; src/cat-session-laws.ts)`,
   },
+  "Reported at its processing": {
+    source: `${catIg} §4.3.1 (a report holds every item attempted): a reported item's attempt is the processed attempt it reports, at that attempt's own instant, which the report projects from the attempt it joins (v1 cat-writes.ts reports: LatestAttempt's at, joined to ProcessedAttempt at that at), so no write stores a reported attempt at any other instant (src/cat-sessions.schema.ts CatSubmissionAttempt, src/ledger.schema.ts ProcessedAttempt)`,
+  },
   "Reported once": {
     source: `${catIg} §4.3.1 (a report holds every item attempted): an item's closing attempt is first reported by one submission, and reported by every later one from then on, so the first is one row an item and sitting (spec reading cat-flow; src/cat-sessions.ts CatSubmissionAttempt)`,
   },
@@ -863,24 +869,12 @@ export type LedgerLawName = keyof typeof ledgerLaws;
 /**
  * A declaration `g.law` takes, which it holds to state a law of its own.
  */
-type LawDeclaration = Parameters<typeof g.law>[1];
+export type LawDeclaration = unknown;
 
 /**
  * A declaration `S` as `g.law` takes it, read off `g.law`'s own parameter so the declaration keeps
  * its own type through {@link named}.
  */
-type Filed<S extends LawDeclaration> = Parameters<typeof g.law<string, S>>[1];
+export type Filed<S extends LawDeclaration> = S;
 
-/**
- * A declaration with its law's catalog entry, grizzle's `law` of the name and its source: a
- * statement, a relation (its primary key's law), a sealed unit, a domain or a text type (its
- * pattern's).
- *
- * @param name The law's name in {@link ledgerLaws}.
- * @param declaration The declaration the law comes from.
- * @returns The declaration's copy, carrying the entry, which the level declares and reads.
- */
-export const named = <const S extends LawDeclaration>(
-  name: LedgerLawName,
-  declaration: Filed<S>,
-): S => g.law<string, S>({ name, source: ledgerLaws[name].source }, declaration);
+

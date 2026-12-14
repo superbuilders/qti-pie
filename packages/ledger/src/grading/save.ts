@@ -22,9 +22,8 @@ import type { AnswerRows } from "#ledger/grading/answer.ts";
 import type { Programs } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
-import { gradedWrite } from "#ledger/grading/shell.ts";
+import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 
 /**
  * What a save did: stored, with its write's outcome; refused by its tier (a) admission, which
@@ -89,7 +88,7 @@ export const saveParamsOf = Effect.fnUntraced(function* saveParamsOf<E, R>(
  * @param programs - The compiled programs.
  * @returns What the save did.
  */
-export const saveSitting = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const saveSitting = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<AnswerRows>, E, RR>;
     readonly write: (params: SaveParams) => Effect.Effect<Outcome, W, WR>;

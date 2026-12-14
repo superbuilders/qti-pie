@@ -19,7 +19,7 @@
  * @module
  */
 import type { SittingKeyValue } from "#ledger/keys.ts";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { gradePart, gradeSitting, proofOf } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -35,9 +35,8 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
-import { gradedWrite } from "#ledger/grading/shell.ts";
+import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   builtInStatus,
   sittingInputOf,
@@ -520,7 +519,7 @@ export const endParamsOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
  * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
  * @returns The write's outcome.
  */
-export const endPartGraded = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const endPartGraded = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
     readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;

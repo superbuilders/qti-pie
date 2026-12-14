@@ -74,7 +74,7 @@ import { extensionMediaTypes } from "#qti/qti/media-policy.ts";
 import { PackagePath } from "#qti/qti/limits.ts";
 import { lawTable } from "#qti/vocab/laws.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 
 /**
  * The roots a stored document has: an item, a stimulus or a test (`DocumentRoot`).

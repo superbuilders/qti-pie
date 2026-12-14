@@ -1,36 +1,10 @@
 /**
- * The ledger's keys and texts its writers brand their values with, which load no schema: a
- * learner's id, a sitting's key, a scorer's id and any text.
+ * The ledger's keys and texts as their writers hold them, which load no schema: a sitting's key, a
+ * scorer's id and any text. A learner's type is the application's own, `ledgerOf`'s `learner`. Each
+ * host value is a plain type: grizzle Next brands no host value of a domain here (its generated
+ * module states each domain's alias), so the brands and mints v1 gave them are gone, a hard cutover.
  */
-import * as g from "@bjornpagen/grizzle";
-import { named } from "#ledger/laws.ts";
-
-/**
- * The most UTF-8 bytes of a learner's id: the widest id an installation keys a learner by. edullm's
- * are Clerk user ids, `user_` and at most 64 ASCII letters or digits, 69 bytes.
- *
- * @limitKind derived
- * @owner the QTI ledger
- * @unit UTF-8 bytes
- * @scope every learner id a ledger key holds
- * @derivation `user_` (5 bytes) and Clerk's at most 64 ASCII letters or digits, the bound edullm's Clerk user id states
- * @observed REPRKEY's scan of the real ledger keys: a learner's id's p99.9 32 bytes
- */
-const learnerIdBytes = 69;
-
-/**
- * A text of one character or more: a text single's value (`identifier`, `string`, `uri`), since QTI
- * reads the empty string as NULL (information model, isNull), a file's name, since an empty name
- * names no file (plate's `parseLexical`), a learner's id and a scorer's id.
- */
-export const someText = named("Nonempty text", g.str.regex("^.+$", "su"));
-
-/**
- * A learner's id: an opaque text of one byte or more the application assigns, which QTI names
- * nowhere (a candidate is the delivery system's own), of at most {@link learnerIdBytes} UTF-8 bytes.
- * An application's own level states what it is (edullm's Identity level: a Clerk user).
- */
-export const LearnerId = named("Learner id", g.str.and(g.str.bytes(learnerIdBytes), someText));
+export * from "#ledger/keys.schema.ts"
 
 /**
  * A sitting's key: the opaque key the application assigns the sitting it serves a learner in (its
@@ -40,42 +14,4 @@ export const LearnerId = named("Learner id", g.str.and(g.str.bytes(learnerIdByte
  * variable: edullm's is its decision's instant, in microseconds since the Unix epoch, a nonnegative
  * bigint; any nonnegative bigint is one.
  */
-export const sittingKeyKey = Symbol("SittingKey");
-
-export const SittingKey = named(
-  "Sitting key",
-  g.domain(sittingKeyKey, "SittingKey", g.int8, (k) => g.Num.within(k, 0n, 2n ** 63n - 1n)),
-);
-
-/**
- * A sitting's key as an application states it: edullm's decision's instant, any nonnegative bigint.
- */
-export const toSittingKey = g.mintOf(sittingKeyKey);
-
-/**
- * A sitting's key as a value: a bigint minted under the key's contract.
- */
-export type SittingKeyValue = g.Marked<bigint, typeof sittingKeyKey>;
-
-/**
- * A decision's seed: the version 4 UUID an application's decision draws for a sitting, which every
- * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
- * the same sitting draws the same at every read.
- */
-export const decisionSeedKey = Symbol("DecisionSeed");
-
-export const DecisionSeed = named(
-  "Decision seed",
-  g.domain(decisionSeedKey, "DecisionSeed", g.uuid),
-);
-
-/**
- * A decision's seed as an application draws it: a version 4 UUID in its canonical lowercase text.
- */
-export const toDecisionSeed = g.mintOf(decisionSeedKey);
-
-/**
- * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an
- * email, which no law reads. Its pattern admits everything, so grizzle installs it as plain text.
- */
-export const anyText = g.str.regex("^.*$", "su");
+export type SittingKeyValue = bigint;

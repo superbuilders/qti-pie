@@ -11,7 +11,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Effect } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#qti/import/admit.ts";
 import { lawBreachesOf } from "#qti/import/fact-laws.ts";

@@ -13,7 +13,7 @@
  * @module
  */
 import type { Rubric } from "#processing/rubric.ts";
-import type { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import type { WholeMatcher } from "@qti-pie/crust/regex/whole.ts";
 import type { BoundOperator, InlineEntry, RecordedEntry } from "#processing/operator.ts";
 import type { OperatorSite } from "#processing/run.ts";
 import type { BaseType, Null, Single, Value, ValueType } from "#processing/value.ts";

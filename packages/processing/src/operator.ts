@@ -52,6 +52,9 @@ import type {
  * record, a base type in any cardinality but a record's (`single-or-container`: a single, a
  * multiple or an ordered of it), or any present value.
  */
+import { graderChecks } from "#processing/operator.schema.ts"
+export * from "#processing/operator.schema.ts"
+
 export type TypeSpec =
   | ValueType
   | { readonly base: BaseType; readonly cardinality: "single-or-container" }
@@ -248,15 +251,7 @@ export type EssayOperand =
   | { readonly at: number; readonly kind: "operand" }
   | { readonly kind: "none" };
 
-/**
- * The zero-checks a grader replies, beside those its operator computes with no request
- * (`rubric-score`'s blank and repeat): the student refused the task or did not try it, an unfilled
- * template placeholder among the non-attempts (`refusal`); typed the passage back beyond a short
- * quotation used as evidence (`copied`); edited a sentence other than the one the question gives
- * (`wrong-sentence`); or answered beside the task asked, off its topic, a joke, missing the
- * question, or a sentence of the wrong type (`off-prompt`). Each scores 0; a later check appends.
- */
-export const graderChecks = ["refusal", "copied", "wrong-sentence", "off-prompt"] as const;
+
 
 /**
  * A zero-check a grader replies.

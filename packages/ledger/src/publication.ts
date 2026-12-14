@@ -35,16 +35,14 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { Sha256 } from "@bjornpagen/grizzle/run";
 import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
 import { domainsHeldOf } from "@qti-pie/qti/import/qti-domains.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
-import { PackageName, QtiIdentifier, nameHexOf } from "@qti-pie/qti/qti/limits.ts";
-import { insertPackageWrite, itemTraitsOf, qtiWrites } from "@qti-pie/qti/qti/logins.ts";
-import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
-import { Qti } from "@qti-pie/qti/qti/schema.ts";
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts"
+
+
 import {
   acceptedItem,
   acceptedTest,
@@ -65,22 +63,22 @@ import type { CompiledItem, CompiledTest, Rubrics, ValueSize } from "@qti-pie/pr
 import { Effect, Option, Result } from "effect";
 import { textInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { publishedRubricRowsOf, rubricWrites } from "#ledger/rubrics.ts";
+
+import { publishedRubricRowsOf } from "#ledger/rubrics.ts"
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
-/**
- * The relations a publication writes beside pantry's, by name and by the mode a role writes each
- * by: the compile's verdicts and the item refs whose item holds an application of a recorded class,
- * closed, so the publisher's insert list names them.
- */
-const publicationWrites = {
-  CompileVerdict: "insert",
-  RecordedItemRef: "insert",
-  ...rubricWrites,
-} as const;
+import { RubricApplied } from "#ledger/rubrics.ts"
+
+
+
+
+import { RubricUse } from "#ledger/rubrics.ts"
+
+
+export * from "#ledger/publication.schema.ts"
+
 
 /**
  * One document of a package as pantry admitted it: its path, its root and its canonical text, the
@@ -262,15 +260,25 @@ export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* r
  * own (spec reading `package-item-ref`), each a member of the publisher's own workload
  * ({@link publisherOf}): the traits of their items (pantry's `itemTraitsOf`) and their items that
  * hold an application of a recorded class ({@link recordedItemsOf}). A write that founds a package
- * reads no other package's rows, so its caller reads them; the laws over what it states ("Every
+ * reads no other package's rows, so its caller reads them, each a read of the publisher's login
+ * bound by the caller (`R.read(program, input, who)`); the laws over what it states ("Every
  * trait stated", "Trait of its item", "Recorded at its item", "Every recorded item stated") hold
  * it to them at its COMMIT.
  */
-export interface ForeignReads {
-  readonly itemTraitsOf: Pick<gRuntime.MemberHandle<typeof itemTraitsOf>, "once">;
-  readonly recordedItemsOf: Pick<
-    gRuntime.MemberHandle<ReturnType<typeof publisherOf>["recordedItemsOf"]>,
-    "once"
+export interface ForeignReads<Trait, E, R> {
+  /** pantry's `itemTraitsOf`: the traits of the items of the given packages. */
+  readonly itemTraitsOf: (input: {
+    readonly packages: readonly { readonly package: Sha256 }[];
+  }) => Effect.Effect<
+    Iterable<{ readonly package: Sha256; readonly path: string; readonly trait: Trait }>,
+    E,
+    R
+  >;
+  /** {@link publisherOf}'s `recordedItemsOf`: one package's items that hold an application of a recorded class. */
+  readonly recordedItemsOf: (input: { readonly package: Sha256 }) => Effect.Effect<
+    Iterable<{ readonly path: string }>,
+    E,
+    R
   >;
 }
 
@@ -288,7 +296,7 @@ export interface ForeignReads {
  */
 export const foreignRecordedOf = <
   Ref extends {
-    readonly itemPackage: g.Sha256;
+    readonly itemPackage: Sha256;
     readonly itemPath: string;
     readonly path: string;
     readonly start: bigint;
@@ -346,15 +354,16 @@ export const foreignRecordedOf = <
  *   publishes them (C6's form-kit export): every version an item's `rubric-score` names, whether or
  *   not an earlier package published it, so its items compile against them and its use of each is
  *   held to the version stored.
- * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
+ * @returns `input`, what the publisher's `publish` takes (`R.write(publish, input, who)`), its
+ *   parameters: each relation's rows by its name and the package, the media files to store first, and the
  *   read-aloud refusals, which hold only plate's (`SpeechRefused`); pantry's `ImportRefused` where
  *   its admission refuses the package, and `RubricMisfit` (`#ledger/rubrics.ts`) where a version's
  *   parts do not fit, each of which publishes nothing; or `PrintedTextTooLarge` or
  *   `RubricPrintedTextTooLarge` naming the first document refused.
  */
-export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
+export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf<Trait, E, R>(
   pkg: QtiPackage,
-  reads: ForeignReads,
+  reads: ForeignReads<Trait, E, R>,
   rubrics: readonly PublishedRubric[],
 ) {
   const rows = yield* admitPackage(pkg, packageNameOf(pkg));
@@ -368,32 +377,25 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   yield* printedTextOf(rows.documents, items, tests);
   const readAloudRefused = yield* readAloudRefusedOf(hex, rows.documents);
   const traits = yield* foreignTraitsOf(rows.package, rows.foreign, (itemPackages) =>
-    reads.itemTraitsOf.once({
-      facts: {},
-      params: { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
-    }),
+    reads.itemTraitsOf({ packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) }),
   );
   const recorded = yield* foreignRecordedOf(rows.foreign, (itemPackage) =>
-    reads.recordedItemsOf.once({ facts: {}, params: { package: itemPackage } }),
+    reads.recordedItemsOf({ package: itemPackage }),
   );
   const { RubricUse, ...versions } = rubricRows;
 
   return {
     input: {
-      facts: {
-        insert: {
-          ...rows.insert,
-          ...versions,
-          CompileVerdict: verdicts,
-          ItemRefTrait: [...rows.insert.ItemRefTrait, ...traits],
-          RecordedItemRef: recorded,
-          RubricApplied: [...items].flatMap(([path, item]) =>
-            Array.from(item.rubrics.values(), ({ family, version }) => ({ family, path, version })),
-          ),
-          RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
-        },
-      },
-      params: { package: rows.package },
+      ...rows.insert,
+      ...versions,
+      CompileVerdict: verdicts,
+      ItemRefTrait: [...rows.insert.ItemRefTrait, ...traits],
+      RecordedItemRef: recorded,
+      RubricApplied: [...items].flatMap(([path, item]) =>
+        Array.from(item.rubrics.values(), ({ family, version }) => ({ family, path, version })),
+      ),
+      RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
+      package: rows.package,
     },
     media: rows.media,
     readAloudRefused,
@@ -425,128 +427,4 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
  */
 export const publisherSla = { millis: 8799 } as const;
 
-/**
- * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole, the compile's
- * verdicts, the item refs whose item holds an application of a recorded class (`RecordedItemRef`),
- * and only inserts, pantry's `qtiWrites` and those two; and its login, `PublisherApp`
- * (`publisher_app`), whose workload is `publish`, the two reads its input needs of the other
- * packages a package's item refs name, pantry's `itemTraitsOf` and `recordedItemsOf`
- * ({@link ForeignReads}), and `rubricFamilyOf`, a rubric family's versions and their digests, by
- * which its caller finds the version of a content or numbers a family's next. `publish` is pantry's
- * `insertPackageWrite` and, stratum by stratum (`ChangeSet.union`), the insert of the verdicts in
- * its first, and of the `RecordedItemRef` rows in its second: an own item's by a query over the
- * rows the first wrote, another package's as its caller read them. So a package is founded with
- * its verdicts or not at all ("Compiled at publication"). Whoever holds the login's password
- * publishes packages and runs no read, update or delete through it: every relation it writes is
- * closed, so its role holds no UPDATE or DELETE and a package's name is one revision forever.
- *
- * The insert of the verdicts is written over the role, which holds `CompileVerdict` and
- * `RecordedItemRef` and no other relation of the levels above `Qti`, so the role needs none of them
- * whole; `insertPackageWrite` is over `Qti`, which it holds whole. The login is over the delivery
- * level, a level of every installation that installs the ledger, so an application lists it in its
- * config's `logins` as it is: grizzle installs a login over any level of a listed schema, and a law
- * of a level above it refuses its write as `refused` of kind `above`.
- *
- * Its installation states its connection limit (pantry's `LoginLimit`): the sessions of the login
- * its own processes open at once, each process's pool times the processes. No host's number is the
- * ledger's.
- *
- * @param delivery - The delivery level.
- * @param limit - The installation's connection limit for the login.
- * @returns The role and the login.
- */
-export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
-  const Publisher = g.role(
-    delivery,
-    "publisher",
-    {
-      ...g.wholeEntriesOf(Qti),
-      CompileVerdict: delivery.relations.CompileVerdict,
-      RecordedItemRef: delivery.relations.RecordedItemRef,
-      RubricAllAny: delivery.relations.RubricAllAny,
-      RubricApplied: delivery.relations.RubricApplied,
-      RubricCap: delivery.relations.RubricCap,
-      RubricCriterion: delivery.relations.RubricCriterion,
-      RubricKOfN: delivery.relations.RubricKOfN,
-      RubricRole: delivery.relations.RubricRole,
-      RubricUse: delivery.relations.RubricUse,
-      RubricVersion: delivery.relations.RubricVersion,
-      RubricWeight: delivery.relations.RubricWeight,
-    },
-    { contexts: [], scope: {}, writes: { ...qtiWrites, ...publicationWrites } },
-  );
-  const { RecordedApplication, RubricVersion, TestMember } = delivery.relations;
-  const written = g.param("package", PackageName);
 
-  /**
-   * The items of one package that hold an application of a recorded class (the registry's
-   * `RecordedApplication`), by the package's name: each item's path. A publish reads it, before
-   * its write, for each other package its item refs name ({@link publishInputOf}).
-   */
-  const recordedItemsOf = g.answered(
-    g.query(Publisher).rule((r) => {
-      const { path } = g.v(RecordedApplication, "recorded");
-
-      return r
-        .match(RecordedApplication, { package: g.param("package", PackageName), path })
-        .find({ path });
-    }),
-  );
-  /**
-   * A rubric family's versions, by the family: each version's number and its content's digest
-   * (`#ledger/rubrics.ts` rubricDigestOf), none for a family with no version. A publisher reads it
-   * before it publishes a rubric: a version whose digest is its content's is the version to name;
-   * else the next is one above the highest, 1 for a family with none (the laws `Rubric versions
-   * from 1 without a gap` and `One version a rubric's content`, `#ledger/rubrics.ts`).
-   */
-  const rubricFamilyOf = g.answered(
-    g.query(Publisher).rule((r) => {
-      const { digest, version } = g.v(RubricVersion, "versions");
-
-      return r
-        .match(RubricVersion, { digest, family: g.param("family", QtiIdentifier), version })
-        .find({ digest, version });
-    }),
-  );
-  const publish = g.ChangeSet.union(
-    insertPackageWrite,
-    g.ChangeSet.sequence(
-      g.ChangeSet.union(
-        g.ChangeSet.empty(Publisher).insertAllComputed(
-          { CompileVerdict: [], RubricApplied: [], RubricUse: [] },
-          { package: written },
-        ),
-        g.ChangeSet.empty(Publisher).insertAll({
-          RubricAllAny: [],
-          RubricCap: [],
-          RubricCriterion: [],
-          RubricKOfN: [],
-          RubricRole: [],
-          RubricVersion: [],
-          RubricWeight: [],
-        }),
-      ),
-      g.ChangeSet.empty(Publisher)
-        .insert(
-          delivery.relations.RecordedItemRef,
-          g.query(Publisher).rule((r) => {
-            const pkg = g.param("package", PackageName);
-            const { document, path, start } = g.v(TestMember, "ownRecorded");
-
-            return r
-              .match(TestMember, { document, itemPackage: pkg, package: pkg, path, start })
-              .match(RecordedApplication, { package: pkg, path: document })
-              .find({ package: pkg, path, start });
-          }),
-        )
-        .insertAllComputed({ RecordedItemRef: [] }, { package: written }),
-    ),
-  );
-  const PublisherApp = g.login(delivery, "publisher_app", [Publisher], {
-    connections: limit.connections,
-    sla: publisherSla,
-    workload: [g.workload(Publisher, { itemTraitsOf, publish, recordedItemsOf, rubricFamilyOf })],
-  });
-
-  return { Publisher, PublisherApp, recordedItemsOf };
-};

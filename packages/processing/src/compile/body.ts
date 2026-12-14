@@ -15,8 +15,8 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
-import type { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import { collapsed } from "@qti-pie/crust/text.ts";
+import type { WholeMatcher } from "@qti-pie/crust/regex/whole.ts";
 import { regex } from "arkregex";
 import { readBoolean, readDouble, readInteger } from "#processing/lexical.ts";
 import { checked } from "#processing/operators/operator.ts";

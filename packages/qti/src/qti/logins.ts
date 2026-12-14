@@ -1,342 +1,410 @@
 /**
- * Pantry's two logins over `Qti` and their programs, plain grizzle values: {@link uploaderAppOf}'s
- * login, the publisher's, whose workload is one write program per document root
- * ({@link insertItemWrite}, {@link insertStimulusWrite}, {@link insertTestWrite}) and one for a
- * multi-document package ({@link insertPackageWrite}); and {@link authorAppOf}'s login, whose
- * workload is reads alone ({@link authorReads}). A login is the trust boundary: whoever holds the
- * uploader's password writes facts the database no longer judges against the markup (design.md
- * §(a), "Trust boundary", Neon r2 A-6), so no read API, grader or session writer holds it.
+ * Pantry's two login roles over `Qti` and their programs, plain grizzle values built over a level
+ * (`Qti`, or one above it): {@link uploaderAppOf}'s, whose principal `uploader` runs one write
+ * program per document root ({@link insertItemOf}, {@link insertStimulusOf}, {@link insertTestOf})
+ * and one for a multi-document package ({@link insertPackageOf}); and {@link authorAppOf}'s, whose
+ * principal `author` runs reads alone ({@link authorReadsOf}). A login role is the trust boundary:
+ * whoever holds the uploader's password writes facts the database no longer judges against the
+ * markup (design.md §(a), "Trust boundary", Neon r2 A-6), so no read API, grader or session writer
+ * holds it.
  *
- * Where the ledger is installed above `Qti`, its publisher login unions these writes with its own
- * rows, spreading {@link qtiWrites} into its role's write lists; pantry's own tests and command
- * line publish through {@link uploaderAppOf}'s login.
+ * Where the ledger is installed above `Qti`, its publisher composes {@link insertPackageOf} over its
+ * own level with its own rows, and grants its principal an insert policy on each of
+ * {@link qtiWrittenRelations}; pantry's own tests and command line publish through
+ * {@link uploaderAppOf}'s login role.
  *
- * A package is published whole and never changed or removed: every relation of `Qti` is closed, so
- * its name is one revision forever. A write is declared with no rows, an empty array for each
- * relation it inserts, so each insert is an array member that takes the packages' rows with each
- * call, each row stating its package; grizzle compiles it into the login's served file, and a
- * process serves that file and compiles nothing.
+ * A package is published whole and never changed or removed: every relation of `Qti` is
+ * insert-only, so its name is one revision forever. A write takes one relation parameter for each
+ * relation it inserts (`g.tuplesOf`), the packages' rows, each row stating its package.
  *
  * One program per root kind (design.md §(a), "Writes", Neon r2 A-8): a statement over an empty
- * input still locks its table and the indexes it reads until grizzle's F-LOCKS, so an item's
- * publish names no test relation, and a stimulus's names no fact relation at all.
+ * input still locks its table and the indexes it reads, so an item's publish names no test
+ * relation, and a stimulus's names no fact relation at all.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { EntryPath, PackageName } from "#qti/qti/limits.ts";
-import { Author, Uploader } from "#qti/qti/roles.ts";
-import { Qti } from "#qti/qti/schema.ts";
+import { Content, Document, Media, MediaReference, Package, PackageManifest } from "#qti/qti/package.ts";
+import type { AtopQti, QtiRelations } from "#qti/qti/schema.ts";
+import { itemTraitsOf } from "#qti/qti/traits.ts";
 
 /**
- * A package's name, its stored texts, its documents and its media, which every write inserts.
+ * A relation a publish inserts: an insert-only relation, of any name and heading.
  */
-export const packageRelations = {
-  Content: [],
-  DigitalMaterial: [],
-  Document: [],
-  Media: [],
-  MediaReference: [],
-  Package: [],
-} as const;
+type Written = g.Relation<string, g.Heading, "insertOnly">;
+
+/**
+ * A package's name, its stored texts, its documents and media, which every write inserts.
+ *
+ * @param q - `Qti`'s relations.
+ * @returns The relations, in their order.
+ */
+const packageRelationsOf = (q: QtiRelations) =>
+  [q.Content, q.DigitalMaterial, q.Document, q.Media, q.MediaReference, q.Package] as const;
 
 /**
  * The declaration and processing facts of an item or a test.
+ *
+ * @param q - `Qti`'s relations.
+ * @returns The relations, in their order.
  */
-export const processingRelations = {
-  CustomOperatorCall: [],
-  CustomOperatorDefinition: [],
-  CustomOperatorOperand: [],
-  DeclarationName: [],
-  DocumentReference: [],
-  NormalMaximum: [],
-  OperandLiteral: [],
-  OperandVariable: [],
-  OutcomeExternalScored: [],
-  OutcomeHiddenFromCandidate: [],
-  RubricBlockView: [],
-  Scope: [],
-  ScorerRubric: [],
-  TypedDeclarationName: [],
-} as const;
+const processingRelationsOf = (q: QtiRelations) =>
+  [
+    q.CustomOperatorCall,
+    q.CustomOperatorDefinition,
+    q.CustomOperatorOperand,
+    q.DeclarationName,
+    q.DocumentReference,
+    q.NormalMaximum,
+    q.OperandLiteral,
+    q.OperandVariable,
+    q.OutcomeExternalScored,
+    q.OutcomeHiddenFromCandidate,
+    q.RubricBlockView,
+    q.Scope,
+    q.ScorerRubric,
+    q.TypedDeclarationName,
+  ] as const;
 
 /**
  * The facts of an item alone.
+ *
+ * @param q - `Qti`'s relations.
+ * @returns The relations, in their order.
  */
-export const itemRelations = {
-  Choice: [],
-  Interaction: [],
-  InteractionExpectedLength: [],
-  InteractionExpectedLines: [],
-  ItemMode: [],
-  UncountingEndAttempt: [],
-} as const;
+const itemRelationsOf = (q: QtiRelations) =>
+  [
+    q.Choice,
+    q.Interaction,
+    q.InteractionExpectedLength,
+    q.InteractionExpectedLines,
+    q.ItemMode,
+    q.UncountingEndAttempt,
+  ] as const;
 
 /**
  * The facts of a test alone.
+ *
+ * @param q - `Qti`'s relations.
+ * @returns The relations, in their order.
  */
-export const testRelations = {
-  AdaptivePoolItem: [],
-  AdaptiveRef: [],
-  AdaptiveRefTarget: [],
-  AdaptiveSection: [],
-  ForeignPrefixedRead: [],
-  ItemRefSection: [],
-  ItemRefTrait: [],
-  LateSubmission: [],
-  MaxAttempts: [],
-  MaxTime: [],
-  MinTime: [],
-  PackagedReference: [],
-  Section: [],
-  SectionShuffle: [],
-  SessionControl: [],
-  Subsection: [],
-  TestIdentifier: [],
-  TestMember: [],
-  TestPart: [],
-  TestPartTitle: [],
-  TestRoot: [],
-  UndeliverableTest: [],
-  UnlimitedAttempts: [],
-} as const;
+const testRelationsOf = (q: QtiRelations) =>
+  [
+    q.AdaptivePoolItem,
+    q.AdaptiveRef,
+    q.AdaptiveRefTarget,
+    q.AdaptiveSection,
+    q.ForeignPrefixedRead,
+    q.ItemRefSection,
+    q.ItemRefTrait,
+    q.LateSubmission,
+    q.MaxAttempts,
+    q.MaxTime,
+    q.MinTime,
+    q.PackagedReference,
+    q.Section,
+    q.SectionShuffle,
+    q.SessionControl,
+    q.Subsection,
+    q.TestIdentifier,
+    q.TestMember,
+    q.TestPart,
+    q.TestPartTitle,
+    q.TestRoot,
+    q.UndeliverableTest,
+    q.UnlimitedAttempts,
+  ] as const;
 
 /**
- * A publish of the named relations: an insert of each, its rows the call's
- * `facts.insert.<Relation>`, every row stating its own `package`, so one call founds any number of
- * packages, each its own unit, which the call borrows exclusively by the names its rows state (a
- * TimeBack bulk load founds a batch a call). Every text of a call is one statement, `Content`'s,
- * whose rows the caller sorts by digest: two concurrent calls never deadlock on texts, and an exact
- * repeat of a stored text resolves to `unchanged` (design.md, grizzle's DESIGN-T-REVIEW). It takes
- * no parameter: nothing is resolved in the database; the caller states every fact, and the laws
- * hold them. Each write reads back `founded`, the packages whose `Package` row the call added, so
- * a caller tells each package of a batch accepted from unchanged.
+ * Every relation of `Qti` a publish writes, each insert-only: what v1's `wholeWritesOf(Qti)` named
+ * by mode, which has no Next form (a policy is per principal, relation and operation). A principal
+ * that publishes a package (pantry's uploader, the ledger's publisher) holds an insert policy on
+ * each, built from this list ({@link insertPoliciesOf}). `RefKindRoot` is a constant relation and
+ * the traits level's relations are derived, so neither is written.
+ *
+ * @param q - `Qti`'s relations.
+ * @returns The relations, in their order.
  */
-const publishOf = g.ChangeSet.empty(Qti);
+export const qtiWrittenRelations = (q: QtiRelations) =>
+  [
+    ...packageRelationsOf(q),
+    q.PackageManifest,
+    ...processingRelationsOf(q),
+    ...itemRelationsOf(q),
+    ...testRelationsOf(q),
+  ] as const;
+
+/**
+ * An insert policy of every tuple for `principal` on each relation of {@link qtiWrittenRelations}.
+ *
+ * @param principal - The principal that publishes.
+ * @param q - `Qti`'s relations.
+ * @returns The policies.
+ */
+export const insertPoliciesOf = (principal: g.Principal, q: QtiRelations): readonly g.Policy[] =>
+  qtiWrittenRelations(q).map((relation: Written) => g.insertPolicy(principal, relation, g.allTuples));
+
+/**
+ * A publish's parameters: one relation parameter for each relation it inserts, under the
+ * relation's own name, of the attributes its caller writes (`g.tuplesOf` of its heading), so two
+ * publishes composed by `g.parallel` meet at their parameters by name and type.
+ */
+type PublishParams<Rs extends ReadonlyArray<Written>> = {
+  readonly [R in Rs[number] as R["name"]]: R extends g.Relation<string, infer H, "insertOnly">
+    ? ReturnType<typeof g.tuplesOf<H>>
+    : never;
+};
+
+/**
+ * A publish's parameters: each relation's relation parameter under its name.
+ *
+ * @param relations - The relations a publish inserts.
+ * @returns Each one's relation parameter, under its name.
+ */
+const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(relations: Rs): PublishParams<Rs> => {
+  // Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
+  // tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
+  const params = Object.fromEntries(
+    relations.map((relation) => [relation.name, g.tuplesOf(relation)]),
+  ) as PublishParams<Rs>;
+
+  return params;
+};
+
+/**
+ * A publish of the given relations over `level`, one stratum: an insert of each, its rows the
+ * call's relation parameter of the relation's name, every row stating its own `package`, so one
+ * call founds any number of packages, each its own lock group (`PackageUnit`), which the call
+ * borrows exclusively by the names its rows state (a TimeBack bulk load founds a batch a call).
+ * Every text of a call is one statement, `Content`'s, whose rows the caller sorts by digest: two
+ * concurrent calls never deadlock on texts. Nothing is resolved in the database: the caller states
+ * every fact, and the laws hold them. It reads back `founded`, the packages whose `Package` row the
+ * call added, so a caller tells each package of a batch accepted from unchanged.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @param relations - The relations it inserts.
+ * @returns The transition.
+ */
+const publishOf = <L extends AtopQti, const Rs extends ReadonlyArray<Written>>(level: L, relations: Rs) => {
+  const { Package: added } = level.relations;
+
+  return g
+    .transition(level.layer)
+    .params(publishParamsOf(relations))
+    .changes((u, p) => [
+      ...relations.map((relation) =>
+        // Each parameter is its relation's own (PublishParams keys each by its relation's name), so the
+        // relation's name reads its rows; the record is indexed by name since Rs is generic here.
+        u.insert(relation, (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!),
+      ),
+      u.readBack("founded", (q) =>
+        q.rule((r) => {
+          const { package: pkg } = r.vars({ founded: g.added(added) }).founded;
+
+          return r.atom(g.added(added), { package: pkg }).project({ package: pkg });
+        }),
+      ),
+    ]);
+};
 
 /**
  * The publish of a one-item package: its name, its text, its document and media, and the item's
  * declaration, processing and interaction facts.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The transition.
  */
-export const insertItemWrite = publishOf
-  .insertAll({
-    ...packageRelations,
-    ...processingRelations,
-    ...itemRelations,
-  })
-  .read("founded", (delta) =>
-    g.query(Qti).rule((r) => {
-      const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
-
-      return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
-    }),
-  );
+export const insertItemOf = <L extends AtopQti>(level: L) =>
+  publishOf(level, [
+    ...packageRelationsOf(level.relations),
+    ...processingRelationsOf(level.relations),
+    ...itemRelationsOf(level.relations),
+  ]);
 
 /**
  * The publish of a one-stimulus package: its name, its text, its document and media.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The transition.
  */
-export const insertStimulusWrite = publishOf.insertAll(packageRelations).read("founded", (delta) =>
-  g.query(Qti).rule((r) => {
-    const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
-
-    return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
-  }),
-);
+export const insertStimulusOf = <L extends AtopQti>(level: L) =>
+  publishOf(level, packageRelationsOf(level.relations));
 
 /**
  * The publish of a one-test package: its name, its text, its document and media, and the test's
  * declaration, processing and test facts.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The transition.
  */
-export const insertTestWrite = publishOf
-  .insertAll({
-    ...packageRelations,
-    ...processingRelations,
-    ...testRelations,
-  })
-  .read("founded", (delta) =>
-    g.query(Qti).rule((r) => {
-      const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
-
-      return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
-    }),
-  );
+export const insertTestOf = <L extends AtopQti>(level: L) =>
+  publishOf(level, [
+    ...packageRelationsOf(level.relations),
+    ...processingRelationsOf(level.relations),
+    ...testRelationsOf(level.relations),
+  ]);
 
 /**
  * The publish of a multi-document package, metis's: every relation, its manifest's text among
- * them.
+ * them. The ledger's publisher composes it with its own rows over its delivery level.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The transition.
  */
-export const insertPackageWrite = publishOf
-  .insertAll({
-    ...packageRelations,
-    PackageManifest: [],
-    ...processingRelations,
-    ...itemRelations,
-    ...testRelations,
-  })
-  .read("founded", (delta) =>
-    g.query(Qti).rule((r) => {
-      const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
-
-      return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
-    }),
-  );
+export const insertPackageOf = <L extends AtopQti>(level: L) =>
+  publishOf(level, qtiWrittenRelations(level.relations));
 
 /**
- * The relations the uploader role writes, by the mode it writes each by: every stored relation of
- * `Qti`, each closed, so under `insert`. A role over a higher level that writes a package beside
- * rows of its own spreads each list into its list of the same mode.
+ * The four publishes over `level`, each served as the update program of its name: what the
+ * uploader principal runs.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The programs.
  */
-export const qtiWrites = g.wholeWritesOf(Qti);
+export const publishesOf = <L extends AtopQti>(level: L) => ({
+  insertItemWrite: g.updateProgram("insertItemWrite", level.layer, g.call, insertItemOf(level), [], [], () => []),
+  insertPackageWrite: g.updateProgram("insertPackageWrite", level.layer, g.call, insertPackageOf(level), [], [], () => []),
+  insertStimulusWrite: g.updateProgram("insertStimulusWrite", level.layer, g.call, insertStimulusOf(level), [], [], () => []),
+  insertTestWrite: g.updateProgram("insertTestWrite", level.layer, g.call, insertTestOf(level), [], [], () => []),
+});
 
 /**
  * Which of the given texts' digests the store already holds: a publisher sends no `Content` row
  * for a stored text, since a repeated insert still computes the row's generated digest and UTF-16
  * length and checks its domain before the key meets the stored row (grizzle's DESIGN-T-REVIEW).
  * One key probe of `Content` a digest.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
  */
-export const storedContentOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const asked = r.relation("digests", { digest: g.sha256 });
-    const { digest } = g.v(asked, "asked");
+export const storedContentOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("storedContentOf", level.layer)
+    .params({ digests: g.relationParam({ digest: g.sha256 }) })
+    .rule((r, p) => {
+      const { digest } = r.vars({ asked: p.digests }).asked;
 
-    return r.match(asked, { digest }).match(Qti.relations.Content, { digest }).find({ digest });
-  }),
-);
-
-/**
- * The traits of the item documents of a set of packages (`ItemTrait`, `#qti/qti/traits.ts`), by
- * the packages' names, the relation parameter `packages`: each item's package, path and trait. A
- * publisher reads them in one call, before its write, for every other package its tests' members
- * name, a batch's every one at once, and states them as those members' `ItemRefTrait` rows, which
- * "Trait of its item" and "Every trait stated" hold equal to these at its COMMIT. Each package read
- * is sealed, so they stand as read.
- */
-export const itemTraitsOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const asked = r.relation("packages", { package: PackageName });
-    const { package: pkg } = g.v(asked, "asked");
-    const { path, trait } = g.v(Qti.relations.ItemTrait, "trait");
-
-    return r
-      .match(asked, { package: pkg })
-      .match(Qti.relations.ItemTrait, { package: pkg, path, trait })
-      .find({ package: pkg, path, trait });
-  }),
-);
+      return r.atom(p.digests, { digest }).atom(Content, { digest }).project({ digest });
+    });
 
 /**
  * One document's canonical text, by its package and path: its `Document` row, then its `Content`
  * row by the digest, two index descents and the text's TOAST read (design.md §(b), at most 3 index
  * searches). With it, the document's root kind, its identifier and the digest.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
  */
-export const documentTextOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const { digest, identifier, root } = g.v(Qti.relations.Document, "document");
-    const { text } = g.v(Qti.relations.Content, "content");
+export const documentTextOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("documentTextOf", level.layer)
+    .params({ package: PackageName, path: EntryPath })
+    .rule((r, p) => {
+      const { digest, identifier, root } = r.vars({ document: Document }).document;
+      const { text } = r.vars({ content: Content }).content;
 
-    return r
-      .match(Qti.relations.Document, {
-        digest,
-        identifier,
-        package: g.param("package", PackageName),
-        path: g.param("path", EntryPath),
-        root,
-      })
-      .match(Qti.relations.Content, { digest, text })
-      .find({ digest, identifier, root, text });
-  }),
-);
+      return r
+        .atom(Document, { digest, identifier, package: p.package, path: p.path, root })
+        .atom(Content, { digest, text })
+        .project({ digest, identifier, root, text });
+    });
 
 /**
  * The media a document references, by its package and path: each target's path with its stored
  * digest and served type. One range scan of the document's `MediaReference` rows, each joined by
  * key to its `Media` row.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
  */
-export const filesOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const pkg = g.param("package", PackageName);
-    const { target } = g.v(Qti.relations.MediaReference, "reference");
-    const { mediaDigest, mediaType } = g.v(Qti.relations.Media, "media");
+export const filesOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("filesOf", level.layer)
+    .params({ package: PackageName, path: EntryPath })
+    .rule((r, p) => {
+      const { target } = r.vars({ reference: MediaReference }).reference;
+      const { mediaDigest, mediaType } = r.vars({ media: Media }).media;
 
-    return r
-      .match(Qti.relations.MediaReference, {
-        package: pkg,
-        path: g.param("path", EntryPath),
-        target,
-      })
-      .match(Qti.relations.Media, { mediaDigest, mediaType, package: pkg, path: target })
-      .find({ mediaDigest, mediaType, target });
-  }),
-);
+      return r
+        .atom(MediaReference, { package: p.package, path: p.path, target })
+        .atom(Media, { mediaDigest, mediaType, package: p.package, path: target })
+        .project({ mediaDigest, mediaType, target });
+    });
 
 /**
  * A package's documents, by its name: each path with its text's digest and root kind, which the
  * export reads each text of by {@link documentTextOf}.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
  */
-export const documentsOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const { digest, path, root } = g.v(Qti.relations.Document, "document");
+export const documentsOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("documentsOf", level.layer)
+    .params({ package: PackageName })
+    .rule((r, p) => {
+      const { digest, path, root } = r.vars({ document: Document }).document;
 
-    return r
-      .match(Qti.relations.Document, {
-        digest,
-        package: g.param("package", PackageName),
-        path,
-        root,
-      })
-      .find({ digest, path, root });
-  }),
-);
+      return r
+        .atom(Document, { digest, package: p.package, path, root })
+        .project({ digest, path, root });
+    });
 
 /**
  * A package's media entries, by its name: each path with its digest and served type.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
  */
-export const mediaOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const { mediaDigest, mediaType, path } = g.v(Qti.relations.Media, "media");
+export const mediaOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("mediaOf", level.layer)
+    .params({ package: PackageName })
+    .rule((r, p) => {
+      const { mediaDigest, mediaType, path } = r.vars({ media: Media }).media;
 
-    return r
-      .match(Qti.relations.Media, {
-        mediaDigest,
-        mediaType,
-        package: g.param("package", PackageName),
-        path,
-      })
-      .find({ mediaDigest, mediaType, path });
-  }),
-);
+      return r
+        .atom(Media, { mediaDigest, mediaType, package: p.package, path })
+        .project({ mediaDigest, mediaType, path });
+    });
 
 /**
  * A multi-document package's manifest text, by its name. A one-document package has none.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
  */
-export const manifestOf = g.answered(
-  g.query(Qti).rule((r) => {
-    const { digest } = g.v(Qti.relations.PackageManifest, "manifest");
-    const { text } = g.v(Qti.relations.Content, "content");
+export const manifestOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("manifestOf", level.layer)
+    .params({ package: PackageName })
+    .rule((r, p) => {
+      const { digest } = r.vars({ manifest: PackageManifest }).manifest;
+      const { text } = r.vars({ content: Content }).content;
 
-    return r
-      .match(Qti.relations.PackageManifest, {
-        digest,
-        package: g.param("package", PackageName),
-      })
-      .match(Qti.relations.Content, { digest, text })
-      .find({ digest, text });
-  }),
-);
+      return r
+        .atom(PackageManifest, { digest, package: p.package })
+        .atom(Content, { digest, text })
+        .project({ digest, text });
+    });
 
 /**
- * The author login's reads: one document's text ({@link documentTextOf}), the media it references
- * ({@link filesOf}), a package's documents, media and manifest for the export, and `packageOf`, the
- * `Package` row by its name. Each is over `Qti`, so a workload of any author role holds them.
+ * The author principal's reads: one document's text ({@link documentTextOf}), the media it
+ * references ({@link filesOf}), a package's documents, media and manifest for the export, and
+ * `Package` itself, a package's row by its name.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The reads.
  */
-export const authorReads = {
-  documentTextOf,
-  documentsOf,
-  filesOf,
-  manifestOf,
-  mediaOf,
-  packageOf: Qti.relations.Package,
-} as const;
+export const authorReadsOf = <L extends AtopQti>(level: L) => ({
+  documentTextOf: documentTextOf(level),
+  documentsOf: documentsOf(level),
+  filesOf: filesOf(level),
+  manifestOf: manifestOf(level),
+  mediaOf: mediaOf(level),
+  packageOf: level.relations.Package,
+});
 
 /**
  * A login's connection limit as its installation states it: the most sessions of the login
@@ -375,39 +443,55 @@ export interface LoginLimit {
  * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
  * @recorded 2026-12-11
  */
-export const uploaderSla = { millis: 49788 } as const;
+export const uploaderSla = 49788;
 
 /**
- * The uploader application's login over `Qti`, over its uploader role (`#qti/qti/roles.ts`
- * `Uploader`), whose one workload is the four publishes, {@link storedContentOf}, which texts a
- * publish need not send, and {@link itemTraitsOf}, the traits of another package's items a test
- * states: whoever holds its password publishes packages and reads nothing else
- * through it. Where the ledger is installed, its publisher login is
- * the door instead.
+ * The uploader application's login role over `level`, `uploader_app`, serving the principal
+ * `uploader`, which runs the four publishes ({@link publishesOf}), {@link storedContentOf}, which
+ * texts a publish need not send, and `itemTraitsOf` (`#qti/qti/traits.ts`), the traits of another
+ * package's items a test states: whoever holds its password publishes packages and reads nothing
+ * else through it. Its policies insert every tuple of each relation a publish writes
+ * ({@link insertPoliciesOf}) and read exactly what its reads and the publishes' read-back read:
+ * `Content`'s digest, `ItemTrait` and `Package`'s name. Where the ledger is installed, its
+ * publisher's login role is the door instead.
  *
- * @param limit - The installation's connection limit for the login.
- * @returns The login.
+ * @param level - `Qti`, or a level above it.
+ * @param limit - The installation's connection limit for the login role.
+ * @returns The programs, the principal, its policies and the login role.
  */
-export const uploaderAppOf = (limit: LoginLimit) =>
-  g.login(Qti, "uploader_app", [Uploader], {
-    connections: limit.connections,
-    sla: uploaderSla,
-    workload: [
-      g.workload(Uploader, {
-        insertItemWrite,
-        insertPackageWrite,
-        insertStimulusWrite,
-        insertTestWrite,
-        itemTraitsOf,
-        storedContentOf,
-      }),
-    ],
-  });
+export const uploaderAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
+  const { Content: content, ItemTrait, Package: pkg } = level.relations;
+  const publishes = publishesOf(level);
+  const reads = { itemTraitsOf: itemTraitsOf(level), storedContentOf: storedContentOf(level) };
+  const uploader = g.principal(
+    "uploader",
+    level.layer,
+    [],
+    [reads.itemTraitsOf, reads.storedContentOf],
+    [publishes.insertItemWrite, publishes.insertPackageWrite, publishes.insertStimulusWrite, publishes.insertTestWrite],
+    [],
+    [],
+  );
+  const policies = [
+    ...insertPoliciesOf(uploader, level.relations),
+    g.readPolicy(uploader, content, (x) => [x.digest], g.allTuples),
+    g.readPolicy(uploader, ItemTrait, (x) => [x.package, x.path, x.trait], g.allTuples),
+    g.readPolicy(uploader, pkg, (x) => [x.package], g.allTuples),
+  ];
+
+  return {
+    ...publishes,
+    ...reads,
+    uploader,
+    uploaderPolicies: policies,
+    uploaderApp: g.loginRole("uploader_app", level.layer, [uploader], limit.connections, uploaderSla),
+  };
+};
 
 /**
- * The uploader application's login, the type of {@link uploaderAppOf}'s.
+ * The uploader application's login role and what it serves, {@link uploaderAppOf}'s.
  */
-export type UploaderAppLogin = ReturnType<typeof uploaderAppOf>;
+export type UploaderApp = ReturnType<typeof uploaderAppOf<AtopQti>>;
 
 /**
  * The most one call of `author_app` may take, its SLA: PostgreSQL ends a transaction of the
@@ -432,24 +516,46 @@ export type UploaderAppLogin = ReturnType<typeof uploaderAppOf>;
  * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
  * @recorded 2026-12-11
  */
-export const authorSla = { millis: 116 } as const;
+export const authorSla = 116;
 
 /**
- * The author application's login over `Qti`, over its read role (`#qti/qti/roles.ts` `Author`),
- * whose one workload is {@link authorReads}, each compiled into the login's served file, its access
- * paths earning their indexes.
+ * The author application's login role over `level`, `author_app`, serving the principal `author`,
+ * which runs {@link authorReadsOf} and writes nothing. Its policies read exactly the attributes
+ * those reads read, `Package` whole.
  *
- * @param limit - The installation's connection limit for the login.
- * @returns The login.
+ * @param level - `Qti`, or a level above it.
+ * @param limit - The installation's connection limit for the login role.
+ * @returns The reads, the principal, its policies and the login role.
  */
-export const authorAppOf = (limit: LoginLimit) =>
-  g.login(Qti, "author_app", [Author], {
-    connections: limit.connections,
-    sla: authorSla,
-    workload: [g.workload(Author, authorReads)],
-  });
+export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
+  const reads = authorReadsOf(level);
+  const author = g.principal(
+    "author",
+    level.layer,
+    [],
+    [reads.documentTextOf, reads.documentsOf, reads.filesOf, reads.manifestOf, reads.mediaOf, reads.packageOf],
+    [],
+    [],
+    [],
+  );
+  const policies = [
+    g.readPolicy(author, Content, (x) => [x.digest, x.text], g.allTuples),
+    g.readPolicy(author, Document, (x) => [x.digest, x.identifier, x.package, x.path, x.root], g.allTuples),
+    g.readPolicy(author, Media, (x) => [x.mediaDigest, x.mediaType, x.package, x.path], g.allTuples),
+    g.readPolicy(author, MediaReference, (x) => [x.package, x.path, x.target], g.allTuples),
+    g.readPolicy(author, Package, (x) => [x.digest, x.package], g.allTuples),
+    g.readPolicy(author, PackageManifest, (x) => [x.digest, x.package], g.allTuples),
+  ];
+
+  return {
+    ...reads,
+    author,
+    authorPolicies: policies,
+    authorApp: g.loginRole("author_app", level.layer, [author], limit.connections, authorSla),
+  };
+};
 
 /**
- * The author application's login, the type of {@link authorAppOf}'s.
+ * The author application's login role and what it serves, {@link authorAppOf}'s.
  */
-export type AuthorAppLogin = ReturnType<typeof authorAppOf>;
+export type AuthorApp = ReturnType<typeof authorAppOf<AtopQti>>;
