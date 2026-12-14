@@ -1,5 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
 
@@ -103,7 +104,7 @@ export const openPresentationsOf = <const Root extends string>(queryName: string
  *
  * @param ledger - The Ledger level.
  * @returns The derived relations and their laws, and the query of each sitting's end
- *   (`sittingEnds`) for the level's relations to read.
+ *   (`sittingEnds`) for the level's relations to read, and every query built here (`declarations`).
  */
 export const partEndsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
@@ -356,5 +357,8 @@ export const partEndsOf = <const Root extends string>(ledger: SessionsLevel<Root
     ),
   ] as const;
 
-  return { laws, priorParts, relations, sittingEnds } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [partPlaces, priorParts, finalParts, sittingEnds];
+
+  return { declarations, laws, priorParts, relations, sittingEnds } as const;
 };

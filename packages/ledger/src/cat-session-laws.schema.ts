@@ -2,12 +2,13 @@ import { PartEndBy } from "#ledger/sittings.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 /**
  * The candidate session laws of the delivery level.
  *
  * @param ledger - The Sessions level, the stored relations and pantry's views beneath it.
- * @returns The derived relations and their laws.
+ * @returns The derived relations, their laws, and every query built here (`declarations`).
  */
 export const catSessionLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
@@ -801,5 +802,12 @@ const FeedBesideLatestRules = g
     ),
   ] as const;
 
-  return { laws, relations } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [
+    CatSessionSectionRules,
+    followedSections,
+    FeedBesideLatestRules,
+  ];
+
+  return { declarations, laws, relations } as const;
 };

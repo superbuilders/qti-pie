@@ -1,6 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { endedMembersOf } from "#ledger/part-ends.schema.ts"
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.schema.ts"
 
@@ -9,7 +10,7 @@ import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts
  * their laws, for the level to spread.
  *
  * @param ledger - The ledger level.
- * @returns The derived relations and their laws.
+ * @returns The derived relations, their laws, and every query built here (`declarations`).
  */
 export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
   const { ItemMode, ItemSession, MemberControl, StageControl, TestSession } = ledger.relations;
@@ -18,7 +19,8 @@ export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
    * Each item session of a member whose part has ended (`#ledger/part-ends.ts`): closed from its
    * part's end on, whatever its attempts.
    */
-  const endedMembers = endedMembersOf("endedMembers", ledger).bind({});
+  const endedMembersQuery = endedMembersOf("endedMembers", ledger);
+  const endedMembers = endedMembersQuery.bind({});
 
   /**
    * Each item session's control: a member's from its test, an item stage's from its stage.
@@ -75,8 +77,10 @@ export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
 
   const ItemSessionControl = g.derivedRelation("ItemSessionControl", (r) => { const source = controls.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }).project({ allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }) });
 
-  const counted = countedAttemptsOf("controlCountedAttempts", ledger).bind({});
-  const completed = completedSessionsOf("controlCompletedSessions", ledger).bind({});
+  const countedQueries = countedAttemptsOf("controlCountedAttempts", ledger);
+  const completedQuery = completedSessionsOf("controlCompletedSessions", ledger);
+  const counted = countedQueries.query.bind({});
+  const completed = completedQuery.bind({});
 
   /**
    * Each item session's counted attempts, `numAttempts` after its last, where it has one.
@@ -191,5 +195,15 @@ const ItemSessionOpen = g.derivedRelation("ItemSessionOpen", (r) => { const sour
     ),
   ] as const;
 
-  return { laws, relations } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [
+    endedMembersQuery,
+    controls,
+    ...countedQueries.declarations,
+    completedQuery,
+    counts,
+    ItemSessionOpenRules,
+  ];
+
+  return { declarations, laws, relations } as const;
 };

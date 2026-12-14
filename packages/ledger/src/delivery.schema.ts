@@ -1,6 +1,6 @@
 import { NavigationMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
+import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
@@ -69,7 +69,7 @@ export const PieceEnd = named(
  * @param base The Ledger level, the installation's composition of qti-pie's levels below this
  *   one.
  * @returns The Delivery level: its layer, and its relations by name, the levels' below it among
- *   them.
+ *   them; and `declarations`, every query and inner layer the levels to it build that no level record carries.
  */
 export const deliveryOf = <const Root extends string>(root: Root, base: LedgerLevel<Root>) => {
   const ledger = itemSessionsOf(root, base);
@@ -627,7 +627,7 @@ const PartAllowanceRules = g
   /**
    * PieceThrough: each piece of a part's on-screen time ({@link partPieces}) with the part's time
    * through it, `through`, the sum of the part's pieces whose start is at or before its own. Its own
-   * derived relation, the grouped sum {@link piecesThrough} reads (formerly a rule interior stage).
+   * derived relation, the grouped sum {@link OnScreenRunOut} reads (formerly a rule interior stage).
    */
   const PieceThrough = g.derivedRelation("PieceThrough", (r) => {
     const partPiecesRows = partPieces.bind({});
@@ -647,26 +647,6 @@ const PartAllowanceRules = g
         through: r.sum(g.cast(g.numeric, g.sub(g.cast(g.int8, earlier.to), g.cast(g.int8, earlier.from)))),
         to,
       });
-  });
-
-  /**
-   * Each piece of a part's on-screen time with the part's time through it, `through`: the sum of
-   * the part's pieces up to and including it, in order of their starts, and `before`, the sum of
-   * those before it.
-   */
-  const piecesThrough = g.query("piecesThrough", ledger.layer).rule((r) => {
-    const through = PieceThrough;
-    const { child, stage, part, during, from, to, through: sum } = r.vars({ pieceThrough: through }).pieceThrough;
-
-    return r.atom(through, { child, during, from, part, stage, through: sum, to }).project({
-      before: g.sub(sum, g.cast(g.numeric, g.sub(to, from))),
-      child,
-      during,
-      from,
-      part,
-      stage,
-      through: sum,
-    });
   });
 
   /**
@@ -694,19 +674,21 @@ const PartAllowanceRules = g
 
   /**
    * OnScreenRunOut: each timed part whose on-screen time ({@link OnScreenTime}) reached its applied
-   * limit, at the instant it did, in microseconds on the database's clock, the piece where the
-   * part's time first reaches the limit: `before` it below the limit, `through` it at or above. The
+   * limit, at the instant it did, in microseconds on the database's clock, the piece ({@link
+   * PieceThrough}) where the part's time first reaches the limit: the sum of the pieces before it,
+   * `before`, below the limit, and `through` it at or above. The
    * definition of a part's run-out, which no program and no law reads ({@link PartRunOut} is the
    * clock's, one key probe).
    */
   const OnScreenRunOut = g.derivedRelation(
     "OnScreenRunOut",
     (r) => {
-      const { child, stage, part, from, before, through } = r.vars({ runOutPiece: piecesThrough.bind({}) }).runOutPiece;
+      const { child, stage, part, during, from, to, through } = r.vars({ runOutPiece: PieceThrough }).runOutPiece;
       const { micros } = r.vars({ runOutBudget: PartBudget }).runOutBudget;
+      const before = g.sub(through, g.cast(g.numeric, g.sub(to, from)));
 
       return r
-        .atom(piecesThrough.bind({}), { before, child, from, part, stage, through })
+        .atom(PieceThrough, { child, during, from, part, stage, through, to })
         .atom(PartBudget, { child, micros, part, stage })
         .select(g.and(g.lt(before, micros), g.le(micros, through)))
         .project({
@@ -1476,12 +1458,14 @@ const UnclockedEndedRules = g
   });
 
   /**
-   * RanOutDuration: each member's summed presented spans, in a part whose time limits allow no late submission, each span clipped at the part's run-out ({@link clockRunOuts}), each span from the later of its
+   * Each member's summed presented spans, in a part whose time limits allow no late submission, each span clipped at the part's run-out ({@link clockRunOuts}), each span from the later of its
    * presentation and its part's start, ending at its next moment and never past its candidate
    * session's last sign of presence, at least 0. The bare sum, in microseconds as a numeric; its
    * reader ({@link ItemDurationRules}) holds it as a {@link Micros} (formerly a rule interior stage).
+   * A query, not a derived relation: its reader is a query over the sessions level, which reads no
+   * relation of this one.
    */
-  const RanOutDuration = g.derivedRelation("RanOutDuration", (r) => {
+  const ranOutDurations = g.query("ranOutDurations", ledger.layer).rule((r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
     const clockRunOutsRows = clockRunOuts.bind({});
@@ -1522,12 +1506,14 @@ const UnclockedEndedRules = g
   });
 
   /**
-   * InTimeDuration: each member's summed presented spans, where its part has no run-out that stops it ({@link unlateRunOuts}), each span from the later of its
+   * Each member's summed presented spans, where its part has no run-out that stops it ({@link unlateRunOuts}), each span from the later of its
    * presentation and its part's start, ending at its next moment and never past its candidate
    * session's last sign of presence, at least 0. The bare sum, in microseconds as a numeric; its
    * reader ({@link ItemDurationRules}) holds it as a {@link Micros} (formerly a rule interior stage).
+   * A query, not a derived relation: its reader is a query over the sessions level, which reads no
+   * relation of this one.
    */
-  const InTimeDuration = g.derivedRelation("InTimeDuration", (r) => {
+  const inTimeDurations = g.query("inTimeDurations", ledger.layer).rule((r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
     const lastPresencesRows = lastPresences.bind({});
@@ -1567,7 +1553,7 @@ const UnclockedEndedRules = g
 const ItemDurationRules = g
       .query("ItemDurationRules", ledger.layer)
       .rule((r) => {
-        const ranOut = RanOutDuration;
+        const ranOut = ranOutDurations.bind({});
         const { child, micros, package: pkg, path, stage } = r.vars({ ranOutDuration: ranOut }).ranOutDuration;
 
         return r
@@ -1575,7 +1561,7 @@ const ItemDurationRules = g
           .project({ child, micros: asMicros(micros), package: pkg, path, stage });
       })
       .rule((r) => {
-        const inTime = InTimeDuration;
+        const inTime = inTimeDurations.bind({});
         const { child, micros, package: pkg, path, stage } = r.vars({ inTimeDuration: inTime }).inTimeDuration;
 
         return r
@@ -1908,7 +1894,7 @@ const SittingOrderRules = g
    * submitted together, in turn, each placed and a shuffling section's members ranked; that no
    * attempt follows its sitting's end is "Inside a candidate session".
    */
-  const testLaws = testLawsOf(ledger);
+  const testLaws = testLawsOf(ledger, openPresented);
 
   /**
    * A sitting's CAT candidate sessions' laws against its test and its adaptive sections' pools
@@ -1934,6 +1920,7 @@ const SittingOrderRules = g
   const servable = servableOf(ledger, testLaws.PoolPlace);
 
   const graded = gradedLawsOf(ledger);
+  const attempts = sessionAttemptsOf(ledger);
 
   const deliveryRelations = [
     DeliveredTest,
@@ -1946,8 +1933,6 @@ const SittingOrderRules = g
     PartStart,
     OnScreenTime,
     PieceThrough,
-    RanOutDuration,
-    InTimeDuration,
     OnScreenRunOut,
     PartRunOut,
     PastLatest,
@@ -1980,7 +1965,7 @@ const SittingOrderRules = g
     ...catLaws.relations,
     ...servable.relations,
     ...results.relations,
-    ...sessionAttemptsOf(ledger),
+    ...attempts.relations,
     ...sessionControls.relations,
     ...operands.relations,
     ...graded.relations,
@@ -2169,10 +2154,64 @@ const SittingOrderRules = g
     ...operands.laws,
   ] as const;
 
+  /**
+   * Every declaration the levels to this one build that no level record carries, the levels' below first: the
+   * sessions level's layer, which no module names, and every query a relation, a law or another query reads. The
+   * instantiating module exports this array once (`export const qtiPieDeclarations = delivery.declarations`), so
+   * descOf reaches each.
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...ledger.declarations,
+    ledger.layer,
+    ...parts.declarations,
+    openPresented,
+    ...sessionControls.declarations,
+    undeliveredTests,
+    presentedSpans,
+    testSnapshots,
+    sessionSnapshots,
+    lastPresences,
+    memberParts,
+    timedParts,
+    timedSittingParts,
+    minimumParts,
+    sittingMinimums,
+    PartAllowanceRules,
+    partStops,
+    partStarts,
+    partPieces,
+    clockRunOuts,
+    partAnchors,
+    ClockReachRules,
+    FirstWindowRules,
+    MinimumEndRules,
+    UnclockedEndedRules,
+    memberPlaces,
+    adaptiveOnward,
+    testParts,
+    throughCounts,
+    partSizes,
+    unlateRunOuts,
+    ranOutDurations,
+    inTimeDurations,
+    ItemDurationRules,
+    latestMoments,
+    presentPieces,
+    SittingOrderRules,
+    ...testLaws.declarations,
+    ...catLaws.declarations,
+    ...results.declarations,
+    ...operands.declarations,
+    ...servable.declarations,
+    ...graded.declarations,
+    ...attempts.declarations,
+  ];
+
   return {
     ...levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]),
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
+    declarations,
   };
 };
 

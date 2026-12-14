@@ -1,7 +1,8 @@
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
-import { openPresentationsOf } from "#ledger/part-ends.schema.ts"
+import type { openPresentationsOf } from "#ledger/part-ends.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
 
@@ -13,7 +14,20 @@ import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
  */
 type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>
 
-export const testLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
+/**
+ * The Delivery level's laws of a test's sittings over the sessions level.
+ *
+ * @param ledger - The sessions level.
+ * @param openPresented - Each presentation made while its part was open (`#ledger/part-ends.ts`
+ *   openPresentationsOf), the one query of that name the delivery level builds: what every law here
+ *   reads of a presentation, so a presentation after its part's end is refused by "Ended part never
+ *   presented" alone.
+ * @returns The derived relations, the laws, PoolPlace, and every query built here (`declarations`).
+ */
+export const testLawsOf = <const Root extends string>(
+  ledger: SessionsLevel<Root>,
+  openPresented: ReturnType<typeof openPresentationsOf<Root>>,
+) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,
@@ -29,13 +43,6 @@ export const testLawsOf = <const Root extends string>(ledger: SessionsLevel<Root
     TestSession,
     UnlimitedMember,
     SittingMember,} = ledger.relations;
-
-  /**
-   * Each presentation made while its part was open (`#ledger/part-ends.ts` openPresentationsOf):
-   * what every law here reads of a presentation, so a presentation after its part's end is refused
-   * by "Ended part never presented" alone.
-   */
-  const openPresented = openPresentationsOf("openPresented", ledger);
 
   /**
    * Each member of each sitting, by the item its ref names (IMPL-TESTS' `TestMember.itemPackage`
@@ -855,5 +862,24 @@ const RefStepsRules = g
     closedNeverRewritten,
   ] as const;
 
-  return { PoolPlace, laws, relations } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [
+    sittingMembers,
+    pastOpenSection,
+    owedMembers,
+    shuffledMembers,
+    testAttempts,
+    attemptedMembers,
+    presentedMembers,
+    savedMembers,
+    simultaneousAttempts,
+    endedPresentations,
+    closedPresentations,
+    movesOn,
+    linearPreceding,
+    placeSteps,
+    RefStepsRules,
+  ];
+
+  return { PoolPlace, declarations, laws, relations } as const;
 };
