@@ -1169,3 +1169,16 @@ const ownerLiveOnce = g.key(
  * Every login of the installation is over it, so each write keeps them.
  */
 export const TimebackLists = levelOver(timebackRoot, [Timeback], [LiveFacet, LiveOwner], [ownerLiveOnce])
+
+/**
+ * Every layer of the installation, bottom first: exported so a description reaches each of them, the base levels
+ * instantiated here among them (grizzle's GZ0105).
+ */
+export const timebackLayers = [
+	QtiStored.layer,
+	Qti.layer,
+	Rubrics.layer,
+	TimebackStored.layer,
+	Timeback.layer,
+	TimebackLists.layer
+] as const
