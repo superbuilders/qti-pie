@@ -2,13 +2,16 @@
  * The grader's isolation, as its row scopes and policies state it (`#ledger/grader-access.schema.ts`): over the real
  * level chain an application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → deliveryOf, with a
  * roster, under a probe root and a probe learner type), with a stand-in Session, ClerkAccount and a learner's relation
- * of its own above it, every relation holding a learner's data is reached only at the session's own learner's tuples,
- * whatever its learner column is called, and a column named as a learner's of another type is refused.
+ * of its own above it, the registry's layer opened as content: every relation holding a learner's data is reached only
+ * at the session's own learner's tuples, whatever its learner column is called; an opened layer's relations at every
+ * tuple; no other relation at all; and a column named as a learner's of another type, or an opened layer holding a
+ * learner's column, is refused. Beside it, the guarantee that makes the opened layers safe, as a pure walk of the
+ * composed chain: every column the ledger names `child`, `person` or `learner` is of the root's learner type.
  *
  * The oracle is each relation's heading read by name: a learner's relation is one naming `child` or `person` (every
- * learner column the ledger declares is a `child`, the account's a `person`), or the stand-in's `pupil`. The
- * policies' assertions read the lowered policies, the description grizzle's engine emits RLS and grants from. No
- * database.
+ * learner column the ledger declares is a `child`, the account's a `person`), or the stand-in's `pupil`; content is
+ * what the opened layer names. The policies' assertions read the lowered policies, the description grizzle's engine
+ * emits RLS and grants from. No database.
  *
  * @module
  */
@@ -18,7 +21,7 @@ import { levelOver } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
-import { graderAccessOf } from "#ledger/grader-access.schema.ts";
+import { graderAccessOf, type LearnerColumnsTyped } from "#ledger/grader-access.schema.ts";
 import { ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
@@ -94,6 +97,7 @@ const personOf = g
 const access = graderAccessOf({
   connections: 1,
   level: app,
+  opens: [registry.layer],
   reads: [personOf],
   scope,
   slaMillis: 1_000,
@@ -115,7 +119,10 @@ const relations = Object.values(app.relations).flatMap((value) =>
     : [],
 );
 const learners = new Set(relations.filter((r) => r.learner).map((r) => r.name));
-const content = new Set(relations.filter((r) => !r.learner).map((r) => r.name));
+/** The opened layer's relations: content, by the application's declaration. */
+const content = new Set<string>(registry.layer.relationNames);
+/** The relations neither a learner's nor opened: the delivery levels' derived views that name no learner among them. */
+const closed = new Set(relations.filter((r) => !r.learner && !content.has(r.name)).map((r) => r.name));
 /** Each row scope, by its relation's name. */
 const scopes = new Map(access.scopes.map((s) => [s.relation.name, s] as const));
 
@@ -127,6 +134,35 @@ const mistyped = {
   ...levelOver("probe_mistyped", [delivery], [ClerkAccount, PlainPerson], [Session]),
   learner: delivery.learner,
 };
+
+/** The names a column of a learner goes by. */
+const learnerNames = new Set(["child", "person", "learner"]);
+
+/**
+ * The composed chain's relations held to the learner type by tsc: a `child`, `person` or `learner` column of another
+ * type in any of them is a type error here.
+ */
+const chainTyped: LearnerColumnsTyped<typeof delivery.relations, typeof ProbeLearner> = delivery.relations;
+
+describe("the ledger's learner columns", () => {
+  it("are every one of the root's learner type, in every relation of the composed chain", () => {
+    const columns = Object.values(chainTyped).flatMap((value: unknown) =>
+      typeof value === "object" && value !== null && "row" in value && "name" in value && typeof value.row === "object"
+        ? Object.entries(value.row ?? {}).map(([attribute, field]: [string, unknown]) => ({
+            column: `${String(value.name)}.${attribute}`,
+            named: learnerNames.has(attribute),
+            ty: typeof field === "object" && field !== null && "ty" in field ? JSON.stringify(field.ty) : "",
+          }))
+        : [],
+    );
+    const learnerTy = JSON.stringify(ProbeLearner.ty);
+    assert.isAbove(columns.filter((c) => c.named).length, 0);
+    assert.deepStrictEqual(
+      columns.filter((c) => c.named && c.ty !== learnerTy).map((c) => c.column),
+      [],
+    );
+  });
+});
 
 describe("the grader's row scopes", () => {
   it("scope every learner's relation to the session's learner, and no other", () => {
@@ -146,6 +182,14 @@ describe("the grader's row scopes", () => {
     );
   });
 
+  it("reach no relation neither a learner's nor opened", () => {
+    assert.isAbove(closed.size, 0);
+    assert.deepStrictEqual(
+      [...closed].filter((name) => scopes.has(name)),
+      [],
+    );
+  });
+
   it("scope a learner's column by its type, whatever it is called", () => {
     assert.deepStrictEqual(scopes.get("PupilNote")?.learners, ["pupil"]);
     assert.strictEqual(scopes.get("PupilNote")?.tuples.kind, "where");
@@ -158,6 +202,7 @@ describe("the grader's row scopes", () => {
         connections: 1,
         // @ts-expect-error PlainPerson.person is a text, not the level's learner type.
         level: mistyped,
+        opens: [],
         reads: [],
         scope,
         slaMillis: 1_000,
@@ -169,6 +214,7 @@ describe("the grader's row scopes", () => {
       graderAccessOf({
         connections: 1,
         level: app,
+        opens: [],
         reads: [],
         scope: {
           ...scope,
@@ -183,8 +229,43 @@ describe("the grader's row scopes", () => {
     const widened: { readonly layer: g.Layer<string>; readonly relations: object; readonly learner: typeof ProbeLearner } =
       mistyped;
     assert.throws(
-      () => graderAccessOf({ connections: 1, level: widened, reads: [], scope, slaMillis: 1_000, updates: [] }),
+      () => graderAccessOf({ connections: 1, level: widened, opens: [], reads: [], scope, slaMillis: 1_000, updates: [] }),
       /PlainPerson\.person[\s\S]*ProbeLearner/,
+    );
+  });
+
+  it("refuse an opened layer that holds a learner's column, at the call's types and at the build", () => {
+    /** The refusal tsc gives: the ledger's layer, which holds every learner's sittings. Typed only, never run. */
+    const typed = () =>
+      graderAccessOf({
+        connections: 1,
+        level: app,
+        // @ts-expect-error The ledger's layer holds learner columns (TestSession.child among them).
+        opens: [ledger.layer],
+        reads: [],
+        scope,
+        slaMillis: 1_000,
+        updates: [],
+      });
+    void typed;
+    /** The level with its relations widened past their headings, which tsc cannot see into: the build throws. */
+    const widened: {
+      readonly layer: g.Layer<string>;
+      readonly relations: { readonly [N in keyof typeof app.relations]: unknown };
+      readonly learner: typeof ProbeLearner;
+    } = app;
+    assert.throws(
+      () =>
+        graderAccessOf({
+          connections: 1,
+          level: widened,
+          opens: [ledger.layer],
+          reads: [],
+          scope,
+          slaMillis: 1_000,
+          updates: [],
+        }),
+      /opened layer probe_ledger[\s\S]*ProbeLearner/,
     );
   });
 });
