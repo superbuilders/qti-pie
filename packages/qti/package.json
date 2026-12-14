@@ -35,6 +35,11 @@
 		"./qti/kinded-media-policy.ts": "./src/qti/kinded-media-policy.ts",
 		"./qti/limits.ts": "./src/qti/limits.ts",
 		"./qti/logins.ts": "./src/qti/logins.ts",
+		"./qti/logins.schema.ts": "./src/qti/logins.schema.ts",
+		"./qti/logins.schema.g.js": {
+			"types": "./src/qti/logins.schema.g.d.ts",
+			"default": "./src/qti/logins.schema.g.js"
+		},
 		"./qti/media-policy.ts": "./src/qti/media-policy.ts",
 		"./qti/media-type-extensions.ts": "./src/qti/media-type-extensions.ts",
 		"./qti/package.ts": "./src/qti/package.ts",

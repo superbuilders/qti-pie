@@ -31,14 +31,14 @@ import { TimebackLists } from "#qti-history/schema.ts";
  *
  * It judges the rows, not the call's parameters: grizzle has no public host-side judgement of a
  * member's parameters (docs/grizzle-findings.md, "No host-side judge of a call's parameters"). A
- * load call's one parameter, the relation `sentKeys` (`publishFacts` of `#qti-history/logins.ts`),
- * holds each version's identifier, kind and number, which its rows hold too and this judges, and
- * its `key` (`SentKey`, canonical base64, which `sentKeyOf` builds), which no row holds and this
- * does not judge. A PUT, create or revival states as parameters (`paramsOf` of
- * `#qti-history/put-input.ts`) the listing, prompts, renames, response shapes and shifts, metadata
- * and tools that a load of the same facts states as rows (`VersionListing`, `VersionPrompt`,
- * `ChoiceRename` and the rest), so a census that judges the load's change judges each of them; as
- * a PUT's parameters, nothing on the host judges them.
+ * load call's one parameter, the relation `sentKeys` (`versionSentFacts` of
+ * `#qti-history/writes-facts.schema.ts`), holds each version's identifier, kind and number, which
+ * its rows hold too and this judges, and its `key` (`SentKey`, canonical base64, which `sentKeyOf`
+ * builds), which no row holds and this does not judge. A PUT, create or revival states as
+ * parameters (`paramsOf` of `#qti-history/put-input.ts`) the listing, prompts, renames, response
+ * shapes and shifts, metadata and tools that a load of the same facts states as rows
+ * (`VersionListing`, `VersionPrompt`, `ChoiceRename` and the rest), so a census that judges the
+ * load's change judges each of them; as a PUT's parameters, nothing on the host judges them.
  *
  * @throws {Error} Where the change states rows of a relation `TimebackLists` does not hold, a defect
  *   of its builder.

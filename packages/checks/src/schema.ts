@@ -43,7 +43,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
+import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
 import { checkCodes, checkIds } from "@qti-pie/plate/alpha/checks";
 import { gateGrades } from "@qti-pie/plate/alpha/mastery-gate";
 import { identifierMaxBytes, identifierPattern, storePattern } from "#checks/identifier.ts";

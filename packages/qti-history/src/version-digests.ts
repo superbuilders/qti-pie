@@ -1,7 +1,7 @@
 /**
- * The keys one pairing read (`versionDigestsOf` of `#qti-history/logins.ts`) may ask, checked
- * before any SQL: at most {@link versionDigestsMax}, the least of the read's three bounds (the
- * coordinator's ruling, 2026-12-11).
+ * The keys one pairing read (`versionDigestsOf` of `#qti-history/writes.schema.ts`) may ask,
+ * checked before any SQL: at most {@link versionDigestsMax}, the least of the read's three bounds
+ * (the coordinator's ruling, 2026-12-11).
  *
  * - The login's `sla` over twice the measured cost a key: {@link versionDigestsMax}, 1,666,172 keys
  *   at today's 48,319 ms. It sets the bound.
@@ -16,7 +16,7 @@
  * @module
  */
 import { Effect, Schema } from "effect";
-import { versionDigestsMax } from "#qti-history/logins.ts";
+import { versionDigestsMax } from "#qti-history/logins.schema.ts";
 
 /**
  * A pairing read asked more keys than one call may hold, refused whole before any SQL: split the

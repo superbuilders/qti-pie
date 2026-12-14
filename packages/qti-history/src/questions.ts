@@ -1,7 +1,7 @@
 /**
  * Which of `/questions`' two reads a request takes, by the columns its `?fields=` projects: the
- * whole items (`testItemsOf` of `#qti-history/logins.ts`) or their listings (`testItemListingsOf`),
- * one closed choice the field set alone decides (lane READ-SPLIT, Q2).
+ * whole items (`testItemsOf` of `#qti-history/reads-keys.schema.ts`) or their listings
+ * (`testItemListingsOf`), one closed choice the field set alone decides (lane READ-SPLIT, Q2).
  *
  * @module
  */

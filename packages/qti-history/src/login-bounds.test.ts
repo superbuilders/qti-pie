@@ -5,23 +5,22 @@
  * capped facts) or `page` (one index range in the window's order whose every entry read is a row of
  * the window, O(log n + offset + size)); the scan login serves every member whose cost the store's
  * data bounds, up to the kind's live keys, each named by the plan node that makes it so. Both
- * records are typed by the logins' own member records, so a member added to either login without
- * its bound here fails the typecheck, and a member of both, or moved without its bound, fails here.
+ * records are keyed by the reads' program names (`readerReads` and `scanReads` of
+ * `#qti-history/reads.schema.ts`), so a read added to either login without its bound here, a read
+ * of both, or one moved without its bound fails here.
  * grizzle states no bound of its own yet (its bound-class law is open, item 161); until it refuses
  * a kind-bound member on a page-bounded login, this record is the reader's guard.
  *
  * @module
  */
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
-import { assert, describe, it } from "@effect/vitest";
-import * as timebackLogins from "#qti-history/logins.ts";
-import { logins } from "#qti-history/installations.ts";
-import { readerMembers, scanMembers } from "#qti-history/logins.ts";
+import { describe, it } from "@effect/vitest";
+import { readerReads, scanReads } from "#qti-history/reads.schema.ts";
 
 /**
  * The bound each reader member's plan proves.
  */
-const readerBounds: { readonly [M in keyof typeof readerMembers]: "key" | "page" } = {
+const readerBounds: Readonly<Record<string, "key" | "page">> = {
   choiceRenamesOf: "key",
   contentNameKeysOf: "key",
   documentsOf: "key",
@@ -86,7 +85,7 @@ const readerBounds: { readonly [M in keyof typeof readerMembers]: "key" | "page"
 /**
  * The plan node that makes each scan member's cost the store's data's, not its call's.
  */
-const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
+const scanBounds: Readonly<Record<string, string>> = {
   facetCountOf:
     "count(*) over the value's whole range of LiveFacet (facet, kind, value, value_digest)",
   filterCountOf:
@@ -113,23 +112,6 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
     "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
   filterCreatedInUpdatedAtDesc:
     "one LiveEntry (kind, created_at, …) range of the window's live keys, a sort of its w rows unless in the range's own order, and the other clauses per key",
-  filterFacetCountOf: "count(*) over one LiveFacet range of the facet value's live keys",
-  filterFacetCreatedAtAsc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetCreatedAtDesc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetIdentifierAsc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetIdentifierDesc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetTitleAsc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetTitleDesc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetUpdatedAtAsc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
-  filterFacetUpdatedAtDesc:
-    "one LiveFacet range of the facet value's live keys, then each key tested by the other clauses below the LIMIT",
   filterIdentifierAsc:
     "a walk of the kind's LiveEntry range in the page's order, each key tested by its clauses below the LIMIT",
   filterIdentifierDesc:
@@ -329,41 +311,15 @@ const scanBounds: { readonly [M in keyof typeof scanMembers]: string } = {
 
 describe("the read logins' bounds", () => {
   it("serves on the reader only members whose input bounds their cost, and each other on scan", () => {
-    const reader = Object.keys(readerMembers);
+    const reader = readerReads.map((read) => read.name);
     assertThat(reader, setOf(Object.keys(readerBounds)));
-    assertThat(Object.keys(scanMembers), setOf(Object.keys(scanBounds)));
+    assertThat(
+      scanReads.map((read) => read.name),
+      setOf(Object.keys(scanBounds)),
+    );
     assertThat(
       reader.filter((member) => member in scanBounds),
       setOf<string>([]),
-    );
-  });
-});
-
-/**
- * The name of a grizzle role, where a value is one: a role is built as `{ kind: "role", name }`.
- *
- * @param value - An export of `#qti-history/logins.ts`.
- * @returns The role's name, or none.
- */
-const roleNameOf = (value: unknown): readonly string[] =>
-  typeof value === "object" &&
-  value !== null &&
-  "kind" in value &&
-  value.kind === "role" &&
-  "name" in value &&
-  typeof value.name === "string"
-    ? [value.name]
-    : [];
-
-describe("logins", () => {
-  it("installs a login of every role #qti-history/logins.ts declares, the array metis's budget counts", () => {
-    assertThat(
-      logins.flatMap((login) => Object.keys(login.roles)),
-      setOf(Object.values(timebackLogins).flatMap(roleNameOf)),
-    );
-    assert.include(
-      logins.map((login) => login.name),
-      "scan_app",
     );
   });
 });

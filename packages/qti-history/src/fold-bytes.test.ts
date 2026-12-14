@@ -8,28 +8,23 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter, Option } from "effect";
-import {
-  auroraLower,
-  foldGrowth,
-  folded,
-  TitleTooLong,
-  titleBoundBreachOf,
-  titleMaxBytes,
-} from "#qti-history/fold.ts";
+import { auroraLower, folded, TitleTooLong, titleBoundBreachOf } from "#qti-history/fold.ts";
 import { PromptTooLong, promptBoundBreachOf } from "#qti-history/list-facts.ts";
 import {
+  foldGrowth,
   identifierFoldMaxBytes,
   identifierMaxBytes,
   listFoldMaxBytes,
+  nfcTextMaxBytes,
   promptFoldMaxBytes,
   promptMaxBytes,
+  titleMaxBytes,
 } from "#qti-history/schema.ts";
 
 /**
@@ -144,7 +139,7 @@ describe("a fold's bytes", () => {
     assert.isAtMost(measured.steepestGrowth, foldGrowth, "no code point's own fold grows more");
     assert.isAtMost(
       promptFoldMaxBytes,
-      g.nfcTextMaxBytes,
+      nfcTextMaxBytes,
       "a prompt's fold is a text the store holds",
     );
   });

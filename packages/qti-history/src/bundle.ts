@@ -16,7 +16,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 
 /**
  * A media file of the package: its entry path and the digest of its bytes (`Media`).
