@@ -121,3 +121,32 @@ export const levelOver = <
 
   return { layer, relations: all };
 };
+
+/**
+ * Each level's layer-name suffix, one table for every root (grizzle's ruling (ii), 15 Dec): a level of root `r` is the
+ * layer `${r}_${suffix}`. The suffixes keep qti's own root clear of C4's live schemas (qti_content, qti_traits,
+ * qti_rubrics), which is why the stored level is `documents`. No factory states a suffix of its own, and no root
+ * overrides one.
+ */
+export const levelSuffixes = {
+  documents: "documents",
+  traits: "traits",
+  rubrics: "rubrics",
+  registryRoster: "registry_roster",
+  registry: "registry",
+  ledger: "ledger",
+  sessions: "sessions",
+  delivery: "delivery",
+} as const;
+
+/**
+ * The layer name of a level of a root.
+ *
+ * @param root - The installation's root.
+ * @param level - Which level, by its entry in {@link levelSuffixes}.
+ * @returns `${root}_${suffix}`.
+ */
+export const layerName = <const Root extends string, const K extends keyof typeof levelSuffixes>(
+  root: Root,
+  level: K,
+): `${Root}_${(typeof levelSuffixes)[K]}` => `${root}_${levelSuffixes[level]}`;
