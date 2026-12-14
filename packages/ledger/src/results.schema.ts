@@ -2,7 +2,46 @@ import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { partEndsOf } from "#ledger/part-ends.ts"
-import type { pendingApplicationsOf } from "./results.ts"
+
+/**
+ * Each recorded application of an attempt that waits for its evaluation, as a plain query, with its
+ * item session's stage (`ItemSession`'s, a dependent attribute of the attempt): a demand of the
+ * attempt (`ApplicationDemand`, what the grader's run reached and could not evaluate) with no
+ * `OperatorEvaluation` of it yet. Until none waits, the attempt's response processing does not run
+ * again: the operator's value is an input of it ("The custom operator provides an extension
+ * mechanism for defining operations which are currently not supported by this specification", ASI
+ * Table 5.37). Which applications are requested is the processing's own decision, so an essay its
+ * own rule finds empty is never requested, and a NULL response is never demanded ("NULL iff the
+ * response is NULL (no request is made)", `rubric-score`'s contract). An attempt whose response
+ * processing has run (`ProcessedAttempt`) waits for nothing. What the Delivery level's
+ * `PendingApplication` holds, and what grading's guard negates.
+ *
+ * @param queryName - The query's name.
+ * @param ledger - The ledger level.
+ * @returns The query.
+ */
+export const pendingApplicationsOf = (queryName: string, ledger: SessionsLevel<string>) => {
+  const { ApplicationDemand, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
+
+  return g.query(queryName, ledger.layer).rule((r) => {
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+      operator,
+    } = r.vars({ pendingDemand: ApplicationDemand }).pendingDemand;
+
+    return r
+      .atom(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
+      .select(
+        g.and(r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
+        r.antijoin(OperatorEvaluation, { at, child, operator, package: pkg, path, stage })),
+      )
+      .project({ at, child, operator, package: pkg, path, stage });
+  });
+};
 
 /**
  * The status of an attempt's item variables (Results Reporting, Table 2.7.7, SessionStatusEnum),
@@ -52,7 +91,29 @@ export const resultRelationsOf = (
   const { ProcessedAttempt, ResponseSnapshot, SittingFinal, TestOutcomeRun, TestSession } =
     ledger.relations;
 
-  const PendingApplication = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("PendingApplication", pendingApplicationsOf(ledger)) */);
+  const pendingApplications = pendingApplicationsOf("pendingApplications", ledger);
+  const PendingApplication = g.derivedRelation("PendingApplication", (r) => {
+    const source = pendingApplications.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r
+      .atom(source, {
+        at: row.at,
+        child: row.child,
+        operator: row.operator,
+        package: row.package,
+        path: row.path,
+        stage: row.stage,
+      })
+      .project({
+        at: row.at,
+        child: row.child,
+        operator: row.operator,
+        package: row.package,
+        path: row.path,
+        stage: row.stage,
+      });
+  });
 
   /**
    * Each attempt whose response processing has not run, which the ledger's `ProcessedAttempt`

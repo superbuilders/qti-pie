@@ -38,30 +38,26 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import type { deliveryOf } from "#ledger/delivery.ts"
-import type { LearnerId, SittingKey } from "#ledger/keys.ts";
-import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
-
-
-
-
-
-
-/**
- * The Delivery level, whose relations an item session's read reads.
- */
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
+import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
+import type { LearnerId, SittingKey } from "#ledger/keys.schema.ts";
+import type { ChildRead } from "#ledger/ledger.schema.ts";
 export * from "./session-control.schema.ts"
 
-type DeliveryLevel = ReturnType<typeof deliveryOf>;
+/**
+ * The relations of the Delivery level, which an item session's read reads.
+ */
+type DeliveryName = keyof DeliveryLevel<string>["relations"] & string;
 
 /**
- * An item session's key as a parent row carries it: its child, its sitting and its item.
+ * An item session's key as a parent row carries it: its child, its sitting and its item, each a
+ * term of the parent's attribute.
  */
 export type SessionKey = Readonly<{
-  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
-  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
-  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
+  child: g.Expr<(typeof LearnerId)["ty"], never>;
+  package: g.Expr<(typeof PackageName)["ty"], never>;
+  path: g.Expr<(typeof EntryPath)["ty"], never>;
+  stage: g.Expr<(typeof SittingKey)["ty"], never>;
 }>;
 
 /**
@@ -82,19 +78,20 @@ const keyOf = (key: SessionKey) => ({
  * one item session, by the session's key its parent row carries (edullm's `servedItem`,
  * `decideStage`'s read-back, `sittingItem` and an answer's read-back; metis's member reads): its
  * `ItemSessionControl`, with its facts in the head, each total: `open`, whether it takes another
- * attempt (`ItemSessionOpen` holds its key, `r.exists`), `attempts`, the attempts `numAttempts`
+ * attempt (`ItemSessionOpen` holds its key, `r.semijoin`), `attempts`, the attempts `numAttempts`
  * counts, 0 before its first, matched at its key, and `during`, whether it is a member of a
- * simultaneous part of a test sitting whose last part has not ended (`r.exists`); and `left`, the
+ * simultaneous part of a test sitting whose last part has not ended (`r.semijoin`); and `left`, the
  * attempts its max-attempts leaves it, one row but under
- * max-attempts 0 and for an adaptive item: an `"array"` of at most one, its two rules disjoint by a
+ * max-attempts 0 and for an adaptive item: a nested relation (`g.many`) of at most one, its two rules disjoint by a
  * negation, which grizzle's evidence proves no option of (docs/grizzle-findings.md, "A union of
  * disjoint rules proves no option"). What
  * `#ledger/served-item.ts`'s `sessionFactsOf` reads; no parameter of the reading statement's.
  *
  * @param delivery The Delivery level.
- * @returns The session's control, an `"array"` attachment of one row.
+ * @returns The session's control as a nested relation's rules, given its read and the session's
+ *   key its parent row carries: one row, its parent nesting it `g.many`, with `left` nested.
  */
-export const sessionControlOf = (delivery: DeliveryLevel) => {
+export const sessionControlOf = (delivery: DeliveryLevel<string>) => {
   const {
     CountedAttempt,
     ItemMode,
@@ -115,7 +112,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    * item-session-control settings in force", and an item stage's session, which has no test
    * session, have none.
    */
-  const duringSessions = g.query("duringSessions", delivery).rule((r) => {
+  const duringSessions = g.query("duringSessions", delivery.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ duringSession: ItemSessionControl }).duringSession;
     const { package: testPackage, path: test } = r.vars({ duringSitting: TestSession }).duringSitting;
     const { part } = r.vars({ duringMember: TestMember }).duringMember;
@@ -143,7 +140,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
   /**
    * Each item session's counted attempts, where it has one.
    */
-  const counts = g.query("counts", delivery).rule((r) => {
+  const counts = g.query("counts", delivery.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ countedAttempt: CountedAttempt }).countedAttempt;
 
     return r
@@ -156,7 +153,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    * the attempts `numAttempts` counts, 0 before its first.
    */
   const attemptCounts = g
-    .query("attemptCounts", delivery)
+    .query("attemptCounts", delivery.layer)
     .rule((r) => {
       const { attempts, child, package: pkg, path, stage } = r.vars({ triedSession: counts.bind({}) }).triedSession;
 
@@ -175,20 +172,29 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
 
   /**
    * The attempts the session's max-attempts leaves it, its limit less the attempts it counts, none
-   * before its first: none for an adaptive item or under 0.
+   * before its first: none for an adaptive item or under 0. A nested relation of the session's
+   * control, read by the session's key.
+   *
+   * @param child The nested relation's read.
+   * @param session The session's key, its parent's attributes.
+   * @returns The rows: at most one, its two rules disjoint by a negation.
    */
-  const leftOf = (session: SessionKey) =>
-    g
-      .query(__v1_query_name__awaits_query_name(), delivery)
+  const leftOf = <N extends string, P extends g.ParamSpecs>(
+    child: ChildRead<N | DeliveryName, P>,
+    session: SessionKey,
+  ) =>
+    child
       .rule((r) => {
         const { maxAttempts } = r.vars({ untriedLimit: ItemSessionControl }).untriedLimit;
 
         return r
           .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
           .select(
-            g.and(g.gt(maxAttempts, 0n),
-            r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path }),
-            r.antijoin(CountedAttempt, keyOf(session))),
+            g.and(
+              g.gt(maxAttempts, 0n),
+              r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path }),
+              r.antijoin(CountedAttempt, keyOf(session)),
+            ),
           )
           .project({ left: g.sub(maxAttempts, 0n) });
       })
@@ -200,41 +206,44 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
           .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
           .atom(counts.bind({}), { ...keyOf(session), attempts })
           .select(
-            g.and(g.gt(maxAttempts, 0n),
-            r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path })),
+            g.and(
+              g.gt(maxAttempts, 0n),
+              r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path }),
+            ),
           )
           .project({ left: g.sub(maxAttempts, attempts) });
       });
 
-  return (session: SessionKey) =>
-    __v1_query_attach__awaits_nest_child_read(/* v1: g
-      .query(delivery)
+  return <N extends string, P extends g.ParamSpecs>(
+    child: ChildRead<N | DeliveryName, P>,
+    session: SessionKey,
+  ) =>
+    child
       .rule((r) => {
-        const { allowReview, maxAttempts, showFeedback, showSolution } = g.v(
-          ItemSessionControl,
-          "control",
-        );
-        const { attempts } = g.v(attemptCounts, "controlCounted");
+        const { allowReview, maxAttempts, showFeedback, showSolution } = r.vars({
+          control: ItemSessionControl,
+        }).control;
+        const { attempts } = r.vars({ controlCounted: attemptCounts.bind({}) }).controlCounted;
 
         return r
-          .match(ItemSessionControl, {
+          .atom(ItemSessionControl, {
             ...keyOf(session),
             allowReview,
             maxAttempts,
             showFeedback,
             showSolution,
           })
-          .match(attemptCounts, { ...keyOf(session), attempts })
-          .find({
+          .atom(attemptCounts.bind({}), { ...keyOf(session), attempts })
+          .project({
             ...keyOf(session),
             allowReview,
             attempts,
-            during: r.exists(duringSessions, keyOf(session)),
+            during: r.semijoin(duringSessions.bind({}), keyOf(session)),
             maxAttempts,
-            open: r.exists(ItemSessionOpen, keyOf(session)),
+            open: r.semijoin(ItemSessionOpen, keyOf(session)),
             showFeedback,
             showSolution,
           });
       })
-      .attach("left", (control) => leftOf(control), "array") */);
+      .nest({ left: (left) => leftOf(left, session) }, g.many);
 };

@@ -38,7 +38,7 @@ export const microsReach = 10n ** 19n;
  * @param micros - The span, a numeric.
  * @returns It, as a Micros.
  */
-export const asMicros = (micros: NumericTerm) =>
+export const asMicros = <V extends string>(micros: NumericTerm<V>) =>
   g.cond(g.between(micros, -microsReach, microsReach), g.cast(Micros, g.cast(g.numericOf(20, 0), (micros))), Micros.of(g.Decimal.ofInteger(0n)));
 
 /**
@@ -172,7 +172,7 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  *   clock ({@link Moment}), half-open, so a window of one sign is one microsecond, never empty, and
  *   credits nothing: a window credits its width less 1 µs. Each window records the end and the
  *   session of the window before it (`priorEnd`, `priorK`; the first, its own first sign and
- *   session), and generates its ends (`from`, `end`) and the ordinal before it (`prior`), so the
+ *   session), and generates its ends (`from`, `end`) and the ordinal before it (`prior`, a natural, 0 at the first), so the
  *   windows run gapless from 0, each starting at or after the end of the one before it, in its
  *   candidate session or a later one, and no two overlap ("Windows in turn"), and each lies in its
  *   session's span, from its start to its suspension ("Window in its session"): containments of
@@ -202,7 +202,7 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  * - **PartStretch** `(child, stage, part, n) → before, during, window`: each earlier stretch of a
  *   part's clock, by its place, with the time banked before it and its window, inserted when a sign
  *   rolls the clock into a new window; it generates its ends, `reached` (the time banked before it
- *   and its own credit), and the place and window before its own (`prior`, `priorWindow`). Gapless
+ *   and its own credit), and the place and window before its own (`prior`, `priorWindow`, naturals, 0 at the first). Gapless
  *   from 0 and before the clock's own place, each banked in turn and in the window after the one
  *   before it, each to its window's end and, past the first, from its window's first sign:
  *   containments of those fields ("Banked time", "Stretches in turn", "Clock on screen").
@@ -238,8 +238,17 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  *
  * A candidate session is the sitting's next only after the one before it was suspended, so they run
  * gapless from 0 and at most one is open: `pred` of a visit's `k` is a suspension's.
+ *
+ * Every relation is keyed leading with the child, so each sits under the ledger's Learner lock
+ * group, the presence windows and part clocks mutable within it. Every instant of a sitting's
+ * candidate sessions, presentations and part ends is a reference to its moment, `TestMoment.at`,
+ * the one clock of them ("Moment"); a sitting's final instant is a clock of its own.
+ *
+ * @param qti - The registry's level, whose content the relations name.
+ * @param learner - The ledger's Learner lock group.
+ * @returns The relations, by name, and the laws over them alone.
  */
-export const sittingTablesOf = (qti: RegistryLevel<string>) => {
+export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup) => {
   const { Document, Package } = qti.relations;
 
   /**
@@ -257,7 +266,8 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
   const sitting = { child: LearnerId, stage: SittingKey } as const;
   const TestSession = named(
     "One test session a sitting",
-    g.relation(
+    g.relationUnder(
+      learner,
       "TestSession",
       { ...sitting, package: PackageName, path: DocumentPath, seed: DecisionSeed },
       (r) => [r.child, r.stage],
@@ -265,39 +275,41 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
   );
   const TestMoment = named(
     "Moment instant",
-    g.relation("TestMoment", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(learner, "TestMoment", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
   );
   const TestVisit = named(
     "Candidate session place",
-    g.relation("TestVisit", { ...sitting, at: g.transactionTime, k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(learner, "TestVisit", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const TestSuspension = named(
     "Candidate session place",
-    g.relation("TestSuspension", { ...sitting, at: g.transactionTime, k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(learner, "TestSuspension", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const PartBudget = named(
     "One budget a part",
-    g.relation("PartBudget", { ...sitting, micros: Micros, part: g.natural }, (r) => [r.child, r.stage, r.part]),
+    g.relationUnder(learner, "PartBudget", { ...sitting, micros: Micros, part: g.natural }, (r) => [r.child, r.stage, r.part]),
   );
   const PartUnlimited = named(
     "One budget a part",
-    g.relation("PartUnlimited", { ...sitting, part: g.natural }, (r) => [r.child, r.stage, r.part]),
+    g.relationUnder(learner, "PartUnlimited", { ...sitting, part: g.natural }, (r) => [r.child, r.stage, r.part]),
   );
   const TestPresented = named(
     "Moment instant",
-    g.relation(
+    g.relationUnder(
+      learner,
       "TestPresented",
-      { ...sitting, at: g.transactionTime, k: g.natural, package: PackageName, path: DocumentPath },
+      { ...sitting, at: g.timestamp, k: g.natural, package: PackageName, path: DocumentPath },
       (r) => [r.child, r.stage, r.at],
     ),
   );
   const PartEnd = named(
     "One end a part",
-    g.relation(
+    g.relationUnder(
+      learner,
       "PartEnd",
       {
         ...sitting,
-        at: g.transactionTime,
+        at: g.timestamp,
         by: PartEndBy.one,
         k: g.natural,
         part: g.natural,
@@ -309,7 +321,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
   );
   const Presence = named(
     "Presence window",
-    g.relation("Presence", g.withComputed({
+    g.mutable(learner, "Presence", g.withComputed({
         ...sitting,
         began: g.timestamp,
         during: g.range(Moment),
@@ -320,20 +332,23 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       }, (r) => ({
         end: g.computed(Moment, g.upper(r.during)),
         from: g.computed(Moment, g.lower(r.during)),
-        prior: g.computed(g.int8, g.cast(g.int8, g.sub(r.n, 1n))),
+        prior: g.computed(
+          g.natural,
+          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.n, 1n)), g.int8.of(0n))),
+        ),
       })), (r) => [r.child, r.stage, r.n]),
   );
   const PresenceLatest = named(
     "Presence window",
-    g.relation("PresenceLatest", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage]),
+    g.mutable(learner, "PresenceLatest", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage]),
   );
   const PresenceSessionLast = named(
     "Presence window",
-    g.relation("PresenceSessionLast", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.mutable(learner, "PresenceSessionLast", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const PartClock = named(
     "Part clock",
-    g.relation("PartClock", g.withComputed({
+    g.mutable(learner, "PartClock", g.withComputed({
         ...sitting,
         banked: Micros,
         during: g.range(Moment),
@@ -352,7 +367,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
   );
   const PartStretch = named(
     "Part clock",
-    g.relation("PartStretch", g.withComputed({
+    g.relationUnder(learner, "PartStretch", g.withComputed({
         ...sitting,
         before: Micros,
         during: g.range(Moment),
@@ -362,8 +377,14 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       }, (r) => ({
         end: g.computed(Moment, g.upper(r.during)),
         from: g.computed(Moment, g.lower(r.during)),
-        prior: g.computed(g.int8, g.cast(g.int8, g.sub(r.n, 1n))),
-        priorWindow: g.computed(g.int8, g.cast(g.int8, g.sub(r.window, 1n))),
+        prior: g.computed(
+          g.natural,
+          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.n, 1n)), g.int8.of(0n))),
+        ),
+        priorWindow: g.computed(
+          g.natural,
+          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.window, 1n)), g.int8.of(0n))),
+        ),
         reached: g.computed(
           Micros,
           asMicros(
@@ -390,11 +411,12 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
    */
   const SittingFinal = named(
     "Final instant",
-    g.relation("SittingFinal", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(learner, "SittingFinal", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
   );
   const ShuffleRank = named(
     "One rank a member",
-    g.relation(
+    g.relationUnder(
+      learner,
       "ShuffleRank",
       {
         ...sitting,
@@ -409,28 +431,21 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
   );
   const MemberPlace = named(
     "One place a member",
-    g.relation(
+    g.relationUnder(
+      learner,
       "MemberPlace",
       {
         ...sitting,
         package: PackageName,
         path: DocumentPath,
         place: g.natural,
-        prior: g.int8,
+        prior: g.natural,
         ref: g.natural,
         section: g.natural,
       },
       (r) => [r.child, r.stage, r.package, r.path],
     ),
   );
-  const moment = (
-    r: typeof TestVisit | typeof TestSuspension | typeof TestPresented | typeof PartEnd,
-  ) =>
-    named(
-      "Moment",
-      g.inclusion("r_child_stage_at_in_TestMoment_child_stage_at", g.hidden, g.on(r, (x) => [x.child, x.stage, x.at]), g.on(TestMoment, (x) => [x.child, x.stage, x.at])),
-    );
-
   const tables = {
     MemberPlace,
     PartBudget,
@@ -469,10 +484,42 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       "Moment of its test session",
       g.inclusion("TestMoment_child_stage_in_TestSession_child_stage", g.hidden, g.on(TestMoment, (x) => [x.child, x.stage]), g.on(TestSession, (x) => [x.child, x.stage])),
     ),
-    moment(TestVisit),
-    moment(TestSuspension),
-    moment(TestPresented),
-    moment(PartEnd),
+    named(
+      "Moment",
+      g.inclusion(
+        "TestVisit_child_stage_at_in_TestMoment_child_stage_at",
+        g.hidden,
+        g.on(TestVisit, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      ),
+    ),
+    named(
+      "Moment",
+      g.inclusion(
+        "TestSuspension_child_stage_at_in_TestMoment_child_stage_at",
+        g.hidden,
+        g.on(TestSuspension, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      ),
+    ),
+    named(
+      "Moment",
+      g.inclusion(
+        "TestPresented_child_stage_at_in_TestMoment_child_stage_at",
+        g.hidden,
+        g.on(TestPresented, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      ),
+    ),
+    named(
+      "Moment",
+      g.inclusion(
+        "PartEnd_child_stage_at_in_TestMoment_child_stage_at",
+        g.hidden,
+        g.on(PartEnd, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      ),
+    ),
     named("Moment key", g.key("TestVisit_child_stage_at_key", g.hidden, g.on(TestVisit, (x) => [x.child, x.stage, x.at]))),
     named("Moment key", g.key("TestSuspension_child_stage_at_key", g.hidden, g.on(TestSuspension, (x) => [x.child, x.stage, x.at]))),
     named(
@@ -504,10 +551,6 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       "Presence of its test session",
       g.inclusion("Presence_child_stage_in_TestSession_child_stage", g.hidden, g.on(Presence, (x) => [x.child, x.stage]), g.on(TestSession, (x) => [x.child, x.stage])),
     ),
-    __v1_g_mutable__awaits_mutable_relation_under_its_lockGroup(/* v1: g.mutable(Presence) */),
-    __v1_g_mutable__awaits_mutable_relation_under_its_lockGroup(/* v1: g.mutable(PresenceLatest) */),
-    __v1_g_mutable__awaits_mutable_relation_under_its_lockGroup(/* v1: g.mutable(PresenceSessionLast) */),
-    __v1_g_mutable__awaits_mutable_relation_under_its_lockGroup(/* v1: g.mutable(PartClock) */),
     named(
       "Windows in turn",
       g.inclusion(
@@ -520,8 +563,8 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       "Windows in turn",
       g.tupleConstraint("Window_after_window", g.hidden, Presence, (p) =>
         g.and(
-          g.ge(g.lower(p.during), p.priorEnd),
-          g.or(g.gt(p.n, 0n), g.eq(p.priorEnd, g.lower(p.during))),
+          g.ge(g.cast(g.int8, g.lower(p.during)), g.cast(g.int8, p.priorEnd)),
+          g.or(g.gt(p.n, 0n), g.eq(g.cast(g.int8, p.priorEnd), g.cast(g.int8, g.lower(p.during)))),
         ),
       ),
     ),
@@ -544,7 +587,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
     named(
       "Window in its session",
       g.tupleConstraint("Window_from_its_session", g.hidden, Presence, (p) =>
-        g.ge(g.lower(p.during), p.began),
+        g.ge(g.cast(g.int8, g.lower(p.during)), g.epochMicros(p.began)),
       ),
     ),
     named(
@@ -648,7 +691,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       g.tupleConstraint("Stretch_from_nothing", g.hidden, PartStretch, (p) =>
         g.or(
           g.gt(p.n, 0n),
-          g.eq(p.before, __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */)),
+          g.eq(p.before, Micros.of(g.Decimal.ofInteger(0n))),
         ),
       ),
     ),
@@ -657,7 +700,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
       g.tupleConstraint("Clock_from_nothing", g.hidden, PartClock, (p) =>
         g.or(
           g.gt(p.n, 0n),
-          g.eq(p.banked, __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */)),
+          g.eq(p.banked, Micros.of(g.Decimal.ofInteger(0n))),
         ),
       ),
     ),

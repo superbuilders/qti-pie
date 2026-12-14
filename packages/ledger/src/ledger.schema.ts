@@ -1084,12 +1084,12 @@ const SessionVariableNameRules = g
    */
   const SnapshotSingle = named(
     "Single value",
-    __v1_g_relation_generated__awaits_withComputed_heading(/* v1: g.relation.generated(
+    g.relationUnder(
+      learnerUnit,
       "SnapshotSingle",
-      { ...snapshotValue, value: QtiValue },
-      snapshotValueKey,
-      tagged,
-    ) */),
+      g.withComputed({ ...snapshotValue, value: QtiValue }, tagged),
+      (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable],
+    ),
   );
   /**
    * A snapshot's multiple variable's distinct values, each with how many times it occurs, keyed by
@@ -1128,7 +1128,12 @@ const SessionVariableNameRules = g
    */
   const SnapshotRecord = named(
     "One value a field",
-    __v1_g_relation_generated__awaits_withComputed_heading(/* v1: g.relation.generated("SnapshotRecord", { ...fielded, value: QtiValue }, fieldedKey, tagged) */),
+    g.relationUnder(
+      learnerUnit,
+      "SnapshotRecord",
+      g.withComputed({ ...fielded, value: QtiValue }, tagged),
+      (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.field],
+    ),
   );
 
   /**
@@ -1175,21 +1180,21 @@ const SessionVariableNameRules = g
   const contextFields = { child: LearnerId, identifier: VariableName, stage: SittingKey } as const;
   const SessionContext = named(
     "One context value",
-    __v1_g_relation_generated__awaits_withComputed_heading(/* v1: g.relation.generated(
+    g.relationUnder(
+      learnerUnit,
       "SessionContext",
-      { ...contextFields, value: QtiValue },
-      contextKey,
-      tagged,
-    ) */),
+      g.withComputed({ ...contextFields, value: QtiValue }, tagged),
+      (r) => [r.child, r.stage, r.identifier],
+    ),
   );
   const TestOutcomeSingle = named(
     "Single value",
-    __v1_g_relation_generated__awaits_withComputed_heading(/* v1: g.relation.generated(
+    g.relationUnder(
+      learnerUnit,
       "TestOutcomeSingle",
-      { ...runValue, value: QtiValue },
-      runValueKey,
-      tagged,
-    ) */),
+      g.withComputed({ ...runValue, value: QtiValue }, tagged),
+      (r) => [r.child, r.stage, r.at, r.variable],
+    ),
   );
   const TestOutcomeMultiple = named(
     "Distinct values",
@@ -1211,12 +1216,12 @@ const SessionVariableNameRules = g
   );
   const TestOutcomeRecord = named(
     "One value a field",
-    __v1_g_relation_generated__awaits_withComputed_heading(/* v1: g.relation.generated(
+    g.relationUnder(
+      learnerUnit,
       "TestOutcomeRecord",
-      { ...runFielded, value: QtiValue },
-      runFieldedKey,
-      tagged,
-    ) */),
+      g.withComputed({ ...runFielded, value: QtiValue }, tagged),
+      (r) => [r.child, r.stage, r.at, r.variable, r.field],
+    ),
   );
 
   /**
@@ -1236,20 +1241,23 @@ const SessionVariableNameRules = g
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
-    __v1_g_relation_generated__awaits_withComputed_heading(/* v1: g.relation.generated(
+    g.relationUnder(
+      learnerUnit,
       "OperatorEvaluation",
-      {
-        ...snapshotFields,
-        class: g.closedId(OperatorClass),
-        evaluated: g.instant,
-        grader: g.closedId(GraderVersion),
-        operator: g.natural,
-        reply: GraderReply,
-        request: g.sha256,
-      },
-      evaluationKey,
-      (e) => ({ kind: g.generated(g.closedId(ReplyKind), GraderReply.tag(e.reply)) }),
-    ) */),
+      g.withComputed(
+        {
+          ...snapshotFields,
+          class: OperatorClass,
+          evaluated: g.transactionTime,
+          grader: GraderVersion,
+          operator: g.natural,
+          reply: GraderReply,
+          request: g.sha256,
+        },
+        (e) => ({ kind: g.computed(ReplyKind.one, g.sumTag(e.reply)) }),
+      ),
+      (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator, r.evaluated],
+    ),
   );
   /**
    * Each criterion's level a levels reply judged (`rubric-score`'s), by its evaluation and the
@@ -1324,7 +1332,7 @@ const SessionVariableNameRules = g
   /**
    * A child's test sessions (`#sittings.ts`): each a stage's, over its item sessions.
    */
-  const sittings = sittingTablesOf(qti);
+  const sittings = sittingTablesOf(qti, learnerUnit);
 
   /**
    * CAT 1.0's registrations of the adaptive sections of the delivered tests, in no unit, a
@@ -1667,13 +1675,13 @@ const SessionVariableNameRules = g
       named(
         "Decline grader",
         g.tupleConstraint("Decline_grader", g.hidden, OperatorDecline, (d) =>
-          g.eq(Grader.at("class", d.grader), d.class),
+          g.eq(g.constantAt(Grader, { version: d.grader }, (c) => c.class), d.class),
         ),
       ),
       named(
         "Evaluation grader",
         g.tupleConstraint("Evaluation_grader", g.hidden, OperatorEvaluation, (e) =>
-          g.eq(Grader.at("class", e.grader), e.class),
+          g.eq(g.constantAt(Grader, { version: e.grader }, (c) => c.class), e.class),
         ),
       ),
       named(
@@ -1711,7 +1719,7 @@ const SessionVariableNameRules = g
         g.inclusion(
           "OperatorLevel_child_stage_package_path_at_operator_evaluated_in_OperatorEvaluation_where_child_stage_package_path_at_operator_evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
           g.on(
-            g.select(OperatorEvaluation, (e) => g.eq(e.kind, "levels")), (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+            g.select(OperatorEvaluation, (e) => g.eq(e.kind, ReplyKind.value.levels)), (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
         ),
       ),
       named(

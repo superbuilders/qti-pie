@@ -43,4 +43,4 @@ export const ReplyKind = g.enumeration("ReplyKind", ["levels", "zero-check"]);
 export const GraderReply = g.sum("GraderReply", ReplyKind, {
   levels: {},
   "zero-check": { check: GraderCheck.one },
-});
+}, { levels: g.noCheck, "zero-check": g.noCheck });

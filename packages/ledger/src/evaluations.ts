@@ -1,21 +1,14 @@
-import * as g from "@bjornpagen/grizzle/schema";
-
-
-
-
-
-
-
-
-
-
-
-
+/**
+ * The evaluations the ledger records (`#ledger/evaluations.schema.ts`), and a grader's reply as
+ * the ledger holds it on the host.
+ *
+ * @module
+ */
+import type { SumValueOf } from "#ledger/scalars.ts";
+import type { GraderReply } from "./evaluations.schema.ts"
+export * from "./evaluations.schema.ts"
 
 /**
  * A grader's reply as the ledger holds it, a `GraderReply` cell's value.
  */
-import { GraderReply } from "./evaluations.schema.ts"
-export * from "./evaluations.schema.ts"
-
-export type GraderReplyValue = g.VariantValueOf<typeof GraderReply.arms>;
+export type GraderReplyValue = SumValueOf<typeof GraderReply.arms>;
