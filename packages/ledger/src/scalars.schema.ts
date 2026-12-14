@@ -38,10 +38,6 @@ export const QtiFloat = g.float8;
  *
  * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`. An integer of any size is
  * Next's `g.integral` (numeric with no typmod holding only integers, its values bigints), v1's `exactInteger`.
- *
- * The pair arm's own check, `least <= greatest` ("Least first", §8.14 BaseTypeEnum: "(A,B) and (B,A) are
- * equivalent"), which v1 stated on the arm, has no place on Next's `g.sum` (it takes no arm checks): until grizzle
- * gives a sum arm a check, no CHECK holds a pair's order (LEDGER-NEXT scope B13).
  */
 export const QtiValue = g.sum("QtiValue", BaseType, {
   boolean: { value: g.bool },
@@ -55,4 +51,21 @@ export const QtiValue = g.sum("QtiValue", BaseType, {
   point: { x: g.integral, y: g.integral },
   string: { value: someText },
   uri: { value: someText },
+}, {
+  boolean: g.noCheck,
+  directedPair: g.noCheck,
+  duration: g.noCheck,
+  file: g.noCheck,
+  float: g.noCheck,
+  identifier: g.noCheck,
+  integer: g.noCheck,
+  /**
+   * A pair's two identifiers in code-point order, `least` first, so the two orders of one pair are one value
+   * (§8.14, BaseTypeEnum: "pair - The association is undirected so (A,B) and (B,A) are equivalent"), judged by
+   * the cell's own CHECK wherever a cell stands ("Least first").
+   */
+  pair: g.armCheck((a) => g.le(a.least, a.greatest)),
+  point: g.noCheck,
+  string: g.noCheck,
+  uri: g.noCheck,
 });
