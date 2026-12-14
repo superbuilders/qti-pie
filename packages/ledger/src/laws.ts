@@ -367,7 +367,7 @@ export const ledgerLaws = {
       "src/rubrics.ts RubricAllAny, RubricKOfN: an all-of-any-of version's points and a k-of-n version's k, one a version",
   },
   "One attempt": {
-    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.ts)`,
+    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.schema.ts)`,
   },
   "One budget a part": {
     source:

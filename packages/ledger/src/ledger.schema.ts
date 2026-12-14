@@ -10,7 +10,7 @@ import { DeclineReason, Feedback, GraderReply, ReplyKind } from "#ledger/evaluat
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.schema.ts";
 import { named } from "#ledger/laws.schema.ts";
 import { keyedDigest, orderingRank } from "#ledger/ordering.schema.ts";
-import { memberControlsOf } from "#ledger/member-controls.ts";
+import { memberControlsOf } from "#ledger/member-controls.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
 import { BrowserReading } from "#ledger/sittings.schema.ts"
@@ -453,7 +453,7 @@ const SessionVariableNameRules = g
   const LatePart = g.derivedRelation("LatePart", (r) => { const source = lateParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path }).project({ package: row.package, part: row.part, path: row.path }) });
 
   /**
-   * The item-session control of each member of a test (`#ledger/member-controls.ts`), a test's
+   * The item-session control of each member of a test (`#ledger/member-controls.schema.ts`), a test's
    * content, each stored at publication by the sealed Package, so a sitting's every read and law
    * probes them by the member's key, its test and its item ref's place, where each derived every
    * scope, setting and nearest one of the package's members anew:

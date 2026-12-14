@@ -7,7 +7,7 @@
  * - **ItemSessionControl** `(child, package, path, n) → maxAttempts, showFeedback, showSolution,
  *   allowReview`: the session's effective `qti-item-session-control`. A test sitting's member's is
  *   its test's, each setting the nearest scope's that writes it, else QTI's default, the Ledger's
- *   `MemberControl` stored at publication (`#ledger/member-controls.ts`), read by the session's
+ *   `MemberControl` stored at publication (`#ledger/member-controls.schema.ts`), read by the session's
  *   test and item document; an item stage's is its `StageControl`, which the application's decision
  *   states, since no test's scope holds the item.
  * - **ItemSessionOpen** `(child, package, path, n)`: each session that takes another attempt. An
