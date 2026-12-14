@@ -28,6 +28,48 @@ import type { compiledOutcomeOf } from "#ledger/ledger.ts"
 export type LearnerType = g.Refinement<string, g.Scalar, never>;
 
 /**
+ * The application's learner, given once at its root and read by everything that scopes, pins or types a learner: its
+ * type, the layer that declares its session's claims and the mapping from a claim to a learner, the claims record
+ * (metis's `Session`), the claim's key in it (`"sub"`), the mapping relation (metis's `ClerkAccount`), and that
+ * relation's two columns, the claim's, of the claim's type, and the learner's, of the learner type `L` (another type is
+ * a tsc error). {@link ledgerOf} stands the ledger over `layer`, so every program can join the mapping and read the
+ * claim; the grader's scope (`#ledger/grader-access.schema.ts`, grizzle's `g.scopeThrough`) and every learner-keyed
+ * program's pin read these same values, so the learner a program acts as is the one its session's claim maps to,
+ * named nowhere else. A layer above the ledger cannot be given: a layer is built over layers that already exist, and
+ * the ledger's is built inside {@link ledgerOf}, after this binding.
+ */
+export interface LearnerBinding<
+  L extends LearnerType,
+  C extends g.Heading,
+  K extends keyof C & string,
+  H extends g.Heading,
+> {
+  /** The learner's type, a named refinement the application declares. */
+  readonly type: L;
+  /** The layer declaring `claims` and `mapping`, which the ledger stands over. */
+  readonly layer: g.Layer<string>;
+  /** The claims the session's token carries. */
+  readonly claims: g.Claims<C>;
+  /** The claim the mapping is read at. */
+  readonly claimKey: K;
+  /** The relation mapping a claim to the learner it acts as. */
+  readonly mapping: g.Relation<string, H, g.Mode>;
+  /**
+   * The mapping's claim column and learner column, read off its row. A method, so a binding at its own heading meets
+   * {@link AnyLearnerBinding}.
+   *
+   * @param row - The mapping's row.
+   * @returns Its claim column and its learner column.
+   */
+  columns(row: g.Row<H>): readonly [g.Field<C[K]["ty"], string>, g.Field<L["ty"], string>];
+}
+
+/**
+ * Any learner binding: the bound every level factory's learner meets.
+ */
+export type AnyLearnerBinding = LearnerBinding<LearnerType, g.Heading, string, g.Heading>;
+
+/**
  * The read a nested relation's child is (`.nest({ name: (child, outer) => ... })`): rules over its
  * parent's layer `N`, with its parent's parameters `P`. grizzle names it `Read`, unexported, so a
  * module that states a child once for several parents types it from `g.QueryBody`.
@@ -90,6 +132,59 @@ export const CompileOutcome = g.enumeration("CompileOutcome", ["compiled", ...re
  * pendingSubmission and suspended states), with no response processing run.
  */
 export const SnapshotKind = g.enumeration("SnapshotKind", ["attempt", "save"]);
+
+/**
+ * Where an attempt's response processing stands, the arms of {@link AttemptProcessing}: pending, or
+ * processed.
+ */
+export const ProcessingKind = g.unorderedEnumeration("ProcessingKind", ["pending", "processed"]);
+
+/**
+ * Where an attempt's response processing stands, made in a read's head by two rules apart by a
+ * negation, never stored: `pending` where no `ProcessedAttempt` holds its key (QTI Results
+ * Reporting, Table 2.7.7, `pendingResponseProcessing`: a custom operator awaits its evaluation, or
+ * a rubric group a person's value), `processed` with the completion status its processing left
+ * (QTI 3.0.1 §2.2.2.3) where one does.
+ */
+export const AttemptProcessing = g.sum("AttemptProcessing", ProcessingKind, {
+  pending: {},
+  processed: { completionStatus: CompletionStatus.one },
+}, { pending: g.noCheck, processed: g.noCheck });
+
+/**
+ * What an attempt submitted, the arms of {@link Submission}: a save, every response at its
+ * default, or the values posted with it.
+ */
+export const SubmissionKind = g.unorderedEnumeration("SubmissionKind", ["default", "posted", "save"]);
+
+/**
+ * What an attempt submitted, made in a read's head by three rules, never stored: `save`, the
+ * instant of the save it submitted (`SubmittedSave`), whose values are its responses; `default`, a
+ * default submission (`DefaultSubmission`, QTI 3.0.1 Table 7.19.6); `posted`, neither, its own
+ * snapshot holding the responses posted with it.
+ */
+export const Submission = g.sum("Submission", SubmissionKind, {
+  default: {},
+  posted: {},
+  save: { at: g.timestamp },
+}, { default: g.noCheck, posted: g.noCheck, save: g.noCheck });
+
+/**
+ * The processed attempt an attempt's grade followed, the arms of {@link PriorGrade}: none, its
+ * first, or a processed predecessor.
+ */
+export const PriorKind = g.unorderedEnumeration("PriorKind", ["after", "first"]);
+
+/**
+ * The processed attempt an attempt's grade followed, made in a read's head by two rules, never
+ * stored: `first` where `GradedFirst` holds its key, `after` with the predecessor's instant
+ * (`GradedOn`'s `prior`) and the completion status its processing left where `GradedOn` does
+ * ("One prior an attempt" holds exactly one of the two at a graded attempt).
+ */
+export const PriorGrade = g.sum("PriorGrade", PriorKind, {
+  after: { at: g.timestamp, completionStatus: CompletionStatus.one },
+  first: {},
+}, { after: g.noCheck, first: g.noCheck });
 
 /**
  * QTI 3.0.1's built-in session variables: the responses `numAttempts` and `duration` (information
@@ -216,11 +311,12 @@ export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] 
  *
  * @param root - The installation's root, which names its layer (`${root}_ledger`).
  * @param qti - The registry's level it stands over.
- * @param learner - The application's type of a learner ({@link LearnerType}), which every learner
- *   position of the ledger is typed by, and which the level carries up.
+ * @param learner - The application's learner ({@link LearnerBinding}): its type, which every learner position of the
+ *   ledger is typed by, and its session's claim and mapping, whose layer the ledger stands over and which the level
+ *   carries up as `learner`.
  * @returns The ledger's level.
  */
-export const ledgerOf = <const Root extends string, const Learner extends LearnerType>(
+export const ledgerOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
   qti: RegistryLevel<Root>,
   learner: Learner,
@@ -247,7 +343,7 @@ export const ledgerOf = <const Root extends string, const Learner extends Learne
    * typed by `Learner` could project; the ledger's bodies hold the learner at the one concrete type
    * every learner type is, and the level carries the application's own up as `learner`.
    */
-  const learnerField: LearnerType = learner;
+  const learnerField: LearnerType = learner.type;
 
   /**
    * A rule over the registry's level, as a query's rule body receives it.
@@ -1415,7 +1511,7 @@ const SessionVariableNameRules = g
   ];
 
   return {
-    ...levelOver(layerName(root, "ledger"), [qti], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, ResponseSnapshot, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
+    ...levelOver(layerName(root, "ledger"), [qti, { layer: learner.layer, relations: {} }], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, ResponseSnapshot, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
       learnerUnit,
       keyedDigest,
       orderingRank,
@@ -1849,4 +1945,4 @@ const SessionVariableNameRules = g
 /**
  * The ledger's level, which the sessions level is built over.
  */
-export type LedgerLevel<Root extends string, Learner extends LearnerType> = ReturnType<typeof ledgerOf<Root, Learner>>;
+export type LedgerLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<typeof ledgerOf<Root, Learner>>;

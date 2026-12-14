@@ -2,7 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
-import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
 
 /**
  * The Sessions level over the ledger's stored relations.
@@ -12,7 +12,7 @@ import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
  * @returns The level with ItemSession and the laws that hold each session's facts
  * to it, and every declaration the levels to it build that no level record carries.
  */
-export const itemSessionsOf = <const Root extends string, const Learner extends LearnerType>(
+export const itemSessionsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
   ledger: LedgerLevel<Root, Learner>,
 ) => {
@@ -154,6 +154,6 @@ const SittingStageRules = g
  * The sessions level: the ledger's stored relations with its derived item sessions, the level the
  * delivery level is built over.
  */
-export type SessionsLevel<Root extends string, Learner extends LearnerType> = ReturnType<
+export type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<
   typeof itemSessionsOf<Root, Learner>
 >;

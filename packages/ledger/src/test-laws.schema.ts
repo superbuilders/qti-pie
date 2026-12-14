@@ -5,7 +5,7 @@ import type { openPresentationsOf } from "#ledger/part-ends.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * The Sessions level of the installation whose root is `Root`: the ledger's stored relations with
@@ -13,7 +13,7 @@ import type { LearnerType } from "#ledger/ledger.schema.ts";
  *
  * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
  */
-type SessionsLevel<Root extends string, Learner extends LearnerType> = ReturnType<typeof itemSessionsOf<Root, Learner>>
+type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<typeof itemSessionsOf<Root, Learner>>
 
 /**
  * The Delivery level's laws of a test's sittings over the sessions level.
@@ -25,7 +25,7 @@ type SessionsLevel<Root extends string, Learner extends LearnerType> = ReturnTyp
  *   presented" alone.
  * @returns The derived relations, the laws, PoolPlace, and every query built here (`declarations`).
  */
-export const testLawsOf = <const Root extends string, const Learner extends LearnerType>(
+export const testLawsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   ledger: SessionsLevel<Root, Learner>,
   openPresented: ReturnType<typeof openPresentationsOf<Root, Learner>>,
 ) => {

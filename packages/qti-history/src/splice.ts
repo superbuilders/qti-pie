@@ -8,37 +8,20 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { regex } from "arkregex";
+import { reservedPrefixes } from "#qti-history/bounds.schema.ts";
 import type { SlotEncoding } from "#qti-history/schema.ts";
 
 /**
- * The two namespaces a stored text's placeholders are written in, a media slot's and the content
- * JSON's source slot's: no source, content JSON or body a writer sends holds either (a publish
- * refuses one that does, `PublishRefused` "reserved"), so each placeholder of a stored text is one
- * of its slots and the stored bytes determine their slots, which a sealed unit keyed by their
- * digest needs: two publishes of one stored text state the very same slots. Only these two: a
- * converted test's `urn:timeback:item:` hrefs, and any other `urn:timeback:` text a writer may
- * send, are no placeholder.
- */
-export const reservedPrefixes = ["urn:timeback:media:", "urn:timeback:source"] as const;
-
-/**
- * Whether a sent text holds a placeholder's namespace ({@link reservedPrefixes}).
+ * Whether a sent text holds a placeholder's namespace (`reservedPrefixes` of
+ * `#qti-history/bounds.schema.ts`).
  *
  * @param text - The sent text.
  * @returns Whether it does.
  */
 export const holdsPlaceholder = (text: string): boolean =>
   reservedPrefixes.some((prefix) => text.includes(prefix));
-
-/**
- * What a stored content JSON holds where it carried the version's sent source as its `rawXml`
- * member, as a JSON value: a string in a reserved namespace ({@link reservedPrefixes}), so no sent
- * value reads the same (an empty string, its former placeholder, did). Its slot is filled with the
- * served source as `JSON.stringify` writes it.
- */
-export const sourceXmlPlaceholder = `"${reservedPrefixes[1]}"`;
 
 /**
  * The placeholder a stored source writes where its writer sent a media address (Echo): the urn of
@@ -56,7 +39,7 @@ export const sourcePlaceholderOf = (digest: g.Sha256): string =>
 /**
  * How a slot's value is written into its text: a handle of the schema's `SlotEncoding`.
  */
-export type SlotWriting = (typeof SlotEncoding.handles)[number];
+export type SlotWriting = keyof typeof SlotEncoding.value;
 
 /**
  * A slot as every reply read delivers it, of either kind: where in its text it stands, in the
@@ -80,7 +63,8 @@ export interface FilledSlot {
 
 /**
  * A slot of a reply's text that a media file fills, as a GET's reply and `replyAt` of
- * `#qti-history/logins.ts` deliver a source's and a body's: its range and the digest of its file.
+ * `#qti-history/reads-keys.schema.ts` deliver a source's and a body's: its range and the digest of
+ * its file.
  */
 export interface DigestSlot extends ReplySlot {
   readonly mediaDigest: g.Sha256;
@@ -111,7 +95,7 @@ export type AddressOf = (mediaDigest: g.Sha256) => string;
 
 /**
  * A reply as a GET (`itemReplyOf`, `stimulusReplyOf`, `testReplyOf`) and `replyAt` of
- * `#qti-history/logins.ts` deliver it (Echo): its three stored
+ * `#qti-history/reads-keys.schema.ts` deliver it (Echo): its three stored
  * texts as bytes, the version's source (`rawXml`), its content JSON and its body, and each text's
  * slots, each one relation's range.
  */
@@ -159,8 +143,8 @@ const onceEach = (addressOf: AddressOf): AddressOf => {
 
 /**
  * A reply's body as served: each media slot filled with the address of its file, one address a
- * digest. A listing (`testItemListingsOf` of `#qti-history/logins.ts`) serves its `title` and
- * `type` from it, so a slot there is filled as an item's GET fills it.
+ * digest. A listing (`testItemListingsOf` of `#qti-history/reads-keys.schema.ts`) serves its
+ * `title` and `type` from it, so a slot there is filled as an item's GET fills it.
  *
  * @param reply - The body and its slots.
  * @param addressOf - The host's address of a file's digest.

@@ -29,7 +29,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { LearnerBinding, LearnerType } from "#ledger/ledger.schema.ts";
 
 /**
  * Any of grizzle's types: what a heading's attribute is typed by.
@@ -145,26 +145,6 @@ export type OpenableName<Rs, L extends LearnerType> = OpenableOf<{
 type OpenableOf<M> = M[keyof M] & string;
 
 /**
- * How a session maps to the learner it acts as, all the application's own: its claims record (metis's `Session`), the
- * claim's key in it (`"sub"`), the relation mapping a claim to a learner (metis's `ClerkAccount`), and that relation's
- * two columns, the claim's, of the claim's type, and the learner's, of the level's learner type `L` (another type is a
- * tsc error). grizzle's coming scope rule through a mapping takes these same four
- * (`g.scopeThrough(learner, claims, claimKey, mapping, columns)`); its direct form, `g.scope(learner, claims, key)`,
- * scopes by a claim that is itself the learner, which a session of a sign-in's user, as metis's, does not carry.
- */
-export interface LearnerScope<
-  L extends LearnerType,
-  C extends g.Heading,
-  K extends keyof C & string,
-  H extends g.Heading,
-> {
-  readonly claims: g.Claims<C>;
-  readonly claimKey: K;
-  readonly mapping: g.Relation<string, H, g.Mode>;
-  readonly columns: (row: g.Row<H>) => readonly [g.Field<C[K]["ty"], string>, g.Field<L["ty"], string>];
-}
-
-/**
  * What the grader's access is built from.
  */
 export interface GraderAccessInput<
@@ -176,15 +156,15 @@ export interface GraderAccessInput<
 > {
   /**
    * The application's top level: its layer, every relation and type it admits by name, held to its learner type
-   * ({@link LearnerColumnsTyped}), and that learner type, which `deliveryOf` carries up.
+   * ({@link LearnerColumnsTyped}), and its learner, the binding `ledgerOf` took and `deliveryOf` carries up: the
+   * learner type, and how the session the grader's callers bring (its claims, the principal's) maps to the learner it
+   * acts as.
    */
   readonly level: {
     readonly layer: g.Layer<string>;
     readonly relations: Rs & LearnerColumnsTyped<Rs, L>;
-    readonly learner: L;
+    readonly learner: LearnerBinding<L, C, K, H>;
   };
-  /** How the session the grader's callers bring (its claims, the principal's) maps to the learner it acts as. */
-  readonly scope: LearnerScope<L, C, K, H>;
   /**
    * The layers whose relations the grader reaches at every tuple, the application's content layers (metis's: its
    * registry level's, the content, traits, rubrics and roster beneath it): each holding no learner column.
@@ -324,6 +304,10 @@ const rowScopesOf = (
     .flatMap((relation): ReadonlyArray<RowScope> => {
       const fields = Object.values(relation.row);
       const learners = fields.filter((field) => sameTag(field.ty, level.learner.ty));
+      // PENDING(N-SURFACE generic refinement): this build-time check that a learner column's refinement name is the
+      // root's learner exists only because tsc cannot type a column of a generic refinement inside the factories
+      // (ledgerOf's relations hold LearnerType, not L). N-SURFACE fixes grizzle's builder after g.arm; then the
+      // factories type their learner columns at L, tsc holds this at the call, and this check is deleted.
       const mistyped = fields.find(
         (field) => learnerNames.some((name) => name === field.attribute) && !learners.includes(field),
       );
@@ -393,17 +377,30 @@ const operationPoliciesOf = (principal: g.Principal, scope: RowScope): ReadonlyA
 };
 
 /**
+ * A claim column equal to the session's claim. The binding's `columns` holds the column to the claim's own type, and a
+ * claim, decoded from a token, is a scalar PostgreSQL compares by `=`, but tsc cannot see a type parameter's claim type
+ * among grizzle's `Equatable` ones; this is the one point the two are read at that common type, as {@link
+ * graderAccessOf}'s semijoin through the mapping reads its bindings at {@link AnyType}.
+ *
+ * @param column - The mapping's claim column.
+ * @param claim - The session's claim.
+ * @returns Their equality.
+ */
+const claimIs = (column: g.Field<AnyType, string>, claim: g.Expr<AnyType, never>) =>
+  g.eq(column as g.Expr<g.Equatable, never>, claim as g.Expr<g.Equatable, never>);
+
+/**
  * Builds the grader's principal, the rows it reaches of each relation, its policies and its login role over an
  * application's top level.
  *
- * The principal is `grader`, over the level's layer, reading the scope's claims, the application's reads and
+ * The principal is `grader`, over the level's layer, reading the learner binding's claims, the application's reads and
  * updates, with no releases and no hidden reads. Its row scopes are generated from the level's relations, its learner
  * type and the layers it opens ({@link rowScopesOf}); its policies from the row scopes ({@link operationPoliciesOf}). A
  * relation neither a learner's nor opened gets none (fail-closed), nor does one imported from another installation,
  * which its own installation's policies govern.
  *
- * @param input - The level, the learner scope (the session's claims and the mapping to its learner), the layers it
- *   opens, the programs, and the login's connections and deadline.
+ * @param input - The level, with its learner binding (the learner type, the session's claims and the mapping to its
+ *   learner), the layers it opens, the programs, and the login's connections and deadline.
  * @returns The principal, the row scopes, the policies and the login role.
  * @throws Error A relation holds a column named `child`, `person` or `learner` not of the level's learner type, or an
  *   opened layer holds a learner column, where the types did not already refuse it.
@@ -417,7 +414,9 @@ export const graderAccessOf = <
 >(
   input: GraderAccessInput<L, Rs, C, K, H>,
 ): GraderAccess => {
-  const { level, scope, opens, reads, updates, connections, slaMillis } = input;
+  const { level, opens, reads, updates, connections, slaMillis } = input;
+  /** The learner's binding, the one the ledger was built over and its programs pin by. */
+  const scope = level.learner;
   const principal = g.principal("grader", level.layer, [scope.claims], reads, updates, [], []);
   const [claimColumn, learnerColumn] = scope.columns(scope.mapping.row);
   /** The session's claim the mapping is read at. */
@@ -429,7 +428,7 @@ export const graderAccessOf = <
    * policy's predicate is applied to the relation's own row, whose fields `learners` are.
    */
   // PENDING(N-GRANTS scopeThrough, Wed 16 Dec 18:00Z): this semijoin through the mapping becomes grizzle's scope rule,
-  // `g.scopeThrough(level.learner, scope.claims, scope.claimKey, scope.mapping, scope.columns)`, from the same four
+  // `g.scopeThrough(scope.type, scope.claims, scope.claimKey, scope.mapping, scope.columns)`, from the same four
   // arguments, a hard cutover.
   const ownOf = ([first, ...rest]: readonly [g.Field<AnyType, string>, ...Array<g.Field<AnyType, string>>]): Tuples =>
     g.tuplesWhere<Predicate>((_row, j) => {
@@ -444,7 +443,16 @@ export const graderAccessOf = <
 
       return g.and(mine(first), ...rest.map(mine));
     });
-  const scopes = rowScopesOf(level, opens, ownOf);
+  /**
+   * The mapping's own row scope: read, never written, at the rows whose claim column is the session's claim. The scope
+   * and every program's pin read it, and it sits in the binding's layer below the ledger, outside the level's record;
+   * a scope through the mapping itself would be a policy reading its own relation, so its rows are named by the claim
+   * directly. An imported mapping is its own installation's to govern.
+   */
+  const mappingScopes: ReadonlyArray<RowScope> = isReadable(scope.mapping)
+    ? [{ learners: [], relation: scope.mapping, tuples: g.tuplesWhere<Predicate>(() => claimIs(claimColumn, claim)) }]
+    : [];
+  const scopes = [...rowScopesOf({ learner: scope.type, relations: level.relations }, opens, ownOf), ...mappingScopes];
   const policies = scopes.flatMap((scope) => operationPoliciesOf(principal, scope));
   const login = g.loginRole("grader", level.layer, [principal], connections, slaMillis);
 

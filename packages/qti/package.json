@@ -12,6 +12,7 @@
 		"./db/connection.ts": "./src/db/connection.ts",
 		"./db/deadline.ts": "./src/db/deadline.ts",
 		"./export/text.ts": "./src/export/text.ts",
+		"./export/text.schema.ts": "./src/export/text.schema.ts",
 		"./grammar/domains.ts": "./src/grammar/domains.ts",
 		"./grammar/judge.ts": "./src/grammar/judge.ts",
 		"./grammar/kinds.ts": "./src/grammar/kinds.ts",
@@ -35,6 +36,11 @@
 		"./qti/kinded-media-policy.ts": "./src/qti/kinded-media-policy.ts",
 		"./qti/limits.ts": "./src/qti/limits.ts",
 		"./qti/logins.ts": "./src/qti/logins.ts",
+		"./qti/logins.schema.ts": "./src/qti/logins.schema.ts",
+		"./qti/logins.schema.g.js": {
+			"types": "./src/qti/logins.schema.g.d.ts",
+			"default": "./src/qti/logins.schema.g.js"
+		},
 		"./qti/media-policy.ts": "./src/qti/media-policy.ts",
 		"./qti/media-type-extensions.ts": "./src/qti/media-type-extensions.ts",
 		"./qti/package.ts": "./src/qti/package.ts",

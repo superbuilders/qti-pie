@@ -17,7 +17,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
-import { levelOver } from "@qti-pie/qti/level.schema.ts";
+import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
@@ -61,29 +61,33 @@ const registry = registryOf("probe", rubrics, {
   graders: [grader],
   operators: customOperators,
 });
-const ledger = ledgerOf("probe", registry, ProbeLearner);
-const delivery = deliveryOf("probe", ledger);
-
 /** A Clerk user's id, the stand-in's. */
 const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user, no learner claim of its own. */
 const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
 const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
-/** A learner's relation of the application's own whose learner column is named neither `child` nor `person`. */
-const PupilNote = g.relation("PupilNote", { note: g.str.bytes(64), pupil: ProbeLearner }, (r) => [r.pupil, r.note]);
-/** The stand-in application's top level, over delivery, carrying its learner type up as deliveryOf does. */
-const app = {
-  ...levelOver("probe_app", [delivery], [ClerkAccount, PupilNote], [Session]),
-  learner: delivery.learner,
-};
-/** The stand-in's learner scope: the session's `sub` through the account to its `person`. */
-const scope = {
+/** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are: the session and the account. */
+const access = rootLevel("probe_access", [ClerkAccount], [Session]);
+/** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
+const learner = {
   claimKey: "sub",
   claims: Session,
   columns: (a: typeof ClerkAccount.row) => [a.clerk, a.person] as const,
+  layer: access.layer,
   mapping: ClerkAccount,
+  type: ProbeLearner,
 } as const;
+const ledger = ledgerOf("probe", registry, learner);
+const delivery = deliveryOf("probe", ledger);
+
+/** A learner's relation of the application's own whose learner column is named neither `child` nor `person`. */
+const PupilNote = g.relation("PupilNote", { note: g.str.bytes(64), pupil: ProbeLearner }, (r) => [r.pupil, r.note]);
+/** The stand-in application's top level, over delivery, carrying its learner up as deliveryOf does. */
+const app = {
+  ...levelOver("probe_app", [delivery], [PupilNote], []),
+  learner: delivery.learner,
+};
 /** One tiny program: the learner a Clerk user signs in as. */
 const personOf = g
   .query("personOf", app.layer)
@@ -94,12 +98,11 @@ const personOf = g
     return r.atom(ClerkAccount, { clerk: p.clerk, person: a.person }).project({ person: a.person });
   });
 
-const access = graderAccessOf({
+const graderAccess = graderAccessOf({
   connections: 1,
   level: app,
   opens: [registry.layer],
   reads: [personOf],
-  scope,
   slaMillis: 1_000,
   updates: [],
 });
@@ -124,14 +127,14 @@ const content = new Set<string>(registry.layer.relationNames);
 /** The relations neither a learner's nor opened: the delivery levels' derived views that name no learner among them. */
 const closed = new Set(relations.filter((r) => !r.learner && !content.has(r.name)).map((r) => r.name));
 /** Each row scope, by its relation's name. */
-const scopes = new Map(access.scopes.map((s) => [s.relation.name, s] as const));
+const scopes = new Map(graderAccess.scopes.map((s) => [s.relation.name, s] as const));
 
 /** A relation whose `person` is a plain text, not the learner type. */
 const PlainPerson = g.relation("PlainPerson", { note: g.str.bytes(64), person: g.str.bytes(64) }, (r) => [r.person]);
 
 /** The probe application's level with {@link PlainPerson} beside its own relations. */
 const mistyped = {
-  ...levelOver("probe_mistyped", [delivery], [ClerkAccount, PlainPerson], [Session]),
+  ...levelOver("probe_mistyped", [delivery], [PlainPerson], []),
   learner: delivery.learner,
 };
 
@@ -177,7 +180,7 @@ describe("the grader's row scopes", () => {
       [],
     );
     assert.deepStrictEqual(
-      access.scopes.filter((s) => (s.learners.length > 0) !== learners.has(s.relation.name)).map((s) => s.relation.name),
+      graderAccess.scopes.filter((s) => (s.learners.length > 0) !== learners.has(s.relation.name)).map((s) => s.relation.name),
       [],
     );
   });
@@ -188,6 +191,12 @@ describe("the grader's row scopes", () => {
       [...closed].filter((name) => scopes.has(name)),
       [],
     );
+  });
+
+  it("read the learner's mapping only at the session's own claim, and never write it", () => {
+    const mapping = scopes.get("ClerkAccount");
+    assert.deepStrictEqual(mapping?.learners, []);
+    assert.strictEqual(mapping?.tuples.kind, "where");
   });
 
   it("scope a learner's column by its type, whatever it is called", () => {
@@ -204,7 +213,6 @@ describe("the grader's row scopes", () => {
         level: mistyped,
         opens: [],
         reads: [],
-        scope,
         slaMillis: 1_000,
         updates: [],
       });
@@ -213,23 +221,25 @@ describe("the grader's row scopes", () => {
     const unmapped = () =>
       graderAccessOf({
         connections: 1,
-        level: app,
+        level: {
+          ...app,
+          learner: {
+            ...learner,
+            // @ts-expect-error The account's clerk is a text, not the level's learner type.
+            columns: (a: typeof ClerkAccount.row) => [a.clerk, a.clerk] as const,
+          },
+        },
         opens: [],
         reads: [],
-        scope: {
-          ...scope,
-          // @ts-expect-error The account's clerk is a text, not the level's learner type.
-          columns: (a: typeof ClerkAccount.row) => [a.clerk, a.clerk] as const,
-        },
         slaMillis: 1_000,
         updates: [],
       });
     void unmapped;
     /** The same level with its record widened past its headings, which tsc cannot see into: the build throws. */
-    const widened: { readonly layer: g.Layer<string>; readonly relations: object; readonly learner: typeof ProbeLearner } =
+    const widened: { readonly layer: g.Layer<string>; readonly relations: object; readonly learner: typeof learner } =
       mistyped;
     assert.throws(
-      () => graderAccessOf({ connections: 1, level: widened, opens: [], reads: [], scope, slaMillis: 1_000, updates: [] }),
+      () => graderAccessOf({ connections: 1, level: widened, opens: [], reads: [], slaMillis: 1_000, updates: [] }),
       /PlainPerson\.person[\s\S]*ProbeLearner/,
     );
   });
@@ -243,7 +253,6 @@ describe("the grader's row scopes", () => {
         // @ts-expect-error The ledger's layer holds learner columns (TestSession.child among them).
         opens: [ledger.layer],
         reads: [],
-        scope,
         slaMillis: 1_000,
         updates: [],
       });
@@ -252,7 +261,7 @@ describe("the grader's row scopes", () => {
     const widened: {
       readonly layer: g.Layer<string>;
       readonly relations: { readonly [N in keyof typeof app.relations]: unknown };
-      readonly learner: typeof ProbeLearner;
+      readonly learner: typeof learner;
     } = app;
     assert.throws(
       () =>
@@ -261,8 +270,7 @@ describe("the grader's row scopes", () => {
           level: widened,
           opens: [ledger.layer],
           reads: [],
-          scope,
-          slaMillis: 1_000,
+            slaMillis: 1_000,
           updates: [],
         }),
       /opened layer probe_ledger[\s\S]*ProbeLearner/,
@@ -294,7 +302,7 @@ const lower: Lower = {
 };
 
 /** Each policy lowered: its relation and its rule, or the refusals that kept it from lowering. */
-const lowered = access.policies.map((policy): LoweredPolicy | string => {
+const lowered = graderAccess.policies.map((policy): LoweredPolicy | string => {
   const lowering = policy.decl.lowering;
   if (lowering.kind === "refused") {
     return policy.decl.refusals.map((r) => `${r.code} ${r.message}`).join("; ") || "refused";

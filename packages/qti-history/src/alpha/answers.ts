@@ -1,14 +1,14 @@
 /**
  * A stored answer as the converted item reads it: the service's one entry point for every grader of
  * a TimeBack item, over what a grading read answers (`gradingReadOf` and `gradingReadAt` of
- * `#qti-history/logins.ts`). It translates nothing itself: it hands the version's stored renames
- * and shifts to processing's `convertedAnswers`, which applies the converter's answer translators
- * in the one order they are stated in (responses bound apart, values shifted, repeated gaps placed,
- * choices renamed; the coordinator's ruling, 2026-12-11), each stored relation the very record its
- * translator reads: `ResponseRename` the responses bound apart (`ResponseApart`, each source
- * response's copies in their order), `ResponseValueShift` the shifts, `GapRename` the repeated gaps
- * (`GapRenames`, each identifier's gaps by place) and `ChoiceRename` the choices' renames
- * (`ResponseRenames`, each response's forward renames by set).
+ * `#qti-history/reads-keys.schema.ts`). It translates nothing itself: it hands the version's stored
+ * renames and shifts to processing's `convertedAnswers`, which applies the converter's answer
+ * translators in the one order they are stated in (responses bound apart, values shifted, repeated
+ * gaps placed, choices renamed; the coordinator's ruling, 2026-12-11), each stored relation the
+ * very record its translator reads: `ResponseRename` the responses bound apart (`ResponseApart`,
+ * each source response's copies in their order), `ResponseValueShift` the shifts, `GapRename` the
+ * repeated gaps (`GapRenames`, each identifier's gaps by place) and `ChoiceRename` the choices'
+ * renames (`ResponseRenames`, each response's forward renames by set).
  *
  * @module
  */

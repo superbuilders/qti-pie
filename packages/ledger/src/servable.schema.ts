@@ -4,7 +4,7 @@ import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { ExternalScored, ReferenceScope } from "@qti-pie/qti/qti/rosters.schema.ts"
 import type { testLawsOf } from "#ledger/test-laws.schema.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * The sitting laws' relations and laws (`#ledger/test-laws.schema.ts`).
@@ -22,7 +22,7 @@ type TestLaws = ReturnType<typeof testLawsOf>;
  * @returns The relations and laws the delivery level spreads, and the queries `servableItems` and
  *   `unservableItems`, and every query built here (`declarations`).
  */
-export const servableOf = (ledger: SessionsLevel<string, LearnerType>, poolPlace: TestLaws["PoolPlace"]) => {
+export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poolPlace: TestLaws["PoolPlace"]) => {
   const {
     CompileVerdict,
     DeclarationName,

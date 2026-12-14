@@ -9,14 +9,15 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import type { PublishInput } from "#qti-history/publish.ts";
 import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#qti-history/publish.ts";
-import { encodedValue, sourcePlaceholderOf, sourceXmlPlaceholder } from "#qti-history/splice.ts";
+import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
+import { encodedValue, sourcePlaceholderOf } from "#qti-history/splice.ts";
 import { sentDocumentOf } from "#qti-history/sent.ts";
 
 /**
