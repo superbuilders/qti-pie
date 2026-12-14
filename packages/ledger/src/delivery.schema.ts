@@ -528,7 +528,7 @@ const PartAllowanceRules = g
     const { child, stage, part, at, reach } = r.vars({ stoppedEnd: PartEnd }).stoppedEnd;
 
     return r.atom(PartEnd, { at, child, part, reach, stage }).project({
-      at: g.greatest(at, g.cast(g.int8, g.sub(reach, 1n))),
+      at: g.cast(g.int8, g.greatest(at, g.cast(g.int8, g.sub(reach, 1n)))),
       child,
       part,
       stage,
@@ -596,7 +596,7 @@ const PartAllowanceRules = g
     .rule((r) => {
       const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts.bind({}) }).openPieceStart;
       const { during } = r.vars({ openPieceWindow: Presence }).openPieceWindow;
-      const from = g.greatest(g.lower(during), start);
+      const from = g.cast(g.int8, g.greatest(g.lower(during), start));
       const to = g.cast(g.int8, g.sub(g.upper(during), 1n));
 
       return r
@@ -609,7 +609,7 @@ const PartAllowanceRules = g
       const { at: start, child, part, stage } = r.vars({ endedPieceStart: partStarts.bind({}) }).endedPieceStart;
       const { at: ended } = r.vars({ endedPieceStop: partStops.bind({}) }).endedPieceStop;
       const { during } = r.vars({ endedPieceWindow: Presence }).endedPieceWindow;
-      const from = g.greatest(g.lower(during), start);
+      const from = g.cast(g.int8, g.greatest(g.lower(during), start));
       const to = g.least(
         g.cast(g.int8, g.sub(g.upper(during), 1n)),
         ended,
@@ -1610,7 +1610,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
       const from = g.greatest(g.lower(during), at);
       const to = g.least(
         g.cast(g.int8, g.sub(g.upper(during), 1n)),
-        end,
+        g.cast(g.int8, end),
       );
 
       return r
