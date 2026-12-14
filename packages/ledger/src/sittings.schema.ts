@@ -1,5 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.schema.ts"
+import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts"
+import type { LearnerType } from "#ledger/ledger.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
 
@@ -245,10 +246,11 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  * the one clock of them ("Moment"); a sitting's final instant is a clock of its own.
  *
  * @param qti - The registry's level, whose content the relations name.
- * @param learner - The ledger's Learner lock group.
+ * @param unit - The ledger's Learner lock group.
+ * @param learner - The application's type of a learner, every `child`'s.
  * @returns The relations, by name, and the laws over them alone.
  */
-export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup) => {
+export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, learner: LearnerType) => {
   const { Document, Package } = qti.relations;
 
   /**
@@ -263,11 +265,11 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
    */
   const DocumentPath = Document.heading.path;
 
-  const sitting = { child: LearnerId, stage: SittingKey } as const;
+  const sitting = { child: learner, stage: SittingKey } as const;
   const TestSession = named(
     "One test session a sitting",
     g.relationUnder(
-      learner,
+      unit,
       "TestSession",
       { ...sitting, package: PackageName, path: DocumentPath, seed: DecisionSeed },
       (r) => [r.child, r.stage],
@@ -275,28 +277,28 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
   );
   const TestMoment = named(
     "Moment instant",
-    g.relationUnder(learner, "TestMoment", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
   );
   const TestVisit = named(
     "Candidate session place",
-    g.relationUnder(learner, "TestVisit", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(unit, "TestVisit", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const TestSuspension = named(
     "Candidate session place",
-    g.relationUnder(learner, "TestSuspension", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(unit, "TestSuspension", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const PartBudget = named(
     "One budget a part",
-    g.relationUnder(learner, "PartBudget", { ...sitting, micros: Micros, part: g.natural }, (r) => [r.child, r.stage, r.part]),
+    g.relationUnder(unit, "PartBudget", { ...sitting, micros: Micros, part: g.natural }, (r) => [r.child, r.stage, r.part]),
   );
   const PartUnlimited = named(
     "One budget a part",
-    g.relationUnder(learner, "PartUnlimited", { ...sitting, part: g.natural }, (r) => [r.child, r.stage, r.part]),
+    g.relationUnder(unit, "PartUnlimited", { ...sitting, part: g.natural }, (r) => [r.child, r.stage, r.part]),
   );
   const TestPresented = named(
     "Moment instant",
     g.relationUnder(
-      learner,
+      unit,
       "TestPresented",
       { ...sitting, at: g.timestamp, k: g.natural, package: PackageName, path: DocumentPath },
       (r) => [r.child, r.stage, r.at],
@@ -305,7 +307,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
   const PartEnd = named(
     "One end a part",
     g.relationUnder(
-      learner,
+      unit,
       "PartEnd",
       {
         ...sitting,
@@ -321,7 +323,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
   );
   const Presence = named(
     "Presence window",
-    g.mutable(learner, "Presence", g.withComputed({
+    g.mutable(unit, "Presence", g.withComputed({
         ...sitting,
         began: g.timestamp,
         during: g.range(Moment),
@@ -340,15 +342,15 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
   );
   const PresenceLatest = named(
     "Presence window",
-    g.mutable(learner, "PresenceLatest", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage]),
+    g.mutable(unit, "PresenceLatest", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage]),
   );
   const PresenceSessionLast = named(
     "Presence window",
-    g.mutable(learner, "PresenceSessionLast", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.mutable(unit, "PresenceSessionLast", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const PartClock = named(
     "Part clock",
-    g.mutable(learner, "PartClock", g.withComputed({
+    g.mutable(unit, "PartClock", g.withComputed({
         ...sitting,
         banked: Micros,
         during: g.range(Moment),
@@ -367,7 +369,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
   );
   const PartStretch = named(
     "Part clock",
-    g.relationUnder(learner, "PartStretch", g.withComputed({
+    g.relationUnder(unit, "PartStretch", g.withComputed({
         ...sitting,
         before: Micros,
         during: g.range(Moment),
@@ -411,12 +413,12 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
    */
   const SittingFinal = named(
     "Final instant",
-    g.relationUnder(learner, "SittingFinal", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
   );
   const ShuffleRank = named(
     "One rank a member",
     g.relationUnder(
-      learner,
+      unit,
       "ShuffleRank",
       {
         ...sitting,
@@ -432,7 +434,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, learner: g.LockGroup
   const MemberPlace = named(
     "One place a member",
     g.relationUnder(
-      learner,
+      unit,
       "MemberPlace",
       {
         ...sitting,

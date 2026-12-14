@@ -16,14 +16,14 @@
 import * as g from "@bjornpagen/grizzle/schema";
 import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.ts";
 import { latestSavesAtOf } from "#ledger/sitting-queries.ts";
-import type { LearnerId, SittingKey } from "#ledger/keys.ts";
+import type { SittingKey } from "#ledger/keys.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * A sitting's key as a parent row carries it: its child and its stage.
  */
 export type SittingTerms = Readonly<{
-  child: OuterTerm<typeof LearnerId>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
   stage: OuterTerm<typeof SittingKey>;
 }>;
 
@@ -32,7 +32,7 @@ export type SittingTerms = Readonly<{
  */
 type SaveKey = Readonly<{
   at: OuterTerm<Instant>;
-  child: OuterTerm<typeof LearnerId>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;
   stage: OuterTerm<typeof SittingKey>;

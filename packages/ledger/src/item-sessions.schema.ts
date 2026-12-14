@@ -2,7 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
-import type { LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
 
 /**
  * The Sessions level over the ledger's stored relations.
@@ -12,7 +12,10 @@ import type { LedgerLevel } from "#ledger/ledger.schema.ts"
  * @returns The level with ItemSession and the laws that hold each session's facts
  * to it, and every declaration the levels to it build that no level record carries.
  */
-export const itemSessionsOf = <const Root extends string>(root: Root, ledger: LedgerLevel<Root>) => {
+export const itemSessionsOf = <const Root extends string, const Learner extends LearnerType>(
+  root: Root,
+  ledger: LedgerLevel<Root, Learner>,
+) => {
   const {
     AdaptivePoolItem,
     ItemStage,
@@ -141,6 +144,8 @@ const SittingStageRules = g
     ]),
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
+    /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
+    learner: ledger.learner,
     declarations,
   };
 };
@@ -149,4 +154,6 @@ const SittingStageRules = g
  * The sessions level: the ledger's stored relations with its derived item sessions, the level the
  * delivery level is built over.
  */
-export type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>;
+export type SessionsLevel<Root extends string, Learner extends LearnerType> = ReturnType<
+  typeof itemSessionsOf<Root, Learner>
+>;

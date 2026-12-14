@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts"
-import type { LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.schema.ts"
 import { CatIncidentKind, CatInvalidRule, CatOperation, CatSectionEndBy, CodeMajor, CodeMinor, Severity } from "#ledger/cat/rosters.schema.ts"
@@ -23,7 +23,7 @@ import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
  * @param ledger - The Ledger level.
  * @returns The derived relations, the laws, and every query built here (`declarations`).
  */
-export const catRegistrationViewsOf = <const Root extends string>(ledger: LedgerLevel<Root>) => {
+export const catRegistrationViewsOf = <const Root extends string, const Learner extends LearnerType>(ledger: LedgerLevel<Root, Learner>) => {
   const {
     AdaptivePoolItem,
     AdaptiveRef,

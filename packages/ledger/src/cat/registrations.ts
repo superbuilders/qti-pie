@@ -91,7 +91,7 @@ import type { CheckedIncident } from "#ledger/cat/validate.ts";
 import { anyText } from "#ledger/keys.ts";
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.ts";
 import { named } from "#ledger/laws.ts";
-import type { LedgerLevel } from "#ledger/ledger.schema.ts";
+import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts";
 import type { CallerRowsOf } from "@qti-pie/qti/level.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
@@ -133,7 +133,7 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  readonly [K in CatRegistrationName]: ReadonlyArray<CallerRowsOf<LedgerLevel<string>>[K]>;
+  readonly [K in CatRegistrationName]: ReadonlyArray<CallerRowsOf<LedgerLevel<string, LearnerType>>[K]>;
 };
 
 /**

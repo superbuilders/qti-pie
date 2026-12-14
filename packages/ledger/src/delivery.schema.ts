@@ -5,7 +5,7 @@ import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import type { LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
 import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.schema.ts"
 import { applicationOperandRelationsOf } from "#ledger/operands.schema.ts"
 import { resultRelationsOf } from "#ledger/results.schema.ts"
@@ -67,11 +67,14 @@ export const PieceEnd = named(
  *
  * @param root The installation's root, which names its layers.
  * @param base The Ledger level, the installation's composition of qti-pie's levels below this
- *   one.
+ *   one, carrying the application's type of a learner (`ledgerOf`'s `learner`).
  * @returns The Delivery level: its layer, and its relations by name, the levels' below it among
  *   them; and `declarations`, every query and inner layer the levels to it build that no level record carries.
  */
-export const deliveryOf = <const Root extends string>(root: Root, base: LedgerLevel<Root>) => {
+export const deliveryOf = <const Root extends string, const Learner extends LearnerType>(
+  root: Root,
+  base: LedgerLevel<Root, Learner>,
+) => {
   const ledger = itemSessionsOf(root, base);
   const {
     AdaptivePoolItem,
@@ -2210,6 +2213,8 @@ const SittingOrderRules = g
     ...levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]),
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
+    /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
+    learner: ledger.learner,
     declarations,
   };
 };
@@ -2217,7 +2222,9 @@ const SittingOrderRules = g
 /**
  * The Delivery level of the installation whose root is `Root`.
  */
-export type DeliveryLevel<Root extends string> = ReturnType<typeof deliveryOf<Root>>;
+export type DeliveryLevel<Root extends string, Learner extends LearnerType> = ReturnType<
+  typeof deliveryOf<Root, Learner>
+>;
 
 /**
  * PresenceGrace: how long after a sitting's latest presence window ends a beacon still extends it,

@@ -1,14 +1,14 @@
 /**
  * The sitting queries of a part's end and its close (`#ledger/grading/writes.ts` closeOf) and
  * of the sitting programs (`#ledger/sitting-programs.ts`): each over the call's subject sittings,
- * the `sittings` relation parameter ({@link sittingHeading}), which a rule that reads one passes on
+ * the `sittings` relation parameter ({@link sittingHeadingOf}), which a rule that reads one passes on
  * to it as its own and a program binds once, to its caller's sittings (`t.bind`): an
  * application's own query, or the sitting of the item session a call names ({@link
  * sittingOfSessionOf}).
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
-import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
+import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { SittingStanding } from "#ledger/sittings.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
@@ -17,23 +17,31 @@ import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.
  * The ledger's subject sittings, the `sittings` relation parameter every sitting builder reads: a
  * sitting by its key, the learner and the stage that holds it (TestSession's for a test,
  * ItemSession's for an item's stage). Each application binds it once per program to its own query;
- * a write that names an item session binds it to {@link sittingOfSessionOf}.
+ * a write that names an item session binds it to {@link sittingOfSessionOf}. The learner is the
+ * level's own type (`ledgerOf`'s `learner`).
+ *
+ * @param delivery The Delivery level, whose learner type `child` is.
+ * @returns The heading.
  */
-export const sittingHeading = { child: LearnerId, stage: SittingKey } as const;
+export const sittingHeadingOf = (delivery: DeliveryLevel) => ({ child: delivery.learner, stage: SittingKey }) as const;
 
 /**
  * The take's sittings, the `taken` relation parameter its writes read
  * (`#ledger/sitting-programs.ts` take): a sitting an application's decision made, by its key
- * ({@link sittingHeading}), its test, the package and the path TestSession names it by, and its
+ * ({@link sittingHeadingOf}), its test, the package and the path TestSession names it by, and its
  * decision's seed, which its item sessions' seeds derive from. The application binds it once, to
  * its query of what its decision wrote, for the take and its own writes of the same sittings alike.
+ *
+ * @param delivery The Delivery level, whose learner type `child` is.
+ * @returns The heading.
  */
-export const takenHeading = {
-  ...sittingHeading,
-  package: PackageName,
-  path: EntryPath,
-  seed: DecisionSeed,
-} as const;
+export const takenHeadingOf = (delivery: DeliveryLevel) =>
+  ({
+    ...sittingHeadingOf(delivery),
+    package: PackageName,
+    path: EntryPath,
+    seed: DecisionSeed,
+  }) as const;
 
 /**
  * Each of the call's sittings with its standing (`SittingStanding`): `unstarted` before its first
@@ -60,7 +68,7 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
 
   return g
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ unstartedSitting: sittings }).unstartedSitting;
@@ -130,7 +138,7 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
     .params({
       package: ResponseSnapshot.heading.package,
       path: ResponseSnapshot.heading.path,
-      child: LearnerId,
+      child: delivery.learner,
       stage: ResponseSnapshot.heading.stage,
     })
     .rule((r, p) => {
@@ -177,8 +185,11 @@ export const unendedSittingsOf = (delivery: DeliveryLevel) => {
  * The parts a close reads the members of, the `parts` relation parameter: each a sitting's part by
  * its place (`PartEnd.part`, the part's `TestPart.start`), which a grade's read binds to the parts
  * the end it grades would end, and the end's write to the parts it has just ended.
+ *
+ * @param delivery The Delivery level, whose learner type `child` is.
+ * @returns The heading.
  */
-export const partHeading = { ...sittingHeading, part: g.natural } as const;
+export const partHeadingOf = (delivery: DeliveryLevel) => ({ ...sittingHeadingOf(delivery), part: g.natural }) as const;
 
 /**
  * Each item session of the call's sittings that has a save, with its latest save's instant.
@@ -188,7 +199,7 @@ export const latestSavesOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ savedSitting: sittings }).savedSitting;
@@ -212,7 +223,7 @@ export const latestSavesAtOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params(sittingHeading)
+    .params(sittingHeadingOf(delivery))
     .rule((r, p) => {
       const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
 
@@ -243,7 +254,7 @@ const lastShownOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ shownSitting: sittings }).shownSitting;
@@ -266,7 +277,7 @@ export const shownMemberOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
       const lastShownAt = lastShown.bind({ sittings: p.sittings });
       const { child, stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
@@ -351,7 +362,7 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
    */
   const attemptedSince = g
     .query("attemptedSince", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
       const savesAt = saves.bind({ sittings: p.sittings });
       const {
@@ -372,7 +383,7 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
 
   return g
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ unattemptedSitting: sittings }).unattemptedSitting;
@@ -438,7 +449,7 @@ export const closingOf = (queryName: string, delivery: DeliveryLevel, saves: Lat
 
   return g
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), parts: g.relationParam(partHeading) })
+    .params({ sittings: g.relationParam(sittingHeadingOf(delivery)), parts: g.relationParam(partHeadingOf(delivery)) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const ending = p.parts;

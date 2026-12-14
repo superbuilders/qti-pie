@@ -10,7 +10,7 @@
  *   has an adaptive section, with its key, its test and its decision's seed. A sitting of a test
  *   with none has no row, so its answers and its start call no engine and read nothing more.
  * - {@link catOpenInputsOf}, over the take's parameters (`child`, `stage`, `package`, `path` and
- *   `seed`, `#ledger/sitting-queries.ts` takenHeading): a sitting its call takes in the write it
+ *   `seed`, `#ledger/sitting-queries.ts` takenHeadingOf): a sitting its call takes in the write it
  *   starts it in (metis's open: its pin, the take and the start in one write, SERVE D46), read
  *   before that write, so it holds no test session yet. Its row is the one {@link catInputsOf}
  *   would read just after the take: the test's rows, the ranks drawn from `seed` as the take draws
@@ -62,7 +62,7 @@
  *   each stated or unstated ({@link OutcomeBaseType} and its kin), its views, and its values, the
  *   value in force a report carries (reading `cat-results-reporting`);
  * - `priorData`: the prior data the application gives each section's request, the relation parameter
- *   `catPriorDataOf` ({@link catPriorDataHeading}), which an application binds to its own query of
+ *   `catPriorDataOf` ({@link catPriorDataHeadingOf}), which an application binds to its own query of
  *   the candidate (SERVE-needs 12) or passes as rows.
  *
  * @module
@@ -77,11 +77,11 @@ import {
   OutcomeNormalMaximum,
   OutcomeNormalMinimum,
 } from "#ledger/cat-sessions.ts";
-import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts";
+import { anyText, SittingKey } from "#ledger/keys.ts";
 import type { DecisionSeed } from "#ledger/keys.ts";
 import { orderingRank } from "#ledger/ordering.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
-import { takenHeading } from "#ledger/sitting-queries.ts";
+import { takenHeadingOf } from "#ledger/sitting-queries.ts";
 import type { DeliveryLevel, DeliveryNames, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
@@ -91,20 +91,25 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
  * `cat-pnp-demographics-prior`), the `catPriorDataOf` relation parameter's heading: by the sitting,
  * the adaptive section's place and the pair's place `k`, from 1, its `key` and `value`.
  */
-export const catPriorDataHeading = {
-  child: LearnerId,
-  k: g.natural,
-  key: anyText,
-  section: g.natural,
-  stage: SittingKey,
-  value: anyText,
-} as const;
+export const catPriorDataHeadingOf = (delivery: DeliveryLevel) =>
+  ({
+    child: delivery.learner,
+    k: g.natural,
+    key: anyText,
+    section: g.natural,
+    stage: SittingKey,
+    value: anyText,
+  }) as const;
 
 /**
  * The relation parameter every CAT read declares for its `priorData` child: the prior data the
- * application gives the sitting's requests ({@link catPriorDataHeading}).
+ * application gives the sitting's requests ({@link catPriorDataHeadingOf}).
+ *
+ * @param delivery The Delivery level, whose learner type the heading's `child` is.
+ * @returns The parameters.
  */
-export const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorDataHeading) } as const;
+export const catPriorDataParamsOf = (delivery: DeliveryLevel) =>
+  ({ catPriorDataOf: g.relationParam(catPriorDataHeadingOf(delivery)) }) as const;
 
 /**
  * A read's start over the delivery level, declared only for its type: grizzle exports no name for
@@ -113,12 +118,12 @@ export const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorData
 declare const deliveryRead: ReturnType<typeof g.query<DeliveryNames>>;
 
 /**
- * A nested read under a parent that declares {@link catPriorDataParams}, as its `.nest` hands it
+ * A nested read under a parent that declares {@link catPriorDataParamsOf}, as its `.nest` hands it
  * to a child: the `priorData` child reads the parent's `catPriorDataOf` through it.
  */
 type CatPriorDataRead = Parameters<
   Parameters<
-    ReturnType<ReturnType<typeof deliveryRead.params<typeof catPriorDataParams>>["rule"]>["nest"]
+    ReturnType<ReturnType<typeof deliveryRead.params<ReturnType<typeof catPriorDataParamsOf>>>["rule"]>["nest"]
   >[0][string]
 >[0];
 
@@ -143,7 +148,7 @@ type NaturalTerm = OuterTerm<typeof g.natural>;
  * and section's place, its submission and its number.
  */
 type ReportedTerms = Readonly<{
-  child: OuterTerm<typeof LearnerId>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
   o: NaturalTerm;
   s: NaturalTerm;
   section: NaturalTerm;
@@ -873,7 +878,7 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("catInputs", delivery.layer)
-    .params({ child: LearnerId, stage: SittingKey, ...catPriorDataParams })
+    .params({ child: delivery.learner, stage: SittingKey, ...catPriorDataParamsOf(delivery) })
     .rule((r, p) => {
       const { package: pkg, path: test, seed } = r.vars({ catTest: f.TestSession }).catTest;
       const { section } = r.vars({ catTestAdaptive: f.AdaptiveSection }).catTestAdaptive;
@@ -903,16 +908,17 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
  */
 export const catOpenInputsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
+  const taken = takenHeadingOf(delivery);
 
   return g
     .query("catOpenInputs", delivery.layer)
     .params({
-      child: takenHeading.child,
-      package: takenHeading.package,
-      path: takenHeading.path,
-      seed: takenHeading.seed,
-      stage: takenHeading.stage,
-      ...catPriorDataParams,
+      child: taken.child,
+      package: taken.package,
+      path: taken.path,
+      seed: taken.seed,
+      stage: taken.stage,
+      ...catPriorDataParamsOf(delivery),
     })
     .rule((r, p) => {
       const { section } = r.vars({ catOpenAdaptive: f.AdaptiveSection }).catOpenAdaptive;
@@ -952,7 +958,7 @@ export const catLuidOf = (delivery: DeliveryLevel) => {
   return g
     .query("catLuid", delivery.layer)
     .params({
-      child: CatSession.heading.child,
+      child: delivery.learner,
       engine: CatSession.heading.engine,
       identifier: CatSession.heading.identifier,
     })
