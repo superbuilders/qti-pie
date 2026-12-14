@@ -299,7 +299,6 @@ const ItemSessionStatusRules = g
   );
 
   const relations = [
-    AttemptStatus,
     PendingApplication,
     ItemSessionStatus,
     LatestAttempt,
