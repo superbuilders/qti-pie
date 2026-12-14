@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
+import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import type { QtiLevel } from "@qti-pie/qti/qti/schema.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
 import { rubricBodySource, rubricForms } from "@qti-pie/processing/rubric.schema.ts"
@@ -132,8 +132,12 @@ export const versionsOf = (kind: keyof typeof CombineKind.value) =>
  * @param qti - The QTI levels it stands over.
  * @returns The level.
  */
-export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<Root>) =>
-  levelOver(layerName(root, "rubrics"), [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
+export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<Root>) => {
+  /** The declarations the level builds that no level record carries: none. */
+  const declarations: ReadonlyArray<Declaration> = [];
+
+  return {
+  ...levelOver(layerName(root, "rubrics"), [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
     named(
       "Rubric version from 1",
       g.tupleConstraint("Rubric_version_from_1", g.hidden, RubricVersion, (v) => g.ge(v.version, 1n)),
@@ -227,7 +231,10 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
         g.on(RubricVersion, (x) => [x.family, x.version, x.digest]),
       ),
     ),
-  ]);
+  ]),
+  declarations,
+  };
+};
 
 
 /**

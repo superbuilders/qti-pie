@@ -1,6 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { ReplyKind } from "#ledger/evaluations.schema.ts"
 import { QtiValue } from "#ledger/scalars.schema.ts"
 
@@ -157,7 +158,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
  * `ledger`.
  *
  * @param ledger - The ledger level.
- * @returns The derived relations and the laws.
+ * @returns The derived relations, the laws, and every query built here (`declarations`).
  */
 export const applicationOperandRelationsOf = (ledger: SessionsLevel<string>) => {
   const {
@@ -302,7 +303,11 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string>) => 
     },
   );
 
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [applicationOperands];
+
   return {
+    declarations,
     laws: [
       named(
         "Level within its top",

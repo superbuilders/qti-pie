@@ -1,5 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
 
@@ -15,7 +16,7 @@ type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>
  * The grading laws over the Sessions level.
  *
  * @param ledger - The Sessions level.
- * @returns The derived relations the laws read and the laws.
+ * @returns The derived relations the laws read, the laws, and every query built here (`declarations`).
  */
 export const gradedLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
@@ -195,7 +196,11 @@ const SkippedPredecessorRules = g
     },
   );
 
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [MovedUnderSaveRules, SkippedPredecessorRules];
+
   return {
+    declarations,
     laws: [
       named(
         "Graded its latest save",

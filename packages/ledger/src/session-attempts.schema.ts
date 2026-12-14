@@ -1,6 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { QtiValue } from "#ledger/scalars.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 /**
  * The responses an End Attempt binds whose `count-attempt` is false, by their item's package and
@@ -35,11 +36,12 @@ export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<s
  *
  * @param queryName - The query's name, which prefixes the names of the queries it reads.
  * @param ledger - The ledger level.
- * @returns The query.
+ * @returns The query (`query`), and it with every query it reads (`declarations`).
  */
 export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<string>) => {
   const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
-  const uncountingResponses = uncountingResponsesOf(`${queryName}Uncounting`, ledger).bind({});
+  const uncountingQuery = uncountingResponsesOf(`${queryName}Uncounting`, ledger);
+  const uncountingResponses = uncountingQuery.bind({});
 
   const uncountedAttempts = g.query(`${queryName}Uncounted`, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ uncounted: ResponseSnapshot }).uncounted;
@@ -60,7 +62,7 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
       .project({ at, child, package: pkg, path, stage });
   });
 
-  return g.query(queryName, ledger.layer).rule((r) => {
+  const query = g.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ counted: ResponseSnapshot }).counted;
 
     return r
@@ -68,6 +70,9 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
       .select(r.antijoin(uncountedAttempts.bind({}), { at, child, package: pkg, path, stage }))
       .project({ at, child, package: pkg, path, stage });
   });
+  const declarations: ReadonlyArray<Declaration> = [uncountingQuery, uncountedAttempts, query];
+
+  return { declarations, query } as const;
 };
 
 /**
@@ -96,7 +101,7 @@ export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<str
  * level to spread.
  *
  * @param ledger - The ledger level.
- * @returns The derived relations.
+ * @returns The derived relations, and every query built here (`declarations`).
  */
 export const sessionAttemptsOf = (ledger: SessionsLevel<string>) => {
   /**
@@ -105,7 +110,7 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string>) => {
    */
   const countedAttempts = countedAttemptsOf("countedAttempts", ledger);
   const CountedAttempt = g.derivedRelation("CountedAttempt", (r) => {
-    const source = countedAttempts.bind({});
+    const source = countedAttempts.query.bind({});
     const { row } = r.vars({ row: source });
 
     return r
@@ -127,5 +132,8 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string>) => {
       .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
   });
 
-  return [CountedAttempt, CompletedSession] as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [...countedAttempts.declarations, completedSessions];
+
+  return { declarations, relations: [CountedAttempt, CompletedSession] } as const;
 };

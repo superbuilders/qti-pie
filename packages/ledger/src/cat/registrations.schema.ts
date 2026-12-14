@@ -2,6 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts"
 import type { LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.schema.ts"
 import { CatIncidentKind, CatInvalidRule, CatOperation, CatSectionEndBy, CodeMajor, CodeMinor, Severity } from "#ledger/cat/rosters.schema.ts"
 import type { CatIncidentKindTerm } from "#ledger/cat/rosters.ts"
@@ -20,7 +21,7 @@ import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
  *   ("Registrations in turn"), which a take of its test opens a candidate session on.
  *
  * @param ledger - The Ledger level.
- * @returns The derived relations and the laws.
+ * @returns The derived relations, the laws, and every query built here (`declarations`).
  */
 export const catRegistrationViewsOf = <const Root extends string>(ledger: LedgerLevel<Root>) => {
   const {
@@ -168,7 +169,10 @@ export const catRegistrationViewsOf = <const Root extends string>(ledger: Ledger
     ),
   ] as const;
 
-  return { laws, relations } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [strayReads, missingReads, agreeingReads, latestReads];
+
+  return { declarations, laws, relations } as const;
 };
 
 /**

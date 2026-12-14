@@ -1,6 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { ExternalScored, ReferenceScope } from "@qti-pie/qti/qti/rosters.schema.ts"
 import type { testLawsOf } from "#ledger/test-laws.schema.ts"
 
@@ -18,7 +19,7 @@ type TestLaws = ReturnType<typeof testLawsOf>;
  * @param poolPlace - Each sitting's place of a pool item of its test, by its item session
  *   (`#ledger/test-laws.ts` PoolPlace): the sessions an adaptive section's engine scores.
  * @returns The relations and laws the delivery level spreads, and the queries `servableItems` and
- *   `unservableItems`.
+ *   `unservableItems`, and every query built here (`declarations`).
  */
 export const servableOf = (ledger: SessionsLevel<string>, poolPlace: TestLaws["PoolPlace"]) => {
   const {
@@ -252,7 +253,19 @@ export const servableOf = (ledger: SessionsLevel<string>, poolPlace: TestLaws["P
     ),
   );
 
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [
+    externallyScored,
+    itemDocuments,
+    unpackagedStimuli,
+    itemExternallyScored,
+    externallyScoredOutcomes,
+    unservableItems,
+    servableItems,
+  ];
+
   return {
+    declarations,
     laws: [servedForCredit, scoredByItsEngine],
     relations: [UnpackagedStimulus, ExternallyScored, Servable, EngineScoredSession],
     servableItems,

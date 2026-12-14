@@ -1,6 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
+import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import type { partEndsOf } from "#ledger/part-ends.ts"
 
 /**
@@ -82,7 +83,7 @@ export const AttemptStatus = g.unorderedEnumeration("AttemptStatus", [
  * @param sittingEnds - Each sitting's end, its last part's (`#ledger/part-ends.ts` sittingEnds), the
  *   query the level states once and passes on, since a relation of a level reads no derived
  *   relation of its own level.
- * @returns The roster, the derived relations, and SittingFinal's laws.
+ * @returns The roster, the derived relations, SittingFinal's laws, and every query built here (`declarations`).
  */
 export const resultRelationsOf = (
   ledger: SessionsLevel<string>,
@@ -325,5 +326,13 @@ const ItemSessionStatusRules = g
     ),
   ] as const;
 
-  return { laws, relations } as const;
+  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  const declarations: ReadonlyArray<Declaration> = [
+    pendingApplications,
+    unprocessedAttempts,
+    ItemSessionStatusRules,
+    runsInForce,
+  ];
+
+  return { declarations, laws, relations } as const;
 };

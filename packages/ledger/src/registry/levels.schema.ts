@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
+import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import {
   BaseType,
   Cardinality,
@@ -108,7 +108,8 @@ export const formKinds = [
  *   ledger's `RubricVersion`), never the roster's.
  * @param root - The installation's root, which names its layers (`${root}_registry_roster`,
  *   `${root}_registry`).
- * @returns The registry's level, over the roster's.
+ * @returns The registry's level, over the roster's, with `declarations`: the roster's layer and every query its
+ *   relations read, which no level record carries.
  */
 export const registryOf = <const Root extends string>(
   root: Root,
@@ -717,8 +718,10 @@ export const registryOf = <const Root extends string>(
     });
 
   /** The rules of OutsideProfile, one per arm of its union. */
-  const unfilledEssays = unfilled("unfilledEssays", "essay", essayOperands, "essayOperand").bind({});
-  const unfilledDefaults = unfilled("unfilledDefaults", "default", defaultOperands, "defaultOperand").bind({});
+  const unfilledEssayQuery = unfilled("unfilledEssays", "essay", essayOperands, "essayOperand");
+  const unfilledDefaultQuery = unfilled("unfilledDefaults", "default", defaultOperands, "defaultOperand");
+  const unfilledEssays = unfilledEssayQuery.bind({});
+  const unfilledDefaults = unfilledDefaultQuery.bind({});
 
   const OutsideProfileRules = g
       .query("OutsideProfileRules", RegistryRoster.layer)
@@ -1014,6 +1017,25 @@ export const registryOf = <const Root extends string>(
     },
   );
 
+  /**
+   * The declarations the level builds that no level record carries, its base's first: the roster's layer, and every
+   * query its relations read.
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...qti.declarations,
+    RegistryRoster.layer,
+    operatorDefinitions,
+    boundOperators,
+    operandSlots,
+    misfitOperands,
+    fittedOperands,
+    essayOperands,
+    defaultOperands,
+    unfilledEssayQuery,
+    unfilledDefaultQuery,
+    OutsideProfileRules,
+  ];
+
   return {
     ...levelOver(layerName(root, "registry"), [RegistryRoster], [
       OutsideProfile,
@@ -1030,6 +1052,7 @@ export const registryOf = <const Root extends string>(
      * level built on the registry reads them here (`catRegistrationsOf` reads `CatEngine`).
      */
     enumerations: { CatEngine, CatEngineHref, ContractName, GraderVersion, OperatorClass },
+    declarations,
   };
 };
 
