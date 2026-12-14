@@ -715,7 +715,7 @@ export const fedValueOf = (type: ValueType, fed: FedRows): Effect.Effect<Value> 
   Effect.gen(function* fedValue() {
     const variable = fed.target;
     const fieldOf = (v: bigint) =>
-      Option.match(Option.fromNullishOr(fed.fields.find((each) => each.v === v)), {
+      Option.match(Option.fromNullishOr(fed.heading.find((each) => each.v === v)), {
         onNone: () => Effect.die(new FieldlessFeed({ target: variable })),
         onSome: ({ field }) => Effect.succeed(field),
       });

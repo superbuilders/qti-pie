@@ -113,7 +113,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { presenceGraceMicros } from "#ledger/delivery.ts";
-import type { deliveryOf } from "#ledger/delivery.ts";
+import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.ts";
 import { orderingRank } from "#ledger/ordering.ts";
 import { SnapshotKind } from "#ledger/ledger.ts";
 import {
@@ -197,9 +197,37 @@ export const presenceWrites = {
 } as const;
 
 /**
- * The delivery level the builders write over.
+ * The delivery level the builders write over (`#ledger/delivery.ts` deliveryOf), of any root: its
+ * layer, which every query and transition is over (`delivery.layer`), and its relations by name,
+ * which every rule reads (`delivery.relations`). A level's relations are named by their own names,
+ * whatever its root, so one builder serves every installation.
  */
-export type DeliveryLevel = ReturnType<typeof deliveryOf>;
+export type DeliveryLevel = DeliveryLevelOf<string>;
+
+/**
+ * The names of the relations a rule over the delivery level reads.
+ */
+export type DeliveryNames = DeliveryLevel["layer"]["relationNames"][number];
+
+/**
+ * A nested read over the delivery level, as a parent's `.nest` hands it to each child read: what
+ * a child builds its rules on. grizzle exports no name for it (`Read`), so it is read off
+ * `g.query`'s own type; a child that reads no parameter of its parent fits under any parent.
+ */
+export type DeliveryRead = Parameters<
+  Parameters<ReturnType<ReturnType<typeof g.query<DeliveryNames>>["rule"]>["nest"]>[0][string]
+>[0];
+
+/**
+ * A parent row's attribute of the type `F`, as a nested read is handed it: a term that reads no
+ * variable of the child's rule.
+ */
+export type OuterTerm<F extends g.FieldType<g.Scalar>> = g.Expr<F["ty"], never>;
+
+/**
+ * The type of an instant the database's clock stamps (`g.transactionTime`).
+ */
+export type Instant = typeof g.timestamp;
 
 /**
  * The test runtime's builders over a delivery level.
@@ -221,7 +249,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * Each sitting's open candidate session: its visit with no suspension, the sitting not ended.
    */
-  const openVisit = g.query("openVisit", delivery).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+  const openVisit = g.query("openVisit", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ openSitting: sittings }).openSitting;
     const { k } = r.vars({ openVisit: f.TestVisit }).openVisit;
@@ -236,7 +264,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * The member a call names by its item ref's identifier, in its sitting, with its item session.
    */
-  const sittingMember = g.query("sittingMember", delivery).params({ sittings: g.relationParam(sittingHeading), item: ItemRef }).rule((r, p) => {
+  const sittingMember = g.query("sittingMember", delivery.layer).params({ sittings: g.relationParam(sittingHeading), item: ItemRef }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ memberSitting: sittings }).memberSitting;
     const { package: pkg, path: test } = r.vars({ memberTest: f.TestSession }).memberTest;
@@ -259,7 +287,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * The member a call names ({@link sittingMember}) in its sitting's open candidate session: what
    * a presentation shows, in that session's `k`.
    */
-  const memberTarget = g.query("memberTarget", delivery).params({ sittings: g.relationParam(sittingHeading), item: ItemRef }).rule((r, p) => {
+  const memberTarget = g.query("memberTarget", delivery.layer).params({ sittings: g.relationParam(sittingHeading), item: ItemRef }).rule((r, p) => {
     const sittings = p.sittings;
     const open = openVisit.bind({ sittings });
     const member = sittingMember.bind({ item: p.item, sittings });
@@ -283,7 +311,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * (`#ledger/grading/writes.ts` closeOf): in an individual linear part nothing, its member on
    * screen having its attempt already ("In turn": moving on submits, a skip with no response).
    */
-  const crossedParts = g.query("crossedParts", delivery).params({ item: ItemRef, sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+  const crossedParts = g.query("crossedParts", delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
     const member = memberTarget.bind({
       item: p.item,
       sittings: p.sittings,
@@ -315,7 +343,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * database's clock: the test's parts, a few a test, each probed by its key.
    */
   const openPart = g
-    .query("openPart", delivery).params({ sittings: g.relationParam(sittingHeading) })
+    .query("openPart", delivery.layer).params({ sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => {
       const open = openVisit.bind({ sittings: p.sittings });
       const { child, stage } = r.vars({ firstPartSitting: open }).firstPartSitting;
@@ -355,7 +383,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * what it holds of the window before it: the one window a sign of presence grows or is stale
    * against, and the one an end reads its reach from. Two key probes.
    */
-  const latestWindows = g.query("latestWindows", delivery).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+  const latestWindows = g.query("latestWindows", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ latestSitting: sittings }).latestSitting;
     const { n } = r.vars({ latestOrdinal: f.PresenceLatest }).latestOrdinal;
@@ -377,7 +405,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * the ended part counted. A sitting is entered by a sign, so every sitting an end ends has a
    * window.
    */
-  const endReaches = g.query("endReaches", delivery).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+  const endReaches = g.query("endReaches", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
     const latest = latestWindows.bind({ sittings: p.sittings });
     const { child, stage, during, n } = r.vars({ reach: latest }).reach;
 
@@ -397,7 +425,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * (`#delivery.ts`), each refused, naming it, where it does not.
    */
   const responseTarget = g
-    .query("responseTarget", delivery).params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
+    .query("responseTarget", delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => {
       const member = sittingMember.bind({
         item: p.item,
@@ -434,7 +462,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * A sitting of `sittings` that has no open candidate session and has not ended, with its test.
    */
-  const closedSitting = g.query("closedSitting", delivery).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+  const closedSitting = g.query("closedSitting", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ closedSitting: sittings }).closedSitting;
     const { package: pkg, path } = r.vars({ closedTest: f.TestSession }).closedTest;
@@ -454,7 +482,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * session; `#ledger/test-laws.ts` "Members placed"). A pool item is after its own section, so
    * every pool item is one.
    */
-  const pastAdaptive = g.query("pastAdaptive", delivery).rule((r) => {
+  const pastAdaptive = g.query("pastAdaptive", delivery.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ pastAdaptiveMember: f.TestMember }).pastAdaptiveMember;
     const { section } = r.vars({ adaptiveBefore: f.AdaptiveSection }).adaptiveBefore;
 
@@ -472,7 +500,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
    * section in a draw of its own, the same at every read of the sitting.
    */
-  const takenRanked = g.query("takenRanked", delivery).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
+  const takenRanked = g.query("takenRanked", delivery.layer).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
     const taken = p.taken;
     const { child, stage, package: pkg, path: test, seed: decision } = r.vars({ rankedSitting: taken }).rankedSitting;
     const { document, item, itemPackage, section, start: ref } = r.vars({ rankedMember: f.TestMember }).rankedMember;
@@ -508,7 +536,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * {@link takenRanked} as `ShuffleRank` holds it, each rank with its item ref and section.
    */
-  const takenRanks = g.query("takenRanks", delivery).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
+  const takenRanks = g.query("takenRanks", delivery.layer).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
     const ranked = takenRanked.bind({ taken: p.taken });
     const { child, stage, package: pkg, path, rank, ref, section } = r.vars({ rank: ranked }).rank;
 
@@ -525,7 +553,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * them.
    */
   const takenPredecessors = g
-    .query("takenPredecessors", delivery).params({ taken: g.relationParam(takenHeading) })
+    .query("takenPredecessors", delivery.layer).params({ taken: g.relationParam(takenHeading) })
     .rule((r, p) => {
       const taken = p.taken;
       const { child, stage, package: pkg, path: test } = r.vars({ precededSitting: taken }).precededSitting;
@@ -605,7 +633,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * type level, so each rule's count binds its sources' whole headings.
    */
   const takenCounts = g
-    .query("takenCounts", delivery).params({ taken: g.relationParam(takenHeading) })
+    .query("takenCounts", delivery.layer).params({ taken: g.relationParam(takenHeading) })
     .rule((r, p) => {
       const taken = p.taken;
       const { child, stage, package: pkg, path: test, seed } = r.vars({ placedSitting: taken }).placedSitting;
@@ -684,7 +712,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * inside bigint; one past it would take prior -1, which "Placed from the first" refuses, so the
    * take fails rather than place a member wrongly.
    */
-  const takenPlaces = g.query("takenPlaces", delivery).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
+  const takenPlaces = g.query("takenPlaces", delivery.layer).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
     const counts = takenCounts.bind({ taken: p.taken });
     const { child, stage, package: pkg, path, place, ref, section } = r.vars({ counted: counts.bind({}) }).counted;
 
@@ -700,7 +728,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     });
   });
 
-  const take = g.updateProgram("take", delivery, g.call, g.transition(delivery).params({ taken: g.relationParam(takenHeading) }).changes((u, p) => [u.insert(f.TestSession,
+  const take = g.updateProgram("take", delivery, g.call, g.transition(delivery.layer).params({ taken: g.relationParam(takenHeading) }).changes((u, p) => [u.insert(f.TestSession,
       (r, p) => {
         const taken = p.taken;
         const { child, stage, package: pkg, path, seed } = r.vars({ takenTest: taken }).takenTest;
@@ -722,8 +750,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const entryHeading = {
     ...sittingHeading,
-    package: f.TestPresented.fields.package,
-    path: f.TestPresented.fields.path,
+    package: f.TestPresented.heading.package,
+    path: f.TestPresented.heading.path,
   } as const;
 
   /**
@@ -741,7 +769,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * other entry. It is a member of the sitting by the row it is read from, so it reads none of the
    * test's members.
    */
-  const firstEntries = g.query("firstEntries", delivery).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+  const firstEntries = g.query("firstEntries", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ startedAt: sittings }).startedAt;
     const { package: pkg, path } = r.vars({ firstPlaced: f.MemberPlace }).firstPlaced;
@@ -760,7 +788,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * places just after the ended part's last (§5.98, one sequence; "Ended part never presented").
    */
   const lastEntries = g
-    .query("lastEntries", delivery).params({ sittings: g.relationParam(sittingHeading) })
+    .query("lastEntries", delivery.layer).params({ sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => {
       const shown = lastPresented.bind({ sittings: p.sittings });
       const { child, stage, package: pkg, path } = r.vars({ resumedAt: shown }).resumedAt;
@@ -839,7 +867,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * its candidate sessions. An identifier that names no member of the sitting's test names no
    * entry.
    */
-  const namedEntries = g.query("namedEntries", delivery).params({ sittings: g.relationParam(sittingHeading), item: ItemRef }).rule((r, p) => {
+  const namedEntries = g.query("namedEntries", delivery.layer).params({ sittings: g.relationParam(sittingHeading), item: ItemRef }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ namedAt: sittings }).namedAt;
     const { package: pkg, path: test } = r.vars({ namedTest: f.TestSession }).namedTest;
@@ -862,7 +890,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * A sitting of `sittings` the call starts: one never entered (no candidate session) and not
    * ended, with the member its entry names (`entries`, {@link entryHeading}), by its item document.
    */
-  const startingSitting = g.query("startingSitting", delivery).params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) }).rule((r, p) => {
+  const startingSitting = g.query("startingSitting", delivery.layer).params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const entries = p.entries;
     const { child, stage } = r.vars({ startingSitting: sittings }).startingSitting;
@@ -881,7 +909,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * ended), entered before (its first candidate session, `k` 0), with the member its entry names
    * (`entries`, {@link entryHeading}), by its item document.
    */
-  const resumingSitting = g.query("resumingSitting", delivery).params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) }).rule((r, p) => {
+  const resumingSitting = g.query("resumingSitting", delivery.layer).params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) }).rule((r, p) => {
     const closed = closedSitting.bind({ sittings: p.sittings });
     const entries = p.entries;
     const { child, stage, package: testPackage, path: test } = r.vars({ resumingTest: closed.bind({}) }).resumingTest;
@@ -968,7 +996,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * submission (`LatePart`): a part none of whose members is presented again past the in-flight
    * grace ("Presented in time"), so a resumption presents none of them.
    */
-  const timedOutParts = g.query("timedOutParts", delivery).rule((r) => {
+  const timedOutParts = g.query("timedOutParts", delivery.layer).rule((r) => {
     const { child, stage, part } = r.vars({ timedOutPart: f.PartRunOut }).timedOutPart;
     const { package: pkg, path } = r.vars({ timedOutTest: f.TestSession }).timedOutTest;
 
@@ -983,13 +1011,13 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * Each resumption's entry ({@link resumingSitting}, bound as `resuming`) whose member is of a
    * part whose time has not run out ({@link timedOutParts}): what a resumption presents.
    */
-  const presentableResumptions = g.query("presentableResumptions", delivery).params({ resuming: g.relationParam({
-      child: f.TestSession.fields.child,
-      package: f.TestSession.fields.package,
-      path: f.TestPresented.fields.path,
-      stage: f.TestSession.fields.stage,
-      test: f.TestSession.fields.path,
-      testPackage: f.TestSession.fields.package,
+  const presentableResumptions = g.query("presentableResumptions", delivery.layer).params({ resuming: g.relationParam({
+      child: f.TestSession.heading.child,
+      package: f.TestSession.heading.package,
+      path: f.TestPresented.heading.path,
+      stage: f.TestSession.heading.stage,
+      test: f.TestSession.heading.path,
+      testPackage: f.TestSession.heading.package,
     }) }).rule((r, p) => {
     const resuming = p.resuming;
     const {
@@ -1210,7 +1238,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * before an end or a resumption committed before it), so no sign lies before the part or the
    * session it is a sign of.
    */
-  const signReadings = g.query("signReadings", delivery).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
+  const signReadings = g.query("signReadings", delivery.layer).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
     const sittings = p.sittings;
     const open = openPart.bind({ sittings });
     const visit = openVisit.bind({ sittings });
@@ -1237,7 +1265,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * nothing, so the windows are the signs' in the order they commit. One probe of the latest
    * window ({@link latestWindows}).
    */
-  const staleReadings = g.query("staleReadings", delivery).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
+  const staleReadings = g.query("staleReadings", delivery.layer).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
     const sittings = p.sittings;
     const signed = signReadings.bind({ now: p.now, sittings });
     const latest = latestWindows.bind({ sittings });
@@ -1251,7 +1279,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .project({ child, stage });
   });
 
-  const presenceReadings = g.query("presenceReadings", delivery).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
+  const presenceReadings = g.query("presenceReadings", delivery.layer).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
     const sittings = p.sittings;
     const signed = signReadings.bind({ now: p.now, sittings });
     const stale = staleReadings.bind({ now: p.now, sittings });
@@ -1274,7 +1302,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * resumption opens a window of its own however soon it follows the pause.
    */
   const signWindows = g
-    .query("signWindows", delivery).params({ sittings: g.relationParam(sittingHeading), now: Reading })
+    .query("signWindows", delivery.layer).params({ sittings: g.relationParam(sittingHeading), now: Reading })
     .rule((r, p) => {
       const sittings = p.sittings;
       const readings = presenceReadings.bind({ now: p.now, sittings });
@@ -1331,7 +1359,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           child,
           end: g.cast(Moment, g.add(reading, 1n)),
           k,
-          n: g.cond(g.between(g.add(n, 1n), 0n, clockTop), g.cast(f.Presence.fields.n, (g.add(n, 1n))), n),
+          n: g.cond(g.between(g.add(n, 1n), 0n, clockTop), g.cast(f.Presence.heading.n, (g.add(n, 1n))), n),
           priorEnd: g.upper(during),
           priorK: latestK,
           stage,
@@ -1353,7 +1381,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           child,
           end: g.cast(Moment, g.add(reading, 1n)),
           k,
-          n: f.Presence.fields.n.of(0n),
+          n: f.Presence.heading.n.of(0n),
           priorEnd: g.cast(Moment, reading),
           priorK: k,
           stage,
@@ -1383,7 +1411,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    *   ended between two signs, gets the window's cut as its one stretch.
    */
   const presenceClocks = g
-    .query("presenceClocks", delivery).params({ sittings: g.relationParam(sittingHeading), now: Reading })
+    .query("presenceClocks", delivery.layer).params({ sittings: g.relationParam(sittingHeading), now: Reading })
     .rule((r, p) => {
       const sittings = p.sittings;
       const windows = signWindows.bind({ now: p.now, sittings });
@@ -1406,7 +1434,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             ),
             end,
           ) */),
-          n: f.PartClock.fields.n.of(0n),
+          n: f.PartClock.heading.n.of(0n),
           part,
           stage,
           window: n,
@@ -1460,7 +1488,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           ),
           child,
           during: __v1_rule_range__awaits_range_producer(/* v1: r.range(start, end) */),
-          n: g.cond(g.between(g.add(n, 1n), 0n, clockTop), g.cast(f.PartClock.fields.n, (g.add(n, 1n))), n),
+          n: g.cond(g.between(g.add(n, 1n), 0n, clockTop), g.cast(f.PartClock.heading.n, (g.add(n, 1n))), n),
           part,
           stage,
           window,
@@ -1531,7 +1559,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
               end,
             ),
           ) */),
-          n: f.PartClock.fields.n.of(0n),
+          n: f.PartClock.heading.n.of(0n),
           part,
           stage,
           window,
@@ -1542,7 +1570,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * The stretch a sign's roll banks ({@link presenceClocks}, Roll): the open part's current
    * stretch, with the time banked before it, at its place `n`, in its window.
    */
-  const presenceStretches = g.query("presenceStretches", delivery).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
+  const presenceStretches = g.query("presenceStretches", delivery.layer).params({ sittings: g.relationParam(sittingHeading), now: Reading }).rule((r, p) => {
     const sittings = p.sittings;
     const windows = signWindows.bind({ now: p.now, sittings });
     const readings = presenceReadings.bind({ now: p.now, sittings });
@@ -1570,7 +1598,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * latest window already reaches, or of a sitting with no open candidate session, writes nothing.
    * A window is no moment of the sitting's clock, so it ends no presentation's span.
    */
-  const presenceAt = g.updateProgram("presenceAt", delivery, g.call, g.transition(delivery).params({ now: Reading, sittings: g.relationParam(sittingHeading) }).changes((u, p) => [u.put(f.Presence,
+  const presenceAt = g.updateProgram("presenceAt", delivery, g.call, g.transition(delivery.layer).params({ now: Reading, sittings: g.relationParam(sittingHeading) }).changes((u, p) => [u.put(f.Presence,
       (r, p) => {
         const windows = signWindows.bind({
           now: p.now,
@@ -1613,7 +1641,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const beaconTest = presenceAt
     .read("presence", (delta) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { child, stage, during } = r.vars({ beaconed: delta.added(f.Presence) }).beaconed;
 
         return r.atom(delta.added(f.Presence), { child, during, stage }).project({
@@ -1632,7 +1660,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * and including that one that has not ended, so a forced end of a sitting, through its last
    * part, ends every remaining part in order at one instant ("Ends in turn").
    */
-  const endingParts = g.query("endingParts", delivery).params({ sittings: g.relationParam(sittingHeading), part: PartRef }).rule((r, p) => {
+  const endingParts = g.query("endingParts", delivery.layer).params({ sittings: g.relationParam(sittingHeading), part: PartRef }).rule((r, p) => {
     const open = openVisit.bind({ sittings: p.sittings });
     const { child, stage, k } = r.vars({ endingVisit: open }).endingVisit;
     const { package: pkg, path: test } = r.vars({ endingTest: f.TestSession }).endingTest;
@@ -1709,21 +1737,21 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
    * the same rows.
    */
-  const snapshotValues = g.updateProgram("snapshotValues", delivery, g.call, g.transition(delivery).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), singles: g.relationParam({
-          value: f.SnapshotSingle.fields.value,
-          variable: f.SnapshotSingle.fields.variable,
+  const snapshotValues = g.updateProgram("snapshotValues", delivery, g.call, g.transition(delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), singles: g.relationParam({
+          value: f.SnapshotSingle.heading.value,
+          variable: f.SnapshotSingle.heading.variable,
         }), multiples: g.relationParam({
-          count: f.SnapshotMultiple.fields.count,
-          value: f.SnapshotMultiple.fields.value,
-          variable: f.SnapshotMultiple.fields.variable,
+          count: f.SnapshotMultiple.heading.count,
+          value: f.SnapshotMultiple.heading.value,
+          variable: f.SnapshotMultiple.heading.variable,
         }), ordereds: g.relationParam({
-          place: f.SnapshotOrdered.fields.place,
-          value: f.SnapshotOrdered.fields.value,
-          variable: f.SnapshotOrdered.fields.variable,
+          place: f.SnapshotOrdered.heading.place,
+          value: f.SnapshotOrdered.heading.value,
+          variable: f.SnapshotOrdered.heading.variable,
         }), fields: g.relationParam({
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecord.fields.value,
-          variable: f.SnapshotRecord.fields.variable,
+          field: f.SnapshotRecord.heading.field,
+          value: f.SnapshotRecord.heading.value,
+          variable: f.SnapshotRecord.heading.variable,
         }) }).changes((u, p) => [u.insert(f.SnapshotSingle,
       (r, p) => {
         const response = responseTarget.bind({
@@ -1956,7 +1984,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const attemptAndMove = answerSnapshot
     .insert(
       f.TestMoment,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
         const response = responseTarget.bind({
           item: p.item,
           sittings: p.sittings,
@@ -1979,7 +2007,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.TestPresented,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
         const response = responseTarget.bind({
           item: p.item,
           sittings: p.sittings,
@@ -2002,7 +2030,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.PartEnd,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
         const response = responseTarget.bind({
           item: p.item,
           sittings: p.sittings,
@@ -2037,9 +2065,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             package: testPackage,
             path: test,
             start: answeredPart,
-            submission: f.SubmissionMode.handle("individual"),
+            submission: SubmissionMode.value.individual,
           })
-          .project({ by: f.PartEndBy.handle("candidate"), child, k, part, reach, stage, window });
+          .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
     );
 

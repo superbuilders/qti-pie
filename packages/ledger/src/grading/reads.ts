@@ -47,6 +47,7 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { closeReadsOf } from "#ledger/sitting-queries.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
+import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**
  * The reads a grade attaches under a sitting's row, keyed by the sitting, and an application's own
@@ -75,7 +76,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
   } = delivery.relations;
 
   const membersOf = (sitting: SittingTerms) =>
-    g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
       const { package: pkg, path: test } = r.vars({ memberTest: TestSession }).memberTest;
       const { document, item, itemPackage, start } = r.vars({ member: TestMember }).member;
 
@@ -96,7 +97,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
    * write presented, so it is no member of the sitting and holds no item session.
    */
   const unselectedOf = (sitting: SittingTerms) =>
-    g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
       const { package: pkg, path: test } = r.vars({ unselectedTest: TestSession }).unselectedTest;
       const { document, itemPackage } = r.vars({ unselected: AdaptivePoolItem }).unselected;
 
@@ -119,7 +120,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
         .project({ package: itemPackage, path: document });
     });
 
-  const sittingAt = g.query("sittingAt", delivery).params({ child: TestSession.fields.child, stage: TestSession.fields.stage }).rule((r, p) =>
+  const sittingAt = g.query("sittingAt", delivery.layer).params({ child: TestSession.heading.child, stage: TestSession.heading.stage }).rule((r, p) =>
     r.project({
       child: p.child,
       stage: p.stage,
@@ -127,7 +128,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
   );
 
   const partsOf = (sitting: SittingTerms) =>
-    g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
       const { package: pkg, path: test } = r.vars({ partTest: TestSession }).partTest;
       const { part, start } = r.vars({ testPart: TestPart }).testPart;
 
@@ -143,7 +144,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     });
 
   const countsOf = (sitting: SittingTerms) =>
-    g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
       const { package: pkg, path, at } = r.vars({ counted: CountedAttempt }).counted;
 
       return r
@@ -158,7 +159,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     });
 
   const durationsOf = (sitting: SittingTerms) =>
-    g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
       const { package: pkg, path, micros } = r.vars({ duration: ItemDuration }).duration;
 
       return r
@@ -173,7 +174,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     });
 
   const contextsOf = (sitting: SittingTerms) =>
-    g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
       const { identifier, value } = r.vars({ context: SessionContext }).context;
 
       return r
@@ -189,7 +190,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
    */
   const fedTestOf = (sitting: SittingTerms) =>
     g
-      .query(__v1_query_name__awaits_query_name(), delivery)
+      .query(__v1_query_name__awaits_query_name(), delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage, target } = r.vars({ fedTest: CatTestOutcomeLatest }).fedTest;
 
@@ -242,7 +243,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
    */
   const fedItemsOf = (sitting: SittingTerms) =>
     g
-      .query(__v1_query_name__awaits_query_name(), delivery)
+      .query(__v1_query_name__awaits_query_name(), delivery.layer)
       .rule((r) => {
         const {
           child,
@@ -349,7 +350,7 @@ const submissionOf = (delivery: DeliveryLevel) => {
   } = delivery.relations;
 
   const state = g
-    .query("state", delivery)
+    .query("state", delivery.layer)
     .rule((r) => {
       const { at, child, package: pkg, path, saved, stage } = r.vars({ savedAttempt: SubmittedSave }).savedAttempt;
 
@@ -383,7 +384,7 @@ const submissionOf = (delivery: DeliveryLevel) => {
 
   const savedValues = {
     multiple: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { saved } = r.vars({ savedMultipleOf: SubmittedSave }).savedMultipleOf;
         const { count, value, variable } = r.vars({ savedMultiple: SnapshotMultiple }).savedMultiple;
 
@@ -393,7 +394,7 @@ const submissionOf = (delivery: DeliveryLevel) => {
           .project({ count, value, variable });
       }),
     ordered: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { saved } = r.vars({ savedOrderedOf: SubmittedSave }).savedOrderedOf;
         const { place, value, variable } = r.vars({ savedOrdered: SnapshotOrdered }).savedOrdered;
 
@@ -403,7 +404,7 @@ const submissionOf = (delivery: DeliveryLevel) => {
           .project({ place, value, variable });
       }),
     record: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { saved } = r.vars({ savedRecordOf: SubmittedSave }).savedRecordOf;
         const { field, value, variable } = r.vars({ savedRecord: SnapshotRecord }).savedRecord;
 
@@ -413,7 +414,7 @@ const submissionOf = (delivery: DeliveryLevel) => {
           .project({ field, value, variable });
       }),
     single: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { saved } = r.vars({ savedSingleOf: SubmittedSave }).savedSingleOf;
         const { value, variable } = r.vars({ savedSingle: SnapshotSingle }).savedSingle;
 
@@ -450,7 +451,7 @@ const priorOf = (delivery: DeliveryLevel) => {
   } = delivery.relations;
 
   const state = g
-    .query("state", delivery)
+    .query("state", delivery.layer)
     .rule((r) => {
       const { at, child, package: pkg, path, stage } = r.vars({ firstGraded: GradedFirst }).firstGraded;
 
@@ -477,7 +478,7 @@ const priorOf = (delivery: DeliveryLevel) => {
 
   const values = {
     multiple: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { prior } = r.vars({ priorMultipleOf: GradedOn }).priorMultipleOf;
         const { count, value, variable } = r.vars({ priorMultiple: SnapshotMultiple }).priorMultiple;
 
@@ -487,7 +488,7 @@ const priorOf = (delivery: DeliveryLevel) => {
           .project({ count, value, variable });
       }),
     ordered: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { prior } = r.vars({ priorOrderedOf: GradedOn }).priorOrderedOf;
         const { place, value, variable } = r.vars({ priorOrdered: SnapshotOrdered }).priorOrdered;
 
@@ -497,7 +498,7 @@ const priorOf = (delivery: DeliveryLevel) => {
           .project({ place, value, variable });
       }),
     record: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { prior } = r.vars({ priorRecordOf: GradedOn }).priorRecordOf;
         const { field, value, variable } = r.vars({ priorRecord: SnapshotRecord }).priorRecord;
 
@@ -507,7 +508,7 @@ const priorOf = (delivery: DeliveryLevel) => {
           .project({ field, value, variable });
       }),
     single: (attempt: AttemptTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { prior } = r.vars({ priorSingleOf: GradedOn }).priorSingleOf;
         const { value, variable } = r.vars({ priorSingle: SnapshotSingle }).priorSingle;
 
@@ -952,7 +953,7 @@ export const endReadsOf = (delivery: DeliveryLevel) => {
 const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
   const { PartEnd, TestPart, TestSession } = delivery.relations;
 
-  return g.query(queryName, delivery).params({ child: LearnerId, stage: SittingKey, through: QtiIdentifier }).rule((r, p) => {
+  return g.query(queryName, delivery.layer).params({ child: LearnerId, stage: SittingKey, through: QtiIdentifier }).rule((r, p) => {
     const { package: pkg, path: test } = r.vars({ endingTest: TestSession }).endingTest;
     const { start: through } = r.vars({ endingThrough: TestPart }).endingThrough;
     const { start: part } = r.vars({ endingPart: TestPart }).endingPart;
@@ -982,7 +983,7 @@ const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
 const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
   const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
 
-  return g.query(queryName, delivery).params({ child: LearnerId, stage: SittingKey, next: QtiIdentifier }).rule((r, p) => {
+  return g.query(queryName, delivery.layer).params({ child: LearnerId, stage: SittingKey, next: QtiIdentifier }).rule((r, p) => {
     const { package: pkg, path: test } = r.vars({ crossingTest: TestSession }).crossingTest;
     const { part: to } = r.vars({ crossingTo: TestMember }).crossingTo;
     const { start: part } = r.vars({ crossedPart: TestPart }).crossedPart;
@@ -1014,7 +1015,7 @@ const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
 export const moveEndingOf = (delivery: DeliveryLevel) => {
   const before = partsBeforeOf("before", delivery);
 
-  return g.query(__v1_query_name__awaits_query_name(), delivery).params({ child: LearnerId, item: QtiIdentifier, stage: SittingKey }).rule((r, p) => {
+  return g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ child: LearnerId, item: QtiIdentifier, stage: SittingKey }).rule((r, p) => {
     const ending = before.bind({
       child: p.child,
       next: p.item,
@@ -1038,10 +1039,10 @@ export const moveEndingOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's `child`, `stage`, `item` and `next`.
  */
 export const answerEndingOf = (delivery: DeliveryLevel) => {
-  const { SubmissionMode, TestMember, TestPart, TestSession } = delivery.relations;
+  const { TestMember, TestPart, TestSession } = delivery.relations;
   const before = partsBeforeOf("before", delivery);
 
-  return g.query(__v1_query_name__awaits_query_name(), delivery).params({ child: LearnerId, next: QtiIdentifier, stage: SittingKey, item: QtiIdentifier }).rule((r, p) => {
+  return g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ child: LearnerId, next: QtiIdentifier, stage: SittingKey, item: QtiIdentifier }).rule((r, p) => {
     const ending = before.bind({ child: p.child, next: p.next, stage: p.stage });
     const { part } = r.vars({ crossing: ending }).crossing;
     const { package: pkg, path: test } = r.vars({ answeredTest: TestSession }).answeredTest;
@@ -1060,7 +1061,7 @@ export const answerEndingOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path: test,
         start: answered,
-        submission: SubmissionMode.handle("individual"),
+        submission: SubmissionMode.value.individual,
       })
       .project({ part });
   });
@@ -1246,7 +1247,7 @@ const sessionReadsOf = (delivery: DeliveryLevel) => {
 
   return {
     countOf: (session: SessionTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { at } = r.vars({ counted: CountedAttempt }).counted;
 
         return r
@@ -1260,7 +1261,7 @@ const sessionReadsOf = (delivery: DeliveryLevel) => {
           .project({ count: r.count() });
       }),
     durationOf: (session: SessionTerms) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery).rule((r) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
         const { micros } = r.vars({ duration: ItemDuration }).duration;
 
         return r

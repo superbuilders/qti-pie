@@ -130,35 +130,35 @@ const finalOf = (delivery: DeliveryLevel) => {
 export const gradesOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const processedHeading = {
-    completionStatus: f.ProcessedAttempt.fields.completionStatus,
-    package: f.ProcessedAttempt.fields.package,
-    path: f.ProcessedAttempt.fields.path,
+    completionStatus: f.ProcessedAttempt.heading.completionStatus,
+    package: f.ProcessedAttempt.heading.package,
+    path: f.ProcessedAttempt.heading.path,
   } as const;
   const demandHeading = {
-    operator: f.ApplicationDemand.fields.operator,
-    package: f.ApplicationDemand.fields.package,
-    path: f.ApplicationDemand.fields.path,
+    operator: f.ApplicationDemand.heading.operator,
+    package: f.ApplicationDemand.heading.package,
+    path: f.ApplicationDemand.heading.path,
   } as const;
   const rubricHeading = {
-    family: f.ApplicationRubric.fields.family,
-    operator: f.ApplicationRubric.fields.operator,
-    package: f.ApplicationRubric.fields.package,
-    path: f.ApplicationRubric.fields.path,
-    version: f.ApplicationRubric.fields.version,
+    family: f.ApplicationRubric.heading.family,
+    operator: f.ApplicationRubric.heading.operator,
+    package: f.ApplicationRubric.heading.package,
+    path: f.ApplicationRubric.heading.path,
+    version: f.ApplicationRubric.heading.version,
   } as const;
   const { package: packageField, path: pathField } = f.ResponseSnapshot.fields;
   const { variable } = f.SnapshotSingle.fields;
-  const cell = f.SnapshotSingle.fields.value;
+  const cell = f.SnapshotSingle.heading.value;
   const outcomeHeadings = {
     fields: {
-      field: f.SnapshotRecord.fields.field,
+      field: f.SnapshotRecord.heading.field,
       package: packageField,
       path: pathField,
       value: cell,
       variable,
     },
     multiples: {
-      count: f.SnapshotMultiple.fields.count,
+      count: f.SnapshotMultiple.heading.count,
       package: packageField,
       path: pathField,
       value: cell,
@@ -167,7 +167,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     ordereds: {
       package: packageField,
       path: pathField,
-      place: f.SnapshotOrdered.fields.place,
+      place: f.SnapshotOrdered.heading.place,
       value: cell,
       variable,
     },
@@ -175,29 +175,29 @@ export const gradesOf = (delivery: DeliveryLevel) => {
   } as const;
   const unscoredHeading = { package: packageField, path: pathField } as const;
   const creditHeading = {
-    earned: f.AttemptCredit.fields.earned,
-    kind: f.AttemptCredit.fields.kind,
-    maximum: f.AttemptCredit.fields.maximum,
+    earned: f.AttemptCredit.heading.earned,
+    kind: f.AttemptCredit.heading.kind,
+    maximum: f.AttemptCredit.heading.maximum,
     package: packageField,
     path: pathField,
   } as const;
   const markHeading = {
-    copies: f.AttemptMark.fields.copies,
-    mark: f.AttemptMark.fields.mark,
+    copies: f.AttemptMark.heading.copies,
+    mark: f.AttemptMark.heading.mark,
     package: packageField,
     path: pathField,
-    place: f.AttemptMark.fields.place,
+    place: f.AttemptMark.heading.place,
     value: cell,
     variable,
   } as const;
   const gradedOnHeading = { package: packageField, path: pathField, prior: g.int8 } as const;
   const gradedFirstHeading = { package: packageField, path: pathField } as const;
   const readHeading = {
-    duration: f.GradedRead.fields.duration,
-    inputDigest: f.GradedRead.fields.inputDigest,
+    duration: f.GradedRead.heading.duration,
+    inputDigest: f.GradedRead.heading.inputDigest,
     package: packageField,
     path: pathField,
-    readAt: f.GradedRead.fields.readAt,
+    readAt: f.GradedRead.heading.readAt,
   } as const;
   /**
    * Each attempt of one of the call's sittings no grade has written, of a member the grade's
@@ -205,7 +205,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
    * neither processed nor waiting on a demand. Every write of an attempt grades it ("Graded with
    * its attempt"), so these are the attempts an earlier stratum of this write inserted.
    */
-  const ungradedAttempt = g.query("ungradedAttempt", delivery).params({ sittings: g.relationParam(sittingHeading), reads: g.relationParam(readHeading) }).rule((r, p) => {
+  const ungradedAttempt = g.query("ungradedAttempt", delivery.layer).params({ sittings: g.relationParam(sittingHeading), reads: g.relationParam(readHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const graded = p.reads;
     const { path } = r.vars({ gradedPath: graded }).gradedPath;
@@ -383,7 +383,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
    * Each attempt of one of the call's sittings whose grade waits on a demand, of a member the
    * completion's `reads` names: not processed, with a demand recorded. A completion grades these.
    */
-  const pendingAttempt: typeof ungradedAttempt = g.query("pendingAttempt", delivery).params({ sittings: g.relationParam(sittingHeading), reads: g.relationParam(readHeading) }).rule((r, p) => {
+  const pendingAttempt: typeof ungradedAttempt = g.query("pendingAttempt", delivery.layer).params({ sittings: g.relationParam(sittingHeading), reads: g.relationParam(readHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const graded = p.reads;
     const { path } = r.vars({ gradedPath: graded }).gradedPath;
@@ -402,7 +402,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
   const grades = resultsOf(ungradedAttempt)
     .insert(
       f.ApplicationDemand,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), demands: g.relationParam(demandHeading) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), demands: g.relationParam(demandHeading) }).rule((r, p) => {
         const attempt = ungradedAttempt.bind({
           reads: p.reads,
           sittings: p.sittings,
@@ -419,7 +419,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.ApplicationRubric,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), rubrics: g.relationParam(rubricHeading) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), rubrics: g.relationParam(rubricHeading) }).rule((r, p) => {
         const attempt = ungradedAttempt.bind({
           reads: p.reads,
           sittings: p.sittings,
@@ -436,7 +436,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.GradedOn,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), gradedOn: g.relationParam(gradedOnHeading) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), gradedOn: g.relationParam(gradedOnHeading) }).rule((r, p) => {
         const attempt = ungradedAttempt.bind({
           reads: p.reads,
           sittings: p.sittings,
@@ -456,7 +456,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.GradedFirst,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), gradedFirst: g.relationParam(gradedFirstHeading) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading), gradedFirst: g.relationParam(gradedFirstHeading) }).rule((r, p) => {
         const attempt = ungradedAttempt.bind({
           reads: p.reads,
           sittings: p.sittings,
@@ -472,7 +472,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.GradedRead,
-      g.query(__v1_query_name__awaits_query_name(), delivery).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
+      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
         const attempt = ungradedAttempt.bind({
           reads: p.reads,
           sittings: p.sittings,
@@ -502,13 +502,13 @@ export const gradesOf = (delivery: DeliveryLevel) => {
  */
 const settledOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const runHeading = { stage: f.PartEnd.fields.stage } as const;
+  const runHeading = { stage: f.PartEnd.heading.stage } as const;
   const { variable } = f.SnapshotSingle.fields;
-  const cell = f.SnapshotSingle.fields.value;
+  const cell = f.SnapshotSingle.heading.value;
   const runHeadings = {
-    fields: { field: f.TestOutcomeRecord.fields.field, value: cell, variable },
-    multiples: { count: f.TestOutcomeMultiple.fields.count, value: cell, variable },
-    ordereds: { place: f.TestOutcomeOrdered.fields.place, value: cell, variable },
+    fields: { field: f.TestOutcomeRecord.heading.field, value: cell, variable },
+    multiples: { count: f.TestOutcomeMultiple.heading.count, value: cell, variable },
+    ordereds: { place: f.TestOutcomeOrdered.heading.place, value: cell, variable },
     singles: { value: cell, variable },
   } as const;
 
@@ -519,7 +519,7 @@ const settledOf = (delivery: DeliveryLevel) => {
    * run follows it ("Final at its run"), so a reply or a decline redelivered after it, which
    * changes nothing, writes no run.
    */
-  const runSitting = g.query("runSitting", delivery).params({ sittings: g.relationParam(sittingHeading), run: g.relationParam(runHeading) }).rule((r, p) => {
+  const runSitting = g.query("runSitting", delivery.layer).params({ sittings: g.relationParam(sittingHeading), run: g.relationParam(runHeading) }).rule((r, p) => {
     const sittings = p.sittings;
     const run = p.run;
     const { child, stage } = r.vars({ runSitting: sittings }).runSitting;
@@ -537,7 +537,7 @@ const settledOf = (delivery: DeliveryLevel) => {
       sittings: r.relation("sittings", sittingHeading),
     });
 
-  const settled = g.updateProgram("settled", delivery, g.call, g.transition(delivery).params({ runSingles: g.relationParam(runHeadings.singles), runMultiples: g.relationParam(runHeadings.multiples), runOrdereds: g.relationParam(runHeadings.ordereds), runFields: g.relationParam(runHeadings.fields) }).changes((u, p) => [u.insert(f.TestOutcomeRun,
+  const settled = g.updateProgram("settled", delivery, g.call, g.transition(delivery.layer).params({ runSingles: g.relationParam(runHeadings.singles), runMultiples: g.relationParam(runHeadings.multiples), runOrdereds: g.relationParam(runHeadings.ordereds), runFields: g.relationParam(runHeadings.fields) }).changes((u, p) => [u.insert(f.TestOutcomeRun,
       (r) => {
         const sitting = runIn(r);
         const { child, stage } = r.vars({ run: sitting }).run;
@@ -611,20 +611,20 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
 
   return {
     endDurationHeading: {
-      micros: f.EndDuration.fields.micros,
-      package: f.EndDuration.fields.package,
-      path: f.EndDuration.fields.path,
+      micros: f.EndDuration.heading.micros,
+      package: f.EndDuration.heading.package,
+      path: f.EndDuration.heading.path,
     },
     endPendingHeading: {
       at: g.int8,
-      package: f.EndPending.fields.package,
-      part: f.EndPending.fields.part,
-      path: f.EndPending.fields.path,
+      package: f.EndPending.heading.package,
+      part: f.EndPending.heading.part,
+      path: f.EndPending.heading.path,
     },
     endReadHeading: {
-      inputDigest: f.EndRead.fields.inputDigest,
-      part: f.EndRead.fields.part,
-      readAt: f.EndRead.fields.readAt,
+      inputDigest: f.EndRead.heading.inputDigest,
+      part: f.EndRead.heading.part,
+      readAt: f.EndRead.heading.readAt,
     },
   } as const;
 };
@@ -661,7 +661,7 @@ const closeOf = (delivery: DeliveryLevel) => {
    * the call's `next`.
    */
   const unreadEnds = g
-    .query("unreadEnds", delivery).params({ sittings: g.relationParam(sittingHeading), next: g.relationParam(nextHeading) })
+    .query("unreadEnds", delivery.layer).params({ sittings: g.relationParam(sittingHeading), next: g.relationParam(nextHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ endingSitting: sittings }).endingSitting;
@@ -696,19 +696,19 @@ const closeOf = (delivery: DeliveryLevel) => {
     });
   };
   const savedHeading = {
-    package: f.ResponseSnapshot.fields.package,
-    path: f.ResponseSnapshot.fields.path,
+    package: f.ResponseSnapshot.heading.package,
+    path: f.ResponseSnapshot.heading.path,
     saved: g.int8,
   } as const;
   const defaultedHeading = {
-    package: f.ResponseSnapshot.fields.package,
-    path: f.ResponseSnapshot.fields.path,
+    package: f.ResponseSnapshot.heading.package,
+    path: f.ResponseSnapshot.heading.path,
   } as const;
   /**
    * Each member an end of one of the call's sittings submits that the grade graded on its save,
    * with that save's instant.
    */
-  const closedSave = g.query("closedSave", delivery).params({ closedSaves: g.relationParam(savedHeading) }).rule((r, p) => {
+  const closedSave = g.query("closedSave", delivery.layer).params({ closedSaves: g.relationParam(savedHeading) }).rule((r, p) => {
     const graded = p.closedSaves;
     const closingAt = closingIn(r);
     const { child, stage, package: pkg, path } = r.vars({ savedMember: closingAt }).savedMember;
@@ -727,7 +727,7 @@ const closeOf = (delivery: DeliveryLevel) => {
    * Each member an end of one of the call's sittings submits that the grade graded on its
    * defaults.
    */
-  const closedDefault = g.query("closedDefault", delivery).params({ closedDefaults: g.relationParam(defaultedHeading) }).rule((r, p) => {
+  const closedDefault = g.query("closedDefault", delivery.layer).params({ closedDefaults: g.relationParam(defaultedHeading) }).rule((r, p) => {
     const graded = p.closedDefaults;
     const closingAt = closingIn(r);
     const { child, stage, package: pkg, path } = r.vars({ defaultedMember: closingAt }).defaultedMember;
@@ -755,7 +755,7 @@ const closeOf = (delivery: DeliveryLevel) => {
    * Each member the grade graded, on its save or its defaults: the attempts the ends write.
    */
   const closed = g
-    .query("closed", delivery)
+    .query("closed", delivery.layer)
     .rule((r) => {
       const saved = closedSaveIn(r);
       const { child, stage, package: pkg, path, saved: at } = r.vars({ closedOnSave: saved }).closedOnSave;
@@ -882,7 +882,7 @@ const closeOf = (delivery: DeliveryLevel) => {
  * @returns The heading.
  */
 const finishHeadingOf = (delivery: DeliveryLevel) =>
-  ({ section: delivery.relations.CatSessionEnd.fields.section }) as const;
+  ({ section: delivery.relations.CatSessionEnd.heading.section }) as const;
 
 /**
  * The test's end a CAT 1.0 step's finish makes (`#ledger/cat-step.ts` CatFinish), over a Delivery
@@ -909,16 +909,16 @@ const finishEndOf = (delivery: DeliveryLevel) => {
   const { endDurationHeading, endPendingHeading, endReadHeading } = endHeadingsOf(delivery);
   const finishHeading = finishHeadingOf(delivery);
   const finishPendingHeading = {
-    package: f.EndPending.fields.package,
-    part: f.EndPending.fields.part,
-    path: f.EndPending.fields.path,
+    package: f.EndPending.heading.package,
+    part: f.EndPending.heading.part,
+    path: f.EndPending.heading.path,
   } as const;
 
   /**
    * Each part of the call's sittings a finish ends: of the test of a sitting whose open candidate
    * session the session of its `finish` section ended in, not ended, with that end's instant.
    */
-  const finishing = g.query("finishing", delivery).params({ sittings: g.relationParam(sittingHeading), finish: g.relationParam(finishHeading) }).rule((r, p) => {
+  const finishing = g.query("finishing", delivery.layer).params({ sittings: g.relationParam(sittingHeading), finish: g.relationParam(finishHeading) }).rule((r, p) => {
     const open = openVisit.bind({ sittings: p.sittings });
     const finish = p.finish;
     const { child, k, stage } = r.vars({ finishingVisit: open }).finishingVisit;
@@ -1154,9 +1154,9 @@ const answerStrataOf = (delivery: DeliveryLevel) => {
 
   const answer = __v1_g_ChangeSet_union__awaits_updateProgram_composition(/* v1: g.ChangeSet.union(answerAttempt, snapshotValues) */).insert(
     f.DefaultSubmission,
-    g.query(__v1_query_name__awaits_query_name(), delivery).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading), submittedDefaults: g.relationParam({
-        package: f.ResponseSnapshot.fields.package,
-        path: f.ResponseSnapshot.fields.path,
+    g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading), submittedDefaults: g.relationParam({
+        package: f.ResponseSnapshot.heading.package,
+        path: f.ResponseSnapshot.heading.path,
       }) }).rule((r, p) => {
       const response = responseTarget.bind({
         item: p.item,
@@ -1249,7 +1249,7 @@ export const catStartGradedOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const programs = sittingProgramsOf(delivery);
   const entries = g
-    .query("entries", delivery).params({ sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: QtiIdentifier }) })
+    .query("entries", delivery.layer).params({ sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: QtiIdentifier }) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const next = p.next;
@@ -1335,7 +1335,7 @@ export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
   /**
    * The item session the answer is given in: the item stage's, open for another attempt.
    */
-  const target = g.query("target", delivery).params({ sittings: g.relationParam(sittingHeading), package: f.ItemStage.fields.package, path: f.ItemStage.fields.path }).rule((r, p) => {
+  const target = g.query("target", delivery.layer).params({ sittings: g.relationParam(sittingHeading), package: f.ItemStage.heading.package, path: f.ItemStage.heading.path }).rule((r, p) => {
     const sittings = p.sittings;
     const { child, stage } = r.vars({ itemSitting: sittings }).itemSitting;
     return r
