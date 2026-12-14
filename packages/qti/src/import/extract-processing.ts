@@ -45,7 +45,7 @@
 import type * as g from "@bjornpagen/grizzle/schema";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
-import { RubricView } from "#qti/qti/rosters.ts";
+import { rubricViewValues } from "#qti/qti/rosters.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import {
   expressionTypings,
@@ -513,7 +513,7 @@ export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): Pr
           Option.match(value(element, "view"), {
             onNone: () => [],
             onSome: (list) => (list === "" ? [] : list.split(" ")),
-          }).flatMap((token) => Option.toArray(handleOf(RubricView.handles, token))),
+          }).flatMap((token) => Option.toArray(handleOf(rubricViewValues, token))),
         ),
       ];
       const scope =
