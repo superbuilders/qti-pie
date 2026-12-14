@@ -1,5 +1,4 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { Array as Arr, Option, pipe } from "effect";
 import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import {
   BaseType,
@@ -132,10 +131,7 @@ export const registryOf = <const Root extends string>(
    */
   const OperatorClass = g.enumeration(
     "OperatorClass",
-    pipe(
-      roster.operators,
-      Arr.map((operator) => operator.class),
-    ),
+    roster.operators.map((operator) => operator.class),
   );
 
   /**
@@ -149,30 +145,14 @@ export const registryOf = <const Root extends string>(
    */
   const ContractName = g.enumeration(
     "ContractName",
-    Arr.dedupe(
-      Arr.appendAll(
-        pipe(
-          roster.operators,
-          Arr.flatMap(({ operands }) =>
-            pipe(
-              operands,
-              Arr.map(({ name }) => name),
-            ),
-          ),
+    [
+      ...new Set([
+        ...roster.operators.flatMap(({ operands }) => operands.map(({ name }) => name)),
+        ...roster.operators.flatMap(({ result }) =>
+          result.cardinality === "record" ? result.fields.map(({ field }) => field) : [],
         ),
-        pipe(
-          roster.operators,
-          Arr.flatMap(({ result }) =>
-            result.cardinality === "record"
-              ? pipe(
-                  result.fields,
-                  Arr.map(({ field }) => field),
-                )
-              : [],
-          ),
-        ),
-      ),
-    ),
+      ]),
+    ],
   );
 
   /**
@@ -203,10 +183,7 @@ export const registryOf = <const Root extends string>(
    */
   const GraderVersion = g.enumeration(
     "GraderVersion",
-    pipe(
-      roster.graders,
-      Arr.map(({ version }) => version),
-    ),
+    roster.graders.map(({ version }) => version),
   );
 
   /**
@@ -223,10 +200,7 @@ export const registryOf = <const Root extends string>(
    */
   const CatEngine = g.enumeration(
     "CatEngine",
-    pipe(
-      roster.catEngines,
-      Arr.map(({ engine }) => engine),
-    ),
+    roster.catEngines.map(({ engine }) => engine),
   );
 
   /**
@@ -236,10 +210,7 @@ export const registryOf = <const Root extends string>(
    */
   const CatEngineHref = g.enumeration(
     "CatEngineHref",
-    pipe(
-      roster.catEngines,
-      Arr.flatMap(({ hrefs }) => hrefs),
-    ),
+    roster.catEngines.flatMap(({ hrefs }) => hrefs),
   );
 
   /**
@@ -254,18 +225,12 @@ export const registryOf = <const Root extends string>(
     "CatEngineRef",
     { engine: CatEngine.one, href: CatEngineHref.one, text: anyText },
     (r) => [r.href],
-    pipe(
-      roster.catEngines,
-      Arr.flatMap(({ engine, hrefs }) =>
-        pipe(
-          hrefs,
-          Arr.map((href) => ({
-            engine: CatEngine.one.of(engine),
-            href: CatEngineHref.one.of(href),
-            text: anyText.of(href),
-          })),
-        ),
-      ),
+    roster.catEngines.flatMap(({ engine, hrefs }) =>
+      hrefs.map((href) => ({
+        engine: CatEngine.one.of(engine),
+        href: CatEngineHref.one.of(href),
+        text: anyText.of(href),
+      })),
     ),
   );
 
@@ -284,16 +249,13 @@ export const registryOf = <const Root extends string>(
       source: ValueSource.one,
     },
     (r) => [r.class],
-    pipe(
-      roster.operators,
-      Arr.map((operator) => ({
-        arity: g.natural.of(BigInt(operator.operands.length)),
-        class: OperatorClass.one.of(operator.class),
-        definition: anyText.of(operator.definition),
-        name: anyText.of(operator.class),
-        source: ValueSource.one.of(operator.source),
-      })),
-    ),
+    roster.operators.map((operator) => ({
+      arity: g.natural.of(BigInt(operator.operands.length)),
+      class: OperatorClass.one.of(operator.class),
+      definition: anyText.of(operator.definition),
+      name: anyText.of(operator.class),
+      source: ValueSource.one.of(operator.source),
+    })),
   );
 
   /**
@@ -308,19 +270,13 @@ export const registryOf = <const Root extends string>(
     "DefinitionClass",
     { class: OperatorClass.one, definition: OperatorClass.one },
     (r) => [r.definition],
-    pipe(
-      roster.operators,
-      Arr.map((operator) => ({
-        class: OperatorClass.one.of(operator.class),
-        definition: OperatorClass.one.of(
-          pipe(
-            roster.operators,
-            Arr.findFirst((first) => first.definition === operator.definition),
-            Option.match({ onNone: () => operator.class, onSome: (first) => first.class }),
-          ),
-        ),
-      })),
-    ),
+    roster.operators.map((operator) => ({
+      class: OperatorClass.one.of(operator.class),
+      definition: OperatorClass.one.of(
+        (roster.operators.find((first) => first.definition === operator.definition) ?? operator)
+          .class,
+      ),
+    })),
   );
 
   /**
@@ -383,21 +339,15 @@ export const registryOf = <const Root extends string>(
       rank: g.natural,
     },
     (r) => [r.class, r.operand],
-    pipe(
-      roster.operators,
-      Arr.flatMap((operator) =>
-        pipe(
-          operator.operands,
-          Arr.map((operand, index) => ({
-            baseType: SlotBase.one.of(operand.baseType),
-            cardinality: SlotCardinality.one.of(operand.cardinality),
-            class: OperatorClass.one.of(operator.class),
-            form: OperandForm.one.of(operand.form),
-            operand: ContractName.one.of(operand.name),
-            rank: g.natural.of(BigInt(index + 1)),
-          })),
-        ),
-      ),
+    roster.operators.flatMap((operator) =>
+      operator.operands.map((operand, index) => ({
+        baseType: SlotBase.one.of(operand.baseType),
+        cardinality: SlotCardinality.one.of(operand.cardinality),
+        class: OperatorClass.one.of(operator.class),
+        form: OperandForm.one.of(operand.form),
+        operand: ContractName.one.of(operand.name),
+        rank: g.natural.of(BigInt(index + 1)),
+      })),
     ),
   );
 
@@ -413,21 +363,15 @@ export const registryOf = <const Root extends string>(
       field: ContractName.one,
     },
     (r) => [r.class, r.field],
-    pipe(
-      roster.operators,
-      Arr.flatMap((operator) =>
-        operator.result.cardinality === "record"
-          ? pipe(
-              operator.result.fields,
-              Arr.map((field) => ({
-                absent: FieldAbsence.one.of(field.absent),
-                baseType: BaseType.one.of(field.baseType),
-                class: OperatorClass.one.of(operator.class),
-                field: ContractName.one.of(field.field),
-              })),
-            )
-          : [],
-      ),
+    roster.operators.flatMap((operator) =>
+      operator.result.cardinality === "record"
+        ? operator.result.fields.map((field) => ({
+            absent: FieldAbsence.one.of(field.absent),
+            baseType: BaseType.one.of(field.baseType),
+            class: OperatorClass.one.of(operator.class),
+            field: ContractName.one.of(field.field),
+          }))
+        : [],
     ),
   );
 
@@ -447,18 +391,15 @@ export const registryOf = <const Root extends string>(
       version: GraderVersion.one,
     },
     (r) => [r.version],
-    pipe(
-      roster.graders,
-      Arr.map((version) => ({
-        class: OperatorClass.one.of(version.class),
-        effort: anyText.of(version.effort),
-        endpoint: anyText.of(version.endpoint),
-        maxOutputTokens: g.natural.of(BigInt(version.maxOutputTokens)),
-        prompt: sha256Hex.of(promptDigestOf(version)),
-        vendor: anyText.of(version.vendor),
-        version: GraderVersion.one.of(version.version),
-      })),
-    ),
+    roster.graders.map((version) => ({
+      class: OperatorClass.one.of(version.class),
+      effort: anyText.of(version.effort),
+      endpoint: anyText.of(version.endpoint),
+      maxOutputTokens: g.natural.of(BigInt(version.maxOutputTokens)),
+      prompt: sha256Hex.of(promptDigestOf(version)),
+      vendor: anyText.of(version.vendor),
+      version: GraderVersion.one.of(version.version),
+    })),
   );
 
   /**
@@ -469,20 +410,17 @@ export const registryOf = <const Root extends string>(
     "InForceGrader",
     { class: OperatorClass.one, version: GraderVersion.one },
     (r) => [r.class],
-    pipe(
-      roster.graders,
-      Arr.filter(
+    roster.graders
+      .filter(
         (version, index) =>
-          !pipe(
-            Arr.drop(roster.graders, index + 1),
-            Arr.some((later: GraderVersion) => later.class === version.class),
-          ),
-      ),
-      Arr.map((version) => ({
+          !roster.graders
+            .slice(index + 1)
+            .some((later: GraderVersion) => later.class === version.class),
+      )
+      .map((version) => ({
         class: OperatorClass.one.of(version.class),
         version: GraderVersion.one.of(version.version),
       })),
-    ),
   );
 
   /**
@@ -496,14 +434,11 @@ export const registryOf = <const Root extends string>(
     "FitBase",
     { baseType: SlotBase.one, value: ValueBase.one },
     (r) => [r.baseType, r.value],
-    pipe(
-      baseTypes,
-      Arr.flatMap((baseType) => [
-        { baseType: SlotBase.one.of(baseType), value: ValueBase.one.of(baseType) },
-        { baseType: SlotBase.one.of(baseType), value: ValueBase.one.of("any") },
-        { baseType: SlotBase.one.of(baseType), value: ValueBase.one.of("unknown") },
-      ]),
-    ),
+    baseTypes.flatMap((baseType) => [
+      { baseType: SlotBase.one.of(baseType), value: ValueBase.one.of(baseType) },
+      { baseType: SlotBase.one.of(baseType), value: ValueBase.one.of("any") },
+      { baseType: SlotBase.one.of(baseType), value: ValueBase.one.of("unknown") },
+    ]),
   );
 
   /**
@@ -515,14 +450,14 @@ export const registryOf = <const Root extends string>(
     "FitCardinality",
     { cardinality: SlotCardinality.one, value: ValueCardinality.one },
     (r) => [r.cardinality, r.value],
-    pipe(
-      operandCardinalities,
-      Arr.filter((cardinality) => cardinality !== "any"),
-      Arr.flatMap((cardinality) => [
+    operandCardinalities
+      .filter(
+        (cardinality): cardinality is Exclude<typeof cardinality, "any"> => cardinality !== "any",
+      )
+      .flatMap((cardinality) => [
         { cardinality: SlotCardinality.one.of(cardinality), value: ValueCardinality.one.of(cardinality) },
         { cardinality: SlotCardinality.one.of(cardinality), value: ValueCardinality.one.of("unknown") },
       ]),
-    ),
   );
 
   /**
