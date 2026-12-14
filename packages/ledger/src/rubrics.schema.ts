@@ -128,7 +128,7 @@ export const versionsOf = (kind: keyof typeof CombineKind.value) =>
 /**
  * The rubric versions' level over the QTI levels, the level the registry is built over.
  *
- * @param root - The installation's root, which names its layer (`${root}_rubrics`).
+ * @param root - The installation's root, which names its layer (`layerName(root, "rubrics")`, from the one suffix table).
  * @param qti - The QTI levels it stands over.
  * @returns The level.
  */
