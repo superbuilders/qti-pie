@@ -6,69 +6,40 @@
  * no login: an application passes its read and its write, and the shell sequences them, once.
  *
  * Between the read and the write the state can move: a save can commit, an answer can be graded, a
- * CAT registration can end. The write's laws refuse a grade made on a state that moved ("Graded its
- * latest save", L1; "Graded on its predecessor", L4; "Saved on its session's latest attempt";
- * "Nothing after a registration's end", an engine's call whose registration ended after the read,
- * `#ledger/cat-writes.ts`), the keys a CAT 1.0 step claims at what its read found free refuse the
- * second of two writes graded on one read, and the database refuses a write that met a concurrent
- * one (`transient`). Either way the shell answers {@link Stale}, its own arm of the driver's result,
- * naming what judged it, and never reads, grades or writes again: qti-pie retries nothing (Bjorn's
- * hard rule of 2026-11-21: only den and a queue's redelivery retry). The caller decides: a den step
- * retries through den, a live request is sent again by its client, and either reads the moved state
- * afresh.
+ * CAT registration can end. The write's constraints refuse a grade made on a state that moved ("Graded
+ * its latest save", L1; "Graded on its predecessor", L4; "Saved on its session's latest attempt";
+ * "Nothing after a registration's end", an engine's call whose registration ended after the read),
+ * and the keys a CAT 1.0 step claims at what its read found free refuse the second of two writes
+ * graded on one read. grizzle Next names the one constraint that refused (`R.Refused`), and
+ * `#ledger/stale.ts` says which of them are stale. Next has no other moved-state failure: writes run
+ * READ COMMITTED under a lock order proved free of deadlock, so v1's `transient` arm has no
+ * counterpart. The shell answers {@link Stale}, its own arm of the driver's result, naming the
+ * constraint that judged it, and never reads, grades or writes again: qti-pie retries nothing
+ * (Bjorn's hard rule of 2026-11-21: only den and a queue's redelivery retry). The caller decides: a
+ * den step retries through den, a live request is sent again by its client, and either reads the
+ * moved state afresh.
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import type * as R from "@bjornpagen/grizzle/run";
 import { Effect } from "effect";
-import { catClaims, sittingClaims } from "#ledger/cat-writes.ts";
-import type { LedgerLawName } from "#ledger/laws.ts";
+import { isStaleConstraint } from "#ledger/stale.ts";
 
 /**
- * The laws whose refusal says the grade read a state that has since moved, so a fresh call grades
- * it again.
+ * Every failure a graded write's call can answer, whatever constraints its program can be refused for: grizzle
+ * Next's `WriteError` of any constraint ids.
  */
-const staleLaws = [
-  "Graded its latest save",
-  "Graded on its predecessor",
-  "Nothing after a registration's end",
-  "Saved on its session's latest attempt",
-] as const satisfies readonly LedgerLawName[];
-
-/**
- * A law whose refusal says the grade's read is stale.
- */
-export type StaleLaw = (typeof staleLaws)[number];
-
-/**
- * The relations whose rows a graded write claims at keys its read found free: a CAT 1.0 step's
- * claims of its sessions and its sitting's, the places and ranks of the members it presents
- * (`#ledger/cat-writes.ts` catClaims, sittingClaims, every relation the CAT strata write but those
- * keyed by the write's own instant). Two writes graded on one read claim the same keys, so the
- * database refuses the later one's row at one of them, whichever its statements reach first, by
- * that relation's primary key or another of its keys (`MemberPlace`'s place and prior), and that
- * refusal says its read is stale as a stale law's does. A claim the step made twice in one write
- * is refused alike, every time it is sent, which its laws' tests catch.
- */
-const claimed = [...catClaims, ...sittingClaims] as const;
-
-/**
- * A relation whose key's refusal says the grade's read is stale.
- */
-export type ClaimedRelation = (typeof claimed)[number];
+export type WriteFailure = R.WriteError<R.RefusalKeys>;
 
 /**
  * A graded write refused because the state moved under its grade, the arm every graded driver
- * answers it by (`_tag: "stale"`): `laws`, the stale laws that refused it ({@link StaleLaw}),
- * `keys`, the relations whose claimed keys refused it ({@link ClaimedRelation}), or neither where
- * the database refused it as meeting a concurrent write (`transient`). Nothing was written; the
- * caller sends the call again, which reads the state afresh.
+ * answers it by (`_tag: "stale"`): `constraint`, the id of the constraint that refused it
+ * (`constraint <schema>.<name>` or `key <schema>.<Relation>`), one `#ledger/stale.ts` names. Nothing
+ * was written; the caller sends the call again, which reads the state afresh.
  */
 export interface Stale {
   readonly _tag: "stale";
-  readonly keys: readonly ClaimedRelation[];
-  readonly laws: readonly StaleLaw[];
+  readonly constraint: string;
 }
 
 /**
@@ -110,80 +81,16 @@ export const foundFirst = <Rows>(rows: Iterable<Rows>): Found<Rows> => {
 };
 
 /**
- * The stale laws a refusal names.
+ * A write's failure as the stale arm, where it says its grade read a state that moved: a refusal by a
+ * stale constraint (`#ledger/stale.ts`).
  *
- * @param refused - The refusal's broken laws.
- * @returns Each stale law it names, none where it names none.
- */
-const staleLawsOf = (refused: g.BrokenLaws): readonly StaleLaw[] =>
-  refused.kind === "above" || refused.kind === "missing"
-    ? []
-    : staleLaws.filter((name) => refused.laws.some(({ law }) => law.entry.name === name));
-
-/**
- * The relation a law is a key of: a primary key's, or a key statement's side's.
- *
- * @param law - The law.
- * @returns Its relation, none where it is no key.
- */
-const keyRelationOf = (law: g.OwnLaw): readonly string[] => {
-  if (law.kind === "primaryKey") {
-    return [law.relation];
-  }
-  if (law.kind === "key") {
-    return [law.side.relation];
-  }
-
-  return [];
-};
-
-/**
- * The claimed relations a refusal names a key of.
- *
- * @param refused - The refusal's broken laws.
- * @returns Each claimed relation one of whose keys it names, none where it names none.
- */
-const staleKeysOf = (refused: g.BrokenLaws): readonly ClaimedRelation[] =>
-  refused.kind === "above" || refused.kind === "missing"
-    ? []
-    : claimed.filter((relation) =>
-        refused.laws.some(({ law }) => keyRelationOf(law).includes(relation)),
-      );
-
-/**
- * A write's failure as the stale arm, where it says its grade read a state that moved: a stale
- * law's refusal, a claimed key's, or a serialization failure.
- *
- * @param failure - The write's failure, a call's `CallError`.
+ * @param failure - The write's failure.
  * @returns The arm, or none where the failure is no stale one.
  */
-const staleOf = (failure: gRuntime.CallError): readonly [Stale] | readonly [] => {
-  switch (failure._tag) {
-    case "transient": {
-      return [{ _tag: "stale", keys: [], laws: [] }];
-    }
-    case "refused": {
-      const keys = staleKeysOf(failure.refused);
-      const laws = staleLawsOf(failure.refused);
-
-      return keys.length + laws.length > 0 ? [{ _tag: "stale", keys, laws }] : [];
-    }
-    case "commitUnknown":
-    case "credentialRefused":
-    case "failed":
-    case "input":
-    case "outsideWorld":
-    case "paramRejected":
-    case "route":
-    case "stale":
-    case "tokenExpired":
-    case "tokenRefused":
-    case "transport":
-    case "unavailable": {
-      return [];
-    }
-  }
-};
+const staleOf = (failure: WriteFailure): Stale | undefined =>
+  failure._tag === "Refused" && isStaleConstraint(failure.constraint)
+    ? { _tag: "stale", constraint: failure.constraint }
+    : undefined;
 
 /**
  * Run a graded write once: read, grade the rows into the write's parameters, write; a stale
@@ -191,15 +98,15 @@ const staleOf = (failure: gRuntime.CallError): readonly [Stale] | readonly [] =>
  *
  * @param call - The application's read and its write, each a call of its own served members.
  * @param call.read - The read the grade reads, bound to the application's guard.
- * @param call.write - The write, given the parameters the grade built; its failure is a call's
- *   `CallError`, the one failure the stale arm reads (a read's or a grade's failure is the
+ * @param call.write - The write, given the parameters the grade built; its failure is the call's
+ *   `WriteError`, the one failure the stale arm reads (a read's or a grade's failure is the
  *   caller's).
  * @param paramsOf - The grade of the rows into the write's parameters, the pure grader between
  *   the reads of the programs it compiles (each a call of the application's, failing as its calls
  *   do): a ledger `…ParamsOf`, the only builder of a graded write's parameters.
  * @returns The write's outcome, or the stale arm.
  */
-export const gradedWrite = <Rows, Params, Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const gradedWrite = <Rows, Params, Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Rows, E, RR>;
     readonly write: (params: Params) => Effect.Effect<Outcome, W, WR>;
@@ -211,9 +118,9 @@ export const gradedWrite = <Rows, Params, Outcome, E, W extends gRuntime.CallErr
     Effect.flatMap((params) =>
       call.write(params).pipe(
         Effect.catchIf(
-          (failure: W) => staleOf(failure).length > 0,
+          (failure: W) => staleOf(failure) !== undefined,
           (failure) => {
-            const [stale] = staleOf(failure);
+            const stale = staleOf(failure);
 
             return stale === undefined ? Effect.fail(failure) : Effect.succeed(stale);
           },

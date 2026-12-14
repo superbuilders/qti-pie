@@ -47,9 +47,8 @@ import { endParamsOf, noEnd } from "#ledger/grading/end.ts";
 import type { EndParams } from "#ledger/grading/end.ts";
 import { bothGrades, digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradeParams } from "#ledger/grading/params.ts";
-import { absent, gradedWrite } from "#ledger/grading/shell.ts";
+import { absent, gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   contextOf,
   declaredOf,
@@ -467,7 +466,7 @@ type AnswerBuilt =
  * @param env - The compiled programs and what a CAT step reads beside its row.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
-export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
     readonly catWrite: (params: CatAnswerParams) => Effect.Effect<Outcome, W, WR>;
@@ -609,7 +608,7 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
  * @param programs - The compiled programs.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
-export const answerStageItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const answerStageItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<ItemAnswerRows>, E, RR>;
     readonly write: (params: ItemAnswerParams) => Effect.Effect<Outcome, W, WR>;

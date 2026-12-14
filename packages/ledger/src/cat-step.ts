@@ -73,7 +73,6 @@ import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
 import * as g from "@bjornpagen/grizzle/schema"
 import { Sha256 } from "@bjornpagen/grizzle/run";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { choiceSequences, shuffleSeed } from "@qti-pie/plate";
@@ -122,7 +121,7 @@ import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
 import type { EndClosed, EndParams, OwnMember } from "#ledger/grading/end.ts";
-import { gradedWrite } from "#ledger/grading/shell.ts";
+import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
 import {
   builtInStatus,
@@ -2374,7 +2373,7 @@ type EndBuilt =
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
  */
-export const catEndPart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const catEndPart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly by: CatEnded["by"];
     readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
@@ -2501,7 +2500,7 @@ const staticStart: StaticStart = { _tag: "static" };
  * @param env - What the step reads beside its row.
  * @returns The write's outcome, or the static start, which wrote nothing.
  */
-export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const catStart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
@@ -2567,7 +2566,7 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Found<CatRows>) =
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
  */
-export const catOpen = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+export const catOpen = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
