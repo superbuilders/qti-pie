@@ -24,7 +24,7 @@
  * item this delivery serves holds. So {@link AttemptStatus} holds neither.
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import type { LedgerLevel } from "#ledger/delivery.ts";
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 
 
 
@@ -48,10 +48,10 @@ export * from "./results.schema.ts"
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const pendingApplicationsOf = (ledger: LedgerLevel) => {
+export const pendingApplicationsOf = (ledger: SessionsLevel<string>) => {
   const { ApplicationDemand, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
 
-  return g.query(__v1_query_name__awaits_query_name(), ledger).rule((r) => {
+  return g.query(__v1_query_name__awaits_query_name(), ledger.layer).rule((r) => {
     const {
       child,
       package: pkg,

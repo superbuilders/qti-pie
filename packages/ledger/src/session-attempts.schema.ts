@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { QtiValue } from "#ledger/scalars.schema.ts"
 
 /**
@@ -14,10 +14,10 @@ import { QtiValue } from "#ledger/scalars.schema.ts"
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const uncountingResponsesOf = (queryName: string, ledger: LedgerLevel) => {
+export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<string>) => {
   const { Interaction, UncountingEndAttempt } = ledger.relations;
 
-  return g.query(queryName, ledger).rule((r) => {
+  return g.query(queryName, ledger.layer).rule((r) => {
     const { package: pkg, path, start, responseIdentifier } = r.vars({ endAttempt: Interaction }).endAttempt;
 
     return r
@@ -35,11 +35,11 @@ export const uncountingResponsesOf = (queryName: string, ledger: LedgerLevel) =>
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const countedAttemptsOf = (ledger: LedgerLevel) => {
+export const countedAttemptsOf = (ledger: SessionsLevel<string>) => {
   const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
   const uncountingResponses = uncountingResponsesOf("uncountingResponses", ledger);
 
-  const uncountedAttempts = g.query("uncountedAttempts", ledger).rule((r) => {
+  const uncountedAttempts = g.query("uncountedAttempts", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ uncounted: ResponseSnapshot }).uncounted;
     const { identifier } = r.vars({ uncounting: uncountingResponses }).uncounting;
 
@@ -58,7 +58,7 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
       .project({ at, child, package: pkg, path, stage });
   });
 
-  return g.query(__v1_query_name__awaits_query_name(), ledger).rule((r) => {
+  return g.query(__v1_query_name__awaits_query_name(), ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ counted: ResponseSnapshot }).counted;
 
     return r
@@ -75,10 +75,10 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const completedSessionsOf = (ledger: LedgerLevel) => {
+export const completedSessionsOf = (ledger: SessionsLevel<string>) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
-  return g.query(__v1_query_name__awaits_query_name(), ledger).rule((r) => {
+  return g.query(__v1_query_name__awaits_query_name(), ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ completing: ProcessedAttempt }).completing;
 
     return r
@@ -95,7 +95,7 @@ export const completedSessionsOf = (ledger: LedgerLevel) => {
  * @param ledger - The ledger level.
  * @returns The derived relations.
  */
-export const sessionAttemptsOf = (ledger: LedgerLevel) => {
+export const sessionAttemptsOf = (ledger: SessionsLevel<string>) => {
   /**
    * Each attempt the built-in `numAttempts` counts: every attempt but those ended through a hint
    * that counts none.

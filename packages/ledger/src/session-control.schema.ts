@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import { endedMembersOf } from "#ledger/part-ends.schema.ts"
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.schema.ts"
@@ -11,7 +11,7 @@ import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts
  * @param ledger - The ledger level.
  * @returns The derived relations and their laws.
  */
-export const sessionControlsOf = (ledger: LedgerLevel) => {
+export const sessionControlsOf = (ledger: SessionsLevel<string>) => {
   const { ItemMode, ItemSession, MemberControl, StageControl, TestSession } = ledger.relations;
 
   /**
@@ -24,7 +24,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
    * Each item session's control: a member's from its test, an item stage's from its stage.
    */
   const controls = g
-    .query("controls", ledger)
+    .query("controls", ledger.layer)
     .rule((r) => {
       const { child, package: pkg, path, stage } = r.vars({ memberSession: ItemSession }).memberSession;
       const { package: testPackage, path: test } = r.vars({ memberSitting: TestSession }).memberSitting;
@@ -81,7 +81,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
   /**
    * Each item session's counted attempts, `numAttempts` after its last, where it has one.
    */
-  const counts = g.query("counts", ledger).rule((r) => {
+  const counts = g.query("counts", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ countedAttempt: counted }).countedAttempt;
 
     return r
@@ -91,7 +91,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
 
   /** The rules of ItemSessionOpen, one per arm of its union. */
 const ItemSessionOpenRules = g
-      .query("ItemSessionOpenRules", ledger)
+      .query("ItemSessionOpenRules", ledger.layer)
       .rule((r) => {
         const { child, package: pkg, path, stage } = r.vars({ adaptiveSession: ItemSession }).adaptiveSession;
 

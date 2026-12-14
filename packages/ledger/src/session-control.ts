@@ -134,7 +134,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("simultaneous"),
+        submission: SubmissionMode.value.simultaneous,
       })
       .select(r.antijoin(SittingEnd, { child, stage }))
       .project({ child, package: pkg, path, stage });

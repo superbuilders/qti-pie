@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { TestLaws } from "./servable.ts"
 
@@ -14,7 +14,7 @@ import type { TestLaws } from "./servable.ts"
  * @returns The relations and laws the delivery level spreads, and the queries `servableItems` and
  *   `unservableItems`.
  */
-export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]) => {
+export const servableOf = (ledger: SessionsLevel<string>, poolPlace: TestLaws["PoolPlace"]) => {
   const {
     CompileVerdict,
     DeclarationName,
@@ -31,7 +31,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * `whiteSpace` preserve, so a valid value is one of them exactly), pantry's
    * `OutcomeExternalScored`.
    */
-  const externallyScored = g.query("externallyScored", ledger).rule((r) => {
+  const externallyScored = g.query("externallyScored", ledger.layer).rule((r) => {
     const { package: pkg, path, start, scoredBy } = r.vars({ declaration: OutcomeExternalScored }).declaration;
 
     return r
@@ -43,7 +43,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * Every item document, by itself: what an item's own document holds is the item's. pantry
    * refuses an `xi:include` at admission (rule `xi-include`), so an item is one document.
    */
-  const itemDocuments = g.query("itemDocuments", ledger).rule((r) => {
+  const itemDocuments = g.query("itemDocuments", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ item: Document }).item;
 
     return r.atom(Document, { package: pkg, path, root: "item" }).project({ package: pkg, path });
@@ -64,7 +64,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * an external reference is stored as written and never fetched), and the delivery would present
    * it without its passage, so it is not served (IMPL-STIMULUS's clause, SPEC-AUDIT J1).
    */
-  const unpackagedStimuli = g.query("unpackagedStimuli", ledger).rule((r) => {
+  const unpackagedStimuli = g.query("unpackagedStimuli", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
     const { scope, start } = r.vars({ href: DocumentReference }).href;
 
@@ -88,7 +88,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * "This identifies whether or not the value for this outcome is produced by human or by machine
    * scoring".
    */
-  const itemExternallyScored = g.query("itemExternallyScored", ledger).rule((r) => {
+  const itemExternallyScored = g.query("itemExternallyScored", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
     const { scoredBy, start } = r.vars({ outcome: externallyScored.bind({}) }).outcome;
     const { identifier } = r.vars({ declaration: DeclarationName }).declaration;
@@ -117,7 +117,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * another section's member, each refused naming that law. The sessions served for credit are the
    * same as when the item stood barred but for a pool item: a pool place's alone.
    */
-  const externallyScoredOutcomes = g.query("externallyScoredOutcomes", ledger).rule((r) => {
+  const externallyScoredOutcomes = g.query("externallyScoredOutcomes", ledger.layer).rule((r) => {
     const { identifier, package: pkg, path } = r.vars({ human: itemExternallyScored.bind({}) }).human;
 
     return r
@@ -131,7 +131,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * `OutsideProfile`'s.
    */
   const unservableItems = g
-    .query("unservableItems", ledger)
+    .query("unservableItems", ledger.layer)
     .rule((r) => {
       const { package: pkg, path } = r.vars({ stimulus: unpackagedStimuli.bind({}) }).stimulus;
 
@@ -155,7 +155,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * The items served for credit, by their document: every item document the compile's verdict
    * says compiled, of no {@link unservableItems} row.
    */
-  const servableItems = g.query("servableItems", ledger).rule((r) => {
+  const servableItems = g.query("servableItems", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ item: itemDocuments.bind({}) }).item;
 
     return r
