@@ -129,6 +129,8 @@ export const registryOf = <const Root extends string>(
   /**
    * The registered classes, by their names: a later class appends, since codes are history.
    */
+  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+  // type, whose relations are empty by construction; no branching on roster size.
   const OperatorClass = g.enumeration(
     "OperatorClass",
     roster.operators.map((operator) => operator.class),
@@ -143,6 +145,8 @@ export const registryOf = <const Root extends string>(
   /**
    * The names a registered contract gives its operands and its record result's fields, each once.
    */
+  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+  // type, whose relations are empty by construction; no branching on roster size.
   const ContractName = g.enumeration(
     "ContractName",
     [
@@ -181,6 +185,8 @@ export const registryOf = <const Root extends string>(
    * The machine graders at their versions, in roster order: a later version appends, and a class's
    * last is in force.
    */
+  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+  // type, whose relations are empty by construction; no branching on roster size.
   const GraderVersion = g.enumeration(
     "GraderVersion",
     roster.graders.map(({ version }) => version),
@@ -198,6 +204,8 @@ export const registryOf = <const Root extends string>(
    * engine appends, since codes are history (docs/cat/resources.md, `CatEngine`). A name is the
    * deployment's own and is never sent: an engine's identity in CAT is its ref's href.
    */
+  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+  // type, whose relations are empty by construction; no branching on roster size.
   const CatEngine = g.enumeration(
     "CatEngine",
     roster.catEngines.map(({ engine }) => engine),
@@ -208,6 +216,8 @@ export const registryOf = <const Root extends string>(
    * relation's key is closed ids, so {@link CatEngineRef} is keyed by an href's roster term and
    * holds its text beside it.
    */
+  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+  // type, whose relations are empty by construction; no branching on roster size.
   const CatEngineHref = g.enumeration(
     "CatEngineHref",
     roster.catEngines.flatMap(({ hrefs }) => hrefs),
