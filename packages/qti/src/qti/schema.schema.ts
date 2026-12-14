@@ -1,3 +1,4 @@
+import type * as g from "@bjornpagen/grizzle/schema"
 import { levelOver } from "#qti/level.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
 import { traitsOf } from "#qti/qti/traits.schema.ts"
@@ -21,3 +22,18 @@ export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLeve
  * The `Qti` level under the root `Root`, {@link qtiOf}'s.
  */
 export type QtiLevel<Root extends string> = ReturnType<typeof qtiOf<Root>>;
+
+/**
+ * The record of `Qti`'s relations, by name: every relation of the stored and traits levels.
+ */
+export type QtiRelations = QtiLevel<string>["relations"];
+
+/**
+ * Any level whose relations include `Qti`'s, `Qti` itself or a level above it: what a read or write
+ * of `Qti` is built over, so a level above composes it (the ledger's publisher over its delivery
+ * level).
+ */
+export interface AtopQti {
+  readonly layer: g.Layer<string>;
+  readonly relations: QtiRelations;
+}
