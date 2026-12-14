@@ -10,12 +10,17 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
  *
  * @param root - The installation's root, which names the layer.
  * @param base - The stored level under the same root ({@link qtiStoredOf}).
- * @returns The level: its layer and its relations by name.
+ * @returns The level: its layer, its relations by name, and `queries`, the trait queries its derived
+ *   relations read, which the instantiating module exports by name (`export const { itemTraits,
+ *   scoredItems } = Qti.queries`).
  */
 export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLevel<Root>) => {
   const traits = traitsOf(base);
 
-  return levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws);
+  return {
+    ...levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws),
+    queries: traits.queries,
+  };
 };
 
 /**

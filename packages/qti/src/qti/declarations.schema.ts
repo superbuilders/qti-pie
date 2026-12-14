@@ -155,6 +155,7 @@ export const declarationLaws = declared("Declaration facts", [
     "NormalMaximum_package_path_start_declarationKind_in_DeclarationName_package_path_start_declarationKind", g.hidden, g.on(NormalMaximum, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
+  // PENDING(A6): g.float8.of(...) is Next's typed float literal; describe lowers it as an integer today.
   g.tupleConstraint("Normal_maximum_positive", g.hidden, NormalMaximum, (m) =>
     g.and(g.gt(m.value, g.float8.of("0")), g.le(m.value, g.float8.of(String(Number.MAX_VALUE)))),
   ),

@@ -64,6 +64,8 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
    * interaction, `fileDeclaration` where it declares a variable of base type `file`, and `unscored`
    * where it declares no `SCORE` ({@link scoredItems}).
    */
+  // PENDING(N-SURFACE A5): each arm projects the enumeration literal ItemTraitKind.value.<x>, Next's
+  // documented enum literal; describe refuses a projected non-scalar term today (GZ0108, schema rule.ts).
   const itemTraits = g
     .query("itemTraits", stored.layer)
     .rule((r) => {
@@ -162,6 +164,12 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
   return {
     relations: [ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
     laws: Object.values(lawsByName).flat(),
+    /**
+     * The queries the derived relations read (`ItemTrait` reads `itemTraits`, `ItemRefItemTrait`
+     * reads `scoredItems`): a description reaches them through the derived relations, so the module
+     * that instantiates the level exports them (GZ0105).
+     */
+    queries: { itemTraits, scoredItems },
   };
 };
 

@@ -508,10 +508,12 @@ export const testLawsByName = {
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.section, x.item, x.itemPackage, x.document]),
     ),
     g.inclusion("MaxTime_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MaxTime, (x) => [x.package, x.path, x.scope]), g.on(Scope, (x) => [x.package, x.path, x.start])),
+    // PENDING(A6): g.float8.of(...) is Next's typed float literal; describe lowers it as an integer today.
     g.tupleConstraint("Max_time_finite", g.hidden, MaxTime, (t) =>
       g.and(g.ge(t.seconds, g.float8.of("0")), g.le(t.seconds, g.float8.of(String(Number.MAX_VALUE)))),
     ),
     g.inclusion("MinTime_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MinTime, (x) => [x.package, x.path, x.scope]), g.on(Scope, (x) => [x.package, x.path, x.start])),
+    // PENDING(A6): g.float8.of(...) is Next's typed float literal; describe lowers it as an integer today.
     g.tupleConstraint("Min_time_finite", g.hidden, MinTime, (t) =>
       g.and(g.ge(t.seconds, g.float8.of("0")), g.le(t.seconds, g.float8.of(String(Number.MAX_VALUE)))),
     ),
