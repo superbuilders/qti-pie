@@ -1667,13 +1667,13 @@ const SessionVariableNameRules = g
       named(
         "Decline grader",
         g.tupleConstraint("Decline_grader", g.hidden, OperatorDecline, (d) =>
-          g.eq(Grader.at("class", d.grader), d.class),
+          g.eq(g.constantAt(Grader, { version: d.grader }, (c) => c.class), d.class),
         ),
       ),
       named(
         "Evaluation grader",
         g.tupleConstraint("Evaluation_grader", g.hidden, OperatorEvaluation, (e) =>
-          g.eq(Grader.at("class", e.grader), e.class),
+          g.eq(g.constantAt(Grader, { version: e.grader }, (c) => c.class), e.class),
         ),
       ),
       named(

@@ -1,6 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema";
 import type { RefusalCode } from "@qti-pie/processing";
 
+import type { SumValueOf } from "#ledger/scalars.ts";
 import { CompileOutcome, CompletionStatus } from "./ledger.schema.ts"
 export * from "./ledger.schema.ts"
 
@@ -24,13 +25,13 @@ export const ProcessingKind = g.unorderedEnumeration("ProcessingKind", ["pending
 export const AttemptProcessing = g.sum("AttemptProcessing", ProcessingKind, {
   pending: {},
   processed: { completionStatus: CompletionStatus.one },
-});
+}, { pending: g.noCheck, processed: g.noCheck });
 
 /**
  * An {@link AttemptProcessing} as a read gives it: `{ tag: "pending" }` or `{ tag: "processed",
  * completionStatus }`.
  */
-export type AttemptProcessingValue = g.VariantValueOf<typeof AttemptProcessing.arms>;
+export type AttemptProcessingValue = SumValueOf<typeof AttemptProcessing.arms>;
 
 /**
  * What an attempt submitted, the arms of {@link Submission}: a save, every response at its
@@ -48,12 +49,12 @@ export const Submission = g.sum("Submission", SubmissionKind, {
   default: {},
   posted: {},
   save: { at: g.timestamp },
-});
+}, { default: g.noCheck, posted: g.noCheck, save: g.noCheck });
 
 /**
  * A {@link Submission} as a read gives it.
  */
-export type SubmissionValue = g.VariantValueOf<typeof Submission.arms>;
+export type SubmissionValue = SumValueOf<typeof Submission.arms>;
 
 /**
  * The processed attempt an attempt's grade followed, the arms of {@link PriorGrade}: none, its
@@ -70,12 +71,12 @@ export const PriorKind = g.unorderedEnumeration("PriorKind", ["after", "first"])
 export const PriorGrade = g.sum("PriorGrade", PriorKind, {
   after: { at: g.timestamp, completionStatus: CompletionStatus.one },
   first: {},
-});
+}, { after: g.noCheck, first: g.noCheck });
 
 /**
  * A {@link PriorGrade} as a read gives it.
  */
-export type PriorGradeValue = g.VariantValueOf<typeof PriorGrade.arms>;
+export type PriorGradeValue = SumValueOf<typeof PriorGrade.arms>;
 
 /**
  * The outcome a compile gave, as {@link CompileOutcome} names it: its refusal's code, or
