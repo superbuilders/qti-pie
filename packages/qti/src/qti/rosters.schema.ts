@@ -15,11 +15,18 @@ export const natural = g.natural;
 export const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*$";
 
 /**
- * Any text a document holds as character data or an attribute's value: a run of XML `Char`s. Every
- * byte-bounded text a fact holds cuts this language (`#qti/qti/limits.ts`). One declaration, so
- * grizzle analyzes the pattern once.
+ * {@link charsPattern} as a grizzle pattern: what {@link Chars} matches, and what every
+ * byte-bounded text a fact holds matches within its bound (`g.str.matchingWithin(CharsPattern,
+ * bytes)`, `#qti/qti/limits.schema.ts`).
  */
-export const Chars = g.str.matching(g.regex(charsPattern));
+export const CharsPattern = g.regex(charsPattern);
+
+/**
+ * Any text a document holds as character data or an attribute's value: a run of XML `Char`s. Every
+ * byte-bounded text a fact holds cuts this language within its bound ({@link CharsPattern}). One
+ * pattern, so grizzle analyzes it once.
+ */
+export const Chars = g.str.matching(CharsPattern);
 
 /**
  * What a document's root element is: an assessment item, a stimulus or an assessment test. A
@@ -29,12 +36,8 @@ export const Chars = g.str.matching(g.regex(charsPattern));
  */
 export const DocumentRoot = g.enumeration("DocumentRoot", ["item", "stimulus", "test"]);
 
-/**
- * QTI's base types, each spelled as its lexical form, in the order pantry has always coded them. A
- * record has none ("Variables with record cardinality have no base-type", QTI 3.0.1 Table 4.5.3),
- * so no handle stands for its absence: a record's declaration has no `TypedDeclarationName`.
- */
-export const BaseType = g.enumeration("BaseType", [
+/** {@link BaseType}'s values, in its order. */
+export const baseTypeValues = [
   "boolean",
   "integer",
   "float",
@@ -46,30 +49,40 @@ export const BaseType = g.enumeration("BaseType", [
   "pair",
   "directedPair",
   "file",
-]);
+] as const;
 
 /**
- * A variable's cardinality, each spelled as its lexical form (QTI 3.0.1 Table 4.5.3).
+ * QTI's base types, each spelled as its lexical form, in the order pantry has always coded them. A
+ * record has none ("Variables with record cardinality have no base-type", QTI 3.0.1 Table 4.5.3),
+ * so no handle stands for its absence: a record's declaration has no `TypedDeclarationName`.
  */
-export const Cardinality = g.enumeration("Cardinality", [
+export const BaseType = g.enumeration("BaseType", baseTypeValues);
+
+/** {@link Cardinality}'s values, in its order. */
+export const cardinalityValues = [
   "single",
   "multiple",
   "ordered",
   "record",
-]);
+] as const;
+
+/**
+ * A variable's cardinality, each spelled as its lexical form (QTI 3.0.1 Table 4.5.3).
+ */
+export const Cardinality = g.enumeration("Cardinality", cardinalityValues);
 
 /**
  * The base type an operand of a custom operator has as the registry fits it: a base type, or
  * `unknown`, where its type is decided only when it runs, or `any`, where it may be any.
  */
-export const ValueBase = g.enumeration("ValueBase", [...BaseType.handles, "unknown", "any"]);
+export const ValueBase = g.enumeration("ValueBase", [...baseTypeValues, "unknown", "any"]);
 
 /**
  * The cardinality an operand of a custom operator has as the registry fits it: a cardinality, or
  * `unknown` and `any` as {@link ValueBase} reads them.
  */
 export const ValueCardinality = g.enumeration("ValueCardinality", [
-  ...Cardinality.handles,
+  ...cardinalityValues,
   "unknown",
   "any",
 ]);
@@ -107,10 +120,8 @@ export const OperandKind = g.enumeration("OperandKind", [
   "other",
 ]);
 
-/**
- * The interactions of QTI 3.0.1, each named by its element's local name.
- */
-export const InteractionKind = g.unorderedEnumeration("InteractionKind", [
+/** {@link InteractionKind}'s values, in its order. */
+export const interactionKindValues = [
   "qti-associate-interaction",
   "qti-choice-interaction",
   "qti-custom-interaction",
@@ -133,17 +144,28 @@ export const InteractionKind = g.unorderedEnumeration("InteractionKind", [
   "qti-slider-interaction",
   "qti-text-entry-interaction",
   "qti-upload-interaction",
-]);
+] as const;
+
+/**
+ * The interactions of QTI 3.0.1, each named by its element's local name.
+ */
+export const InteractionKind = g.unorderedEnumeration("InteractionKind", interactionKindValues);
+
+/** {@link NavigationMode}'s values, in its order. */
+export const navigationModeValues = ["linear", "nonlinear"] as const;
 
 /**
  * A test part's navigation mode (QTI 3.0.1 §5.159.4, `NavigationModeEnum`).
  */
-export const NavigationMode = g.unorderedEnumeration("NavigationMode", ["linear", "nonlinear"]);
+export const NavigationMode = g.unorderedEnumeration("NavigationMode", navigationModeValues);
+
+/** {@link SubmissionMode}'s values, in its order. */
+export const submissionModeValues = ["individual", "simultaneous"] as const;
 
 /**
  * A test part's submission mode (QTI 3.0.1 §5.159.5, `SubmissionModeEnum`).
  */
-export const SubmissionMode = g.unorderedEnumeration("SubmissionMode", ["individual", "simultaneous"]);
+export const SubmissionMode = g.unorderedEnumeration("SubmissionMode", submissionModeValues);
 
 /**
  * The boolean settings of an item session control (QTI 3.0.1 §5.80), each named by its attribute.
@@ -196,23 +218,29 @@ export const MediaType = g.unorderedEnumeration("MediaType", [
  */
 export const ExtractorVersion = g.enumeration("ExtractorVersion", ["t1"]);
 
-/**
- * A view a rubric block is shown in (QTI 3.0.1 §5.122.1, `ViewEnum`).
- */
-export const RubricView = g.unorderedEnumeration("RubricView", [
+/** {@link RubricView}'s values, in its order. */
+export const rubricViewValues = [
   "author",
   "candidate",
   "proctor",
   "scorer",
   "testConstructor",
   "tutor",
-]);
+] as const;
+
+/**
+ * A view a rubric block is shown in (QTI 3.0.1 §5.122.1, `ViewEnum`).
+ */
+export const RubricView = g.unorderedEnumeration("RubricView", rubricViewValues);
+
+/** {@link ExternalScored}'s values, in its order. */
+export const externalScoredValues = ["human", "externalMachine"] as const;
 
 /**
  * Whether an outcome declared `external-scored` is scored by a human or by an external machine
  * (QTI 3.0.1 Table 4.5.7, `ExternalScoredEnum`).
  */
-export const ExternalScored = g.unorderedEnumeration("ExternalScored", ["human", "externalMachine"]);
+export const ExternalScored = g.unorderedEnumeration("ExternalScored", externalScoredValues);
 
 /**
  * The attribute a document reference's href is written in: a stimulus or item reference's `href`.
@@ -269,8 +297,8 @@ export const RefKindRoot = g.constant(
   { kind: ReferenceKind.one, root: DocumentRoot.one },
   (r) => [r.kind, r.root],
   [
-    { kind: "itemRef", root: "item" },
-    { kind: "stimulusRef", root: "stimulus" },
+    { kind: ReferenceKind.value.itemRef, root: DocumentRoot.value.item },
+    { kind: ReferenceKind.value.stimulusRef, root: DocumentRoot.value.stimulus },
   ],
 );
 
@@ -286,13 +314,8 @@ export const ScopeKind = g.enumeration("ScopeKind", [
   "member",
 ]);
 
-/**
- * The test-local rules a test breaks where the runtime does not deliver it: the ledger's 18
- * test-local delivery clauses (`delivery.ts`), pantry's own deliverable-test causes and delivery's
- * rules 23 and 24 (design.md §(a), "Delivery's undelivered checks"), judged at admission and stored
- * as sparse `UndeliverableTest` rows, so a delivered test is one negation probe.
- */
-export const UndeliveredRule = g.unorderedEnumeration("UndeliveredRule", [
+/** {@link UndeliveredRule}'s values, in its order. */
+export const undeliveredRuleValues = [
   "test-undelivered-element",
   "test-section-rubric",
   "test-printed-variable",
@@ -318,34 +341,12 @@ export const UndeliveredRule = g.unorderedEnumeration("UndeliveredRule", [
   "test-item-ref-unresolved",
   "test-adaptive-nonlinear",
   "test-adaptive-simultaneous",
-]);
+] as const;
 
 /**
- * Every roster and closed relation of `Qti`, each once.
+ * The test-local rules a test breaks where the runtime does not deliver it: the ledger's 18
+ * test-local delivery clauses (`delivery.ts`), pantry's own deliverable-test causes and delivery's
+ * rules 23 and 24 (design.md §(a), "Delivery's undelivered checks"), judged at admission and stored
+ * as sparse `UndeliverableTest` rows, so a delivered test is one negation probe.
  */
-export const qtiRosters = [
-  DocumentRoot,
-  BaseType,
-  Cardinality,
-  ValueBase,
-  ValueCardinality,
-  DeclarationKind,
-  ExpressionLanguage,
-  OperandKind,
-  InteractionKind,
-  NavigationMode,
-  SubmissionMode,
-  SessionSetting,
-  MediaType,
-  ExtractorVersion,
-  RubricView,
-  ReferenceKind,
-  ReferenceScope,
-  RefKindRoot,
-  ScopeKind,
-  UndeliveredRule,
-  ExternalScored,
-  ReferenceAttribute,
-  ItemTraitKind,
-  AdaptiveRefRole,
-] as const;
+export const UndeliveredRule = g.unorderedEnumeration("UndeliveredRule", undeliveredRuleValues);

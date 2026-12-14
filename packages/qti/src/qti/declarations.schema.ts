@@ -2,8 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
-import { BaseType, Cardinality, DeclarationKind, ExternalScored, natural } from "#qti/qti/rosters.schema.ts"
-import type { DocumentRoot } from "#qti/qti/rosters.ts"
+import { BaseType, Cardinality, DeclarationKind, DocumentRoot, ExternalScored, natural } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each variable declaration of a document, by its element's position: its `identifier`, its kind
@@ -33,7 +32,7 @@ export const TypedDeclarationName = g.relation(
     "TypedDeclarationName",
     {
       baseType: BaseType.one,
-      cardinality: __v1_g_closedId__awaits_port(/* v1: g.closedId(Cardinality, { except: ["record"] }) */),
+      cardinality: Cardinality.only(["single", "multiple", "ordered"]),
       declarationKind: DeclarationKind.one,
       identifier: QtiIdentifier,
       package: PackageName,
@@ -51,7 +50,7 @@ export const TypedDeclarationName = g.relation(
 export const NormalMaximum = g.relation(
     "NormalMaximum",
     {
-      declarationKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(DeclarationKind, { only: ["outcome"] }) */),
+      declarationKind: DeclarationKind.only(["outcome"]),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -68,7 +67,7 @@ export const NormalMaximum = g.relation(
 export const OutcomeExternalScored = g.relation(
     "OutcomeExternalScored",
     {
-      declarationKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(DeclarationKind, { only: ["outcome"] }) */),
+      declarationKind: DeclarationKind.only(["outcome"]),
       package: PackageName,
       path: EntryPath,
       scoredBy: ExternalScored.one,
@@ -84,7 +83,7 @@ export const OutcomeExternalScored = g.relation(
 export const OutcomeHiddenFromCandidate = g.relation(
     "OutcomeHiddenFromCandidate",
     {
-      declarationKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(DeclarationKind, { only: ["outcome"] }) */),
+      declarationKind: DeclarationKind.only(["outcome"]),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -108,23 +107,23 @@ export const ItemMode = g.relation(
       hasTemplateProcessing: g.bool,
       package: PackageName,
       path: EntryPath,
-      root: __v1_g_closedId__awaits_port(/* v1: g.closedId(DocumentRoot, { only: ["item"] }) */),
+      root: DocumentRoot.only(["item"]),
       timeDependent: g.bool,
     },
     (r) => [r.package, r.path],
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const declarationRelations = [
+export const declarationRelations = {
   DeclarationName,
   TypedDeclarationName,
   NormalMaximum,
   OutcomeExternalScored,
   OutcomeHiddenFromCandidate,
   ItemMode,
-] as const;
+} as const;
 
 /**
  * The item documents, the side every item's mode is held complete over.

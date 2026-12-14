@@ -2,8 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
 import { Scope } from "#qti/qti/tests.schema.ts"
-import type { Chars } from "#qti/qti/rosters.ts"
-import { natural, RubricView } from "#qti/qti/rosters.schema.ts"
+import { CharsPattern, natural, RubricView } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each view of a rubric block, by the block's position and the view (QTI 3.0.1 §5.122): `scope`,
@@ -36,16 +35,16 @@ export const ScorerRubric = g.relation(
       package: PackageName,
       path: EntryPath,
       start: natural,
-      use: boundedText(128, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
-      view: __v1_g_closedId__awaits_port(/* v1: g.closedId(RubricView, { only: ["scorer"] }) */),
+      use: boundedText(128, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
+      view: RubricView.only(["scorer"]),
     },
     (r) => [r.package, r.path, r.start],
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const rubricRelations = [RubricBlockView, ScorerRubric] as const;
+export const rubricRelations = { RubricBlockView, ScorerRubric } as const;
 
 /**
  * Every law of this module.

@@ -33,7 +33,7 @@ import { processingFactsOf } from "#qti/import/extract-processing.ts";
 import { fileReferencesOf } from "#qti/import/references.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmElement } from "#qti/model/xdm.ts";
-import { BaseType, Cardinality, ExternalScored, InteractionKind } from "#qti/qti/rosters.ts";
+import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.ts";
 import type { Qti } from "#qti/qti/schema.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
 
@@ -288,7 +288,7 @@ const declarationFactsOf = (
     const declarationKind = declarationKinds.get(kind);
     const identifier = valueOf(element, "identifier");
     const cardinality = Option.flatMap(valueOf(element, "cardinality"), (value) =>
-      handleOf(Cardinality.handles, value),
+      handleOf(cardinalityValues, value),
     );
     if (declarationKind === undefined || Option.isNone(identifier) || Option.isNone(cardinality)) {
       continue;
@@ -303,7 +303,7 @@ const declarationFactsOf = (
     };
     facts.DeclarationName.push(name);
     const baseType = Option.flatMap(valueOf(element, "base-type"), (value) =>
-      handleOf(BaseType.handles, value),
+      handleOf(baseTypeValues, value),
     );
     if (name.cardinality !== "record" && Option.isSome(baseType)) {
       facts.TypedDeclarationName.push({
@@ -323,7 +323,7 @@ const declarationFactsOf = (
     );
     Option.map(
       Option.flatMap(valueOf(element, "external-scored"), (value) =>
-        handleOf(ExternalScored.handles, value),
+        handleOf(externalScoredValues, value),
       ),
       (scoredBy) => facts.OutcomeExternalScored.push({ ...outcome, scoredBy }),
     );
@@ -401,7 +401,7 @@ const itemFactsOf = (
   });
   const interactions = new Map<string, { readonly response: string; readonly start: bigint }>();
   for (const { element, kind, path: at, start } of visited) {
-    const interactionKind = handleOf(InteractionKind.handles, kind);
+    const interactionKind = handleOf(interactionKindValues, kind);
     if (Option.isSome(interactionKind)) {
       const response = valueOf(element, "response-identifier");
       if (Option.isNone(response)) {

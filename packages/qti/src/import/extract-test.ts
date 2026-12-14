@@ -49,8 +49,7 @@ import type {
   Scope,
   UndeliverableTest,
 } from "#qti/qti/tests.ts";
-import { NavigationMode, SubmissionMode } from "#qti/qti/rosters.ts";
-import type { UndeliveredRule } from "#qti/qti/rosters.ts";
+import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.ts";
 
 /**
  * The traits a delivery of a test reads of an item its member names (pantry's old `ItemTrait`,
@@ -144,7 +143,7 @@ type TestFactsBuilt = { -readonly [K in keyof TestFacts]: TestFacts[K][number][]
 /**
  * A test-local rule a test breaks where the runtime does not deliver it.
  */
-type Rule = (typeof UndeliveredRule.handles)[number];
+type Rule = (typeof undeliveredRuleValues)[number];
 
 /**
  * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
@@ -365,8 +364,8 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
     facts.Scope.push({ ...at, scopeKind: "part", start: part.start });
     for (const [mode, held] of Option.toArray(
       Option.all([
-        handleOf(NavigationMode.handles, navigation),
-        handleOf(SubmissionMode.handles, submission),
+        handleOf(navigationModeValues, navigation),
+        handleOf(submissionModeValues, submission),
       ]),
     )) {
       facts.TestIdentifier.push({

@@ -23,7 +23,7 @@ import { extensionMediaTypes } from "#qti/qti/media-policy.ts";
 
 
 
-import { Cardinality, BaseType } from "./rosters.schema.ts"
+import type { baseTypeValues, cardinalityValues } from "#qti/qti/rosters.schema.ts"
 export * from "./rosters.schema.ts"
 
 /**
@@ -38,14 +38,14 @@ export const processingRoots = ["item", "test"] as const;
 /**
  * A `BaseType` handle.
  */
-export type BaseTypeHandle = (typeof BaseType.handles)[number];
+export type BaseTypeHandle = (typeof baseTypeValues)[number];
 
 
 
 /**
  * A `Cardinality` handle.
  */
-export type CardinalityHandle = (typeof Cardinality.handles)[number];
+export type CardinalityHandle = (typeof cardinalityValues)[number];
 
 
 

@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
-import { Chars, DocumentRoot, ExtractorVersion, MediaType, natural } from "#qti/qti/rosters.schema.ts"
+import { Chars, CharsPattern, DocumentRoot, ExtractorVersion, MediaType, natural } from "#qti/qti/rosters.schema.ts"
 
 /**
  * A package the store holds, by its name: the key every row of the package leads with, with
@@ -133,7 +133,7 @@ export const DigitalMaterial = g.relation(
     "DigitalMaterial",
     {
       href: Chars,
-      mimeType: boundedText(mimeTypeBytes, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
+      mimeType: boundedText(mimeTypeBytes, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -143,9 +143,9 @@ export const DigitalMaterial = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const packageRelations = [
+export const packageRelations = {
   Package,
   Content,
   Document,
@@ -153,7 +153,7 @@ export const packageRelations = [
   PackageManifest,
   MediaReference,
   DigitalMaterial,
-] as const;
+} as const;
 
 /**
  * The laws over a package's stored text, documents and media, by the law each states.

@@ -32,7 +32,7 @@ export const PackagedReference = g.relation(
       name: ReferenceAttribute.one,
       package: PackageName,
       path: EntryPath,
-      scope: __v1_g_closedId__awaits_port(/* v1: g.closedId(ReferenceScope, { only: ["entry"] }) */),
+      scope: ReferenceScope.only(["entry"]),
       start: natural,
       target: EntryPath,
       targetRoot: DocumentRoot.one,
@@ -41,9 +41,9 @@ export const PackagedReference = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const referenceRelations = [DocumentReference, PackagedReference] as const;
+export const referenceRelations = { DocumentReference, PackagedReference } as const;
 
 /**
  * Every law of this module.
