@@ -26,16 +26,22 @@
 import * as g from "@bjornpagen/grizzle/schema";
 import type { Level } from "#qti/level.schema.ts";
 import { EntryPath, PackageName } from "#qti/qti/limits.schema.ts";
-import { Content, Document, Media, MediaReference, Package, PackageManifest } from "#qti/qti/package.schema.ts";
+import {
+  Content,
+  Document,
+  Media,
+  MediaReference,
+  Package,
+  PackageManifest,
+} from "#qti/qti/package.schema.ts";
 import type { AtopQti, QtiRelations } from "#qti/qti/schema.schema.ts";
 import { itemTraitsOf } from "#qti/qti/traits.schema.ts";
 
 /**
- * A relation a publish inserts: an insert-only relation of `Qti`, of any heading, so a publish over a
- * level above `Qti` inserts it under the level's own relation names.
+ * A relation a publish inserts: an insert-only relation of `Qti`, of any heading, so a publish over
+ * a level above `Qti` inserts it under the level's own relation names.
  */
 type Written = g.Relation<keyof QtiRelations & string, g.Heading, "insertOnly">;
-
 
 /**
  * A package's name, its stored texts, its documents and media, which every write inserts.
@@ -146,7 +152,9 @@ export const qtiWrittenRelations = (q: QtiRelations) =>
  * @returns The policies.
  */
 export const insertPoliciesOf = (principal: g.Principal, q: QtiRelations): readonly g.Policy[] =>
-  qtiWrittenRelations(q).map((relation: Written) => g.insertPolicy(principal, relation, g.allTuples));
+  qtiWrittenRelations(q).map((relation: Written) =>
+    g.insertPolicy(principal, relation, g.allTuples),
+  );
 
 /**
  * A publish's parameters: one relation parameter for each relation it inserts, under the
@@ -165,7 +173,9 @@ type PublishParams<Rs extends ReadonlyArray<Written>> = {
  * @param relations - The relations a publish inserts.
  * @returns Each one's relation parameter, under its name.
  */
-const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(relations: Rs): PublishParams<Rs> => {
+const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
+  relations: Rs,
+): PublishParams<Rs> => {
   // Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
   // tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
   const params = Object.fromEntries(
@@ -202,7 +212,10 @@ const publishOf = <Qs extends QtiRelations, const Rs extends ReadonlyArray<Writt
       ...relations.map((relation) =>
         // Each parameter is its relation's own (PublishParams keys each by its relation's name), so the
         // relation's name reads its rows; the record is indexed by name since Rs is generic here.
-        u.insert(relation, (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!),
+        u.insert(
+          relation,
+          (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!,
+        ),
       ),
       u.readBack("founded", (q) =>
         q.rule((r) => {
@@ -269,10 +282,42 @@ export const insertPackageOf = <Qs extends QtiRelations>(level: Level<Qs>) =>
  * @returns The programs.
  */
 export const publishesOf = <Qs extends QtiRelations>(level: Level<Qs>) => ({
-  insertItemWrite: g.updateProgram("insertItemWrite", level.layer, g.call, insertItemOf(level), [], [], () => []),
-  insertPackageWrite: g.updateProgram("insertPackageWrite", level.layer, g.call, insertPackageOf(level), [], [], () => []),
-  insertStimulusWrite: g.updateProgram("insertStimulusWrite", level.layer, g.call, insertStimulusOf(level), [], [], () => []),
-  insertTestWrite: g.updateProgram("insertTestWrite", level.layer, g.call, insertTestOf(level), [], [], () => []),
+  insertItemWrite: g.updateProgram(
+    "insertItemWrite",
+    level.layer,
+    g.call,
+    insertItemOf(level),
+    [],
+    [],
+    () => [],
+  ),
+  insertPackageWrite: g.updateProgram(
+    "insertPackageWrite",
+    level.layer,
+    g.call,
+    insertPackageOf(level),
+    [],
+    [],
+    () => [],
+  ),
+  insertStimulusWrite: g.updateProgram(
+    "insertStimulusWrite",
+    level.layer,
+    g.call,
+    insertStimulusOf(level),
+    [],
+    [],
+    () => [],
+  ),
+  insertTestWrite: g.updateProgram(
+    "insertTestWrite",
+    level.layer,
+    g.call,
+    insertTestOf(level),
+    [],
+    [],
+    () => [],
+  ),
 });
 
 /**
@@ -454,9 +499,9 @@ export const uploaderSla = 49788;
 /**
  * The uploader application's login role over `level`, `uploader_app`, serving the principal
  * `uploader`, which runs the four publishes ({@link publishesOf}), {@link storedContentOf}, which
- * texts a publish need not send, and `itemTraitsOf` (`#qti/qti/traits.schema.ts`), the traits of another
- * package's items a test states: whoever holds its password publishes packages and reads nothing
- * else through it. Its policies insert every tuple of each relation a publish writes
+ * texts a publish need not send, and `itemTraitsOf` (`#qti/qti/traits.schema.ts`), the traits of
+ * another package's items a test states: whoever holds its password publishes packages and reads
+ * nothing else through it. Its policies insert every tuple of each relation a publish writes
  * ({@link insertPoliciesOf}) and read exactly what its reads and the publishes' read-back read:
  * `Content`'s digest, `ItemTrait` and `Package`'s name. Where the ledger is installed, its
  * publisher's login role is the door instead.
@@ -474,7 +519,12 @@ export const uploaderAppOf = <Qs extends QtiRelations>(level: Level<Qs>, limit: 
     level.layer,
     [],
     [reads.itemTraitsOf, reads.storedContentOf],
-    [publishes.insertItemWrite, publishes.insertPackageWrite, publishes.insertStimulusWrite, publishes.insertTestWrite],
+    [
+      publishes.insertItemWrite,
+      publishes.insertPackageWrite,
+      publishes.insertStimulusWrite,
+      publishes.insertTestWrite,
+    ],
     [],
     [],
   );
@@ -490,7 +540,13 @@ export const uploaderAppOf = <Qs extends QtiRelations>(level: Level<Qs>, limit: 
     ...reads,
     uploader,
     uploaderPolicies: policies,
-    uploaderApp: g.loginRole("uploader_app", level.layer, [uploader], limit.connections, uploaderSla),
+    uploaderApp: g.loginRole(
+      "uploader_app",
+      level.layer,
+      [uploader],
+      limit.connections,
+      uploaderSla,
+    ),
   };
 };
 
@@ -539,15 +595,32 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
     "author",
     level.layer,
     [],
-    [reads.documentTextOf, reads.documentsOf, reads.filesOf, reads.manifestOf, reads.mediaOf, reads.packageOf],
+    [
+      reads.documentTextOf,
+      reads.documentsOf,
+      reads.filesOf,
+      reads.manifestOf,
+      reads.mediaOf,
+      reads.packageOf,
+    ],
     [],
     [],
     [],
   );
   const policies = [
     g.readPolicy(author, Content, (x) => [x.digest, x.text], g.allTuples),
-    g.readPolicy(author, Document, (x) => [x.digest, x.identifier, x.package, x.path, x.root], g.allTuples),
-    g.readPolicy(author, Media, (x) => [x.mediaDigest, x.mediaType, x.package, x.path], g.allTuples),
+    g.readPolicy(
+      author,
+      Document,
+      (x) => [x.digest, x.identifier, x.package, x.path, x.root],
+      g.allTuples,
+    ),
+    g.readPolicy(
+      author,
+      Media,
+      (x) => [x.mediaDigest, x.mediaType, x.package, x.path],
+      g.allTuples,
+    ),
     g.readPolicy(author, MediaReference, (x) => [x.package, x.path, x.target], g.allTuples),
     g.readPolicy(author, Package, (x) => [x.digest, x.package], g.allTuples),
     g.readPolicy(author, PackageManifest, (x) => [x.digest, x.package], g.allTuples),
