@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
+import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import type { LedgerLevel } from "#ledger/ledger.schema.ts"
 
 /**
@@ -10,7 +10,7 @@ import type { LedgerLevel } from "#ledger/ledger.schema.ts"
  * @param root - The installation's root, which names its layer (`${root}_sessions`).
  * @param ledger - The Ledger level.
  * @returns The level with ItemSession and the laws that hold each session's facts
- * to it.
+ * to it, and every declaration the levels to it build that no level record carries.
  */
 export const itemSessionsOf = <const Root extends string>(root: Root, ledger: LedgerLevel<Root>) => {
   const {
@@ -109,6 +109,17 @@ const SittingStageRules = g
    */
   const catRegistrations = catRegistrationViewsOf(ledger);
 
+  /**
+   * The declarations the level builds that no level record carries, its base's first: every query its relations
+   * and laws read.
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...ledger.declarations,
+    stagedItems,
+    SittingStageRules,
+    ...catRegistrations.declarations,
+  ];
+
   return {
     ...levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
       named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
@@ -130,6 +141,7 @@ const SittingStageRules = g
     ]),
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
+    declarations,
   };
 };
 
