@@ -39,7 +39,7 @@ export const OutcomeBaseTypeKind = g.unorderedEnumeration("OutcomeBaseTypeKind",
 export const OutcomeBaseType = g.sum("OutcomeBaseType", OutcomeBaseTypeKind, {
   stated: { baseType: BaseType.one },
   unstated: {},
-});
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeInterpretation}.
@@ -57,7 +57,7 @@ export const OutcomeInterpretationKind = g.unorderedEnumeration("OutcomeInterpre
 export const OutcomeInterpretation = g.sum("OutcomeInterpretation", OutcomeInterpretationKind, {
   stated: { text: anyText },
   unstated: {},
-});
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeLongInterpretation}.
@@ -79,7 +79,7 @@ export const OutcomeLongInterpretation = g.sum(
   {
     stated: { uri: anyText },
     unstated: {},
-  },
+  }, { stated: g.noCheck, unstated: g.noCheck },
 );
 
 /**
@@ -98,7 +98,7 @@ export const OutcomeNormalMaximumKind = g.unorderedEnumeration("OutcomeNormalMax
 export const OutcomeNormalMaximum = g.sum("OutcomeNormalMaximum", OutcomeNormalMaximumKind, {
   stated: { value: QtiFloat },
   unstated: {},
-});
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeNormalMinimum}.
@@ -116,7 +116,7 @@ export const OutcomeNormalMinimumKind = g.unorderedEnumeration("OutcomeNormalMin
 export const OutcomeNormalMinimum = g.sum("OutcomeNormalMinimum", OutcomeNormalMinimumKind, {
   stated: { value: QtiFloat },
   unstated: {},
-});
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeMasteryValue}.
@@ -134,7 +134,7 @@ export const OutcomeMasteryValueKind = g.unorderedEnumeration("OutcomeMasteryVal
 export const OutcomeMasteryValue = g.sum("OutcomeMasteryValue", OutcomeMasteryValueKind, {
   stated: { value: QtiFloat },
   unstated: {},
-});
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The candidate session relations and the laws their own rows state.

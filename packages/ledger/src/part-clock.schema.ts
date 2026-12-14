@@ -15,7 +15,7 @@ export const PartTitleKind = g.unorderedEnumeration("PartTitleKind", ["untitled"
 export const PartTitle = g.sum("PartTitle", PartTitleKind, {
   titled: { title: TestPartTitle.heading.title },
   untitled: {},
-});
+}, { titled: g.noCheck, untitled: g.noCheck });
 
 /**
  * The arms of {@link PartQuestions}.
@@ -31,7 +31,7 @@ export const PartQuestionsKind = g.unorderedEnumeration("PartQuestionsKind", ["m
 export const PartQuestions = g.sum("PartQuestions", PartQuestionsKind, {
   memberless: {},
   placed: { first: g.integral, last: g.natural },
-});
+}, { memberless: g.noCheck, placed: g.noCheck });
 
 /**
  * The arms of {@link PartLimit}.
@@ -55,7 +55,7 @@ export const PartLimit = g.sum("PartLimit", PartLimitKind, {
   ranOut: { at: g.numeric, micros: Micros },
   unlimited: {},
   untimed: {},
-});
+}, { budgeted: g.noCheck, ranOut: g.noCheck, unlimited: g.noCheck, untimed: g.noCheck });
 
 /**
  * The arms of {@link PartFloor}.
@@ -69,7 +69,7 @@ export const PartFloorKind = g.unorderedEnumeration("PartFloorKind", ["unfloored
 export const PartFloor = g.sum("PartFloor", PartFloorKind, {
   floored: { micros: g.numeric },
   unfloored: {},
-});
+}, { floored: g.noCheck, unfloored: g.noCheck });
 
 /**
  * The arms of {@link PartStanding}.
@@ -112,4 +112,4 @@ export const PartStanding = g.sum("PartStanding", PartStandingKind, {
   openFloored: { unlockAt: g.numeric },
   openTimed: { endsAt: g.numeric },
   openTimedFloored: { endsAt: g.numeric, unlockAt: g.numeric },
-});
+}, { ended: g.noCheck, entry: g.noCheck, open: g.noCheck, openFloored: g.noCheck, openTimed: g.noCheck, openTimedFloored: g.noCheck });
