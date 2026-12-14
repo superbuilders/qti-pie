@@ -96,7 +96,7 @@ const isPooled = (key: string): key is keyof typeof timebackPoolPerTask =>
 
 describe("timebackConnections", () => {
   for (const role of Object.keys(timebackPoolPerTask).filter(isPooled)) {
-    const login = `timeback_${role}_app`;
+    const login = `${role}_app`;
     it(`commits ${login}'s pool a task times the tasks at once, which the division gives back`, () => {
       const committed = committedConnections(login);
       assert.strictEqual(committed, timebackConnections[role]);

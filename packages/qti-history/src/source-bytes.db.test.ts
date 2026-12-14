@@ -73,7 +73,7 @@ describe("a stored source's CHECK", () => {
                   catch: (error) => error,
                   try: () =>
                     client.query(
-                      "INSERT INTO timeback_stored.source_bytes (source, bytes, octets, slots) VALUES (sha256($1::bytea), $1::bytea, $2, 0)",
+                      "INSERT INTO qti_history.source_bytes (source, bytes, octets, slots) VALUES (sha256($1::bytea), $1::bytea, $2, 0)",
                       [Buffer.from(bytes), bytes.length],
                     ),
                 }),
@@ -89,7 +89,7 @@ describe("a stored source's CHECK", () => {
                   ? undefined
                   : yield* Effect.promise(() =>
                       client.query<{ comment: string }>(
-                        "SELECT obj_description(oid, 'pg_constraint') AS comment FROM pg_constraint WHERE conrelid = 'timeback_stored.source_bytes'::regclass AND conname = $1",
+                        "SELECT obj_description(oid, 'pg_constraint') AS comment FROM pg_constraint WHERE conrelid = 'qti_history.source_bytes'::regclass AND conname = $1",
                         [constraint],
                       ),
                     );

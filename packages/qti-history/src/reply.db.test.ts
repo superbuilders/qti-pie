@@ -1247,7 +1247,7 @@ describe("a bulk metadata write", () => {
                 GROUP BY l.locktype;
               RETURN NULL;
             END $f$;
-          CREATE CONSTRAINT TRIGGER lock_probe AFTER INSERT ON "timeback_stored"."document_metadata"
+          CREATE CONSTRAINT TRIGGER lock_probe AFTER INSERT ON "qti_history"."document_metadata"
             DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION lock_probe.seen();`),
       );
       yield* Effect.addFinalizer(() => Effect.promise(() => probe.end()));

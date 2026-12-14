@@ -1,9 +1,9 @@
 /**
  * The size of the Timeback level as grizzle installs it, read off the committed `snapshot.json`
  * that `grizzle generate` wrote, every index a served read drafts included: the tables and indexes
- * of its own two PostgreSQL schemas (`timeback_stored` and `timeback`; pantry's `Qti` beneath it is
- * pantry's `schema-budget.test.ts`'s), held at the counts this pin produces, a ratchet that only
- * falls.
+ * of its own PostgreSQL schemas (`qti_history`, `qti_current` and `qti_lists`, as the V1 crossing
+ * names them; `Content` beneath it is pantry's `schema-budget.test.ts`'s), held at the counts this
+ * pin produces, a ratchet that only falls.
  *
  * At grizzle 79943d0c the level installs 21 base tables and 4 stored derived ones. Three of the
  * derived ones (`ChangeStep`, `VersionAdded`, `VersionAfter`) are stored only because laws read
@@ -38,10 +38,11 @@ const InstalledTables = Schema.Struct({
 });
 
 /**
- * The PostgreSQL schemas the Timeback levels install: `Timeback`'s and the lists' level above it,
- * `TimebackLists`.
+ * The PostgreSQL schemas the QTI history's levels install under key `qti`, as the V1 crossing names
+ * them: `History`'s, `Current`'s and the lists' level above them, `Lists`. Each must stand in the
+ * snapshot, so a stale name fails the budget rather than counting nothing.
  */
-const levelSchemas = ["timeback", "timeback_lists", "timeback_stored"] as const;
+const levelSchemas = ["qti_current", "qti_lists", "qti_history"] as const;
 
 /**
  * The tables the level installs at grizzle 47f03b72: 27 with the lists (lane TIMEBACK-PERF), which
@@ -176,6 +177,13 @@ describe("timeback/schema-budget", () => {
 
   it("installs no more tables and indexes than this pin's budget", () => {
     const { tables } = Schema.decodeUnknownSync(InstalledTables)(snapshot).derived;
+
+    assert.includeMembers(
+      Object.keys(tables),
+      [...levelSchemas],
+      "the snapshot installs each level schema",
+    );
+
     const installed = levelSchemas.flatMap((schema) => Object.values(tables[schema] ?? {}));
     const indexes = installed.reduce((sum, table) => sum + Object.keys(table.indexes).length, 0);
 
