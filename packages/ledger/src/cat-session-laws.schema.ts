@@ -38,6 +38,7 @@ export const catSessionLawsOf = <const Root extends string>(ledger: SessionsLeve
     TestPart,
     TestPresented,
     TestSession,
+    ProcessedAttempt,
   } = ledger.relations;
 
   /** The rules of CatSessionSection, one per arm of its union. */
@@ -797,6 +798,18 @@ const FeedBesideLatestRules = g
             g.le(c.o, c.latestO),
           ),
         ),
+      ),
+    ),
+    named(
+      "Reported at its processing",
+      /**
+       * A reported item's attempt is a processed attempt of its session, at that attempt's own
+       * instant: no writer can store a CatSubmissionAttempt at any other `at`.
+       */
+      g.inclusion(
+        "CatSubmissionAttempt_child_stage_package_path_at_in_ProcessedAttempt_child_stage_package_path_at", g.hidden,
+        g.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
       ),
     ),
   ] as const;

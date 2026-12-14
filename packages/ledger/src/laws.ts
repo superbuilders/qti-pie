@@ -645,6 +645,9 @@ export const ledgerLaws = {
   "Reported attempt processed": {
     source: `${catIg} §2.4 ('The results sent to the CAT engine include the values set in the Step 2 processing'), §4.3.1: every reported attempt is a ProcessedAttempt of its item at its instant (a skip's DefaultSubmission among them), committed at or before its submission's claim, of a submission of the session, its item a pool item of the session's section (spec readings cat-processed-before-submit, cat-skipped-item; src/cat-sessions.ts CatSubmissionAttempt; src/cat-session-laws.ts)`,
   },
+  "Reported at its processing": {
+    source: `${catIg} §4.3.1 (a report holds every item attempted): a reported item's attempt is the processed attempt it reports, at that attempt's own instant, which the report projects from the attempt it joins (v1 cat-writes.ts reports: LatestAttempt's at, joined to ProcessedAttempt at that at), so no write stores a reported attempt at any other instant (src/cat-sessions.schema.ts CatSubmissionAttempt, src/ledger.schema.ts ProcessedAttempt)`,
+  },
   "Reported once": {
     source: `${catIg} §4.3.1 (a report holds every item attempted): an item's closing attempt is first reported by one submission, and reported by every later one from then on, so the first is one row an item and sitting (spec reading cat-flow; src/cat-sessions.ts CatSubmissionAttempt)`,
   },
