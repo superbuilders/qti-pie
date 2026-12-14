@@ -1,9 +1,10 @@
 /**
  * What a CAT 1.0 step reads of a sitting (`#ledger/cat-step.ts`): one served statement keyed by the
  * call's sitting, read beside the answer or the start that may call an engine, the engines'
- * identifiers taken ({@link catLuidOf}), read once an engine returned one, and the registrations
- * the sitting's sessions found their engine holds no more ({@link catUnknownSectionsOf}), read
- * after the step's write, each of which the application retires.
+ * identifiers taken ({@link catLuidOf}: the call's child's own sessions' and every
+ * registration's), read once an engine returned one, and the registrations the sitting's sessions
+ * found their engine holds no more ({@link catUnknownSectionsOf}), read after the step's write,
+ * each of which the application retires.
  *
  * - {@link catInputsOf}, over the call's `child` and `stage`: a sitting taken, its row where its test
  *   has an adaptive section, with its key, its test and its decision's seed. A sitting of a test
@@ -933,23 +934,31 @@ export const catOpenInputsOf = (delivery: DeliveryLevel) => {
 
 /**
  * Whether an engine has returned an identifier before, for a section or a session (reading
- * `cat-luid`): the registration (`CatSection`) or the candidate session (`CatSession`) of the
- * call's `engine` that holds the call's `identifier`, a row each.
+ * `cat-luid`), as the call's learner may see it: the registration (`CatSection`, content, no
+ * learner's) of the call's `engine` that holds the call's `identifier`, and the call's `child`'s own
+ * candidate session (`CatSession`) of that engine that holds it, a row each. The read is the
+ * learner's by construction, its `CatSession` atom bound to the call's `child`, so the grader's
+ * policies (`#ledger/grader-access.schema.ts`, which reach a learner's rows only at the session's
+ * own learner) prove it. Another learner's session holding the identifier is no row here: its reuse
+ * is refused at the write, by `CatSession`'s key `CatSession_engine_identifier_key` on (engine,
+ * identifier), which holds across learners whatever a principal's policies admit.
  *
  * @param delivery - The Delivery level.
- * @returns The read, over the call's `engine` and `identifier`.
+ * @returns The read, over the call's `child`, `engine` and `identifier`.
  */
 export const catLuidOf = (delivery: DeliveryLevel) => {
   const { CatSection, CatSession } = delivery.relations;
 
   return g
     .query("catLuid", delivery.layer)
-    .params({ engine: CatSession.heading.engine, identifier: CatSession.heading.identifier })
-    .rule((r, p) => {
-      const { child } = r.vars({ luidSession: CatSession }).luidSession;
-
-      return r.atom(CatSession, { child, engine: p.engine, identifier: p.identifier }).project({ identifier: p.identifier });
+    .params({
+      child: CatSession.heading.child,
+      engine: CatSession.heading.engine,
+      identifier: CatSession.heading.identifier,
     })
+    .rule((r, p) =>
+      r.atom(CatSession, { child: p.child, engine: p.engine, identifier: p.identifier }).project({ identifier: p.identifier }),
+    )
     .rule((r, p) => {
       const { n } = r.vars({ luidSection: CatSection }).luidSection;
 
