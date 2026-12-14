@@ -18,4 +18,14 @@ import * as g from "@bjornpagen/grizzle/schema";
 import { QtiValue } from "./scalars.schema.ts"
 export * from "./scalars.schema.ts"
 
-export type QtiSingle = g.VariantValueOf<typeof QtiValue.arms>;
+/** A field type's host value: what its `of` takes (grizzle's own reading of a host, rule.ts HostOf). */
+type HostOfField<F> = F extends { readonly of: (value: infer V) => unknown } ? V : never;
+
+/** The arms of {@link QtiValue}, by tag. */
+type QtiArms = typeof QtiValue.arms;
+
+export type QtiSingle = {
+  readonly [K in keyof QtiArms & string]: { readonly tag: K } & {
+    readonly [F in keyof QtiArms[K]]: HostOfField<QtiArms[K][F]>;
+  };
+}[keyof QtiArms & string];
