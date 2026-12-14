@@ -5,6 +5,7 @@ import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.s
 import { rubricBodySource, rubricForms } from "@qti-pie/processing/rubric.schema.ts"
 import type { rubricMisfit, Cap, Combine, Criterion, Role, Rubric } from "@qti-pie/processing"
 import { named } from "#ledger/laws.schema.ts"
+import type { ChildRead } from "#ledger/ledger.schema.ts"
 import { Document, Package } from "@qti-pie/qti/qti/package.schema.ts"
 
 /**
@@ -241,3 +242,125 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
  * The rubric versions' level.
  */
 export type RubricsLevel<Root extends string> = ReturnType<typeof rubricsOf<Root>>;
+
+/**
+ * The relations a read of an item's rubric versions reads.
+ */
+type RubricRelationName =
+  | "RubricAllAny"
+  | "RubricApplied"
+  | "RubricCap"
+  | "RubricCriterion"
+  | "RubricKOfN"
+  | "RubricRole"
+  | "RubricVersion"
+  | "RubricWeight";
+
+/**
+ * The rubric versions an item applies (`RubricApplied`), as a read delivers them: each version
+ * with its parts, a nested relation of `g.many` the read's parent states. Its bound is the item's own: one probe of
+ * `RubricApplied`'s key by the item's (package, path), then, for each version the item applies,
+ * one probe of each part relation by the version's key, so its rows and bytes are those of the
+ * item's versions alone, whatever else its package carries (`#ledger/rubric-read.db.test.ts`).
+ *
+ * @param child - The nested relation's read, over a layer that holds the rubric versions.
+ * @param document - The item document's key: its parent's attributes.
+ * @param document.package - Its package.
+ * @param document.path - Its path.
+ * @returns The read.
+ */
+export const rubricRowsOf = <N extends string, P extends g.ParamSpecs>(
+  child: ChildRead<N | RubricRelationName, P>,
+  document: {
+    readonly package: g.Expr<(typeof PackageName)["ty"], never>;
+    readonly path: g.Expr<(typeof EntryPath)["ty"], never>;
+  },
+) =>
+  child
+    .rule((r) => {
+      const { family, version } = r.vars({ applied: RubricApplied }).applied;
+      const { body, combine, form, model } = r.vars({ version: RubricVersion }).version;
+
+      return r
+        .atom(RubricApplied, { family, package: document.package, path: document.path, version })
+        .atom(RubricVersion, { body, combine, family, form, model, version })
+        .project({ body, combine, family, form, model, version });
+    })
+    .nest(
+      { criteria: (q, found) =>
+        q.rule((r) => {
+          const { criterion, rank, top } = r.vars({ criterion: RubricCriterion }).criterion;
+
+          return r
+            .atom(RubricCriterion, {
+              criterion,
+              family: found.family,
+              rank,
+              top,
+              version: found.version,
+            })
+            .project({ criterion, rank, top });
+        }) }, g.many,
+    )
+    .nest(
+      { weights: (q, found) =>
+        q.rule((r) => {
+          const { criterion, weight } = r.vars({ weight: RubricWeight }).weight;
+
+          return r
+            .atom(RubricWeight, {
+              criterion,
+              family: found.family,
+              version: found.version,
+              weight,
+            })
+            .project({ criterion, weight });
+        }) }, g.many,
+    )
+    .nest(
+      { roles: (q, found) =>
+        q.rule((r) => {
+          const { criterion, role } = r.vars({ role: RubricRole }).role;
+
+          return r
+            .atom(RubricRole, { criterion, family: found.family, role, version: found.version })
+            .project({ criterion, role });
+        }) }, g.many,
+    )
+    .nest(
+      { allAny: (q, found) =>
+        q.rule((r) => {
+          const { points } = r.vars({ allAny: RubricAllAny }).allAny;
+
+          return r
+            .atom(RubricAllAny, { family: found.family, points, version: found.version })
+            .project({ points });
+        }) }, g.many,
+    )
+    .nest(
+      { kOfN: (q, found) =>
+        q.rule((r) => {
+          const { k } = r.vars({ kOfN: RubricKOfN }).kOfN;
+
+          return r
+            .atom(RubricKOfN, { family: found.family, k, version: found.version })
+            .project({ k });
+        }) }, g.many,
+    )
+    .nest(
+      { caps: (q, found) =>
+        q.rule((r) => {
+          const { atMost, by, capped, whenByAtMost } = r.vars({ cap: RubricCap }).cap;
+
+          return r
+            .atom(RubricCap, {
+              atMost,
+              by,
+              capped,
+              family: found.family,
+              version: found.version,
+              whenByAtMost,
+            })
+            .project({ atMost, by, capped, whenByAtMost });
+        }) }, g.many,
+    );

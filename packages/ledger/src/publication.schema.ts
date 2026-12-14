@@ -3,8 +3,7 @@ import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
 import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.schema.ts";
 import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { publisherSla } from "#ledger/publication.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 import type { publishInputOf, ForeignReads } from "#ledger/publication.ts";
 
 /**
@@ -258,3 +257,28 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
 
   return { Publisher, PublisherApp, policies, publish, recordedItemsOf, rubricFamilyOf };
 };
+
+/**
+ * The most one call of `publisher_app` may take, its SLA: PostgreSQL ends a transaction of the
+ * login past it (grizzle CONN-SLA: idle_in_transaction_session_timeout at it, transaction_timeout
+ * one millisecond past it), so a call longer than it is killed, never waited on.
+ *
+ * Rule: an interactive login: twice the measured local worst server time, the fresh session's first
+ * call (planning and compile) among the calls measured. Arithmetic: publish of a 5,209-document
+ * package (a 5,208-member test, the most item refs a real test holds, and its items), each on a
+ * fresh session, 4,399.4 ms; 2 x 4,399.4 = 8,798.8, rounded up.
+ *
+ * @limitKind provisional
+ * @owner the ledger's publisher_app (`#ledger/publication.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure the worst server time of any call of the login, cold or warm
+ * @evidence ~/.cache/qti-pie/sla-measure/ledger/spans.jsonl (prefix qtitest_3575fdad87c2, field ms) and sla-ledger-5208.json (packages/ledger/src/sla.db.test.ts under QTI_PIE_SLA=1)
+ * @observed 2026-12-11 (SLA-MEASURE's worst-input pass), host load 250-400 on 64 cores
+ * @environment metis-box under load (shared, 64 cores), PostgreSQL 19 local; PlanetScale PS-1280 is expected faster
+ * @revalidate the PS-1280 run on Saturday 2026-12-13, then PIN6
+ * @origin the coordinator's rule (2026-12-11): twice the measured worst, Bjorn's 2x compute headroom, plus the batch's bytes at 100 Mbit/s for a login the load uses
+ * @recorded 2026-12-11
+ */
+export const publisherSla = { millis: 8799 } as const;

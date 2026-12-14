@@ -347,7 +347,7 @@ export const storedContentOf = <L extends AtopQti>(level: L) =>
  * @param level - `Qti`, or a level above it.
  * @returns The query.
  */
-export const documentTextOf = <L extends AtopQti>(level: L) =>
+export const authorDocumentTextOf = <L extends AtopQti>(level: L) =>
   g
     .query("documentTextOf", level.layer)
     .params({ package: PackageName, path: EntryPath })
@@ -385,7 +385,7 @@ export const filesOf = <L extends AtopQti>(level: L) =>
 
 /**
  * A package's documents, by its name: each path with its text's digest and root kind, which the
- * export reads each text of by {@link documentTextOf}.
+ * export reads each text of by {@link authorDocumentTextOf}.
  *
  * @param level - `Qti`, or a level above it.
  * @returns The query.
@@ -441,7 +441,7 @@ export const manifestOf = <L extends AtopQti>(level: L) =>
     });
 
 /**
- * The author principal's reads: one document's text ({@link documentTextOf}), the media it
+ * The author principal's reads: one document's text ({@link authorDocumentTextOf}), the media it
  * references ({@link filesOf}), a package's documents, media and manifest for the export, and
  * `Package` itself, a package's row by its name.
  *
@@ -449,7 +449,7 @@ export const manifestOf = <L extends AtopQti>(level: L) =>
  * @returns The reads.
  */
 export const authorReadsOf = <L extends AtopQti>(level: L) => ({
-  documentTextOf: documentTextOf(level),
+  documentTextOf: authorDocumentTextOf(level),
   documentsOf: documentsOf(level),
   filesOf: filesOf(level),
   manifestOf: manifestOf(level),

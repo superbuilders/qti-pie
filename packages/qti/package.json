@@ -12,6 +12,7 @@
 		"./db/connection.ts": "./src/db/connection.ts",
 		"./db/deadline.ts": "./src/db/deadline.ts",
 		"./export/text.ts": "./src/export/text.ts",
+		"./export/text.schema.ts": "./src/export/text.schema.ts",
 		"./grammar/domains.ts": "./src/grammar/domains.ts",
 		"./grammar/judge.ts": "./src/grammar/judge.ts",
 		"./grammar/kinds.ts": "./src/grammar/kinds.ts",
