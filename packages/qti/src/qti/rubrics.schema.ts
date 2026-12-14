@@ -1,0 +1,63 @@
+import * as g from "@bjornpagen/grizzle/schema"
+import { declared } from "#qti/qti/law-entries.schema.ts"
+import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
+import { Scope } from "#qti/qti/tests.schema.ts"
+import type { Chars } from "#qti/qti/rosters.ts"
+import { natural, RubricView } from "#qti/qti/rosters.schema.ts"
+
+/**
+ * Each view of a rubric block, by the block's position and the view (QTI 3.0.1 §5.122): `scope`,
+ * the position of the item root, test part, section or test that owns the block, and `soleView`,
+ * whether the block names this view alone, so a block of `view="candidate scorer"` matches no
+ * scorer-only rule.
+ */
+export const RubricBlockView = g.relation(
+    "RubricBlockView",
+    {
+      package: PackageName,
+      path: EntryPath,
+      scope: natural,
+      soleView: g.bool,
+      start: natural,
+      view: RubricView.one,
+    },
+    (r) => [r.package, r.path, r.start, r.view],
+  );
+
+/**
+ * Each scorer rubric block, by its position: its `id` as written, unique in its document (an
+ * `xs:ID`), bounded as a QTI identifier is in a key ({@link QtiIdentifier}, a longer one refused at
+ * admission under "Key text bound"), and its `use`.
+ */
+export const ScorerRubric = g.relation(
+    "ScorerRubric",
+    {
+      id: QtiIdentifier,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      use: boundedText(128, (bytes) => __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */)),
+      view: __v1_g_closedId__awaits_port(/* v1: g.closedId(RubricView, { only: ["scorer"] }) */),
+    },
+    (r) => [r.package, r.path, r.start],
+  );
+
+/**
+ * The relations of this module.
+ */
+export const rubricRelations = [RubricBlockView, ScorerRubric] as const;
+
+/**
+ * Every law of this module.
+ */
+export const rubricLaws = declared("Rubric facts", [
+  g.inclusion(
+    "RubricBlockView_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(RubricBlockView, (x) => [x.package, x.path, x.scope]),
+    g.on(Scope, (x) => [x.package, x.path, x.start]),
+  ),
+  g.inclusion(
+    "ScorerRubric_package_path_start_view_in_RubricBlockView_package_path_start_view", g.hidden, g.on(ScorerRubric, (x) => [x.package, x.path, x.start, x.view]),
+    g.on(RubricBlockView, (x) => [x.package, x.path, x.start, x.view]),
+  ),
+  g.key("ScorerRubric_package_path_id_key", g.hidden, g.on(ScorerRubric, (x) => [x.package, x.path, x.id])),
+]);

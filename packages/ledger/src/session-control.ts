@@ -1,0 +1,240 @@
+/**
+ * The item-session control each item session is delivered under, and whether it takes another
+ * attempt, at the Delivery level over the ledger, derived and never stored: the one statement of
+ * both every application serves an item session by (edullm's QTI app, metis), so none states a
+ * setting of its own or decides what a served item shows (`#ledger/served-item.ts` reads them).
+ *
+ * - **ItemSessionControl** `(child, package, path, n) → maxAttempts, showFeedback, showSolution,
+ *   allowReview`: the session's effective `qti-item-session-control`. A test sitting's member's is
+ *   its test's, each setting the nearest scope's that writes it, else QTI's default, the Ledger's
+ *   `MemberControl` stored at publication (`#ledger/member-controls.ts`), read by the session's
+ *   test and item document; an item stage's is its `StageControl`, which the application's decision
+ *   states, since no test's scope holds the item.
+ * - **ItemSessionOpen** `(child, package, path, n)`: each session that takes another attempt. An
+ *   adaptive item's until its `completionStatus` is completed, "the number of attempts is limited
+ *   by the value of the completion-status built-in outcome variable"; any other's under
+ *   max-attempts 0, "A value of 0 indicates no limit", and else while the attempts `numAttempts`
+ *   counts are fewer than its max-attempts (Table 7.19.1); and none of a member whose part has
+ *   ended (`#ledger/part-ends.ts`), since the end of its part is the "expected event, such as the
+ *   end of a test" after which no attempt is taken (§4.6), its interactions disabled (§5.79). A
+ *   session with no row is closed.
+ * - **ItemStageSession** `(child, stage)`: each stage that serves an item session and is no test
+ *   sitting, an item stage, which "Item stage control" holds to its `StageControl`.
+ * - **SittingStageControl** `(child, stage) → held`: each test sitting with a `StageControl`, `held`
+ *   false, which "Sitting control from its test" refuses.
+ *
+ * Each is derived from facts, never stored by a writer: the take's item sessions, the content's
+ * scopes, the stage's control the decision inserts, the attempts and the end. A read of a session's
+ * control, its openness, its counted attempts and the attempts it has left is by the session's
+ * whole key (child, package, path, n), its own rows, and its control is computed once, as its take
+ * inserts the session (the read-committed plan's data rules, 2026-11-23).
+ *
+ * QTI 3.0.1 information model Table 7.19.1, `max-attempts`: "A value of max-attempts greater than
+ * 1, by definition, indicates that any applicable feedback must be shown. … However, once the
+ * maximum number of allowed attempts have been used (or for adaptive items, completion-status has
+ * been set to completed) whether or not feedback is shown is controlled by the show-feedback
+ * constraint."
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle/schema";
+import type { deliveryOf } from "#ledger/delivery.ts"
+import type { LearnerId, SittingKey } from "#ledger/keys.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
+
+
+
+
+
+
+/**
+ * The Delivery level, whose relations an item session's read reads.
+ */
+export * from "./session-control.schema.ts"
+
+type DeliveryLevel = ReturnType<typeof deliveryOf>;
+
+/**
+ * An item session's key as a parent row carries it: its child, its sitting and its item.
+ */
+export type SessionKey = Readonly<{
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
+}>;
+
+/**
+ * An item session's key alone, out of a row that carries it.
+ *
+ * @param key The row.
+ * @returns Its child, item and place.
+ */
+const keyOf = (key: SessionKey) => ({
+  child: key.child,
+  package: key.package,
+  path: key.path,
+  stage: key.stage,
+});
+
+/**
+ * Give an item session's control and its state, as a read to attach under an application's read of
+ * one item session, by the session's key its parent row carries (edullm's `servedItem`,
+ * `decideStage`'s read-back, `sittingItem` and an answer's read-back; metis's member reads): its
+ * `ItemSessionControl`, with its facts in the head, each total: `open`, whether it takes another
+ * attempt (`ItemSessionOpen` holds its key, `r.exists`), `attempts`, the attempts `numAttempts`
+ * counts, 0 before its first, matched at its key, and `during`, whether it is a member of a
+ * simultaneous part of a test sitting whose last part has not ended (`r.exists`); and `left`, the
+ * attempts its max-attempts leaves it, one row but under
+ * max-attempts 0 and for an adaptive item: an `"array"` of at most one, its two rules disjoint by a
+ * negation, which grizzle's evidence proves no option of (docs/grizzle-findings.md, "A union of
+ * disjoint rules proves no option"). What
+ * `#ledger/served-item.ts`'s `sessionFactsOf` reads; no parameter of the reading statement's.
+ *
+ * @param delivery The Delivery level.
+ * @returns The session's control, an `"array"` attachment of one row.
+ */
+export const sessionControlOf = (delivery: DeliveryLevel) => {
+  const {
+    CountedAttempt,
+    ItemMode,
+    ItemSessionControl,
+    ItemSessionOpen,
+    SittingEnd,
+    SubmissionMode,
+    TestMember,
+    TestPart,
+    TestSession,
+  } = delivery.relations;
+
+  /**
+   * Whether the session's results wait for its sitting's end: it is a member of a simultaneous part
+   * of a test sitting whose last part has not ended (`SittingEnd`), one row exactly then. In
+   * simultaneous mode "feedback cannot be seen during the test" (Table 5.159.5); a member of an
+   * individual part, whose response processing "may take place during the test ... subject to the
+   * item-session-control settings in force", and an item stage's session, which has no test
+   * session, have none.
+   */
+  const duringSessions = g.query("duringSessions", delivery).rule((r) => {
+    const { child, package: pkg, path, stage } = r.vars({ duringSession: ItemSessionControl }).duringSession;
+    const { package: testPackage, path: test } = r.vars({ duringSitting: TestSession }).duringSitting;
+    const { part } = r.vars({ duringMember: TestMember }).duringMember;
+
+    return r
+      .atom(ItemSessionControl, { child, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .atom(TestPart, {
+        package: testPackage,
+        path: test,
+        start: part,
+        submission: SubmissionMode.handle("simultaneous"),
+      })
+      .select(r.antijoin(SittingEnd, { child, stage }))
+      .project({ child, package: pkg, path, stage });
+  });
+
+  /**
+   * Each item session's counted attempts, where it has one.
+   */
+  const counts = g.query("counts", delivery).rule((r) => {
+    const { child, package: pkg, path, stage, at } = r.vars({ countedAttempt: CountedAttempt }).countedAttempt;
+
+    return r
+      .atom(CountedAttempt, { at, child, package: pkg, path, stage })
+      .project({ attempts: r.count(), child, package: pkg, path, stage });
+  });
+
+  /**
+   * Each item session's counted attempts, one row a session, its two rules apart by a negation:
+   * the attempts `numAttempts` counts, 0 before its first.
+   */
+  const attemptCounts = g
+    .query("attemptCounts", delivery)
+    .rule((r) => {
+      const { attempts, child, package: pkg, path, stage } = r.vars({ triedSession: counts }).triedSession;
+
+      return r
+        .atom(counts, { attempts, child, package: pkg, path, stage })
+        .project({ attempts: attempts, child, package: pkg, path, stage });
+    })
+    .rule((r) => {
+      const { child, package: pkg, path, stage } = r.vars({ untriedSession: ItemSessionControl }).untriedSession;
+
+      return r
+        .atom(ItemSessionControl, { child, package: pkg, path, stage })
+        .select(r.antijoin(CountedAttempt, { child, package: pkg, path, stage }))
+        .project({ attempts: g.int8.of(0n), child, package: pkg, path, stage });
+    });
+
+  /**
+   * The attempts the session's max-attempts leaves it, its limit less the attempts it counts, none
+   * before its first: none for an adaptive item or under 0.
+   */
+  const leftOf = (session: SessionKey) =>
+    g
+      .query(__v1_query_name__awaits_query_name(), delivery)
+      .rule((r) => {
+        const { maxAttempts } = r.vars({ untriedLimit: ItemSessionControl }).untriedLimit;
+
+        return r
+          .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
+          .select(
+            g.and(g.gt(maxAttempts, 0n),
+            r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path }),
+            r.antijoin(CountedAttempt, keyOf(session))),
+          )
+          .project({ left: g.sub(maxAttempts, 0n) });
+      })
+      .rule((r) => {
+        const { maxAttempts } = r.vars({ triedLimit: ItemSessionControl }).triedLimit;
+        const { attempts } = r.vars({ triedCount: counts }).triedCount;
+
+        return r
+          .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
+          .atom(counts, { ...keyOf(session), attempts })
+          .select(
+            g.and(g.gt(maxAttempts, 0n),
+            r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path })),
+          )
+          .project({ left: g.sub(maxAttempts, attempts) });
+      });
+
+  return (session: SessionKey) =>
+    __v1_query_attach__awaits_nest_child_read(/* v1: g
+      .query(delivery)
+      .rule((r) => {
+        const { allowReview, maxAttempts, showFeedback, showSolution } = g.v(
+          ItemSessionControl,
+          "control",
+        );
+        const { attempts } = g.v(attemptCounts, "controlCounted");
+
+        return r
+          .match(ItemSessionControl, {
+            ...keyOf(session),
+            allowReview,
+            maxAttempts,
+            showFeedback,
+            showSolution,
+          })
+          .match(attemptCounts, { ...keyOf(session), attempts })
+          .find({
+            ...keyOf(session),
+            allowReview,
+            attempts,
+            during: r.exists(duringSessions, keyOf(session)),
+            maxAttempts,
+            open: r.exists(ItemSessionOpen, keyOf(session)),
+            showFeedback,
+            showSolution,
+          });
+      })
+      .attach("left", (control) => leftOf(control), "array") */);
+};

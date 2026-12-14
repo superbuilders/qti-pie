@@ -1,0 +1,255 @@
+import * as g from "@bjornpagen/grizzle/schema"
+import type { LedgerLevel } from "#ledger/delivery.ts"
+import { named } from "#ledger/laws.schema.ts"
+import type { TestLaws } from "./servable.ts"
+
+/**
+ * The relations of the delivery level that state which items are served for credit, and the queries
+ * they are made of, which the level's own rules and statements match inline (a derived relation
+ * reads only the levels below its own).
+ *
+ * @param ledger - The ledger level the delivery level extends.
+ * @param poolPlace - Each sitting's place of a pool item of its test, by its item session
+ *   (`#ledger/test-laws.ts` PoolPlace): the sessions an adaptive section's engine scores.
+ * @returns The relations and laws the delivery level spreads, and the queries `servableItems` and
+ *   `unservableItems`.
+ */
+export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]) => {
+  const {
+    CompileVerdict,
+    DeclarationName,
+    Document,
+    DocumentReference,
+    ItemSession,
+    OutcomeExternalScored,
+    OutsideProfile,
+  } = ledger.relations;
+
+  /**
+   * Each outcome a document declares `external-scored`, by its declaration's place, with its token
+   * (`scoredBy`): `human` or `externalMachine` (`ExternalScoredEnum`, an `xs:string` enumeration,
+   * `whiteSpace` preserve, so a valid value is one of them exactly), pantry's
+   * `OutcomeExternalScored`.
+   */
+  const externallyScored = g.query("externallyScored", ledger).rule((r) => {
+    const { package: pkg, path, start, scoredBy } = r.vars({ declaration: OutcomeExternalScored }).declaration;
+
+    return r
+      .atom(OutcomeExternalScored, { package: pkg, path, scoredBy, start })
+      .project({ package: pkg, path, scoredBy, start });
+  });
+
+  /**
+   * Every item document, by itself: what an item's own document holds is the item's. pantry
+   * refuses an `xi:include` at admission (rule `xi-include`), so an item is one document.
+   */
+  const itemDocuments = g.query("itemDocuments", ledger).rule((r) => {
+    const { package: pkg, path } = r.vars({ item: Document }).item;
+
+    return r.atom(Document, { package: pkg, path, root: "item" }).project({ package: pkg, path });
+  });
+
+  /**
+   * Each stimulus ref of an item whose href names no stimulus of its package, by the item's
+   * document and the ref's place: its `href`'s `DocumentReference` row is not scoped `entry`, so it
+   * resolves outside the package (`external`) or to the item's own document (`document`, an empty
+   * or fragment-only href). An entry-scoped one names a stimulus document of the package by
+   * pantry's `PackagedReference`.
+   *
+   * Information model Table 4.1.15 (`qti-assessment-stimulus-ref`): "Each identifier must resolve
+   * to some AssessmentStimulus object that has been associated with the Item"; Table 7.6
+   * (AssessmentStimulusRef): "The stimulus must be contained within its own instance", and Table
+   * 7.6.2 (`href`): "The uri used to refer to the stimulus file (e.g. elsewhere in the same content
+   * package)". Such an item is valid QTI pantry admits and stores (spec reading `absolute-hrefs`:
+   * an external reference is stored as written and never fetched), and the delivery would present
+   * it without its passage, so it is not served (IMPL-STIMULUS's clause, SPEC-AUDIT J1).
+   */
+  const unpackagedStimuli = g.query("unpackagedStimuli", ledger).rule((r) => {
+    const { package: pkg, path } = r.vars({ document: itemDocuments }).document;
+    const { scope, start } = r.vars({ href: DocumentReference }).href;
+
+    return r
+      .atom(itemDocuments, { package: pkg, path })
+      .atom(DocumentReference, {
+        kind: "stimulusRef",
+        name: "href",
+        package: pkg,
+        path,
+        scope,
+        start,
+      })
+      .select(g.ne(scope, "entry"))
+      .project({ package: pkg, path, start });
+  });
+
+  /**
+   * Each outcome of an item declared `external-scored`, by the item's document, the outcome's
+   * identifier and its token (`scoredBy`). Information model Table 4.5.10 (`external-scored`):
+   * "This identifies whether or not the value for this outcome is produced by human or by machine
+   * scoring".
+   */
+  const itemExternallyScored = g.query("itemExternallyScored", ledger).rule((r) => {
+    const { package: pkg, path } = r.vars({ document: itemDocuments }).document;
+    const { scoredBy, start } = r.vars({ outcome: externallyScored }).outcome;
+    const { identifier } = r.vars({ declaration: DeclarationName }).declaration;
+
+    return r
+      .atom(itemDocuments, { package: pkg, path })
+      .atom(externallyScored, { package: pkg, path, scoredBy, start })
+      .atom(DeclarationName, { identifier, package: pkg, path, start })
+      .project({ identifier, package: pkg, path, scoredBy });
+  });
+
+  /**
+   * Each external-scored outcome of an item whose score no scorer records here, by the item's
+   * document and the outcome's identifier, so the item is not served for credit: neither refused
+   * nor left waiting for a score nobody can record. That is every `human` one (D9: no person
+   * scores).
+   *
+   * An `externalMachine` one is an adaptive section's engine's to score: "If an outcome variable is
+   * to be provided by the CAT engine then the outcome variable should be declared as
+   * external-scored ... with a value of externalMachine" (CAT 1.0 IG §4.3.2), and the engine's
+   * report feeds it (reading `cat-engine-value-in-force`). Whether an engine scores a session of
+   * the item is the session's fact, its sitting's place of a pool item, not the item's: an item is
+   * pooled by tests of any package (spec reading `package-item-ref`), which the item's own package,
+   * sealed before them, cannot read. So it bars nothing here, and "Scored by its engine" bars every
+   * session of such an item that no engine scores: a take of it alone, a static member's, or
+   * another section's member, each refused naming that law. The sessions served for credit are the
+   * same as when the item stood barred but for a pool item: a pool place's alone.
+   */
+  const externallyScoredOutcomes = g.query("externallyScoredOutcomes", ledger).rule((r) => {
+    const { identifier, package: pkg, path } = r.vars({ human: itemExternallyScored }).human;
+
+    return r
+      .atom(itemExternallyScored, { identifier, package: pkg, path, scoredBy: "human" })
+      .project({ identifier, package: pkg, path });
+  });
+
+  /**
+   * Each item that holds a reason it is not served for credit, by its document: an element of it
+   * that is {@link unpackagedStimuli}', {@link externallyScoredOutcomes}' or the registry's
+   * `OutsideProfile`'s.
+   */
+  const unservableItems = g
+    .query("unservableItems", ledger)
+    .rule((r) => {
+      const { package: pkg, path } = r.vars({ stimulus: unpackagedStimuli }).stimulus;
+
+      return r.atom(unpackagedStimuli, { package: pkg, path }).project({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes }).outcome;
+
+      return r.atom(externallyScoredOutcomes, { package: pkg, path }).project({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = r.vars({ document: itemDocuments }).document;
+
+      return r
+        .atom(itemDocuments, { package: pkg, path })
+        .atom(OutsideProfile, { package: pkg, path })
+        .project({ package: pkg, path });
+    });
+
+  /**
+   * The items served for credit, by their document: every item document the compile's verdict
+   * says compiled, of no {@link unservableItems} row.
+   */
+  const servableItems = g.query("servableItems", ledger).rule((r) => {
+    const { package: pkg, path } = r.vars({ item: itemDocuments }).item;
+
+    return r
+      .atom(itemDocuments, { package: pkg, path })
+      .atom(CompileVerdict, { package: pkg, path, verdict: "compiled" })
+      .select(r.antijoin(unservableItems, { package: pkg, path }))
+      .project({ package: pkg, path });
+  });
+
+  /**
+   * Each stimulus ref that names no stimulus of its item's package ({@link unpackagedStimuli}), by
+   * its place.
+   */
+  const UnpackagedStimulus = g.derivedRelation(
+    "UnpackagedStimulus",
+    (r) => {
+      const { package: pkg, path, start } = r.vars({ stimulus: unpackagedStimuli }).stimulus;
+
+      return r
+        .atom(unpackagedStimuli, { package: pkg, path, start })
+        .project({ package: pkg, path, start });
+    },
+  );
+
+  /**
+   * Each external-scored outcome that bars its item ({@link externallyScoredOutcomes}), by its
+   * declaration's name.
+   */
+  const ExternallyScored = g.derivedRelation(
+    "ExternallyScored",
+    (r) => {
+      const { identifier, package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes }).outcome;
+
+      return r
+        .atom(externallyScoredOutcomes, { identifier, package: pkg, path })
+        .project({ identifier, package: pkg, path });
+    },
+  );
+
+  /**
+   * The items served for credit ({@link servableItems}), by their document: what the delivery
+   * serves and grades.
+   */
+  const Servable = g.derivedRelation("Servable", (r) => { const source = servableItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
+
+  /**
+   * Served for credit: every item session is of an item served for credit, so an item outside the
+   * verdict (one the compiler refused, an unpackaged stimulus, an external-scored outcome no
+   * scorer records or an element outside the profile) is stored as written and never served
+   * (Conformance §3, this module's header), and a session start on it, of any program, a take or a
+   * test member's take alike, is refused naming this law.
+   */
+  const servedForCredit = named(
+    "Served for credit",
+    g.inclusion("ItemSession_package_path_in_Servable_package_path", g.hidden, g.on(ItemSession, (x) => [x.package, x.path]), g.on(Servable, (x) => [x.package, x.path])),
+  );
+
+  /**
+   * Each item session of an item that declares an `externalMachine` outcome
+   * ({@link itemExternallyScored}), by the session: what only its pool's engine scores.
+   */
+  const EngineScoredSession = g.derivedRelation(
+    "EngineScoredSession",
+    (r) => {
+      const { child, stage, package: pkg, path } = r.vars({ engineScored: ItemSession }).engineScored;
+
+      return r
+        .atom(ItemSession, { child, package: pkg, path, stage })
+        .atom(itemExternallyScored, { package: pkg, path, scoredBy: "externalMachine" })
+        .project({ child, package: pkg, path, stage });
+    },
+  );
+
+  /**
+   * Scored by its engine: every session of an item that declares an `externalMachine` outcome is
+   * its sitting's place of a pool item of its test (`PoolPlace`, `#ledger/test-laws.ts`), the one
+   * session the pool's engine scores. It is the one bar on such an item: `Servable` holds it
+   * whatever pools it ({@link externallyScoredOutcomes}), so this law alone keeps it from every
+   * session no engine scores: a take of it alone, or a sitting whose test holds it outside an
+   * adaptive section's pool, a static member's among them, is refused naming this law (CAT 1.0 IG
+   * §4.3.2; reading `cat-engine-value-in-force`).
+   */
+  const scoredByItsEngine = named(
+    "Scored by its engine",
+    g.inclusion(
+      "EngineScoredSession_child_stage_package_path_in_poolPlace_child_stage_package_path", g.hidden, g.on(EngineScoredSession, (x) => [x.child, x.stage, x.package, x.path]),
+      g.on(poolPlace, (x) => [x.child, x.stage, x.package, x.path]),
+    ),
+  );
+
+  return {
+    laws: [servedForCredit, scoredByItsEngine],
+    relations: [UnpackagedStimulus, ExternallyScored, Servable, EngineScoredSession],
+    servableItems,
+    unservableItems,
+  } as const;
+};

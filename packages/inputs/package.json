@@ -1,0 +1,30 @@
+{
+  "name": "@qti-pie/inputs",
+  "private": true,
+  "description": "The public inputs qti-pie's suites read (1EdTech's XSDs, specifications and examples), each pinned by SHA-256 and fetched by the suite itself into ~/.cache/qti-pie before its first test, by one mechanism every suite's global setup calls.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#inputs/*": "./src/*"
+  },
+  "exports": {
+    "./cache.ts": "./src/cache.ts",
+    "./examples.ts": "./src/examples.ts",
+    "./inputs.ts": "./src/inputs.ts",
+    "./render.ts": "./src/render.ts",
+    "./setup.ts": "./src/setup.ts"
+  },
+  "scripts": {
+    "typecheck": "toolchain-typecheck"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "arkregex": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@types/node": "catalog:"
+  }
+}

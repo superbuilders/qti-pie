@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["src", "vite.config.ts"],
+  "exclude": [
+    "**/node_modules",
+    "**/work",
+    "src/ui/**",
+    "src/rich-text/**",
+    "src/alpha/math-entry/**",
+    "src/alpha/pci-modules/**",
+    "src/alpha/renderers.ts",
+    "src/alpha/choice/**",
+    "src/alpha/text-entry/**"
+  ]
+}

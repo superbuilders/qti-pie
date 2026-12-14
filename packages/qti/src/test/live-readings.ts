@@ -1,0 +1,189 @@
+/**
+ * The spec readings as `docs/spec-readings.md` states them today: each reading by its slug, the
+ * permanent name every citation names it by. A reading bears no number, so two lanes that add a
+ * reading at once never fight over one, and a reading added elsewhere never renumbers one a lane or
+ * a host already cites. A test that records a disagreement against a reading holds the record to
+ * the reading's own words, so a reading rewritten or withdrawn so that it no longer says what the
+ * record cites turns the record stale, where its slug alone would still resolve.
+ */
+import { regex } from "arkregex";
+import path from "node:path";
+import { Effect, FileSystem, Option } from "effect";
+
+/**
+ * `docs/spec-readings.md`, at the repository's root.
+ */
+const readingsPath = path.resolve(
+  import.meta.dirname,
+  "..",
+  "..",
+  "..",
+  "..",
+  "docs",
+  "spec-readings.md",
+);
+
+/**
+ * One reading of the register: its slug, and its text, every run of whitespace written as one
+ * space, so a sentence the document wraps across lines reads as written.
+ */
+export interface Reading {
+  readonly slug: string;
+  readonly text: string;
+}
+
+/**
+ * The register as a test reads it: its readings in document order, and each top-level list item
+ * that is no reading head, which the root's reading census (`tools/reading-census.test.ts`)
+ * refuses.
+ */
+export interface Register {
+  readonly malformed: readonly string[];
+  readonly readings: readonly Reading[];
+}
+
+/**
+ * Whether a line starts a top-level list item: a bullet (`-`, `*` or `+`), or digits then `.` or
+ * `)`, then a space, at its first column. A numbered item is malformed in the register, whose
+ * readings bear no number.
+ *
+ * @param line - The line.
+ * @returns Whether it does.
+ */
+const startsItem = (line: string): boolean => {
+  let digits = 0;
+  while (digits < line.length && "0123456789".includes(line.charAt(digits))) {
+    digits += 1;
+  }
+
+  const marker = line.charAt(digits);
+  const bullet = digits === 0 && (marker === "-" || marker === "*" || marker === "+");
+  const numbered = digits > 0 && (marker === "." || marker === ")");
+
+  return (bullet || numbered) && line.charAt(digits + 1) === " ";
+};
+
+/**
+ * Whether a character may stand in a slug: a lower-case ASCII letter, a digit or a hyphen.
+ *
+ * @param character - The character.
+ * @returns Whether it may.
+ */
+const slugCharacter = (character: string): boolean =>
+  (character >= "a" && character <= "z") ||
+  (character >= "0" && character <= "9") ||
+  character === "-";
+
+/**
+ * Whether a text is a slug: a lower-case letter first, then letters, digits and single hyphens, no
+ * hyphen last.
+ *
+ * @param text - The text.
+ * @returns Whether it is.
+ */
+const isSlug = (text: string): boolean =>
+  text.charAt(0) >= "a" &&
+  text.charAt(0) <= "z" &&
+  !text.endsWith("-") &&
+  !text.includes("--") &&
+  text.split("").every(slugCharacter);
+
+/**
+ * Read a reading's head: `- `, its slug in backticks inside brackets, then its bold headline (`-
+ * [`slug`] **…`). A slug is lower-case letters and digits in hyphen-joined runs, a letter first.
+ *
+ * @param line - The line.
+ * @returns None for a line that is no reading's head; else the reading's slug.
+ */
+const headOf = (line: string): Option.Option<string> => {
+  const close = line.indexOf("`] **", 4);
+  const slug = line.startsWith("- [`") && close > 4 ? line.slice(4, close) : "";
+
+  return Option.liftPredicate(slug, isSlug);
+};
+
+/**
+ * Split the readings document into its readings, in document order: each list item from its head
+ * ({@link headOf}) to the next reading or heading. A top-level list item ({@link startsItem}) whose
+ * head is no reading's is no reading of this form, which {@link registerOf}'s caller refuses.
+ *
+ * @param text - The document.
+ * @returns Each reading, and each top-level list item that is not a reading head.
+ */
+export const registerOf = (text: string): Register => {
+  const readings: { slug: string; lines: string[] }[] = [];
+  const malformed: string[] = [];
+  let current: string[] | undefined;
+  for (const line of text.split("\n")) {
+    const slug = headOf(line);
+    if (Option.isSome(slug)) {
+      current = [line];
+      readings.push({ lines: current, slug: slug.value });
+    } else if (startsItem(line)) {
+      malformed.push(line);
+      current = undefined;
+    } else if (line.startsWith("#")) {
+      current = undefined;
+    } else {
+      current?.push(line);
+    }
+  }
+
+  return {
+    malformed,
+    readings: readings.map(({ lines, slug }) => ({
+      slug,
+      text: lines.join(" ").replaceAll(regex("\\s+", "gu"), " "),
+    })),
+  };
+};
+
+/**
+ * Each reading's text, by its slug.
+ *
+ * @param text - The document.
+ * @returns The texts.
+ */
+export const readingsOf = (text: string): ReadonlyMap<string, string> =>
+  new Map(registerOf(text).readings.map(({ slug, text: said }) => [slug, said]));
+
+/**
+ * Read the register as the document states it now.
+ *
+ * @returns Its readings and its malformed list items.
+ */
+export const liveRegister = Effect.fn("test.liveRegister")(function* liveRegister() {
+  const fs = yield* FileSystem.FileSystem;
+
+  return registerOf(yield* fs.readFileString(readingsPath));
+});
+
+/**
+ * Read the readings as the document states them now.
+ *
+ * @returns Each reading's text, by its slug.
+ */
+export const liveReadings = Effect.fn("test.liveReadings")(function* liveReadings() {
+  const fs = yield* FileSystem.FileSystem;
+
+  return readingsOf(yield* fs.readFileString(readingsPath));
+});
+
+/**
+ * Whether a reading still says a sentence: the reading exists and its text holds the sentence,
+ * whitespace read as {@link registerOf} reads it.
+ *
+ * @param readings - The readings, from {@link liveReadings}.
+ * @param reading - The reading's slug.
+ * @param says - The sentence.
+ * @returns Whether it does.
+ */
+export const stillSays = (
+  readings: ReadonlyMap<string, string>,
+  reading: string,
+  says: string,
+): boolean => {
+  const text = readings.get(reading);
+
+  return text?.includes(says.replaceAll(regex("\\s+", "gu"), " ")) ?? false;
+};
