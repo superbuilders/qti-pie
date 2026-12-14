@@ -2,7 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import type { RefusalCode } from "@qti-pie/processing"
 import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
-import { BaseType, Cardinality, DeclarationKind } from "@qti-pie/qti/qti/rosters.schema.ts";
+import { BaseType, Cardinality, DeclarationKind, DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
 import { catSessionsOf } from "#ledger/cat-sessions.schema.ts"
 import { CreditKind } from "#ledger/credit.schema.ts";
@@ -202,22 +202,18 @@ export const compiledRoots = ["item", "test"] as const;
  * relation, heading or law is one base type's.
  *
  * Numbers of attempts, whether an item session is open, the order items were served in and every
- * timestamp are derived from these facts and the content, never stored. *
+ * timestamp are derived from these facts and the content, never stored.
+ *
  * @param root - The installation's root, which names its layer (`${root}_ledger`).
  * @param qti - The registry's level it stands over.
  * @returns The ledger's level.
  */
 export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLevel<Root>) => {
   const {
-    BaseType,
-    Cardinality,
-    DeclarationKind,
     DeclarationName,
     Document,
     Grader,
-    GraderVersion,
     NormalMaximum,
-    OperatorClass,
     OutcomeHiddenFromCandidate,
     Package,
     RecordedApplication,
@@ -228,6 +224,11 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
   const { ItemMode, LateSubmission, MaxTime, TestMember, TestPart, TestRoot } = qti.relations;
 
   /**
+   * A rule over the registry's level, as a query's rule body receives it.
+   */
+  type LedgerRule = Parameters<g.RuleBody<keyof typeof qti.relations & string, g.NoParams, object>>[0];
+
+  /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
    * package, the item's `identifier` and the declared identifier, with its cardinality, its base
    * type and the kind of declaration: pantry's name views `DeclarationName` and
@@ -236,7 +237,7 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
    * name names). A query over pantry's own rows, so nothing copies them: an item's identifier is
    * its root's, and a declared name is one per item (pantry's Item key and Declaration key).
    */
-  const declaredVariables = g.query("declaredVariables", qti.layer).rule((r) => {
+  const declaredRule = (r: LedgerRule) => {
     const {
       package: pkg,
       path,
@@ -250,7 +251,8 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
       .atom(DeclarationName, { cardinality, declarationKind, identifier, package: pkg, path })
       .atom(TypedDeclarationName, { baseType, identifier, package: pkg, path })
       .project({ baseType, cardinality, declarationKind, identifier, package: pkg, path });
-  });
+  };
+  const declaredVariables = g.query("declaredVariables", qti.layer).rule(declaredRule);
 
   const ItemVariable = g.derivedRelation("ItemVariable", (r) => { const source = declaredVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
 
@@ -308,14 +310,14 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
       declarationKind: keyof typeof DeclarationKind.value,
       baseType: keyof typeof BaseType.value,
     ) =>
-    (r: g.Rule<typeof qti>) => {
-      const { package: pkg, path } = __v1_g_v__awaits_rule_scope(/* v1: g.v(Document, "item") */);
+    (r: LedgerRule) => {
+      const { package: pkg, path } = r.vars({ item: Document }).item;
 
-      return r.match(Document, { package: pkg, path, root: "item" }).find({
+      return r.atom(Document, { package: pkg, path, root: DocumentRoot.value.item }).project({
         baseType: BaseType.one.of(baseType),
         cardinality: Cardinality.value.single,
         declarationKind: DeclarationKind.one.of(declarationKind),
-        identifier: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(QtiIdentifier, variable) */),
+        identifier: QtiIdentifier.of(variable),
         package: pkg,
         path,
       });
@@ -336,11 +338,34 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
    * reserved", 3.0.1 tables 4.5.1, 5.115.1 and 5.151.1), which pantry's `Declaration not reserved`
    * holds, so a variable is one row.
    */
-  const sessionVariables = declaredVariables
+  const sessionVariables = g
+    .query("sessionVariables", qti.layer)
+    .rule(declaredRule)
     .rule(builtInVariable("numAttempts", "response", "integer"))
     .rule(builtInVariable("duration", "response", "float"))
     .rule(builtInVariable("completionStatus", "outcome", "identifier"));
-  const ItemSessionVariable = __v1_derived_read_elsewhere__awaits_codemod_cross_module_read(/* v1: g.derived("ItemSessionVariable", sessionVariables) */);
+  const ItemSessionVariable = g.derivedRelation("ItemSessionVariable", (r) => {
+    const source = sessionVariables.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r
+      .atom(source, {
+        baseType: row.baseType,
+        cardinality: row.cardinality,
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      })
+      .project({
+        baseType: row.baseType,
+        cardinality: row.cardinality,
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      });
+  });
 
   /**
    * QTI's record variables: every variable an item declares of cardinality `record`, which has no
@@ -368,10 +393,10 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
 const SessionVariableNameRules = g
       .query("SessionVariableNameRules", qti.layer)
       .rule((r) => {
-        const { declarationKind, identifier, package: pkg, path } = r.vars({ typed: sessionVariables }).typed;
+        const { declarationKind, identifier, package: pkg, path } = r.vars({ typed: sessionVariables.bind({}) }).typed;
 
         return r
-          .atom(sessionVariables, { declarationKind, identifier, package: pkg, path })
+          .atom(sessionVariables.bind({}), { declarationKind, identifier, package: pkg, path })
           .project({ declarationKind, identifier, package: pkg, path });
       })
       .rule((r) => {
@@ -444,9 +469,24 @@ const SessionVariableNameRules = g
    *   takes another attempt after each one (`#ledger/sitting-programs.ts` responseTarget).
    */
   const controls = memberControlsOf(qti);
-  const MemberControl = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("MemberControl", controls.memberControls) */);
-  const ValidatedMember = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("ValidatedMember", controls.validatedMembers) */);
-  const UnlimitedMember = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("UnlimitedMember", controls.unlimitedMembers) */);
+  const MemberControl = g.derivedRelation("MemberControl", (r) => {
+    const source = controls.memberControls.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r.atom(source, { allowReview: row.allowReview, document: row.document, itemPackage: row.itemPackage, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, start: row.start }).project({ allowReview: row.allowReview, document: row.document, itemPackage: row.itemPackage, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, start: row.start });
+  });
+  const ValidatedMember = g.derivedRelation("ValidatedMember", (r) => {
+    const source = controls.validatedMembers.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r.atom(source, { item: row.item, package: row.package, path: row.path, start: row.start }).project({ item: row.item, package: row.package, path: row.path, start: row.start });
+  });
+  const UnlimitedMember = g.derivedRelation("UnlimitedMember", (r) => {
+    const source = controls.unlimitedMembers.bind({});
+    const { row } = r.vars({ row: source });
+
+    return r.atom(source, { item: row.item, package: row.package, path: row.path, start: row.start }).project({ item: row.item, package: row.package, path: row.path, start: row.start });
+  });
 
   /**
    * QTI's outcome declarations a candidate sees, by the document's place `(package, path)` and the
@@ -498,8 +538,8 @@ const SessionVariableNameRules = g
 
     return r
       .atom(candidateOutcomes.bind({}), {
-        cardinality: "single",
-        identifier: "SCORE",
+        cardinality: Cardinality.value.single,
+        identifier: QtiIdentifier.of("SCORE"),
         package: pkg,
         path,
         start,
@@ -528,8 +568,8 @@ const SessionVariableNameRules = g
       return r
         .atom(scoreDeclared.bind({}), { package: pkg, path, start })
         .atom(candidateOutcomes.bind({}), {
-          cardinality: "single",
-          identifier: "MAXSCORE",
+          cardinality: Cardinality.value.single,
+          identifier: QtiIdentifier.of("MAXSCORE"),
           package: pkg,
           path,
           start: maximumStart,
@@ -573,7 +613,7 @@ const SessionVariableNameRules = g
   /**
    * A package as the ledger names it: the name it is published under, pantry's.
    */
-  const PackageName = Package.fields.package;
+  const PackageName = Package.heading.package;
 
   /**
    * An item as the ledger names it in its package: its document's path, pantry's `Document` key
@@ -582,7 +622,7 @@ const SessionVariableNameRules = g
    * info:6346: its type `Identifier`, not `UniqueIdentifier`), so two items of one package may
    * share one, and the document is what names one item (SPEC-AUDIT SV-KEY-01).
    */
-  const ItemPath = Document.fields.path;
+  const ItemPath = Document.heading.path;
 
   /**
    * A variable as its item declares it: its declaration's `identifier`, pantry's one QTI identifier

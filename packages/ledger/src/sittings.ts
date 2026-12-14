@@ -273,13 +273,13 @@ export const sittingTablesOf = (qti: RegistryLevel<string>) => {
    * A package as the ledger names it in a key, the ledger's own (`#ledger.ts`): the name it is
    * published under.
    */
-  const PackageName = Package.fields.package;
+  const PackageName = Package.heading.package;
 
   /**
    * A test or an item as the ledger names it: its document's path in its package (SPEC-AUDIT
    * SV-KEY-01: a test and an item are each `(package, path)`).
    */
-  const DocumentPath = Document.fields.path;
+  const DocumentPath = Document.heading.path;
 
   const sitting = { child: LearnerId, stage: SittingKey } as const;
   const TestSession = named(
