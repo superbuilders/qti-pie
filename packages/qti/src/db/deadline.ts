@@ -1,16 +1,16 @@
 /**
- * Where a deadline is stated for pantry's calls. Every grizzle call (`once`, `explain`, `measure`)
- * requires `CallDeadline`, which only a request's boundary provides (grizzle CONN-DEADLINE): the
+ * Where a deadline is stated for pantry's calls. Every grizzle call (`R.read`, `R.write`, `R.load`)
+ * requires grizzle's `Deadline`, which only a request's boundary provides (`Deadline.within`): the
  * library's functions carry the requirement in their types and provide none, and a boundary, the
- * command line, a harness or a test, binds each call it makes. A call of a login ends at its
- * login's SLA anyway (its served file's `sla`, the role's `transaction_timeout`), so a boundary
- * whose request is one call binds it by that very SLA ({@link loginSlaOf}), never a number of its
- * own.
+ * command line, a harness or a test, binds each call it makes. A call of a login role ends at its
+ * deadline anyway (the generated login's `slaMillis`, the role's `transaction_timeout`), so a
+ * boundary whose request is one call binds it by that very bound ({@link loginSlaOf}), never a
+ * number of its own.
  *
  * @module
  */
-import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Duration, type Effect, Result } from "effect";
+import { Deadline } from "@bjornpagen/grizzle/run";
+import { Duration, type Effect } from "effect";
 import type { ImportCalls } from "#qti/import/package.ts";
 
 /**
@@ -18,20 +18,18 @@ import type { ImportCalls } from "#qti/import/package.ts";
  */
 export type CallBound = <A, E, R>(
   call: Effect.Effect<A, E, R>,
-) => Effect.Effect<A, E, Exclude<R, gRuntime.CallDeadline>>;
+) => Effect.Effect<A, E, Exclude<R, Deadline>>;
 
 /**
- * The SLA a login's served file states, the most one call of it may take, as grizzle's `Sla`.
+ * The bound a generated login states, the most one call of it may take (`slaMillis`, the login
+ * role's declared deadline).
  *
- * @param login - A served login.
- * @param login.file - Its served file.
- * @param login.file.sla - The SLA it states.
- * @param login.file.sla.millis - Its milliseconds.
- * @returns The SLA.
+ * @param login - A generated login.
+ * @param login.slaMillis - Its bound on one call, in milliseconds.
+ * @returns The bound.
  */
-export const loginSlaOf = (login: {
-  readonly file: { readonly sla: { readonly millis: number } };
-}): gRuntime.Sla => Result.getOrThrow(gRuntime.Sla.parse(Duration.millis(login.file.sla.millis)));
+export const loginSlaOf = (login: { readonly slaMillis: number }): Duration.Duration =>
+  Duration.millis(login.slaMillis);
 
 /**
  * Each call bound by `sla`, its own deadline minted as it runs.
@@ -40,9 +38,9 @@ export const loginSlaOf = (login: {
  * @returns The binding.
  */
 export const boundBy =
-  (sla: gRuntime.Sla): CallBound =>
+  (sla: Duration.Duration): CallBound =>
   (call) =>
-    gRuntime.Deadline.provide(sla)(call);
+    Deadline.within(sla)(call);
 
 /**
  * An import's calls, each bound at the boundary that makes them ({@link boundBy}).
