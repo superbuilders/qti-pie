@@ -23,6 +23,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring } from "#ledger/declaring.schema.ts";
 import { asMicros, Micros, PartEndBy, PartEndedBy } from "#ledger/sittings.schema.ts";
 import { TestPartTitle } from "@qti-pie/qti/qti/tests.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
@@ -175,6 +176,7 @@ type ChildRead<N extends string> = Parameters<
  * @param delivery The delivery level.
  * @returns The read of a sitting's parts, a nested relation of the parent's read of a sitting
  *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's key.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const partClockOf = <const Root extends string, const Learner extends LearnerType>(delivery: DeliveryLevel<Root, Learner>) => {
   const {
@@ -651,7 +653,7 @@ export const partClockOf = <const Root extends string, const Learner extends Lea
         .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
-  return (child: ChildRead<DeliveryLevel<Root, Learner>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
+  const built = (child: ChildRead<DeliveryLevel<Root, Learner>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
     child
       .rule((r) => {
         const row = r.vars({ clockSittingPart: sittingParts.bind({}) }).clockSittingPart;
@@ -673,4 +675,16 @@ export const partClockOf = <const Root extends string, const Learner extends Lea
           .project({ ...row, counted, limit, minimum, questions, standing, title });
       })
       .orderBy((h) => [g.asc(h.part)]);
+
+  return declaring(built, [
+    sittingParts,
+    enteredParts,
+    endedByTime,
+    partEnds,
+    standings,
+    titles,
+    placements,
+    limits,
+    floors,
+  ]);
 };

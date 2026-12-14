@@ -38,6 +38,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts";
 import type { Declaration } from "@qti-pie/qti/level.schema.ts";
@@ -298,8 +299,9 @@ const keyOf = (key: SessionKey) => ({
  * @param delivery The Delivery level.
  * @returns The session's control as a nested relation's rules, given its read and the session's
  *   key its parent row carries: one row, its parent nesting it `g.many`, with `left` nested.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const sessionControlOf = (delivery: DeliveryLevel<string, LearnerType>) => {
+export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, LearnerType>) => {
   const {
     CountedAttempt,
     ItemMode,
@@ -421,7 +423,7 @@ export const sessionControlOf = (delivery: DeliveryLevel<string, LearnerType>) =
           .project({ left: g.sub(maxAttempts, attempts) });
       });
 
-  return <N extends string, P extends g.ParamSpecs>(
+  const built = <N extends string, P extends g.ParamSpecs>(
     child: ChildRead<N | DeliveryName, P>,
     session: SessionKey,
   ) =>
@@ -453,4 +455,6 @@ export const sessionControlOf = (delivery: DeliveryLevel<string, LearnerType>) =
           });
       })
       .nest({ left: (left) => leftOf(left, session) }, g.many);
-};
+
+  return declaring(built, [duringSessions, counts, attemptCounts]);
+});

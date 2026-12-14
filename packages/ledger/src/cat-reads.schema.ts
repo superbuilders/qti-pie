@@ -68,6 +68,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { endReadsOf, sittingReadsOf } from "#ledger/grading/reads.schema.ts";
 import {
   OutcomeBaseType,
@@ -169,8 +170,9 @@ type ReportedTerms = Readonly<{
  *
  * @param delivery - The Delivery level.
  * @returns The reads, by name.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const reportedReadsOf = (delivery: DeliveryLevel) => {
+const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const keyOf = (at: ReportedTerms) => ({
     child: at.child,
@@ -180,7 +182,7 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
     stage: at.stage,
   });
 
-  return {
+  const built = {
     baseTypes: g
       .query("baseTypes", delivery.layer)
       .rule((r) => {
@@ -391,21 +393,31 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
         return r.atom(f.CatOutcomeView, { ...keyOf(at), view }).project({ view });
       }),
   } as const;
-};
+
+  return declaring(built, [
+    built.baseTypes,
+    built.interpretations,
+    built.longInterpretations,
+    built.masteryValues,
+    built.normalMaximums,
+    built.normalMinimums,
+  ]);
+});
 
 /**
  * The CAT read's nested children, each a read of the row it is nested under ({@link CatSittingTerms}).
  *
  * @param delivery - The Delivery level.
  * @returns The children, by name, each nested `g.many`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const catAttachmentsOf = (delivery: DeliveryLevel) => {
+const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const reads = sittingReadsOf(delivery);
   const ended = endReadsOf(delivery);
   const reported = reportedReadsOf(delivery);
 
-  return {
+  const children = {
     adaptive: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c.rule((r) => {
         const { section } = r.vars({ catAdaptive: f.AdaptiveSection }).catAdaptive;
@@ -865,18 +877,22 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
             .project({ section });
         }),
   } as const;
-};
+
+  return declaring({ children }, [reads, ended, reported]);
+});
 
 /**
  * The CAT step's read of a sitting taken ({@link catInputsOf} in the module's terms).
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catInputsOf = (delivery: DeliveryLevel) => {
+export const catInputsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
+  const attachments = catAttachmentsOf(delivery);
 
-  return g
+  const built = g
     .query("catInputs", delivery.layer)
     .params({ child: delivery.learner, stage: SittingKey, ...catPriorDataParamsOf(delivery) })
     .rule((r, p) => {
@@ -895,8 +911,10 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
           test,
         });
     })
-    .nest(catAttachmentsOf(delivery), g.many);
-};
+    .nest(attachments.children, g.many);
+
+  return declaring(built, [built, attachments]);
+});
 
 /**
  * The CAT step's read of a sitting its call takes in the write that starts it
@@ -905,12 +923,14 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `child`, `stage`, `package`, `path` and `seed`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catOpenInputsOf = (delivery: DeliveryLevel) => {
+export const catOpenInputsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
+  const attachments = catAttachmentsOf(delivery);
   const taken = takenHeadingOf(delivery);
 
-  return g
+  const built = g
     .query("catOpenInputs", delivery.layer)
     .params({
       child: taken.child,
@@ -935,8 +955,10 @@ export const catOpenInputsOf = (delivery: DeliveryLevel) => {
           test: p.path,
         });
     })
-    .nest(catAttachmentsOf(delivery), g.many);
-};
+    .nest(attachments.children, g.many);
+
+  return declaring(built, [built, attachments]);
+});
 
 /**
  * Whether an engine has returned an identifier before, for a section or a session (reading
@@ -951,11 +973,12 @@ export const catOpenInputsOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `child`, `engine` and `identifier`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catLuidOf = (delivery: DeliveryLevel) => {
+export const catLuidOf = perLevel((delivery: DeliveryLevel) => {
   const { CatSection, CatSession } = delivery.relations;
 
-  return g
+  const built = g
     .query("catLuid", delivery.layer)
     .params({
       child: delivery.learner,
@@ -970,7 +993,9 @@ export const catLuidOf = (delivery: DeliveryLevel) => {
 
       return r.atom(CatSection, { engine: p.engine, identifier: p.identifier, n }).project({ identifier: p.identifier });
     });
-};
+
+  return declaring(built, [built]);
+});
 
 /**
  * The registrations a sitting's candidate sessions found their engine holds no more (ruling B8;
@@ -986,12 +1011,13 @@ export const catLuidOf = (delivery: DeliveryLevel) => {
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `child` and `stage`.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catUnknownSectionsOf = (delivery: DeliveryLevel) => {
+export const catUnknownSectionsOf = perLevel((delivery: DeliveryLevel) => {
   const { CatSection, CatSectionEnd, CatSession, CatSessionEnd, CatSessionRequest, TestSession } =
     delivery.relations;
 
-  return g.query("catUnknownSections", delivery.layer).params({ child: CatSessionEnd.heading.child, stage: CatSessionEnd.heading.stage }).rule((r, p) => {
+  const built = g.query("catUnknownSections", delivery.layer).params({ child: CatSessionEnd.heading.child, stage: CatSessionEnd.heading.stage }).rule((r, p) => {
     const { section } = r.vars({ unknownEnded: CatSessionEnd }).unknownEnded;
     const { n } = r.vars({ unknownRequest: CatSessionRequest }).unknownRequest;
     const { package: testPackage, path } = r.vars({ unknownTest: TestSession }).unknownTest;
@@ -1006,4 +1032,6 @@ export const catUnknownSectionsOf = (delivery: DeliveryLevel) => {
       .select(r.antijoin(CatSectionEnd, { n, path, section, testPackage }))
       .project({ engine, identifier, n, path, section, testPackage });
   });
-};
+
+  return declaring(built, [built]);
+});
