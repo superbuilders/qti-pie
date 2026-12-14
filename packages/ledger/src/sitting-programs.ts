@@ -1,7 +1,7 @@
 /**
  * The test runtime's writes over a learner's sittings, as builders over the delivery level
- * (`#delivery.ts`), which an application's workload over its own role takes and composes with
- * `ChangeSet.union` and `ChangeSet.sequence`: what a candidate does to a sitting, exactly
+ * (`#delivery.ts`), each a transition an application composes with `g.parallel` and
+ * `g.sequential` and serves as its own update program: what a candidate does to a sitting, exactly
  * to QTI 3.0.1, written once for every application (edullm's QTI app, metis).
  *
  * - `take` { taken }: each sitting the application's decision made (`taken`, its key, its test and
@@ -18,7 +18,7 @@
  *   template processing is the TypeScript grade's and render's (`@qti-pie/processing` takeItem),
  *   under the seed it draws from the sitting's decision seed, and nothing of it is stored. The
  *   application binds `taken` to its query of what its decision wrote, in the stratum after it, its
- *   guard in that query (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken }))`). Every
+ *   guard in that query (`g.sequential(appDecide, take.bind({ taken: appTaken }))`). Every
  *   program below that the candidate's screen makes (a start, a resumption, a presentation, a save,
  *   an answer) is also a sign of presence at `now`, the database's clock (each served `clocked(…, {
  *   now: "micros" })`), one rule for every sign, the beacon's (`presenceAt`; QTI 3.0.1 §2.8.5: a
@@ -98,13 +98,13 @@
  * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.ts`
  * sittingStandingOf), so a caller maps an `unchanged` outcome in the call's own transaction.
  *
- * Builders over the delivery level, grizzle's design for a library's programs (`ChangeSet.over`):
- * each builds its program over the level below every application's role and is taken over the
- * role last, by `ChangeSet.over(role, program)` or by a workload, which accepts any level of its
- * role and judges the role's grants at the member. An application's own facts (its decision, its
- * applied limit, its bookmarks) union in from its own level. A level's rule reads no level above
- * it, so an application's guard enters these statements through the relation parameters it binds
- * (`ChangeSet.bind`), its query run inside each statement with no read before it.
+ * Builders over the delivery level: each builds a transition over the delivery level's layer,
+ * which an application serves as an update program over its own level (`g.updateProgram`), its
+ * principal's policies judging what it writes. An application's own facts (its decision, its
+ * applied limit, its bookmarks) compose in from its own level (`g.parallel`). A level's rule reads
+ * no level above it, so an application's guard enters these statements through the relation
+ * parameters it binds (`t.bind({ sittings: appSittings })`), its query read once where the
+ * transition starts.
  *
  * Instants are microseconds on the database's clock, which stamps every row these programs write;
  * `given` is the browser's reading, recorded beside a response, never ordered by and never
@@ -233,7 +233,7 @@ export type Instant = typeof g.timestamp;
  *
  * @param delivery The delivery level, the installation's composition of qti-pie's levels, whose
  *   laws judge every response these programs write (`#delivery.ts`).
- * @returns The queries and ChangeSets of a sitting.
+ * @returns The queries and transitions of a sitting.
  */
 export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -1010,7 +1010,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
         const { child, stage } = r.vars({ startedVisit: starting }).startedVisit;
 
-        return r.atom(starting, { child, stage }).project({ child, k: 0n, stage });
+        return r.atom(starting, { child, stage }).project({ child, k: f.TestVisit.heading.k.of(0n), stage });
       }),
       u.insert(f.TestPresented, (r, p) => {
         const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
@@ -1018,7 +1018,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
         return r
           .atom(starting, { child, package: pkg, path, stage })
-          .project({ child, k: 0n, package: pkg, path, stage });
+          .project({ child, k: f.TestPresented.heading.k.of(0n), package: pkg, path, stage });
       }),
       u.readBack("entered", enteredBack),
       u.readBack("standing", standingBack),

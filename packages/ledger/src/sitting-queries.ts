@@ -2,7 +2,7 @@
  * The sitting queries of a part's end and its close (`#ledger/grading/writes.ts` closeOf) and
  * of the sitting programs (`#ledger/sitting-programs.ts`): each over the call's subject sittings,
  * the `sittings` relation parameter ({@link sittingHeading}), which a rule that reads one passes on
- * to it as its own and a program binds once, to its caller's sittings (`ChangeSet.bind`): an
+ * to it as its own and a program binds once, to its caller's sittings (`t.bind`): an
  * application's own query, or the sitting of the item session a call names ({@link
  * sittingOfSessionOf}).
  */
