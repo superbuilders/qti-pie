@@ -1,22 +1,20 @@
 /**
- * URI reference resolution read again from RFC 3986 by other means than @bjornpagen/grizzle-text's uri.ts: Appendix
- * B's own regular expression splits each reference into its components, §5.2.4's rules A to E rewrite the path by
- * their own patterns over its input buffer, and §5.2.2 and §5.3 transform and recompose the components. The second
- * implementation the uri property holds the host's resolver to, and the reference evaluator's Text.resolveReference
- * (catalog.ts), which the library function's SQL is held to. Beside it, the path a percent-encoded path spells
- * (decodedPathOf), read by patterns over the whole text and the strict UTF-8 reader over every octet it writes, where
- * uri.ts reads its pieces between `%`s and decodes each run of escapes: the second implementation the host's
- * decodedPath is held to, and the reference evaluator's r.decodedPath.
+ * URI reference resolution read again from RFC 3986 by other means than crust's uri.ts: Appendix B's own regular
+ * expression splits each reference into its components, §5.2.4's rules A to E rewrite the path by their own patterns
+ * over its input buffer, and §5.2.2 and §5.3 transform and recompose the components: the second implementation the
+ * uri properties hold uri.ts's resolver to. Beside it, the path a percent-encoded path spells (decodedPathOf), read by
+ * patterns over the whole text and the strict UTF-8 reader over every octet it writes, where uri.ts reads its pieces
+ * between `%`s and decodes each run of escapes: the second implementation uri.ts's decodedPath is held to.
  *
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2 | RFC 3986, §5.2 Relative Resolution}
  */
 
 import { utf8Text } from "@bjornpagen/grizzle-text/decode"
 import { regex } from "arkregex"
-import { Array as Arr, Option, String as Str } from "effect"
+import { Array as Arr, Number as Num, Option, String as Str } from "effect"
 
 /** A reference's components as the oracle reads them: one undefined where the reference states none. */
-export interface Parts {
+interface Parts {
 	readonly scheme: string | undefined
 	readonly authority: string | undefined
 	readonly path: string
@@ -74,7 +72,7 @@ const mergePaths = (base: Parts, path: string): string =>
 		: `${Str.slice(
 				0,
 				Str.lastIndexOf("/")(base.path).pipe(
-					Option.map((at) => at + 1),
+					Option.map(Num.increment),
 					Option.getOrElse(() => 0)
 				)
 			)(base.path)}${path}`
@@ -163,7 +161,7 @@ const writtenDots = regex("^(?:\\.|%2[Ee])*%2[Ee](?:\\.|%2[Ee])*$", "u")
 const pathTokens = regex("%[0-9A-Fa-f]{2}|.", "gsu")
 
 /**
- * The path a percent-encoded URI path spells (ir/rel.ts TextSplit `decodedPath`), by grizzle-text's strict UTF-8 reader
+ * The path a percent-encoded URI path spells (uri.ts `decodedPath`), by grizzle-text's strict UTF-8 reader
  * over the octets the text writes, each `%HH` its octet and every other character its UTF-8: none where a `%` begins no
  * `%HH`, an escape spells `/`, a segment of dots alone holds a `%2E`, the octets are no UTF-8, or the path holds
  * U+0000.

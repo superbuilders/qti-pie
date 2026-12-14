@@ -1,6 +1,5 @@
-import { type CharSet, charSet } from "#crust/regex/charset.ts"
+import { charSet } from "#crust/regex/charset.ts"
 import { lookOutsideCall, RegexBuilder, type RegexNode, seq, set } from "#crust/regex/ir.ts"
-import { follow, type Nfa } from "#crust/regex/nfa.ts"
 import { codePointsText } from "#crust/text.ts"
 import {
 	array,
@@ -13,21 +12,19 @@ import {
 	oneOf,
 	weighted
 } from "@bjornpagen/testing/gen"
-import { Array as Arr, Option, pipe, String as Str } from "effect"
-import { pickGen, pickIndex } from "#crust/test/pick.ts"
-import { upTo } from "#crust/test/up-to.ts"
+import { Array as Arr, Number as Num, Option, pipe, String as Str } from "effect"
 
 /**
  * Generators for the regex differential tests: admitted patterns written in every spelling the grammar
  * accepts, and strings over alphabets chosen to probe one semantic edge each. ECMAScript RegExp appears only in the
- * tests that import these, as the development oracle; it never appears under src/.
+ * tests that import these, as the development oracle; it never appears beside the engine.
  */
-export type Flags = "u" | "su"
+type Flags = "u" | "su"
 
 /**
  * One family: an alphabet the strings and pattern literals draw from, and handwritten patterns that aim at the edge.
  */
-export interface Family {
+interface Family {
 	readonly name: string
 	readonly alphabet: Arr.NonEmptyReadonlyArray<number>
 	readonly patterns: ReadonlyArray<readonly [source: string, flags: Flags]>
@@ -61,10 +58,13 @@ const nonAsciiDigits = [
 	0x0660, 0x0669, 0x06f4, 0x0966, 0x0e51, 0xff10, 0xff19, 0x1d7ce, 0x1d7ff, 0x00b2, 0x2460
 ] as const
 
-/** ECMAScript's four line terminators, and whitespace that is not one of them. */
+/**
+ * ECMAScript's four line terminators, and whitespace that is not one of them, each in NFC, as a storable text's
+ * characters are (EN SPACE, U+2002, where EN QUAD, U+2000, would normalize to it).
+ */
 const lineTerminators = [0x0a, 0x0d, 0x2028, 0x2029] as const
 const otherSpace = [
-	0x09, 0x0b, 0x0c, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x200b, 0x3000, 0xfeff
+	0x09, 0x0b, 0x0c, 0x20, 0x85, 0xa0, 0x1680, 0x2002, 0x200b, 0x3000, 0xfeff
 ] as const
 
 const supplementary = [0x10000, 0x1f600, 0x1f601, 0x20bb7, 0x10fffe, 0x10ffff] as const
@@ -206,13 +206,6 @@ export const families = [
  * A handwritten pattern's label: a family's name, a source and its flags, each of the roster `families` spells, so
  * the labels a property notes are a closed union, every one of which a family's name, source and flags could spell.
  */
-/** A family of the roster, as it spells it. */
-export type FamilyEntry = (typeof families)[number]
-
-/** A handwritten pattern of the roster: its source and its flags. */
-export type FamilyPattern = FamilyEntry["patterns"][number]
-
-export type FamilyPatternLabel = `${FamilyEntry["name"]} /${FamilyPattern[0]}/${FamilyPattern[1]}`
 
 /** Strings over a family's characters, plus arbitrary admitted scalars, empty included. */
 export const stringsOver = (character: Gen<number>, maxLength: number): Gen<string> =>
@@ -247,7 +240,7 @@ const spelled =
 		if (spelling === 1 && c <= 0xff) {
 			return `\\x${hex(c, 2)}`
 		}
-		if (spelling === 2 && c <= 0xffff && (c < 0xd800 || c > 0xdfff)) {
+		if (spelling === 2 && c <= 0xffff && !Num.between(c, { minimum: 0xd800, maximum: 0xdfff })) {
 			return `\\u${hex(c, 4)}`
 		}
 		if (spelling === 3) {
@@ -291,23 +284,6 @@ const classChar = (c: number): string => {
 	return ch
 }
 
-const characterClass = (alphabet: Arr.NonEmptyReadonlyArray<number>): Gen<string> => {
-	const item = oneOf<string>([
-		map(element(alphabet), classChar),
-		(source) => {
-			const a = source.draw(element(alphabet))
-			const b = source.draw(element(alphabet))
-			return `${classChar(Math.min(a, b))}-${classChar(Math.max(a, b))}`
-		},
-		element(["\\d", "\\D", "\\w", "\\W"])
-	])
-	return (source) => {
-		const negated = source.draw(boolean)
-		const items = source.draw(array(item, { min: 0, max: 3 }))
-		return `[${negated ? "^" : ""}${Arr.join(items, "")}]`
-	}
-}
-
 const quantifier: Gen<string> = weighted<string>([
 	[6, constant("")],
 	[4, element(["?", "*", "+"])],
@@ -330,85 +306,6 @@ const quantifier: Gen<string> = weighted<string>([
  */
 const TERM_FIRST = [8, 8, 21, 34, 60, 86] as const
 const FLAT_FIRST = [8, 8, 18, 28, 48, 68] as const
-
-/**
- * Admitted patterns of bounded depth over an alphabet. Every construct appears, groups nest, and anchors fall
- * anywhere, but a quantified group holds no quantifier itself (star height one): ECMAScript's backtracking matcher,
- * the development oracle, takes exponential time on nested quantifiers, which the host NFA and PostgreSQL do not.
- * Nested quantifiers are covered by the handwritten family patterns over short strings.
- */
-export const patternOver = (alphabet: Arr.NonEmptyReadonlyArray<number>): Gen<string> => {
-	const simple = weighted<string>([
-		[6, literal(alphabet)],
-		[1, constant(".")],
-		[1, element(["\\d", "\\D", "\\w", "\\W"])],
-		[2, characterClass(alphabet)]
-	])
-	const open = element(["(", "(?:"])
-	const anchor = element(["^", "$"])
-	const flatDisjunction = (depth: number): Gen<string> => {
-		const term = flatTerm(depth)
-		return map(
-			array(
-				map(array(term, { min: 0, max: 3 }), (terms) => Arr.join(terms, "")),
-				{ min: 1, max: 3 }
-			),
-			(arms) => Arr.join(arms, "|")
-		)
-	}
-	const flatTerm = (depth: number): Gen<string> => {
-		const first = FLAT_FIRST[depth]
-		if (first === undefined) {
-			return weighted([
-				[8, simple],
-				[1, anchor]
-			])
-		}
-		const inner = flatDisjunction(depth + 1)
-		return weighted<string>([
-			[first, simple],
-			[1, anchor],
-			[1, (source) => `${source.draw(open)}${source.draw(inner)})`]
-		])
-	}
-	const disjunction = (depth: number): Gen<string> => {
-		const term = termAt(depth)
-		return map(
-			array(
-				map(array(term, { min: 0, max: 4 }), (terms) => Arr.join(terms, "")),
-				{ min: 1, max: 3 }
-			),
-			(arms) => Arr.join(arms, "|")
-		)
-	}
-	const quantified: Gen<string> = (source) => source.draw(simple) + source.draw(quantifier)
-	const termAt = (depth: number): Gen<string> => {
-		const first = TERM_FIRST[depth]
-		if (first === undefined) {
-			return weighted([
-				[8, quantified],
-				[1, anchor]
-			])
-		}
-		const flat = flatDisjunction(0)
-		const nested = disjunction(depth + 1)
-		return weighted<string>([
-			[first, quantified],
-			[1, anchor],
-			[
-				2,
-				(source) => {
-					const o = source.draw(open)
-					const body = source.draw(flat)
-					const q = source.draw(quantifier)
-					return `${o}${body})${q}`
-				}
-			],
-			[2, (source) => `${source.draw(open)}${source.draw(nested)})`]
-		])
-	}
-	return disjunction(0)
-}
 
 /**
  * A class no text value escapes: a positive class of one to three items (code points, ranges and class escapes), each
@@ -513,304 +410,6 @@ export const admittedPatternOver = (alphabet: Arr.NonEmptyReadonlyArray<number>)
 	return map(array(arm, { min: 1, max: 3 }), (arms) => Arr.join(arms, "|"))
 }
 
-/** A finite language as a pattern spells it, with its members, which the pattern's construction gives. */
-export interface FiniteLanguage {
-	readonly source: string
-	readonly members: Arr.NonEmptyReadonlyArray<string>
-}
-
-/** A spelled part of a pattern, with every string it matches. */
-interface Spelled {
-	readonly spelling: string
-	readonly matches: ReadonlyArray<string>
-}
-
-/** The one string a sequence of no pieces matches. */
-const emptySequence: ReadonlyArray<string> = [""]
-
-/** Every string of `length` code points, each one of `points`. */
-const stringsOf = (points: ReadonlyArray<string>, length: number): ReadonlyArray<string> =>
-	length === 0
-		? emptySequence
-		: Arr.flatMap(stringsOf(points, length - 1), (prefix) => Arr.map(points, (p) => prefix + p))
-
-/**
- * The bounds of a finite pattern's construction: the most code points a piece's class holds, the most times a piece
- * repeats, the most pieces an arm holds, and the most arms a pattern alternates.
- */
-const finiteShape = { chars: 3, repeats: 2, pieces: 3, arms: 3 } as const
-
-/** How many strings `k` distinct code points spell from `min` to `max` times over: each length's k^n. */
-const stringsCounted = (k: number, min: number, max: number): number =>
-	Arr.reduce(
-		upTo(max - min + 1, (i) => k ** (min + i)),
-		0,
-		(sum, n) => sum + n
-	)
-
-/**
- * The most members a finite language of the construction holds: every arm at its most, each piece a class of the most
- * code points repeated from none to the most times. finiteLanguageOver draws every language below it when given it.
- */
-export const mostFiniteMembers =
-	finiteShape.arms * stringsCounted(finiteShape.chars, 0, finiteShape.repeats) ** finiteShape.pieces
-
-/** The repetitions after `min`, each the next count past it up to the most: none when `min` is the most. */
-const countsAfter = (min: number): ReadonlyArray<number> =>
-	upTo(finiteShape.repeats - min, (i) => min + 1 + i)
-
-/**
- * How many times a piece of `k` distinct code points repeats, at least and at most: once, mostly, or counted, from none
- * to twice, among the counts whose strings number at most `fits`. Once always fits, as `k` does, and none at all is one
- * string, so every choice has a count.
- */
-const repetition = (k: number, fits: number): Gen<readonly [min: number, max: number]> =>
-	weighted<readonly [min: number, max: number]>([
-		[3, constant([1, 1] as const)],
-		[
-			1,
-			(source) => {
-				const min = source.draw(
-					element([0, ...Arr.filter(countsAfter(0), (m) => stringsCounted(k, m, m) <= fits)])
-				)
-				const max = source.draw(
-					element([min, ...Arr.filter(countsAfter(min), (m) => stringsCounted(k, min, m) <= fits)])
-				)
-				return [min, max] as const
-			}
-		]
-	])
-
-/**
- * A code point of the alphabet, or a class of up to three, repeated: one piece of a finite pattern's arm, matching at
- * most `fits` strings, so its class holds no more code points than fit once and its count is one whose strings fit.
- */
-const finitePiece =
-	(alphabet: Arr.NonEmptyReadonlyArray<number>, fits: number): Gen<Spelled> =>
-	(source) => {
-		const first = source.draw(element(alphabet))
-		const more = source.draw(
-			array(element(alphabet), { min: 0, max: Math.min(finiteShape.chars, fits) - 1 })
-		)
-		const points: Arr.NonEmptyReadonlyArray<number> = [first, ...more]
-		const chars = Arr.dedupe(Arr.map(points, (c) => String.fromCodePoint(c)))
-		const [min, max] = source.draw(repetition(chars.length, fits))
-		const atom =
-			more.length === 0
-				? source.draw(spelled(first))
-				: `[${Arr.join(Arr.map(points, classChar), "")}]`
-		const count = min === 1 && max === 1 ? "" : min === max ? `{${min}}` : `{${min},${max}}`
-		return {
-			spelling: `${atom}${count}`,
-			matches: Arr.flatMap(
-				upTo(max - min + 1, (i) => min + i),
-				(n) => stringsOf(chars, n)
-			)
-		}
-	}
-
-/** The spellings of a pattern's parts, joined by `separator`. */
-const spellingsOf = (parts: ReadonlyArray<Spelled>, separator: string): string =>
-	Arr.join(
-		Arr.map(parts, (part) => part.spelling),
-		separator
-	)
-
-/**
- * A sequence of up to three pieces: one arm of a finite pattern, matching each concatenation of its pieces' strings,
- * at most `budget` of them, each piece drawn within what the pieces before it left of the budget.
- */
-const finiteArm =
-	(alphabet: Arr.NonEmptyReadonlyArray<number>, budget: number): Gen<Spelled> =>
-	(source) => {
-		let product = 1
-		const pieces = source.draw(
-			array(
-				(inner) => {
-					const piece = inner.draw(finitePiece(alphabet, Math.floor(budget / product)))
-					product *= piece.matches.length
-					return piece
-				},
-				{ min: 0, max: finiteShape.pieces }
-			)
-		)
-		return {
-			spelling: spellingsOf(pieces, ""),
-			matches: Arr.reduce(pieces, emptySequence, (prefixes, p) =>
-				Arr.flatMap(prefixes, (prefix) => Arr.map(p.matches, (m) => prefix + m))
-			)
-		}
-	}
-
-/**
- * Anchored alternations of up to three arms over an alphabet, each a sequence of code points and classes counted up to
- * twice: a finite language of at most `most` members, constructed within it, each arm within what the arms before it
- * left, keeping one for each arm after it. patternOver, whose anchors fall anywhere among its unbounded quantifiers,
- * draws such a language about once in thousands of cases. Given mostFiniteMembers, it draws every language it can.
- */
-export const finiteLanguageOver =
-	(alphabet: Arr.NonEmptyReadonlyArray<number>, most: number): Gen<FiniteLanguage> =>
-	(source) => {
-		const count = source.draw(int(1, Math.min(finiteShape.arms, most)))
-		let left = most
-		const arms: Array<Spelled> = []
-		for (let at = 0; at < count; at += 1) {
-			const arm = source.draw(finiteArm(alphabet, left - (count - 1 - at)))
-			left -= arm.matches.length
-			arms.push(arm)
-		}
-		const members = Arr.dedupe(Arr.flatMap(arms, (arm) => arm.matches))
-		if (!Arr.isReadonlyArrayNonEmpty(members)) {
-			throw new Error("every arm of a finite pattern matches a string")
-		}
-		return { source: `^(?:${spellingsOf(arms, "|")})$`, members }
-	}
-
-export const flagsGen: Gen<Flags> = element<Flags>(["u", "su"])
-
-/**
- * The weight of a nested pattern's atom by its depth, as a term's plain option weighs (TERM_FIRST) over options weighing
- * 2 in all; at the last depth a node is an atom.
- */
-const NESTED_FIRST = [1, 1, 3] as const
-
-/**
- * Patterns that probe PostgreSQL's regex compile space: counted repetitions nested up to three deep,
- * with counts up to 255, over atoms that are nullable, anchored, alternations with an empty arm, or wide classes. These
- * are the shapes PostgreSQL's NFA optimizer grows on (empty-arc removal, constraint elimination), unlike patternOver,
- * whose star height is one. Most exceed the compiler's budgets; the ones it admits must compile on PostgreSQL.
- */
-export const nestedPattern: Gen<string> = (() => {
-	const atom = element([
-		"a",
-		"a?",
-		"(?:a|)",
-		"^",
-		"$",
-		"[a-z]",
-		".",
-		"(?:ab|c)",
-		"(?:a|b?)",
-		"a*",
-		"(?:$|a|)",
-		"(?:^|a)",
-		"\\d",
-		"[^a]",
-		"(?:.{1,50}|^)"
-	])
-	const count = element([1, 2, 3, 8, 16, 50, 100, 200, 255])
-	const repetition = oneOf<string>([
-		element(["?", "*", "+"]),
-		map(count, (n) => `{${n}}`),
-		(source) => {
-			const n = source.draw(count)
-			const f = source.draw(element([0, 0.5, 1]))
-			return `{${Math.floor(n * f)},${n}}`
-		},
-		map(count, (n) => `{${n},}`)
-	])
-	const node = (depth: number): Gen<string> => {
-		const first = NESTED_FIRST[depth]
-		if (first === undefined) {
-			return atom
-		}
-		const inner = node(depth + 1)
-		return weighted<string>([
-			[first, atom],
-			[
-				1,
-				(source) => {
-					const parts = source.draw(
-						array((s) => [s.draw(inner), s.draw(repetition)] as const, { min: 1, max: 3 })
-					)
-					const alternate = source.draw(boolean)
-					return Arr.join(
-						Arr.map(parts, ([body, q]) => `(?:${body})${q}`),
-						alternate ? "|" : ""
-					)
-				}
-			]
-		])
-	}
-	return map(node(0), (body) => `${body}b`)
-})()
-
-/**
- * One code point of a set, from three picks: an interval endpoint half the time, which reaches the edges of ranges,
- * else uniform within the interval.
- */
-const codePointOf = (set: CharSet, interval: number, edge: number, within: number): number => {
-	const [lo, hi] = defined(set[pickIndex(interval, set.length)], "an interval")
-	const side = pickIndex(edge, 4)
-	if (side === 0) {
-		return lo
-	}
-	if (side === 1) {
-		return hi
-	}
-	return lo + pickIndex(within, hi - lo + 1)
-}
-
-/**
- * One walk over a pattern's host NFA, its configurations' counters moved as its edges move them (nfa.ts follow), its
- * choices read from the tape in order (0 once it runs out): the string it accepts, or undefined when it ends stuck
- * outside the accepting state. A walk consumes the whole string from offset 0:
- * a start edge is followed only before the first code point, and after an end edge no code point follows.
- */
-export const walk = (
-	nfa: Nfa,
-	tape: ReadonlyArray<number>,
-	maxLength: number
-): string | undefined => {
-	let consumed = 0
-	const next = (): number => tape[consumed++] ?? 0
-	const codePoints: Array<number> = []
-	let state = nfa.start
-	let counters: ReadonlyArray<number> = []
-	let ended = false
-	for (let step = 0; step < 400; step++) {
-		if (state === nfa.accept && (pickIndex(next(), 5) < 2 || codePoints.length >= maxLength)) {
-			return codePointsText(codePoints)
-		}
-		const allowed = Arr.flatMap(defined(nfa.edges[state], `the edges of state ${state}`), (e) => {
-			const moved = follow(nfa, counters, e.counts)
-			return moved !== undefined &&
-				(e.kind === "eps" ||
-					e.kind === "end" ||
-					(e.kind === "start" && codePoints.length === 0) ||
-					(e.kind === "set" && !ended && codePoints.length < maxLength))
-				? [{ edge: e, moved }]
-				: []
-		})
-		if (allowed.length === 0) {
-			return state === nfa.accept ? codePointsText(codePoints) : undefined
-		}
-		const { edge, moved } = defined(allowed[pickIndex(next(), allowed.length)], "an edge")
-		if (edge.kind === "set") {
-			codePoints.push(codePointOf(edge.set, next(), next(), next()))
-		}
-		if (edge.kind === "end") {
-			ended = true
-		}
-		state = edge.to
-		counters = moved
-	}
-	return undefined
-}
-
-/** The longest walk a witness takes, in code points. */
-export const walkLength = 12
-
-/** The picks a walk of walkLength code points can consume: its 400 steps' edges and code-point picks, cut at 240. */
-export const walkTape = 240
-
-/**
- * A walk over a pattern's host NFA, its tape drawn, the picks shrinking toward the first edge: a string in the pattern's
- * own language, or undefined for a walk that got stuck.
- */
-export const walkGen = (nfa: Nfa): Gen<string | undefined> =>
-	map(array(pickGen, { min: 0, max: walkTape }), (tape) => walk(nfa, tape, walkLength))
-
 /** A set of `alphabet`'s code points: one, or a few of them. */
 const wholeSetGen =
 	(alphabet: Arr.NonEmptyReadonlyArray<number>): Gen<RegexNode> =>
@@ -866,6 +465,8 @@ export const wordOf =
 				return source.draw(
 					wordOf(defined(node.arms[source.draw(int(0, node.arms.length - 1))], "an arm"))
 				)
+			case "look":
+				return lookOutsideCall()
 			case "repeat": {
 				const most = node.max === "unbounded" ? node.min + 2 : node.max
 				const count = source.draw(int(node.min, most))
@@ -876,7 +477,5 @@ export const wordOf =
 			case "end":
 			case "never":
 				return []
-			case "look":
-				return lookOutsideCall()
 		}
 	}

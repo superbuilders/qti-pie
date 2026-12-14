@@ -1,34 +1,39 @@
-import type { RegexFlags } from "#crust/regex/parse.ts"
+import type { MatchFlags } from "#crust/regex/parse.ts"
 import { defined } from "@bjornpagen/testing/assert"
 import { regex } from "arkregex"
-import { Array as Arr, String as Str } from "effect"
-
-/** RegExp's flags in the order RegExp.prototype.flags spells them. */
-const FLAG_ORDER = "dgimsuvy"
-
-/** A flags text in that order, each flag at most once and never both u and v: the flags arkregex takes. */
-const orderedFlags = regex("^d?g?i?m?s?[uv]?y?$")
+import { Array as Arr, Number as Num, Option, String as Str } from "effect"
 
 /**
- * A pattern compiled from a source and flags a value holds, its flags read in RegExp's own order. Flags RegExp refuses
- * (a flag twice, an unknown one, both u and v) are refused here with the SyntaxError RegExp throws.
+ * The source with each identity escape of an ASCII punctuation character, which the engine's grammar reads as ARE does,
+ * that character itself (`\\-`), spelled as the hex escape ECMAScript's Unicode mode reads as the same character
+ * (`\\x2D`), so the two grammars agree on every other construct: each escape read whole, a letter's or a digit's left
+ * as written.
  */
-export const compiledPattern = (source: string, flags: string): RegExp => {
-	const ordered = Arr.join(
-		Arr.filter(Str.split("")(FLAG_ORDER), (flag) => Str.includes(flag)(flags)),
-		""
-	)
-	if (ordered.length !== flags.length || !orderedFlags.test(ordered)) {
-		throw new SyntaxError(`Invalid flags supplied to RegExp constructor '${flags}'`)
+const identityEscapesAsHex = (source: string): string => {
+	const units = Array.from(source)
+	let out = ""
+	for (let i = 0; i < units.length; i += 1) {
+		const unit = units[i] ?? ""
+		const next = units[i + 1]
+		if (unit !== "\\" || next === undefined) {
+			out += unit
+			continue
+		}
+		const c = Option.getOrElse(Str.codePointAt(0)(next), () => 0)
+		const punctuation =
+			Num.between(c, { minimum: 0x21, maximum: 0x7e }) &&
+			!Num.between(c, { minimum: 0x30, maximum: 0x39 }) &&
+			!Num.between(c | 0x20, { minimum: 0x61, maximum: 0x7a })
+		out += punctuation ? `\\x${Str.padStart(2, "0")(c.toString(16))}` : `${unit}${next}`
+		i += 1
 	}
-	return regex.as(source, ordered)
+	return out
 }
 
 /**
- * ECMAScript's own reading of grizzle's patterns, the development oracle every regex property and the reference
- * evaluator hold the engine's automata to: grizzle's grammar is ECMA-262's under its flags, so a pattern's membership
- * is RegExp's `test`, which shares no code with the engine's parser, NFA, DFA or matcher. It appears only under test/,
- * never under src/.
+ * ECMAScript's own reading of the engine's patterns, the development oracle every regex property holds the engine's
+ * automata to: the engine's grammar is ECMA-262's under its flags, so a pattern's membership is RegExp's `test`, which
+ * shares no code with the engine's parser, NFA, DFA or matcher. It appears only under test/, never beside the engine.
  */
 
 /**
@@ -89,11 +94,87 @@ const withoutComplements = (source: string): string => {
  * a rotating seed of the membership suite found as /[^]$/u refusing U+10FFFF. The flags hold neither g nor y, so a
  * test reads no lastIndex and the one RegExp answers every value alike.
  */
-export const jsMatcher = (source: string, flags: RegexFlags): ((value: string) => boolean) => {
-	const compiled = regex.as(`^[\\s\\S]*?(?:${withoutComplements(source)})`, flags)
+export const jsMatcher = (source: string, flags: MatchFlags): ((value: string) => boolean) => {
+	const compiled = regex.as(
+		`^[\\s\\S]*?(?:${withoutComplements(identityEscapesAsHex(source))})`,
+		flags
+	)
 	return (value) => compiled.test(value)
 }
 
-/** Whether ECMAScript's test finds a match of `source` under `flags` in `text` (jsMatcher). */
-export const ecmaMatches = (source: string, flags: RegexFlags, text: string): boolean =>
-	jsMatcher(source, flags)(text)
+/** A code point's hexadecimal digits, uppercase, as the printer writes them. */
+const hex = (c: number): string => Str.toUpperCase(c.toString(16))
+
+/** Whether a code unit is an ASCII digit or letter. */
+const isAsciiAlnum = (c: number): boolean =>
+	Num.between(c, { minimum: 0x30, maximum: 0x39 }) ||
+	Num.between(c, { minimum: 0x41, maximum: 0x5a }) ||
+	Num.between(c, { minimum: 0x61, maximum: 0x7a })
+
+/**
+ * The admitted source spelling (regex/parse.ts) of an ARE the printer (regex/print.ts toAre) wrote, or undefined for any other
+ * string: the printer's inverse up to spelling, written here from the printer's documented output, so the language an
+ * ARE recognizes can be analyzed again. Every construct the printer emits is respelled into the admitted grammar, which
+ * reads it as the same set of code points: `\A` and `\Z` are `^` and `$` (absolute without the `m` flag), and every
+ * escaped character, a `\X` of printable ASCII or a fixed-width `\uXXXX` or `\UXXXXXXXX`, is the `\u{H...}` escape of
+ * its code point, inside or outside a bracket expression. ASCII letters, digits and space, and the printer's own
+ * syntax (`[`, `]`, `-`, `(?:`, `)`, `|` and the quantifiers), pass through. Anything the printer never emits, such as
+ * a bare `.`, `^` or `$`, or another escape, leaves the string unread.
+ */
+export const areSource = (are: string): string | undefined => {
+	const syntax = new Set(["[", "]", "-", "(", "?", ":", ")", "|", "*", "+", "{", "}", ","])
+	/** The printer's fixed-width uppercase hexadecimal digits at `at`. */
+	const fixed = (at: number, width: number): number | undefined => {
+		const digits = Str.slice(at, at + width)(are)
+		if (digits.length !== width) {
+			return undefined
+		}
+		for (const d of digits) {
+			if (!((d >= "0" && d <= "9") || (d >= "A" && d <= "F"))) {
+				return undefined
+			}
+		}
+		return Number.parseInt(digits, 16)
+	}
+	let out = ""
+	let i = 0
+	for (let at = Str.charCodeAt(are, i); Option.isSome(at); at = Str.charCodeAt(are, i)) {
+		const code = at.value
+		const c = String.fromCharCode(code)
+		if (c !== "\\") {
+			if (!(isAsciiAlnum(code) || code === 0x20 || syntax.has(c))) {
+				return undefined
+			}
+			out += c
+			i++
+			continue
+		}
+		/** A trailing backslash escapes nothing. */
+		const escaped = Str.charCodeAt(are, i + 1)
+		if (Option.isNone(escaped)) {
+			return undefined
+		}
+		const next = String.fromCharCode(escaped.value)
+		if (next === "A" || next === "Z") {
+			out += next === "A" ? "^" : "$"
+			i += 2
+			continue
+		}
+		const width = next === "u" ? 4 : next === "U" ? 8 : 0
+		if (width > 0) {
+			const cp = fixed(i + 2, width)
+			if (cp === undefined) {
+				return undefined
+			}
+			out += `\\u{${hex(cp)}}`
+			i += 2 + width
+			continue
+		}
+		if (isAsciiAlnum(escaped.value) || escaped.value <= 0x20 || escaped.value >= 0x7f) {
+			return undefined
+		}
+		out += `\\u{${hex(escaped.value)}}`
+		i += 2
+	}
+	return out
+}
