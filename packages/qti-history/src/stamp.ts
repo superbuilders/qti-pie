@@ -5,7 +5,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { DocumentTime, documentTimeKey, timeTop } from "#qti-history/schema.ts";
 
 /**

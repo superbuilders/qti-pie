@@ -19,7 +19,7 @@ import {
   maxDocumentBytes,
   placeholderBytes,
   sourceBytesMax,
-} from "#qti-history/source-bound.ts";
+} from "#qti-history/source-bound.schema.ts";
 
 /**
  * The shortest value munge's slot rule slots in an attribute of each reference form (`admitsSlot`):

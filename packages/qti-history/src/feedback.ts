@@ -50,7 +50,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.ts";
 import { createdOrdinalOf } from "#qti-history/ordinal.ts";
 import { stampedNow } from "#qti-history/stamp.ts";

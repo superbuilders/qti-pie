@@ -6,7 +6,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { RevisionFloor, Timeback } from "#qti-history/schema.ts";
 
 /**

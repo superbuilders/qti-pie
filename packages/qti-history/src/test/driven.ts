@@ -7,7 +7,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { migrationClientOf } from "@qti-pie/qti/test/file-database.ts";
 import { Effect } from "effect";

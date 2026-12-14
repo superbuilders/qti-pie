@@ -22,7 +22,7 @@
  *
  * @module
  */
-import { reservedPrefixes } from "#qti-history/splice.ts";
+import { reservedPrefixes } from "#qti-history/bounds.schema.ts";
 
 /**
  * The most bytes upstream read of a request's body, so of one sent document, its declaration

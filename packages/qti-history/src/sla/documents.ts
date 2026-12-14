@@ -11,7 +11,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
 import { admitEntries } from "@qti-pie/qti/import/admit.ts";
 import type { Insert } from "@qti-pie/qti/import/extract.ts";

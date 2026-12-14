@@ -9,7 +9,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { Result, Schema } from "effect";
 import type { MetadataValue } from "#qti-history/metadata.ts";
 import type { TestTool, TestTools } from "#qti-history/schema.ts";

@@ -13,7 +13,7 @@ import { bounded } from "@qti-pie/qti/test/deadline.ts";
 import { fileConnections, migrationClientOf } from "@qti-pie/qti/test/file-database.ts";
 import { Effect, Result } from "effect";
 import { DatabaseError } from "pg";
-import { sourceBytesMax } from "#qti-history/source-bound.ts";
+import { sourceBytesMax } from "#qti-history/source-bound.schema.ts";
 
 /**
  * UTF-8 of exactly `sourceBytesMax` bytes: ASCII, then a two-byte `é` last.

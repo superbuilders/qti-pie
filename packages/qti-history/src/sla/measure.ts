@@ -85,7 +85,7 @@ import scanLogin from "#migrations/qti/served/scan_app.ts";
 import writerLogin from "#migrations/qti/served/writer_app.ts";
 import { timebackConnections } from "#qti-history/installations.ts";
 import { itemsMetadataMax, testItemRefsMax } from "#qti-history/logins.ts";
-import { maxDocumentBytes } from "#qti-history/source-bound.ts";
+import { maxDocumentBytes } from "#qti-history/source-bound.schema.ts";
 import type { DocumentShape, Published } from "#qti-history/sla/documents.ts";
 import {
   itemCreateOf,

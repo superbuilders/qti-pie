@@ -39,7 +39,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
 import {

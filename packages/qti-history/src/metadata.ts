@@ -11,7 +11,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { Result, Schema } from "effect";
 import { metadataFacetsOf } from "#qti-history/list-facts.ts";
 import type { DocumentMetadata, MetadataFacet, MetadataString } from "#qti-history/schema.ts";
@@ -57,7 +57,7 @@ export const canonicalGrowth = {
  * The most bytes of a metadata value's JSON source that is always stored: the canonical bound over
  * {@link canonicalGrowth}, ⌊178,956,971 × 4 / 21⌋ = 34,087,042. A longer source is stored where its
  * canonical text fits, and refused as {@link MetadataTooLong} where it does not; upstream read a
- * request's body up to 50 MiB (`maxBodyBytes` of `#qti-history/source-bound.ts`).
+ * request's body up to 50 MiB (`maxBodyBytes` of `#qti-history/source-bound.schema.ts`).
  */
 export const metadataSourceBytesMax = Math.floor(
   (metadataTextMaxBytes * canonicalGrowth.denominator) / canonicalGrowth.numerator,

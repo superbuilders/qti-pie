@@ -15,7 +15,8 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
-import { listOrderMaxBytes, titleOrderOf } from "#qti-history/fold.ts";
+import { listOrderMaxBytes } from "#qti-history/bounds.schema.ts";
+import { titleOrderOf } from "#qti-history/fold.ts";
 
 /**
  * The code points a title is built from: the lowest a text holds, ASCII on each side of `~`, `~`

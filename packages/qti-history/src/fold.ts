@@ -23,9 +23,9 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
 import { enUs } from "@qti-pie/crust/regex/ctype.ts";
 import { Option, Schema } from "effect";
+import { listOrderMaxBytes, titleMaxBytes } from "#qti-history/bounds.schema.ts";
 
 /**
  * A text lowered code point by code point as Aurora's `lower(… COLLATE "en_US.utf8")` lowered it,
@@ -44,20 +44,6 @@ export const auroraLower = (text: string): string => {
   return lowered;
 };
 
-/**
- * The most a fold lengthens a text's UTF-8, as a factor of the text's own bytes: 3, reached by
- * the musical symbols U+1D160 to U+1D164 and U+1D1BD to U+1D1C0 (4 bytes, each of which NFC
- * decomposes into three of 4, their composition excluded). A fold is NFC(L(NFC(x))), L Aurora's
- * lowercase, and its bytes are at most those of NFD(L(NFC(x))), since no character in NFC has
- * more bytes than its canonical decomposition, so composing never lengthens a text; L of a
- * character, decomposed, has at most the bytes of L of each of its decomposition's code points,
- * decomposed; and NFC(x) and x have one decomposition. So a fold's bytes are at most the sum, over
- * x's code points c, of the bytes of L of each code point of NFD(c), decomposed, which is at most
- * this factor times c's bytes. `fold-lower.test.ts` holds each step over every code point and
- * finds the factor's greatest, so a column holding a fold is bounded by its source's bound times
- * this.
- */
-export const foldGrowth = 3;
 
 /**
  * A text folded for a list's search: its NFC, lowered as Aurora lowered it, in NFC.
@@ -73,19 +59,11 @@ export const folded = (text: string): string => auroraLower(text.normalize("NFC"
  */
 const escapeFrom = 0x7e;
 
-/**
- * The most bytes of a title's order key, `ListOrderKey`'s bound (`#qti-history/schema.ts`). With an
- * identifier of `identifierMaxBytes`, the ordinal, `at` and the kind, a title index's row stays
- * within PostgreSQL's B-tree row bound (2,704 bytes at 8 KiB pages) uncompressed, which
- * `lists.db.test.ts` writes. A longer title's key is its longest prefix within it
- * ({@link titleOrderOf}).
- */
-export const listOrderMaxBytes = 2048;
 
 /**
  * A title's order key: its UTF-8 bytes, as its writer sent them, as ASCII text, each byte below
  * `~` itself and each other byte `~` and its two halves as characters of 0x40 to 0x4F, the codes of
- * as many of its leading bytes as {@link listOrderMaxBytes} holds. Each byte's code sorts as the
+ * as many of its leading bytes as `listOrderMaxBytes` (`#qti-history/bounds.schema.ts`) holds. Each byte's code sorts as the
  * byte does and no code is a prefix of another's, so two keys compare as their titles' bytes do,
  * TimeBack's `title COLLATE "C"` order, a prefix first, wherever the titles differ within the bytes
  * their keys hold; two titles that agree on those bytes have one key, and a list orders them by its
@@ -112,23 +90,10 @@ export const titleOrderOf = (title: Uint8Array): string => {
   return key;
 };
 
-/**
- * The most bytes of a title's fold: the most bytes a stored text holds, `nfcTextMaxBytes`, the
- * longest PostgreSQL's `is_normalized` checks for NFC (grizzle's `docs/limits.md`, "Sizes"). No
- * relation bounds a title, which upstream stored in no NFC, so the title's own bound is derived
- * from this one, {@link titleMaxBytes}.
- */
-export const titleFoldMaxBytes = g.nfcTextMaxBytes;
+
 
 /**
- * The most bytes of a title: the most bytes whose fold, lengthened at most {@link foldGrowth}
- * times, stays within {@link titleFoldMaxBytes}, 59,652,323. A longer title is refused
- * ({@link titleBoundBreachOf}).
- */
-export const titleMaxBytes = Math.floor(titleFoldMaxBytes / foldGrowth);
-
-/**
- * A version whose title is longer than {@link titleMaxBytes}: its fold could be longer than the most
+ * A version whose title is longer than `titleMaxBytes` (`#qti-history/bounds.schema.ts`): its fold could be longer than the most
  * bytes PostgreSQL holds as an NFC text, so no store of it can list or search it.
  */
 export class TitleTooLong extends Schema.TaggedError<TitleTooLong>()("TitleTooLong", {
@@ -145,7 +110,7 @@ export class TitleTooLong extends Schema.TaggedError<TitleTooLong>()("TitleTooLo
 }
 
 /**
- * Whether a version's title is longer than {@link titleMaxBytes}, the one check a write and the
+ * Whether a version's title is longer than `titleMaxBytes` (`#qti-history/bounds.schema.ts`), the one check a write and the
  * census make before a version's listing is stated.
  *
  * @param identifier - The document's identifier.
