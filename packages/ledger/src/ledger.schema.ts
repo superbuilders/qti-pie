@@ -1324,7 +1324,7 @@ const SessionVariableNameRules = g
   /**
    * A child's test sessions (`#sittings.ts`): each a stage's, over its item sessions.
    */
-  const sittings = sittingTablesOf(qti);
+  const sittings = sittingTablesOf(qti, learnerUnit);
 
   /**
    * CAT 1.0's registrations of the adaptive sections of the delivered tests, in no unit, a
