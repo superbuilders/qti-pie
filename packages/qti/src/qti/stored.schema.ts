@@ -1,4 +1,5 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema"
+import { rootLevel } from "#qti/level.ts"
 import { declarationLaws, declarationRelations } from "#qti/qti/declarations.schema.ts"
 import { interactionLaws, interactionRelations } from "#qti/qti/interactions.schema.ts"
 import { operatorLaws, operatorRelations } from "#qti/qti/operators.schema.ts"
@@ -45,17 +46,21 @@ export const storedLawsByName = {
 export const storedLaws: readonly g.Member[] = Object.values(storedLawsByName).flat();
 
 /**
- * The stored level of `Qti`, design T (design.md §(a)): its closed relation, a package's stored
- * texts, documents and media (`#qti/qti/package.ts`), and the facts other parts of the system
- * read, each keyed by its document and its element's position, with the keys and containments
- * among them. No relation of it is derived; the level over it (`#qti/qti/schema.ts`) holds the
- * item-trait laws, the only rules over queries. No relation is mutable: a package is published
- * whole in one transaction and never changed or removed.
+ * The stored level of `Qti`, design T (design.md §(a)), under the installation's root
+ * (`${root}_content`): its closed relation, a package's stored texts, documents and media
+ * (`#qti/qti/package.ts`), and the facts other parts of the system read, each keyed by its
+ * document and its element's position, with the keys and containments among them. No relation of it
+ * is derived; the level over it ({@link qtiOf}, `#qti/qti/schema.ts`) holds the item-trait laws,
+ * the only rules over queries. No relation is mutable: a package is published whole in one
+ * transaction and never changed or removed.
  *
- * Its layer, and its relations by name.
+ * @param root - The installation's root, which names the layer.
+ * @returns The level: its layer and its relations by name.
  */
-// INTERIM(level-convention): a level is { layer, relations }, the layer g.schema's value untouched.
-export const QtiStored = {
-  layer: g.schema("metis_content", Object.values(storedRelations), storedLaws),
-  relations: storedRelations,
-} as const;
+export const qtiStoredOf = <const Root extends string>(root: Root) =>
+  rootLevel(`${root}_content`, Object.values(storedRelations), storedLaws);
+
+/**
+ * The stored level under the root `Root`, {@link qtiStoredOf}'s.
+ */
+export type QtiStoredLevel<Root extends string> = ReturnType<typeof qtiStoredOf<Root>>;
