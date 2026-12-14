@@ -1,9 +1,18 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
 import { named } from "#ledger/laws.schema.ts"
 import { openPresentationsOf } from "#ledger/part-ends.schema.ts"
 
-export const testLawsOf = (ledger: LedgerLevel) => {
+import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
+
+/**
+ * The Sessions level of the installation whose root is `Root`: the ledger's stored relations with
+ * its derived item sessions (`#ledger/item-sessions.ts`).
+ *
+ * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
+ */
+type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>
+
+export const testLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,
@@ -36,7 +45,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * item's, its own package, the test's or the one a `qti-package:` ref names (spec reading
    * `package-item-ref`); `testPackage` and `test` the test's; `part` its part's start.
    */
-  const sittingMembers = g.query("sittingMembers", ledger).rule((r) => {
+  const sittingMembers = g.query("sittingMembers", ledger.layer).rule((r) => {
     const { child, stage, package: testPackage, path: test } = r.vars({ sitting: TestSession }).sitting;
     const { document, itemPackage, part } = r.vars({ member: TestMember }).member;
 
@@ -53,7 +62,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * its engine's to draw. A pool item is after its own section, so every pool item of an open
    * section is one.
    */
-  const pastOpenSection = g.query("pastOpenSection", ledger).rule((r) => {
+  const pastOpenSection = g.query("pastOpenSection", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path: test } = r.vars({ openSectionSitting: TestSession }).openSectionSitting;
     const { start } = r.vars({ pastOpenMember: TestMember }).pastOpenMember;
     const { part, section } = r.vars({ openSection: AdaptiveSection }).openSection;
@@ -76,7 +85,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * section before it is open ({@link pastOpenSection}); `section` its section's place,
    * `testPackage` and `test` the test's.
    */
-  const owedMembers = g.query("owedMembers", ledger).rule((r) => {
+  const owedMembers = g.query("owedMembers", ledger.layer).rule((r) => {
     const { child, stage, package: testPackage, path: test } = r.vars({ owingSitting: TestSession }).owingSitting;
     const { document, itemPackage, section, start } = r.vars({ owedMember: TestMember }).owedMember;
 
@@ -146,7 +155,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * (`ShuffleRank`). An adaptive section's members are its pool items, which no sitting owes, so
    * its engine's order is never a rank's.
    */
-  const shuffledMembers = g.query("shuffledMembers", ledger).rule((r) => {
+  const shuffledMembers = g.query("shuffledMembers", ledger.layer).rule((r) => {
     const {
       child,
       stage,
@@ -167,7 +176,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   /**
    * Each attempt of a sitting's item session, with its stage.
    */
-  const testAttempts = g.query("testAttempts", ledger).rule((r) => {
+  const testAttempts = g.query("testAttempts", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ attempt: ResponseSnapshot }).attempt;
 
     return r
@@ -241,7 +250,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   /**
    * Each sitting's member that has its attempt.
    */
-  const attemptedMembers = g.query("attemptedMembers", ledger).rule((r) => {
+  const attemptedMembers = g.query("attemptedMembers", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ attempt: testAttempts.bind({}) }).attempt;
 
     return r
@@ -253,7 +262,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   /**
    * Each sitting's member the candidate has been shown.
    */
-  const presentedMembers = g.query("presentedMembers", ledger).rule((r) => {
+  const presentedMembers = g.query("presentedMembers", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ presented: TestPresented }).presented;
 
     return r
@@ -265,7 +274,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   /**
    * Each sitting's member with a save.
    */
-  const savedMembers = g.query("savedMembers", ledger).rule((r) => {
+  const savedMembers = g.query("savedMembers", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ save: ResponseSnapshot }).save;
 
     return r
@@ -278,7 +287,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   /**
    * Each sitting with an attempt of a member of a simultaneous part, by that part's place.
    */
-  const simultaneousAttempts = g.query("simultaneousAttempts", ledger).rule((r) => {
+  const simultaneousAttempts = g.query("simultaneousAttempts", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ attempt: testAttempts.bind({}) }).attempt;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
@@ -289,7 +298,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("simultaneous"),
+        submission: SubmissionMode.value.simultaneous,
       })
       .project({ child, part, stage });
   });
@@ -298,19 +307,19 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   /**
    * Each presented member of a simultaneous part of a sitting that has ended (its `PartEnd`).
    */
-  const endedPresentations = g.query("endedPresentations", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presented: openPresented }).presented;
+  const endedPresentations = g.query("endedPresentations", ledger.layer).rule((r) => {
+    const { child, stage, package: pkg, path } = r.vars({ presented: openPresented.bind({}) }).presented;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
-      .atom(openPresented, { child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), { child, package: pkg, path, stage })
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("simultaneous"),
+        submission: SubmissionMode.value.simultaneous,
       })
       .project({ child, package: pkg, path, stage });
   });
@@ -323,20 +332,20 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * an end (`#ledger/grading/writes.ts` closeOf), and none leaves a member it submits open past
    * it, which no later write could close ("Ended part never saved").
    */
-  const closedPresentations = g.query("closedPresentations", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presentedNonlinear: openPresented }).presentedNonlinear;
+  const closedPresentations = g.query("closedPresentations", ledger.layer).rule((r) => {
+    const { child, stage, package: pkg, path } = r.vars({ presentedNonlinear: openPresented.bind({}) }).presentedNonlinear;
     const { test, testPackage, part } = r.vars({ nonlinearMember: sittingMembers.bind({}) }).nonlinearMember;
 
     return r
-      .atom(openPresented, { child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), { child, package: pkg, path, stage })
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
-        navigation: NavigationMode.handle("nonlinear"),
+        navigation: NavigationMode.value.nonlinear,
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("individual"),
+        submission: SubmissionMode.value.individual,
       })
       .project({ child, package: pkg, path, stage });
   });
@@ -347,14 +356,14 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * presentation of another member of the sitting. The two instants are the sitting's one clock
    * (`TestMoment`), so their order is the order the presentations were committed.
    */
-  const movesOn = g.query("movesOn", ledger).rule((r) => {
-    const { child, stage, package: pkg, path, at } = r.vars({ before: openPresented }).before;
-    const later = r.vars({ later: openPresented }).later;
+  const movesOn = g.query("movesOn", ledger.layer).rule((r) => {
+    const { child, stage, package: pkg, path, at } = r.vars({ before: openPresented.bind({}) }).before;
+    const later = r.vars({ later: openPresented.bind({}) }).later;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
-      .atom(openPresented, { at, child, package: pkg, path, stage })
-      .atom(openPresented, {
+      .atom(openPresented.bind({}), { at, child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), {
         at: later.at,
         child,
         package: later.package,
@@ -365,11 +374,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .select(g.or(g.ne(pkg, later.package), g.ne(path, later.path)))
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(TestPart, {
-        navigation: NavigationMode.handle("linear"),
+        navigation: NavigationMode.value.linear,
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("individual"),
+        submission: SubmissionMode.value.individual,
       })
       .project({ child, package: pkg, path, stage });
   });
@@ -387,15 +396,15 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * part's first member has its predecessor in the part before it, so no row: the order of parts is
    * "Parts in turn" (`#ledger/part-ends.ts`).
    */
-  const linearPreceding = g.query("linearPreceding", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presentedLater: openPresented }).presentedLater;
+  const linearPreceding = g.query("linearPreceding", ledger.layer).rule((r) => {
+    const { child, stage, package: pkg, path } = r.vars({ presentedLater: openPresented.bind({}) }).presentedLater;
     const { package: testPackage, path: test } = r.vars({ linearSitting: TestSession }).linearSitting;
     const { prior } = r.vars({ shownPlace: MemberPlace }).shownPlace;
     const before = r.vars({ beforePlace: MemberPlace }).beforePlace;
     const { part } = r.vars({ laterPart: TestMember }).laterPart;
 
     return r
-      .atom(openPresented, { child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), { child, package: pkg, path, stage })
       .atom(TestSession, { child, package: testPackage, path: test, stage })
       .atom(MemberPlace, { child, package: pkg, path, prior, stage })
       .atom(MemberPlace, {
@@ -421,7 +430,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         path: test,
       })
       .atom(TestPart, {
-        navigation: NavigationMode.handle("linear"),
+        navigation: NavigationMode.value.linear,
         package: testPackage,
         path: test,
         start: part,
@@ -437,7 +446,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * (held to the test's rows by "Placed at its item ref"), never from the test's members by
    * document.
    */
-  const placeSteps = g.query("placeSteps", ledger).rule((r) => {
+  const placeSteps = g.query("placeSteps", ledger.layer).rule((r) => {
     const { child, stage, package: testPackage, path: test } = r.vars({ steppedSitting: TestSession }).steppedSitting;
     const later = r.vars({ laterPlaced: MemberPlace }).laterPlaced;
     const earlier = r.vars({ earlierPlaced: MemberPlace }).earlierPlaced;
@@ -481,7 +490,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
 
   /** The rules of RefSteps, one per arm of its union. */
 const RefStepsRules = g
-      .query("RefStepsRules", ledger)
+      .query("RefStepsRules", ledger.layer)
       .rule((r) => {
         const { child, stage, from, to, section, next } = r.vars({ crossingStep: placeSteps.bind({}) }).crossingStep;
         const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ crossingMembers: placeSteps.bind({}) }).crossingMembers;

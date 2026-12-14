@@ -77,31 +77,8 @@
  * Instants are microseconds on the database's clock; a duration is the difference of two instants
  * of the sitting's clock, read as the bigint it is (`Type.base`).
  */
-
-
-
-import { itemSessionsOf } from "#ledger/item-sessions.ts";
-
-
-
-
-
-
-
-
-
-
-
-
-
-/**
- * The Sessions level the delivery level extends: the ledger's stored relations with its derived
- * item sessions (`#ledger/item-sessions.ts`).
- */
 import { PieceStart, PieceEnd, LastBeacon } from "./delivery.schema.ts"
 export * from "./delivery.schema.ts"
-
-export type LedgerLevel = ReturnType<typeof itemSessionsOf>;
 
 
 

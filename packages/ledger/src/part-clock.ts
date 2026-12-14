@@ -25,32 +25,19 @@
 import * as g from "@bjornpagen/grizzle/schema";
 
 import type { SittingTerms } from "#ledger/saved-rows.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { asMicros, Micros, PartEndedBy, toMicros } from "#ledger/sittings.ts";
-import { TestPartTitle } from "../../qti/src/qti/tests.ts"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
+import { asMicros, Micros, PartEndedBy } from "#ledger/sittings.ts";
 import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "./part-clock.schema.ts"
 export * from "./part-clock.schema.ts"
+
+/**
+ * The read a nested relation starts from, as a parent query's `.nest` hands it to each child with
+ * the parent's parameters, over the layer whose relations `N` names: Next exports no name for it
+ * (grizzle query.ts `Read`).
+ */
+type ChildRead<N extends string> = Parameters<
+  Parameters<ReturnType<g.QueryBody<N, g.ParamSpecs>["rule"]>["nest"]>[0][string]
+>[0];
 
 /**
  * The parts of a sitting with their clocks, the read an application attaches under its own read of
@@ -75,9 +62,10 @@ export * from "./part-clock.schema.ts"
  * at the part's key, so each row holds exactly one of each.
  *
  * @param delivery The delivery level.
- * @returns The read of a sitting's parts, by the sitting's key.
+ * @returns The read of a sitting's parts, a nested relation of the parent's read of a sitting
+ *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's key.
  */
-export const partClockOf = (delivery: DeliveryLevel) => {
+export const partClockOf = <const Root extends string>(delivery: DeliveryLevel<Root>) => {
   const {
     PartBudget,
     PartClock,
@@ -99,7 +87,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * Each part of each sitting's test, with the sitting and its test: what each read restricts to
    * its own sitting, by its parent's key, in its own rules.
    */
-  const sittingParts = g.query("sittingParts", delivery).rule((r) => {
+  const sittingParts = g.query("sittingParts", delivery.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ clockTest: TestSession }).clockTest;
     const { start: part, part: identifier, navigation, submission } = r.vars({ clockPart: TestPart }).clockPart;
 
@@ -121,9 +109,9 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * session, a later one at the end of the part before it (`PriorPart`), each by its key.
    */
   const enteredParts = g
-    .query("enteredParts", delivery)
+    .query("enteredParts", delivery.layer)
     .rule((r) => {
-      const parts = sittingParts;
+      const parts = sittingParts.bind({});
       const { child, stage, package: pkg, path, part } = r.vars({ enteredFirst: parts }).enteredFirst;
 
       return r
@@ -133,7 +121,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .project({ child, part, stage });
     })
     .rule((r) => {
-      const parts = sittingParts;
+      const parts = sittingParts.bind({});
       const { child, stage, package: pkg, path, part } = r.vars({ enteredLater: parts }).enteredLater;
       const { prior } = r.vars({ enteredAfter: PriorPart }).enteredAfter;
 
@@ -148,7 +136,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * Each ended part whose time ran out by its stop (`PartStop`, its end or a later sign of presence
    * committed before it): the end by time.
    */
-  const endedByTime = g.query("endedByTime", delivery).rule((r) => {
+  const endedByTime = g.query("endedByTime", delivery.layer).rule((r) => {
     const { child, stage, part, at } = r.vars({ timedOutStop: PartStop }).timedOutStop;
     const { at: ranOut } = r.vars({ timedOutRunOut: PartRunOut }).timedOutRunOut;
 
@@ -164,30 +152,30 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * else its writer's `by`, three rules apart by the negation of the end by time.
    */
   const partEnds = g
-    .query("partEnds", delivery)
+    .query("partEnds", delivery.layer)
     .rule((r) => {
       const { at, child, part, stage } = r.vars({ endByTime: PartEnd }).endByTime;
 
       return r
         .atom(PartEnd, { at, child, part, stage })
         .atom(endedByTime.bind({}), { child, part, stage })
-        .project({ at, by: PartEndedBy.handle("time"), child, part, stage });
+        .project({ at, by: PartEndedBy.value.time, child, part, stage });
     })
     .rule((r) => {
       const { at, child, part, stage } = r.vars({ endByCandidate: PartEnd }).endByCandidate;
 
       return r
-        .atom(PartEnd, { at, by: PartEndBy.handle("candidate"), child, part, stage })
+        .atom(PartEnd, { at, by: PartEndBy.value.candidate, child, part, stage })
         .select(r.antijoin(endedByTime.bind({}), { child, part, stage }))
-        .project({ at, by: PartEndedBy.handle("candidate"), child, part, stage });
+        .project({ at, by: PartEndedBy.value.candidate, child, part, stage });
     })
     .rule((r) => {
       const { at, child, part, stage } = r.vars({ endByEvent: PartEnd }).endByEvent;
 
       return r
-        .atom(PartEnd, { at, by: PartEndBy.handle("event"), child, part, stage })
+        .atom(PartEnd, { at, by: PartEndBy.value.event, child, part, stage })
         .select(r.antijoin(endedByTime.bind({}), { child, part, stage }))
-        .project({ at, by: PartEndedBy.handle("event"), child, part, stage });
+        .project({ at, by: PartEndedBy.value.event, child, part, stage });
     });
 
   /**
@@ -196,7 +184,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * and ended with no clock, an untimed clock or a timed one.
    */
   const standings = g
-    .query("standings", delivery)
+    .query("standings", delivery.layer)
     .rule((r) => {
       const { child, part, stage } = r.vars({ entryPart: sittingParts.bind({}) }).entryPart;
 
@@ -205,10 +193,10 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .select(r.antijoin(enteredParts.bind({}), { child, part, stage }))
         .project({
           child,
-          counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
           part,
           stage,
-          standing: PartStanding.make("entry", {}),
+          standing: PartStanding.make.entry({}),
         });
     })
     .rule((r) => {
@@ -221,8 +209,8 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartClock, key)))
         .project({
           ...key,
-          counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
-          standing: PartStanding.make("open", {}),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
+          standing: PartStanding.make.open({}),
         });
     })
     .rule((r) => {
@@ -245,7 +233,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 )),
             ),
           ),
-          standing: PartStanding.make("open", {}),
+          standing: PartStanding.make.open({}),
         });
     })
     .rule((r) => {
@@ -270,7 +258,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 )),
             ),
           ),
-          standing: PartStanding.make("openFloored", {
+          standing: PartStanding.make.openFloored({
             unlockAt: g.add(
               g.cast(g.numeric, g.lower(during)),
               g.sub(floor, banked),
@@ -306,7 +294,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
               g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("openTimed", {
+          standing: PartStanding.make.openTimed({
             endsAt: g.add(
               g.cast(g.numeric, g.lower(during)),
               g.sub(micros, banked),
@@ -344,7 +332,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
               g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("openTimedFloored", {
+          standing: PartStanding.make.openTimedFloored({
             endsAt: g.add(
               g.cast(g.numeric, g.lower(during)),
               g.sub(micros, banked),
@@ -367,8 +355,8 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .select(r.antijoin(PartClock, key))
         .project({
           ...key,
-          counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
-          standing: PartStanding.make("ended", { at, by }),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
+          standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
@@ -393,7 +381,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 )),
             ),
           ),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
@@ -425,7 +413,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
               g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     });
 
@@ -434,7 +422,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * row only for a part that writes `title`).
    */
   const titles = g
-    .query("titles", delivery)
+    .query("titles", delivery.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ titledPart: TestPart }).titledPart;
       const { title } = r.vars({ partTitle: TestPartTitle }).partTitle;
@@ -442,7 +430,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestPartTitle, { package: pkg, path, start: part, title })
-        .project({ package: pkg, part, path, title: PartTitle.make("titled", { title }) });
+        .project({ package: pkg, part, path, title: PartTitle.make.titled({ title }) });
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ untitledPart: TestPart }).untitledPart;
@@ -450,14 +438,14 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(TestPart, { package: pkg, path, start: part })
         .select(r.antijoin(TestPartTitle, { package: pkg, path, start: part }))
-        .project({ package: pkg, part, path, title: PartTitle.make("untitled", {}) });
+        .project({ package: pkg, part, path, title: PartTitle.make.untitled({}) });
     });
 
   /**
    * Each test part's place in its sitting's order, two rules apart by the negation of its range.
    */
   const placements = g
-    .query("placements", delivery)
+    .query("placements", delivery.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ placedPart: TestPart }).placedPart;
       const { first, last } = r.vars({ partQuestions: PartRange }).partQuestions;
@@ -469,7 +457,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
           package: pkg,
           part,
           path,
-          questions: PartQuestions.make("placed", { first, last }),
+          questions: PartQuestions.make.placed({ first, last }),
         });
     })
     .rule((r) => {
@@ -478,7 +466,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(TestPart, { package: pkg, path, start: part })
         .select(r.antijoin(PartRange, { package: pkg, part, path }))
-        .project({ package: pkg, part, path, questions: PartQuestions.make("memberless", {}) });
+        .project({ package: pkg, part, path, questions: PartQuestions.make.memberless({}) });
     });
 
   /**
@@ -486,7 +474,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * unlimited grant, and neither, which "One budget a part" keeps apart.
    */
   const limits = g
-    .query("limits", delivery)
+    .query("limits", delivery.layer)
     .rule((r) => {
       const { child, part, stage } = r.vars({ budgetedPart: sittingParts.bind({}) }).budgetedPart;
       const key = { child, part, stage };
@@ -496,7 +484,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .atom(sittingParts.bind({}), key)
         .atom(PartBudget, { ...key, micros })
         .select(r.antijoin(PartRunOut, key))
-        .project({ ...key, limit: PartLimit.make("budgeted", { micros }) });
+        .project({ ...key, limit: PartLimit.make.budgeted({ micros }) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ ranOutPart: sittingParts.bind({}) }).ranOutPart;
@@ -508,7 +496,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .atom(sittingParts.bind({}), key)
         .atom(PartBudget, { ...key, micros })
         .atom(PartRunOut, { ...key, at })
-        .project({ ...key, limit: PartLimit.make("ranOut", { at, micros }) });
+        .project({ ...key, limit: PartLimit.make.ranOut({ at, micros }) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ unlimitedPart: sittingParts.bind({}) }).unlimitedPart;
@@ -517,7 +505,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .atom(PartUnlimited, key)
-        .project({ ...key, limit: PartLimit.make("unlimited", {}) });
+        .project({ ...key, limit: PartLimit.make.unlimited({}) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ untimedPart: sittingParts.bind({}) }).untimedPart;
@@ -526,14 +514,14 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .select(g.and(r.antijoin(PartBudget, key), r.antijoin(PartUnlimited, key)))
-        .project({ ...key, limit: PartLimit.make("untimed", {}) });
+        .project({ ...key, limit: PartLimit.make.untimed({}) });
     });
 
   /**
    * Each sitting's part's minimum time, two rules apart by the negation of `PartMinimum`.
    */
   const floors = g
-    .query("floors", delivery)
+    .query("floors", delivery.layer)
     .rule((r) => {
       const { child, part, stage } = r.vars({ flooredPart: sittingParts.bind({}) }).flooredPart;
       const key = { child, part, stage };
@@ -542,7 +530,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .atom(PartMinimum, { ...key, micros })
-        .project({ ...key, minimum: PartFloor.make("floored", { micros }) });
+        .project({ ...key, minimum: PartFloor.make.floored({ micros }) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ unflooredPart: sittingParts.bind({}) }).unflooredPart;
@@ -551,12 +539,11 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .select(r.antijoin(PartMinimum, key))
-        .project({ ...key, minimum: PartFloor.make("unfloored", {}) });
+        .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
-  return (sitting: SittingTerms) =>
-    g
-      .query(__v1_query_name__awaits_query_name(), delivery)
+  return (child: ChildRead<DeliveryLevel<Root>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
+    child
       .rule((r) => {
         const row = r.vars({ clockSittingPart: sittingParts.bind({}) }).clockSittingPart;
         const key = { child: row.child, part: row.part, stage: row.stage };

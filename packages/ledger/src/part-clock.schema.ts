@@ -1,6 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { Micros, PartEndedBy } from "#ledger/sittings.schema.ts"
-import { TestPartTitle } from "../../qti/src/qti/tests.schema.ts"
+import { TestPartTitle } from "@qti-pie/qti/qti/tests.schema.ts"
 
 /**
  * The arms of {@link PartTitle}.

@@ -1,15 +1,15 @@
 import * as g from "@bjornpagen/grizzle/schema"
+import { levelOver } from "@qti-pie/qti/level.ts"
 import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import type { ledgerOf } from "#ledger/ledger.ts"
-import { OutcomeBaseType, OutcomeBaseTypeKind, OutcomeInterpretation, OutcomeInterpretationKind, OutcomeLongInterpretation, OutcomeLongInterpretationKind, OutcomeMasteryValue, OutcomeMasteryValueKind, OutcomeNormalMaximum, OutcomeNormalMaximumKind, OutcomeNormalMinimum, OutcomeNormalMinimumKind } from "#ledger/cat-sessions.schema.ts"
-import { PartFloor, PartFloorKind, PartLimit, PartLimitKind, PartQuestions, PartQuestionsKind, PartStanding, PartStandingKind, PartTitle, PartTitleKind } from "#ledger/part-clock.schema.ts"
+import type { LedgerLevel } from "#ledger/ledger.schema.ts"
 import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.schema.ts"
 import { applicationOperandRelationsOf } from "#ledger/operands.schema.ts"
 import { resultRelationsOf } from "#ledger/results.schema.ts"
 import { servableOf } from "#ledger/servable.schema.ts"
+import { sessionAttemptsOf } from "#ledger/session-attempts.schema.ts"
 import { sessionControlsOf } from "#ledger/session-control.schema.ts"
 import { asMicros, clockTop } from "#ledger/sittings.schema.ts"
 import { testLawsOf } from "#ledger/test-laws.schema.ts"
@@ -61,14 +61,18 @@ export const PieceEnd = named(
 );
 
 /**
- * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`).
+ * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`):
+ * `${root}_sessions`, then `${root}_delivery` over it, so one factory serves every installation
+ * that composes it.
  *
- * @param stored The Ledger level, the installation's composition of qti-pie's levels below this
+ * @param root The installation's root, which names its layers.
+ * @param base The Ledger level, the installation's composition of qti-pie's levels below this
  *   one.
- * @returns The Delivery level.
+ * @returns The Delivery level: its layer, and its relations by name, the levels' below it among
+ *   them.
  */
-export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
-  const ledger = itemSessionsOf(stored);
+export const deliveryOf = <const Root extends string>(root: Root, base: LedgerLevel<Root>) => {
+  const ledger = itemSessionsOf(root, base);
   const {
     AdaptivePoolItem,
     AdaptiveSection,
@@ -159,7 +163,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    *   by its own processing is delivered whatever it holds.
    */
   const undeliveredTests = g
-    .query("undeliveredTests", ledger)
+    .query("undeliveredTests", ledger.layer)
     .rule((r) => {
       const { package: pkg, path } = r.vars({ undeliveredTest: UndeliverableTest }).undeliveredTest;
 
@@ -227,7 +231,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * no end yet; it is read only from recorded instants, never the clock, so a read of a sitting is
    * a function of its facts.
    */
-  const presentedSpans = g.query("presentedSpans", ledger).rule((r) => {
+  const presentedSpans = g.query("presentedSpans", ledger.layer).rule((r) => {
     const { child, stage, at, k, package: pkg, path } = r.vars({ spanPresented: TestPresented }).spanPresented;
     const { at: next } = r.vars({ spanNext: TestMoment }).spanNext;
 
@@ -242,7 +246,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * Each response snapshot of a sitting's item session, with its stage: a save or an attempt, the
    * candidate's or the end's.
    */
-  const testSnapshots = g.query("testSnapshots", ledger).rule((r) => {
+  const testSnapshots = g.query("testSnapshots", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ testSnapshot: ResponseSnapshot }).testSnapshot;
 
     return r
@@ -261,7 +265,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * never as one clock's order; the end's attempts share the end's instant.
    */
   const sessionSnapshots = g
-    .query("sessionSnapshots", ledger)
+    .query("sessionSnapshots", ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ openSnapshot: testSnapshots.bind({}) }).openSnapshot;
       const { k, at: began } = r.vars({ openVisit: TestVisit }).openVisit;
@@ -315,7 +319,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * nothing past the candidate's last sign.
    */
   const lastPresences = g
-    .query("lastPresences", ledger)
+    .query("lastPresences", ledger.layer)
     .rule((r) => {
       const { child, stage, k } = r.vars({ signedVisit: TestVisit }).signedVisit;
       const { n } = r.vars({ signedSessionLast: PresenceSessionLast }).signedSessionLast;
@@ -345,7 +349,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * Each member's part, by its test and its item, its package and its document, as distinct values,
    * which a fold binds whole: a test names an item once (pantry's TestMember).
    */
-  const memberParts = g.query("memberParts", ledger).rule((r) => {
+  const memberParts = g.query("memberParts", ledger.layer).rule((r) => {
     const { document, itemPackage, package: pkg, part, path } = r.vars({ memberPart: SittingMember }).memberPart;
 
     return r
@@ -362,7 +366,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * that part of the test" (§7.40).
    */
   const timedParts = g
-    .query("timedParts", ledger)
+    .query("timedParts", ledger.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ ownLimitPart: TestPart }).ownLimitPart;
       const { seconds } = r.vars({ ownLimit: MaxTime }).ownLimit;
@@ -388,7 +392,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * Each timed part of a sitting's test ({@link timedParts}), by the sitting and the part's place,
    * with its `max-time` in seconds.
    */
-  const timedSittingParts = g.query("timedSittingParts", ledger).rule((r) => {
+  const timedSittingParts = g.query("timedSittingParts", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ timedSitting: TestSession }).timedSitting;
     const { part, seconds } = r.vars({ timedSittingPart: timedParts.bind({}) }).timedSittingPart;
 
@@ -408,7 +412,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * extends the maximum alone (AfA PNP 3.0 Table 4.1.20; spec reading `min-time-floor`).
    */
   const minimumParts = g
-    .query("minimumParts", ledger)
+    .query("minimumParts", ledger.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ ownMinimumPart: TestPart }).ownMinimumPart;
       const { seconds } = r.vars({ ownMinimum: MinTime }).ownMinimum;
@@ -438,7 +442,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * the part, which the fold proves (grizzle keys a derived relation by what its definition proves,
    * and a union of the two scopes proves none), each folding the one `min-time` its part has.
    */
-  const sittingMinimums = g.query("sittingMinimums", ledger).rule((r) => {
+  const sittingMinimums = g.query("sittingMinimums", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ minimumSitting: TestSession }).minimumSitting;
     const { part, seconds } = r.vars({ minimumPart: minimumParts.bind({}) }).minimumPart;
 
@@ -457,7 +461,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
   /** The rules of PartAllowance, one per arm of its union. */
 const PartAllowanceRules = g
-      .query("PartAllowanceRules", ledger)
+      .query("PartAllowanceRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part } = r.vars({ budgetAllowance: PartBudget }).budgetAllowance;
 
@@ -524,7 +528,7 @@ const PartAllowanceRules = g
    * its reading is clamped to the next part's start (`#ledger/sitting-programs.ts` presenceAt).
    * One probe of the end by its key.
    */
-  const partStops = g.query("partStops", ledger).rule((r) => {
+  const partStops = g.query("partStops", ledger.layer).rule((r) => {
     const { child, stage, part, at, reach } = r.vars({ stoppedEnd: PartEnd }).stoppedEnd;
 
     return r.atom(PartEnd, { at, child, part, reach, stage }).project({
@@ -549,7 +553,7 @@ const PartAllowanceRules = g
    * each part's stop by its key.
    */
   const partStarts = g
-    .query("partStarts", ledger)
+    .query("partStarts", ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ firstPartSitting: TestSession }).firstPartSitting;
       const { start: part } = r.vars({ firstPart: TestPart }).firstPart;
@@ -559,17 +563,17 @@ const PartAllowanceRules = g
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { at, child, k: 0n, stage })
-        .select(r.antijoin(parts.priorParts, { package: pkg, part, path }))
+        .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
         .project({ at: at, child, part, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ laterPartSitting: TestSession }).laterPartSitting;
-      const { part, prior } = r.vars({ laterPart: parts.priorParts }).laterPart;
+      const { part, prior } = r.vars({ laterPart: parts.priorParts.bind({}) }).laterPart;
       const { at } = r.vars({ priorPartStop: partStops.bind({}) }).priorPartStop;
 
       return r
         .atom(TestSession, { child, package: pkg, path, stage })
-        .atom(parts.priorParts, { package: pkg, part, path, prior })
+        .atom(parts.priorParts.bind({}), { package: pkg, part, path, prior })
         .atom(partStops.bind({}), { at, child, part: prior, stage })
         .project({ at, child, part, stage });
     });
@@ -592,7 +596,7 @@ const PartAllowanceRules = g
    * OnScreenTime}).
    */
   const partPieces = g
-    .query("partPieces", ledger)
+    .query("partPieces", ledger.layer)
     .rule((r) => {
       const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts.bind({}) }).openPieceStart;
       const { during } = r.vars({ openPieceWindow: Presence }).openPieceWindow;
@@ -653,7 +657,7 @@ const PartAllowanceRules = g
    * the part's pieces up to and including it, in order of their starts, and `before`, the sum of
    * those before it.
    */
-  const piecesThrough = g.query("piecesThrough", ledger).rule((r) => {
+  const piecesThrough = g.query("piecesThrough", ledger.layer).rule((r) => {
     const through = PieceThrough;
     const { child, stage, part, during, from, to, through: sum } = r.vars({ pieceThrough: through }).pieceThrough;
 
@@ -726,7 +730,7 @@ const PartAllowanceRules = g
    * the earlier stretches, `banked`. The beacon never changes a clock that ran out, so the instant
    * stands once known.
    */
-  const clockRunOuts = g.query("clockRunOuts", ledger).rule((r) => {
+  const clockRunOuts = g.query("clockRunOuts", ledger.layer).rule((r) => {
     const { child, stage, part, banked, during } = r.vars({ runOutClock: PartClock }).runOutClock;
     const { micros } = r.vars({ runOutClockBudget: PartBudget }).runOutClockBudget;
     const lower = g.lower(during);
@@ -838,7 +842,7 @@ const PartAllowanceRules = g
    * opened after the part's start, and every window before it ended before the start.
    */
   const partAnchors = g
-    .query("partAnchors", ledger)
+    .query("partAnchors", ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ anchoredSitting: TestSession }).anchoredSitting;
       const { start: part } = r.vars({ anchoredFirstPart: TestPart }).anchoredFirstPart;
@@ -847,17 +851,17 @@ const PartAllowanceRules = g
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { child, k: 0n, stage })
-        .select(r.antijoin(parts.priorParts, { package: pkg, part, path }))
+        .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
         .project({ child, part, stage, window: g.natural.of(0n) });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ anchoredLaterSitting: TestSession }).anchoredLaterSitting;
-      const { part, prior } = r.vars({ anchoredLaterPart: parts.priorParts }).anchoredLaterPart;
+      const { part, prior } = r.vars({ anchoredLaterPart: parts.priorParts.bind({}) }).anchoredLaterPart;
       const { window } = r.vars({ anchoredPriorEnd: PartEnd }).anchoredPriorEnd;
 
       return r
         .atom(TestSession, { child, package: pkg, path, stage })
-        .atom(parts.priorParts, { package: pkg, part, path, prior })
+        .atom(parts.priorParts.bind({}), { package: pkg, part, path, prior })
         .atom(PartEnd, { child, part: prior, stage, window })
         .project({ child, part, stage, window });
     });
@@ -925,7 +929,7 @@ const PartAllowanceRules = g
 
   /** The rules of ClockReach, one per arm of its union. */
 const ClockReachRules = g
-      .query("ClockReachRules", ledger)
+      .query("ClockReachRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part, during, window: n } = r.vars({ openReachClock: PartClock }).openReachClock;
         const { during: window } = r.vars({ openReachWindow: Presence }).openReachWindow;
@@ -1015,7 +1019,7 @@ const ClockReachRules = g
 
   /** The rules of FirstWindow, one per arm of its union. */
 const FirstWindowRules = g
-      .query("FirstWindowRules", ledger)
+      .query("FirstWindowRules", ledger.layer)
       .rule((r) => {
         const { at: start, child, part, stage } = r.vars({ firstStretchStart: partStarts.bind({}) }).firstStretchStart;
         const { window: first } = r.vars({ firstStretchWindow: PartStretch }).firstStretchWindow;
@@ -1071,14 +1075,14 @@ const FirstWindowRules = g
 
   /** The rules of MinimumEnd, one per arm of its union. */
 const MinimumEndRules = g
-      .query("MinimumEndRules", ledger)
+      .query("MinimumEndRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumEnd: PartEnd }).minimumEnd;
         const { micros } = r.vars({ minimumOfEnd: sittingMinimums.bind({}) }).minimumOfEnd;
         const { banked, during } = r.vars({ minimumClock: PartClock }).minimumClock;
 
         return r
-          .atom(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
+          .atom(PartEnd, { by: PartEndBy.value.candidate, child, part, stage })
           .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .atom(PartClock, { banked, child, during, part, stage })
           .project({
@@ -1100,7 +1104,7 @@ const MinimumEndRules = g
         const { micros } = r.vars({ minimumOfUnclockedEnd: sittingMinimums.bind({}) }).minimumOfUnclockedEnd;
 
         return r
-          .atom(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
+          .atom(PartEnd, { by: PartEndBy.value.candidate, child, part, stage })
           .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
@@ -1203,7 +1207,7 @@ const MinimumEndRules = g
 
   /** The rules of UnclockedEnded, one per arm of its union. */
 const UnclockedEndedRules = g
-      .query("UnclockedEndedRules", ledger)
+      .query("UnclockedEndedRules", ledger.layer)
       .rule((r) => {
         const { at: start, child, part, stage } = r.vars({ unclockedEndedStart: partStarts.bind({}) }).unclockedEndedStart;
         const { at: stop } = r.vars({ unclockedEndedStop: partStops.bind({}) }).unclockedEndedStop;
@@ -1299,14 +1303,14 @@ const UnclockedEndedRules = g
    * candidate is presented is its engine's to decide, so neither its places nor a later part's are
    * known before its candidate session ends.
    */
-  const memberPlaces = g.query("memberPlaces", ledger).rule((r) => {
+  const memberPlaces = g.query("memberPlaces", ledger.layer).rule((r) => {
     const { package: pkg, part, path, start } = r.vars({ placedMember: TestMember }).placedMember;
 
     return r
       .atom(TestMember, { package: pkg, part, path, start })
       .project({ package: pkg, part, path, start });
   });
-  const adaptiveOnward = g.query("adaptiveOnward", ledger).rule((r) => {
+  const adaptiveOnward = g.query("adaptiveOnward", ledger.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ adaptiveOnward: TestPart }).adaptiveOnward;
     const { part } = r.vars({ adaptiveBefore: AdaptiveSection }).adaptiveBefore;
 
@@ -1316,7 +1320,7 @@ const UnclockedEndedRules = g
       .select(g.le(part, start))
       .project({ package: pkg, path, start });
   });
-  const testParts = g.query("testParts", ledger).rule((r) => {
+  const testParts = g.query("testParts", ledger.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ rangedPart: TestPart }).rangedPart;
 
     return r
@@ -1324,7 +1328,7 @@ const UnclockedEndedRules = g
       .select(r.antijoin(adaptiveOnward.bind({}), { package: pkg, path, start }))
       .project({ package: pkg, path, start });
   });
-  const throughCounts = g.query("throughCounts", ledger).rule((r) => {
+  const throughCounts = g.query("throughCounts", ledger.layer).rule((r) => {
     const { package: pkg, path, start: part } = r.vars({ throughPart: testParts.bind({}) }).throughPart;
     const member = r.vars({ throughMember: memberPlaces.bind({}) }).throughMember;
 
@@ -1334,7 +1338,7 @@ const UnclockedEndedRules = g
       .select(g.le(member.part, part))
       .project({ package: pkg, part, path, through: r.count() });
   });
-  const partSizes = g.query("partSizes", ledger).rule((r) => {
+  const partSizes = g.query("partSizes", ledger.layer).rule((r) => {
     const { package: pkg, part, path, start } = r.vars({ sizedMember: memberPlaces.bind({}) }).sizedMember;
 
     return r
@@ -1463,7 +1467,7 @@ const UnclockedEndedRules = g
    * ({@link LatePart}): the parts whose members' durations stop at the run-out. A part that allows
    * late submission takes the candidate's work past it, so its members' durations do not stop.
    */
-  const unlateRunOuts = g.query("unlateRunOuts", ledger).rule((r) => {
+  const unlateRunOuts = g.query("unlateRunOuts", ledger.layer).rule((r) => {
     const { child, stage, part, at } = r.vars({ unlateRunOut: clockRunOuts.bind({}) }).unlateRunOut;
     const { package: pkg, path } = r.vars({ unlateSitting: TestSession }).unlateSitting;
 
@@ -1564,7 +1568,7 @@ const UnclockedEndedRules = g
 
   /** The rules of ItemDuration, one per arm of its union. */
 const ItemDurationRules = g
-      .query("ItemDurationRules", ledger)
+      .query("ItemDurationRules", ledger.layer)
       .rule((r) => {
         const ranOut = RanOutDuration;
         const { child, micros, package: pkg, path, stage } = r.vars({ ranOutDuration: ranOut }).ranOutDuration;
@@ -1587,7 +1591,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
   /**
    * Each sitting's latest moment: the instant of its last visit, presentation, suspension or end.
    */
-  const latestMoments = g.query("latestMoments", ledger).rule((r) => {
+  const latestMoments = g.query("latestMoments", ledger.layer).rule((r) => {
     const { child, stage, at } = r.vars({ latestMoment: TestMoment }).latestMoment;
 
     return r.atom(TestMoment, { at, child, stage }).project({ at: r.max(at), child, stage });
@@ -1603,7 +1607,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
    * in one candidate session), so a pause's time is credited to nothing.
    */
   const presentPieces = g
-    .query("presentPieces", ledger)
+    .query("presentPieces", ledger.layer)
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path, end } = r.vars({ pieceSpan: presentedSpans.bind({}) }).pieceSpan;
       const { during } = r.vars({ pieceWindow: Presence }).pieceWindow;
@@ -1720,7 +1724,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
 
   /** The rules of SittingOrder, one per arm of its union. */
 const SittingOrderRules = g
-      .query("SittingOrderRules", ledger)
+      .query("SittingOrderRules", ledger.layer)
       .rule((r) => {
         const { child, stage, k, at: earlier } = r.vars({ visit: TestVisit }).visit;
         const { at: later } = r.vars({ suspension: TestSuspension }).suspension;
@@ -1770,7 +1774,7 @@ const SittingOrderRules = g
 
         return r
           .atom(TestVisit, { at: earlier, child, k, stage })
-          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("candidate"), child, k, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.candidate, child, k, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
@@ -1788,7 +1792,7 @@ const SittingOrderRules = g
 
         return r
           .atom(TestVisit, { at: earlier, child, stage })
-          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("candidate"), child, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.candidate, child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
@@ -1797,7 +1801,7 @@ const SittingOrderRules = g
 
         return r
           .atom(TestVisit, { at: earlier, child, stage })
-          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("event"), child, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.event, child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(false) });
       })
       .rule((r) => {
@@ -1853,8 +1857,8 @@ const SittingOrderRules = g
     "LinearPresentations",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ sitting: TestSession }).sitting;
-      const member = r.vars({ member: openPresented }).member;
-      const after = r.vars({ after: openPresented }).after;
+      const member = r.vars({ member: openPresented.bind({}) }).member;
+      const after = r.vars({ after: openPresented.bind({}) }).after;
       const { place } = r.vars({ memberPlace: MemberPlace }).memberPlace;
       const { prior } = r.vars({ afterPlace: MemberPlace }).afterPlace;
       const { part } = r.vars({ memberPart: SittingMember }).memberPart;
@@ -1878,19 +1882,19 @@ const SittingOrderRules = g
           path,
         })
         .atom(SittingPart, {
-          navigation: NavigationMode.handle("linear"),
+          navigation: NavigationMode.value.linear,
           package: pkg,
           path,
           start: part,
         })
-        .atom(openPresented, {
+        .atom(openPresented.bind({}), {
           at: member.at,
           child,
           package: member.package,
           path: member.path,
           stage,
         })
-        .atom(openPresented, {
+        .atom(openPresented.bind({}), {
           at: after.at,
           child,
           package: after.package,
@@ -1974,28 +1978,6 @@ const SittingOrderRules = g
     TimedResponse,
     PresentTime,
     LastPresence,
-    PartTitleKind,
-    PartTitle,
-    PartQuestionsKind,
-    PartQuestions,
-    PartLimitKind,
-    PartLimit,
-    PartFloorKind,
-    PartFloor,
-    PartStandingKind,
-    PartStanding,
-    OutcomeBaseTypeKind,
-    OutcomeBaseType,
-    OutcomeInterpretationKind,
-    OutcomeInterpretation,
-    OutcomeLongInterpretationKind,
-    OutcomeLongInterpretation,
-    OutcomeMasteryValueKind,
-    OutcomeMasteryValue,
-    OutcomeNormalMaximumKind,
-    OutcomeNormalMaximum,
-    OutcomeNormalMinimumKind,
-    OutcomeNormalMinimum,
     ...parts.relations,
     ...testLaws.relations,
     ...catLaws.relations,
@@ -2190,5 +2172,10 @@ const SittingOrderRules = g
     ...operands.laws,
   ] as const;
 
-  return g.layer("metis_delivery", [ledger], [...deliveryRelations], [...deliveryLaws, ...graded.laws]);
+  return levelOver(`${root}_delivery`, [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]);
 };
+
+/**
+ * The Delivery level of the installation whose root is `Root`.
+ */
+export type DeliveryLevel<Root extends string> = ReturnType<typeof deliveryOf<Root>>;
