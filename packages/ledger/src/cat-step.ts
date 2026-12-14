@@ -274,7 +274,12 @@ export type ChildPnp =
   | { readonly kind: "unstated" };
 
 export interface CatEnv<E, R> {
-  readonly luidTaken: (engine: string, luid: string) => Effect.Effect<boolean, E, R>;
+  /**
+   * Whether the session's own learner already holds a CAT session under this engine's identifier: the read is
+   * learner-scoped (`#ledger/cat-reads.ts` catLuidOf), and reuse across learners is refused at the write by
+   * CatSession's (engine, identifier) key, whatever the read saw.
+   */
+  readonly luidTaken: (child: string, engine: string, luid: string) => Effect.Effect<boolean, E, R>;
   readonly pnpOf: (child: string) => Effect.Effect<ChildPnp, E, R>;
   readonly programs: Programs<E, R>;
   readonly sectionOf: (registration: SectionRef) => Effect.Effect<Section, E, R>;
@@ -1032,7 +1037,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const checked =
         draft._tag === "checked"
           ? draft.checked
-          : draft.finish(yield* env.luidTaken(registration.engine, draft.luid));
+          : draft.finish(yield* env.luidTaken(rows.child, registration.engine, draft.luid));
       switch (checked.outcome) {
         case "success":
         case "warning": {

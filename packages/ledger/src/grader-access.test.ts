@@ -5,7 +5,7 @@
  * only at the session's own learner's tuples, no relation without a learner is ever written, and nothing is deleted.
  *
  * The oracle is the lowered policies themselves, the description grizzle's engine emits RLS and grants from, read
- * against each relation's heading: a learner's relation is one whose heading names `child`. No database.
+ * against each relation's heading: a learner's relation is one whose heading names `child` or `person`. No database.
  *
  * @module
  */
@@ -13,7 +13,7 @@ import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { levelOver } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
-import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema";
+import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { graderAccessOf } from "#ledger/grader-access.schema.ts";
 import { LearnerId } from "#ledger/keys.schema.ts";
@@ -77,7 +77,7 @@ const personOf = g
 const access = graderAccessOf({
   account: ClerkAccount,
   connections: 1,
-  learner: "child",
+  learners: ["child", "person"],
   level: app,
   reads: [personOf],
   session: Session,
@@ -116,10 +116,16 @@ const lowered = access.policies.map((policy): LoweredPolicy | string => {
 });
 const policies = lowered.filter((p): p is LoweredPolicy => typeof p !== "string");
 
-/** Every relation of the delivery level, by whether its heading names the learner. */
-const relations = Object.values(delivery.relations).flatMap((value) =>
+/** Every relation of the level the grader is built over (delivery and the account above it), by whether its heading names a learner. */
+const relations = Object.values(app.relations).flatMap((value) =>
   typeof value === "object" && value !== null && "row" in value && "name" in value && typeof value.name === "string"
-    ? [{ learner: typeof value.row === "object" && value.row !== null && "child" in value.row, name: value.name }]
+    ? [
+        {
+          learner:
+            typeof value.row === "object" && value.row !== null && ("child" in value.row || "person" in value.row),
+          name: value.name,
+        },
+      ]
     : [],
 );
 const learners = new Set(relations.filter((r) => r.learner).map((r) => r.name));
@@ -195,7 +201,7 @@ describe("the grader's policies", () => {
       [],
     );
     const narrowed = relations.flatMap(({ name }) => {
-      const relation: unknown = Reflect.get(delivery.relations, name);
+      const relation: unknown = Reflect.get(app.relations, name);
       const rule = read.get(name);
       const heading =
         typeof relation === "object" && relation !== null && "row" in relation && typeof relation.row === "object"

@@ -7,9 +7,9 @@
  *
  * The policies are generated from the level's relations, never written per relation, so no relation is ever given
  * access by hand and none is forgotten:
- * - a relation whose heading holds the learner attribute is the learner's own data: it is read, inserted into (where it
+ * - a relation whose heading holds a learner attribute (`child`, `person`) is the learner's own data: it is read, inserted into (where it
  *   is written at all) and updated (where it is mutable) only at the tuples whose learner is the person the session's
- *   Clerk user maps to, `account(clerk = session.sub, person = row.learner)`;
+ *   Clerk user maps to, `account(clerk = session.sub, person = row's learner attribute)`;
  * - a relation without it holds content (documents, rubrics, test structure, the roster): every tuple is readable, and
  *   none is inserted, updated or deleted;
  * - no relation is deleted from.
@@ -81,8 +81,11 @@ export interface GraderAccessInput {
   readonly session: Session
   /** The relation mapping a Clerk user to the person they sign in as. */
   readonly account: Account
-  /** The learner attribute: a relation whose heading holds it is a learner's own data. */
-  readonly learner: string
+  /**
+   * The attributes that name a learner (`child`, a person's `person`): a relation whose heading holds one is a
+   * learner's own data, ClerkAccount's and a person's accommodations among them.
+   */
+  readonly learners: readonly [string, ...Array<string>]
   /** The queries and relations the grader reads. */
   readonly reads: ReadonlyArray<g.AnyProgram | AnyRelation>
   /** The update programs the grader calls. */
@@ -152,9 +155,9 @@ const isMutable = (relation: AnyRelation): relation is Mutable => relation.mode 
  *
  * The principal is `grader`, over the level's layer, reading the session's claims, the application's reads and
  * updates, with no releases and no hidden reads. Its policies are one set generated from the level's relations:
- * - a relation whose heading holds `learner`: a read policy over every attribute, an insert policy where it is
+ * - a relation whose heading holds one of `learners`: a read policy over every attribute, an insert policy where it is
  *   insert-only or mutable, and an update policy over its non-key attributes where it is mutable, each scoped to the
- *   tuples whose learner is the session's person (`account(clerk = session.sub, person = row[learner])`);
+ *   tuples whose learner is the session's person (`account(clerk = session.sub, person = row's learner attribute)`);
  * - any other relation: a read policy over every attribute, at every tuple;
  * - no delete policy.
  * A relation imported from another installation gets none here: its own installation's policies govern it.
@@ -164,7 +167,7 @@ const isMutable = (relation: AnyRelation): relation is Mutable => relation.mode 
  * @returns The principal, the policies and the login role.
  */
 export const graderAccessOf = (input: GraderAccessInput): GraderAccess => {
-  const { level, session, account, learner, reads, updates, connections, slaMillis } = input;
+  const { level, session, account, learners, reads, updates, connections, slaMillis } = input;
   const principal = g.principal("grader", level.layer, [session], reads, updates, [], []);
   /**
    * The tuples of a learner's relation whose learner is the person the session's Clerk user signs in as. `child` is the
@@ -181,7 +184,8 @@ export const graderAccessOf = (input: GraderAccessInput): GraderAccess => {
         return [];
       }
       const every = (): readonly [g.Field<AnyType, string>, ...Array<g.Field<AnyType, string>>] => [first, ...rest];
-      const child = relation.row[learner];
+      const named = learners.find((attribute) => relation.row[attribute] !== undefined);
+      const child = named === undefined ? undefined : relation.row[named];
       if (child === undefined) {
         return [g.readPolicy(principal, relation, every, g.allTuples)];
       }
