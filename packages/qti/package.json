@@ -56,13 +56,14 @@
 		"./qti/package.schema.ts": "./src/qti/package.schema.ts",
 		"./qti/declarations.schema": "./src/qti/declarations.schema.ts",
 		"./qti/interactions.schema": "./src/qti/interactions.schema.ts",
-		"./qti/tests.schema": "./src/qti/tests.schema.ts",
+		"./qti/tests.schema.ts": "./src/qti/tests.schema.ts",
 		"./qti/operators.schema": "./src/qti/operators.schema.ts",
 		"./qti/rubrics.schema": "./src/qti/rubrics.schema.ts",
 		"./qti/references.schema": "./src/qti/references.schema.ts",
 		"./qti/stored.schema": "./src/qti/stored.schema.ts",
 		"./qti/law-entries.schema": "./src/qti/law-entries.schema.ts",
-		"./qti/traits.schema": "./src/qti/traits.schema.ts"
+		"./qti/traits.schema": "./src/qti/traits.schema.ts",
+		"./level.ts": "./src/level.ts"
 	},
 	"scripts": {
 		"typecheck": "toolchain-typecheck",
