@@ -1,29 +1,11 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts"
-import { insertPackageOf, qtiRelationsOf } from "@qti-pie/qti/qti/logins.ts"
+import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.ts"
 import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema"
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts"
 import { publisherSla } from "./publication.ts"
 import type { publishInputOf, ForeignReads } from "./publication.ts"
-
-/**
- * A relation of any name, heading and mode, as a list of the relations a principal reads holds it.
- */
-type AnyRelation = g.Relation<string, g.Heading, g.Mode>
-
-/**
- * Whether a relation is stored, so a principal may be granted its inserts: a relation of the mode
- * `insertOnly` or `mutable`, never a derived or imported one.
- */
-const isStored = (r: AnyRelation): r is g.Relation<string, g.Heading, "insertOnly" | "mutable"> =>
-  r.mode === "insertOnly" || r.mode === "mutable"
-
-/**
- * Whether a principal may be granted a relation's reads: any relation but an imported one.
- */
-const isReadable = (r: AnyRelation): r is g.Relation<string, g.Heading, "insertOnly" | "mutable" | "derived"> =>
-  r.mode !== "imported"
 
 /**
  * Every attribute of a relation's row: what a principal that reads the relation whole is granted.
@@ -59,8 +41,8 @@ const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly
 }
 
 /**
- * The publisher over a delivery level: the principal `publisher`, which reads `Qti` whole, the
- * compile's verdicts, the item refs whose item holds an application of a recorded class
+ * The publisher over a delivery level: the principal `publisher`, which reads `Qti`'s stored
+ * relations, the compile's verdicts, the item refs whose item holds an application of a recorded class
  * (`RecordedItemRef`) and the rubric families, and only inserts, pantry's package write and those;
  * and its login role, `PublisherApp` (`publisher_app`), whose principal reads `itemTraitsOf`,
  * `recordedItemsOf` and `rubricFamilyOf` and updates by `publish` alone. The two reads its input
@@ -79,7 +61,7 @@ const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly
  * are each one package's: the caller sends them without `package`, which the program's own
  * parameter `package` fixes. The principal's policies ({@link publisherOf}'s `policies`) are one
  * per relation and operation: an insert of every relation `publish` writes, and a read of every
- * relation its reads and its rules read, `Qti` whole among them, each of every tuple.
+ * relation its reads and its rules read, `Qti`'s stored relations among them, each of every tuple.
  *
  * Its installation states its connection limit (pantry's `LoginLimit`): the sessions of the login
  * its own processes open at once, each process's pool times the processes. No host's number is the
@@ -103,6 +85,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     RubricUse,
     RubricVersion,
     RubricWeight,
+    ItemTrait,
     TestMember,
   } = delivery.relations
 
@@ -233,9 +216,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     publisherSla.millis,
   )
 
-  const qti: ReadonlyArray<AnyRelation> = qtiRelationsOf(delivery)
-  const written: ReadonlyArray<g.Relation<string, g.Heading, "insertOnly" | "mutable">> = [
-    ...qti.filter(isStored),
+  const written = [
     CompileVerdict,
     RecordedItemRef,
     RubricAllAny,
@@ -247,19 +228,26 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     RubricUse,
     RubricVersion,
     RubricWeight,
+  ] as const
+  const read: ReadonlyArray<g.Relation<string, g.Heading, "insertOnly" | "mutable" | "derived">> = [
+    ...qtiWrittenRelations(delivery.relations),
+    ItemTrait,
+    RecordedApplication,
+    RubricVersion,
   ]
-  const read: ReadonlyArray<AnyRelation> = [...qti, RecordedApplication, RubricVersion, TestMember]
 
   /**
    * The principal's policies, one per relation and operation, each of every tuple: an insert of
-   * each relation `publish` writes (`Qti`'s stored relations, which its package write inserts, and
-   * the ledger's and the rubrics' it writes beside them), and a read of `Qti` whole and of each
-   * relation its reads and its own rules read. No update or delete: every relation it writes is
-   * closed.
+   * each relation `publish` writes (`Qti`'s stored relations, which its package write inserts,
+   * pantry's `insertPoliciesOf`, and the ledger's and the rubrics' it writes beside them), and a
+   * read of `Qti`'s stored relations, which its rules and the laws over a package read, and of each
+   * relation its reads read (`ItemTrait`, `RecordedApplication`, `RubricVersion`). No update or
+   * delete: every relation it writes is closed.
    */
   const policies: ReadonlyArray<g.Policy> = [
-    ...written.map((r) => g.insertPolicy(Publisher, r, g.allTuples)),
-    ...read.filter(isReadable).map((r) => g.readPolicy(Publisher, r, everyAttributeOf, g.allTuples)),
+    ...insertPoliciesOf(Publisher, delivery.relations),
+    ...written.map((r: (typeof written)[number]) => g.insertPolicy(Publisher, r, g.allTuples)),
+    ...read.map((r) => g.readPolicy(Publisher, r, everyAttributeOf, g.allTuples)),
   ]
 
   return { Publisher, PublisherApp, policies, publish, recordedItemsOf, rubricFamilyOf }

@@ -473,7 +473,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * @returns The read.
    */
   const standingBack = (
-    q: Parameters<Parameters<Parameters<typeof overSittings.changes>[0]>[0]["readBack"]>[1]>[0],
+    q: Parameters<Parameters<Parameters<Parameters<typeof overSittings.changes>[0]>[0]["readBack"]>[1]>[0],
   ) =>
     q.rule((r, p) => {
       const standings = standing.bind({ sittings: p.sittings });
