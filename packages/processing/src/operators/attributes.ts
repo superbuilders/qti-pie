@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { LiteralOr, VariableRef } from "#processing/ir.ts";
 import { readBoolean, readDouble, readInteger } from "#processing/lexical.ts";
 import { checked, refused } from "#processing/operators/operator.ts";

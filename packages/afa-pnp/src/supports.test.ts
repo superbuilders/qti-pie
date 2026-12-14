@@ -8,8 +8,8 @@
  *
  * @module
  */
-import { has } from "@bjornpagen/grizzle-text/regex/charset";
-import { nameChar, nameStart } from "@bjornpagen/grizzle-text/regex/xml";
+import { has } from "@qti-pie/crust/regex/charset.ts";
+import { nameChar, nameStart } from "@qti-pie/crust/regex/xml.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { Effect, Option, Result, Schema } from "effect";

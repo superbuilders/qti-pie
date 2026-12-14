@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { translated } from "@bjornpagen/grizzle-text/text";
+import { translated } from "@qti-pie/crust/text.ts";
 import { textLiteral } from "#processing/alpha/literals.ts";
 import { alphaDefinitionPrefix, inlineOperator } from "#processing/operator.ts";
 import type { Value } from "#processing/value.ts";

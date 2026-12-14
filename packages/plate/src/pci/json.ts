@@ -58,7 +58,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
 import { regex } from "arkregex";
-import { isNcName } from "@qti-pie/crust/text.ts";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import { Array as Arr, Option, Result } from "effect";
 import {
   baseTypes,

@@ -29,7 +29,8 @@ import {
   xsiNamespace,
 } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
-import { collapsed, isNcName } from "@qti-pie/crust/text.ts";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { manifestNamespace } from "#plate/vocabulary.ts";
 
 /**

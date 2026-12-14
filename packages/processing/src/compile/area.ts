@@ -13,7 +13,7 @@
  *
  * @module
  */
-import { collapsed, trimmed } from "@bjornpagen/grizzle-text/text";
+import { collapsed, trimmed } from "@qti-pie/crust/text.ts";
 import type { Area, Vertex } from "#processing/ir.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked } from "#processing/operators/operator.ts";

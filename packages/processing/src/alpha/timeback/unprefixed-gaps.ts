@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";

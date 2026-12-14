@@ -24,7 +24,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { publishedTemplate } from "#processing/compile/document.ts";
 import { copiedAt, placePast, withChildren } from "#processing/alpha/timeback/tree.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";

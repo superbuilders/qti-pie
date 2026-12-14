@@ -27,7 +27,7 @@
  * @module
  */
 import { Sha256 } from "@bjornpagen/grizzle/run";
-import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
+import { compareCodePoints } from "@qti-pie/crust/text.ts";
 import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,

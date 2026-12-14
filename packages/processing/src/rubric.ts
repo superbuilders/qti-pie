@@ -29,7 +29,7 @@
  *
  * @module
  */
-import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import { regex } from "arkregex";
 
 /**

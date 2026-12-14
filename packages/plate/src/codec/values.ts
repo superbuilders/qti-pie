@@ -15,7 +15,7 @@
  */
 import { regex } from "arkregex";
 import { Array as Arr, Option, Schema, SchemaTransformation } from "effect";
-import { isNcName } from "@qti-pie/crust/text.ts";
+import { isNcName } from "@qti-pie/crust/regex/xml.ts";
 import { baseTypes, isText } from "@qti-pie/processing/value.ts";
 import { isXmlText } from "#plate/model/values.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";

@@ -23,7 +23,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { placePast, withChildren } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";

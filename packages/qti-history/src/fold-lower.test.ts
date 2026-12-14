@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { enUs } from "@bjornpagen/grizzle-text/regex/ctype";
+import { enUs } from "@qti-pie/crust/regex/ctype.ts";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import { exhaust } from "@bjornpagen/testing/explore";

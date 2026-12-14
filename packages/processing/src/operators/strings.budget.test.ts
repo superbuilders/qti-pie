@@ -15,7 +15,7 @@
  */
 import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
-import { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import { WholeMatcher } from "@qti-pie/crust/regex/whole.ts";
 import { assert, describe, it } from "vitest";
 import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import { textValue } from "#processing/value.ts";

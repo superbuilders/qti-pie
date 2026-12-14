@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { Expression, VariableRef, VariableRole } from "#processing/ir.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked, CompileContext } from "#processing/operators/operator.ts";

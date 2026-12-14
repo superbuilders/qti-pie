@@ -10,7 +10,7 @@
  * @module
  */
 import { availableParallelism } from "node:os";
-import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
+import { compareCodePoints } from "@qti-pie/crust/text.ts";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
 import {

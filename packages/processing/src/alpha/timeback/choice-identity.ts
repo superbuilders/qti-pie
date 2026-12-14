@@ -37,7 +37,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { choiceClasses } from "#processing/compile/body.ts";
 import { copiedAt, mapped, placePast, withChildren } from "#processing/alpha/timeback/tree.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";

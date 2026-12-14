@@ -10,7 +10,7 @@
  *
  * @module
  */
-import type { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import type { WholeMatcher } from "@qti-pie/crust/regex/whole.ts";
 import type { LiteralOr, Node } from "#processing/ir.ts";
 import { booleanAttribute, stringOrVariable } from "#processing/operators/attributes.ts";
 import {

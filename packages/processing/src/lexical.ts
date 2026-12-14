@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { collapsed, replaced, trimmed } from "@bjornpagen/grizzle-text/text";
+import { collapsed, replaced, trimmed } from "@qti-pie/crust/text.ts";
 import { regex } from "arkregex";
 
 import { single, textOf, textValue } from "#processing/value.ts";

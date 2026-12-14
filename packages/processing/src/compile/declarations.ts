@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { Area, AreaMapping, MapEntry, Mapping, VariableRole } from "#processing/ir.ts";
 import { regex } from "arkregex";
 import { resolveArea } from "#processing/compile/area.ts";

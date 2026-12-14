@@ -21,7 +21,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { regex } from "arkregex";
 import { atMost, decimalOf, rational, rationalOf } from "#processing/alpha/exact-math.ts";
 import type { Rational } from "#processing/alpha/exact-math.ts";

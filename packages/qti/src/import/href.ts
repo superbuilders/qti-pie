@@ -11,7 +11,7 @@
  */
 import type * as g from "@bjornpagen/grizzle/schema";
 import { regex } from "arkregex";
-import { resolveWithin } from "@bjornpagen/grizzle-text/uri";
+import { resolveWithin } from "@qti-pie/crust/uri.ts";
 import { Option, Result } from "effect";
 import { nameOfHex } from "#qti/qti/limits.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";

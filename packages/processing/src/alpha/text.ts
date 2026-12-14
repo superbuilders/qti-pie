@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { codePoints, compareCodePoints } from "@bjornpagen/grizzle-text/text";
+import { codePoints, compareCodePoints } from "@qti-pie/crust/text.ts";
 
 /**
  * Unicode's White_Space property, written out as the body of a character class: the characters

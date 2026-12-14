@@ -17,7 +17,7 @@
  *
  * @module
  */
-import { collapsed } from "@bjornpagen/grizzle-text/text";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { CustomCall, Expression } from "#processing/ir.ts";
 import { invariant } from "#processing/invariant.ts";
 import { readSingle } from "#processing/lexical.ts";

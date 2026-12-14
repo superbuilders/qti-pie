@@ -30,8 +30,8 @@
  *
  * @module
  */
-import { regexDfaMaxStates } from "@bjornpagen/grizzle-text/regex/limits";
-import { xsdPattern } from "@bjornpagen/grizzle-text/regex/xsd";
+import { regexDfaMaxStates } from "@qti-pie/crust/regex/limits.ts";
+import { xsdPattern } from "@qti-pie/crust/regex/xsd.ts";
 import { charsOf } from "#processing/alpha/text.ts";
 import { container, textOf } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";

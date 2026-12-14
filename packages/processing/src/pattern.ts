@@ -10,10 +10,10 @@
  *
  * @module
  */
-import type { DfaBounded } from "@bjornpagen/grizzle-text/regex/dfa";
-import { buildNfa } from "@bjornpagen/grizzle-text/regex/nfa";
-import { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
-import { xsdPattern } from "@bjornpagen/grizzle-text/regex/xsd";
+import type { DfaBounded } from "@qti-pie/crust/regex/dfa.ts";
+import { buildNfa } from "@qti-pie/crust/regex/nfa.ts";
+import { WholeMatcher } from "@qti-pie/crust/regex/whole.ts";
+import { xsdPattern } from "@qti-pie/crust/regex/xsd.ts";
 
 /**
  * What an author's pattern reads as: its matcher; no pattern of Appendix F's grammar; or one whose

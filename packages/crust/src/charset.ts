@@ -1,4 +1,4 @@
-import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
+import { compareCodePoints } from "#crust/text.ts";
 import { Array as Arr, Option, Order, Result } from "effect";
 import { EncodeError, WriteRefusal } from "#crust/errors.ts";
 import type { CharRule, MiscHolder } from "#crust/errors.ts";
@@ -503,7 +503,7 @@ export const exportCharset = (doc: XmlDocument): WritableCharset =>
 /**
  * Strings in code point order, which is the byte order of their UTF-8 form: Canonical XML 1.0's
  * lexicographic order (§2.2, "based on the UCS codepoint values"), and qti-pie's one code point
- * order, grizzle's own (`compareCodePoints` of `@bjornpagen/grizzle-text`), as an Effect order.
+ * order, crust's own (`compareCodePoints` of `#crust/text.ts`), as an Effect order.
  * `Order.String` reads UTF-16 code units, which put a code point above U+FFFF before one from
  * U+E000 to U+FFFF.
  */
