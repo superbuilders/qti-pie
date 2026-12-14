@@ -205,7 +205,8 @@ export type CatFileRole = "metadata" | "usagedata";
  * @returns The tables by name and the laws.
  */
 export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel<Root>) => {
-  const { AdaptiveRef, CatEngine, CatSectionEngine, Document, Package } = qti.relations;
+  const { AdaptiveRef, CatSectionEngine, Document, Package } = qti.relations;
+  const { CatEngine } = qti.enumerations;
 
   const section = {
     path: Document.heading.path,
