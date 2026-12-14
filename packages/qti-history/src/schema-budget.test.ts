@@ -1,9 +1,10 @@
 /**
  * The size of the Timeback level as grizzle installs it, read off the committed `snapshot.json`
  * that `grizzle generate` wrote, every index a served read drafts included: the tables and indexes
- * of its own PostgreSQL schemas (`qti_history`, `qti_current` and `qti_lists`, as the V1 crossing
- * names them; `Content` beneath it is pantry's `schema-budget.test.ts`'s), held at the counts this
- * pin produces, a ratchet that only falls.
+ * of the QTI history's levels (`History`'s schema, `qti_history`, and the stored relations of
+ * `Current` and `Lists` among grizzle's internals, `__grizzle_qti`, as the V1 crossing lays them
+ * out; `Content` beneath them is the QTI package's), held at the counts this pin produces, a
+ * ratchet that only falls.
  *
  * At grizzle 79943d0c the level installs 21 base tables and 4 stored derived ones. Three of the
  * derived ones (`ChangeStep`, `VersionAdded`, `VersionAfter`) are stored only because laws read
@@ -31,18 +32,43 @@ const InstalledTables = Schema.Struct({
       Schema.String,
       Schema.Record(
         Schema.String,
-        Schema.Struct({ indexes: Schema.Record(Schema.String, Schema.Unknown) }),
+        Schema.Struct({
+          indexes: Schema.Record(Schema.String, Schema.Unknown),
+          relation: Schema.String,
+        }),
       ),
     ),
   }),
 });
 
 /**
- * The PostgreSQL schemas the QTI history's levels install under key `qti`, as the V1 crossing names
- * them: `History`'s, `Current`'s and the lists' level above them, `Lists`. Each must stand in the
- * snapshot, so a stale name fails the budget rather than counting nothing.
+ * Where the QTI history's levels install their tables under key `qti`, as the V1 crossing lays them
+ * out: `History`'s own tables in its schema, `qti_history`, and the stored derived relations of
+ * `Current` and `Lists` among grizzle's internals, `__grizzle_qti` (at T1 they stood in
+ * `timeback` and `timeback_lists`; the 67 tables and 140 indexes are the same ones).
  */
-const levelSchemas = ["qti_current", "qti_lists", "qti_history"] as const;
+const historySchema = "qti_history";
+
+/**
+ * Grizzle's internals schema for the installation, which holds the levels' stored relations.
+ */
+const internalsSchema = "__grizzle_qti";
+
+/**
+ * The stored derived relations of `Current` (six) and `Lists` (`LiveFacet`, `LiveOwner`), by the
+ * relation each internal table states it stores. Each must stand, so a renamed or moved relation
+ * fails the budget rather than counting nothing.
+ */
+const levelStored = [
+  "CurrentChange",
+  "LiveEntry",
+  "LiveFacet",
+  "LiveFeedback",
+  "LiveOwner",
+  "LiveQuestionFeedback",
+  "StructuredTestPart",
+  "StructuredTestSection",
+] as const;
 
 /**
  * The tables the level installs at grizzle 47f03b72: 27 with the lists (lane TIMEBACK-PERF), which
@@ -180,14 +206,24 @@ describe("timeback/schema-budget", () => {
 
     assert.includeMembers(
       Object.keys(tables),
-      [...levelSchemas],
-      "the snapshot installs each level schema",
+      [historySchema, internalsSchema],
+      "the snapshot installs the History level's schema and the installation's internals",
     );
 
-    const installed = levelSchemas.flatMap((schema) => Object.values(tables[schema] ?? {}));
+    const stored = Object.values(tables[internalsSchema] ?? {}).filter((table) =>
+      levelStored.some((relation) => relation === table.relation),
+    );
+
+    assert.sameMembers(
+      stored.map((table) => table.relation),
+      [...levelStored],
+      "each stored relation of Current and Lists stands among the internals, once",
+    );
+
+    const installed = [...Object.values(tables[historySchema] ?? {}), ...stored];
     const indexes = installed.reduce((sum, table) => sum + Object.keys(table.indexes).length, 0);
 
-    assert.isAtMost(installed.length, tableBudget, "tables of the Timeback level");
+    assert.isAtMost(installed.length, tableBudget, "tables of the QTI history's levels");
     assert.isAtMost(indexes, indexBudget, "indexes over those tables, primary keys included");
   });
 });

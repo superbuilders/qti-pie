@@ -139,13 +139,13 @@ const metadataPerKey = 31;
  * 4 (the change it follows read, its own row, and `CurrentChange`'s join), `CurrentChange`'s own
  * stored rows one fewer (lane TIMEBACK-PERF). Each relation is counted under its declared name
  * ({@link relationOf}), a derived relation's stored table among them, whose hidden name a
- * regeneration renames, and a law's own table under its readable part (`__timeback_key_head`).
- * "Current content JSON" costs 2 (the changed `CurrentChange` row read and one probe
- * of `VersionJson`'s key, the containment's bound: one B-tree descent a changed row, lane
- * HIST-CONTENT). At L′'s from-scratch regeneration (qti-pie 27202996) a key costs 56, owned 61, at
- * grizzle e832127c and e09f6a89 alike (lane BASE-REDS, 2026-12-12): `DocumentChange` 25 where it
- * was 30, `CurrentChange`'s stored rows 2 where they were 3, and `DocumentVersion` none where it
- * was 1.
+ * regeneration renames, and a law's own table under its readable part
+ * (`timeback_key_head_2rcllqvhhn` at grizzle C4). "Current content JSON" costs 2 (the changed
+ * `CurrentChange` row read and one probe of `VersionJson`'s key, the containment's bound: one
+ * B-tree descent a changed row, lane HIST-CONTENT). At L′'s from-scratch regeneration (qti-pie 27202996)
+ * a key costs 56, owned 61, at grizzle e832127c and e09f6a89 alike (lane BASE-REDS, 2026-12-12):
+ * `DocumentChange` 25 where it was 30, `CurrentChange`'s stored rows 2 where they were 3, and
+ * `DocumentVersion` none where it was 1.
  */
 const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   ChangeRevision: 4,
@@ -161,7 +161,7 @@ const metadataRegressedPerKey: Readonly<Record<string, number>> = {
   VersionItemType: 1,
   VersionJson: 1,
   VersionListing: 3,
-  __timeback_key_head: 2,
+  timeback_key_head_2rcllqvhhn: 2,
 };
 
 /**
