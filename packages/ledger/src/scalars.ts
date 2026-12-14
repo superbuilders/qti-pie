@@ -18,14 +18,28 @@ import * as g from "@bjornpagen/grizzle/schema";
 import { QtiValue } from "./scalars.schema.ts"
 export * from "./scalars.schema.ts"
 
-/** A field type's host value: what its `of` takes (grizzle's own reading of a host, rule.ts HostOf). */
-type HostOfField<F> = F extends { readonly of: (value: infer V) => unknown } ? V : never;
+/**
+ * A field type's host value as a row carries it: a float's a `number` (grizzle Next's wire decodes `float8` and
+ * `float4` cells to numbers, run/wire.ts float8, while a float literal's `of` takes its text), any other what its
+ * `of` takes (grizzle's own reading of a host, rule.ts HostOf).
+ */
+type HostOfField<F> = F extends { readonly ty: readonly ["prim", "float8" | "float4"] }
+  ? number
+  : F extends { readonly of: (value: infer V) => unknown }
+    ? V
+    : never;
 
-/** The arms of {@link QtiValue}, by tag. */
-type QtiArms = typeof QtiValue.arms;
-
-export type QtiSingle = {
-  readonly [K in keyof QtiArms & string]: { readonly tag: K } & {
-    readonly [F in keyof QtiArms[K]]: HostOfField<QtiArms[K][F]>;
+/**
+ * A host value of a sum (`g.sum`) whose arms are `Arms`: its tag and that arm's fields, each at its host value. Next's
+ * schema API states no sum host type (generated modules do), so the ledger's own code reads it from the arms.
+ */
+export type SumValueOf<Arms> = {
+  readonly [K in keyof Arms & string]: { readonly tag: K } & {
+    readonly [F in keyof Arms[K]]: HostOfField<Arms[K][F]>;
   };
-}[keyof QtiArms & string];
+}[keyof Arms & string];
+
+/**
+ * One single as the ledger holds it on the host, a {@link QtiValue}'s value.
+ */
+export type QtiSingle = SumValueOf<typeof QtiValue.arms>;

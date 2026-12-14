@@ -121,6 +121,7 @@ import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
 import type { EndClosed, EndParams, OwnMember } from "#ledger/grading/end.ts";
+import type { SumValueOf } from "#ledger/scalars.ts";
 import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
 import {
@@ -140,7 +141,7 @@ import type { ItemOf } from "#ledger/item-of.ts";
 /**
  * How a candidate session ended (`CatSessionEndBy`).
  */
-type EndBy = (typeof CatSessionEndBy.handles)[number];
+type EndBy = keyof typeof CatSessionEndBy.value;
 
 /**
  * A variable an engine fed, at its latest feed, as the CAT read gives it (`#ledger/cat-reads.ts`
@@ -149,14 +150,14 @@ type EndBy = (typeof CatSessionEndBy.handles)[number];
  * a `variable-identifier-ref` maps), its cardinality and what else the engine gave it.
  */
 export interface KeptRows extends FedRows {
-  readonly baseType: g.VariantValueOf<typeof OutcomeBaseType.arms>;
+  readonly baseType: SumValueOf<typeof OutcomeBaseType.arms>;
   readonly cardinality: CardinalityTerm;
   readonly identifier: string;
-  readonly interpretation: g.VariantValueOf<typeof OutcomeInterpretation.arms>;
-  readonly longInterpretation: g.VariantValueOf<typeof OutcomeLongInterpretation.arms>;
-  readonly masteryValue: g.VariantValueOf<typeof OutcomeMasteryValue.arms>;
-  readonly normalMaximum: g.VariantValueOf<typeof OutcomeNormalMaximum.arms>;
-  readonly normalMinimum: g.VariantValueOf<typeof OutcomeNormalMinimum.arms>;
+  readonly interpretation: SumValueOf<typeof OutcomeInterpretation.arms>;
+  readonly longInterpretation: SumValueOf<typeof OutcomeLongInterpretation.arms>;
+  readonly masteryValue: SumValueOf<typeof OutcomeMasteryValue.arms>;
+  readonly normalMaximum: SumValueOf<typeof OutcomeNormalMaximum.arms>;
+  readonly normalMinimum: SumValueOf<typeof OutcomeNormalMinimum.arms>;
   readonly o: bigint;
   readonly s: bigint;
   readonly section: bigint;
