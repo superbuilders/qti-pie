@@ -39,7 +39,6 @@
 		"./qti/media-policy.ts": "./src/qti/media-policy.ts",
 		"./qti/media-type-extensions.ts": "./src/qti/media-type-extensions.ts",
 		"./qti/package.ts": "./src/qti/package.ts",
-		"./qti/roles.ts": "./src/qti/roles.ts",
 		"./qti/rosters.ts": "./src/qti/rosters.ts",
 		"./qti/schema.ts": "./src/qti/schema.ts",
 		"./test/admission.ts": "./src/test/admission.ts",
