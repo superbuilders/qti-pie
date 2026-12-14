@@ -149,3 +149,10 @@ export const identifierBytes = 503;
 export const QtiIdentifier = boundedText(identifierBytes, (bytes) =>
   g.str.matchingWithin(CharsPattern, bytes),
 );
+
+/**
+ * The largest finite double, (2 − 2⁻⁵²) × 2¹⁰²³ = 2¹⁰²⁴ − 2⁹⁷¹, as exact decimal text: grizzle Next's float literal
+ * is `g.float8.of(text)` with the value's exact decimal text (N-SURFACE, 15 Dec), so a bound written as JavaScript's
+ * `String(Number.MAX_VALUE)` (`1.7976931348623157e+308`, an exponent form) is no float literal of the bound.
+ */
+export const maxFloat8 = "179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0";

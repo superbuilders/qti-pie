@@ -1,4 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
+import { maxFloat8 } from "#qti/qti/limits.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
@@ -155,9 +156,8 @@ export const declarationLaws = declared("Declaration facts", [
     "NormalMaximum_package_path_start_declarationKind_in_DeclarationName_package_path_start_declarationKind", g.hidden, g.on(NormalMaximum, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
-  // PENDING(A6): g.float8.of(...) is Next's typed float literal; describe lowers it as an integer today.
   g.tupleConstraint("Normal_maximum_positive", g.hidden, NormalMaximum, (m) =>
-    g.and(g.gt(m.value, g.float8.of("0")), g.le(m.value, g.float8.of(String(Number.MAX_VALUE)))),
+    g.and(g.gt(m.value, g.float8.of("0.0")), g.le(m.value, g.float8.of(maxFloat8))),
   ),
   g.inclusion(
     "OutcomeExternalScored_package_path_start_declarationKind_in_DeclarationName_package_path_start_declarationKind", g.hidden, g.on(OutcomeExternalScored, (x) => [x.package, x.path, x.start, x.declarationKind]),
