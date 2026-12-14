@@ -624,36 +624,37 @@ const PartAllowanceRules = g
     });
 
   /**
+   * PieceThrough: each piece of a part's on-screen time ({@link partPieces}) with the part's time
+   * through it, `through`, the sum of the part's pieces whose start is at or before its own. Its own
+   * derived relation, the grouped sum {@link piecesThrough} reads (formerly a rule interior stage).
+   */
+  const PieceThrough = g.derivedRelation("PieceThrough", (r) => {
+    const partPiecesRows = partPieces.bind({});
+    const { child, stage, part, during, from, to } = r.vars({ throughPiece: partPiecesRows }).throughPiece;
+    const earlier = r.vars({ earlierPiece: partPiecesRows }).earlierPiece;
+
+    return r
+      .atom(partPiecesRows, { child, during, from, part, stage, to })
+      .atom(partPiecesRows, { child, during: earlier.during, from: earlier.from, part, stage, to: earlier.to })
+      .select(g.le(earlier.from, from))
+      .project({
+        child,
+        during,
+        from,
+        part,
+        stage,
+        through: r.sum(g.cast(g.numeric, g.sub(g.cast(g.int8, earlier.to), g.cast(g.int8, earlier.from)))),
+        to,
+      });
+  });
+
+  /**
    * Each piece of a part's on-screen time with the part's time through it, `through`: the sum of
    * the part's pieces up to and including it, in order of their starts, and `before`, the sum of
    * those before it.
    */
   const piecesThrough = g.query("piecesThrough", ledger).rule((r) => {
-    const through = __v1_rule_interior__awaits_interior_stage(/* v1: r.interior((s) => {
-      const { child, stage, part, during, from, to } = g.v(partPieces, "throughPiece");
-      const earlier = g.v(partPieces, "earlierPiece");
-
-      return s
-        .match(partPieces, { child, during, from, part, stage, to })
-        .match(partPieces, {
-          child,
-          during: earlier.during,
-          from: earlier.from,
-          part,
-          stage,
-          to: earlier.to,
-        })
-        .where(g.Logic.le(earlier.from, from))
-        .find({
-          child,
-          during,
-          from,
-          part,
-          stage,
-          through: s.sum(g.Type.cast(g.Num.sub(earlier.to, earlier.from), g.numeric)),
-          to,
-        });
-    }) */);
+    const through = PieceThrough;
     const { child, stage, part, during, from, to, through: sum } = r.vars({ pieceThrough: through }).pieceThrough;
 
     return r.atom(through, { child, during, from, part, stage, through: sum, to }).project({
@@ -1473,58 +1474,99 @@ const UnclockedEndedRules = g
       .project({ at, child, part, stage });
   });
 
+  /**
+   * RanOutDuration: each member's summed presented spans, in a part whose time limits allow no late submission, each span clipped at the part's run-out ({@link clockRunOuts}), each span from the later of its
+   * presentation and its part's start, ending at its next moment and never past its candidate
+   * session's last sign of presence, at least 0. The bare sum, in microseconds as a numeric; its
+   * reader ({@link ItemDurationRules}) holds it as a {@link Micros} (formerly a rule interior stage).
+   */
+  const RanOutDuration = g.derivedRelation("RanOutDuration", (r) => {
+    const presentedSpansRows = presentedSpans.bind({});
+    const memberPartsRows = memberParts.bind({});
+    const clockRunOutsRows = clockRunOuts.bind({});
+    const lastPresencesRows = lastPresences.bind({});
+    const partStartsRows = partStarts.bind({});
+    const { child, stage, at, k, package: pkg, path, end } = r.vars({ ranOutSpan: presentedSpansRows }).ranOutSpan;
+    const { package: testPackage, path: test } = r.vars({ ranOutSitting: TestSession }).ranOutSitting;
+    const { part } = r.vars({ ranOutMember: memberPartsRows }).ranOutMember;
+    const { at: out } = r.vars({ ranOutAt: clockRunOutsRows }).ranOutAt;
+    const { at: last } = r.vars({ ranOutPresence: lastPresencesRows }).ranOutPresence;
+    const { at: partStart } = r.vars({ ranOutPartStart: partStartsRows }).ranOutPartStart;
+    const from = g.cast(g.int8, g.greatest(at, partStart));
+
+    return r
+      .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(memberPartsRows, { document: path, itemPackage: pkg, package: testPackage, part, path: test })
+      .atom(clockRunOutsRows, { at: out, child, part, stage })
+      .atom(lastPresencesRows, { at: last, child, k, stage })
+      .atom(partStartsRows, { at: partStart, child, part, stage })
+      .select(r.antijoin(LatePart, { package: pkg, part, path: test }))
+      .project({
+        child,
+        micros: r.sum(
+          g.greatest(
+            g.least(
+              g.cast(g.numeric, g.sub(g.cast(g.int8, end), from)),
+          g.sub(out, g.cast(g.numeric, from)),
+              g.cast(g.numeric, g.sub(last, from)),
+            ),
+            g.cast(g.numeric, g.int8.of(0n)),
+          ),
+        ),
+        package: pkg,
+        path,
+        stage,
+      });
+  });
+
+  /**
+   * InTimeDuration: each member's summed presented spans, where its part has no run-out that stops it ({@link unlateRunOuts}), each span from the later of its
+   * presentation and its part's start, ending at its next moment and never past its candidate
+   * session's last sign of presence, at least 0. The bare sum, in microseconds as a numeric; its
+   * reader ({@link ItemDurationRules}) holds it as a {@link Micros} (formerly a rule interior stage).
+   */
+  const InTimeDuration = g.derivedRelation("InTimeDuration", (r) => {
+    const presentedSpansRows = presentedSpans.bind({});
+    const memberPartsRows = memberParts.bind({});
+    const lastPresencesRows = lastPresences.bind({});
+    const partStartsRows = partStarts.bind({});
+    const { child, stage, at, k, package: pkg, path, end } = r.vars({ inTimeSpan: presentedSpansRows }).inTimeSpan;
+    const { package: testPackage, path: test } = r.vars({ inTimeSitting: TestSession }).inTimeSitting;
+    const { part } = r.vars({ inTimeMember: memberPartsRows }).inTimeMember;
+    const { at: last } = r.vars({ inTimePresence: lastPresencesRows }).inTimePresence;
+    const { at: partStart } = r.vars({ inTimePartStart: partStartsRows }).inTimePartStart;
+    const from = g.cast(g.int8, g.greatest(at, partStart));
+
+    return r
+      .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(memberPartsRows, { document: path, itemPackage: pkg, package: testPackage, part, path: test })
+      .atom(lastPresencesRows, { at: last, child, k, stage })
+      .atom(partStartsRows, { at: partStart, child, part, stage })
+      .select(r.antijoin(unlateRunOuts.bind({}), { child, part, stage }))
+      .project({
+        child,
+        micros: r.sum(
+          g.greatest(
+            g.least(
+              g.cast(g.numeric, g.sub(g.cast(g.int8, end), from)),
+              g.cast(g.numeric, g.sub(last, from)),
+            ),
+            g.cast(g.numeric, g.int8.of(0n)),
+          ),
+        ),
+        package: pkg,
+        path,
+        stage,
+      });
+  });
+
   /** The rules of ItemDuration, one per arm of its union. */
 const ItemDurationRules = g
       .query("ItemDurationRules", ledger)
       .rule((r) => {
-        const ranOut = __v1_rule_interior__awaits_interior_stage(/* v1: r.interior((s) => {
-          const {
-            child,
-            stage,
-            at,
-            k,
-            package: pkg,
-            path,
-            end,
-          } = g.v(presentedSpans, "ranOutSpan");
-          const { package: testPackage, path: test } = g.v(TestSession, "ranOutSitting");
-          const { part } = g.v(memberParts, "ranOutMember");
-          const { at: out } = g.v(clockRunOuts, "ranOutAt");
-          const { at: last } = g.v(lastPresences, "ranOutPresence");
-          const { at: partStart } = g.v(partStarts, "ranOutPartStart");
-          const from = g.Logic.greatest(g.Type.base(at), partStart);
-
-          return s
-            .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
-            .match(TestSession, { child, package: testPackage, path: test, stage })
-            .match(memberParts, {
-              document: path,
-              itemPackage: pkg,
-              package: testPackage,
-              part,
-              path: test,
-            })
-            .match(clockRunOuts, { at: out, child, part, stage })
-            .match(lastPresences, { at: last, child, k, stage })
-            .match(partStarts, { at: partStart, child, part, stage })
-            .where(s.not(LatePart, { package: pkg, part, path: test }))
-            .find({
-              child,
-              micros: s.sum(
-                g.Logic.greatest(
-                  g.Logic.least(
-                    g.Type.cast(g.Num.sub(g.Type.base(end), from), g.numeric),
-                    g.Num.sub(out, g.Type.cast(from, g.numeric)),
-                    g.Type.cast(g.Num.sub(last, from), g.numeric),
-                  ),
-                  g.Type.cast(g.Type.literal(g.int8, 0n), g.numeric),
-                ),
-              ),
-              package: pkg,
-              path,
-              stage,
-            });
-        }) */);
+        const ranOut = RanOutDuration;
         const { child, micros, package: pkg, path, stage } = r.vars({ ranOutDuration: ranOut }).ranOutDuration;
 
         return r
@@ -1532,51 +1574,7 @@ const ItemDurationRules = g
           .project({ child, micros: asMicros(micros), package: pkg, path, stage });
       })
       .rule((r) => {
-        const inTime = __v1_rule_interior__awaits_interior_stage(/* v1: r.interior((s) => {
-          const {
-            child,
-            stage,
-            at,
-            k,
-            package: pkg,
-            path,
-            end,
-          } = g.v(presentedSpans, "inTimeSpan");
-          const { package: testPackage, path: test } = g.v(TestSession, "inTimeSitting");
-          const { part } = g.v(memberParts, "inTimeMember");
-          const { at: last } = g.v(lastPresences, "inTimePresence");
-          const { at: partStart } = g.v(partStarts, "inTimePartStart");
-          const from = g.Logic.greatest(g.Type.base(at), partStart);
-
-          return s
-            .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
-            .match(TestSession, { child, package: testPackage, path: test, stage })
-            .match(memberParts, {
-              document: path,
-              itemPackage: pkg,
-              package: testPackage,
-              part,
-              path: test,
-            })
-            .match(lastPresences, { at: last, child, k, stage })
-            .match(partStarts, { at: partStart, child, part, stage })
-            .where(s.not(unlateRunOuts, { child, part, stage }))
-            .find({
-              child,
-              micros: s.sum(
-                g.Logic.greatest(
-                  g.Logic.least(
-                    g.Type.cast(g.Num.sub(g.Type.base(end), from), g.numeric),
-                    g.Type.cast(g.Num.sub(last, from), g.numeric),
-                  ),
-                  g.Type.cast(g.Type.literal(g.int8, 0n), g.numeric),
-                ),
-              ),
-              package: pkg,
-              path,
-              stage,
-            });
-        }) */);
+        const inTime = InTimeDuration;
         const { child, micros, package: pkg, path, stage } = r.vars({ inTimeDuration: inTime }).inTimeDuration;
 
         return r
@@ -1946,6 +1944,9 @@ const SittingOrderRules = g
     BudgetFloor,
     PartStart,
     OnScreenTime,
+    PieceThrough,
+    RanOutDuration,
+    InTimeDuration,
     OnScreenRunOut,
     PartRunOut,
     PastLatest,
