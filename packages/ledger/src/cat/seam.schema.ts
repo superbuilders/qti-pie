@@ -1,3 +1,4 @@
+import type { CatOperationTerm } from "./seam.ts"
 
 
 /**
@@ -63,3 +64,17 @@ export const codeMinorTerms = [
   "unauthorisedrequest",
   "unknownobject",
 ] as const;
+
+/**
+ * The operations that name a section and no session (IM §5.2), the operations of a registration's
+ * incidents.
+ */
+export const catSectionOperationTerms = [
+  "createSection",
+  "getSection",
+  "endSection",
+] as const satisfies ReadonlyArray<CatOperationTerm>;
+
+/**
+ * A section operation's term.
+ */

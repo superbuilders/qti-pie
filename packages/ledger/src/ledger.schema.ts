@@ -3,7 +3,7 @@ import type { RefusalCode } from "@qti-pie/processing"
 import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { BaseType, Cardinality, DeclarationKind } from "@qti-pie/qti/qti/rosters.schema.ts";
-import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
+import { catRegistrationsOf } from "#ledger/cat/registrations.schema.ts";
 import { catSessionsOf } from "#ledger/cat-sessions.schema.ts"
 import { CreditKind } from "#ledger/credit.schema.ts";
 import { DeclineReason, Feedback, GraderReply, ReplyKind } from "#ledger/evaluations.schema.ts"
