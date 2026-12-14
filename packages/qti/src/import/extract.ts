@@ -149,8 +149,8 @@ const choiceKinds: ReadonlySet<string> = new Set([
  */
 const digestOfHex = (hex: string): Sha256 => {
   const read = Sha256.fromHex(hex);
-  if (!read.ok) {
-    throw new Error(`Node's SHA-256 wrote ${hex}, which is no digest's hex: ${read.error}`);
+  if (read.tag === "Refused") {
+    throw new Error(`Node's SHA-256 wrote ${hex}, which is no digest's hex: ${read.fault}`);
   }
 
   return read.value;

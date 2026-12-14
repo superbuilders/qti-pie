@@ -142,7 +142,7 @@ const unwired = (value: unknown): unknown => {
 
   if (isWireDigest(value)) {
     const read = Sha256.fromHex(value.sha256);
-    if (!read.ok) {
+    if (read.tag === "Refused") {
       throw new Error(`an admission worker sent ${value.sha256}, which is no digest's hex`);
     }
 
