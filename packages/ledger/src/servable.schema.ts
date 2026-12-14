@@ -1,7 +1,13 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
-import type { TestLaws } from "./servable.ts"
+import { ExternalScored, ReferenceScope } from "@qti-pie/qti/qti/rosters.schema.ts"
+import type { testLawsOf } from "#ledger/test-laws.schema.ts"
+
+/**
+ * The sitting laws' relations and laws (`#ledger/test-laws.schema.ts`).
+ */
+type TestLaws = ReturnType<typeof testLawsOf>;
 
 /**
  * The relations of the delivery level that state which items are served for credit, and the queries
@@ -78,7 +84,7 @@ export const servableOf = (ledger: SessionsLevel<string>, poolPlace: TestLaws["P
         scope,
         start,
       })
-      .select(g.ne(scope, "entry"))
+      .select(g.ne(scope, ReferenceScope.value.entry))
       .project({ package: pkg, path, start });
   });
 
@@ -121,7 +127,7 @@ export const servableOf = (ledger: SessionsLevel<string>, poolPlace: TestLaws["P
     const { identifier, package: pkg, path } = r.vars({ human: itemExternallyScored.bind({}) }).human;
 
     return r
-      .atom(itemExternallyScored.bind({}), { identifier, package: pkg, path, scoredBy: "human" })
+      .atom(itemExternallyScored.bind({}), { identifier, package: pkg, path, scoredBy: ExternalScored.value.human })
       .project({ identifier, package: pkg, path });
   });
 
@@ -224,7 +230,7 @@ export const servableOf = (ledger: SessionsLevel<string>, poolPlace: TestLaws["P
 
       return r
         .atom(ItemSession, { child, package: pkg, path, stage })
-        .atom(itemExternallyScored.bind({}), { package: pkg, path, scoredBy: "externalMachine" })
+        .atom(itemExternallyScored.bind({}), { package: pkg, path, scoredBy: ExternalScored.value.externalMachine })
         .project({ child, package: pkg, path, stage });
     },
   );
