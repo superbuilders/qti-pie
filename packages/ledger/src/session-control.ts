@@ -39,6 +39,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
+import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
 import type { LearnerId, SittingKey } from "#ledger/keys.schema.ts";
 import type { ChildRead } from "#ledger/ledger.schema.ts";
@@ -98,7 +99,6 @@ export const sessionControlOf = (delivery: DeliveryLevel<string>) => {
     ItemSessionControl,
     ItemSessionOpen,
     SittingEnd,
-    SubmissionMode,
     TestMember,
     TestPart,
     TestSession,
