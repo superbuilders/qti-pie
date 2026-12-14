@@ -3,6 +3,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
+import type { LearnerType } from "#ledger/ledger.schema.ts";
 
 /**
  * The candidate session laws of the delivery level.
@@ -10,7 +11,7 @@ import type { Declaration } from "@qti-pie/qti/level.schema.ts"
  * @param ledger - The Sessions level, the stored relations and pantry's views beneath it.
  * @returns The derived relations, their laws, and every query built here (`declarations`).
  */
-export const catSessionLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
+export const catSessionLawsOf = <const Root extends string, const Learner extends LearnerType>(ledger: SessionsLevel<Root, Learner>) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,

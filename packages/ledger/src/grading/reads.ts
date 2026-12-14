@@ -44,7 +44,7 @@ import { savedRowsOf } from "#ledger/saved-rows.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
 import type { DeliveryLevel, DeliveryRead } from "#ledger/sitting-programs.ts";
-import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { SittingKey } from "#ledger/keys.ts";
 import { closeReadsOf } from "#ledger/sitting-queries.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
@@ -1068,7 +1068,7 @@ export const partsThroughOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params({ child: LearnerId, stage: SittingKey, through: QtiIdentifier })
+    .params({ child: delivery.learner, stage: SittingKey, through: QtiIdentifier })
     .rule((r, p) => {
       const { package: pkg, path: test } = r.vars({ endingTest: TestSession }).endingTest;
       const { start: through } = r.vars({ endingThrough: TestPart }).endingThrough;
@@ -1103,7 +1103,7 @@ export const partsBeforeOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params({ child: LearnerId, stage: SittingKey, next: QtiIdentifier })
+    .params({ child: delivery.learner, stage: SittingKey, next: QtiIdentifier })
     .rule((r, p) => {
       const { package: pkg, path: test } = r.vars({ crossingTest: TestSession }).crossingTest;
       const { part: to } = r.vars({ crossingTo: TestMember }).crossingTo;
@@ -1140,7 +1140,7 @@ export const moveEndingOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("moveEnding", delivery.layer)
-    .params({ child: LearnerId, item: QtiIdentifier, stage: SittingKey })
+    .params({ child: delivery.learner, item: QtiIdentifier, stage: SittingKey })
     .rule((r, p) => {
       const ending = before.bind({
         child: p.child,
@@ -1170,7 +1170,7 @@ export const answerEndingOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("answerEnding", delivery.layer)
-    .params({ child: LearnerId, next: QtiIdentifier, stage: SittingKey, item: QtiIdentifier })
+    .params({ child: delivery.learner, next: QtiIdentifier, stage: SittingKey, item: QtiIdentifier })
     .rule((r, p) => {
       const ending = before.bind({ child: p.child, next: p.next, stage: p.stage });
       const { part } = r.vars({ crossing: ending }).crossing;
@@ -1211,7 +1211,7 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("endInputs", delivery.layer)
-    .params({ child: LearnerId, part: QtiIdentifier, readAt: g.int8, stage: SittingKey })
+    .params({ child: delivery.learner, part: QtiIdentifier, readAt: g.int8, stage: SittingKey })
     .rule((r, p) => {
       const child = p.child;
       const stage = p.stage;
@@ -1299,7 +1299,7 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("moveInputs", delivery.layer)
-    .params({ child: LearnerId, item: QtiIdentifier, readAt: g.int8, stage: SittingKey })
+    .params({ child: delivery.learner, item: QtiIdentifier, readAt: g.int8, stage: SittingKey })
     .rule((r, p) => {
       const child = p.child;
       const stage = p.stage;
@@ -1432,7 +1432,7 @@ export const answerInputsOf = (queryName: string, delivery: DeliveryLevel) => {
 
   return g
     .query(queryName, delivery.layer)
-    .params({ child: LearnerId, item: QtiIdentifier, readAt: g.int8, stage: SittingKey })
+    .params({ child: delivery.learner, item: QtiIdentifier, readAt: g.int8, stage: SittingKey })
     .rule((r, p) => {
       const target = responseTarget.bind({
         item: p.item,
@@ -1503,7 +1503,7 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
   return g
     .query("itemAnswerInputs", delivery.layer)
     .params({
-      child: LearnerId,
+      child: delivery.learner,
       package: ItemStage.heading.package,
       path: ItemStage.heading.path,
       readAt: g.int8,
@@ -1559,7 +1559,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("evaluationInputs", delivery.layer)
-    .params({ child: LearnerId, stage: SittingKey })
+    .params({ child: delivery.learner, stage: SittingKey })
     .rule((r, p) => {
       const child = p.child;
       const stage = p.stage;

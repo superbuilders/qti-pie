@@ -52,7 +52,7 @@ import type {
 import { orderingRank } from "#ledger/ordering.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { sittingHeading } from "#ledger/sitting-queries.ts";
+import { sittingHeadingOf } from "#ledger/sitting-queries.ts";
 
 /**
  * A row of a session the call's sitting holds, by its section's place.
@@ -618,7 +618,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
   const facts = g
     .transition(delivery.layer)
     .params({
-      sittings: g.relationParam(sittingHeading),
+      sittings: g.relationParam(sittingHeadingOf(delivery)),
       catCalls: g.relationParam(headings.calls),
       catEnds: g.relationParam(headings.ends),
       catRequests: g.relationParam(headings.requests),
@@ -1405,7 +1405,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       },
       ),
     ]);
-  const reports = g.transition(delivery.layer).params({ sittings: g.relationParam(sittingHeading), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
+  const reports = g.transition(delivery.layer).params({ sittings: g.relationParam(sittingHeadingOf(delivery)), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
       (r, p) => {
         const sittings = p.sittings;
         const reported = p.catReported;

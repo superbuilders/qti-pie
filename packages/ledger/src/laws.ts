@@ -294,7 +294,7 @@ export const ledgerLaws = {
   },
   "Learner id": {
     source:
-      "src/keys.ts LearnerId: 'an opaque text of one byte or more the application assigns ... of at most learnerIdBytes UTF-8 bytes' (69, edullm's Clerk user ids)",
+      "src/ledger.schema.ts ledgerOf's learner: the application's own type of a learner, which QTI names nowhere (a candidate is the delivery system's own); every learner position of the ledger (each `child`, the Learner lock group's key, each read's `child` parameter) is typed by that one value, and the grader is scoped by it (src/grader-access.schema.ts)",
   },
   "Least first": {
     source: `${info}#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum: 'pair' - 'The association is undirected so (A,B) and (B,A) are equivalent'): 'pair its two identifiers in code-point order, least and greatest, so the two orders of one pair are one value' (src/scalars.ts QtiValue)`,

@@ -7,7 +7,7 @@ import { catRegistrationsOf } from "#ledger/cat/registrations.schema.ts";
 import { catSessionsOf } from "#ledger/cat-sessions.schema.ts"
 import { CreditKind } from "#ledger/credit.schema.ts";
 import { DeclineReason, Feedback, GraderReply, ReplyKind } from "#ledger/evaluations.schema.ts"
-import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.schema.ts";
+import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
 import { named } from "#ledger/laws.schema.ts";
 import { keyedDigest, orderingRank } from "#ledger/ordering.schema.ts";
 import { memberControlsOf } from "#ledger/member-controls.schema.ts";
@@ -15,6 +15,17 @@ import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
 import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
 import type { compiledOutcomeOf } from "#ledger/ledger.ts"
+
+/**
+ * A learner's type: the application's own, which QTI names nowhere (a candidate is the delivery
+ * system's own) and qti-pie never declares, a named refinement (`g.refinement`,
+ * `g.checkedRefinement`; metis's `TimebackUser`, a refinement over text). An application passes it
+ * to {@link ledgerOf}, and every learner position of the ledger, each `child` attribute, the Learner
+ * lock group's key and each read's `child` parameter, is typed by it, so a learner is nominal: the
+ * grader's scope finds the learner's columns by the refinement's name, whatever they are called
+ * (`#ledger/grader-access.schema.ts`). Its literals are never written here, so `of` takes nothing.
+ */
+export type LearnerType = g.Refinement<string, g.Scalar, never>;
 
 /**
  * The read a nested relation's child is (`.nest({ name: (child, outer) => ... })`): rules over its
@@ -98,8 +109,8 @@ export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] 
 
 /**
  * The ledger, `ledger` in PostgreSQL: QTI 3.0.1's session facts, what each learner was served and
- * did, over the QTI content it extends. Every key is the learner (`LearnerId`, an opaque id the
- * application assigns), the sitting the application served them in (`stage`, an opaque key it
+ * did, over the QTI content it extends. Every key is the learner (`child`, of the application's own
+ * type, `learner`), the sitting the application served them in (`stage`, an opaque key it
  * assigns, a plain bigint here), an `instant` the database stamps, a place, and QTI's own identity:
  * a package by the name it is published under, an item by its document's path, a variable by the
  * identifier its item declares. Nothing is a minted id. Each instant is a clock or a reference
@@ -205,9 +216,15 @@ export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] 
  *
  * @param root - The installation's root, which names its layer (`${root}_ledger`).
  * @param qti - The registry's level it stands over.
+ * @param learner - The application's type of a learner ({@link LearnerType}), which every learner
+ *   position of the ledger is typed by, and which the level carries up.
  * @returns The ledger's level.
  */
-export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLevel<Root>) => {
+export const ledgerOf = <const Root extends string, const Learner extends LearnerType>(
+  root: Root,
+  qti: RegistryLevel<Root>,
+  learner: Learner,
+) => {
   const {
     DeclarationName,
     Document,
@@ -221,6 +238,16 @@ export const ledgerOf = <const Root extends string>(root: Root, qti: RegistryLev
     TypedDeclarationName,
   } = qti.relations;
   const { ItemMode, LateSubmission, MaxTime, TestMember, TestPart, TestRoot } = qti.relations;
+
+  /**
+   * The learner's type as the ledger's own relations hold it: the application's `learner`, the value
+   * itself, typed as any learner type ({@link LearnerType}). grizzle's rule builder decides which
+   * variables an atom binds by a conditional type over the variable's type (`MustBind`,
+   * `@bjornpagen/grizzle/schema` rule.ts), which a type parameter defers, so no rule over a column
+   * typed by `Learner` could project; the ledger's bodies hold the learner at the one concrete type
+   * every learner type is, and the level carries the application's own up as `learner`.
+   */
+  const learnerField: LearnerType = learner;
 
   /**
    * A rule over the registry's level, as a query's rule body receives it.
@@ -668,13 +695,13 @@ const SessionVariableNameRules = g
    * or a row check of stored fields (`#ledger/sittings.ts`), each probed from the rows a write
    * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
    */
-  const learnerUnit = g.lockGroup("Learner", { child: LearnerId }, g.anyFirstInsert, g.keyed, g.kept);
+  const learnerUnit = g.lockGroup("Learner", { child: learnerField }, g.anyFirstInsert, g.keyed, g.kept);
 
   /**
    * An item session's key's fields: the child, its sitting and the item.
    */
   const sessionFields = {
-    child: LearnerId,
+    child: learnerField,
     package: PackageName,
     path: ItemPath,
     stage: SittingKey,
@@ -703,7 +730,7 @@ const SessionVariableNameRules = g
     g.relation(
       "ItemStage",
       {
-        child: LearnerId,
+        child: learnerField,
         package: PackageName,
         path: ItemPath,
         seed: DecisionSeed,
@@ -724,7 +751,7 @@ const SessionVariableNameRules = g
       "StageControl",
       {
         allowReview: g.bool,
-        child: LearnerId,
+        child: learnerField,
         maxAttempts: g.natural,
         showFeedback: g.bool,
         showSolution: g.bool,
@@ -1022,7 +1049,7 @@ const SessionVariableNameRules = g
       learnerUnit,
       "EndRead",
       {
-        child: LearnerId,
+        child: learnerField,
         inputDigest: g.sha256,
         part: g.natural,
         readAt: g.natural,
@@ -1153,7 +1180,7 @@ const SessionVariableNameRules = g
    *   variables, by the test's declared identifier, in the relation of the variable's declared
    *   cardinality, each a cell (`QtiValue`) as a snapshot's is. NULL is no row.
    */
-  const runFields = { at: g.timestamp, child: LearnerId, stage: SittingKey } as const;
+  const runFields = { at: g.timestamp, child: learnerField, stage: SittingKey } as const;
   const runValue = { ...runFields, variable: VariableName } as const;
   const runFielded = { ...runValue, field: QtiIdentifier } as const;
 
@@ -1177,7 +1204,7 @@ const SessionVariableNameRules = g
    * type its declaration states; no row is a context the engine does not bind, whose declared
    * default stands.
    */
-  const contextFields = { child: LearnerId, identifier: VariableName, stage: SittingKey } as const;
+  const contextFields = { child: learnerField, identifier: VariableName, stage: SittingKey } as const;
   const SessionContext = named(
     "One context value",
     g.relationUnder(
@@ -1332,7 +1359,7 @@ const SessionVariableNameRules = g
   /**
    * A child's test sessions (`#sittings.ts`): each a stage's, over its item sessions.
    */
-  const sittings = sittingTablesOf(qti, learnerUnit);
+  const sittings = sittingTablesOf(qti, learnerUnit, learnerField);
 
   /**
    * CAT 1.0's registrations of the adaptive sections of the delivered tests, in no unit, a
@@ -1345,7 +1372,7 @@ const SessionVariableNameRules = g
    * The sittings' CAT 1.0 candidate sessions (`#ledger/cat-sessions.ts`): each sitting's passage
    * through one adaptive section of its test.
    */
-  const catSessions = catSessionsOf(qti, catRegistrations, sittings.tables, learnerUnit);
+  const catSessions = catSessionsOf(qti, catRegistrations, sittings.tables, learnerUnit, learnerField);
 
   /**
    * The variables a snapshot records: its responses and its outcomes.
@@ -1813,6 +1840,8 @@ const SessionVariableNameRules = g
     ]),
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: qti.enumerations,
+    /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
+    learner,
     declarations,
   };
 };
@@ -1820,4 +1849,4 @@ const SessionVariableNameRules = g
 /**
  * The ledger's level, which the sessions level is built over.
  */
-export type LedgerLevel<Root extends string> = ReturnType<typeof ledgerOf<Root>>;
+export type LedgerLevel<Root extends string, Learner extends LearnerType> = ReturnType<typeof ledgerOf<Root, Learner>>;

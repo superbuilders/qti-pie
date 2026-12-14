@@ -29,6 +29,7 @@ import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
 import { asMicros, Micros, PartEndedBy } from "#ledger/sittings.ts";
 import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "#ledger/part-clock.schema.ts"
+import type { LearnerType } from "#ledger/ledger.schema.ts";
 export * from "#ledger/part-clock.schema.ts"
 
 /**
@@ -66,7 +67,7 @@ type ChildRead<N extends string> = Parameters<
  * @returns The read of a sitting's parts, a nested relation of the parent's read of a sitting
  *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's key.
  */
-export const partClockOf = <const Root extends string>(delivery: DeliveryLevel<Root>) => {
+export const partClockOf = <const Root extends string, const Learner extends LearnerType>(delivery: DeliveryLevel<Root, Learner>) => {
   const {
     PartBudget,
     PartClock,
@@ -541,7 +542,7 @@ export const partClockOf = <const Root extends string>(delivery: DeliveryLevel<R
         .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
-  return (child: ChildRead<DeliveryLevel<Root>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
+  return (child: ChildRead<DeliveryLevel<Root, Learner>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
     child
       .rule((r) => {
         const row = r.vars({ clockSittingPart: sittingParts.bind({}) }).clockSittingPart;

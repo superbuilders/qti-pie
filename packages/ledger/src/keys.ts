@@ -1,8 +1,8 @@
 /**
- * The ledger's keys and texts as their writers hold them, which load no schema: a learner's id, a
- * sitting's key, a scorer's id and any text. Each host value is a plain type: grizzle Next brands
- * no host value of a domain here (its generated module states each domain's alias), so the brands
- * and mints v1 gave them are gone, a hard cutover.
+ * The ledger's keys and texts as their writers hold them, which load no schema: a sitting's key, a
+ * scorer's id and any text. A learner's type is the application's own, `ledgerOf`'s `learner`. Each
+ * host value is a plain type: grizzle Next brands no host value of a domain here (its generated
+ * module states each domain's alias), so the brands and mints v1 gave them are gone, a hard cutover.
  */
 export * from "#ledger/keys.schema.ts"
 

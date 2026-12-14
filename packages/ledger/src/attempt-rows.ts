@@ -32,7 +32,7 @@ import { AttemptProcessing } from "#ledger/ledger.ts";
 import type { AttemptProcessingValue } from "#ledger/ledger.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.ts";
-import type { LearnerId, SittingKey } from "#ledger/keys.ts";
+import type { SittingKey } from "#ledger/keys.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
 
 /**
@@ -40,7 +40,7 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
  */
 export type AttemptKey = Readonly<{
   at: OuterTerm<Instant>;
-  child: OuterTerm<typeof LearnerId>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;
   stage: OuterTerm<typeof SittingKey>;
@@ -50,7 +50,7 @@ export type AttemptKey = Readonly<{
  * An item session's key as a parent row carries it.
  */
 export type SessionTerms = Readonly<{
-  child: OuterTerm<typeof LearnerId>;
+  child: OuterTerm<DeliveryLevel["learner"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;
   stage: OuterTerm<typeof SittingKey>;

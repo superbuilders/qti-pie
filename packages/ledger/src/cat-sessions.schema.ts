@@ -14,7 +14,8 @@ import {
 } from "#ledger/cat/rosters.schema.ts"
 import type { CatIncidentKindTerm } from "#ledger/cat/rosters.schema.ts"
 import { catSessionOperationTerms } from "#ledger/cat/seam.schema.ts"
-import { anyText, LearnerId, SittingKey } from "#ledger/keys.schema.ts"
+import { anyText, SittingKey } from "#ledger/keys.schema.ts"
+import type { LearnerType } from "#ledger/ledger.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts"
@@ -160,20 +161,22 @@ export const OutcomeMasteryValue = g.sum("OutcomeMasteryValue", OutcomeMasteryVa
  *   engine names and identifiers a session's are.
  * @param sittings - The sitting tables (`#ledger/sittings.ts`), whose clock every `at` is a moment
  *   of.
- * @param learner - The learner's lock group, every relation's.
+ * @param unit - The learner's lock group, every relation's.
+ * @param learner - The application's type of a learner, every `child`'s.
  * @returns The tables and their laws.
  */
 export const catSessionsOf = <const Root extends string>(
   qti: RegistryLevel<Root>,
   registrations: ReturnType<typeof catRegistrationsOf<Root>>,
   sittings: ReturnType<typeof sittingTablesOf>["tables"],
-  learner: g.LockGroup,
+  unit: g.LockGroup,
+  learner: LearnerType,
 ) => {
   const { Document, Package } = qti.relations;
   const { CatSection, CatSectionRequest } = registrations.tables;
   const { TestMoment } = sittings;
 
-  const session = { child: LearnerId, section: g.natural, stage: SittingKey } as const;
+  const session = { child: learner, section: g.natural, stage: SittingKey } as const;
   const staged = { ...session, s: g.natural } as const;
   const reported = { ...staged, o: g.natural } as const;
   const valued = { ...reported, v: g.natural } as const;
@@ -195,7 +198,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionRequest = named(
     "One candidate session a section",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionRequest",
       { ...session, at: g.transactionTime, n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section],
@@ -203,12 +206,12 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSessionPnp = named(
     "One candidate data digest",
-    g.relationUnder(learner, "CatSessionPnp", { ...session, digest: g.sha256 }, (r) => [r.child, r.stage, r.section]),
+    g.relationUnder(unit, "CatSessionPnp", { ...session, digest: g.sha256 }, (r) => [r.child, r.stage, r.section]),
   );
   const CatPriorData = named(
     "Prior data in turn",
     g.relationUnder(
-      learner,
+      unit,
       "CatPriorData",
       { ...session, k: g.natural, key: anyText, value: anyText },
       (r) => [r.child, r.stage, r.section, r.k],
@@ -217,7 +220,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSession = named(
     "One candidate session a section",
     g.relationUnder(
-      learner,
+      unit,
       "CatSession",
       { ...session, engine, identifier: LuidText },
       (r) => [r.child, r.stage, r.section],
@@ -225,12 +228,12 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatStage = named(
     "One stage a place",
-    g.relationUnder(learner, "CatStage", staged, (r) => [r.child, r.stage, r.section, r.s]),
+    g.relationUnder(unit, "CatStage", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
   const CatStageItem = named(
     "Stage holds items",
     g.relationUnder(
-      learner,
+      unit,
       "CatStageItem",
       { ...staged, i: g.natural, item: QtiIdentifier },
       (r) => [r.child, r.stage, r.section, r.s, r.i],
@@ -239,7 +242,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatStageLength = named(
     "One stage a place",
     g.relationUnder(
-      learner,
+      unit,
       "CatStageLength",
       { ...staged, length: g.natural },
       (r) => [r.child, r.stage, r.section, r.s],
@@ -248,7 +251,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionState = named(
     "One stage a place",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionState",
       { ...staged, state: anyText },
       (r) => [r.child, r.stage, r.section, r.s],
@@ -257,7 +260,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSubmission = named(
     "Submissions in turn",
     g.relationUnder(
-      learner,
+      unit,
       "CatSubmission",
       { ...staged, at: g.transactionTime, takenAt: g.natural },
       (r) => [r.child, r.stage, r.section, r.s],
@@ -265,11 +268,11 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSubmissionClosing = named(
     "Submissions in turn",
-    g.relationUnder(learner, "CatSubmissionClosing", staged, (r) => [r.child, r.stage, r.section, r.s]),
+    g.relationUnder(unit, "CatSubmissionClosing", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
   const CatSubmissionAnswer = named(
     "Submissions in turn",
-    g.relationUnder(learner, "CatSubmissionAnswer", staged, (r) => [r.child, r.stage, r.section, r.s]),
+    g.relationUnder(unit, "CatSubmissionAnswer", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
   /**
    * Each reported item's processed attempt: `at` is that attempt's own instant, a stored reference
@@ -280,11 +283,11 @@ export const catSessionsOf = <const Root extends string>(
   const CatSubmissionAttempt = named(
     "Reported once",
     g.relationUnder(
-      learner,
+      unit,
       "CatSubmissionAttempt",
       {
         at: g.timestamp,
-        child: LearnerId,
+        child: learner,
         package: Package.heading.package,
         path: Document.heading.path,
         s: g.natural,
@@ -297,7 +300,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcome = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcome",
       { ...reported, cardinality: Cardinality.one, identifier: QtiIdentifier },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -306,7 +309,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeItem = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeItem",
       { ...reported, package: Package.heading.package, path: Document.heading.path },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -315,7 +318,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeBaseType = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeBaseType",
       { ...reported, baseType: BaseType.one },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -324,7 +327,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeView = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeView",
       { ...reported, view: CatView.one },
       (r) => [r.child, r.stage, r.section, r.s, r.o, r.view],
@@ -333,7 +336,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeInterpretation = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeInterpretation",
       { ...reported, text: anyText },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -342,7 +345,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeLongInterpretation = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeLongInterpretation",
       { ...reported, uri: anyText },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -351,7 +354,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeNormalMaximum = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeNormalMaximum",
       { ...reported, value: QtiFloat },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -360,7 +363,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeNormalMinimum = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeNormalMinimum",
       { ...reported, value: QtiFloat },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -369,7 +372,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeMasteryValue = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeMasteryValue",
       { ...reported, value: QtiFloat },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -378,7 +381,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeValue = named(
     "Values of an outcome",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeValue",
       g.withComputed({ ...valued, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.section, r.s, r.o, r.v],
@@ -387,7 +390,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeValueField = named(
     "Values of an outcome",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeValueField",
       { ...valued, field: QtiIdentifier },
       (r) => [r.child, r.stage, r.section, r.s, r.o, r.v],
@@ -396,7 +399,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatEngineContext = named(
     "Outcome of an answer",
     g.relationUnder(
-      learner,
+      unit,
       "CatEngineContext",
       { ...staged, identifier: anyText, j: g.natural, sourceId: anyText },
       (r) => [r.child, r.stage, r.section, r.s, r.j],
@@ -405,7 +408,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeFeeds = named(
     "Feeds its scope",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeFeeds",
       { ...reported, target: QtiIdentifier },
       (r) => [r.child, r.stage, r.section, r.s, r.o, r.target],
@@ -414,7 +417,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatOutcomeIgnored = named(
     "Feeds its scope",
     g.relationUnder(
-      learner,
+      unit,
       "CatOutcomeIgnored",
       { ...reported, cause: CatOutcomeIgnoreCause.one },
       (r) => [r.child, r.stage, r.section, r.s, r.o],
@@ -423,10 +426,10 @@ export const catSessionsOf = <const Root extends string>(
   const CatTestOutcomeLatest = named(
     "One latest engine value",
     g.mutable(
-      learner,
+      unit,
       "CatTestOutcomeLatest",
       {
-        child: LearnerId,
+        child: learner,
         o: g.natural,
         s: g.natural,
         section: g.natural,
@@ -439,10 +442,10 @@ export const catSessionsOf = <const Root extends string>(
   const CatItemOutcomeLatest = named(
     "One latest engine value",
     g.mutable(
-      learner,
+      unit,
       "CatItemOutcomeLatest",
       {
-        child: LearnerId,
+        child: learner,
         o: g.natural,
         package: Package.heading.package,
         path: Document.heading.path,
@@ -457,7 +460,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionEnd = named(
     "Session ended once",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionEnd",
       { ...session, at: g.transactionTime, by: CatSessionEndBy.one, s: g.natural },
       (r) => [r.child, r.stage, r.section],
@@ -465,12 +468,12 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSessionAbort = named(
     "Abort only what qti-pie ended",
-    g.relationUnder(learner, "CatSessionAbort", session, (r) => [r.child, r.stage, r.section]),
+    g.relationUnder(unit, "CatSessionAbort", session, (r) => [r.child, r.stage, r.section]),
   );
   const CatSessionCall = named(
     "Nothing after a registration's end",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionCall",
       { ...session, at: g.transactionTime, n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section, r.at],
@@ -479,7 +482,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionIncident = named(
     "Incident of a session",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionIncident",
       {
         ...incident,
@@ -493,7 +496,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionIncidentStatus = named(
     "Incident of a session",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionIncidentStatus",
       { ...incident, codeMajor: CodeMajor.one, severity: Severity.one },
       (r) => [r.child, r.stage, r.section, r.i],
@@ -502,7 +505,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionIncidentMinor = named(
     "Incident of a session",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionIncidentMinor",
       { ...incident, field: anyText, m: g.natural, value: CodeMinor.one },
       (r) => [r.child, r.stage, r.section, r.i, r.m],
@@ -511,7 +514,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionIncidentDescription = named(
     "Incident of a session",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionIncidentDescription",
       { ...incident, text: anyText },
       (r) => [r.child, r.stage, r.section, r.i],
@@ -520,7 +523,7 @@ export const catSessionsOf = <const Root extends string>(
   const CatSessionIncidentInvalid = named(
     "Incident of a session",
     g.relationUnder(
-      learner,
+      unit,
       "CatSessionIncidentInvalid",
       { ...incident, rule: CatInvalidRule.one },
       (r) => [r.child, r.stage, r.section, r.i],

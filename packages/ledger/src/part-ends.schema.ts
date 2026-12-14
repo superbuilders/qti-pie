@@ -3,6 +3,7 @@ import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
 import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
+import type { LearnerType } from "#ledger/ledger.schema.ts";
 
 /**
  * The Sessions level of the installation whose root is `Root`: the ledger's stored relations with
@@ -10,7 +11,7 @@ import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
  *
  * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
  */
-type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>
+type SessionsLevel<Root extends string, Learner extends LearnerType> = ReturnType<typeof itemSessionsOf<Root, Learner>>
 
 /**
  * The item sessions of a sitting's members whose part has ended, by the item session's key: the
@@ -20,7 +21,7 @@ type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>
  * @param ledger - The Ledger level.
  * @returns The query.
  */
-export const endedMembersOf = <const Root extends string>(queryName: string, ledger: SessionsLevel<Root>) => {
+export const endedMembersOf = <const Root extends string, const Learner extends LearnerType>(queryName: string, ledger: SessionsLevel<Root, Learner>) => {
   const { ItemSession, PartEnd, TestMember, TestSession } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
@@ -53,7 +54,7 @@ export const endedMembersOf = <const Root extends string>(queryName: string, led
  * @param ledger - The Ledger level.
  * @returns The query, by the presentation's key and its member's item document.
  */
-export const openPresentationsOf = <const Root extends string>(queryName: string, ledger: SessionsLevel<Root>) => {
+export const openPresentationsOf = <const Root extends string, const Learner extends LearnerType>(queryName: string, ledger: SessionsLevel<Root, Learner>) => {
   const { PartEnd, TestMember, TestPresented, TestSession } = ledger.relations;
 
   return g
@@ -106,7 +107,7 @@ export const openPresentationsOf = <const Root extends string>(queryName: string
  * @returns The derived relations and their laws, and the query of each sitting's end
  *   (`sittingEnds`) for the level's relations to read, and every query built here (`declarations`).
  */
-export const partEndsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
+export const partEndsOf = <const Root extends string, const Learner extends LearnerType>(ledger: SessionsLevel<Root, Learner>) => {
   const {
     PartEnd,
     ResponseSnapshot,
