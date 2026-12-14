@@ -1,5 +1,5 @@
 /**
- * crust's regex engine as plate reads it (DECISIONS 56), a copy of grizzle v1's (`#crust/regex/*`),
+ * Crust's regex engine as plate reads it (DECISIONS 56), a copy of grizzle v1's (`#crust/regex/*`),
  * which grizzle Next's grizzle-text no longer carries: XML Schema 1.0's regular expressions
  * read into the IR of every dialect (`xsdPattern`), the automaton of a node's language, a counted
  * repetition its counter (`buildNfa`), and its matcher, built whole within the text analysis's
@@ -11,16 +11,7 @@
  *
  * @module
  */
-export {
-  RegexBuilder,
-  empty,
-  end,
-  folded,
-  never,
-  seq,
-  set,
-  start,
-} from "#crust/regex/ir.ts";
+export { RegexBuilder, empty, end, folded, never, seq, set, start } from "#crust/regex/ir.ts";
 
 export type { LiveNode, RegexNode } from "#crust/regex/ir.ts";
 

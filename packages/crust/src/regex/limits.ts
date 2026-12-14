@@ -1,17 +1,19 @@
-import type { DfaLimits } from "#crust/regex/dfa.ts"
+import type { DfaLimits } from "#crust/regex/dfa.ts";
 
 /**
- * The bounds on the subset construction of one pattern's automaton (dfa.ts minimalDfa), measured on the construction
- * itself: grizzle's text analysis holds every pattern within them, and an application that composes or matches its own
- * patterns over grizzle-text holds them by the same numbers, so no second bound stands beside them.
+ * The bounds on the subset construction of one pattern's automaton (dfa.ts minimalDfa), measured on
+ * the construction itself: grizzle's text analysis holds every pattern within them, and an
+ * application that composes or matches its own patterns over grizzle-text holds them by the same
+ * numbers, so no second bound stands beside them.
  */
 
 /**
- * The DFA states a pattern's subset construction may create (dfa.ts minimalDfa), a bound on the compiling
- * process's own work. Past it, or past regexDfaMaxWork, the analysis knows the language by its IR alone: the pattern
- * is enforced by its ARE with structural bounds and keyed by its IR ("ir:", text/refinement.ts keyOf). It refuses
- * nothing, but a change of either bound changes the key, and so the domain digest a snapshot records, of every pattern
- * whose construction lands between the two values.
+ * The DFA states a pattern's subset construction may create (dfa.ts minimalDfa), a bound on the
+ * compiling process's own work. Past it, or past regexDfaMaxWork, the analysis knows the language
+ * by its IR alone: the pattern is enforced by its ARE with structural bounds and keyed by its IR
+ * ("ir:", text/refinement.ts keyOf). It refuses nothing, but a change of either bound changes the
+ * key, and so the domain digest a snapshot records, of every pattern whose construction lands
+ * between the two values.
  *
  * @limitKind measured
  * @owner grizzle's text analysis (dfa.ts minimalDfa)
@@ -53,15 +55,17 @@ import type { DfaLimits } from "#crust/regex/dfa.ts"
  *   (scalar/regex/dfa.ts), or to the NFA builder (scalar/regex/nfa.ts); a Node or V8 upgrade; another machine; a
  *   pattern whose construction under the limits takes longer than the slowest here
  */
-export const regexDfaMaxStates = 2_048
+export const regexDfaMaxStates = 2_048;
 
 /**
- * The work a pattern's subset construction is charged (dfa.ts minimalDfa), in NFA-state visits: the alphabet's
- * partition, the segments the pattern's sets hold, before it is cut (partition.ts partitionWork); the initial closure's
- * states; for every transition the states of its source subset and of its target, whether the target is computed or
- * is the restart closure computed once; each state's row of atoms; and the canonical form's pass over each state's row
- * and walk over every segment for each state; the other bound on the compiling process's own work, with
- * regexDfaMaxStates. The whole matcher's construction (whole.ts) is charged the same stages of its own.
+ * The work a pattern's subset construction is charged (dfa.ts minimalDfa), in NFA-state visits: the
+ * alphabet's partition, the segments the pattern's sets hold, before it is cut (partition.ts
+ * partitionWork); the initial closure's states; for every transition the states of its source
+ * subset and of its target, whether the target is computed or is the restart closure computed once;
+ * each state's row of atoms; and the canonical form's pass over each state's row and walk over
+ * every segment for each state; the other bound on the compiling process's own work, with
+ * regexDfaMaxStates. The whole matcher's construction (whole.ts) is charged the same stages of its
+ * own.
  *
  * @limitKind measured
  * @owner grizzle's text analysis (dfa.ts minimalDfa)
@@ -93,12 +97,15 @@ export const regexDfaMaxStates = 2_048
  *   (scalar/regex/dfa.ts), or to the NFA builder (scalar/regex/nfa.ts); a Node or V8 upgrade; another machine; a
  *   pattern whose construction under the limits takes longer than the slowest here
  */
-export const regexDfaMaxWork = 2_097_152
+export const regexDfaMaxWork = 2_097_152;
 
-/** The text analysis's bounds on one construction, the subset construction's own, which every inclusion and
- * intersection the analysis decides is held within, and an application's own facet composition (pantry's) is too; the
- * whole automaton of an application's own pattern (whole.ts WholeMatcher) is admitted only within them. */
+/**
+ * The text analysis's bounds on one construction, the subset construction's own, which every
+ * inclusion and intersection the analysis decides is held within, and an application's own facet
+ * composition (pantry's) is too; the whole automaton of an application's own pattern (whole.ts
+ * WholeMatcher) is admitted only within them.
+ */
 export const regexDfaLimits: DfaLimits = Object.freeze({
-	maxStates: regexDfaMaxStates,
-	maxWork: regexDfaMaxWork
-})
+  maxStates: regexDfaMaxStates,
+  maxWork: regexDfaMaxWork,
+});
