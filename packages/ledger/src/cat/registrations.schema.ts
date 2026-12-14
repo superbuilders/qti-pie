@@ -1,5 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
+import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts"
 import type { CatFileRole, StoredLevel } from "./registrations.ts"
 
 /**
@@ -48,25 +49,26 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
    * Each request of a section that references a file of a role: the request owes its digest
    * ("Usage data and metadata as referenced").
    *
+   * @param name - The derived relation's name.
    * @param role - The role.
-   * @returns The requests.
+   * @returns The requests, a derived relation of `name`.
    */
-  const owedOf = (role: CatFileRole) =>
-    g.query(__v1_query_name__awaits_query_name(), ledger).rule((r) => {
+  const owedOf = <const N extends string>(name: N, role: CatFileRole) =>
+    g.derivedRelation(name, (r) => {
       const { n, path, section, testPackage } = r.vars({ owingRequest: CatSectionRequest }).owingRequest;
 
       return r
         .atom(CatSectionRequest, { n, path, section, testPackage })
-        .atom(AdaptiveRef, { package: testPackage, path, role, section })
+        .atom(AdaptiveRef, { package: testPackage, path, role: AdaptiveRefRole.value[role], section })
         .project({ n, path, section, testPackage });
     });
-  const CatUsagedataOwed = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("CatUsagedataOwed", owedOf("usagedata")) */);
-  const CatMetadataOwed = __v1_g_derived__awaits_derivedRelation_by_name(/* v1: g.derived("CatMetadataOwed", owedOf("metadata")) */);
+  const CatUsagedataOwed = owedOf("CatUsagedataOwed", "usagedata");
+  const CatMetadataOwed = owedOf("CatMetadataOwed", "metadata");
 
   /**
    * Each read that returned an item outside its section's pool.
    */
-  const strayReads = g.query("strayReads", ledger).rule((r) => {
+  const strayReads = g.query("strayReads", ledger.layer).rule((r) => {
     const { item, n, path, r: read, section, testPackage } = r.vars({ stray: CatSectionReadItem }).stray;
 
     return r
@@ -78,7 +80,7 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
   /**
    * Each read that left out an item of its section's pool.
    */
-  const missingReads = g.query("missingReads", ledger).rule((r) => {
+  const missingReads = g.query("missingReads", ledger.layer).rule((r) => {
     const { n, path, r: read, section, testPackage } = r.vars({ missing: CatSectionRead }).missing;
     const { item } = r.vars({ unread: AdaptivePoolItem }).unread;
 
@@ -92,7 +94,7 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
   /**
    * Each read whose items are, as a set, exactly its section's pool.
    */
-  const agreeingReads = g.query("agreeingReads", ledger).rule((r) => {
+  const agreeingReads = g.query("agreeingReads", ledger.layer).rule((r) => {
     const { n, path, r: read, section, testPackage } = r.vars({ agreeing: CatSectionRead }).agreeing;
 
     return r
@@ -108,7 +110,7 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
   /**
    * Each registration's latest read, by its number.
    */
-  const latestReads = g.query("latestReads", ledger).rule((r) => {
+  const latestReads = g.query("latestReads", ledger.layer).rule((r) => {
     const { n, path, r: read, section, testPackage } = r.vars({ latest: CatSectionRead }).latest;
 
     return r
