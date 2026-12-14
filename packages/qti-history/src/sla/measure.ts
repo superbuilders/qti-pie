@@ -59,6 +59,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   clusterDatabase,
+  clusterRoleSpace,
   migrationConnection,
   primedConnection,
   startupUserOf,
@@ -426,6 +427,7 @@ const statsOf = (times: readonly Probe[]) => {
 const measureSlas = Effect.gen(function* measureSlas() {
   const config = yield* settings;
   const database = yield* clusterDatabase;
+  const roleSpace = yield* clusterRoleSpace;
   const run = `sla${randomBytes(4).toString("hex")}`;
   const migration = yield* migrationConnection;
   const ownerPassword = yield* migration.transport.credential.password(migration.role);
@@ -450,26 +452,11 @@ const measureSlas = Effect.gen(function* measureSlas() {
     ),
   );
   const roles = {
-    loader: gRuntime.roleNameOf(loaderLogin, loaderLogin.file.key, {
-      kind: "prefixed",
-      prefix: database,
-    }),
-    metadata: gRuntime.roleNameOf(metadataLogin, metadataLogin.file.key, {
-      kind: "prefixed",
-      prefix: database,
-    }),
-    reader: gRuntime.roleNameOf(readerLogin, readerLogin.file.key, {
-      kind: "prefixed",
-      prefix: database,
-    }),
-    scan: gRuntime.roleNameOf(scanLogin, scanLogin.file.key, {
-      kind: "prefixed",
-      prefix: database,
-    }),
-    writer: gRuntime.roleNameOf(writerLogin, writerLogin.file.key, {
-      kind: "prefixed",
-      prefix: database,
-    }),
+    loader: gRuntime.roleNameOf(loaderLogin, loaderLogin.file.key, roleSpace),
+    metadata: gRuntime.roleNameOf(metadataLogin, metadataLogin.file.key, roleSpace),
+    reader: gRuntime.roleNameOf(readerLogin, readerLogin.file.key, roleSpace),
+    scan: gRuntime.roleNameOf(scanLogin, scanLogin.file.key, roleSpace),
+    writer: gRuntime.roleNameOf(writerLogin, writerLogin.file.key, roleSpace),
   };
   const width = Math.min(availableParallelism(), timebackConnections.loader);
   const loaderConnection = yield* primedConnection(loaderLogin);

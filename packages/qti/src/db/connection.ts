@@ -286,12 +286,69 @@ export const clusterRouting = Config.map(
 );
 
 /**
+ * The text of a prefixed role space, `prefixed:` and its prefix.
+ */
+const prefixedSpacePrefix = "prefixed:";
+
+/**
+ * Where the installation's roles live, as text: `stems`, each role at the name its login or role
+ * spells (production's PS-1280 and its rehearsals, whose roles are `qti__reader_app` and the
+ * like), or `prefixed:<prefix>`, each role under `<prefix>__`, the prefix written out, never
+ * inferred (a lane's database on the machine's shared server, its prefix the lane's database name,
+ * so two lanes' roles never collide). grizzle judges the prefix by its role-prefix rule
+ * (`rolePrefixOf`): words of lowercase letters and digits joined by single `_`s, led by a letter,
+ * within its byte bound. Any other text is refused.
+ */
+export const RoleSpaceText = Schema.String.check(
+  Schema.makeFilter((text: string) =>
+    text === "stems"
+      ? true
+      : text.startsWith(prefixedSpacePrefix)
+        ? Result.match(gRuntime.rolePrefixOf(text.slice(prefixedSpacePrefix.length)), {
+            onFailure: (fault) =>
+              `${text} names no role prefix: ${gRuntime.rolePrefixFaultText(fault)}; write prefixed:<prefix> with a prefix grizzle admits, such as a lane's database name`,
+            onSuccess: () => true,
+          })
+        : `${text} names no role space: write stems, for roles at their own names (production and its rehearsals), or prefixed:<prefix>, for each role under <prefix>__ (a lane's database on the shared server, its prefix the lane's database name)`,
+  ),
+);
+
+/**
+ * The role space a {@link RoleSpaceText} names: grizzle's `{ kind: "stems" }`, or
+ * `{ kind: "prefixed", prefix }` with the prefix grizzle's `rolePrefixOf` reads from the text after
+ * `prefixed:`. The text was judged by that rule when the setting was read, so its refusal here is a
+ * defect.
+ *
+ * @param text - The text, as {@link RoleSpaceText} admits it.
+ * @returns Grizzle's role space.
+ */
+const roleSpaceOfText = (text: string): gRuntime.RoleSpace =>
+  text.startsWith(prefixedSpacePrefix)
+    ? {
+        kind: "prefixed",
+        prefix: Result.getOrThrow(gRuntime.rolePrefixOf(text.slice(prefixedSpacePrefix.length))),
+      }
+    : { kind: "stems" };
+
+/**
+ * The role space of every connection, `QTI_PIE_PG_ROLE_SPACE` ({@link RoleSpaceText}), required,
+ * with no default: the migration identity's, each login's and a primed login's alike, so
+ * `grizzle migrate` and every runtime connection name a login's role the same way.
+ */
+export const clusterRoleSpace = Config.map(
+  Config.schema(RoleSpaceText, "QTI_PIE_PG_ROLE_SPACE"),
+  roleSpaceOfText,
+);
+
+/**
  * The server's settings, read from the same variables scripts/db.sh reads, each required: a
  * missing one fails with Effect's `ConfigError`, naming the variable, before any file is read.
  *
  * - `ca` is the CA file a connection verifies the server against, `QTI_PIE_PG_CA`.
  * - `host` is the server's host, `QTI_PIE_PG_HOST`, which its certificate must name.
  * - `port` is the server's port, `QTI_PIE_PG_PORT`.
+ * - `roleSpace` is where the installation's roles live, `QTI_PIE_PG_ROLE_SPACE`
+ *   ({@link clusterRoleSpace}).
  * - `routing` is how each connection names its role to the server, `QTI_PIE_PG_ROUTING`
  *   ({@link clusterRouting}).
  */
@@ -300,6 +357,7 @@ const clusterSettings = Config.all({
   database: clusterDatabase,
   host: Config.String("QTI_PIE_PG_HOST"),
   port: Config.Port("QTI_PIE_PG_PORT"),
+  roleSpace: clusterRoleSpace,
   routing: clusterRouting,
 });
 
@@ -650,7 +708,7 @@ const connectionAt = (
     const connection: PantryConnection = {
       database: Option.getOrElse(fileDatabase, () => settings.database),
       driver: pg,
-      roleSpace: { kind: "prefixed", prefix: settings.database },
+      roleSpace: settings.roleSpace,
       transport,
     };
 
@@ -816,7 +874,7 @@ const primedConnectionUnder = <L, C extends gRuntime.ServedClock>(
 
     const role = yield* Effect.try({
       catch: (cause) => new g.CredentialRefused({ cause }),
-      try: () => gRuntime.roleNameOf(login, key, { kind: "prefixed", prefix: settings.database }),
+      try: () => gRuntime.roleNameOf(login, key, settings.roleSpace),
     });
     const first = yield* runPasswordCommand(passwords.command, role);
     const password = yield* primedPassword(passwords.command, { password: first, role });

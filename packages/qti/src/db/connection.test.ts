@@ -102,22 +102,25 @@ const rootLogin = g.login(
 );
 
 /**
- * The role space of the installation a database's name prefixes, as a connection pantry builds
- * states it.
- *
- * @param database - The database, which grizzle admits as a role prefix.
- * @returns Its role space.
+ * The role space every case declares, `QTI_PIE_PG_ROLE_SPACE`: under a prefix of its own, which no
+ * case's database name gives, so a connection that inferred its prefix from the database would be
+ * caught.
  */
-const spaceOf = (database: string): gRuntime.RoleSpace => ({
+const declaredRoleSpace = "prefixed:qti_pie";
+
+/**
+ * The role space {@link declaredRoleSpace} names, as grizzle reads it.
+ */
+const declaredSpace: gRuntime.RoleSpace = {
   kind: "prefixed",
-  prefix: Result.getOrThrow(gRuntime.rolePrefixOf(database)),
-});
+  prefix: Result.getOrThrow(gRuntime.rolePrefixOf("qti_pie")),
+};
 
 /**
  * The scratch login's installed role on the default database, which names the password file its
  * connection reads.
  */
-const loginRole = gRuntime.roleNameOf(rootLogin, qtiKey, spaceOf("qti_pie"));
+const loginRole = gRuntime.roleNameOf(rootLogin, qtiKey, declaredSpace);
 
 /**
  * The scratch login's connection, built from the settings a case provides.
@@ -179,6 +182,7 @@ const serverSettings = {
   QTI_PIE_PG_HOST: "localhost",
   QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
   QTI_PIE_PG_PORT: "5435",
+  QTI_PIE_PG_ROLE_SPACE: declaredRoleSpace,
   QTI_PIE_PG_ROUTING: "direct",
 } as const;
 
@@ -424,19 +428,16 @@ const namedCa = "the CA QTI_PIE_PG_CA names";
 const secretsPassword = "the password in QTI_PIE_PG_SECRETS";
 
 /**
- * Write the login's password file of an installation into the folder `QTI_PIE_PG_SECRETS` names,
- * the file its role names, with the whitespace around it the reader trims.
+ * Write the login's password file into the folder `QTI_PIE_PG_SECRETS` names, the file its role in
+ * the declared role space ({@link declaredSpace}) names, whatever the database, with the whitespace
+ * around it the reader trims.
  *
  * @param secrets - The folder.
- * @param database - The installation's database, its roles' prefix.
  * @returns Nothing; the file is written.
  */
-const passwordFileWritten = Effect.fnUntraced(function* passwordFileWritten(
-  secrets: string,
-  database: string,
-) {
+const passwordFileWritten = Effect.fnUntraced(function* passwordFileWritten(secrets: string) {
   const fs = yield* FileSystem.FileSystem;
-  const role = gRuntime.roleNameOf(rootLogin, qtiKey, spaceOf(database));
+  const role = gRuntime.roleNameOf(rootLogin, qtiKey, declaredSpace);
 
   yield* fs.writeFileString(`${secrets}/${role}.password`, `  ${secretsPassword}  \n`);
 });
@@ -461,12 +462,12 @@ const scratchFolders = Effect.gen(function* scratchFolders() {
   yield* fs.makeDirectory(scratch.empty, { recursive: true });
   yield* fs.makeDirectory(scratch.blank, { recursive: true });
   yield* fs.writeFileString(
-    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, qtiKey, spaceOf(serverSettings.QTI_PIE_PG_DATABASE))}.password`,
+    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, qtiKey, declaredSpace)}.password`,
     "  \n",
   );
   yield* fs.writeFileString(scratch.caFile, namedCa);
   yield* fs.makeDirectory(scratch.secrets, { recursive: true });
-  yield* passwordFileWritten(scratch.secrets, serverSettings.QTI_PIE_PG_DATABASE);
+  yield* passwordFileWritten(scratch.secrets);
 
   return scratch;
 });
@@ -483,6 +484,7 @@ interface Environment {
   QTI_PIE_PG_PASSWORD_COMMAND?: string;
   QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT?: string;
   QTI_PIE_PG_PORT?: string;
+  QTI_PIE_PG_ROLE_SPACE?: string;
   QTI_PIE_PG_ROUTING?: string;
   QTI_PIE_PG_SECRETS?: string;
 }
@@ -498,6 +500,7 @@ const environmentOf = (settings: Settings, scratch: Scratch): Environment => {
   const environment: Environment = {
     QTI_PIE_PG_MIGRATION_PASSWORD: migrationPassword,
     QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
+    QTI_PIE_PG_ROLE_SPACE: declaredRoleSpace,
   };
   const texts = [
     ["QTI_PIE_PG_DATABASE", settings.database.text],
@@ -735,7 +738,7 @@ const documentedUser = (routing: gRuntime.Routing, role: string): string =>
 const assertAt = (connection: PantryConnection, expected: Expected): void => {
   assert.strictEqual(connection.driver, pg);
   assert.strictEqual(connection.database, expected.database);
-  assert.deepStrictEqual(connection.roleSpace, spaceOf(expected.database));
+  assert.deepStrictEqual(connection.roleSpace, declaredSpace);
   assert.strictEqual(connection.transport.kind, "directTls");
   assert.strictEqual(connection.transport.host, expected.host);
   assert.strictEqual(connection.transport.servername, expected.host);
@@ -904,7 +907,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
             (settings, c) =>
               Effect.gen(function* oneCase() {
                 if (settings.secrets === "set" && Option.isSome(settings.database.value)) {
-                  yield* passwordFileWritten(scratch.secrets, settings.database.value.value);
+                  yield* passwordFileWritten(scratch.secrets);
                 }
 
                 const provider = ConfigProvider.layer(
@@ -1109,6 +1112,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   QTI_PIE_PG_HOST: serverSettings.QTI_PIE_PG_HOST,
                   QTI_PIE_PG_MIGRATION_PASSWORD: migrationPassword,
                   QTI_PIE_PG_PORT: serverSettings.QTI_PIE_PG_PORT,
+                  QTI_PIE_PG_ROLE_SPACE: serverSettings.QTI_PIE_PG_ROLE_SPACE,
                   QTI_PIE_PG_ROUTING: serverSettings.QTI_PIE_PG_ROUTING,
                   QTI_PIE_PG_SECRETS: scratch.secrets,
                 };

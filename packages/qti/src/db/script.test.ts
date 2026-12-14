@@ -71,6 +71,7 @@ const cleared = {
   QTI_PIE_PG_MIGRATION_PASSWORD: undefined,
   QTI_PIE_PG_PASSWORD_COMMAND: undefined,
   QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT: undefined,
+  QTI_PIE_PG_ROLE_SPACE: undefined,
   QTI_PIE_PG_ROUTING: undefined,
 } as const;
 
@@ -166,6 +167,7 @@ const scriptScratch = Effect.gen(function* scriptScratch() {
       QTI_PIE_PG_MIGRATION_PASSWORD_FILE: `${root}/owner.password`,
       QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
       QTI_PIE_PG_PORT: "1",
+      QTI_PIE_PG_ROLE_SPACE: "prefixed:qti_pie",
       QTI_PIE_PG_ROUTING: "direct",
       QTI_PIE_PG_SECRETS: `${root}/secrets`,
     },
