@@ -53,7 +53,7 @@ import type { testLawsOf } from "#ledger/test-laws.ts";
 /**
  * The sitting laws' relations and laws (`#ledger/test-laws.ts`).
  */
-export export * from "./servable.schema.ts"
+export * from "./servable.schema.ts"
 
 type TestLaws = ReturnType<typeof testLawsOf>;
 

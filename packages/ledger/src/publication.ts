@@ -279,7 +279,7 @@ export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* r
  * trait stated", "Trait of its item", "Recorded at its item", "Every recorded item stated") hold
  * it to them at its COMMIT.
  */
-export export interface ForeignReads {
+export interface ForeignReads {
   readonly itemTraitsOf: Pick<gRuntime.MemberHandle<typeof itemTraitsOf>, "once">;
   readonly recordedItemsOf: Pick<
     gRuntime.MemberHandle<ReturnType<typeof publisherOf>["recordedItemsOf"]>,

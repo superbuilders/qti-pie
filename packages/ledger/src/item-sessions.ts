@@ -33,7 +33,7 @@ import type { ledgerOf } from "#ledger/ledger.ts";
 /**
  * The Ledger level the Sessions level extends.
  */
-export export * from "./item-sessions.schema.ts"
+export * from "./item-sessions.schema.ts"
 
 type StoredLevel = ReturnType<typeof ledgerOf>;
 

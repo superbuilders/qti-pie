@@ -861,7 +861,7 @@ export const ledgerLaws = {
 /**
  * The name of a law of the ledger's catalog.
  */
-export export type LedgerLawName = keyof typeof ledgerLaws;
+export type LedgerLawName = keyof typeof ledgerLaws;
 
 /**
  * A declaration `g.law` takes, which it holds to state a law of its own.

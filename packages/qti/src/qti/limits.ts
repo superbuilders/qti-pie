@@ -142,7 +142,7 @@ export const PackagePath = Schema.String.check(
 /**
  * A package entry's path past the boundary that parsed it, {@link PackagePath}'s type.
  */
-export export type PackagePath = typeof PackagePath.Type;
+export type PackagePath = typeof PackagePath.Type;
 
 /**
  * Parse a text as a {@link PackagePath}, judging it once.

@@ -17,7 +17,7 @@ import * as g from "@bjornpagen/grizzle/schema";
  * A statement that states a law of its own, which `g.law` files under an entry: any statement but a
  * `mutable`, a `race` and a unit, whose law is its seal's (`g.law(entry, g.unit.sealed(...))`).
  */
-export export * from "./law-entries.schema.ts"
+export * from "./law-entries.schema.ts"
 
 type LawStatement = Exclude<
   g.Statement,
