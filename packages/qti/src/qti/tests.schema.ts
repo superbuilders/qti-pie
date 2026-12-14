@@ -348,9 +348,9 @@ export const UndeliverableTest = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const testRelations = [
+export const testRelations = {
   TestRoot,
   Scope,
   TestIdentifier,
@@ -374,7 +374,7 @@ export const testRelations = [
   LateSubmission,
   SessionControl,
   UndeliverableTest,
-] as const;
+} as const;
 
 /**
  * Every law of this module.

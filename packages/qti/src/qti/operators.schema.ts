@@ -90,15 +90,15 @@ export const OperandLiteral = g.relation("OperandLiteral", g.withComputed({
     }, (l) => ({ textDigest: g.computed(g.sha256, g.sha256Of(l.text)) })), (r) => [r.package, r.path, r.operator, r.rank]);
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const operatorRelations = [
+export const operatorRelations = {
   CustomOperatorCall,
   CustomOperatorDefinition,
   CustomOperatorOperand,
   OperandVariable,
   OperandLiteral,
-] as const;
+} as const;
 
 /**
  * Every law of this module.

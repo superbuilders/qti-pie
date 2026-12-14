@@ -276,8 +276,8 @@ export const RefKindRoot = g.constant(
   { kind: ReferenceKind.one, root: DocumentRoot.one },
   (r) => [r.kind, r.root],
   [
-    { kind: "itemRef", root: "item" },
-    { kind: "stimulusRef", root: "stimulus" },
+    { kind: ReferenceKind.value.itemRef, root: DocumentRoot.value.item },
+    { kind: ReferenceKind.value.stimulusRef, root: DocumentRoot.value.stimulus },
   ],
 );
 
@@ -326,33 +326,3 @@ export const UndeliveredRule = g.unorderedEnumeration("UndeliveredRule", [
   "test-adaptive-nonlinear",
   "test-adaptive-simultaneous",
 ]);
-
-/**
- * Every roster and closed relation of `Qti`, each once.
- */
-export const qtiRosters = [
-  DocumentRoot,
-  BaseType,
-  Cardinality,
-  ValueBase,
-  ValueCardinality,
-  DeclarationKind,
-  ExpressionLanguage,
-  OperandKind,
-  InteractionKind,
-  NavigationMode,
-  SubmissionMode,
-  SessionSetting,
-  MediaType,
-  ExtractorVersion,
-  RubricView,
-  ReferenceKind,
-  ReferenceScope,
-  RefKindRoot,
-  ScopeKind,
-  UndeliveredRule,
-  ExternalScored,
-  ReferenceAttribute,
-  ItemTraitKind,
-  AdaptiveRefRole,
-] as const;

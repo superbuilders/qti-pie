@@ -114,16 +114,16 @@ export const ItemMode = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const declarationRelations = [
+export const declarationRelations = {
   DeclarationName,
   TypedDeclarationName,
   NormalMaximum,
   OutcomeExternalScored,
   OutcomeHiddenFromCandidate,
   ItemMode,
-] as const;
+} as const;
 
 /**
  * The item documents, the side every item's mode is held complete over.

@@ -77,15 +77,15 @@ export const UncountingEndAttempt = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const interactionRelations = [
+export const interactionRelations = {
   Interaction,
   InteractionExpectedLength,
   InteractionExpectedLines,
   Choice,
   UncountingEndAttempt,
-] as const;
+} as const;
 
 /**
  * Every law of this module.

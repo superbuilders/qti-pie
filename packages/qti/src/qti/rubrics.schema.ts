@@ -42,9 +42,9 @@ export const ScorerRubric = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const rubricRelations = [RubricBlockView, ScorerRubric] as const;
+export const rubricRelations = { RubricBlockView, ScorerRubric } as const;
 
 /**
  * Every law of this module.

@@ -143,9 +143,9 @@ export const DigitalMaterial = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const packageRelations = [
+export const packageRelations = {
   Package,
   Content,
   Document,
@@ -153,7 +153,7 @@ export const packageRelations = [
   PackageManifest,
   MediaReference,
   DigitalMaterial,
-] as const;
+} as const;
 
 /**
  * The laws over a package's stored text, documents and media, by the law each states.

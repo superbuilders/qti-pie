@@ -41,9 +41,9 @@ export const PackagedReference = g.relation(
   );
 
 /**
- * The relations of this module.
+ * The relations of this module, by name.
  */
-export const referenceRelations = [DocumentReference, PackagedReference] as const;
+export const referenceRelations = { DocumentReference, PackagedReference } as const;
 
 /**
  * Every law of this module.

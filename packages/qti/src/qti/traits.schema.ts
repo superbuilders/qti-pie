@@ -12,7 +12,7 @@ import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts"
  * (reading `cat-score-declared`, CAT 1.0 IG §4.3.1: "The SCORE outcome variable must be declared
  * in the item"). An item that declares none is `unscored`.
  */
-export const scoredItems = g.query("scoredItems", QtiStored).rule((r) => {
+export const scoredItems = g.query("scoredItems", QtiStored.layer).rule((r) => {
   const { package: pkg, path, start } = r.vars({ score: DeclarationName }).score;
 
   return r
@@ -35,48 +35,48 @@ export const scoredItems = g.query("scoredItems", QtiStored).rule((r) => {
  * where it declares no `SCORE` ({@link scoredItems}).
  */
 export const itemTraits = g
-  .query("itemTraits", QtiStored)
+  .query("itemTraits", QtiStored.layer)
   .rule((r) => {
     const { package: pkg, path } = r.vars({ adaptiveItem: ItemMode }).adaptiveItem;
 
     return r
       .atom(ItemMode, { adaptive: true, package: pkg, path })
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("adaptive") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.adaptive });
   })
   .rule((r) => {
     const { package: pkg, path } = r.vars({ templatedItem: ItemMode }).templatedItem;
 
     return r
       .atom(ItemMode, { hasTemplateProcessing: true, package: pkg, path })
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("templateProcessing") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.templateProcessing });
   })
   .rule((r) => {
     const { package: pkg, path } = r.vars({ partialCreditItem: ItemMode }).partialCreditItem;
 
     return r
       .atom(ItemMode, { hasPartialCredit: true, package: pkg, path })
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("partialCredit") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.partialCredit });
   })
   .rule((r) => {
     const { package: pkg, path } = r.vars({ autoplayItem: ItemMode }).autoplayItem;
 
     return r
       .atom(ItemMode, { hasAutoplay: true, package: pkg, path })
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("autoplay") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.autoplay });
   })
   .rule((r) => {
     const { package: pkg, path } = r.vars({ uploadItem: Interaction }).uploadItem;
 
     return r
       .atom(Interaction, { kind: "qti-upload-interaction", package: pkg, path })
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("upload") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.upload });
   })
   .rule((r) => {
     const { package: pkg, path } = r.vars({ fileItem: TypedDeclarationName }).fileItem;
 
     return r
       .atom(TypedDeclarationName, { baseType: "file", package: pkg, path })
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("fileDeclaration") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.fileDeclaration });
   })
   .rule((r) => {
     const { package: pkg, path } = r.vars({ unscoredItem: Document }).unscoredItem;
@@ -84,7 +84,7 @@ export const itemTraits = g
     return r
       .atom(Document, { package: pkg, path, root: "item" })
       .select(r.antijoin(scoredItems.bind({}), { package: pkg, path }))
-      .project({ package: pkg, path, trait: ItemTraitKind.handle("unscored") });
+      .project({ package: pkg, path, trait: ItemTraitKind.value.unscored });
   });
 
 /**
@@ -128,9 +128,9 @@ export const ItemRefItemTrait = g.derivedRelation(
 );
 
 /**
- * The relations of the traits level.
+ * The relations of the traits level, by name.
  */
-export const traitRelations = [ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const;
+export const traitRelations = { ItemTrait, ItemRefTraitItem, ItemRefItemTrait } as const;
 
 /**
  * The traits level's laws: a test's stated member traits are exactly its members' items' traits.
