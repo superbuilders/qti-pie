@@ -7,10 +7,10 @@
  * sittingOfSessionOf}).
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
-import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { SittingStanding } from "#ledger/sittings.ts";
+import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
+import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
+import { SittingStanding } from "#ledger/sittings.schema.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**

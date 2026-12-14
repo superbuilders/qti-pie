@@ -13,14 +13,14 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import { documentTextOf } from "@qti-pie/qti/export/text.ts";
+import { documentTextOf } from "@qti-pie/qti/export/text.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { Document, Media, MediaReference } from "@qti-pie/qti/qti/package.schema.ts";
 import { PackagedReference } from "@qti-pie/qti/qti/references.schema.ts";
 import { RubricBlockView } from "@qti-pie/qti/qti/rubrics.schema.ts";
 import { TestPart, TestRoot } from "@qti-pie/qti/qti/tests.schema.ts";
 import type { ChildRead } from "#ledger/ledger.schema.ts";
-import { rubricRowsOf } from "#ledger/rubrics.ts";
+import { rubricRowsOf } from "#ledger/rubrics.schema.ts";
 
 /**
  * A document's key as grizzle terms: its package's name and its path, attributes of the parent

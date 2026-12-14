@@ -14,10 +14,10 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.ts";
-import { latestSavesAtOf } from "#ledger/sitting-queries.ts";
-import type { SittingKey } from "#ledger/keys.ts";
-import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
+import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.schema.ts";
+import { latestSavesAtOf } from "#ledger/sitting-queries.schema.ts";
+import type { SittingKey } from "#ledger/keys.schema.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * A sitting's key as a parent row carries it: its child and its stage.

@@ -68,7 +68,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import { endReadsOf, sittingReadsOf } from "#ledger/grading/reads.ts";
+import { endReadsOf, sittingReadsOf } from "#ledger/grading/reads.schema.ts";
 import {
   OutcomeBaseType,
   OutcomeInterpretation,
@@ -76,15 +76,15 @@ import {
   OutcomeMasteryValue,
   OutcomeNormalMaximum,
   OutcomeNormalMinimum,
-} from "#ledger/cat-sessions.ts";
-import { anyText, SittingKey } from "#ledger/keys.ts";
-import type { DecisionSeed } from "#ledger/keys.ts";
-import { orderingRank } from "#ledger/ordering.ts";
-import type { SittingTerms } from "#ledger/saved-rows.ts";
-import { takenHeadingOf } from "#ledger/sitting-queries.ts";
-import type { DeliveryLevel, DeliveryNames, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.ts";
+} from "#ledger/cat-sessions.schema.ts";
+import { anyText, SittingKey } from "#ledger/keys.schema.ts";
+import type { DecisionSeed } from "#ledger/keys.schema.ts";
+import { orderingRank } from "#ledger/ordering.schema.ts";
+import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
+import { takenHeadingOf } from "#ledger/sitting-queries.schema.ts";
+import type { DeliveryLevel, DeliveryNames, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.schema.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
-import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
+import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * The prior data an application gives a section's request (IM §7.1.7 `priorData`; reading

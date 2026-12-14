@@ -112,16 +112,16 @@
  * stamp, is admitted, the latest save winning.
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import { presenceGraceMicros } from "#ledger/delivery.ts";
+import { presenceGraceMicros } from "#ledger/delivery.schema.ts";
 import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.ts";
-import { orderingRank } from "#ledger/ordering.ts";
-import { SnapshotKind } from "#ledger/ledger.ts";
+import { orderingRank } from "#ledger/ordering.schema.ts";
+import { SnapshotKind } from "#ledger/ledger.schema.ts";
 import {
   shownMemberOf,
   sittingHeadingOf,
   sittingStandingOf,
   takenHeadingOf,
-} from "#ledger/sitting-queries.ts";
+} from "#ledger/sitting-queries.schema.ts";
 import {
   asMicros,
   BrowserReading,
@@ -129,8 +129,8 @@ import {
   Moment,
   PartEndBy,
   Reading,
-} from "#ledger/sittings.ts";
-import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
+} from "#ledger/sittings.schema.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { LearnerType } from "#ledger/ledger.schema.ts";
 

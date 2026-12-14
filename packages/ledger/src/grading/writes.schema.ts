@@ -43,14 +43,14 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import { catStrataOf } from "#ledger/cat-writes.ts";
-import { evaluationProgramsOf } from "#ledger/evaluation-programs.ts";
-import { SnapshotKind } from "#ledger/ledger.ts";
-import { PartEndBy } from "#ledger/sittings.ts";
-import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { closeReadsOf, partHeadingOf, sittingHeadingOf } from "#ledger/sitting-queries.ts";
-import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
+import { catStrataOf } from "#ledger/cat-writes.schema.ts";
+import { evaluationProgramsOf } from "#ledger/evaluation-programs.schema.ts";
+import { SnapshotKind } from "#ledger/ledger.schema.ts";
+import { PartEndBy } from "#ledger/sittings.schema.ts";
+import { sittingProgramsOf } from "#ledger/sitting-programs.schema.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
+import { closeReadsOf, partHeadingOf, sittingHeadingOf } from "#ledger/sitting-queries.schema.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * The relations the graded writes insert beside the sitting programs'

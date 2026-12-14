@@ -37,16 +37,16 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import { attemptRowsOf, processingOf } from "#ledger/attempt-rows.ts";
-import { PriorGrade, Submission } from "#ledger/ledger.ts";
-import type { AttemptKey as AttemptTerms, SessionTerms } from "#ledger/attempt-rows.ts";
-import { savedRowsOf } from "#ledger/saved-rows.ts";
-import type { SittingTerms } from "#ledger/saved-rows.ts";
-import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
-import type { DeliveryLevel, DeliveryRead } from "#ledger/sitting-programs.ts";
-import { SittingKey } from "#ledger/keys.ts";
-import { closeReadsOf } from "#ledger/sitting-queries.ts";
-import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
+import { attemptRowsOf, processingOf } from "#ledger/attempt-rows.schema.ts";
+import { PriorGrade, Submission } from "#ledger/ledger.schema.ts";
+import type { AttemptKey as AttemptTerms, SessionTerms } from "#ledger/attempt-rows.schema.ts";
+import { savedRowsOf } from "#ledger/saved-rows.schema.ts";
+import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
+import { sittingProgramsOf } from "#ledger/sitting-programs.schema.ts";
+import type { DeliveryLevel, DeliveryRead } from "#ledger/sitting-programs.schema.ts";
+import { SittingKey } from "#ledger/keys.schema.ts";
+import { closeReadsOf } from "#ledger/sitting-queries.schema.ts";
+import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**
