@@ -64,7 +64,7 @@ type CellWriters = {
 const fileDigestOf = (file: Scalars["file"]): Effect.Effect<Sha256> => {
   const read = Sha256.fromHex(file.digest.sha256);
 
-  return read.ok
+  return read.tag === "Read"
     ? Effect.succeed(read.value)
     : Effect.die(
         `a file's digest is ${JSON.stringify(file.digest.sha256)}, not a SHA-256's 64 lowercase hexadecimal digits`,
