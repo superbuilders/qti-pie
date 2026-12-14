@@ -113,7 +113,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { presenceGraceMicros } from "#ledger/delivery.ts";
-import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.ts";
+import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.ts";
 import { orderingRank } from "#ledger/ordering.ts";
 import { SnapshotKind } from "#ledger/ledger.ts";
 import {
@@ -127,12 +127,11 @@ import {
   BrowserReading,
   clockTop,
   Moment,
-  momentKey,
+  PartEndBy,
   Reading,
-  readingKey,
-  toMicros,
 } from "#ledger/sittings.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
+import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
@@ -460,6 +459,30 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const standing = sittingStandingOf("standing", delivery);
 
   /**
+   * A transition's start over the call's `sittings` alone: what the read-back of {@link standing}
+   * is typed over, since grizzle exports no name for a read-back's read (`Read`); a transition of
+   * more parameters, `sittings` among them, hands its own read to it.
+   */
+  const overSittings = g.transition(delivery.layer).params({ sittings: g.relationParam(sittingHeading) });
+
+  /**
+   * The read-back `standing` every program carries ({@link standing}), over the state after the
+   * call: each of the call's sittings with its standing.
+   *
+   * @param q - The read-back's read, over the program's parameters.
+   * @returns The read.
+   */
+  const standingBack = (
+    q: Parameters<Parameters<Parameters<typeof overSittings.changes>[0]>[0]["readBack"]>[1]>[0],
+  ) =>
+    q.rule((r, p) => {
+      const standings = standing.bind({ sittings: p.sittings });
+      const { child, stage, standing: is } = r.vars({ standing: standings }).standing;
+
+      return r.atom(standings, { child, stage, standing: is }).project({ child, stage, standing: is });
+    });
+
+  /**
    * A sitting of `sittings` that has no open candidate session and has not ended, with its test.
    */
   const closedSitting = g.query("closedSitting", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
@@ -714,9 +737,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const takenPlaces = g.query("takenPlaces", delivery.layer).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
     const counts = takenCounts.bind({ taken: p.taken });
-    const { child, stage, package: pkg, path, place, ref, section } = r.vars({ counted: counts.bind({}) }).counted;
+    const { child, stage, package: pkg, path, place, ref, section } = r.vars({ counted: counts }).counted;
 
-    return r.atom(counts.bind({}), { child, package: pkg, path, place, ref, section, stage }).project({
+    return r.atom(counts, { child, package: pkg, path, place, ref, section, stage }).project({
       child,
       package: pkg,
       path,
@@ -728,16 +751,37 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     });
   });
 
-  const take = g.updateProgram("take", delivery, g.call, g.transition(delivery.layer).params({ taken: g.relationParam(takenHeading) }).changes((u, p) => [u.insert(f.TestSession,
-      (r, p) => {
+  const take = g
+    .transition(delivery.layer)
+    .params({ taken: g.relationParam(takenHeading) })
+    .changes((u) => [
+      u.insert(f.TestSession, (r, p) => {
         const taken = p.taken;
         const { child, stage, package: pkg, path, seed } = r.vars({ takenTest: taken }).takenTest;
 
         return r
           .atom(taken, { child, package: pkg, path, seed, stage })
           .project({ child, package: pkg, path, seed, stage });
-      },
-    ), u.insert(f.ShuffleRank, (r, p) => { const source = takenRanks.bind({ taken: p.taken }); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, rank: row.rank, ref: row.ref, section: row.section, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, rank: row.rank, ref: row.ref, section: row.section, stage: row.stage }) }), u.insert(f.MemberPlace, (r, p) => { const source = takenPlaces.bind({ taken: p.taken }); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, place: row.place, prior: row.prior, ref: row.ref, section: row.section, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, place: row.place, prior: row.prior, ref: row.ref, section: row.section, stage: row.stage }) })]), [], () => []);
+      }),
+      u.insert(f.ShuffleRank, (r, p) => {
+        const ranks = takenRanks.bind({ taken: p.taken });
+        const { child, package: pkg, path, rank, ref, section, stage } = r.vars({ takenRank: ranks }).takenRank;
+
+        return r
+          .atom(ranks, { child, package: pkg, path, rank, ref, section, stage })
+          .project({ child, package: pkg, path, rank, ref, section, stage });
+      }),
+      u.insert(f.MemberPlace, (r, p) => {
+        const places = takenPlaces.bind({ taken: p.taken });
+        const { child, package: pkg, path, place, prior, ref, section, stage } = r.vars({
+          takenPlace: places,
+        }).takenPlace;
+
+        return r
+          .atom(places, { child, package: pkg, path, place, prior, ref, section, stage })
+          .project({ child, package: pkg, path, place, prior, ref, section, stage });
+      }),
+    ]);
 
   /**
    * The entries a call makes, the `entries` relation parameter a start or a resumption reads
@@ -912,15 +956,38 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const resumingSitting = g.query("resumingSitting", delivery.layer).params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) }).rule((r, p) => {
     const closed = closedSitting.bind({ sittings: p.sittings });
     const entries = p.entries;
-    const { child, stage, package: testPackage, path: test } = r.vars({ resumingTest: closed.bind({}) }).resumingTest;
+    const { child, stage, package: testPackage, path: test } = r.vars({ resumingTest: closed }).resumingTest;
     const { package: pkg, path } = r.vars({ resumeEntry: entries }).resumeEntry;
 
     return r
-      .atom(closed.bind({}), { child, package: testPackage, path: test, stage })
+      .atom(closed, { child, package: testPackage, path: test, stage })
       .atom(f.TestVisit, { child, k: 0n, stage })
       .atom(entries, { child, package: pkg, path, stage })
       .project({ child, package: pkg, path, stage, test, testPackage });
   });
+
+  /**
+   * The read-back `entered` of a start and a resumption, over the state after the call: each
+   * candidate session the call opened, by its sitting and its `k`, at its instant, with the item
+   * ref of the member presented in it, none where it presented nothing.
+   *
+   * @param q - The read-back's read.
+   * @returns The read.
+   */
+  const enteredBack = (q: DeliveryRead) =>
+    q.rule((r) => {
+      const { child, stage, k, at } = r.vars({ enteredVisit: g.added(f.TestVisit) }).enteredVisit;
+      const { package: pkg, path } = r.vars({ enteredMember: g.added(f.TestPresented) }).enteredMember;
+      const { package: testPackage, path: test } = r.vars({ enteredTest: f.TestSession }).enteredTest;
+      const { item } = r.vars({ enteredRef: f.TestMember }).enteredRef;
+
+      return r
+        .atom(g.added(f.TestVisit), { at, child, k, stage })
+        .atom(g.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
+        .atom(f.TestSession, { child, package: testPackage, path: test, stage })
+        .atom(f.TestMember, { document: path, item, itemPackage: pkg, package: testPackage, path: test })
+        .project({ at, child, item, k, stage });
+    });
 
   /**
    * A sitting's start: its moment, its first candidate session (`k` 0) and the member its entry
@@ -929,67 +996,33 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * limit is the application's, stated at the take (`PartBudget`). A sitting entered before, or
    * ended, is no start's: its call writes nothing and answers `unchanged`.
    */
-  const startTest = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.TestMoment,
-      g.query(delivery).rule((r) => {
-        const starting = startingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage } = g.v(starting, "started");
+  const startTest = g
+    .transition(delivery.layer)
+    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
+    .changes((u) => [
+      u.insert(f.TestMoment, (r, p) => {
+        const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const { child, stage } = r.vars({ started: starting }).started;
 
-        return r.match(starting, { child, stage }).find({ child, stage });
+        return r.atom(starting, { child, stage }).project({ child, stage });
       }),
-    )
-    .insert(
-      f.TestVisit,
-      g.query(delivery).rule((r) => {
-        const starting = startingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage } = g.v(starting, "startedVisit");
+      u.insert(f.TestVisit, (r, p) => {
+        const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const { child, stage } = r.vars({ startedVisit: starting }).startedVisit;
 
-        return r.match(starting, { child, stage }).find({ child, k: 0n, stage });
+        return r.atom(starting, { child, stage }).project({ child, k: 0n, stage });
       }),
-    )
-    .insert(
-      f.TestPresented,
-      g.query(delivery).rule((r) => {
-        const starting = startingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage, package: pkg, path } = g.v(starting, "startedMember");
+      u.insert(f.TestPresented, (r, p) => {
+        const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const { child, stage, package: pkg, path } = r.vars({ startedMember: starting }).startedMember;
 
         return r
-          .match(starting, { child, package: pkg, path, stage })
-          .find({ child, k: 0n, package: pkg, path, stage });
+          .atom(starting, { child, package: pkg, path, stage })
+          .project({ child, k: 0n, package: pkg, path, stage });
       }),
-    )
-    .read("entered", (delta) =>
-      g.query(delivery).rule((r) => {
-        const { child, stage, k, at } = g.v(delta.added(f.TestVisit), "enteredVisit");
-        const { package: pkg, path } = g.v(delta.added(f.TestPresented), "enteredMember");
-        const { package: testPackage, path: test } = g.v(f.TestSession, "enteredTest");
-        const { item } = g.v(f.TestMember, "enteredRef");
-
-        return r
-          .match(delta.added(f.TestVisit), { at, child, k, stage })
-          .match(delta.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
-          .match(f.TestSession, { child, package: testPackage, path: test, stage })
-          .match(f.TestMember, {
-            document: path,
-            item,
-            itemPackage: pkg,
-            package: testPackage,
-            path: test,
-          })
-          .find({ at, child, item, k, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
+      u.readBack("entered", enteredBack),
+      u.readBack("standing", standingBack),
+    ]);
 
   /**
    * Each sitting's part whose time ran out (`PartRunOut`) and whose time limits allow no late
@@ -1008,18 +1041,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each resumption's entry ({@link resumingSitting}, bound as `resuming`) whose member is of a
+   * Each resumption's entry ({@link resumingSitting}, of the call's `sittings` and `entries`) whose member is of a
    * part whose time has not run out ({@link timedOutParts}): what a resumption presents.
    */
-  const presentableResumptions = g.query("presentableResumptions", delivery.layer).params({ resuming: g.relationParam({
-      child: f.TestSession.heading.child,
-      package: f.TestSession.heading.package,
-      path: f.TestPresented.heading.path,
-      stage: f.TestSession.heading.stage,
-      test: f.TestSession.heading.path,
-      testPackage: f.TestSession.heading.package,
-    }) }).rule((r, p) => {
-    const resuming = p.resuming;
+  const presentableResumptions = g
+    .query("presentableResumptions", delivery.layer)
+    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+    const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
     const {
       child,
       stage,
@@ -1054,182 +1083,120 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * run-out is never wedged. A sitting never entered, open or ended is no resumption's: its call
    * writes nothing and answers `unchanged`. Each fold binds its source's whole key.
    */
-  const resumeTest = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.TestMoment,
-      g.query(delivery).rule((r) => {
-        const resuming = resumingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage } = g.v(resuming, "resumed");
+  const resumeTest = g
+    .transition(delivery.layer)
+    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
+    .changes((u) => [
+      u.insert(f.TestMoment, (r, p) => {
+        const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const { child, stage } = r.vars({ resumed: resuming }).resumed;
 
-        return r.match(resuming, { child, stage }).find({ child, stage });
+        return r.atom(resuming, { child, stage }).project({ child, stage });
       }),
-    )
-    .insert(
-      f.TestVisit,
-      g.query(delivery).rule((r) => {
-        const resuming = resumingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const {
-          child,
-          stage,
-          package: pkg,
-          path,
-          test,
-          testPackage,
-        } = g.v(resuming, "resumedVisit");
-        const { k: visited, at } = g.v(f.TestVisit, "visited");
+      u.insert(f.TestVisit, (r, p) => {
+        const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const { child, stage, package: pkg, path, test, testPackage } = r.vars({
+          resumedVisit: resuming,
+        }).resumedVisit;
+        const { k: visited, at } = r.vars({ visited: f.TestVisit }).visited;
 
         return r
-          .match(resuming, { child, package: pkg, path, stage, test, testPackage })
-          .match(f.TestVisit, { at, child, k: visited, stage })
-          .find({ child, k: r.count(), stage });
+          .atom(resuming, { child, package: pkg, path, stage, test, testPackage })
+          .atom(f.TestVisit, { at, child, k: visited, stage })
+          .project({ child, k: r.count(), stage });
       }),
-    )
-    .insert(
-      f.TestPresented,
-      g.query(delivery).rule((r) => {
-        const resuming = resumingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const presentable = presentableResumptions.bind({ resuming });
-        const { child, stage, package: pkg, path } = g.v(presentable, "resumedMember");
-        const { k: visited, at } = g.v(f.TestVisit, "resumedVisit");
+      u.insert(f.TestPresented, (r, p) => {
+        const presentable = presentableResumptions.bind({ entries: p.entries, sittings: p.sittings });
+        const { child, stage, package: pkg, path } = r.vars({ resumedMember: presentable }).resumedMember;
+        const { k: visited, at } = r.vars({ resumedVisit: f.TestVisit }).resumedVisit;
 
         return r
-          .match(presentable, { child, package: pkg, path, stage })
-          .match(f.TestVisit, { at, child, k: visited, stage })
-          .find({ child, k: r.count(), package: pkg, path, stage });
+          .atom(presentable, { child, package: pkg, path, stage })
+          .atom(f.TestVisit, { at, child, k: visited, stage })
+          .project({ child, k: r.count(), package: pkg, path, stage });
       }),
-    )
-    .read("entered", (delta) =>
-      g.query(delivery).rule((r) => {
-        const { child, stage, k, at } = g.v(delta.added(f.TestVisit), "enteredVisit");
-        const { package: pkg, path } = g.v(delta.added(f.TestPresented), "enteredMember");
-        const { package: testPackage, path: test } = g.v(f.TestSession, "enteredTest");
-        const { item } = g.v(f.TestMember, "enteredRef");
-
-        return r
-          .match(delta.added(f.TestVisit), { at, child, k, stage })
-          .match(delta.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
-          .match(f.TestSession, { child, package: testPackage, path: test, stage })
-          .match(f.TestMember, {
-            document: path,
-            item,
-            itemPackage: pkg,
-            package: testPackage,
-            path: test,
-          })
-          .find({ at, child, item, k, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
+      u.readBack("entered", enteredBack),
+      u.readBack("standing", standingBack),
+    ]);
 
   /**
    * The candidate's move to the member `item` names, in its sitting's open candidate session, and
    * the end of every part the move leaves ({@link crossedParts}), at its instant: the graded
    * presentation's first stratum (`#ledger/grading/writes.ts` presentGradedOf), never served alone.
    */
-  const presentItem = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.TestMoment,
-      g.query(delivery).rule((r) => {
-        const member = memberTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage } = g.v(member, "moving");
+  const presentItem = g
+    .transition(delivery.layer)
+    .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
+    .changes((u) => [
+      u.insert(f.TestMoment, (r, p) => {
+        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+        const { child, stage } = r.vars({ moving: member }).moving;
 
-        return r.match(member, { child, stage }).find({ child, stage });
+        return r.atom(member, { child, stage }).project({ child, stage });
       }),
-    )
-    .insert(
-      f.TestPresented,
-      g.query(delivery).rule((r) => {
-        const member = memberTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage, k, package: pkg, path } = g.v(member, "moved");
+      u.insert(f.TestPresented, (r, p) => {
+        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+        const { child, stage, k, package: pkg, path } = r.vars({ moved: member }).moved;
 
         return r
-          .match(member, { child, k, package: pkg, path, stage })
-          .find({ child, k, package: pkg, path, stage });
+          .atom(member, { child, k, package: pkg, path, stage })
+          .project({ child, k, package: pkg, path, stage });
       }),
-    )
-    .insert(
-      f.PartEnd,
-      g.query(delivery).rule((r) => {
-        const crossed = crossedParts.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage, k, part } = g.v(crossed, "crossed");
-        const { reach, window } = g.v(reaches, "crossedReach");
+      u.insert(f.PartEnd, (r, p) => {
+        const crossed = crossedParts.bind({ item: p.item, sittings: p.sittings });
+        const reaches = endReaches.bind({ sittings: p.sittings });
+        const { child, stage, k, part } = r.vars({ crossed }).crossed;
+        const { reach, window } = r.vars({ crossedReach: reaches }).crossedReach;
 
         return r
-          .match(crossed, { child, k, part, stage })
-          .match(reaches, { child, reach, stage, window })
-          .find({ by: f.PartEndBy.handle("candidate"), child, k, part, reach, stage, window });
+          .atom(crossed, { child, k, part, stage })
+          .atom(reaches, { child, reach, stage, window })
+          .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
-    )
-    .read("presented", (delta) =>
-      g.query(delivery).rule((r) => {
-        const {
-          child,
-          stage,
-          k,
-          package: pkg,
-          path,
-        } = g.v(delta.added(f.TestPresented), "presentedMember");
+      u.readBack("presented", (q) =>
+        q.rule((r) => {
+          const { child, stage, k, package: pkg, path } = r.vars({
+            presentedMember: g.added(f.TestPresented),
+          }).presentedMember;
 
-        return r
-          .match(delta.added(f.TestPresented), { child, k, package: pkg, path, stage })
-          .find({ child, k, package: pkg, path, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
+          return r
+            .atom(g.added(f.TestPresented), { child, k, package: pkg, path, stage })
+            .project({ child, k, package: pkg, path, stage });
+        }),
+      ),
+      u.readBack("standing", standingBack),
+    ]);
 
   /**
    * The open candidate session's suspension, AlphaTest's pause, or an application's close of a
    * session it found abandoned: charged up to the session's last sign of presence. A pause the
    * candidate makes sequences `beaconTest` before it, so its part's clock runs to the pause.
    */
-  const suspendTest = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.TestMoment,
-      g.query(delivery).rule((r) => {
-        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage } = g.v(open, "suspending");
+  const suspendTest = g
+    .transition(delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
+    .changes((u) => [
+      u.insert(f.TestMoment, (r, p) => {
+        const open = openVisit.bind({ sittings: p.sittings });
+        const { child, stage } = r.vars({ suspending: open }).suspending;
 
-        return r.match(open, { child, stage }).find({ child, stage });
+        return r.atom(open, { child, stage }).project({ child, stage });
       }),
-    )
-    .insert(
-      f.TestSuspension,
-      g.query(delivery).rule((r) => {
-        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage, k } = g.v(open, "suspended");
+      u.insert(f.TestSuspension, (r, p) => {
+        const open = openVisit.bind({ sittings: p.sittings });
+        const { child, stage, k } = r.vars({ suspended: open }).suspended;
 
-        return r.match(open, { child, k, stage }).find({ child, k, stage });
+        return r.atom(open, { child, k, stage }).project({ child, k, stage });
       }),
-    )
-    .read("suspended", (delta) =>
-      g.query(delivery).rule((r) => {
-        const { child, stage, k } = g.v(delta.added(f.TestSuspension), "suspendedVisit");
+      u.readBack("suspended", (q) =>
+        q.rule((r) => {
+          const { child, stage, k } = r.vars({ suspendedVisit: g.added(f.TestSuspension) }).suspendedVisit;
 
-        return r
-          .match(delta.added(f.TestSuspension), { child, k, stage })
-          .find({ child, k, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
+          return r.atom(g.added(f.TestSuspension), { child, k, stage }).project({ child, k, stage });
+        }),
+      ),
+      u.readBack("standing", standingBack),
+    ]);
 
   /**
    * The reading of a sign of presence at `now`, the database's clock as the call reads it, in each
@@ -1424,7 +1391,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .atom(readings, { child, part, stage, start: partStart })
         .select(r.antijoin(f.PartClock, { child, part, stage }))
         .project({
-          banked: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(f.PartClock.fields.banked, toMicros(0n)) */),
+          banked: f.PartClock.heading.banked.of(g.Decimal.ofInteger(0n)),
           child,
           during: __v1_rule_range__awaits_range_producer(/* v1: r.range(
             g.Logic.when(
@@ -1545,7 +1512,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .atom(f.PartStop, { at: stop, child, part, stage })
         .select(g.and(r.antijoin(f.PartClock, { child, part, stage }), g.lt(g.add(from, 1n), to)))
         .project({
-          banked: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(f.PartClock.fields.banked, toMicros(0n)) */),
+          banked: f.PartClock.heading.banked.of(g.Decimal.ofInteger(0n)),
           child,
           during: __v1_rule_range__awaits_range_producer(/* v1: r.range(
             g.Logic.when(
@@ -1598,7 +1565,19 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * latest window already reaches, or of a sitting with no open candidate session, writes nothing.
    * A window is no moment of the sitting's clock, so it ends no presentation's span.
    */
-  const presenceAt = g.updateProgram("presenceAt", delivery, g.call, g.transition(delivery.layer).params({ now: Reading, sittings: g.relationParam(sittingHeading) }).changes((u, p) => [u.put(f.Presence,
+  const overPresence = g
+    .transition(delivery.layer)
+    .params({ now: Reading, sittings: g.relationParam(sittingHeading) });
+
+  /**
+   * The changes of a sign of presence ({@link presenceAt}), shared by the beacon ({@link
+   * beaconTest}), which reads back what they put.
+   *
+   * @param u - The transition's update.
+   * @returns The changes.
+   */
+  const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u) => [
+    u.put(f.Presence,
       (r, p) => {
         const windows = signWindows.bind({
           now: p.now,
@@ -1609,28 +1588,38 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .atom(windows, { began, child, end, k, n, priorEnd, priorK, stage, start })
           .project({ began, child, during: __v1_rule_range__awaits_range_producer(/* v1: r.range(start, end) */), k, n, priorEnd, priorK, stage });
-      },
-    ), u.put(f.PresenceLatest,
-      (r, p) => {
-        const windows = signWindows.bind({
-          now: p.now,
-          sittings: p.sittings,
-        });
-        const { child, stage, k, n } = r.vars({ signLatest: windows }).signLatest;
+      }),
+    u.put(f.PresenceLatest, (r, p) => {
+      const windows = signWindows.bind({ now: p.now, sittings: p.sittings });
+      const { child, stage, k, n } = r.vars({ signLatest: windows }).signLatest;
 
-        return r.atom(windows, { child, k, n, stage }).project({ child, k, n, stage });
-      },
-    ), u.put(f.PresenceSessionLast,
-      (r, p) => {
-        const windows = signWindows.bind({
-          now: p.now,
-          sittings: p.sittings,
-        });
-        const { child, stage, k, n } = r.vars({ signSessionLast: windows }).signSessionLast;
+      return r.atom(windows, { child, k, n, stage }).project({ child, k, n, stage });
+    }),
+    u.put(f.PresenceSessionLast, (r, p) => {
+      const windows = signWindows.bind({ now: p.now, sittings: p.sittings });
+      const { child, stage, k, n } = r.vars({ signSessionLast: windows }).signSessionLast;
 
-        return r.atom(windows, { child, k, n, stage }).project({ child, k, n, stage });
-      },
-    ), u.put(f.PartClock, (r, p) => { const source = presenceClocks.bind({ sittings: p.sittings, now: p.now }); const { row } = r.vars({ row: source }); return r.atom(source, { banked: row.banked, child: row.child, during: row.during, n: row.n, part: row.part, stage: row.stage, window: row.window }).project({ banked: row.banked, child: row.child, during: row.during, n: row.n, part: row.part, stage: row.stage, window: row.window }) }), u.insert(f.PartStretch, (r, p) => { const source = presenceStretches.bind({ sittings: p.sittings, now: p.now }); const { row } = r.vars({ row: source }); return r.atom(source, { before: row.before, child: row.child, during: row.during, n: row.n, part: row.part, stage: row.stage, window: row.window }).project({ before: row.before, child: row.child, during: row.during, n: row.n, part: row.part, stage: row.stage, window: row.window }) })]), [], () => []);
+      return r.atom(windows, { child, k, n, stage }).project({ child, k, n, stage });
+    }),
+    u.put(f.PartClock, (r, p) => {
+      const clocks = presenceClocks.bind({ now: p.now, sittings: p.sittings });
+      const { banked, child, during, n, part, stage, window } = r.vars({ signClock: clocks }).signClock;
+
+      return r
+        .atom(clocks, { banked, child, during, n, part, stage, window })
+        .project({ banked, child, during, n, part, stage, window });
+    }),
+    u.insert(f.PartStretch, (r, p) => {
+      const stretches = presenceStretches.bind({ now: p.now, sittings: p.sittings });
+      const { before, child, during, n, part, stage, window } = r.vars({ signStretch: stretches }).signStretch;
+
+      return r
+        .atom(stretches, { before, child, during, n, part, stage, window })
+        .project({ before, child, during, n, part, stage, window });
+    }),
+  ];
+
+  const presenceAt = overPresence.changes(presenceChanges);
 
   /**
    * The open candidate session's presence beacon at `now` (an application serves it
@@ -1639,20 +1628,22 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * time credit is read from (`#delivery.ts` PresentTime), a sign of presence ({@link presenceAt})
    * with nothing else, read back (`presence`, the window it put).
    */
-  const beaconTest = presenceAt
-    .read("presence", (delta) =>
-      g.query(__v1_query_name__awaits_query_name(), delivery.layer).rule((r) => {
-        const { child, stage, during } = r.vars({ beaconed: delta.added(f.Presence) }).beaconed;
+  const beaconTest = overPresence.changes((u, p) => [
+    ...presenceChanges(u, p),
+    u.readBack("presence", (q) =>
+      q.rule((r) => {
+        const { child, stage, during } = r.vars({ beaconed: g.added(f.Presence) }).beaconed;
 
-        return r.atom(delta.added(f.Presence), { child, during, stage }).project({
+        return r.atom(g.added(f.Presence), { child, during, stage }).project({
           child,
           end: g.upper(during),
           stage,
           start: g.lower(during),
         });
       }),
-    )
-    .read("standing", () => standing);
+    ),
+    u.readBack("standing", standingBack),
+  ]);
 
   /**
    * The parts an end through the part `part` names (its `qti-test-part` identifier) ends, in each
@@ -1690,46 +1681,36 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * sitting's settling are the graded end's (`#ledger/grading/writes.ts` endPartGradedOf); a
    * sitting with no part left to end writes nothing and answers `unchanged`.
    */
-  const endPart = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.TestMoment,
-      g.query(delivery).rule((r) => {
-        const ending = endingParts.bind({
-          part: g.param("part", PartRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage } = g.v(ending, "ending");
+  const endPart = g
+    .transition(delivery.layer)
+    .params({ by: f.PartEnd.heading.by, part: PartRef, sittings: g.relationParam(sittingHeading) })
+    .changes((u) => [
+      u.insert(f.TestMoment, (r, p) => {
+        const ending = endingParts.bind({ part: p.part, sittings: p.sittings });
+        const { child, stage } = r.vars({ ending }).ending;
 
-        return r.match(ending, { child, stage }).find({ child, stage });
+        return r.atom(ending, { child, stage }).project({ child, stage });
       }),
-    )
-    .insert(
-      f.PartEnd,
-      g.query(delivery).rule((r) => {
-        const ending = endingParts.bind({
-          part: g.param("part", PartRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage, k, part } = g.v(ending, "ended");
-        const { reach, window } = g.v(reaches, "endedReach");
+      u.insert(f.PartEnd, (r, p) => {
+        const ending = endingParts.bind({ part: p.part, sittings: p.sittings });
+        const reaches = endReaches.bind({ sittings: p.sittings });
+        const { child, stage, k, part } = r.vars({ ended: ending }).ended;
+        const { reach, window } = r.vars({ endedReach: reaches }).endedReach;
 
         return r
-          .match(ending, { child, k, part, stage })
-          .match(reaches, { child, reach, stage, window })
-          .find({ by: g.param("by", f.PartEnd.fields.by), child, k, part, reach, stage, window });
+          .atom(ending, { child, k, part, stage })
+          .atom(reaches, { child, reach, stage, window })
+          .project({ by: p.by, child, k, part, reach, stage, window });
       }),
-    )
-    .read("ended", (delta) =>
-      g.query(delivery).rule((r) => {
-        const { child, stage, k, part } = g.v(delta.added(f.PartEnd), "endedPart");
+      u.readBack("ended", (q) =>
+        q.rule((r) => {
+          const { child, stage, k, part } = r.vars({ endedPart: g.added(f.PartEnd) }).endedPart;
 
-        return r
-          .match(delta.added(f.PartEnd), { child, k, part, stage })
-          .find({ child, k, part, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
+          return r.atom(g.added(f.PartEnd), { child, k, part, stage }).project({ child, k, part, stage });
+        }),
+      ),
+      u.readBack("standing", standingBack),
+    ]);
 
   /**
    * A response snapshot's values: each cardinality's rows from its parameter list (`singles`,
@@ -1737,7 +1718,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
    * the same rows.
    */
-  const snapshotValues = g.updateProgram("snapshotValues", delivery, g.call, g.transition(delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), singles: g.relationParam({
+  const snapshotValues = g.transition(delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), singles: g.relationParam({
           value: f.SnapshotSingle.heading.value,
           variable: f.SnapshotSingle.heading.variable,
         }), multiples: g.relationParam({
@@ -1812,150 +1793,98 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .atom(given, { field, value, variable })
           .project({ child, field, package: pkg, path, stage, value, variable });
       },
-    )]), [], () => []);
+    )]);
+
+  /**
+   * A transition's start over a response's parameters: the call's `sittings`, its `item` and the
+   * browser's reading `given`.
+   */
+  const overResponse = g.transition(delivery.layer).params({
+    given: BrowserReading,
+    item: ItemRef,
+    sittings: g.relationParam(sittingHeading),
+  });
+
+  /**
+   * The read-back `snapshot` of a save and an answer, over the state after the call: the response
+   * snapshot the call wrote, by its item session and its instant.
+   *
+   * @param q - The read-back's read.
+   * @returns The read.
+   */
+  const snapshotBack = (q: DeliveryRead) =>
+    q.rule((r) => {
+      const { child, package: pkg, path, stage, at } = r.vars({ written: g.added(f.ResponseSnapshot) }).written;
+
+      return r
+        .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+        .project({ at, child, package: pkg, path, stage });
+    });
+
+  /**
+   * The browser's reading of a response, beside its snapshot, of the response's item session
+   * ({@link responseTarget}).
+   */
+  const givenOf: Parameters<typeof overResponse.changes>[0] = (u) => [
+    u.insert(f.SnapshotGiven, (r, p) => {
+      const response = responseTarget.bind({ item: p.item, sittings: p.sittings });
+      const { child, package: pkg, path, stage } = r.vars({ given: response }).given;
+
+      return r
+        .atom(response, { child, package: pkg, path, stage })
+        .project({ child, given: p.given, package: pkg, path, stage });
+    }),
+  ];
 
   /**
    * A save's response rows, every one reading the response's item session (`responseTarget`): its
    * snapshot, of kind `save`, and the browser's reading `given` beside it.
    */
-  const saveSnapshot = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.ResponseSnapshot,
-      g.query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = g.v(response, "snapshot");
+  const saveSnapshot = g
+    .transition(delivery.layer)
+    .params({
+      given: BrowserReading,
+      item: ItemRef,
+      savedFirst: g.relationParam({ first: g.bool }),
+      savedOn: g.relationParam({ prior: g.int8 }),
+      sittings: g.relationParam(sittingHeading),
+    })
+    .changes((u, p) => [
+      u.insert(f.ResponseSnapshot, (r, q) => {
+        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
+        const { child, package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
 
         return r
-          .match(response, { child, package: pkg, path, stage })
-          .find({ child, kind: SnapshotKind.handle("save"), package: pkg, path, stage });
+          .atom(response, { child, package: pkg, path, stage })
+          .project({ child, kind: SnapshotKind.value.save, package: pkg, path, stage });
       }),
-    )
-    .insert(
-      f.SnapshotGiven,
-      g.query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = g.v(response, "given");
+      ...givenOf(u, p),
+      u.insert(f.SavedOn, (r, q) => {
+        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
+        const { child, package: pkg, path, stage } = r.vars({ admittedSave: response }).admittedSave;
+        const { prior: read } = r.vars({ admittedPrior: q.savedOn }).admittedPrior;
+        const { at: prior } = r.vars({ admittedAttempt: f.ResponseSnapshot }).admittedAttempt;
 
         return r
-          .match(response, { child, package: pkg, path, stage })
-          .find({ child, given: g.param("given", BrowserReading), package: pkg, path, stage });
+          .atom(response, { child, package: pkg, path, stage })
+          .atom(q.savedOn, { prior: read })
+          .atom(f.ResponseSnapshot, { at: prior, child, kind: "attempt", package: pkg, path, stage })
+          .select(g.eq(prior, read))
+          .project({ child, package: pkg, path, prior, stage });
       }),
-    )
-    .insert(
-      f.SavedOn,
-      g.query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const admitted = r.relation("savedOn", { prior: g.int8 });
-        const { child, package: pkg, path, stage } = g.v(response, "admittedSave");
-        const { prior: read } = g.v(admitted, "admittedPrior");
-        const { at: prior } = g.v(f.ResponseSnapshot, "admittedAttempt");
+      u.insert(f.SavedFirst, (r, q) => {
+        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
+        const { child, package: pkg, path, stage } = r.vars({ admittedFirst: response }).admittedFirst;
 
         return r
-          .match(response, { child, package: pkg, path, stage })
-          .match(admitted, { prior: read })
-          .match(f.ResponseSnapshot, {
-            at: prior,
-            child,
-            kind: "attempt",
-            package: pkg,
-            path,
-            stage,
-          })
-          .where(g.Logic.eq(g.Type.base(prior), read))
-          .find({ child, package: pkg, path, prior, stage });
+          .atom(response, { child, package: pkg, path, stage })
+          .atom(q.savedFirst, { first: true })
+          .project({ child, package: pkg, path, stage });
       }),
-    )
-    .insert(
-      f.SavedFirst,
-      g.query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const admitted = r.relation("savedFirst", { first: g.bool });
-        const { child, package: pkg, path, stage } = g.v(response, "admittedFirst");
+      u.readBack("snapshot", snapshotBack),
+      u.readBack("standing", standingBack),
+    ]);
 
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .match(admitted, { first: true })
-          .find({ child, package: pkg, path, stage });
-      }),
-    )
-    .read("snapshot", (delta) =>
-      g.query(delivery).rule((r) => {
-        const {
-          child,
-          package: pkg,
-          path,
-          stage,
-          at,
-        } = g.v(delta.added(f.ResponseSnapshot), "written");
-
-        return r
-          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
-          .find({ at, child, package: pkg, path, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
-
-  /**
-   * An answer's response rows: the snapshot of kind `attempt` and the browser's reading `given`
-   * beside it.
-   */
-  const answerSnapshot = __v1_changeSet_read__awaits_readBack_over_delta(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.ResponseSnapshot,
-      g.query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = g.v(response, "snapshot");
-
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
-      }),
-    )
-    .insert(
-      f.SnapshotGiven,
-      g.query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: g.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = g.v(response, "given");
-
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .find({ child, given: g.param("given", BrowserReading), package: pkg, path, stage });
-      }),
-    )
-    .read("snapshot", (delta) =>
-      g.query(delivery).rule((r) => {
-        const {
-          child,
-          package: pkg,
-          path,
-          stage,
-          at,
-        } = g.v(delta.added(f.ResponseSnapshot), "written");
-
-        return r
-          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
-          .find({ at, child, package: pkg, path, stage });
-      }),
-    )
-    .read("standing", () => standing) */);
 
   /**
    * A response given and not submitted: a `save` snapshot with its values, which the delivery
@@ -1967,7 +1896,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * its responses now: what a reopened item restores and what the end of a simultaneous part
    * submits. A save with no value is an answer the candidate cleared.
    */
-  const saveTestItem = __v1_g_ChangeSet_union__awaits_updateProgram_composition(/* v1: g.ChangeSet.union(saveSnapshot, snapshotValues) */);
+  const saveTestItem = g.parallel(saveSnapshot, snapshotValues);
 
   /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
@@ -1981,10 +1910,25 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * part, is refused ("Submitted together"), and the candidate leaves a simultaneous part by a
    * presentation, or by its end.
    */
-  const attemptAndMove = answerSnapshot
-    .insert(
-      f.TestMoment,
-      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
+  const attemptAndMove = g
+    .transition(delivery.layer)
+    .params({
+      given: BrowserReading,
+      item: ItemRef,
+      next: g.relationParam({ item: ItemRef }),
+      sittings: g.relationParam(sittingHeading),
+    })
+    .changes((u, p) => [
+      u.insert(f.ResponseSnapshot, (r, q) => {
+        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
+        const { child, package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
+
+        return r
+          .atom(response, { child, package: pkg, path, stage })
+          .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
+      }),
+      ...givenOf(u, p),
+      u.insert(f.TestMoment, (r, p) => {
         const response = responseTarget.bind({
           item: p.item,
           sittings: p.sittings,
@@ -2004,10 +1948,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .atom(member, { child, stage })
           .project({ child, stage });
       }),
-    )
-    .insert(
-      f.TestPresented,
-      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
+      u.insert(f.TestPresented, (r, p) => {
         const response = responseTarget.bind({
           item: p.item,
           sittings: p.sittings,
@@ -2027,10 +1968,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .atom(member, { child, k, package: pkg, path, stage })
           .project({ child, k, package: pkg, path, stage });
       }),
-    )
-    .insert(
-      f.PartEnd,
-      g.query(__v1_query_name__awaits_query_name(), delivery.layer).params({ item: ItemRef, sittings: g.relationParam(sittingHeading), next: g.relationParam({ item: ItemRef }) }).rule((r, p) => {
+      u.insert(f.PartEnd, (r, p) => {
         const response = responseTarget.bind({
           item: p.item,
           sittings: p.sittings,
@@ -2069,7 +2007,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           })
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
-    );
+      u.readBack("snapshot", snapshotBack),
+      u.readBack("standing", standingBack),
+    ]);
 
   return {
     answerAttempt: attemptAndMove,
@@ -2084,13 +2024,13 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     openVisit,
     presenceAt,
     presenceClocks,
-    presentItem: __v1_g_ChangeSet_sequence__awaits_change_strata(/* v1: g.ChangeSet.sequence(presentItem, presenceAt) */),
+    presentItem: g.sequential(presentItem, presenceAt),
     responseTarget,
-    resumeTest: __v1_g_ChangeSet_sequence__awaits_change_strata(/* v1: g.ChangeSet.sequence(resumeTest, presenceAt) */),
-    saveTestItem: __v1_g_ChangeSet_sequence__awaits_change_strata(/* v1: g.ChangeSet.sequence(saveTestItem, presenceAt) */),
+    resumeTest: g.sequential(resumeTest, presenceAt),
+    saveTestItem: g.sequential(saveTestItem, presenceAt),
     signWindows,
     snapshotValues,
-    startTest: __v1_g_ChangeSet_sequence__awaits_change_strata(/* v1: g.ChangeSet.sequence(startTest, presenceAt) */),
+    startTest: g.sequential(startTest, presenceAt),
     suspendTest,
     take,
   };
