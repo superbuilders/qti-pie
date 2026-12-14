@@ -2,8 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { DeclarationName } from "#qti/qti/declarations.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
-import type { DeclarationKind } from "#qti/qti/rosters.ts"
-import { InteractionKind, natural } from "#qti/qti/rosters.schema.ts"
+import { DeclarationKind, InteractionKind, natural } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each interaction of an item, by its element's position: its kind and its `response-identifier`,
@@ -14,7 +13,7 @@ import { InteractionKind, natural } from "#qti/qti/rosters.schema.ts"
 export const Interaction = g.relation(
     "Interaction",
     {
-      declarationKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(DeclarationKind, { only: ["response"] }) */),
+      declarationKind: DeclarationKind.only(["response"]),
       kind: InteractionKind.one,
       package: PackageName,
       path: EntryPath,
@@ -69,7 +68,7 @@ export const Choice = g.relation(
 export const UncountingEndAttempt = g.relation(
     "UncountingEndAttempt",
     {
-      kind: __v1_g_closedId__awaits_port(/* v1: g.closedId(InteractionKind, { only: ["qti-end-attempt-interaction"] }) */),
+      kind: InteractionKind.only(["qti-end-attempt-interaction"]),
       package: PackageName,
       path: EntryPath,
       start: natural,

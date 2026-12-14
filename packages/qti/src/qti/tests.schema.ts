@@ -4,8 +4,7 @@ import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/lim
 import { DeclarationName } from "#qti/qti/declarations.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
 import { DocumentReference } from "#qti/qti/references.schema.ts"
-import { AdaptiveRefRole, Chars, CharsPattern, ItemTraitKind, NavigationMode, natural, ReferenceAttribute, SessionSetting, SubmissionMode, ScopeKind, UndeliveredRule } from "#qti/qti/rosters.schema.ts"
-import type { DocumentRoot, ReferenceKind } from "#qti/qti/rosters.ts"
+import { AdaptiveRefRole, Chars, CharsPattern, DocumentRoot, ItemTraitKind, NavigationMode, natural, ReferenceAttribute, ReferenceKind, SessionSetting, SubmissionMode, ScopeKind, UndeliveredRule } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each test document's root, by the document: the root element's position, `start`, its
@@ -19,7 +18,7 @@ export const TestRoot = g.relation(
       package: PackageName,
       parts: natural,
       path: EntryPath,
-      root: __v1_g_closedId__awaits_port(/* v1: g.closedId(DocumentRoot, { only: ["test"] }) */),
+      root: DocumentRoot.only(["test"]),
       start: natural,
       test: QtiIdentifier,
     },
@@ -50,7 +49,7 @@ export const TestIdentifier = g.relation(
       identifier: QtiIdentifier,
       package: PackageName,
       path: EntryPath,
-      scopeKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(ScopeKind, { only: ["part", "section", "member"] }) */),
+      scopeKind: ScopeKind.only(["part", "section", "member"]),
       start: natural,
     },
     (r) => [r.package, r.path, r.identifier],
@@ -70,7 +69,7 @@ export const TestPart = g.relation(
       part: QtiIdentifier,
       parts: natural,
       path: EntryPath,
-      scopeKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(ScopeKind, { only: ["part"] }) */),
+      scopeKind: ScopeKind.only(["part"]),
       start: natural,
       submission: SubmissionMode.one,
     },
@@ -103,7 +102,7 @@ export const Section = g.relation(
       package: PackageName,
       part: natural,
       path: EntryPath,
-      scopeKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(ScopeKind, { only: ["section"] }) */),
+      scopeKind: ScopeKind.only(["section"]),
       start: natural,
     },
     (r) => [r.package, r.path, r.start],
@@ -139,13 +138,13 @@ export const TestMember = g.relation(
       item: QtiIdentifier,
       itemPackage: PackageName,
       k: natural,
-      kind: __v1_g_closedId__awaits_port(/* v1: g.closedId(ReferenceKind, { only: ["itemRef"] }) */),
+      kind: ReferenceKind.only(["itemRef"]),
       name: ReferenceAttribute.one,
       package: PackageName,
       part: natural,
       path: EntryPath,
-      root: __v1_g_closedId__awaits_port(/* v1: g.closedId(DocumentRoot, { only: ["item"] }) */),
-      scopeKind: __v1_g_closedId__awaits_port(/* v1: g.closedId(ScopeKind, { only: ["member"] }) */),
+      root: DocumentRoot.only(["item"]),
+      scopeKind: ScopeKind.only(["member"]),
       section: natural,
       start: natural,
     },

@@ -36,7 +36,7 @@ export const ScorerRubric = g.relation(
       path: EntryPath,
       start: natural,
       use: boundedText(128, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
-      view: __v1_g_closedId__awaits_port(/* v1: g.closedId(RubricView, { only: ["scorer"] }) */),
+      view: RubricView.only(["scorer"]),
     },
     (r) => [r.package, r.path, r.start],
   );

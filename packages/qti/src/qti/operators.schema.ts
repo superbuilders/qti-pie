@@ -67,7 +67,7 @@ export const OperandVariable = g.relation(
     "OperandVariable",
     {
       identifier: QtiIdentifier,
-      kind: __v1_g_closedId__awaits_port(/* v1: g.closedId(OperandKind, { only: ["variable"] }) */),
+      kind: OperandKind.only(["variable"]),
       operator: natural,
       package: PackageName,
       path: EntryPath,
@@ -81,7 +81,7 @@ export const OperandVariable = g.relation(
  * reader binds it by.
  */
 export const OperandLiteral = g.relation("OperandLiteral", g.withComputed({
-      kind: __v1_g_closedId__awaits_port(/* v1: g.closedId(OperandKind, { only: ["baseValue"] }) */),
+      kind: OperandKind.only(["baseValue"]),
       operator: natural,
       package: PackageName,
       path: EntryPath,
