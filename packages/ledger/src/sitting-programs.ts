@@ -867,7 +867,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         prior: g.cond(
           g.between(g.sub(place, 1n), 0n, 2n ** 62n),
           g.cast(g.int8, g.sub(place, 1n)),
-          -1n,
+          g.int8.of(-1n),
         ),
         ref,
         section,
