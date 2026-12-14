@@ -324,6 +324,10 @@ const rowScopesOf = (
     .flatMap((relation): ReadonlyArray<RowScope> => {
       const fields = Object.values(relation.row);
       const learners = fields.filter((field) => sameTag(field.ty, level.learner.ty));
+      // PENDING(N-SURFACE generic refinement): this build-time check that a learner column's refinement name is the
+      // root's learner exists only because tsc cannot type a column of a generic refinement inside the factories
+      // (ledgerOf's relations hold LearnerType, not L). N-SURFACE fixes grizzle's builder after g.arm; then the
+      // factories type their learner columns at L, tsc holds this at the call, and this check is deleted.
       const mistyped = fields.find(
         (field) => learnerNames.some((name) => name === field.attribute) && !learners.includes(field),
       );
