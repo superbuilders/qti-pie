@@ -69,7 +69,9 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
     c.rule((r) => {
       const { value, variable } = r.vars({ value: SnapshotSingle }).value;
 
-      return r.atom(SnapshotSingle, { ...keyOf(save), value, variable }).project({ value, variable });
+      return r
+        .atom(SnapshotSingle, { ...keyOf(save), value, variable })
+        .project({ value, variable });
     });
 
   const multiplesOf = (c: DeliveryRead, save: SaveKey) =>

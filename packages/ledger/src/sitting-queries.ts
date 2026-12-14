@@ -59,7 +59,8 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
   });
 
   return g
-    .query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) })
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ unstartedSitting: sittings }).unstartedSitting;
@@ -87,7 +88,12 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
       return r
         .atom(sittings, { child, stage })
         .atom(TestSuspension, { child, stage })
-        .select(g.and(r.antijoin(unsuspended.bind({}), { child, stage }), r.antijoin(SittingEnd, { child, stage })))
+        .select(
+          g.and(
+            r.antijoin(unsuspended.bind({}), { child, stage }),
+            r.antijoin(SittingEnd, { child, stage }),
+          ),
+        )
         .project({ child, stage, standing: SittingStanding.value.suspended });
     })
     .rule((r, p) => {
@@ -119,22 +125,27 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
 export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
   const { ItemSession, ResponseSnapshot } = delivery.relations;
 
-  return g.query("sittingOfSession", delivery.layer).params({ package: ResponseSnapshot.heading.package, path: ResponseSnapshot.heading.path, child: LearnerId, stage: ResponseSnapshot.heading.stage }).rule((r, p) => {
-    const { child, stage } = r.vars({ session: ItemSession }).session;
+  return g
+    .query("sittingOfSession", delivery.layer)
+    .params({
+      package: ResponseSnapshot.heading.package,
+      path: ResponseSnapshot.heading.path,
+      child: LearnerId,
+      stage: ResponseSnapshot.heading.stage,
+    })
+    .rule((r, p) => {
+      const { child, stage } = r.vars({ session: ItemSession }).session;
 
-    return r
-      .atom(ItemSession, {
-        child,
-        package: p.package,
-        path: p.path,
-        stage,
-      })
-      .select(
-        g.and(g.eq(child, p.child),
-        g.eq(stage, p.stage)),
-      )
-      .project({ child, stage });
-  });
+      return r
+        .atom(ItemSession, {
+          child,
+          package: p.package,
+          path: p.path,
+          stage,
+        })
+        .select(g.and(g.eq(child, p.child), g.eq(stage, p.stage)))
+        .project({ child, stage });
+    });
 };
 
 /**
@@ -149,7 +160,12 @@ export const unendedSittingsOf = (delivery: DeliveryLevel) => {
   const { UnendedSitting } = delivery.relations;
 
   return g.query("unendedSittings", delivery.layer).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ unendedSitting: UnendedSitting }).unendedSitting;
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+    } = r.vars({ unendedSitting: UnendedSitting }).unendedSitting;
 
     return r
       .atom(UnendedSitting, { child, package: pkg, path, stage })
@@ -170,16 +186,19 @@ export const partHeading = { ...sittingHeading, part: g.natural } as const;
 export const latestSavesOf = (queryName: string, delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
 
-  return g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
-    const sittings = p.sittings;
-    const { child, stage } = r.vars({ savedSitting: sittings }).savedSitting;
-    const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
+  return g
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ savedSitting: sittings }).savedSitting;
+      const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
 
-    return r
-      .atom(sittings, { child, stage })
-      .atom(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
-      .project({ at: r.max(at), child, package: pkg, path, stage });
-  });
+      return r
+        .atom(sittings, { child, stage })
+        .atom(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
+        .project({ at: r.max(at), child, package: pkg, path, stage });
+    });
 };
 
 /**
@@ -191,13 +210,23 @@ export const latestSavesOf = (queryName: string, delivery: DeliveryLevel) => {
 export const latestSavesAtOf = (queryName: string, delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
 
-  return g.query(queryName, delivery.layer).params(sittingHeading).rule((r, p) => {
-    const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
+  return g
+    .query(queryName, delivery.layer)
+    .params(sittingHeading)
+    .rule((r, p) => {
+      const { package: pkg, path, at } = r.vars({ save: ResponseSnapshot }).save;
 
-    return r
-      .atom(ResponseSnapshot, { at, child: p.child, kind: "save", package: pkg, path, stage: p.stage })
-      .project({ at: r.max(at), child: p.child, package: pkg, path, stage: p.stage });
-  });
+      return r
+        .atom(ResponseSnapshot, {
+          at,
+          child: p.child,
+          kind: "save",
+          package: pkg,
+          path,
+          stage: p.stage,
+        })
+        .project({ at: r.max(at), child: p.child, package: pkg, path, stage: p.stage });
+    });
 };
 
 /**
@@ -212,16 +241,19 @@ type LatestSaves = ReturnType<typeof latestSavesOf>;
 const lastShownOf = (queryName: string, delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
 
-  return g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
-    const sittings = p.sittings;
-    const { child, stage } = r.vars({ shownSitting: sittings }).shownSitting;
-    const { at } = r.vars({ shown: TestPresented }).shown;
+  return g
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const { child, stage } = r.vars({ shownSitting: sittings }).shownSitting;
+      const { at } = r.vars({ shown: TestPresented }).shown;
 
-    return r
-      .atom(sittings, { child, stage })
-      .atom(TestPresented, { at, child, stage })
-      .project({ at: r.max(at), child, stage });
-  });
+      return r
+        .atom(sittings, { child, stage })
+        .atom(TestPresented, { at, child, stage })
+        .project({ at: r.max(at), child, stage });
+    });
 };
 
 /**
@@ -232,16 +264,19 @@ export const shownMemberOf = (queryName: string, delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
   const lastShown = lastShownOf("lastShown", delivery);
 
-  return g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
-    const lastShownAt = lastShown.bind({ sittings: p.sittings });
-    const { child, stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
-    const { package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
+  return g
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+      const lastShownAt = lastShown.bind({ sittings: p.sittings });
+      const { child, stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
+      const { package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
 
-    return r
-      .atom(lastShownAt, { at, child, stage })
-      .atom(TestPresented, { at, child, package: pkg, path, stage })
-      .project({ child, package: pkg, path, stage });
-  });
+      return r
+        .atom(lastShownAt, { at, child, stage })
+        .atom(TestPresented, { at, child, package: pkg, path, stage })
+        .project({ child, package: pkg, path, stage });
+    });
 };
 
 /**
@@ -283,7 +318,11 @@ const partsOf = (delivery: DeliveryLevel) => {
           .project({ package: pkg, path, start });
       })
       .rule((r) => {
-        const { package: pkg, path, start } = r.vars({ simultaneousPart: TestPart }).simultaneousPart;
+        const {
+          package: pkg,
+          path,
+          start,
+        } = r.vars({ simultaneousPart: TestPart }).simultaneousPart;
 
         return r
           .atom(TestPart, {
@@ -310,20 +349,30 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
   /**
    * Each item session of the call's sittings with an attempt at or after its latest save.
    */
-  const attemptedSince = g.query("attemptedSince", delivery.layer).params({ sittings: g.relationParam(sittingHeading) }).rule((r, p) => {
-    const savesAt = saves.bind({ sittings: p.sittings });
-    const { child, package: pkg, path, stage, at: saved } = r.vars({ sinceSave: savesAt }).sinceSave;
-    const { at } = r.vars({ attemptSince: ResponseSnapshot }).attemptSince;
+  const attemptedSince = g
+    .query("attemptedSince", delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+      const savesAt = saves.bind({ sittings: p.sittings });
+      const {
+        child,
+        package: pkg,
+        path,
+        stage,
+        at: saved,
+      } = r.vars({ sinceSave: savesAt }).sinceSave;
+      const { at } = r.vars({ attemptSince: ResponseSnapshot }).attemptSince;
 
-    return r
-      .atom(savesAt, { at: saved, child, package: pkg, path, stage })
-      .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-      .select(g.ge(at, saved))
-      .project({ child, package: pkg, path, stage });
-  });
+      return r
+        .atom(savesAt, { at: saved, child, package: pkg, path, stage })
+        .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .select(g.ge(at, saved))
+        .project({ child, package: pkg, path, stage });
+    });
 
   return g
-    .query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) })
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { child, stage } = r.vars({ unattemptedSitting: sittings }).unattemptedSitting;
@@ -349,7 +398,9 @@ const inProgressOf = (queryName: string, delivery: DeliveryLevel, saves: LatestS
         .atom(TestMember, { document, item, itemPackage, package: pkg, path: test })
         .atom(UnlimitedMember, { item, package: pkg, path: test })
         .atom(savesAt, { child, package: itemPackage, path: document, stage })
-        .select(r.antijoin(attemptedSinceAt, { child, package: itemPackage, path: document, stage }))
+        .select(
+          r.antijoin(attemptedSinceAt, { child, package: itemPackage, path: document, stage }),
+        )
         .project({ child, package: itemPackage, path: document, stage });
     });
 };
@@ -386,14 +437,17 @@ export const closingOf = (queryName: string, delivery: DeliveryLevel, saves: Lat
   const shown = shownMemberOf("shown", delivery);
 
   return g
-    .query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading), parts: g.relationParam(partHeading) })
+    .query(queryName, delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading), parts: g.relationParam(partHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const ending = p.parts;
       const inProgressAt = inProgress.bind({ sittings });
       const { child, stage, part } = r.vars({ presentedPart: ending }).presentedPart;
       const { package: pkg, path: test } = r.vars({ presentedTest: TestSession }).presentedTest;
-      const { package: itemPackage, path: item } = r.vars({ presentedShown: TestPresented }).presentedShown;
+      const { package: itemPackage, path: item } = r.vars({
+        presentedShown: TestPresented,
+      }).presentedShown;
 
       return r
         .atom(sittings, { child, stage })

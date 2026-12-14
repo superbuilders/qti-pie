@@ -1,11 +1,11 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
-import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts"
-import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.ts"
-import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema"
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts"
-import { publisherSla } from "./publication.ts"
-import type { publishInputOf, ForeignReads } from "./publication.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
+import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
+import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.ts";
+import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema";
+import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import { publisherSla } from "./publication.ts";
+import type { publishInputOf, ForeignReads } from "./publication.ts";
 
 /**
  * Every attribute of a relation's row: what a principal that reads the relation whole is granted.
@@ -18,7 +18,10 @@ const everyAttributeOf = <H extends g.Heading>(
 ): readonly [g.Row<H>[keyof H & string], ...Array<g.Row<H>[keyof H & string]>] =>
   // A row holds a field of each attribute of its heading, and grizzle refuses a heading of none (query.ts headingOf),
   // so the row's fields are a non-empty list of its own fields.
-  Object.values(row) as unknown as readonly [g.Row<H>[keyof H & string], ...Array<g.Row<H>[keyof H & string]>]
+  Object.values(row) as unknown as readonly [
+    g.Row<H>[keyof H & string],
+    ...Array<g.Row<H>[keyof H & string]>,
+  ];
 
 /**
  * The relation parameter of the rows a caller sends of a relation every row of which is one
@@ -29,33 +32,33 @@ const everyAttributeOf = <H extends g.Heading>(
  * @returns The relation parameter.
  */
 const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly" | "mutable">) => {
-  const caller = g.tuplesOf(r).relationParam
+  const caller = g.tuplesOf(r).relationParam;
   // The caller's heading without its attribute `package`, which every relation this takes has (its rows are one
   // package's): Object.fromEntries types its record by index, so the heading is named as what it is.
-  const rest = Object.fromEntries(Object.entries(caller).filter(([attribute]) => attribute !== "package")) as Omit<
-    typeof caller,
-    "package"
-  >
+  const rest = Object.fromEntries(
+    Object.entries(caller).filter(([attribute]) => attribute !== "package"),
+  ) as Omit<typeof caller, "package">;
 
-  return g.relationParam(rest)
-}
+  return g.relationParam(rest);
+};
 
 /**
  * The publisher over a delivery level: the principal `publisher`, which reads `Qti`'s stored
- * relations, the compile's verdicts, the item refs whose item holds an application of a recorded class
- * (`RecordedItemRef`) and the rubric families, and only inserts, pantry's package write and those;
- * and its login role, `PublisherApp` (`publisher_app`), whose principal reads `itemTraitsOf`,
- * `recordedItemsOf` and `rubricFamilyOf` and updates by `publish` alone. The two reads its input
- * needs of the other packages a package's item refs name are pantry's `itemTraitsOf` and
- * `recordedItemsOf` ({@link ForeignReads}); `rubricFamilyOf` is a rubric family's versions and their
- * digests, by which its caller finds the version of a content or numbers a family's next. `publish`
- * is pantry's package write (`insertPackageOf`) and, beside it stratum by stratum (`g.parallel`),
- * the insert of the verdicts and the rubrics in its first stratum and of the `RecordedItemRef` rows
- * in its second (`g.sequential`): an own item's by a rule over the rows the first wrote, another
- * package's as its caller read them. So a package is founded with its verdicts or not at all
- * ("Compiled at publication"). Whoever holds the login's password publishes packages and runs no
- * read, update or delete through it: every relation it writes is closed, so its principal holds an
- * insert policy of each and no update or delete, and a package's name is one revision forever.
+ * relations, the compile's verdicts, the item refs whose item holds an application of a recorded
+ * class (`RecordedItemRef`) and the rubric families, and only inserts, pantry's package write and
+ * those; and its login role, `PublisherApp` (`publisher_app`), whose principal reads
+ * `itemTraitsOf`, `recordedItemsOf` and `rubricFamilyOf` and updates by `publish` alone. The two
+ * reads its input needs of the other packages a package's item refs name are pantry's
+ * `itemTraitsOf` and `recordedItemsOf` ({@link ForeignReads}); `rubricFamilyOf` is a rubric
+ * family's versions and their digests, by which its caller finds the version of a content or
+ * numbers a family's next. `publish` is pantry's package write (`insertPackageOf`) and, beside it
+ * stratum by stratum (`g.parallel`), the insert of the verdicts and the rubrics in its first
+ * stratum and of the `RecordedItemRef` rows in its second (`g.sequential`): an own item's by a rule
+ * over the rows the first wrote, another package's as its caller read them. So a package is founded
+ * with its verdicts or not at all ("Compiled at publication"). Whoever holds the login's password
+ * publishes packages and runs no read, update or delete through it: every relation it writes is
+ * closed, so its principal holds an insert policy of each and no update or delete, and a package's
+ * name is one revision forever.
  *
  * The rows of `CompileVerdict`, `RubricApplied`, `RubricUse` and the caller's `RecordedItemRef`
  * are each one package's: the caller sends them without `package`, which the program's own
@@ -87,7 +90,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     RubricWeight,
     ItemTrait,
     TestMember,
-  } = delivery.relations
+  } = delivery.relations;
 
   /**
    * The items of one package that hold an application of a recorded class (the registry's
@@ -98,10 +101,10 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     .query("recordedItemsOf", delivery.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
-      const { path } = r.vars({ recorded: RecordedApplication }).recorded
+      const { path } = r.vars({ recorded: RecordedApplication }).recorded;
 
-      return r.atom(RecordedApplication, { package: p.package, path }).project({ path })
-    })
+      return r.atom(RecordedApplication, { package: p.package, path }).project({ path });
+    });
 
   /**
    * A rubric family's versions, by the family: each version's number and its content's digest
@@ -114,10 +117,12 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     .query("rubricFamilyOf", delivery.layer)
     .params({ family: QtiIdentifier })
     .rule((r, p) => {
-      const { digest, version } = r.vars({ versions: RubricVersion }).versions
+      const { digest, version } = r.vars({ versions: RubricVersion }).versions;
 
-      return r.atom(RubricVersion, { digest, family: p.family, version }).project({ digest, version })
-    })
+      return r
+        .atom(RubricVersion, { digest, family: p.family, version })
+        .project({ digest, version });
+    });
 
   /**
    * The first stratum beside the package's: its verdicts and the rubrics it applies and uses, each
@@ -140,19 +145,19 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     })
     .changes((u, p) => [
       u.insert(CompileVerdict, (r, q) => {
-        const row = r.vars({ verdict: q.CompileVerdict }).verdict
+        const row = r.vars({ verdict: q.CompileVerdict }).verdict;
 
-        return r.atom(q.CompileVerdict, row).project({ ...row, package: q.package })
+        return r.atom(q.CompileVerdict, row).project({ ...row, package: q.package });
       }),
       u.insert(RubricApplied, (r, q) => {
-        const row = r.vars({ applied: q.RubricApplied }).applied
+        const row = r.vars({ applied: q.RubricApplied }).applied;
 
-        return r.atom(q.RubricApplied, row).project({ ...row, package: q.package })
+        return r.atom(q.RubricApplied, row).project({ ...row, package: q.package });
       }),
       u.insert(RubricUse, (r, q) => {
-        const row = r.vars({ use: q.RubricUse }).use
+        const row = r.vars({ use: q.RubricUse }).use;
 
-        return r.atom(q.RubricUse, row).project({ ...row, package: q.package })
+        return r.atom(q.RubricUse, row).project({ ...row, package: q.package });
       }),
       u.insert(RubricAllAny, p.RubricAllAny),
       u.insert(RubricCap, p.RubricCap),
@@ -161,7 +166,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
       u.insert(RubricRole, p.RubricRole),
       u.insert(RubricVersion, p.RubricVersion),
       u.insert(RubricWeight, p.RubricWeight),
-    ])
+    ]);
 
   /**
    * The second stratum: the package's item refs whose item holds an application of a recorded
@@ -173,19 +178,19 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     .params({ RecordedItemRef: packageRowsOf(RecordedItemRef), package: PackageName })
     .changes((u) => [
       u.insert(RecordedItemRef, (r, p) => {
-        const { document, path, start } = r.vars({ ownRecorded: TestMember }).ownRecorded
+        const { document, path, start } = r.vars({ ownRecorded: TestMember }).ownRecorded;
 
         return r
           .atom(TestMember, { document, itemPackage: p.package, package: p.package, path, start })
           .atom(RecordedApplication, { package: p.package, path: document })
-          .project({ package: p.package, path, start })
+          .project({ package: p.package, path, start });
       }),
       u.insert(RecordedItemRef, (r, p) => {
-        const row = r.vars({ foreignRecorded: p.RecordedItemRef }).foreignRecorded
+        const row = r.vars({ foreignRecorded: p.RecordedItemRef }).foreignRecorded;
 
-        return r.atom(p.RecordedItemRef, row).project({ ...row, package: p.package })
+        return r.atom(p.RecordedItemRef, row).project({ ...row, package: p.package });
       }),
-    ])
+    ]);
 
   const publish = g.updateProgram(
     "publish",
@@ -194,9 +199,9 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     g.parallel(insertPackageOf(delivery), g.sequential(verdicts, recorded)),
     [],
     () => [],
-  )
+  );
 
-  const itemTraits = itemTraitsOf(delivery)
+  const itemTraits = itemTraitsOf(delivery);
 
   const Publisher = g.principal(
     "publisher",
@@ -206,7 +211,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     [publish],
     [],
     [],
-  )
+  );
 
   const PublisherApp = g.loginRole(
     "publisher_app",
@@ -214,7 +219,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     [Publisher],
     limit.connections,
     publisherSla.millis,
-  )
+  );
 
   const written = [
     CompileVerdict,
@@ -228,13 +233,13 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     RubricUse,
     RubricVersion,
     RubricWeight,
-  ] as const
+  ] as const;
   const read: ReadonlyArray<g.Relation<string, g.Heading, "insertOnly" | "mutable" | "derived">> = [
     ...qtiWrittenRelations(delivery.relations),
     ItemTrait,
     RecordedApplication,
     RubricVersion,
-  ]
+  ];
 
   /**
    * The principal's policies, one per relation and operation, each of every tuple: an insert of
@@ -248,7 +253,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     ...insertPoliciesOf(Publisher, delivery.relations),
     ...written.map((r: (typeof written)[number]) => g.insertPolicy(Publisher, r, g.allTuples)),
     ...read.map((r) => g.readPolicy(Publisher, r, everyAttributeOf, g.allTuples)),
-  ]
+  ];
 
-  return { Publisher, PublisherApp, policies, publish, recordedItemsOf, rubricFamilyOf }
-}
+  return { Publisher, PublisherApp, policies, publish, recordedItemsOf, rubricFamilyOf };
+};

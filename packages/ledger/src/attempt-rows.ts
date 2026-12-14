@@ -86,7 +86,13 @@ export const processingOf = (queryName: string, delivery: DeliveryLevel) => {
   return g
     .query(queryName, delivery.layer)
     .rule((r) => {
-      const { at, child, package: pkg, path, stage } = r.vars({ pendingAttempt: ResponseSnapshot }).pendingAttempt;
+      const {
+        at,
+        child,
+        package: pkg,
+        path,
+        stage,
+      } = r.vars({ pendingAttempt: ResponseSnapshot }).pendingAttempt;
 
       return r
         .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
@@ -209,10 +215,7 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     });
 
   const unscoredOf = (c: DeliveryRead, attempt: AttemptKey) =>
-    c
-      .rule((r) =>
-        r.atom(AttemptUnscored, keyOf(attempt)).project({ unscored: g.bool.of(true) }),
-      );
+    c.rule((r) => r.atom(AttemptUnscored, keyOf(attempt)).project({ unscored: g.bool.of(true) }));
 
   const demandsOf = (c: DeliveryRead, attempt: AttemptKey) =>
     c.rule((r) => {
@@ -308,8 +311,10 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         },
         g.many,
       ),
-    session: (c: DeliveryRead, session: SessionTerms) => sessionLatest(c, session).nest(shown, g.many),
-    sitting: (c: DeliveryRead, sitting: SittingTerms) => sittingLatest(c, sitting).nest(shown, g.many),
+    session: (c: DeliveryRead, session: SessionTerms) =>
+      sessionLatest(c, session).nest(shown, g.many),
+    sitting: (c: DeliveryRead, sitting: SittingTerms) =>
+      sittingLatest(c, sitting).nest(shown, g.many),
   } as const;
 };
 
