@@ -136,31 +136,31 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    */
   const application = {
     at: g.int8,
-    operator: f.OperatorEvaluation.fields.operator,
-    package: f.ResponseSnapshot.fields.package,
-    path: f.ResponseSnapshot.fields.path,
-    stage: f.ResponseSnapshot.fields.stage,
+    operator: f.OperatorEvaluation.heading.operator,
+    package: f.ResponseSnapshot.heading.package,
+    path: f.ResponseSnapshot.heading.path,
+    stage: f.ResponseSnapshot.heading.stage,
   } as const;
   const replyHeading = {
     ...application,
-    grader: f.OperatorEvaluation.fields.grader,
-    reply: f.OperatorEvaluation.fields.reply,
-    request: f.OperatorEvaluation.fields.request,
+    grader: f.OperatorEvaluation.heading.grader,
+    reply: f.OperatorEvaluation.heading.reply,
+    request: f.OperatorEvaluation.heading.request,
   } as const;
   const levelHeading = {
     ...application,
-    criterion: f.OperatorLevel.fields.criterion,
-    level: f.OperatorLevel.fields.level,
+    criterion: f.OperatorLevel.heading.criterion,
+    level: f.OperatorLevel.heading.level,
   } as const;
   const feedbackHeading = {
     ...application,
-    feedback: f.OperatorFeedback.fields.feedback,
+    feedback: f.OperatorFeedback.heading.feedback,
   } as const;
   const declineHeading = {
     ...application,
-    grader: f.OperatorEvaluation.fields.grader,
-    reason: f.OperatorDecline.fields.reason,
-    request: f.OperatorEvaluation.fields.request,
+    grader: f.OperatorEvaluation.heading.grader,
+    reason: f.OperatorDecline.heading.reason,
+    request: f.OperatorEvaluation.heading.request,
   } as const;
 
   /**

@@ -28,11 +28,19 @@ export const someText = named("Nonempty text", g.str.matching(g.regexDotAll("^.+
  */
 export const LearnerId = named("Learner id", g.str.matchingWithin(g.regexDotAll("^.+$"), learnerIdBytes));
 
+/**
+ * A sitting's key, a nonnegative bigint (`SittingKeyValue`, `#ledger/keys.ts`).
+ */
 export const SittingKey = named(
   "Sitting key",
   g.checkedRefinement("SittingKey", g.int8, (k) => g.between(k, 0n, 2n ** 63n - 1n)),
 );
 
+/**
+ * A decision's seed: the version 4 UUID an application's decision draws for a sitting, in its
+ * canonical lowercase text, which every draw the sitting makes keys from (a member's processing
+ * seed, a shuffling section's ranks), so the same sitting draws the same at every read.
+ */
 export const DecisionSeed = named(
   "Decision seed",
   g.refinement("DecisionSeed", g.uuid),

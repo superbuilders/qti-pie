@@ -38,6 +38,7 @@
  * scope alone, so for those two the ref's own control is the one in force.
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { SessionSetting, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 
 /**
@@ -54,7 +55,6 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
     ItemRefSection,
     MaxAttempts,
     SessionControl,
-    SubmissionMode,
     TestMember,
     TestPart,
     UnlimitedAttempts,
@@ -204,21 +204,29 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
   /**
    * Each member's value in force of a boolean setting: the nearest scope's, else QTI's default.
    *
+   * @param name The query's name.
    * @param setting The setting.
    * @param byDefault Its default where no scope writes it.
-   * @returns The query, by the member, with its `value`.
+   * @returns The query, bound, by the member, with its `value`.
    */
   const inForceOr = (
+    name: string,
     setting: "allow-review" | "show-feedback" | "show-solution",
     byDefault: boolean,
   ) =>
     g
-      .query(__v1_query_name__awaits_query_name(), qti.layer)
+      .query(name, qti.layer)
       .rule((r) => {
         const { package: pkg, path, start, value } = r.vars({ stated: settingsInForce.bind({}) }).stated;
 
         return r
-          .atom(settingsInForce.bind({}), { package: pkg, path, setting, start, value })
+          .atom(settingsInForce.bind({}), {
+            package: pkg,
+            path,
+            setting: SessionSetting.one.of(setting),
+            start,
+            value,
+          })
           .project({ package: pkg, path, start, value });
       })
       .rule((r) => {
@@ -226,13 +234,21 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
 
         return r
           .atom(TestMember, { package: pkg, path, start })
-          .select(r.antijoin(nearestSettings.bind({}), { package: pkg, path, setting, start }))
-          .project({ package: pkg, path, start, value: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(g.bool, byDefault) */) });
-      });
+          .select(
+            r.antijoin(nearestSettings.bind({}), {
+              package: pkg,
+              path,
+              setting: SessionSetting.one.of(setting),
+              start,
+            }),
+          )
+          .project({ package: pkg, path, start, value: g.bool.of(byDefault) });
+      })
+      .bind({});
 
-  const feedbackInForce = inForceOr("show-feedback", false);
-  const solutionInForce = inForceOr("show-solution", false);
-  const reviewInForce = inForceOr("allow-review", true);
+  const feedbackInForce = inForceOr("feedbackInForce", "show-feedback", false);
+  const solutionInForce = inForceOr("solutionInForce", "show-solution", false);
+  const reviewInForce = inForceOr("reviewInForce", "allow-review", true);
 
   /**
    * Each member's `max-attempts`, `show-feedback`, `show-solution` and `allow-review` in force, one
@@ -294,9 +310,9 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
       .atom(settingsInForce.bind({}), {
         package: pkg,
         path,
-        setting: "validate-responses",
+        setting: SessionSetting.value["validate-responses"],
         start,
-        value: true,
+        value: g.bool.of(true),
       })
       .project({ item, package: pkg, path, start });
   });
