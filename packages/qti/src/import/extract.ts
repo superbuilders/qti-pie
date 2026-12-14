@@ -107,7 +107,7 @@ export type WrittenRelation = (typeof writtenRelations)[number];
 /**
  * The rows one write inserts, relation by relation, every row stating its own package.
  */
-export type Insert = { readonly [K in WrittenRelation]: CallerRowsOf<QtiLevel<string>>[K] };
+export type Insert = { readonly [K in WrittenRelation]: ReadonlyArray<CallerRowsOf<QtiLevel<string>>[K]> };
 
 /**
  * One relation's row.

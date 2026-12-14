@@ -133,7 +133,7 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  readonly [K in CatRegistrationName]: CallerRowsOf<LedgerLevel<string>>[K];
+  readonly [K in CatRegistrationName]: ReadonlyArray<CallerRowsOf<LedgerLevel<string>>[K]>;
 };
 
 /**
