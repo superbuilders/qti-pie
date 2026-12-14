@@ -708,8 +708,8 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  // PENDING(N-SURFACE): g.InsertAllRowsOf has no Next form; N-SURFACE sends the schema-side typing of a
-  // transition's tuplesOf rows.
+  // PENDING(N-SURFACE CallerRows): becomes g.CallerRows<typeof level.layer>[K] (one host row of the attributes the
+  // caller writes, as g.tuples takes it) when N-SURFACE lands it on next (by Tue 15 Dec 12:00Z).
   readonly [K in CatRegistrationName]: g.InsertAllRowsOf<LedgerLevel<string>>[K];
 };
 
