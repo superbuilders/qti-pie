@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { partEndsOf } from "#ledger/part-ends.ts"
 import type { pendingApplicationsOf } from "./results.ts"
@@ -46,7 +46,7 @@ export const AttemptStatus = g.unorderedEnumeration("AttemptStatus", [
  * @returns The roster, the derived relations, and SittingFinal's laws.
  */
 export const resultRelationsOf = (
-  ledger: LedgerLevel,
+  ledger: SessionsLevel<string>,
   sittingEnds: ReturnType<typeof partEndsOf>["sittingEnds"],
 ) => {
   const { ProcessedAttempt, ResponseSnapshot, SittingFinal, TestOutcomeRun, TestSession } =
@@ -59,7 +59,7 @@ export const resultRelationsOf = (
    * records (with the `completionStatus` it left) in the statement that runs it, with its item
    * session's stage.
    */
-  const unprocessedAttempts = g.query("unprocessedAttempts", ledger).rule((r) => {
+  const unprocessedAttempts = g.query("unprocessedAttempts", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ unprocessed: ResponseSnapshot }).unprocessed;
 
     return r
@@ -108,7 +108,7 @@ export const resultRelationsOf = (
 
   /** The rules of ItemSessionStatus, one per arm of its union. */
 const ItemSessionStatusRules = g
-      .query("ItemSessionStatusRules", ledger)
+      .query("ItemSessionStatusRules", ledger.layer)
       .rule((r) => {
         const { child, package: pkg, path, at, stage } = r.vars({ unprocessed: unprocessedAttempts.bind({}) }).unprocessed;
 
@@ -118,7 +118,7 @@ const ItemSessionStatusRules = g
           package: pkg,
           path,
           stage,
-          status: AttemptStatus.handle("pendingResponseProcessing"),
+          status: AttemptStatus.value.pendingResponseProcessing,
         });
       })
       .rule((r) => {
@@ -126,7 +126,7 @@ const ItemSessionStatusRules = g
 
         return r
           .atom(ProcessedAttempt, { at, child, package: pkg, path, stage })
-          .project({ at, child, package: pkg, path, stage, status: AttemptStatus.handle("final") });
+          .project({ at, child, package: pkg, path, stage, status: AttemptStatus.value.final });
       })
 
 /**
@@ -205,7 +205,7 @@ const ItemSessionStatusRules = g
    * outcome it leaves, and the latest run's rows are the sitting's outcomes; a sitting with no run
    * has none yet.
    */
-  const runsInForce = g.query("runsInForce", ledger).rule((r) => {
+  const runsInForce = g.query("runsInForce", ledger.layer).rule((r) => {
     const { child, stage, at } = r.vars({ run: TestOutcomeRun }).run;
 
     return r.atom(TestOutcomeRun, { at, child, stage }).project({ at: r.max(at), child, stage });

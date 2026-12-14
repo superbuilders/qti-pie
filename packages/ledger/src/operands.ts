@@ -33,7 +33,7 @@
  * relations, and a level states a law over a join as a rule over a query of the level above.
  */
 import * as g from "@bjornpagen/grizzle/schema";
-import type { LedgerLevel } from "#ledger/delivery.ts";
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 
 import { QtiValue } from "#ledger/scalars.ts";
 
@@ -46,7 +46,7 @@ export * from "./operands.schema.ts"
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const applicationOperandsOf = (ledger: LedgerLevel) => {
+export const applicationOperandsOf = (ledger: SessionsLevel<string>) => {
   const {
     ApplicationDemand,
     ApplicationResponse,
@@ -59,7 +59,7 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
   } = ledger.relations;
 
   return g
-    .query(__v1_query_name__awaits_query_name(), ledger)
+    .query(__v1_query_name__awaits_query_name(), ledger.layer)
     .rule((r) => {
       const {
         child,

@@ -55,7 +55,7 @@
 import * as g from "@bjornpagen/grizzle/schema";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
-import type { RegistryLevel } from "#ledger/registry/levels.ts";
+import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 
 import { clockTop, Micros, asMicros, BrowserReading, Moment, PartEndBy } from "./sittings.schema.ts"
 export * from "./sittings.schema.ts"
@@ -266,7 +266,7 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  * A candidate session is the sitting's next only after the one before it was suspended, so they run
  * gapless from 0 and at most one is open: `pred` of a visit's `k` is a suspension's.
  */
-export const sittingTablesOf = (qti: RegistryLevel) => {
+export const sittingTablesOf = (qti: RegistryLevel<string>) => {
   const { Document, Package } = qti.relations;
 
   /**

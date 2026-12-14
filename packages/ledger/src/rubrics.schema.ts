@@ -1,10 +1,11 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { Qti } from "@qti-pie/qti/qti/schema.schema.ts"
+import { levelOver } from "@qti-pie/qti/level.ts"
+import type { QtiLevel } from "@qti-pie/qti/qti/schema.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
 import { rubricBodySource, rubricForms } from "@qti-pie/processing/rubric.schema"
 import type { rubricMisfit, Cap, Combine, Criterion, Role, Rubric } from "@qti-pie/processing"
 import { named } from "#ledger/laws.schema.ts"
-import { Document, Package } from "../../qti/src/qti/package.schema.ts"
+import { Document, Package } from "@qti-pie/qti/qti/package.schema.ts"
 
 /**
  * How a version's levels combine, one arm a version (`@qti-pie/processing`'s `Combine`). Appended,
@@ -120,14 +121,19 @@ export const RubricUse = named(
  * @param kind - The arm.
  * @returns Its versions' key, a containment's side.
  */
-export const versionsOf = (kind: (typeof CombineKind.handles)[number]) =>
+export const versionsOf = (kind: keyof typeof CombineKind.value) =>
   g.on(
-    g.select(RubricVersion, (v) => g.eq(v.combine, kind)), (x) => [x.family, x.version]);
+    g.select(RubricVersion, (v) => g.eq(v.combine, CombineKind.one.of(kind))), (x) => [x.family, x.version]);
 
 /**
- * The rubric versions' level over the QTI levels.
+ * The rubric versions' level over the QTI levels, the level the registry is built over.
+ *
+ * @param root - The installation's root, which names its layer (`${root}_rubrics`).
+ * @param qti - The QTI levels it stands over.
+ * @returns The level.
  */
-export const Rubrics = g.layer("metis_rubrics", [Qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
+export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<Root>) =>
+  levelOver(`${root}_rubrics`, [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
     named(
       "Rubric version from 1",
       g.tupleConstraint("Rubric_version_from_1", g.hidden, RubricVersion, (v) => g.ge(v.version, 1n)),
@@ -222,3 +228,9 @@ export const Rubrics = g.layer("metis_rubrics", [Qti], [RubricVersion, RubricCri
       ),
     ),
   ]);
+
+
+/**
+ * The rubric versions' level.
+ */
+export type RubricsLevel<Root extends string> = ReturnType<typeof rubricsOf<Root>>;

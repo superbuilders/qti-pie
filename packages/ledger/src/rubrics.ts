@@ -109,10 +109,9 @@ import { Array as Arr, Effect, Schema } from "effect";
 /**
  * The rubric versions' level, the level the registry is built over.
  */
-import { CombineKind, RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied, Rubrics } from "./rubrics.schema.ts"
+import type { ChildRead } from "#ledger/ledger.schema.ts";
+import { CombineKind, RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied } from "./rubrics.schema.ts"
 export * from "./rubrics.schema.ts"
-
-export type RubricsLevel = typeof Rubrics;
 
 /**
  * The relations a publication writes of the rubric versions it carries, by name and by the mode a
@@ -291,23 +290,39 @@ export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
 );
 
 /**
+ * The relations a read of an item's rubric versions reads.
+ */
+type RubricRelationName =
+  | "RubricAllAny"
+  | "RubricApplied"
+  | "RubricCap"
+  | "RubricCriterion"
+  | "RubricKOfN"
+  | "RubricRole"
+  | "RubricVersion"
+  | "RubricWeight";
+
+/**
  * The rubric versions an item applies (`RubricApplied`), as a read delivers them: each version
- * with its parts, an `"array"` attachment. Its bound is the item's own: one probe of
+ * with its parts, a nested relation of `g.many` the read's parent states. Its bound is the item's own: one probe of
  * `RubricApplied`'s key by the item's (package, path), then, for each version the item applies,
  * one probe of each part relation by the version's key, so its rows and bytes are those of the
  * item's versions alone, whatever else its package carries (`#ledger/rubric-read.db.test.ts`).
  *
- * @param document - The item document's key.
+ * @param child - The nested relation's read, over a layer that holds the rubric versions.
+ * @param document - The item document's key: its parent's attributes.
  * @param document.package - Its package.
  * @param document.path - Its path.
  * @returns The read.
  */
-export const rubricRowsOf = (document: {
-  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
-  readonly path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
-}) =>
-  g
-    .query(__v1_query_name__awaits_query_name(), Rubrics)
+export const rubricRowsOf = <N extends string, P extends g.ParamSpecs>(
+  child: ChildRead<N | RubricRelationName, P>,
+  document: {
+    readonly package: g.Expr<(typeof PackageName)["ty"], never>;
+    readonly path: g.Expr<(typeof EntryPath)["ty"], never>;
+  },
+) =>
+  child
     .rule((r) => {
       const { family, version } = r.vars({ applied: RubricApplied }).applied;
       const { body, combine, form, model } = r.vars({ version: RubricVersion }).version;
@@ -408,7 +423,7 @@ export type RubricRows = readonly {
     readonly capped: string;
     readonly whenByAtMost: bigint;
   }[];
-  readonly combine: (typeof CombineKind.handles)[number];
+  readonly combine: keyof typeof CombineKind.value;
   readonly criteria: readonly {
     readonly criterion: string;
     readonly rank: bigint;

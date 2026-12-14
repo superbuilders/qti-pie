@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { applicationOperandsOf } from "./operands.ts"
 
@@ -10,7 +10,7 @@ import type { applicationOperandsOf } from "./operands.ts"
  * @param ledger - The ledger level.
  * @returns The derived relations and the laws.
  */
-export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
+export const applicationOperandRelationsOf = (ledger: SessionsLevel<string>) => {
   const {
     ApplicationLiteral,
     ApplicationRubric,

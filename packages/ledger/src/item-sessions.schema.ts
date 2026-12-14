@@ -1,16 +1,18 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import type { StoredLevel } from "./item-sessions.ts"
+import { levelOver } from "@qti-pie/qti/level.ts"
+import type { LedgerLevel } from "#ledger/ledger.schema.ts"
 
 /**
  * The Sessions level over the ledger's stored relations.
  *
- * @param ledger The Ledger level.
+ * @param root - The installation's root, which names its layer (`${root}_sessions`).
+ * @param ledger - The Ledger level.
  * @returns The level with ItemSession and the laws that hold each session's facts
  * to it.
  */
-export const itemSessionsOf = (ledger: StoredLevel) => {
+export const itemSessionsOf = <const Root extends string>(root: Root, ledger: LedgerLevel<Root>) => {
   const {
     AdaptivePoolItem,
     ItemStage,
@@ -29,7 +31,7 @@ export const itemSessionsOf = (ledger: StoredLevel) => {
    * an item stage's its one item.
    */
   const stagedItems = g
-    .query("stagedItems", ledger)
+    .query("stagedItems", ledger.layer)
     .rule((r) => {
       const {
         child,
@@ -72,16 +74,16 @@ export const itemSessionsOf = (ledger: StoredLevel) => {
 
   /** The rules of SittingStage, one per arm of its union. */
 const SittingStageRules = g
-      .query("SittingStageRules", ledger)
+      .query("SittingStageRules", ledger.layer)
       .rule((r) => {
         const { child, stage } = r.vars({ testStage: TestSession }).testStage;
 
-        return r.atom(TestSession, { child, stage }).project({ child, stage, test: true });
+        return r.atom(TestSession, { child, stage }).project({ child, stage, test: g.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage } = r.vars({ itemStage: ItemStage }).itemStage;
 
-        return r.atom(ItemStage, { child, stage }).project({ child, stage, test: false });
+        return r.atom(ItemStage, { child, stage }).project({ child, stage, test: g.bool.of(false) });
       })
 
 /**
@@ -107,7 +109,7 @@ const SittingStageRules = g
    */
   const catRegistrations = catRegistrationViewsOf(ledger);
 
-  return g.layer("metis_sessions", [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
+  return levelOver(`${root}_sessions`, [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
       named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
       named(
         "Snapshot of its session",
@@ -126,3 +128,9 @@ const SittingStageRules = g
       ...catRegistrations.laws,
     ]);
 };
+
+/**
+ * The sessions level: the ledger's stored relations with its derived item sessions, the level the
+ * delivery level is built over.
+ */
+export type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>;
