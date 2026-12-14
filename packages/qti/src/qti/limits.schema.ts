@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { regex } from "arkregex"
-import type { Chars } from "#qti/qti/rosters.ts"
-import type { nameBytes, textBoundOf, PackagePath, PackagePath } from "./limits.ts"
+import { CharsPattern } from "#qti/qti/rosters.schema.ts"
+import type { nameBytes, textBoundOf, PackagePath } from "#qti/qti/limits.ts"
 
 /**
  * The byte bound each bounded text field of the schema declares, by its descriptor: what
@@ -147,5 +147,5 @@ export const identifierBytes = 503;
  * declaration's, a choice's, a reference's or an item variable's name.
  */
 export const QtiIdentifier = boundedText(identifierBytes, (bytes) =>
-  __v1_g_str_and__awaits_text_type_conjunction(/* v1: g.str.and(g.str.bytes(bytes), Chars) */),
+  g.str.matchingWithin(CharsPattern, bytes),
 );

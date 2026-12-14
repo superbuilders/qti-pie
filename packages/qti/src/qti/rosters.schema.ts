@@ -15,11 +15,18 @@ export const natural = g.natural;
 export const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*$";
 
 /**
- * Any text a document holds as character data or an attribute's value: a run of XML `Char`s. Every
- * byte-bounded text a fact holds cuts this language (`#qti/qti/limits.ts`). One declaration, so
- * grizzle analyzes the pattern once.
+ * {@link charsPattern} as a grizzle pattern: what {@link Chars} matches, and what every
+ * byte-bounded text a fact holds matches within its bound (`g.str.matchingWithin(CharsPattern,
+ * bytes)`, `#qti/qti/limits.schema.ts`).
  */
-export const Chars = g.str.matching(g.regex(charsPattern));
+export const CharsPattern = g.regex(charsPattern);
+
+/**
+ * Any text a document holds as character data or an attribute's value: a run of XML `Char`s. Every
+ * byte-bounded text a fact holds cuts this language within its bound ({@link CharsPattern}). One
+ * pattern, so grizzle analyzes it once.
+ */
+export const Chars = g.str.matching(CharsPattern);
 
 /**
  * What a document's root element is: an assessment item, a stimulus or an assessment test. A
