@@ -146,21 +146,31 @@ export const insertPoliciesOf = (principal: g.Principal, q: QtiRelations): reado
   qtiWrittenRelations(q).map((relation: Written) => g.insertPolicy(principal, relation, g.allTuples));
 
 /**
- * A relation parameter of the rows a publish inserts into one relation, the attributes its caller
- * writes.
+ * A publish's parameters: one relation parameter for each relation it inserts, under the
+ * relation's own name, of the attributes its caller writes (`g.tuplesOf` of its heading), so two
+ * publishes composed by `g.parallel` meet at their parameters by name and type.
  */
-type Rows = ReturnType<typeof g.tuplesOf<g.Heading>>;
+type PublishParams<Rs extends ReadonlyArray<Written>> = {
+  readonly [R in Rs[number] as R["name"]]: R extends g.Relation<string, infer H, "insertOnly">
+    ? ReturnType<typeof g.tuplesOf<H>>
+    : never;
+};
 
 /**
- * A publish's parameters: one relation parameter for each relation it inserts, under the
- * relation's name, of the attributes its caller writes (`g.tuplesOf`). Typed by name alone: the
- * rows' host types are the generated program's input.
+ * A publish's parameters: each relation's relation parameter under its name.
  *
  * @param relations - The relations a publish inserts.
  * @returns Each one's relation parameter, under its name.
  */
-const publishParamsOf = (relations: ReadonlyArray<Written>): Readonly<Record<string, Rows>> =>
-  Object.fromEntries(relations.map((relation) => [relation.name, g.tuplesOf(relation)]));
+const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(relations: Rs): PublishParams<Rs> => {
+  // Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
+  // tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
+  const params = Object.fromEntries(
+    relations.map((relation) => [relation.name, g.tuplesOf(relation)]),
+  ) as PublishParams<Rs>;
+
+  return params;
+};
 
 /**
  * A publish of the given relations over `level`, one stratum: an insert of each, its rows the
@@ -176,18 +186,18 @@ const publishParamsOf = (relations: ReadonlyArray<Written>): Readonly<Record<str
  * @param relations - The relations it inserts.
  * @returns The transition.
  */
-const publishOf = <L extends AtopQti>(level: L, relations: ReadonlyArray<Written>) => {
+const publishOf = <L extends AtopQti, const Rs extends ReadonlyArray<Written>>(level: L, relations: Rs) => {
   const { Package: added } = level.relations;
 
   return g
     .transition(level.layer)
     .params(publishParamsOf(relations))
     .changes((u, p) => [
-      ...relations.flatMap((relation) => {
-        const rows = p[relation.name];
-
-        return rows === undefined ? [] : [u.insert(relation, rows)];
-      }),
+      ...relations.map((relation) =>
+        // Each parameter is its relation's own (PublishParams keys each by its relation's name), so the
+        // relation's name reads its rows; the record is indexed by name since Rs is generic here.
+        u.insert(relation, (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!),
+      ),
       u.readBack("founded", (q) =>
         q.rule((r) => {
           const { package: pkg } = r.vars({ founded: g.added(added) }).founded;
