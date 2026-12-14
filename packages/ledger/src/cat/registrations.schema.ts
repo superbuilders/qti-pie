@@ -1,7 +1,8 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts"
-import type { CatFileRole, StoredLevel } from "./registrations.ts"
+import type { LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { CatFileRole } from "./registrations.ts"
 
 /**
  * CAT 1.0's registrations' derived relations and the laws over their joins, for the Sessions level
@@ -16,7 +17,7 @@ import type { CatFileRole, StoredLevel } from "./registrations.ts"
  * @param ledger - The Ledger level.
  * @returns The derived relations and the laws.
  */
-export const catRegistrationViewsOf = (ledger: StoredLevel) => {
+export const catRegistrationViewsOf = <const Root extends string>(ledger: LedgerLevel<Root>) => {
   const {
     AdaptivePoolItem,
     AdaptiveRef,

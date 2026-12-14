@@ -91,8 +91,8 @@ import type { CheckedIncident } from "#ledger/cat/validate.ts";
 import { anyText } from "#ledger/keys.ts";
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.ts";
 import { named } from "#ledger/laws.ts";
-import type { ledgerOf } from "#ledger/ledger.ts";
-import type { RegistryLevel } from "#ledger/registry/levels.ts";
+import type { LedgerLevel } from "#ledger/ledger.schema.ts";
+import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 export * from "./registrations.schema.ts"
@@ -130,7 +130,7 @@ export type CatFileRole = "metadata" | "usagedata";
  * @param qti - The registry level the ledger is built over.
  * @returns The tables by name and the laws.
  */
-export const catRegistrationsOf = (qti: RegistryLevel) => {
+export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel<Root>) => {
   const { AdaptiveRef, CatEngine, CatSectionEngine, Document, Package } = qti.relations;
 
   const section = {
@@ -671,10 +671,6 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
   return { laws, tables } as const;
 };
 
-/**
- * The Ledger level, its stored relations: what the registration views read.
- */
-export type StoredLevel = ReturnType<typeof ledgerOf>;
 
 
 
@@ -712,7 +708,7 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  readonly [K in CatRegistrationName]: g.InsertAllRowsOf<StoredLevel>[K];
+  readonly [K in CatRegistrationName]: g.InsertAllRowsOf<LedgerLevel<string>>[K];
 };
 
 /**

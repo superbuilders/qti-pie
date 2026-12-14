@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
+import type { SessionsLevel } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 
 /**
@@ -8,7 +8,7 @@ import { named } from "#ledger/laws.schema.ts"
  * @param ledger - The Sessions level, the stored relations and pantry's views beneath it.
  * @returns The derived relations and their laws.
  */
-export const catSessionLawsOf = (ledger: LedgerLevel) => {
+export const catSessionLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,

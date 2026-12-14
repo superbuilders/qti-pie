@@ -124,7 +124,7 @@ export interface CatParams {
    * A session's end, after `s` submissions (`CatSessionEnd`, its instant the call's).
    */
   readonly catEnds: readonly (OfSection & {
-    readonly by: (typeof CatSessionEndBy.handles)[number];
+    readonly by: keyof typeof CatSessionEndBy.value;
     readonly s: bigint;
   })[];
   /**
