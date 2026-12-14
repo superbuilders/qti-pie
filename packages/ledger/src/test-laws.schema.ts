@@ -299,11 +299,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * Each presented member of a simultaneous part of a sitting that has ended (its `PartEnd`).
    */
   const endedPresentations = g.query("endedPresentations", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presented: openPresented }).presented;
+    const { child, stage, package: pkg, path } = r.vars({ presented: openPresented.bind({}) }).presented;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
-      .atom(openPresented, { child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), { child, package: pkg, path, stage })
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
@@ -324,11 +324,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * it, which no later write could close ("Ended part never saved").
    */
   const closedPresentations = g.query("closedPresentations", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presentedNonlinear: openPresented }).presentedNonlinear;
+    const { child, stage, package: pkg, path } = r.vars({ presentedNonlinear: openPresented.bind({}) }).presentedNonlinear;
     const { test, testPackage, part } = r.vars({ nonlinearMember: sittingMembers.bind({}) }).nonlinearMember;
 
     return r
-      .atom(openPresented, { child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), { child, package: pkg, path, stage })
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
@@ -348,13 +348,13 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * (`TestMoment`), so their order is the order the presentations were committed.
    */
   const movesOn = g.query("movesOn", ledger).rule((r) => {
-    const { child, stage, package: pkg, path, at } = r.vars({ before: openPresented }).before;
-    const later = r.vars({ later: openPresented }).later;
+    const { child, stage, package: pkg, path, at } = r.vars({ before: openPresented.bind({}) }).before;
+    const later = r.vars({ later: openPresented.bind({}) }).later;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
-      .atom(openPresented, { at, child, package: pkg, path, stage })
-      .atom(openPresented, {
+      .atom(openPresented.bind({}), { at, child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), {
         at: later.at,
         child,
         package: later.package,
@@ -388,14 +388,14 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * "Parts in turn" (`#ledger/part-ends.ts`).
    */
   const linearPreceding = g.query("linearPreceding", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presentedLater: openPresented }).presentedLater;
+    const { child, stage, package: pkg, path } = r.vars({ presentedLater: openPresented.bind({}) }).presentedLater;
     const { package: testPackage, path: test } = r.vars({ linearSitting: TestSession }).linearSitting;
     const { prior } = r.vars({ shownPlace: MemberPlace }).shownPlace;
     const before = r.vars({ beforePlace: MemberPlace }).beforePlace;
     const { part } = r.vars({ laterPart: TestMember }).laterPart;
 
     return r
-      .atom(openPresented, { child, package: pkg, path, stage })
+      .atom(openPresented.bind({}), { child, package: pkg, path, stage })
       .atom(TestSession, { child, package: testPackage, path: test, stage })
       .atom(MemberPlace, { child, package: pkg, path, prior, stage })
       .atom(MemberPlace, {

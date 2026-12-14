@@ -559,17 +559,17 @@ const PartAllowanceRules = g
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { at, child, k: 0n, stage })
-        .select(r.antijoin(parts.priorParts, { package: pkg, part, path }))
+        .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
         .project({ at: at, child, part, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ laterPartSitting: TestSession }).laterPartSitting;
-      const { part, prior } = r.vars({ laterPart: parts.priorParts }).laterPart;
+      const { part, prior } = r.vars({ laterPart: parts.priorParts.bind({}) }).laterPart;
       const { at } = r.vars({ priorPartStop: partStops.bind({}) }).priorPartStop;
 
       return r
         .atom(TestSession, { child, package: pkg, path, stage })
-        .atom(parts.priorParts, { package: pkg, part, path, prior })
+        .atom(parts.priorParts.bind({}), { package: pkg, part, path, prior })
         .atom(partStops.bind({}), { at, child, part: prior, stage })
         .project({ at, child, part, stage });
     });
@@ -847,17 +847,17 @@ const PartAllowanceRules = g
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { child, k: 0n, stage })
-        .select(r.antijoin(parts.priorParts, { package: pkg, part, path }))
+        .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
         .project({ child, part, stage, window: g.natural.of(0n) });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ anchoredLaterSitting: TestSession }).anchoredLaterSitting;
-      const { part, prior } = r.vars({ anchoredLaterPart: parts.priorParts }).anchoredLaterPart;
+      const { part, prior } = r.vars({ anchoredLaterPart: parts.priorParts.bind({}) }).anchoredLaterPart;
       const { window } = r.vars({ anchoredPriorEnd: PartEnd }).anchoredPriorEnd;
 
       return r
         .atom(TestSession, { child, package: pkg, path, stage })
-        .atom(parts.priorParts, { package: pkg, part, path, prior })
+        .atom(parts.priorParts.bind({}), { package: pkg, part, path, prior })
         .atom(PartEnd, { child, part: prior, stage, window })
         .project({ child, part, stage, window });
     });
@@ -1853,8 +1853,8 @@ const SittingOrderRules = g
     "LinearPresentations",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ sitting: TestSession }).sitting;
-      const member = r.vars({ member: openPresented }).member;
-      const after = r.vars({ after: openPresented }).after;
+      const member = r.vars({ member: openPresented.bind({}) }).member;
+      const after = r.vars({ after: openPresented.bind({}) }).after;
       const { place } = r.vars({ memberPlace: MemberPlace }).memberPlace;
       const { prior } = r.vars({ afterPlace: MemberPlace }).afterPlace;
       const { part } = r.vars({ memberPart: SittingMember }).memberPart;
@@ -1883,14 +1883,14 @@ const SittingOrderRules = g
           path,
           start: part,
         })
-        .atom(openPresented, {
+        .atom(openPresented.bind({}), {
           at: member.at,
           child,
           package: member.package,
           path: member.path,
           stage,
         })
-        .atom(openPresented, {
+        .atom(openPresented.bind({}), {
           at: after.at,
           child,
           package: after.package,

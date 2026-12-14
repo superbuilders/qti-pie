@@ -123,7 +123,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
   const enteredParts = g
     .query("enteredParts", delivery)
     .rule((r) => {
-      const parts = sittingParts;
+      const parts = sittingParts.bind({});
       const { child, stage, package: pkg, path, part } = r.vars({ enteredFirst: parts }).enteredFirst;
 
       return r
@@ -133,7 +133,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .project({ child, part, stage });
     })
     .rule((r) => {
-      const parts = sittingParts;
+      const parts = sittingParts.bind({});
       const { child, stage, package: pkg, path, part } = r.vars({ enteredLater: parts }).enteredLater;
       const { prior } = r.vars({ enteredAfter: PriorPart }).enteredAfter;
 
