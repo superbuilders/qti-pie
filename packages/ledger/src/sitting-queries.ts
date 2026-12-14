@@ -75,7 +75,7 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
 
       return r
         .atom(sittings, { child, stage })
-        .atom(unsuspended, { child, stage })
+        .atom(unsuspended.bind({}), { child, stage })
         .select(r.antijoin(SittingEnd, { child, stage }))
         .project({ child, stage, standing: SittingStanding.handle("open") });
     })
@@ -86,7 +86,7 @@ export const sittingStandingOf = (queryName: string, delivery: DeliveryLevel) =>
       return r
         .atom(sittings, { child, stage })
         .atom(TestSuspension, { child, stage })
-        .select(g.and(r.antijoin(unsuspended, { child, stage }), r.antijoin(SittingEnd, { child, stage })))
+        .select(g.and(r.antijoin(unsuspended.bind({}), { child, stage }), r.antijoin(SittingEnd, { child, stage })))
         .project({ child, stage, standing: SittingStanding.handle("suspended") });
     })
     .rule((r, p) => {

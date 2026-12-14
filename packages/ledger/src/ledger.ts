@@ -417,10 +417,10 @@ const SessionVariableNameRules = g
           .project({ declarationKind, identifier, package: pkg, path });
       })
       .rule((r) => {
-        const { declarationKind, identifier, package: pkg, path } = r.vars({ record: recordVariables }).record;
+        const { declarationKind, identifier, package: pkg, path } = r.vars({ record: recordVariables.bind({}) }).record;
 
         return r
-          .atom(recordVariables, { declarationKind, identifier, package: pkg, path })
+          .atom(recordVariables.bind({}), { declarationKind, identifier, package: pkg, path })
           .project({ declarationKind, identifier, package: pkg, path });
       })
 
@@ -536,10 +536,10 @@ const SessionVariableNameRules = g
    * one's.
    */
   const scoreDeclared = g.query("scoreDeclared", qti).rule((r) => {
-    const { package: pkg, path, start } = r.vars({ score: candidateOutcomes }).score;
+    const { package: pkg, path, start } = r.vars({ score: candidateOutcomes.bind({}) }).score;
 
     return r
-      .atom(candidateOutcomes, {
+      .atom(candidateOutcomes.bind({}), {
         cardinality: "single",
         identifier: "SCORE",
         package: pkg,
@@ -564,12 +564,12 @@ const SessionVariableNameRules = g
   const MaximumOutcome = g.derivedRelation(
     "MaximumOutcome",
     (r) => {
-      const { package: pkg, path, start } = r.vars({ score: scoreDeclared }).score;
-      const { start: maximumStart } = r.vars({ maximum: candidateOutcomes }).maximum;
+      const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
+      const { start: maximumStart } = r.vars({ maximum: candidateOutcomes.bind({}) }).maximum;
 
       return r
-        .atom(scoreDeclared, { package: pkg, path, start })
-        .atom(candidateOutcomes, {
+        .atom(scoreDeclared.bind({}), { package: pkg, path, start })
+        .atom(candidateOutcomes.bind({}), {
           cardinality: "single",
           identifier: "MAXSCORE",
           package: pkg,
@@ -594,11 +594,11 @@ const SessionVariableNameRules = g
   const MaximumNormal = g.derivedRelation(
     "MaximumNormal",
     (r) => {
-      const { package: pkg, path, start } = r.vars({ score: scoreDeclared }).score;
+      const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
       const { value: maximum } = r.vars({ normal: NormalMaximum }).normal;
 
       return r
-        .atom(scoreDeclared, { package: pkg, path, start })
+        .atom(scoreDeclared.bind({}), { package: pkg, path, start })
         .atom(NormalMaximum, { package: pkg, path, start, value: maximum })
         .select(
           r.antijoin(DeclarationName, {
@@ -792,7 +792,7 @@ const SessionVariableNameRules = g
 
       return r
         .atom(TestMember, { document, itemPackage, package: pkg, path, start })
-        .atom(recordedItems, { package: itemPackage, path: document })
+        .atom(recordedItems.bind({}), { package: itemPackage, path: document })
         .project({ package: pkg, path, start });
     },
   );

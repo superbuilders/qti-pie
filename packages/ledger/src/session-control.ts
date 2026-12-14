@@ -158,10 +158,10 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
   const attemptCounts = g
     .query("attemptCounts", delivery)
     .rule((r) => {
-      const { attempts, child, package: pkg, path, stage } = r.vars({ triedSession: counts }).triedSession;
+      const { attempts, child, package: pkg, path, stage } = r.vars({ triedSession: counts.bind({}) }).triedSession;
 
       return r
-        .atom(counts, { attempts, child, package: pkg, path, stage })
+        .atom(counts.bind({}), { attempts, child, package: pkg, path, stage })
         .project({ attempts: attempts, child, package: pkg, path, stage });
     })
     .rule((r) => {
@@ -194,11 +194,11 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
       })
       .rule((r) => {
         const { maxAttempts } = r.vars({ triedLimit: ItemSessionControl }).triedLimit;
-        const { attempts } = r.vars({ triedCount: counts }).triedCount;
+        const { attempts } = r.vars({ triedCount: counts.bind({}) }).triedCount;
 
         return r
           .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
-          .atom(counts, { ...keyOf(session), attempts })
+          .atom(counts.bind({}), { ...keyOf(session), attempts })
           .select(
             g.and(g.gt(maxAttempts, 0n),
             r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path })),

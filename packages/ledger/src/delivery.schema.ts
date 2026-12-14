@@ -215,7 +215,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
       return r
         .atom(TestRoot, { package: pkg, path })
-        .select(r.antijoin(undeliveredTests, { package: pkg, path }))
+        .select(r.antijoin(undeliveredTests.bind({}), { package: pkg, path }))
         .project({ package: pkg, path });
     },
   );
@@ -263,40 +263,40 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const sessionSnapshots = g
     .query("sessionSnapshots", ledger)
     .rule((r) => {
-      const { child, stage, package: pkg, path, at } = r.vars({ openSnapshot: testSnapshots }).openSnapshot;
+      const { child, stage, package: pkg, path, at } = r.vars({ openSnapshot: testSnapshots.bind({}) }).openSnapshot;
       const { k, at: began } = r.vars({ openVisit: TestVisit }).openVisit;
 
       return r
-        .atom(testSnapshots, { at, child, package: pkg, path, stage })
+        .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestVisit, { at: began, child, k, stage })
         .select(
           g.and(g.le(began, at),
           r.antijoin(TestSuspension, { child, k, stage }),
-          r.antijoin(sittingEnds, { child, stage })),
+          r.antijoin(sittingEnds.bind({}), { child, stage })),
         )
         .project({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, at } = r.vars({ suspendedSnapshot: testSnapshots }).suspendedSnapshot;
+      const { child, stage, package: pkg, path, at } = r.vars({ suspendedSnapshot: testSnapshots.bind({}) }).suspendedSnapshot;
       const { k, at: began } = r.vars({ suspendedVisit: TestVisit }).suspendedVisit;
       const { at: suspended } = r.vars({ suspension: TestSuspension }).suspension;
 
       return r
-        .atom(testSnapshots, { at, child, package: pkg, path, stage })
+        .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestVisit, { at: began, child, k, stage })
         .atom(TestSuspension, { at: suspended, child, k, stage })
         .select(g.and(g.le(began, at), g.le(at, suspended)))
         .project({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, at } = r.vars({ endedSnapshot: testSnapshots }).endedSnapshot;
+      const { child, stage, package: pkg, path, at } = r.vars({ endedSnapshot: testSnapshots.bind({}) }).endedSnapshot;
       const { k, at: began } = r.vars({ endedVisit: TestVisit }).endedVisit;
-      const { at: end } = r.vars({ end: sittingEnds }).end;
+      const { at: end } = r.vars({ end: sittingEnds.bind({}) }).end;
 
       return r
-        .atom(testSnapshots, { at, child, package: pkg, path, stage })
+        .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestVisit, { at: began, child, k, stage })
-        .atom(sittingEnds, { at: end, child, k, stage })
+        .atom(sittingEnds.bind({}), { at: end, child, k, stage })
         .select(g.and(g.le(began, at), g.le(at, end)))
         .project({ at, began, child, k, package: pkg, path, stage });
     });
@@ -390,11 +390,11 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    */
   const timedSittingParts = g.query("timedSittingParts", ledger).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ timedSitting: TestSession }).timedSitting;
-    const { part, seconds } = r.vars({ timedSittingPart: timedParts }).timedSittingPart;
+    const { part, seconds } = r.vars({ timedSittingPart: timedParts.bind({}) }).timedSittingPart;
 
     return r
       .atom(TestSession, { child, package: pkg, path, stage })
-      .atom(timedParts, { package: pkg, part, path, seconds })
+      .atom(timedParts.bind({}), { package: pkg, part, path, seconds })
       .project({ child, part, seconds, stage });
   });
 
@@ -440,11 +440,11 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    */
   const sittingMinimums = g.query("sittingMinimums", ledger).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ minimumSitting: TestSession }).minimumSitting;
-    const { part, seconds } = r.vars({ minimumPart: minimumParts }).minimumPart;
+    const { part, seconds } = r.vars({ minimumPart: minimumParts.bind({}) }).minimumPart;
 
     return r
       .atom(TestSession, { child, package: pkg, path, stage })
-      .atom(minimumParts, { package: pkg, part, path, seconds })
+      .atom(minimumParts.bind({}), { package: pkg, part, path, seconds })
       .project({
         child,
         micros: r.max(g.mul(g.cast(g.numeric, seconds), 1_000_000n)),
@@ -500,11 +500,11 @@ const PartAllowanceRules = g
     "BudgetFloor",
     (r) => {
       const { child, stage, part, micros } = r.vars({ flooredBudget: PartBudget }).flooredBudget;
-      const { seconds } = r.vars({ flooredLimit: timedSittingParts }).flooredLimit;
+      const { seconds } = r.vars({ flooredLimit: timedSittingParts.bind({}) }).flooredLimit;
 
       return r
         .atom(PartBudget, { child, micros, part, stage })
-        .atom(timedSittingParts, { child, part, seconds, stage })
+        .atom(timedSittingParts.bind({}), { child, part, seconds, stage })
         .project({
           child,
           floor: g.mul(g.cast(g.numeric, seconds), 1_000_000n),
@@ -565,12 +565,12 @@ const PartAllowanceRules = g
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ laterPartSitting: TestSession }).laterPartSitting;
       const { part, prior } = r.vars({ laterPart: parts.priorParts }).laterPart;
-      const { at } = r.vars({ priorPartStop: partStops }).priorPartStop;
+      const { at } = r.vars({ priorPartStop: partStops.bind({}) }).priorPartStop;
 
       return r
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(parts.priorParts, { package: pkg, part, path, prior })
-        .atom(partStops, { at, child, part: prior, stage })
+        .atom(partStops.bind({}), { at, child, part: prior, stage })
         .project({ at, child, part, stage });
     });
 
@@ -594,20 +594,20 @@ const PartAllowanceRules = g
   const partPieces = g
     .query("partPieces", ledger)
     .rule((r) => {
-      const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts }).openPieceStart;
+      const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts.bind({}) }).openPieceStart;
       const { during } = r.vars({ openPieceWindow: Presence }).openPieceWindow;
       const from = g.greatest(g.lower(during), start);
       const to = g.cast(g.int8, g.sub(g.upper(during), 1n));
 
       return r
-        .atom(partStarts, { at: start, child, part, stage })
+        .atom(partStarts.bind({}), { at: start, child, part, stage })
         .atom(Presence, { child, during, stage })
         .select(g.and(r.antijoin(PartEnd, { child, part, stage }), g.lt(from, to)))
         .project({ child, during, from, part, stage, to });
     })
     .rule((r) => {
-      const { at: start, child, part, stage } = r.vars({ endedPieceStart: partStarts }).endedPieceStart;
-      const { at: ended } = r.vars({ endedPieceStop: partStops }).endedPieceStop;
+      const { at: start, child, part, stage } = r.vars({ endedPieceStart: partStarts.bind({}) }).endedPieceStart;
+      const { at: ended } = r.vars({ endedPieceStop: partStops.bind({}) }).endedPieceStop;
       const { during } = r.vars({ endedPieceWindow: Presence }).endedPieceWindow;
       const from = g.greatest(g.lower(during), start);
       const to = g.least(
@@ -616,8 +616,8 @@ const PartAllowanceRules = g
       );
 
       return r
-        .atom(partStarts, { at: start, child, part, stage })
-        .atom(partStops, { at: ended, child, part, stage })
+        .atom(partStarts.bind({}), { at: start, child, part, stage })
+        .atom(partStops.bind({}), { at: ended, child, part, stage })
         .atom(Presence, { child, during, stage })
         .select(g.lt(from, to))
         .project({ child, during, from, part, stage, to });
@@ -683,10 +683,10 @@ const PartAllowanceRules = g
   const OnScreenTime = g.derivedRelation(
     "OnScreenTime",
     (r) => {
-      const { child, stage, part, during, from, to } = r.vars({ countedPiece: partPieces }).countedPiece;
+      const { child, stage, part, during, from, to } = r.vars({ countedPiece: partPieces.bind({}) }).countedPiece;
 
       return r
-        .atom(partPieces, { child, during, from, part, stage, to })
+        .atom(partPieces.bind({}), { child, during, from, part, stage, to })
         .project({ child, micros: r.sum(g.sub(to, from)), part, stage });
     },
   );
@@ -701,11 +701,11 @@ const PartAllowanceRules = g
   const OnScreenRunOut = g.derivedRelation(
     "OnScreenRunOut",
     (r) => {
-      const { child, stage, part, from, before, through } = r.vars({ runOutPiece: piecesThrough }).runOutPiece;
+      const { child, stage, part, from, before, through } = r.vars({ runOutPiece: piecesThrough.bind({}) }).runOutPiece;
       const { micros } = r.vars({ runOutBudget: PartBudget }).runOutBudget;
 
       return r
-        .atom(piecesThrough, { before, child, from, part, stage, through })
+        .atom(piecesThrough.bind({}), { before, child, from, part, stage, through })
         .atom(PartBudget, { child, micros, part, stage })
         .select(g.and(g.lt(before, micros), g.le(micros, through)))
         .project({
@@ -929,12 +929,12 @@ const ClockReachRules = g
       .rule((r) => {
         const { child, stage, part, during, window: n } = r.vars({ openReachClock: PartClock }).openReachClock;
         const { during: window } = r.vars({ openReachWindow: Presence }).openReachWindow;
-        const { at: start } = r.vars({ openReachStart: partStarts }).openReachStart;
+        const { at: start } = r.vars({ openReachStart: partStarts.bind({}) }).openReachStart;
 
         return r
           .atom(PartClock, { child, during, part, stage, window: n })
           .atom(Presence, { child, during: window, n, stage })
-          .atom(partStarts, { at: start, child, part, stage })
+          .atom(partStarts.bind({}), { at: start, child, part, stage })
           .select(r.antijoin(PartEnd, { child, part, stage }))
           .project({
             child,
@@ -949,14 +949,14 @@ const ClockReachRules = g
       .rule((r) => {
         const { child, stage, part, during, window: n } = r.vars({ endedReachClock: PartClock }).endedReachClock;
         const { during: window } = r.vars({ endedReachWindow: Presence }).endedReachWindow;
-        const { at: start } = r.vars({ endedReachStart: partStarts }).endedReachStart;
-        const { at: stop } = r.vars({ endedReachStop: partStops }).endedReachStop;
+        const { at: start } = r.vars({ endedReachStart: partStarts.bind({}) }).endedReachStart;
+        const { at: stop } = r.vars({ endedReachStop: partStops.bind({}) }).endedReachStop;
 
         return r
           .atom(PartClock, { child, during, part, stage, window: n })
           .atom(Presence, { child, during: window, n, stage })
-          .atom(partStarts, { at: start, child, part, stage })
-          .atom(partStops, { at: stop, child, part, stage })
+          .atom(partStarts.bind({}), { at: start, child, part, stage })
+          .atom(partStops.bind({}), { at: stop, child, part, stage })
           .project({
             child,
             from: g.greatest(g.lower(window), start),
@@ -995,12 +995,12 @@ const ClockReachRules = g
   const StretchReach = g.derivedRelation(
     "StretchReach",
     (r) => {
-      const { at: start, child, part, stage } = r.vars({ reachStretchStart: partStarts }).reachStretchStart;
+      const { at: start, child, part, stage } = r.vars({ reachStretchStart: partStarts.bind({}) }).reachStretchStart;
       const { during, window: w } = r.vars({ reachStretch: PartStretch }).reachStretch;
       const { during: window } = r.vars({ reachStretchWindow: Presence }).reachStretchWindow;
 
       return r
-        .atom(partStarts, { at: start, child, part, stage })
+        .atom(partStarts.bind({}), { at: start, child, part, stage })
         .atom(PartStretch, { child, during, n: 0n, part, stage, window: w })
         .atom(Presence, { child, during: window, n: w, stage })
         .project({
@@ -1017,15 +1017,15 @@ const ClockReachRules = g
 const FirstWindowRules = g
       .query("FirstWindowRules", ledger)
       .rule((r) => {
-        const { at: start, child, part, stage } = r.vars({ firstStretchStart: partStarts }).firstStretchStart;
+        const { at: start, child, part, stage } = r.vars({ firstStretchStart: partStarts.bind({}) }).firstStretchStart;
         const { window: first } = r.vars({ firstStretchWindow: PartStretch }).firstStretchWindow;
-        const { window: anchor } = r.vars({ firstStretchAnchor: partAnchors }).firstStretchAnchor;
+        const { window: anchor } = r.vars({ firstStretchAnchor: partAnchors.bind({}) }).firstStretchAnchor;
         const { during } = r.vars({ firstStretchAnchorWindow: Presence }).firstStretchAnchorWindow;
 
         return r
-          .atom(partStarts, { at: start, child, part, stage })
+          .atom(partStarts.bind({}), { at: start, child, part, stage })
           .atom(PartStretch, { child, n: 0n, part, stage, window: first })
-          .atom(partAnchors, { child, part, stage, window: anchor })
+          .atom(partAnchors.bind({}), { child, part, stage, window: anchor })
           .atom(Presence, { child, during, n: anchor, stage })
           .project({
             anchor,
@@ -1039,15 +1039,15 @@ const FirstWindowRules = g
       })
       .rule((r) => {
         const { child, stage, part, window: first } = r.vars({ firstClockWindow: PartClock }).firstClockWindow;
-        const { window: anchor } = r.vars({ firstClockAnchor: partAnchors }).firstClockAnchor;
+        const { window: anchor } = r.vars({ firstClockAnchor: partAnchors.bind({}) }).firstClockAnchor;
         const { during } = r.vars({ firstClockAnchorWindow: Presence }).firstClockAnchorWindow;
-        const { at: start } = r.vars({ firstClockStart: partStarts }).firstClockStart;
+        const { at: start } = r.vars({ firstClockStart: partStarts.bind({}) }).firstClockStart;
 
         return r
           .atom(PartClock, { child, n: 0n, part, stage, window: first })
-          .atom(partAnchors, { child, part, stage, window: anchor })
+          .atom(partAnchors.bind({}), { child, part, stage, window: anchor })
           .atom(Presence, { child, during, n: anchor, stage })
-          .atom(partStarts, { at: start, child, part, stage })
+          .atom(partStarts.bind({}), { at: start, child, part, stage })
           .project({
             anchor,
             anchorLast: g.cast(g.int8, g.sub(g.upper(during), 1n)),
@@ -1074,12 +1074,12 @@ const MinimumEndRules = g
       .query("MinimumEndRules", ledger)
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumEnd: PartEnd }).minimumEnd;
-        const { micros } = r.vars({ minimumOfEnd: sittingMinimums }).minimumOfEnd;
+        const { micros } = r.vars({ minimumOfEnd: sittingMinimums.bind({}) }).minimumOfEnd;
         const { banked, during } = r.vars({ minimumClock: PartClock }).minimumClock;
 
         return r
           .atom(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
-          .atom(sittingMinimums, { child, micros, part, stage })
+          .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .atom(PartClock, { banked, child, during, part, stage })
           .project({
             child,
@@ -1097,11 +1097,11 @@ const MinimumEndRules = g
       })
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumUnclockedEnd: PartEnd }).minimumUnclockedEnd;
-        const { micros } = r.vars({ minimumOfUnclockedEnd: sittingMinimums }).minimumOfUnclockedEnd;
+        const { micros } = r.vars({ minimumOfUnclockedEnd: sittingMinimums.bind({}) }).minimumOfUnclockedEnd;
 
         return r
           .atom(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
-          .atom(sittingMinimums, { child, micros, part, stage })
+          .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
             child,
@@ -1141,7 +1141,7 @@ const MinimumEndRules = g
       return r
         .atom(PartClock, { child, part, stage, window })
         .atom(PresenceLatest, { child, n: latest, stage })
-        .select(g.and(r.antijoin(PartEnd, { child, part, stage }), r.antijoin(clockRunOuts, { child, part, stage })))
+        .select(g.and(r.antijoin(PartEnd, { child, part, stage }), r.antijoin(clockRunOuts.bind({}), { child, part, stage })))
         .project({ child, latest, part, stage, window });
     },
   );
@@ -1156,14 +1156,14 @@ const MinimumEndRules = g
     "ClockNext",
     (r) => {
       const { child, stage, part, window } = r.vars({ nextClock: PartClock }).nextClock;
-      const { at: stop } = r.vars({ nextClockStop: partStops }).nextClockStop;
+      const { at: stop } = r.vars({ nextClockStop: partStops.bind({}) }).nextClockStop;
       const { during, prior } = r.vars({ nextWindow: Presence }).nextWindow;
 
       return r
         .atom(PartClock, { child, part, stage, window })
-        .atom(partStops, { at: stop, child, part, stage })
+        .atom(partStops.bind({}), { at: stop, child, part, stage })
         .atom(Presence, { child, during, prior, stage })
-        .select(g.and(g.eq(window, prior), r.antijoin(clockRunOuts, { child, part, stage })))
+        .select(g.and(g.eq(window, prior), r.antijoin(clockRunOuts.bind({}), { child, part, stage })))
         .project({ child, from: g.lower(during), part, stage, stop });
     },
   );
@@ -1178,14 +1178,14 @@ const MinimumEndRules = g
   const UnclockedOpen = g.derivedRelation(
     "UnclockedOpen",
     (r) => {
-      const { at: start, child, part, stage } = r.vars({ unclockedOpenStart: partStarts }).unclockedOpenStart;
-      const { window: anchor } = r.vars({ unclockedOpenAnchor: partAnchors }).unclockedOpenAnchor;
+      const { at: start, child, part, stage } = r.vars({ unclockedOpenStart: partStarts.bind({}) }).unclockedOpenStart;
+      const { window: anchor } = r.vars({ unclockedOpenAnchor: partAnchors.bind({}) }).unclockedOpenAnchor;
       const { during } = r.vars({ unclockedOpenWindow: Presence }).unclockedOpenWindow;
       const { n: latest } = r.vars({ unclockedOpenLatest: PresenceLatest }).unclockedOpenLatest;
 
       return r
-        .atom(partStarts, { at: start, child, part, stage })
-        .atom(partAnchors, { child, part, stage, window: anchor })
+        .atom(partStarts.bind({}), { at: start, child, part, stage })
+        .atom(partAnchors.bind({}), { child, part, stage, window: anchor })
         .atom(Presence, { child, during, n: anchor, stage })
         .atom(PresenceLatest, { child, n: latest, stage })
         .select(g.and(r.antijoin(PartClock, { child, part, stage }), r.antijoin(PartEnd, { child, part, stage })))
@@ -1205,15 +1205,15 @@ const MinimumEndRules = g
 const UnclockedEndedRules = g
       .query("UnclockedEndedRules", ledger)
       .rule((r) => {
-        const { at: start, child, part, stage } = r.vars({ unclockedEndedStart: partStarts }).unclockedEndedStart;
-        const { at: stop } = r.vars({ unclockedEndedStop: partStops }).unclockedEndedStop;
-        const { window: n } = r.vars({ unclockedEndedAnchor: partAnchors }).unclockedEndedAnchor;
+        const { at: start, child, part, stage } = r.vars({ unclockedEndedStart: partStarts.bind({}) }).unclockedEndedStart;
+        const { at: stop } = r.vars({ unclockedEndedStop: partStops.bind({}) }).unclockedEndedStop;
+        const { window: n } = r.vars({ unclockedEndedAnchor: partAnchors.bind({}) }).unclockedEndedAnchor;
         const { during } = r.vars({ unclockedEndedWindow: Presence }).unclockedEndedWindow;
 
         return r
-          .atom(partStarts, { at: start, child, part, stage })
-          .atom(partStops, { at: stop, child, part, stage })
-          .atom(partAnchors, { child, part, stage, window: n })
+          .atom(partStarts.bind({}), { at: start, child, part, stage })
+          .atom(partStops.bind({}), { at: stop, child, part, stage })
+          .atom(partAnchors.bind({}), { child, part, stage, window: n })
           .atom(Presence, { child, during, n, stage })
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
@@ -1229,15 +1229,15 @@ const UnclockedEndedRules = g
           });
       })
       .rule((r) => {
-        const { at: start, child, part, stage } = r.vars({ unclockedNextStart: partStarts }).unclockedNextStart;
-        const { at: stop } = r.vars({ unclockedNextStop: partStops }).unclockedNextStop;
-        const { window: anchor } = r.vars({ unclockedNextAnchor: partAnchors }).unclockedNextAnchor;
+        const { at: start, child, part, stage } = r.vars({ unclockedNextStart: partStarts.bind({}) }).unclockedNextStart;
+        const { at: stop } = r.vars({ unclockedNextStop: partStops.bind({}) }).unclockedNextStop;
+        const { window: anchor } = r.vars({ unclockedNextAnchor: partAnchors.bind({}) }).unclockedNextAnchor;
         const { n, during, prior } = r.vars({ unclockedNextWindow: Presence }).unclockedNextWindow;
 
         return r
-          .atom(partStarts, { at: start, child, part, stage })
-          .atom(partStops, { at: stop, child, part, stage })
-          .atom(partAnchors, { child, part, stage, window: anchor })
+          .atom(partStarts.bind({}), { at: start, child, part, stage })
+          .atom(partStops.bind({}), { at: stop, child, part, stage })
+          .atom(partAnchors.bind({}), { child, part, stage, window: anchor })
           .atom(Presence, { child, during, n, prior, stage })
           .select(g.and(r.antijoin(PartClock, { child, part, stage }), g.eq(anchor, prior)))
           .project({
@@ -1321,35 +1321,35 @@ const UnclockedEndedRules = g
 
     return r
       .atom(TestPart, { package: pkg, path, start })
-      .select(r.antijoin(adaptiveOnward, { package: pkg, path, start }))
+      .select(r.antijoin(adaptiveOnward.bind({}), { package: pkg, path, start }))
       .project({ package: pkg, path, start });
   });
   const throughCounts = g.query("throughCounts", ledger).rule((r) => {
-    const { package: pkg, path, start: part } = r.vars({ throughPart: testParts }).throughPart;
-    const member = r.vars({ throughMember: memberPlaces }).throughMember;
+    const { package: pkg, path, start: part } = r.vars({ throughPart: testParts.bind({}) }).throughPart;
+    const member = r.vars({ throughMember: memberPlaces.bind({}) }).throughMember;
 
     return r
-      .atom(testParts, { package: pkg, path, start: part })
-      .atom(memberPlaces, { package: pkg, part: member.part, path, start: member.start })
+      .atom(testParts.bind({}), { package: pkg, path, start: part })
+      .atom(memberPlaces.bind({}), { package: pkg, part: member.part, path, start: member.start })
       .select(g.le(member.part, part))
       .project({ package: pkg, part, path, through: r.count() });
   });
   const partSizes = g.query("partSizes", ledger).rule((r) => {
-    const { package: pkg, part, path, start } = r.vars({ sizedMember: memberPlaces }).sizedMember;
+    const { package: pkg, part, path, start } = r.vars({ sizedMember: memberPlaces.bind({}) }).sizedMember;
 
     return r
-      .atom(memberPlaces, { package: pkg, part, path, start })
+      .atom(memberPlaces.bind({}), { package: pkg, part, path, start })
       .project({ package: pkg, part, path, size: r.count() });
   });
   const PartRange = g.derivedRelation(
     "PartRange",
     (r) => {
-      const { package: pkg, path, part, through } = r.vars({ rangeThrough: throughCounts }).rangeThrough;
-      const { size } = r.vars({ rangeSize: partSizes }).rangeSize;
+      const { package: pkg, path, part, through } = r.vars({ rangeThrough: throughCounts.bind({}) }).rangeThrough;
+      const { size } = r.vars({ rangeSize: partSizes.bind({}) }).rangeSize;
 
       return r
-        .atom(throughCounts, { package: pkg, part, path, through })
-        .atom(partSizes, { package: pkg, part, path, size })
+        .atom(throughCounts.bind({}), { package: pkg, part, path, through })
+        .atom(partSizes.bind({}), { package: pkg, part, path, size })
         .project({
           first: g.add(g.sub(through, size), 1n),
           last: through,
@@ -1371,13 +1371,13 @@ const UnclockedEndedRules = g
   const TimedResponse = g.derivedRelation(
     "TimedResponse",
     (r) => {
-      const { child, stage, package: pkg, path, at } = r.vars({ timed: testSnapshots }).timed;
+      const { child, stage, package: pkg, path, at } = r.vars({ timed: testSnapshots.bind({}) }).timed;
       const { package: testPackage, path: test } = r.vars({ timedSitting: TestSession }).timedSitting;
       const { part } = r.vars({ timedMember: SittingMember }).timedMember;
-      const { at: ranOut } = r.vars({ timedRunOut: clockRunOuts }).timedRunOut;
+      const { at: ranOut } = r.vars({ timedRunOut: clockRunOuts.bind({}) }).timedRunOut;
 
       return r
-        .atom(testSnapshots, { at, child, package: pkg, path, stage })
+        .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(SnapshotGiven, { at, child, package: pkg, path, stage })
         .atom(TestSession, { child, package: testPackage, path: test, stage })
         .atom(SittingMember, {
@@ -1387,7 +1387,7 @@ const UnclockedEndedRules = g
           part,
           path: test,
         })
-        .atom(clockRunOuts, { at: ranOut, child, part, stage })
+        .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
           arrived: g.cast(g.numeric, g.sub(at, inFlightGraceMicros)),
@@ -1415,7 +1415,7 @@ const UnclockedEndedRules = g
       const { child, stage, package: pkg, path, at } = r.vars({ timedPresented: TestPresented }).timedPresented;
       const { package: testPackage, path: test } = r.vars({ timedPresentedSitting: TestSession }).timedPresentedSitting;
       const { part } = r.vars({ timedPresentedMember: SittingMember }).timedPresentedMember;
-      const { at: ranOut } = r.vars({ timedPresentedRunOut: clockRunOuts }).timedPresentedRunOut;
+      const { at: ranOut } = r.vars({ timedPresentedRunOut: clockRunOuts.bind({}) }).timedPresentedRunOut;
 
       return r
         .atom(TestPresented, { at, child, package: pkg, path, stage })
@@ -1427,7 +1427,7 @@ const UnclockedEndedRules = g
           part,
           path: test,
         })
-        .atom(clockRunOuts, { at: ranOut, child, part, stage })
+        .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
           arrived: g.cast(g.numeric, g.sub(at, inFlightGraceMicros)),
@@ -1464,11 +1464,11 @@ const UnclockedEndedRules = g
    * late submission takes the candidate's work past it, so its members' durations do not stop.
    */
   const unlateRunOuts = g.query("unlateRunOuts", ledger).rule((r) => {
-    const { child, stage, part, at } = r.vars({ unlateRunOut: clockRunOuts }).unlateRunOut;
+    const { child, stage, part, at } = r.vars({ unlateRunOut: clockRunOuts.bind({}) }).unlateRunOut;
     const { package: pkg, path } = r.vars({ unlateSitting: TestSession }).unlateSitting;
 
     return r
-      .atom(clockRunOuts, { at, child, part, stage })
+      .atom(clockRunOuts.bind({}), { at, child, part, stage })
       .atom(TestSession, { child, package: pkg, path, stage })
       .select(r.antijoin(LatePart, { package: pkg, part, path }))
       .project({ at, child, part, stage });
@@ -1605,7 +1605,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
   const presentPieces = g
     .query("presentPieces", ledger)
     .rule((r) => {
-      const { child, stage, at, k, package: pkg, path, end } = r.vars({ pieceSpan: presentedSpans }).pieceSpan;
+      const { child, stage, at, k, package: pkg, path, end } = r.vars({ pieceSpan: presentedSpans.bind({}) }).pieceSpan;
       const { during } = r.vars({ pieceWindow: Presence }).pieceWindow;
       const from = g.greatest(g.lower(during), at);
       const to = g.least(
@@ -1614,7 +1614,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
       );
 
       return r
-        .atom(presentedSpans, { at, child, end, k, package: pkg, path, stage })
+        .atom(presentedSpans.bind({}), { at, child, end, k, package: pkg, path, stage })
         .atom(Presence, { child, during, stage })
         .select(g.lt(from, to))
         .project({
@@ -1636,7 +1636,7 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
 
       return r
         .atom(TestPresented, { at, child, k, package: pkg, path, stage })
-        .atom(latestMoments, { at, child, stage })
+        .atom(latestMoments.bind({}), { at, child, stage })
         .atom(Presence, { child, during, stage })
         .select(g.lt(from, to))
         .project({
@@ -1667,13 +1667,13 @@ const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = I
   const PresentTime = g.derivedRelation(
     "PresentTime",
     (r) => {
-      const { child, stage, at, k, package: pkg, path, from, to } = r.vars({ timePiece: presentPieces }).timePiece;
+      const { child, stage, at, k, package: pkg, path, from, to } = r.vars({ timePiece: presentPieces.bind({}) }).timePiece;
       const days = r.series(g.div(from, dayMicros), g.div(g.sub(to, 1n), dayMicros));
       const { at: day } = r.vars({ timeDay: days }).timeDay;
       const dayStart = g.mul(day, dayMicros);
 
       return r
-        .atom(presentPieces, { at, child, from, k, package: pkg, path, stage, to })
+        .atom(presentPieces.bind({}), { at, child, from, k, package: pkg, path, stage, to })
         .atom(days, { at: day })
         .project({
           at,
@@ -1766,56 +1766,56 @@ const SittingOrderRules = g
       })
       .rule((r) => {
         const { child, stage, k, at: earlier } = r.vars({ visit: TestVisit }).visit;
-        const { at: later } = r.vars({ end: sittingEnds }).end;
+        const { at: later } = r.vars({ end: sittingEnds.bind({}) }).end;
 
         return r
           .atom(TestVisit, { at: earlier, child, k, stage })
-          .atom(sittingEnds, { at: later, by: PartEndBy.handle("candidate"), child, k, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("candidate"), child, k, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, k, at: later } = r.vars({ suspension: TestSuspension }).suspension;
-        const { at: earlier } = r.vars({ end: sittingEnds }).end;
+        const { at: earlier } = r.vars({ end: sittingEnds.bind({}) }).end;
 
         return r
           .atom(TestSuspension, { at: later, child, k, stage })
-          .atom(sittingEnds, { at: earlier, child, k, stage })
+          .atom(sittingEnds.bind({}), { at: earlier, child, k, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ visit: TestVisit }).visit;
-        const { at: later } = r.vars({ end: sittingEnds }).end;
+        const { at: later } = r.vars({ end: sittingEnds.bind({}) }).end;
 
         return r
           .atom(TestVisit, { at: earlier, child, stage })
-          .atom(sittingEnds, { at: later, by: PartEndBy.handle("candidate"), child, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("candidate"), child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ visit: TestVisit }).visit;
-        const { at: later } = r.vars({ eventEnd: sittingEnds }).eventEnd;
+        const { at: later } = r.vars({ eventEnd: sittingEnds.bind({}) }).eventEnd;
 
         return r
           .atom(TestVisit, { at: earlier, child, stage })
-          .atom(sittingEnds, { at: later, by: PartEndBy.handle("event"), child, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("event"), child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(false) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ suspension: TestSuspension }).suspension;
-        const { at: later } = r.vars({ end: sittingEnds }).end;
+        const { at: later } = r.vars({ end: sittingEnds.bind({}) }).end;
 
         return r
           .atom(TestSuspension, { at: earlier, child, stage })
-          .atom(sittingEnds, { at: later, child, stage })
+          .atom(sittingEnds.bind({}), { at: later, child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ presented: TestPresented }).presented;
-        const { at: later } = r.vars({ end: sittingEnds }).end;
+        const { at: later } = r.vars({ end: sittingEnds.bind({}) }).end;
 
         return r
           .atom(TestPresented, { at: earlier, child, stage })
-          .atom(sittingEnds, { at: later, child, stage })
+          .atom(sittingEnds.bind({}), { at: later, child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
 

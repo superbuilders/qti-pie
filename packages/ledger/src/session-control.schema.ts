@@ -106,11 +106,11 @@ const ItemSessionOpenRules = g
       })
       .rule((r) => {
         const { child, package: pkg, path, stage } = r.vars({ unlimitedSession: ItemSession }).unlimitedSession;
-        const { maxAttempts } = r.vars({ noLimit: controls }).noLimit;
+        const { maxAttempts } = r.vars({ noLimit: controls.bind({}) }).noLimit;
 
         return r
           .atom(ItemSession, { child, package: pkg, path, stage })
-          .atom(controls, { child, maxAttempts, package: pkg, path, stage })
+          .atom(controls.bind({}), { child, maxAttempts, package: pkg, path, stage })
           .select(
             g.and(g.eq(maxAttempts, 0n),
             r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
@@ -132,13 +132,13 @@ const ItemSessionOpenRules = g
       })
       .rule((r) => {
         const { child, package: pkg, path, stage } = r.vars({ triedSession: ItemSession }).triedSession;
-        const { counted: made } = r.vars({ tried: counts }).tried;
-        const { maxAttempts } = r.vars({ limit: controls }).limit;
+        const { counted: made } = r.vars({ tried: counts.bind({}) }).tried;
+        const { maxAttempts } = r.vars({ limit: controls.bind({}) }).limit;
 
         return r
           .atom(ItemSession, { child, package: pkg, path, stage })
-          .atom(counts, { child, counted: made, package: pkg, path, stage })
-          .atom(controls, { child, maxAttempts, package: pkg, path, stage })
+          .atom(counts.bind({}), { child, counted: made, package: pkg, path, stage })
+          .atom(controls.bind({}), { child, maxAttempts, package: pkg, path, stage })
           .select(
             g.and(r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
             r.antijoin(endedMembers, { child, package: pkg, path, stage }),

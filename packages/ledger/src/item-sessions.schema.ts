@@ -94,10 +94,10 @@ const SittingStageRules = g
   const ItemSession = g.derivedRelation(
     "ItemSession",
     (r) => {
-      const { child, stage, package: pkg, path } = r.vars({ session: stagedItems }).session;
+      const { child, stage, package: pkg, path } = r.vars({ session: stagedItems.bind({}) }).session;
 
       return r
-        .atom(stagedItems, { child, package: pkg, path, stage })
+        .atom(stagedItems.bind({}), { child, package: pkg, path, stage })
         .project({ child, package: pkg, path, stage });
     },
   );

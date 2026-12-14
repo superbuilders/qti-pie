@@ -63,7 +63,7 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
 
     return r
       .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-      .select(r.antijoin(uncountedAttempts, { at, child, package: pkg, path, stage }))
+      .select(r.antijoin(uncountedAttempts.bind({}), { at, child, package: pkg, path, stage }))
       .project({ at, child, package: pkg, path, stage });
   });
 };

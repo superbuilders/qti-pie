@@ -534,12 +534,12 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
    * and its element children's count, each pantry's `CustomOperatorCall`'s.
    */
   const boundOperators = g.query("boundOperators", RegistryRoster).rule((r) => {
-    const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: operatorDefinitions }).bound;
+    const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: operatorDefinitions.bind({}) }).bound;
     const { name, source } = r.vars({ registered: CustomOperator }).registered;
     const { elementChildren, language } = r.vars({ operator: CustomOperatorCall }).operator;
 
     return r
-      .atom(operatorDefinitions, { class: operatorClass, package: pkg, path, start })
+      .atom(operatorDefinitions.bind({}), { class: operatorClass, package: pkg, path, start })
       .atom(CustomOperator, { class: operatorClass, name, source })
       .atom(CustomOperatorCall, {
         className: name,
@@ -557,11 +557,11 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
    * form.
    */
   const operandSlots = g.query("operandSlots", RegistryRoster).rule((r) => {
-    const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators }).bound;
+    const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
     const { baseType, cardinality, form, operand, rank } = r.vars({ slot: OperatorOperand }).slot;
 
     return r
-      .atom(boundOperators, { class: operatorClass, package: pkg, path, start })
+      .atom(boundOperators.bind({}), { class: operatorClass, package: pkg, path, start })
       .atom(OperatorOperand, { baseType, cardinality, class: operatorClass, form, operand, rank })
       .project({
         baseType,
@@ -592,7 +592,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
       path,
       rank,
       start,
-    } = r.vars({ slot: operandSlots }).slot;
+    } = r.vars({ slot: operandSlots.bind({}) }).slot;
     const {
       baseType: valueBase,
       cardinality: valueCardinality,
@@ -600,7 +600,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
     } = r.vars({ operand: CustomOperatorOperand }).operand;
 
     return r
-      .atom(operandSlots, { baseType, cardinality, form, package: pkg, path, rank, start })
+      .atom(operandSlots.bind({}), { baseType, cardinality, form, package: pkg, path, rank, start })
       .atom(CustomOperatorOperand, {
         baseType: valueBase,
         cardinality: valueCardinality,
@@ -637,7 +637,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
       path,
       rank,
       start,
-    } = r.vars({ slot: operandSlots }).slot;
+    } = r.vars({ slot: operandSlots.bind({}) }).slot;
     const {
       baseType: valueBase,
       cardinality: valueCardinality,
@@ -646,7 +646,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
     } = r.vars({ operand: CustomOperatorOperand }).operand;
 
     return r
-      .atom(operandSlots, { baseType, cardinality, form, package: pkg, path, rank, start })
+      .atom(operandSlots.bind({}), { baseType, cardinality, form, package: pkg, path, rank, start })
       .atom(CustomOperatorOperand, {
         baseType: valueBase,
         cardinality: valueCardinality,
@@ -675,11 +675,11 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
    * (`Interaction`).
    */
   const essayOperands = g.query("essayOperands", RegistryRoster).rule((r) => {
-    const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands }).fitted;
+    const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
     const { identifier } = r.vars({ reference: OperandVariable }).reference;
 
     return r
-      .atom(fittedOperands, { form: "essay", operator, package: pkg, path, rank })
+      .atom(fittedOperands.bind({}), { form: "essay", operator, package: pkg, path, rank })
       .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
       .atom(DeclarationName, {
         declarationKind: "response",
@@ -701,11 +701,11 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
    * (pantry's `OperandVariable`) of one.
    */
   const defaultOperands = g.query("defaultOperands", RegistryRoster).rule((r) => {
-    const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands }).fitted;
+    const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
     const { identifier } = r.vars({ reference: OperandVariable }).reference;
 
     return r
-      .atom(fittedOperands, { form: "default", operator, package: pkg, path, rank })
+      .atom(fittedOperands.bind({}), { form: "default", operator, package: pkg, path, rank })
       .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
       .atom(DeclarationName, {
         declarationKind: "outcome",
@@ -725,10 +725,10 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
     reason: (typeof profileReasons)[number],
   ) =>
     g.query(__v1_query_name__awaits_query_name(), RegistryRoster).rule((r) => {
-      const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots }).slot;
+      const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots.bind({}) }).slot;
 
       return r
-        .atom(operandSlots, { form, package: pkg, path, rank, start })
+        .atom(operandSlots.bind({}), { form, package: pkg, path, rank, start })
         .select(r.antijoin(filled, { operator: start, package: pkg, path, rank }))
         .project({ package: pkg, path, reason: ProfileReason.handle(reason), start });
     });
@@ -741,7 +741,7 @@ const OutsideProfileRules = g
 
         return r
           .atom(CustomOperatorCall, { package: pkg, path, start })
-          .select(r.antijoin(operatorDefinitions, { package: pkg, path, start }))
+          .select(r.antijoin(operatorDefinitions.bind({}), { package: pkg, path, start }))
           .project({
             package: pkg,
             path,
@@ -750,11 +750,11 @@ const OutsideProfileRules = g
           });
       })
       .rule((r) => {
-        const { package: pkg, path, start } = r.vars({ registered: operatorDefinitions }).registered;
+        const { package: pkg, path, start } = r.vars({ registered: operatorDefinitions.bind({}) }).registered;
 
         return r
-          .atom(operatorDefinitions, { package: pkg, path, start })
-          .select(r.antijoin(boundOperators, { package: pkg, path, start }))
+          .atom(operatorDefinitions.bind({}), { package: pkg, path, start })
+          .select(r.antijoin(boundOperators.bind({}), { package: pkg, path, start }))
           .project({ package: pkg, path, reason: ProfileReason.handle("operatorClass"), start });
       })
       .rule((r) => {
@@ -764,10 +764,10 @@ const OutsideProfileRules = g
           package: pkg,
           path,
           start,
-        } = r.vars({ bound: boundOperators }).bound;
+        } = r.vars({ bound: boundOperators.bind({}) }).bound;
 
         return r
-          .atom(boundOperators, {
+          .atom(boundOperators.bind({}), {
             class: operatorClass,
             elementChildren,
             package: pkg,
@@ -785,17 +785,17 @@ const OutsideProfileRules = g
           .project({ package: pkg, path, reason: ProfileReason.handle("operatorAttribute"), start });
       })
       .rule((r) => {
-        const { operator: start, package: pkg, path, rank } = r.vars({ misfit: misfitOperands }).misfit;
+        const { operator: start, package: pkg, path, rank } = r.vars({ misfit: misfitOperands.bind({}) }).misfit;
 
         return r
-          .atom(misfitOperands, { operator: start, package: pkg, path, rank })
+          .atom(misfitOperands.bind({}), { operator: start, package: pkg, path, rank })
           .project({ package: pkg, path, reason: ProfileReason.handle("operandType"), start });
       })
       .rule((r) => {
-        const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots }).slot;
+        const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots.bind({}) }).slot;
 
         return r
-          .atom(operandSlots, { package: pkg, path, rank, start })
+          .atom(operandSlots.bind({}), { package: pkg, path, rank, start })
           .select(r.antijoin(CustomOperatorOperand, { operator: start, package: pkg, path, rank }))
           .project({ package: pkg, path, reason: ProfileReason.handle("operandType"), start });
       })
@@ -834,11 +834,11 @@ const OutsideProfileRules = g
           .project({ package: pkg, path, reason, start });
       })
       .rule((r) => {
-        const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands }).fitted;
+        const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
         const { kind } = r.vars({ container: CustomOperatorOperand }).container;
 
         return r
-          .atom(fittedOperands, { form: "literal", operator, package: pkg, path, rank })
+          .atom(fittedOperands.bind({}), { form: "literal", operator, package: pkg, path, rank })
           .atom(CustomOperatorOperand, {
             allMembersBaseValue: false,
             kind,
@@ -856,10 +856,10 @@ const OutsideProfileRules = g
           });
       })
       .rule((r) => {
-        const { language, package: pkg, path, start } = r.vars({ bound: boundOperators }).bound;
+        const { language, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
 
         return r
-          .atom(boundOperators, { language, package: pkg, path, source: "recorded", start })
+          .atom(boundOperators.bind({}), { language, package: pkg, path, source: "recorded", start })
           .select(g.ne(language, "response"))
           .project({ package: pkg, path, reason: ProfileReason.handle("recordedPlacement"), start });
       })
@@ -917,10 +917,10 @@ const OutsideProfileRules = g
   const RecordedApplication = g.derivedRelation(
     "RecordedApplication",
     (r) => {
-      const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators }).bound;
+      const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
 
       return r
-        .atom(boundOperators, {
+        .atom(boundOperators.bind({}), {
           class: operatorClass,
           package: pkg,
           path,
@@ -942,13 +942,13 @@ const OutsideProfileRules = g
   const ApplicationResponse = g.derivedRelation(
     "ApplicationResponse",
     (r) => {
-      const { operator, package: pkg, path, rank } = r.vars({ essay: essayOperands }).essay;
+      const { operator, package: pkg, path, rank } = r.vars({ essay: essayOperands.bind({}) }).essay;
       const { identifier } = r.vars({ essayReference: OperandVariable }).essayReference;
 
       return r
-        .atom(essayOperands, { operator, package: pkg, path, rank })
+        .atom(essayOperands.bind({}), { operator, package: pkg, path, rank })
         .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
-        .atom(boundOperators, { package: pkg, path, source: "recorded", start: operator })
+        .atom(boundOperators.bind({}), { package: pkg, path, source: "recorded", start: operator })
         .project({ identifier, package: pkg, path, start: operator });
     },
   );
@@ -962,11 +962,11 @@ const OutsideProfileRules = g
   const ApplicationDefault = g.derivedRelation(
     "ApplicationDefault",
     (r) => {
-      const { operator, package: pkg, path, rank } = r.vars({ default: defaultOperands }).default;
+      const { operator, package: pkg, path, rank } = r.vars({ default: defaultOperands.bind({}) }).default;
       const { identifier } = r.vars({ defaultReference: OperandVariable }).defaultReference;
 
       return r
-        .atom(defaultOperands, { operator, package: pkg, path, rank })
+        .atom(defaultOperands.bind({}), { operator, package: pkg, path, rank })
         .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
         .project({ identifier, operator, package: pkg, path, rank });
     },
@@ -981,11 +981,11 @@ const OutsideProfileRules = g
   const ApplicationLiteral = g.derivedRelation(
     "ApplicationLiteral",
     (r) => {
-      const { operator, package: pkg, path, rank } = r.vars({ literalOperand: fittedOperands }).literalOperand;
+      const { operator, package: pkg, path, rank } = r.vars({ literalOperand: fittedOperands.bind({}) }).literalOperand;
       const { text } = r.vars({ literalText: OperandLiteral }).literalText;
 
       return r
-        .atom(fittedOperands, { form: "literal", operator, package: pkg, path, rank })
+        .atom(fittedOperands.bind({}), { form: "literal", operator, package: pkg, path, rank })
         .atom(OperandLiteral, { operator, package: pkg, path, rank, text })
         .project({ operator, package: pkg, path, rank, text });
     },

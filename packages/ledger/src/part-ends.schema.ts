@@ -121,12 +121,12 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     return r.atom(TestPart, { package: pkg, path, start }).project({ package: pkg, path, start });
   });
   const priorParts = g.query("priorParts", ledger).rule((r) => {
-    const { package: pkg, path, start: part } = r.vars({ laterPart: partPlaces }).laterPart;
-    const { start: before } = r.vars({ earlierPart: partPlaces }).earlierPart;
+    const { package: pkg, path, start: part } = r.vars({ laterPart: partPlaces.bind({}) }).laterPart;
+    const { start: before } = r.vars({ earlierPart: partPlaces.bind({}) }).earlierPart;
 
     return r
-      .atom(partPlaces, { package: pkg, path, start: part })
-      .atom(partPlaces, { package: pkg, path, start: before })
+      .atom(partPlaces.bind({}), { package: pkg, path, start: part })
+      .atom(partPlaces.bind({}), { package: pkg, path, start: before })
       .select(g.lt(before, part))
       .project({ package: pkg, part, path, prior: r.max(before) });
   });
@@ -139,7 +139,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
 
     return r
       .atom(TestPart, { package: pkg, path, start: part })
-      .select(r.antijoin(priorParts, { package: pkg, path, prior: part }))
+      .select(r.antijoin(priorParts.bind({}), { package: pkg, path, prior: part }))
       .project({ package: pkg, part, path });
   });
 
@@ -156,7 +156,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     return r
       .atom(PartEnd, { at, by, child, k, part, stage })
       .atom(TestSession, { child, package: pkg, path, stage })
-      .atom(finalParts, { package: pkg, part, path })
+      .atom(finalParts.bind({}), { package: pkg, part, path })
       .project({ at, by, child, k, stage });
   });
 
@@ -197,7 +197,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
       const { child, stage, package: pkg, path } = r.vars({ presentedInPart: TestPresented }).presentedInPart;
       const { package: testPackage, path: test } = r.vars({ presentedSitting: TestSession }).presentedSitting;
       const { part } = r.vars({ presentedMember: TestMember }).presentedMember;
-      const { prior } = r.vars({ presentedPrior: priorParts }).presentedPrior;
+      const { prior } = r.vars({ presentedPrior: priorParts.bind({}) }).presentedPrior;
 
       return r
         .atom(TestPresented, { child, package: pkg, path, stage })
@@ -209,7 +209,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
           part,
           path: test,
         })
-        .atom(priorParts, { package: testPackage, part, path: test, prior })
+        .atom(priorParts.bind({}), { package: testPackage, part, path: test, prior })
         .project({ child, part: prior, stage });
     },
   );
@@ -223,12 +223,12 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     (r) => {
       const { child, stage, part } = r.vars({ endedLater: PartEnd }).endedLater;
       const { package: pkg, path: test } = r.vars({ endedLaterSitting: TestSession }).endedLaterSitting;
-      const { prior } = r.vars({ endedPrior: priorParts }).endedPrior;
+      const { prior } = r.vars({ endedPrior: priorParts.bind({}) }).endedPrior;
 
       return r
         .atom(PartEnd, { child, part, stage })
         .atom(TestSession, { child, package: pkg, path: test, stage })
-        .atom(priorParts, { package: pkg, part, path: test, prior })
+        .atom(priorParts.bind({}), { package: pkg, part, path: test, prior })
         .project({ child, part: prior, stage });
     },
   );

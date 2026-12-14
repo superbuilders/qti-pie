@@ -110,9 +110,9 @@ export const resultRelationsOf = (
 const ItemSessionStatusRules = g
       .query("ItemSessionStatusRules", ledger)
       .rule((r) => {
-        const { child, package: pkg, path, at, stage } = r.vars({ unprocessed: unprocessedAttempts }).unprocessed;
+        const { child, package: pkg, path, at, stage } = r.vars({ unprocessed: unprocessedAttempts.bind({}) }).unprocessed;
 
-        return r.atom(unprocessedAttempts, { at, child, package: pkg, path, stage }).project({
+        return r.atom(unprocessedAttempts.bind({}), { at, child, package: pkg, path, stage }).project({
           at,
           child,
           package: pkg,
@@ -158,7 +158,7 @@ const ItemSessionStatusRules = g
 
       return r
         .atom(TestSession, { child, package: pkg, path, stage })
-        .select(r.antijoin(sittingEnds, { child, stage }))
+        .select(r.antijoin(sittingEnds.bind({}), { child, stage }))
         .project({ child, package: pkg, path, stage });
     },
   );
@@ -166,11 +166,11 @@ const ItemSessionStatusRules = g
   const SettledSitting = g.derivedRelation(
     "SettledSitting",
     (r) => {
-      const { child, stage } = r.vars({ end: sittingEnds }).end;
+      const { child, stage } = r.vars({ end: sittingEnds.bind({}) }).end;
 
       return r
-        .atom(sittingEnds, { child, stage })
-        .select(r.antijoin(unprocessedAttempts, { child, stage }))
+        .atom(sittingEnds.bind({}), { child, stage })
+        .select(r.antijoin(unprocessedAttempts.bind({}), { child, stage }))
         .project({ child, stage });
     },
   );
@@ -188,10 +188,10 @@ const ItemSessionStatusRules = g
   const AwaitingEvaluation = g.derivedRelation(
     "AwaitingEvaluation",
     (r) => {
-      const { child, stage } = r.vars({ awaitingEnd: sittingEnds }).awaitingEnd;
+      const { child, stage } = r.vars({ awaitingEnd: sittingEnds.bind({}) }).awaitingEnd;
 
       return r
-        .atom(sittingEnds, { child, stage })
+        .atom(sittingEnds.bind({}), { child, stage })
         .select(r.antijoin(SittingFinal, { child, stage }))
         .project({ child, stage });
     },
@@ -226,11 +226,11 @@ const ItemSessionStatusRules = g
     "FinalRun",
     (r) => {
       const { child, stage, at: final } = r.vars({ finalSitting: SittingFinal }).finalSitting;
-      const { at: run } = r.vars({ finalRun: runsInForce }).finalRun;
+      const { at: run } = r.vars({ finalRun: runsInForce.bind({}) }).finalRun;
 
       return r
         .atom(SittingFinal, { at: final, child, stage })
-        .atom(runsInForce, { at: run, child, stage })
+        .atom(runsInForce.bind({}), { at: run, child, stage })
         .project({ child, final: final, run: run, stage });
     },
   );

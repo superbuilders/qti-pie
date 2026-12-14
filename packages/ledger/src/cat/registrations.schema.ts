@@ -98,8 +98,8 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
     return r
       .atom(CatSectionRead, { n, path, r: read, section, testPackage })
       .select(
-        g.and(r.antijoin(strayReads, { n, path, r: read, section, testPackage }),
-        r.antijoin(missingReads, { n, path, r: read, section, testPackage })),
+        g.and(r.antijoin(strayReads.bind({}), { n, path, r: read, section, testPackage }),
+        r.antijoin(missingReads.bind({}), { n, path, r: read, section, testPackage })),
       )
       .project({ n, path, r: read, section, testPackage });
   });
@@ -120,12 +120,12 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
     "CatSectionUsable",
     (r) => {
       const { n, path, section, testPackage } = r.vars({ usable: CatSection }).usable;
-      const { r: read } = r.vars({ usableRead: latestReads }).usableRead;
+      const { r: read } = r.vars({ usableRead: latestReads.bind({}) }).usableRead;
 
       return r
         .atom(CatSection, { n, path, section, testPackage })
-        .atom(latestReads, { n, path, r: read, section, testPackage })
-        .atom(agreeingReads, { n, path, r: read, section, testPackage })
+        .atom(latestReads.bind({}), { n, path, r: read, section, testPackage })
+        .atom(agreeingReads.bind({}), { n, path, r: read, section, testPackage })
         .select(r.antijoin(CatSectionEnd, { n, path, section, testPackage }))
         .project({ n, path, section, testPackage });
     },

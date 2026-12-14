@@ -65,11 +65,11 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * it without its passage, so it is not served (IMPL-STIMULUS's clause, SPEC-AUDIT J1).
    */
   const unpackagedStimuli = g.query("unpackagedStimuli", ledger).rule((r) => {
-    const { package: pkg, path } = r.vars({ document: itemDocuments }).document;
+    const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
     const { scope, start } = r.vars({ href: DocumentReference }).href;
 
     return r
-      .atom(itemDocuments, { package: pkg, path })
+      .atom(itemDocuments.bind({}), { package: pkg, path })
       .atom(DocumentReference, {
         kind: "stimulusRef",
         name: "href",
@@ -89,13 +89,13 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * scoring".
    */
   const itemExternallyScored = g.query("itemExternallyScored", ledger).rule((r) => {
-    const { package: pkg, path } = r.vars({ document: itemDocuments }).document;
-    const { scoredBy, start } = r.vars({ outcome: externallyScored }).outcome;
+    const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
+    const { scoredBy, start } = r.vars({ outcome: externallyScored.bind({}) }).outcome;
     const { identifier } = r.vars({ declaration: DeclarationName }).declaration;
 
     return r
-      .atom(itemDocuments, { package: pkg, path })
-      .atom(externallyScored, { package: pkg, path, scoredBy, start })
+      .atom(itemDocuments.bind({}), { package: pkg, path })
+      .atom(externallyScored.bind({}), { package: pkg, path, scoredBy, start })
       .atom(DeclarationName, { identifier, package: pkg, path, start })
       .project({ identifier, package: pkg, path, scoredBy });
   });
@@ -118,10 +118,10 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * same as when the item stood barred but for a pool item: a pool place's alone.
    */
   const externallyScoredOutcomes = g.query("externallyScoredOutcomes", ledger).rule((r) => {
-    const { identifier, package: pkg, path } = r.vars({ human: itemExternallyScored }).human;
+    const { identifier, package: pkg, path } = r.vars({ human: itemExternallyScored.bind({}) }).human;
 
     return r
-      .atom(itemExternallyScored, { identifier, package: pkg, path, scoredBy: "human" })
+      .atom(itemExternallyScored.bind({}), { identifier, package: pkg, path, scoredBy: "human" })
       .project({ identifier, package: pkg, path });
   });
 
@@ -133,20 +133,20 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
   const unservableItems = g
     .query("unservableItems", ledger)
     .rule((r) => {
-      const { package: pkg, path } = r.vars({ stimulus: unpackagedStimuli }).stimulus;
+      const { package: pkg, path } = r.vars({ stimulus: unpackagedStimuli.bind({}) }).stimulus;
 
-      return r.atom(unpackagedStimuli, { package: pkg, path }).project({ package: pkg, path });
+      return r.atom(unpackagedStimuli.bind({}), { package: pkg, path }).project({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes }).outcome;
+      const { package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes.bind({}) }).outcome;
 
-      return r.atom(externallyScoredOutcomes, { package: pkg, path }).project({ package: pkg, path });
+      return r.atom(externallyScoredOutcomes.bind({}), { package: pkg, path }).project({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = r.vars({ document: itemDocuments }).document;
+      const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
 
       return r
-        .atom(itemDocuments, { package: pkg, path })
+        .atom(itemDocuments.bind({}), { package: pkg, path })
         .atom(OutsideProfile, { package: pkg, path })
         .project({ package: pkg, path });
     });
@@ -156,12 +156,12 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * says compiled, of no {@link unservableItems} row.
    */
   const servableItems = g.query("servableItems", ledger).rule((r) => {
-    const { package: pkg, path } = r.vars({ item: itemDocuments }).item;
+    const { package: pkg, path } = r.vars({ item: itemDocuments.bind({}) }).item;
 
     return r
-      .atom(itemDocuments, { package: pkg, path })
+      .atom(itemDocuments.bind({}), { package: pkg, path })
       .atom(CompileVerdict, { package: pkg, path, verdict: "compiled" })
-      .select(r.antijoin(unservableItems, { package: pkg, path }))
+      .select(r.antijoin(unservableItems.bind({}), { package: pkg, path }))
       .project({ package: pkg, path });
   });
 
@@ -172,10 +172,10 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
   const UnpackagedStimulus = g.derivedRelation(
     "UnpackagedStimulus",
     (r) => {
-      const { package: pkg, path, start } = r.vars({ stimulus: unpackagedStimuli }).stimulus;
+      const { package: pkg, path, start } = r.vars({ stimulus: unpackagedStimuli.bind({}) }).stimulus;
 
       return r
-        .atom(unpackagedStimuli, { package: pkg, path, start })
+        .atom(unpackagedStimuli.bind({}), { package: pkg, path, start })
         .project({ package: pkg, path, start });
     },
   );
@@ -187,10 +187,10 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
   const ExternallyScored = g.derivedRelation(
     "ExternallyScored",
     (r) => {
-      const { identifier, package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes }).outcome;
+      const { identifier, package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes.bind({}) }).outcome;
 
       return r
-        .atom(externallyScoredOutcomes, { identifier, package: pkg, path })
+        .atom(externallyScoredOutcomes.bind({}), { identifier, package: pkg, path })
         .project({ identifier, package: pkg, path });
     },
   );
@@ -224,7 +224,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
 
       return r
         .atom(ItemSession, { child, package: pkg, path, stage })
-        .atom(itemExternallyScored, { package: pkg, path, scoredBy: "externalMachine" })
+        .atom(itemExternallyScored.bind({}), { package: pkg, path, scoredBy: "externalMachine" })
         .project({ child, package: pkg, path, stage });
     },
   );

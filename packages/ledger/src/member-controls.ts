@@ -101,11 +101,11 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    * Each scope of an item ref that writes a boolean setting, by the ref, the setting and the scope.
    */
   const statingScopes = g.query("statingScopes", qti).rule((r) => {
-    const { package: pkg, path, scope, start } = r.vars({ statingScope: refScopes }).statingScope;
+    const { package: pkg, path, scope, start } = r.vars({ statingScope: refScopes.bind({}) }).statingScope;
     const { setting } = r.vars({ stated: SessionControl }).stated;
 
     return r
-      .atom(refScopes, { package: pkg, path, scope, start })
+      .atom(refScopes.bind({}), { package: pkg, path, scope, start })
       .atom(SessionControl, { package: pkg, path, scope, setting })
       .project({ package: pkg, path, scope, setting, start });
   });
@@ -115,10 +115,10 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    * nearest such scope, the one that starts last.
    */
   const nearestSettings = g.query("nearestSettings", qti).rule((r) => {
-    const { package: pkg, path, scope, setting, start } = r.vars({ nearestScope: statingScopes }).nearestScope;
+    const { package: pkg, path, scope, setting, start } = r.vars({ nearestScope: statingScopes.bind({}) }).nearestScope;
 
     return r
-      .atom(statingScopes, { package: pkg, path, scope, setting, start })
+      .atom(statingScopes.bind({}), { package: pkg, path, scope, setting, start })
       .project({ package: pkg, path, scope: r.max(scope), setting, start });
   });
 
@@ -126,11 +126,11 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    * Each boolean setting in force for an item ref that some scope of it writes, with its value.
    */
   const settingsInForce = g.query("settingsInForce", qti).rule((r) => {
-    const { package: pkg, path, scope, setting, start } = r.vars({ nearest: nearestSettings }).nearest;
+    const { package: pkg, path, scope, setting, start } = r.vars({ nearest: nearestSettings.bind({}) }).nearest;
     const { value } = r.vars({ inForce: SessionControl }).inForce;
 
     return r
-      .atom(nearestSettings, { package: pkg, path, scope, setting, start })
+      .atom(nearestSettings.bind({}), { package: pkg, path, scope, setting, start })
       .atom(SessionControl, { package: pkg, path, scope, setting, value })
       .project({ package: pkg, path, setting, start, value });
   });
@@ -142,18 +142,18 @@ export const memberControlsOf = (qti: RegistryLevel) => {
   const attemptScopes = g
     .query("attemptScopes", qti)
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ attemptScope: refScopes }).attemptScope;
+      const { package: pkg, path, scope, start } = r.vars({ attemptScope: refScopes.bind({}) }).attemptScope;
 
       return r
-        .atom(refScopes, { package: pkg, path, scope, start })
+        .atom(refScopes.bind({}), { package: pkg, path, scope, start })
         .atom(MaxAttempts, { package: pkg, path, scope })
         .project({ package: pkg, path, scope, start });
     })
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ unlimitedScope: refScopes }).unlimitedScope;
+      const { package: pkg, path, scope, start } = r.vars({ unlimitedScope: refScopes.bind({}) }).unlimitedScope;
 
       return r
-        .atom(refScopes, { package: pkg, path, scope, start })
+        .atom(refScopes.bind({}), { package: pkg, path, scope, start })
         .atom(UnlimitedAttempts, { package: pkg, path, scope })
         .project({ package: pkg, path, scope, start });
     });
@@ -162,10 +162,10 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    * The nearest scope of an item ref that writes a `max-attempts`, the one that starts last.
    */
   const nearestAttempts = g.query("nearestAttempts", qti).rule((r) => {
-    const { package: pkg, path, scope, start } = r.vars({ nearestAttemptScope: attemptScopes }).nearestAttemptScope;
+    const { package: pkg, path, scope, start } = r.vars({ nearestAttemptScope: attemptScopes.bind({}) }).nearestAttemptScope;
 
     return r
-      .atom(attemptScopes, { package: pkg, path, scope, start })
+      .atom(attemptScopes.bind({}), { package: pkg, path, scope, start })
       .project({ package: pkg, path, scope: r.max(scope), start });
   });
 
@@ -176,19 +176,19 @@ export const memberControlsOf = (qti: RegistryLevel) => {
   const attemptsInForce = g
     .query("attemptsInForce", qti)
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ stated: nearestAttempts }).stated;
+      const { package: pkg, path, scope, start } = r.vars({ stated: nearestAttempts.bind({}) }).stated;
       const { attempts } = r.vars({ attemptsInForce: MaxAttempts }).attemptsInForce;
 
       return r
-        .atom(nearestAttempts, { package: pkg, path, scope, start })
+        .atom(nearestAttempts.bind({}), { package: pkg, path, scope, start })
         .atom(MaxAttempts, { attempts, package: pkg, path, scope })
         .project({ maxAttempts: g.cast(g.int8, attempts), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ statedUnlimited: nearestAttempts }).statedUnlimited;
+      const { package: pkg, path, scope, start } = r.vars({ statedUnlimited: nearestAttempts.bind({}) }).statedUnlimited;
 
       return r
-        .atom(nearestAttempts, { package: pkg, path, scope, start })
+        .atom(nearestAttempts.bind({}), { package: pkg, path, scope, start })
         .atom(UnlimitedAttempts, { package: pkg, path, scope })
         .project({ maxAttempts: g.int8.of(0n), package: pkg, path, start });
     })
@@ -197,7 +197,7 @@ export const memberControlsOf = (qti: RegistryLevel) => {
 
       return r
         .atom(TestMember, { package: pkg, path, start })
-        .select(r.antijoin(nearestAttempts, { package: pkg, path, start }))
+        .select(r.antijoin(nearestAttempts.bind({}), { package: pkg, path, start }))
         .project({ maxAttempts: g.int8.of(1n), package: pkg, path, start });
     });
 
@@ -215,10 +215,10 @@ export const memberControlsOf = (qti: RegistryLevel) => {
     g
       .query(__v1_query_name__awaits_query_name(), qti)
       .rule((r) => {
-        const { package: pkg, path, start, value } = r.vars({ stated: settingsInForce }).stated;
+        const { package: pkg, path, start, value } = r.vars({ stated: settingsInForce.bind({}) }).stated;
 
         return r
-          .atom(settingsInForce, { package: pkg, path, setting, start, value })
+          .atom(settingsInForce.bind({}), { package: pkg, path, setting, start, value })
           .project({ package: pkg, path, start, value });
       })
       .rule((r) => {
@@ -226,7 +226,7 @@ export const memberControlsOf = (qti: RegistryLevel) => {
 
         return r
           .atom(TestMember, { package: pkg, path, start })
-          .select(r.antijoin(nearestSettings, { package: pkg, path, setting, start }))
+          .select(r.antijoin(nearestSettings.bind({}), { package: pkg, path, setting, start }))
           .project({ package: pkg, path, start, value: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(g.bool, byDefault) */) });
       });
 
@@ -242,14 +242,14 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    */
   const memberControls = g.query("memberControls", qti).rule((r) => {
     const { document, itemPackage, package: pkg, path, start } = r.vars({ controlled: TestMember }).controlled;
-    const { maxAttempts } = r.vars({ memberAttempts: attemptsInForce }).memberAttempts;
+    const { maxAttempts } = r.vars({ memberAttempts: attemptsInForce.bind({}) }).memberAttempts;
     const { value: showFeedback } = r.vars({ memberFeedback: feedbackInForce }).memberFeedback;
     const { value: showSolution } = r.vars({ memberSolution: solutionInForce }).memberSolution;
     const { value: allowReview } = r.vars({ memberReview: reviewInForce }).memberReview;
 
     return r
       .atom(TestMember, { document, itemPackage, package: pkg, path, start })
-      .atom(attemptsInForce, { maxAttempts, package: pkg, path, start })
+      .atom(attemptsInForce.bind({}), { maxAttempts, package: pkg, path, start })
       .atom(feedbackInForce, { package: pkg, path, start, value: showFeedback })
       .atom(solutionInForce, { package: pkg, path, start, value: showSolution })
       .atom(reviewInForce, { package: pkg, path, start, value: allowReview })
@@ -287,11 +287,11 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    * Each individual ref whose `validate-responses` in force is true.
    */
   const validatedMembers = g.query("validatedMembers", qti).rule((r) => {
-    const { item, package: pkg, path, start } = r.vars({ validatedRef: individualRefs }).validatedRef;
+    const { item, package: pkg, path, start } = r.vars({ validatedRef: individualRefs.bind({}) }).validatedRef;
 
     return r
-      .atom(individualRefs, { item, package: pkg, path, start })
-      .atom(settingsInForce, {
+      .atom(individualRefs.bind({}), { item, package: pkg, path, start })
+      .atom(settingsInForce.bind({}), {
         package: pkg,
         path,
         setting: "validate-responses",
@@ -305,12 +305,12 @@ export const memberControlsOf = (qti: RegistryLevel) => {
    * Each individual ref whose `max-attempts` in force is 0, no limit.
    */
   const unlimitedMembers = g.query("unlimitedMembers", qti).rule((r) => {
-    const { item, package: pkg, path, start } = r.vars({ unlimitedRef: individualRefs }).unlimitedRef;
-    const { maxAttempts } = r.vars({ noLimit: attemptsInForce }).noLimit;
+    const { item, package: pkg, path, start } = r.vars({ unlimitedRef: individualRefs.bind({}) }).unlimitedRef;
+    const { maxAttempts } = r.vars({ noLimit: attemptsInForce.bind({}) }).noLimit;
 
     return r
-      .atom(individualRefs, { item, package: pkg, path, start })
-      .atom(attemptsInForce, { maxAttempts, package: pkg, path, start })
+      .atom(individualRefs.bind({}), { item, package: pkg, path, start })
+      .atom(attemptsInForce.bind({}), { maxAttempts, package: pkg, path, start })
       .select(g.eq(maxAttempts, 0n))
       .project({ item, package: pkg, path, start });
   });

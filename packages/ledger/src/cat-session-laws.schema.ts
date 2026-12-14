@@ -275,7 +275,7 @@ const CatSessionSectionRules = g
         .atom(CatSessionEnd, { child, section, stage })
         .atom(TestSession, { child, package: pkg, path, stage })
         .atom(AdaptiveSection, { package: pkg, part, path, section })
-        .select(r.antijoin(followedSections, { package: pkg, path, section }))
+        .select(r.antijoin(followedSections.bind({}), { package: pkg, path, section }))
         .project({ child, part, stage });
     },
   );

@@ -489,7 +489,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         start: ref,
       })
       .atom(f.SectionShuffle, { package: pkg, path: test, section })
-      .select(r.antijoin(pastAdaptive, { package: pkg, path: test, start: ref }))
+      .select(r.antijoin(pastAdaptive.bind({}), { package: pkg, path: test, start: ref }))
       .project({
         child,
         package: itemPackage,
@@ -552,7 +552,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         })
         .select(
           g.and(g.lt(before.start, section),
-          r.antijoin(pastAdaptive, { package: pkg, path: test, start: ref })),
+          r.antijoin(pastAdaptive.bind({}), { package: pkg, path: test, start: ref })),
         )
         .project({
           child,
@@ -636,7 +636,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         })
         .select(
           g.and(r.antijoin(f.SectionShuffle, { package: pkg, path: test, section: placed.section }),
-          r.antijoin(pastAdaptive, { package: pkg, path: test, start: placed.start }),
+          r.antijoin(pastAdaptive.bind({}), { package: pkg, path: test, start: placed.start }),
           g.le(earlier.start, placed.start)),
         )
         .project({
@@ -686,9 +686,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    */
   const takenPlaces = g.query("takenPlaces", delivery).params({ taken: g.relationParam(takenHeading) }).rule((r, p) => {
     const counts = takenCounts.bind({ taken: p.taken });
-    const { child, stage, package: pkg, path, place, ref, section } = r.vars({ counted: counts }).counted;
+    const { child, stage, package: pkg, path, place, ref, section } = r.vars({ counted: counts.bind({}) }).counted;
 
-    return r.atom(counts, { child, package: pkg, path, place, ref, section, stage }).project({
+    return r.atom(counts.bind({}), { child, package: pkg, path, place, ref, section, stage }).project({
       child,
       package: pkg,
       path,
@@ -884,11 +884,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const resumingSitting = g.query("resumingSitting", delivery).params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) }).rule((r, p) => {
     const closed = closedSitting.bind({ sittings: p.sittings });
     const entries = p.entries;
-    const { child, stage, package: testPackage, path: test } = r.vars({ resumingTest: closed }).resumingTest;
+    const { child, stage, package: testPackage, path: test } = r.vars({ resumingTest: closed.bind({}) }).resumingTest;
     const { package: pkg, path } = r.vars({ resumeEntry: entries }).resumeEntry;
 
     return r
-      .atom(closed, { child, package: testPackage, path: test, stage })
+      .atom(closed.bind({}), { child, package: testPackage, path: test, stage })
       .atom(f.TestVisit, { child, k: 0n, stage })
       .atom(entries, { child, package: pkg, path, stage })
       .project({ child, package: pkg, path, stage, test, testPackage });
@@ -1011,7 +1011,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         part,
         path: test,
       })
-      .select(r.antijoin(timedOutParts, { child, part, stage }))
+      .select(r.antijoin(timedOutParts.bind({}), { child, part, stage }))
       .project({ child, package: pkg, path, stage });
   });
 

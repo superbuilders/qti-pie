@@ -92,7 +92,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       })
       .select(
         g.and(r.antijoin(AdaptivePoolItem, { package: testPackage, path: test, start }),
-        r.antijoin(pastOpenSection, { child, package: testPackage, stage, start, test })),
+        r.antijoin(pastOpenSection.bind({}), { child, package: testPackage, stage, start, test })),
       )
       .project({ child, package: itemPackage, path: document, section, stage, test, testPackage });
   });
@@ -155,10 +155,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       section,
       test,
       testPackage,
-    } = r.vars({ shuffledMember: owedMembers }).shuffledMember;
+    } = r.vars({ shuffledMember: owedMembers.bind({}) }).shuffledMember;
 
     return r
-      .atom(owedMembers, { child, package: pkg, path, section, stage, test, testPackage })
+      .atom(owedMembers.bind({}), { child, package: pkg, path, section, stage, test, testPackage })
       .atom(SectionShuffle, { package: testPackage, path: test, section })
       .project({ child, package: pkg, path, section, stage, test });
   });
@@ -183,12 +183,12 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const LimitedTestAttempt = g.derivedRelation(
     "LimitedTestAttempt",
     (r) => {
-      const { at, child, package: pkg, path, stage } = r.vars({ limitedAttempt: testAttempts }).limitedAttempt;
+      const { at, child, package: pkg, path, stage } = r.vars({ limitedAttempt: testAttempts.bind({}) }).limitedAttempt;
       const { package: testPackage, path: test } = r.vars({ limitedSitting: TestSession }).limitedSitting;
       const { start } = r.vars({ limitedMember: TestMember }).limitedMember;
 
       return r
-        .atom(testAttempts, { at, child, package: pkg, path, stage })
+        .atom(testAttempts.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestSession, { child, package: testPackage, path: test, stage })
         .atom(TestMember, {
           document: path,
@@ -211,13 +211,13 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     "ClosedSnapshot",
     (r) => {
       const { child, package: pkg, path, stage, at } = r.vars({ closedSnapshot: ResponseSnapshot }).closedSnapshot;
-      const { at: attempted } = r.vars({ closingAttempt: testAttempts }).closingAttempt;
+      const { at: attempted } = r.vars({ closingAttempt: testAttempts.bind({}) }).closingAttempt;
       const { package: testPackage, path: test } = r.vars({ closedSitting: TestSession }).closedSitting;
       const { start } = r.vars({ closedMember: SittingMember }).closedMember;
 
       return r
         .atom(ResponseSnapshot, { at, child, package: pkg, path, stage })
-        .atom(testAttempts, { at: attempted, child, package: pkg, path, stage })
+        .atom(testAttempts.bind({}), { at: attempted, child, package: pkg, path, stage })
         .atom(TestSession, { child, package: testPackage, path: test, stage })
         .atom(SittingMember, {
           document: path,
@@ -242,10 +242,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * Each sitting's member that has its attempt.
    */
   const attemptedMembers = g.query("attemptedMembers", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ attempt: testAttempts }).attempt;
+    const { child, stage, package: pkg, path } = r.vars({ attempt: testAttempts.bind({}) }).attempt;
 
     return r
-      .atom(testAttempts, { child, package: pkg, path, stage })
+      .atom(testAttempts.bind({}), { child, package: pkg, path, stage })
       .project({ child, package: pkg, path, stage });
   });
   const AttemptedMember = g.derivedRelation("AttemptedMember", (r) => { const source = attemptedMembers.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
@@ -279,12 +279,12 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * Each sitting with an attempt of a member of a simultaneous part, by that part's place.
    */
   const simultaneousAttempts = g.query("simultaneousAttempts", ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ attempt: testAttempts }).attempt;
-    const { test, testPackage, part } = r.vars({ member: sittingMembers }).member;
+    const { child, stage, package: pkg, path } = r.vars({ attempt: testAttempts.bind({}) }).attempt;
+    const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
-      .atom(testAttempts, { child, package: pkg, path, stage })
-      .atom(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
+      .atom(testAttempts.bind({}), { child, package: pkg, path, stage })
+      .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(TestPart, {
         package: testPackage,
         path: test,
@@ -300,11 +300,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const endedPresentations = g.query("endedPresentations", ledger).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ presented: openPresented }).presented;
-    const { test, testPackage, part } = r.vars({ member: sittingMembers }).member;
+    const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
       .atom(openPresented, { child, package: pkg, path, stage })
-      .atom(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
+      .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
         package: testPackage,
@@ -325,11 +325,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const closedPresentations = g.query("closedPresentations", ledger).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ presentedNonlinear: openPresented }).presentedNonlinear;
-    const { test, testPackage, part } = r.vars({ nonlinearMember: sittingMembers }).nonlinearMember;
+    const { test, testPackage, part } = r.vars({ nonlinearMember: sittingMembers.bind({}) }).nonlinearMember;
 
     return r
       .atom(openPresented, { child, package: pkg, path, stage })
-      .atom(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
+      .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
         navigation: NavigationMode.handle("nonlinear"),
@@ -350,7 +350,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const movesOn = g.query("movesOn", ledger).rule((r) => {
     const { child, stage, package: pkg, path, at } = r.vars({ before: openPresented }).before;
     const later = r.vars({ later: openPresented }).later;
-    const { test, testPackage, part } = r.vars({ member: sittingMembers }).member;
+    const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
       .atom(openPresented, { at, child, package: pkg, path, stage })
@@ -363,7 +363,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       })
       .select(g.lt(at, later.at))
       .select(g.or(g.ne(pkg, later.package), g.ne(path, later.path)))
-      .atom(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
+      .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(TestPart, {
         navigation: NavigationMode.handle("linear"),
         package: testPackage,
@@ -483,11 +483,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
 const RefStepsRules = g
       .query("RefStepsRules", ledger)
       .rule((r) => {
-        const { child, stage, from, to, section, next } = r.vars({ crossingStep: placeSteps }).crossingStep;
-        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ crossingMembers: placeSteps }).crossingMembers;
+        const { child, stage, from, to, section, next } = r.vars({ crossingStep: placeSteps.bind({}) }).crossingStep;
+        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ crossingMembers: placeSteps.bind({}) }).crossingMembers;
 
         return r
-          .atom(placeSteps, {
+          .atom(placeSteps.bind({}), {
             child,
             earlier,
             earlierPackage,
@@ -505,11 +505,11 @@ const RefStepsRules = g
           .project({ child, from, later, laterPackage, stage, to });
       })
       .rule((r) => {
-        const { child, stage, from, to, section } = r.vars({ sectionStep: placeSteps }).sectionStep;
-        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ sectionMembers: placeSteps }).sectionMembers;
+        const { child, stage, from, to, section } = r.vars({ sectionStep: placeSteps.bind({}) }).sectionStep;
+        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ sectionMembers: placeSteps.bind({}) }).sectionMembers;
 
         return r
-          .atom(placeSteps, {
+          .atom(placeSteps.bind({}), {
             child,
             earlier,
             earlierPackage,
@@ -547,13 +547,13 @@ const RefStepsRules = g
   const RankSteps = g.derivedRelation(
     "RankSteps",
     (r) => {
-      const { child, stage, section } = r.vars({ rankedStep: placeSteps }).rankedStep;
-      const { earlier, earlierPackage, from, later, laterPackage, test, testPackage, to } = r.vars({ rankedMembers: placeSteps }).rankedMembers;
+      const { child, stage, section } = r.vars({ rankedStep: placeSteps.bind({}) }).rankedStep;
+      const { earlier, earlierPackage, from, later, laterPackage, test, testPackage, to } = r.vars({ rankedMembers: placeSteps.bind({}) }).rankedMembers;
       const fromRank = r.vars({ earlierRank: ShuffleRank }).earlierRank;
       const toRank = r.vars({ laterRank: ShuffleRank }).laterRank;
 
       return r
-        .atom(placeSteps, {
+        .atom(placeSteps.bind({}), {
           child,
           earlier,
           earlierPackage,
