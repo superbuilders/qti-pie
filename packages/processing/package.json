@@ -20,8 +20,8 @@
 		"./testing.ts": "./src/testing.ts",
 		"./value.ts": "./src/value-entry.ts",
 		"./pci-roles.ts": "./src/pci-roles.ts",
-		"./rubric.schema": "./src/rubric.schema.ts",
-		"./operator.schema": "./src/operator.schema.ts"
+		"./rubric.schema.ts": "./src/rubric.schema.ts",
+		"./operator.schema.ts": "./src/operator.schema.ts"
 	},
 	"scripts": {
 		"generate:templates": "node tools/generate-templates.ts && oxfmt src/templates.generated.ts",

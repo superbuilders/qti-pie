@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { graderChecks } from "@qti-pie/processing/operator.schema"
+import { graderChecks } from "@qti-pie/processing/operator.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 
 /**
