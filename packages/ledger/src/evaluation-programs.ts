@@ -37,7 +37,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { Sha256 } from "@bjornpagen/grizzle/run";
 import type { RecordedReply } from "@qti-pie/processing";
 import type { GraderReplyValue } from "#ledger/evaluations.ts";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId } from "#ledger/keys.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 /**
@@ -122,10 +122,14 @@ export const evaluationRowsOf = <const A extends object>(
 });
 
 /**
- * The evaluator's write over a delivery level, `record`.
+ * The evaluator's write over a delivery level, `record`: a transition, which the installation
+ * serves as its update program (`g.updateProgram`) or composes with its own. An evaluation and a
+ * decline stamp `evaluated`, their clock; a level and a feedback carry the same instant, the call's
+ * (`g.transactionTimestamp`). A row names its attempt by the microseconds a read gave its instant
+ * (`g.epochMicros`).
  *
  * @param delivery The delivery level, the installation's composition of qti-pie's levels.
- * @returns The write, over its three row lists.
+ * @returns The transition, over its four row lists.
  */
 export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -167,7 +171,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    * The call's replies whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the reply read.
    */
-  const pendingReplies = g.query("pendingReplies", delivery).params({ replies: g.relationParam(replyHeading), child: LearnerId }).rule((r, p) => {
+  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading), child: LearnerId }).rule((r, p) => {
     const replies = p.replies;
     const {
       at: named,
@@ -195,7 +199,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       })
       .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .select(g.eq(at, named))
+      .select(g.eq(g.epochMicros(at), named))
       .project({
         at,
         child: p.child,
@@ -214,7 +218,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    * The call's declines whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the decline read.
    */
-  const pendingDeclines = g.query("pendingDeclines", delivery).params({ declines: g.relationParam(declineHeading), child: LearnerId }).rule((r, p) => {
+  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading), child: LearnerId }).rule((r, p) => {
     const declines = p.declines;
     const {
       at: named,
@@ -242,7 +246,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       })
       .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .select(g.eq(at, named))
+      .select(g.eq(g.epochMicros(at), named))
       .project({
         at,
         child: p.child,
@@ -257,7 +261,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       });
   });
 
-  const record = g.updateProgram("record", delivery, g.call, g.transition(delivery).params({ child: LearnerId, replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
+  const record = g.transition(delivery.layer).params({ child: LearnerId, replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
       (r, p) => {
         const replied = pendingReplies.bind({
           child: p.child,
@@ -327,8 +331,18 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             stage,
           })
           .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
-          .select(g.eq(at, named))
-          .project({ at, child: p.child, criterion, level, operator, package: pkg, path, stage });
+          .select(g.eq(g.epochMicros(at), named))
+          .project({
+            at,
+            child: p.child,
+            criterion,
+            evaluated: g.transactionTimestamp,
+            level,
+            operator,
+            package: pkg,
+            path,
+            stage,
+          });
       },
     ), u.insert(f.OperatorFeedback,
       (r, p) => {
@@ -346,8 +360,17 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .atom(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
           .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
-          .select(g.eq(at, named))
-          .project({ at, child: p.child, feedback, operator, package: pkg, path, stage });
+          .select(g.eq(g.epochMicros(at), named))
+          .project({
+            at,
+            child: p.child,
+            evaluated: g.transactionTimestamp,
+            feedback,
+            operator,
+            package: pkg,
+            path,
+            stage,
+          });
       },
     ), u.insert(f.OperatorDecline,
       (r, p) => {
@@ -394,7 +417,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             stage,
           });
       },
-    )]), [], () => []);
+    )]);
 
   return { record } as const;
 };
