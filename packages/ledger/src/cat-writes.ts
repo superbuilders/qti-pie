@@ -449,14 +449,22 @@ export const catStrataWrites = [
 
 /**
  * The relations the CAT strata write beside the sitting programs' (`MemberPlace`, `ShuffleRank`,
- * `TestMoment`: `#ledger/sitting-programs.ts` sittingWrites), by name and by the mode a role writes
- * each by, each closed, so a role's lists name them: the claims ({@link catClaims}) and each call's
- * own row it inserts, the latest feeds it puts ({@link catPuts}).
+ * `TestMoment`: `#ledger/sitting-programs.ts` sittingWrites), by the change a principal makes to
+ * each, the lists its policies are built from: `inserted`, the claims ({@link catClaims}) and each
+ * call's own row (`CatSessionCall`), each inserted; `put`, the latest feeds ({@link catPuts}), each
+ * inserted and updated.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The relations, by change.
  */
-export const catWrites = Object.freeze({
-  ...__v1_g_writesUnder__awaits_principal_updates(/* v1: g.writesUnder("insert", [...catClaims, "CatSessionCall"]) */),
-  ...__v1_g_writesUnder__awaits_principal_updates(/* v1: g.writesUnder("write", catPuts) */),
-});
+export const catWritesOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+
+  return {
+    inserted: [...catClaims, "CatSessionCall"].map((name) => f[name]),
+    put: catPuts.map((name) => f[name]),
+  } as const;
+};
 
 /**
  * The CAT strata: every row {@link CatParams} carries, of the call's sitting, in two. `facts`, every
@@ -473,272 +481,313 @@ export const catWrites = Object.freeze({
  */
 export const catStrataOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const section = f.CatSession.fields.section;
-  const s = f.CatStage.fields.s;
-  const o = f.CatOutcome.fields.o;
-  const i = f.CatSessionIncident.fields.i;
+  const section = f.CatSession.heading.section;
+  const s = f.CatStage.heading.s;
+  const o = f.CatOutcome.heading.o;
+  const i = f.CatSessionIncident.heading.i;
   const headings = {
     aborts: { section },
     answers: { s, section },
     calls: {
-      n: f.CatSection.fields.n,
-      path: f.CatSection.fields.path,
+      n: f.CatSection.heading.n,
+      path: f.CatSection.heading.path,
       section,
-      testPackage: f.CatSection.fields.testPackage,
+      testPackage: f.CatSection.heading.testPackage,
     },
     closings: { s, section },
     contexts: {
-      identifier: f.CatEngineContext.fields.identifier,
-      j: f.CatEngineContext.fields.j,
+      identifier: f.CatEngineContext.heading.identifier,
+      j: f.CatEngineContext.heading.j,
       s,
       section,
-      sourceId: f.CatEngineContext.fields.sourceId,
+      sourceId: f.CatEngineContext.heading.sourceId,
     },
-    ends: { by: f.CatSessionEnd.fields.by, s, section },
-    incidentDescriptions: { i, section, text: f.CatSessionIncidentDescription.fields.text },
-    incidentInvalids: { i, rule: f.CatSessionIncidentInvalid.fields.rule, section },
+    ends: { by: f.CatSessionEnd.heading.by, s, section },
+    incidentDescriptions: { i, section, text: f.CatSessionIncidentDescription.heading.text },
+    incidentInvalids: { i, rule: f.CatSessionIncidentInvalid.heading.rule, section },
     incidentMinors: {
-      field: f.CatSessionIncidentMinor.fields.field,
+      field: f.CatSessionIncidentMinor.heading.field,
       i,
-      m: f.CatSessionIncidentMinor.fields.m,
+      m: f.CatSessionIncidentMinor.heading.m,
       section,
-      value: f.CatSessionIncidentMinor.fields.value,
+      value: f.CatSessionIncidentMinor.heading.value,
     },
     incidentStatuses: {
-      codeMajor: f.CatSessionIncidentStatus.fields.codeMajor,
+      codeMajor: f.CatSessionIncidentStatus.heading.codeMajor,
       i,
       section,
-      severity: f.CatSessionIncidentStatus.fields.severity,
+      severity: f.CatSessionIncidentStatus.heading.severity,
     },
     incidents: {
       i,
-      kind: f.CatSessionIncident.fields.kind,
-      operation: f.CatSessionIncident.fields.operation,
+      kind: f.CatSessionIncident.heading.kind,
+      operation: f.CatSessionIncident.heading.operation,
       section,
     },
     itemOutcomeLatest: {
       o,
-      package: f.CatItemOutcomeLatest.fields.package,
-      path: f.CatItemOutcomeLatest.fields.path,
+      package: f.CatItemOutcomeLatest.heading.package,
+      path: f.CatItemOutcomeLatest.heading.path,
       s,
       section,
-      target: f.CatItemOutcomeLatest.fields.target,
+      target: f.CatItemOutcomeLatest.heading.target,
     },
-    outcomeBaseTypes: { baseType: f.CatOutcomeBaseType.fields.baseType, o, s, section },
-    outcomeFeeds: { o, s, section, target: f.CatOutcomeFeeds.fields.target },
-    outcomeIgnored: { cause: f.CatOutcomeIgnored.fields.cause, o, s, section },
-    outcomeInterpretations: { o, s, section, text: f.CatOutcomeInterpretation.fields.text },
+    outcomeBaseTypes: { baseType: f.CatOutcomeBaseType.heading.baseType, o, s, section },
+    outcomeFeeds: { o, s, section, target: f.CatOutcomeFeeds.heading.target },
+    outcomeIgnored: { cause: f.CatOutcomeIgnored.heading.cause, o, s, section },
+    outcomeInterpretations: { o, s, section, text: f.CatOutcomeInterpretation.heading.text },
     outcomeItems: {
       o,
-      package: f.CatOutcomeItem.fields.package,
-      path: f.CatOutcomeItem.fields.path,
+      package: f.CatOutcomeItem.heading.package,
+      path: f.CatOutcomeItem.heading.path,
       s,
       section,
     },
-    outcomeLongInterpretations: { o, s, section, uri: f.CatOutcomeLongInterpretation.fields.uri },
-    outcomeMasteryValues: { o, s, section, value: f.CatOutcomeMasteryValue.fields.value },
-    outcomeNormalMaximums: { o, s, section, value: f.CatOutcomeNormalMaximum.fields.value },
-    outcomeNormalMinimums: { o, s, section, value: f.CatOutcomeNormalMinimum.fields.value },
+    outcomeLongInterpretations: { o, s, section, uri: f.CatOutcomeLongInterpretation.heading.uri },
+    outcomeMasteryValues: { o, s, section, value: f.CatOutcomeMasteryValue.heading.value },
+    outcomeNormalMaximums: { o, s, section, value: f.CatOutcomeNormalMaximum.heading.value },
+    outcomeNormalMinimums: { o, s, section, value: f.CatOutcomeNormalMinimum.heading.value },
     outcomeValueFields: {
-      field: f.CatOutcomeValueField.fields.field,
+      field: f.CatOutcomeValueField.heading.field,
       o,
       s,
       section,
-      v: f.CatOutcomeValueField.fields.v,
+      v: f.CatOutcomeValueField.heading.v,
     },
     outcomeValues: {
       o,
       s,
       section,
-      v: f.CatOutcomeValue.fields.v,
-      value: f.CatOutcomeValue.fields.value,
+      v: f.CatOutcomeValue.heading.v,
+      value: f.CatOutcomeValue.heading.value,
     },
-    outcomeViews: { o, s, section, view: f.CatOutcomeView.fields.view },
+    outcomeViews: { o, s, section, view: f.CatOutcomeView.heading.view },
     outcomes: {
-      cardinality: f.CatOutcome.fields.cardinality,
-      identifier: f.CatOutcome.fields.identifier,
+      cardinality: f.CatOutcome.heading.cardinality,
+      identifier: f.CatOutcome.heading.identifier,
       o,
       s,
       section,
     },
     places: {
-      package: f.MemberPlace.fields.package,
-      path: f.MemberPlace.fields.path,
-      place: f.MemberPlace.fields.place,
-      prior: f.MemberPlace.fields.prior,
-      ref: f.MemberPlace.fields.ref,
-      section: f.MemberPlace.fields.section,
+      package: f.MemberPlace.heading.package,
+      path: f.MemberPlace.heading.path,
+      place: f.MemberPlace.heading.place,
+      prior: f.MemberPlace.heading.prior,
+      ref: f.MemberPlace.heading.ref,
+      section: f.MemberPlace.heading.section,
     },
-    pnps: { digest: f.CatSessionPnp.fields.digest, section },
+    pnps: { digest: f.CatSessionPnp.heading.digest, section },
     priorData: {
-      k: f.CatPriorData.fields.k,
-      key: f.CatPriorData.fields.key,
+      k: f.CatPriorData.heading.k,
+      key: f.CatPriorData.heading.key,
       section,
-      value: f.CatPriorData.fields.value,
+      value: f.CatPriorData.heading.value,
     },
     ranks: {
-      package: f.ShuffleRank.fields.package,
-      path: f.ShuffleRank.fields.path,
-      ref: f.ShuffleRank.fields.ref,
-      section: f.ShuffleRank.fields.section,
+      package: f.ShuffleRank.heading.package,
+      path: f.ShuffleRank.heading.path,
+      ref: f.ShuffleRank.heading.ref,
+      section: f.ShuffleRank.heading.section,
     },
     reported: {
-      package: f.CatSubmissionAttempt.fields.package,
-      path: f.CatSubmissionAttempt.fields.path,
+      package: f.CatSubmissionAttempt.heading.package,
+      path: f.CatSubmissionAttempt.heading.path,
       s,
       section,
     },
     requests: {
-      n: f.CatSection.fields.n,
-      path: f.CatSection.fields.path,
+      n: f.CatSection.heading.n,
+      path: f.CatSection.heading.path,
       section,
-      testPackage: f.CatSection.fields.testPackage,
+      testPackage: f.CatSection.heading.testPackage,
     },
     sessions: {
-      engine: f.CatSession.fields.engine,
-      identifier: f.CatSession.fields.identifier,
+      engine: f.CatSession.heading.engine,
+      identifier: f.CatSession.heading.identifier,
       section,
     },
-    stageItems: { i: f.CatStageItem.fields.i, item: f.CatStageItem.fields.item, s, section },
-    stageLengths: { length: f.CatStageLength.fields.length, s, section },
+    stageItems: { i: f.CatStageItem.heading.i, item: f.CatStageItem.heading.item, s, section },
+    stageLengths: { length: f.CatStageLength.heading.length, s, section },
     stages: { s, section },
-    states: { s, section, state: f.CatSessionState.fields.state },
-    submissions: { s, section, takenAt: f.CatSubmission.fields.takenAt },
-    testOutcomeLatest: { o, s, section, target: f.CatTestOutcomeLatest.fields.target },
+    states: { s, section, state: f.CatSessionState.heading.state },
+    submissions: { s, section, takenAt: f.CatSubmission.heading.takenAt },
+    testOutcomeLatest: { o, s, section, target: f.CatTestOutcomeLatest.heading.target },
   } as const;
 
-  const facts = __v1_changeSet_insert_tuples__awaits_change_tuples_form(/* v1: g.ChangeSet.empty(delivery)
-    .insert(
-      f.TestMoment,
-      g
-        .query(delivery)
-        .rule((r) => {
-          const sittings = r.relation("sittings", sittingHeading);
-          const calls = r.relation("catCalls", headings.calls);
-          const { child, stage } = g.v(sittings, "callMoment");
-          const called = g.v(calls, "callAt");
+  const facts = g
+    .transition(delivery.layer)
+    .params({
+      sittings: g.relationParam(sittingHeading),
+      catCalls: g.relationParam(headings.calls),
+      catEnds: g.relationParam(headings.ends),
+      catRequests: g.relationParam(headings.requests),
+      catPnps: g.relationParam(headings.pnps),
+      catPriorData: g.relationParam(headings.priorData),
+      catSessions: g.relationParam(headings.sessions),
+      catStages: g.relationParam(headings.stages),
+      catStageItems: g.relationParam(headings.stageItems),
+      catStageLengths: g.relationParam(headings.stageLengths),
+      catStates: g.relationParam(headings.states),
+      catSubmissions: g.relationParam(headings.submissions),
+      catClosings: g.relationParam(headings.closings),
+      catAnswers: g.relationParam(headings.answers),
+      catOutcomes: g.relationParam(headings.outcomes),
+      catOutcomeItems: g.relationParam(headings.outcomeItems),
+      catOutcomeBaseTypes: g.relationParam(headings.outcomeBaseTypes),
+      catOutcomeViews: g.relationParam(headings.outcomeViews),
+      catOutcomeInterpretations: g.relationParam(headings.outcomeInterpretations),
+      catOutcomeLongInterpretations: g.relationParam(headings.outcomeLongInterpretations),
+      catOutcomeNormalMaximums: g.relationParam(headings.outcomeNormalMaximums),
+      catOutcomeNormalMinimums: g.relationParam(headings.outcomeNormalMinimums),
+      catOutcomeMasteryValues: g.relationParam(headings.outcomeMasteryValues),
+      catOutcomeValues: g.relationParam(headings.outcomeValues),
+      catOutcomeValueFields: g.relationParam(headings.outcomeValueFields),
+      catContexts: g.relationParam(headings.contexts),
+      catOutcomeFeeds: g.relationParam(headings.outcomeFeeds),
+      catOutcomeIgnored: g.relationParam(headings.outcomeIgnored),
+      catAborts: g.relationParam(headings.aborts),
+      catIncidents: g.relationParam(headings.incidents),
+      catIncidentStatuses: g.relationParam(headings.incidentStatuses),
+      catIncidentMinors: g.relationParam(headings.incidentMinors),
+      catIncidentDescriptions: g.relationParam(headings.incidentDescriptions),
+      catIncidentInvalids: g.relationParam(headings.incidentInvalids),
+      catPlaces: g.relationParam(headings.places),
+      catRanks: g.relationParam(headings.ranks),
+    })
+    .changes((u) => [
+      u.insert(
+        f.TestMoment,
+        (r, p) => {
+          const sittings = p.sittings;
+          const calls = p.catCalls;
+          const { child, stage } = r.vars({ callMoment: sittings }).callMoment;
+          const called = r.vars({ callAt: calls }).callAt;
 
           return r
-            .match(sittings, { child, stage })
-            .match(calls, {
+            .atom(sittings, { child, stage })
+            .atom(calls, {
               n: called.n,
               path: called.path,
               section: called.section,
               testPackage: called.testPackage,
             })
-            .find({ child, stage });
-        })
-        .rule((r) => {
-          const sittings = r.relation("sittings", sittingHeading);
-          const ends = r.relation("catEnds", headings.ends);
-          const { child, stage } = g.v(sittings, "endMoment");
-          const ended = g.v(ends, "endAt");
+            .project({ child, stage });
+        },
+      ),
+      u.insert(
+        f.TestMoment,
+        (r, p) => {
+          const sittings = p.sittings;
+          const ends = p.catEnds;
+          const { child, stage } = r.vars({ endMoment: sittings }).endMoment;
+          const ended = r.vars({ endAt: ends }).endAt;
 
           return r
-            .match(sittings, { child, stage })
-            .match(ends, { by: ended.by, s: ended.s, section: ended.section })
-            .find({ child, stage });
-        }),
-    )
-    .insert(
-      f.CatSessionCall,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const calls = r.relation("catCalls", headings.calls);
-        const { child, stage } = g.v(sittings, "callingSitting");
-        const { n, path, section: place, testPackage } = g.v(calls, "catCall");
+            .atom(sittings, { child, stage })
+            .atom(ends, { by: ended.by, s: ended.s, section: ended.section })
+            .project({ child, stage });
+        },
+      ),
+      u.insert(
+        f.CatSessionCall,
+        (r, p) => {
+        const sittings = p.sittings;
+        const calls = p.catCalls;
+        const { child, stage } = r.vars({ callingSitting: sittings }).callingSitting;
+        const { n, path, section: place, testPackage } = r.vars({ catCall: calls }).catCall;
 
         return r
-          .match(sittings, { child, stage })
-          .match(calls, { n, path, section: place, testPackage })
-          .match(f.TestSession, { child, package: testPackage, path, stage })
-          .where(r.not(f.CatSectionEnd, { n, path, section: place, testPackage }))
-          .find({ child, n, section: place, stage });
-      }),
-    )
-    .insert(
-      f.CatSessionRequest,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const requests = r.relation("catRequests", headings.requests);
-        const { child, stage } = g.v(sittings, "requestingSitting");
-        const { n, path, section: place, testPackage } = g.v(requests, "catRequest");
+          .atom(sittings, { child, stage })
+          .atom(calls, { n, path, section: place, testPackage })
+          .atom(f.TestSession, { child, package: testPackage, path, stage })
+          .select(r.antijoin(f.CatSectionEnd, { n, path, section: place, testPackage }))
+          .project({ child, n, section: place, stage });
+      },
+      ),
+      u.insert(
+        f.CatSessionRequest,
+        (r, p) => {
+        const sittings = p.sittings;
+        const requests = p.catRequests;
+        const { child, stage } = r.vars({ requestingSitting: sittings }).requestingSitting;
+        const { n, path, section: place, testPackage } = r.vars({ catRequest: requests }).catRequest;
 
         return r
-          .match(sittings, { child, stage })
-          .match(requests, { n, path, section: place, testPackage })
-          .match(f.TestSession, { child, package: testPackage, path, stage })
-          .find({ child, n, section: place, stage });
-      }),
-    )
-    .insert(
-      f.CatSessionPnp,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const pnps = r.relation("catPnps", headings.pnps);
-        const { child, stage } = g.v(sittings, "pnpSitting");
-        const { digest, section: place } = g.v(pnps, "catPnp");
+          .atom(sittings, { child, stage })
+          .atom(requests, { n, path, section: place, testPackage })
+          .atom(f.TestSession, { child, package: testPackage, path, stage })
+          .project({ child, n, section: place, stage });
+      },
+      ),
+      u.insert(
+        f.CatSessionPnp,
+        (r, p) => {
+        const sittings = p.sittings;
+        const pnps = p.catPnps;
+        const { child, stage } = r.vars({ pnpSitting: sittings }).pnpSitting;
+        const { digest, section: place } = r.vars({ catPnp: pnps }).catPnp;
 
         return r
-          .match(sittings, { child, stage })
-          .match(pnps, { digest, section: place })
-          .find({ child, digest, section: place, stage });
-      }),
-    )
-    .insert(
-      f.CatPriorData,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const priorData = r.relation("catPriorData", headings.priorData);
-        const { child, stage } = g.v(sittings, "priorSitting");
-        const { k, key, section: place, value } = g.v(priorData, "catPrior");
+          .atom(sittings, { child, stage })
+          .atom(pnps, { digest, section: place })
+          .project({ child, digest, section: place, stage });
+      },
+      ),
+      u.insert(
+        f.CatPriorData,
+        (r, p) => {
+        const sittings = p.sittings;
+        const priorData = p.catPriorData;
+        const { child, stage } = r.vars({ priorSitting: sittings }).priorSitting;
+        const { k, key, section: place, value } = r.vars({ catPrior: priorData }).catPrior;
 
         return r
-          .match(sittings, { child, stage })
-          .match(priorData, { k, key, section: place, value })
-          .find({ child, k, key, section: place, stage, value });
-      }),
-    )
-    .insert(
-      f.CatSession,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const sessions = r.relation("catSessions", headings.sessions);
-        const { child, stage } = g.v(sittings, "createdSitting");
-        const { engine, identifier, section: place } = g.v(sessions, "catSession");
+          .atom(sittings, { child, stage })
+          .atom(priorData, { k, key, section: place, value })
+          .project({ child, k, key, section: place, stage, value });
+      },
+      ),
+      u.insert(
+        f.CatSession,
+        (r, p) => {
+        const sittings = p.sittings;
+        const sessions = p.catSessions;
+        const { child, stage } = r.vars({ createdSitting: sittings }).createdSitting;
+        const { engine, identifier, section: place } = r.vars({ catSession: sessions }).catSession;
 
         return r
-          .match(sittings, { child, stage })
-          .match(sessions, { engine, identifier, section: place })
-          .find({ child, engine, identifier, section: place, stage });
-      }),
-    )
-    .insert(
-      f.CatStage,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const stages = r.relation("catStages", headings.stages);
-        const { child, stage } = g.v(sittings, "stagedSitting");
-        const arrived = g.v(stages, "catStage");
+          .atom(sittings, { child, stage })
+          .atom(sessions, { engine, identifier, section: place })
+          .project({ child, engine, identifier, section: place, stage });
+      },
+      ),
+      u.insert(
+        f.CatStage,
+        (r, p) => {
+        const sittings = p.sittings;
+        const stages = p.catStages;
+        const { child, stage } = r.vars({ stagedSitting: sittings }).stagedSitting;
+        const arrived = r.vars({ catStage: stages }).catStage;
 
         return r
-          .match(sittings, { child, stage })
-          .match(stages, { s: arrived.s, section: arrived.section })
-          .find({ child, s: arrived.s, section: arrived.section, stage });
-      }),
-    )
-    .insert(
-      f.CatStageItem,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const items = r.relation("catStageItems", headings.stageItems);
-        const { child, stage } = g.v(sittings, "stageItemSitting");
-        const listed = g.v(items, "catStageItem");
+          .atom(sittings, { child, stage })
+          .atom(stages, { s: arrived.s, section: arrived.section })
+          .project({ child, s: arrived.s, section: arrived.section, stage });
+      },
+      ),
+      u.insert(
+        f.CatStageItem,
+        (r, p) => {
+        const sittings = p.sittings;
+        const items = p.catStageItems;
+        const { child, stage } = r.vars({ stageItemSitting: sittings }).stageItemSitting;
+        const listed = r.vars({ catStageItem: items }).catStageItem;
 
         return r
-          .match(sittings, { child, stage })
-          .match(items, { i: listed.i, item: listed.item, s: listed.s, section: listed.section })
-          .find({
+          .atom(sittings, { child, stage })
+          .atom(items, { i: listed.i, item: listed.item, s: listed.s, section: listed.section })
+          .project({
             child,
             i: listed.i,
             item: listed.item,
@@ -746,106 +795,106 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: listed.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatStageLength,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const lengths = r.relation("catStageLengths", headings.stageLengths);
-        const { child, stage } = g.v(sittings, "stageLengthSitting");
-        const given = g.v(lengths, "catStageLength");
+      },
+      ),
+      u.insert(
+        f.CatStageLength,
+        (r, p) => {
+        const sittings = p.sittings;
+        const lengths = p.catStageLengths;
+        const { child, stage } = r.vars({ stageLengthSitting: sittings }).stageLengthSitting;
+        const given = r.vars({ catStageLength: lengths }).catStageLength;
 
         return r
-          .match(sittings, { child, stage })
-          .match(lengths, { length: given.length, s: given.s, section: given.section })
-          .find({ child, length: given.length, s: given.s, section: given.section, stage });
-      }),
-    )
-    .insert(
-      f.CatSessionState,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const states = r.relation("catStates", headings.states);
-        const { child, stage } = g.v(sittings, "stateSitting");
-        const held = g.v(states, "catState");
+          .atom(sittings, { child, stage })
+          .atom(lengths, { length: given.length, s: given.s, section: given.section })
+          .project({ child, length: given.length, s: given.s, section: given.section, stage });
+      },
+      ),
+      u.insert(
+        f.CatSessionState,
+        (r, p) => {
+        const sittings = p.sittings;
+        const states = p.catStates;
+        const { child, stage } = r.vars({ stateSitting: sittings }).stateSitting;
+        const held = r.vars({ catState: states }).catState;
 
         return r
-          .match(sittings, { child, stage })
-          .match(states, { s: held.s, section: held.section, state: held.state })
-          .find({ child, s: held.s, section: held.section, stage, state: held.state });
-      }),
-    )
-    .insert(
-      f.CatSubmission,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const submissions = r.relation("catSubmissions", headings.submissions);
-        const { child, stage } = g.v(sittings, "submittingSitting");
-        const submitted = g.v(submissions, "catSubmission");
+          .atom(sittings, { child, stage })
+          .atom(states, { s: held.s, section: held.section, state: held.state })
+          .project({ child, s: held.s, section: held.section, stage, state: held.state });
+      },
+      ),
+      u.insert(
+        f.CatSubmission,
+        (r, p) => {
+        const sittings = p.sittings;
+        const submissions = p.catSubmissions;
+        const { child, stage } = r.vars({ submittingSitting: sittings }).submittingSitting;
+        const submitted = r.vars({ catSubmission: submissions }).catSubmission;
 
         return r
-          .match(sittings, { child, stage })
-          .match(submissions, {
+          .atom(sittings, { child, stage })
+          .atom(submissions, {
             s: submitted.s,
             section: submitted.section,
             takenAt: submitted.takenAt,
           })
-          .find({
+          .project({
             child,
             s: submitted.s,
             section: submitted.section,
             stage,
             takenAt: submitted.takenAt,
           });
-      }),
-    )
-    .insert(
-      f.CatSubmissionClosing,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const closings = r.relation("catClosings", headings.closings);
-        const { child, stage } = g.v(sittings, "closingSitting");
-        const closed = g.v(closings, "catClosing");
+      },
+      ),
+      u.insert(
+        f.CatSubmissionClosing,
+        (r, p) => {
+        const sittings = p.sittings;
+        const closings = p.catClosings;
+        const { child, stage } = r.vars({ closingSitting: sittings }).closingSitting;
+        const closed = r.vars({ catClosing: closings }).catClosing;
 
         return r
-          .match(sittings, { child, stage })
-          .match(closings, { s: closed.s, section: closed.section })
-          .find({ child, s: closed.s, section: closed.section, stage });
-      }),
-    )
-    .insert(
-      f.CatSubmissionAnswer,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const answers = r.relation("catAnswers", headings.answers);
-        const { child, stage } = g.v(sittings, "answeredSitting");
-        const answered = g.v(answers, "catAnswer");
+          .atom(sittings, { child, stage })
+          .atom(closings, { s: closed.s, section: closed.section })
+          .project({ child, s: closed.s, section: closed.section, stage });
+      },
+      ),
+      u.insert(
+        f.CatSubmissionAnswer,
+        (r, p) => {
+        const sittings = p.sittings;
+        const answers = p.catAnswers;
+        const { child, stage } = r.vars({ answeredSitting: sittings }).answeredSitting;
+        const answered = r.vars({ catAnswer: answers }).catAnswer;
 
         return r
-          .match(sittings, { child, stage })
-          .match(answers, { s: answered.s, section: answered.section })
-          .find({ child, s: answered.s, section: answered.section, stage });
-      }),
-    )
-    .insert(
-      f.CatOutcome,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const outcomes = r.relation("catOutcomes", headings.outcomes);
-        const { child, stage } = g.v(sittings, "outcomeSitting");
-        const reported = g.v(outcomes, "catOutcome");
+          .atom(sittings, { child, stage })
+          .atom(answers, { s: answered.s, section: answered.section })
+          .project({ child, s: answered.s, section: answered.section, stage });
+      },
+      ),
+      u.insert(
+        f.CatOutcome,
+        (r, p) => {
+        const sittings = p.sittings;
+        const outcomes = p.catOutcomes;
+        const { child, stage } = r.vars({ outcomeSitting: sittings }).outcomeSitting;
+        const reported = r.vars({ catOutcome: outcomes }).catOutcome;
 
         return r
-          .match(sittings, { child, stage })
-          .match(outcomes, {
+          .atom(sittings, { child, stage })
+          .atom(outcomes, {
             cardinality: reported.cardinality,
             identifier: reported.identifier,
             o: reported.o,
             s: reported.s,
             section: reported.section,
           })
-          .find({
+          .project({
             cardinality: reported.cardinality,
             child,
             identifier: reported.identifier,
@@ -854,26 +903,26 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: reported.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeItem,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const items = r.relation("catOutcomeItems", headings.outcomeItems);
-        const { child, stage } = g.v(sittings, "outcomeItemSitting");
-        const of = g.v(items, "catOutcomeItem");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeItem,
+        (r, p) => {
+        const sittings = p.sittings;
+        const items = p.catOutcomeItems;
+        const { child, stage } = r.vars({ outcomeItemSitting: sittings }).outcomeItemSitting;
+        const of = r.vars({ catOutcomeItem: items }).catOutcomeItem;
 
         return r
-          .match(sittings, { child, stage })
-          .match(items, {
+          .atom(sittings, { child, stage })
+          .atom(items, {
             o: of.o,
             package: of.package,
             path: of.path,
             s: of.s,
             section: of.section,
           })
-          .find({
+          .project({
             child,
             o: of.o,
             package: of.package,
@@ -882,25 +931,25 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: of.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeBaseType,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const types = r.relation("catOutcomeBaseTypes", headings.outcomeBaseTypes);
-        const { child, stage } = g.v(sittings, "outcomeTypeSitting");
-        const typed = g.v(types, "catOutcomeBaseType");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeBaseType,
+        (r, p) => {
+        const sittings = p.sittings;
+        const types = p.catOutcomeBaseTypes;
+        const { child, stage } = r.vars({ outcomeTypeSitting: sittings }).outcomeTypeSitting;
+        const typed = r.vars({ catOutcomeBaseType: types }).catOutcomeBaseType;
 
         return r
-          .match(sittings, { child, stage })
-          .match(types, {
+          .atom(sittings, { child, stage })
+          .atom(types, {
             baseType: typed.baseType,
             o: typed.o,
             s: typed.s,
             section: typed.section,
           })
-          .find({
+          .project({
             baseType: typed.baseType,
             child,
             o: typed.o,
@@ -908,65 +957,62 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: typed.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeView,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const views = r.relation("catOutcomeViews", headings.outcomeViews);
-        const { child, stage } = g.v(sittings, "outcomeViewSitting");
-        const shown = g.v(views, "catOutcomeView");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeView,
+        (r, p) => {
+        const sittings = p.sittings;
+        const views = p.catOutcomeViews;
+        const { child, stage } = r.vars({ outcomeViewSitting: sittings }).outcomeViewSitting;
+        const shown = r.vars({ catOutcomeView: views }).catOutcomeView;
 
         return r
-          .match(sittings, { child, stage })
-          .match(views, { o: shown.o, s: shown.s, section: shown.section, view: shown.view })
-          .find({ child, o: shown.o, s: shown.s, section: shown.section, stage, view: shown.view });
-      }),
-    )
-    .insert(
-      f.CatOutcomeInterpretation,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const texts = r.relation("catOutcomeInterpretations", headings.outcomeInterpretations);
-        const { child, stage } = g.v(sittings, "interpretationSitting");
-        const read = g.v(texts, "catInterpretation");
+          .atom(sittings, { child, stage })
+          .atom(views, { o: shown.o, s: shown.s, section: shown.section, view: shown.view })
+          .project({ child, o: shown.o, s: shown.s, section: shown.section, stage, view: shown.view });
+      },
+      ),
+      u.insert(
+        f.CatOutcomeInterpretation,
+        (r, p) => {
+        const sittings = p.sittings;
+        const texts = p.catOutcomeInterpretations;
+        const { child, stage } = r.vars({ interpretationSitting: sittings }).interpretationSitting;
+        const read = r.vars({ catInterpretation: texts }).catInterpretation;
 
         return r
-          .match(sittings, { child, stage })
-          .match(texts, { o: read.o, s: read.s, section: read.section, text: read.text })
-          .find({ child, o: read.o, s: read.s, section: read.section, stage, text: read.text });
-      }),
-    )
-    .insert(
-      f.CatOutcomeLongInterpretation,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const uris = r.relation(
-          "catOutcomeLongInterpretations",
-          headings.outcomeLongInterpretations,
-        );
-        const { child, stage } = g.v(sittings, "longInterpretationSitting");
-        const read = g.v(uris, "catLongInterpretation");
+          .atom(sittings, { child, stage })
+          .atom(texts, { o: read.o, s: read.s, section: read.section, text: read.text })
+          .project({ child, o: read.o, s: read.s, section: read.section, stage, text: read.text });
+      },
+      ),
+      u.insert(
+        f.CatOutcomeLongInterpretation,
+        (r, p) => {
+        const sittings = p.sittings;
+        const uris = p.catOutcomeLongInterpretations;
+        const { child, stage } = r.vars({ longInterpretationSitting: sittings }).longInterpretationSitting;
+        const read = r.vars({ catLongInterpretation: uris }).catLongInterpretation;
 
         return r
-          .match(sittings, { child, stage })
-          .match(uris, { o: read.o, s: read.s, section: read.section, uri: read.uri })
-          .find({ child, o: read.o, s: read.s, section: read.section, stage, uri: read.uri });
-      }),
-    )
-    .insert(
-      f.CatOutcomeNormalMaximum,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const values = r.relation("catOutcomeNormalMaximums", headings.outcomeNormalMaximums);
-        const { child, stage } = g.v(sittings, "normalMaximumSitting");
-        const bound = g.v(values, "catNormalMaximum");
+          .atom(sittings, { child, stage })
+          .atom(uris, { o: read.o, s: read.s, section: read.section, uri: read.uri })
+          .project({ child, o: read.o, s: read.s, section: read.section, stage, uri: read.uri });
+      },
+      ),
+      u.insert(
+        f.CatOutcomeNormalMaximum,
+        (r, p) => {
+        const sittings = p.sittings;
+        const values = p.catOutcomeNormalMaximums;
+        const { child, stage } = r.vars({ normalMaximumSitting: sittings }).normalMaximumSitting;
+        const bound = r.vars({ catNormalMaximum: values }).catNormalMaximum;
 
         return r
-          .match(sittings, { child, stage })
-          .match(values, { o: bound.o, s: bound.s, section: bound.section, value: bound.value })
-          .find({
+          .atom(sittings, { child, stage })
+          .atom(values, { o: bound.o, s: bound.s, section: bound.section, value: bound.value })
+          .project({
             child,
             o: bound.o,
             s: bound.s,
@@ -974,20 +1020,20 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             stage,
             value: bound.value,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeNormalMinimum,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const values = r.relation("catOutcomeNormalMinimums", headings.outcomeNormalMinimums);
-        const { child, stage } = g.v(sittings, "normalMinimumSitting");
-        const bound = g.v(values, "catNormalMinimum");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeNormalMinimum,
+        (r, p) => {
+        const sittings = p.sittings;
+        const values = p.catOutcomeNormalMinimums;
+        const { child, stage } = r.vars({ normalMinimumSitting: sittings }).normalMinimumSitting;
+        const bound = r.vars({ catNormalMinimum: values }).catNormalMinimum;
 
         return r
-          .match(sittings, { child, stage })
-          .match(values, { o: bound.o, s: bound.s, section: bound.section, value: bound.value })
-          .find({
+          .atom(sittings, { child, stage })
+          .atom(values, { o: bound.o, s: bound.s, section: bound.section, value: bound.value })
+          .project({
             child,
             o: bound.o,
             s: bound.s,
@@ -995,20 +1041,20 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             stage,
             value: bound.value,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeMasteryValue,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const values = r.relation("catOutcomeMasteryValues", headings.outcomeMasteryValues);
-        const { child, stage } = g.v(sittings, "masterySitting");
-        const bound = g.v(values, "catMasteryValue");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeMasteryValue,
+        (r, p) => {
+        const sittings = p.sittings;
+        const values = p.catOutcomeMasteryValues;
+        const { child, stage } = r.vars({ masterySitting: sittings }).masterySitting;
+        const bound = r.vars({ catMasteryValue: values }).catMasteryValue;
 
         return r
-          .match(sittings, { child, stage })
-          .match(values, { o: bound.o, s: bound.s, section: bound.section, value: bound.value })
-          .find({
+          .atom(sittings, { child, stage })
+          .atom(values, { o: bound.o, s: bound.s, section: bound.section, value: bound.value })
+          .project({
             child,
             o: bound.o,
             s: bound.s,
@@ -1016,26 +1062,26 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             stage,
             value: bound.value,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeValue,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const values = r.relation("catOutcomeValues", headings.outcomeValues);
-        const { child, stage } = g.v(sittings, "outcomeValueSitting");
-        const held = g.v(values, "catOutcomeValue");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeValue,
+        (r, p) => {
+        const sittings = p.sittings;
+        const values = p.catOutcomeValues;
+        const { child, stage } = r.vars({ outcomeValueSitting: sittings }).outcomeValueSitting;
+        const held = r.vars({ catOutcomeValue: values }).catOutcomeValue;
 
         return r
-          .match(sittings, { child, stage })
-          .match(values, {
+          .atom(sittings, { child, stage })
+          .atom(values, {
             o: held.o,
             s: held.s,
             section: held.section,
             v: held.v,
             value: held.value,
           })
-          .find({
+          .project({
             child,
             o: held.o,
             s: held.s,
@@ -1044,26 +1090,26 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             v: held.v,
             value: held.value,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeValueField,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const fields = r.relation("catOutcomeValueFields", headings.outcomeValueFields);
-        const { child, stage } = g.v(sittings, "outcomeFieldSitting");
-        const named = g.v(fields, "catOutcomeField");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeValueField,
+        (r, p) => {
+        const sittings = p.sittings;
+        const fields = p.catOutcomeValueFields;
+        const { child, stage } = r.vars({ outcomeFieldSitting: sittings }).outcomeFieldSitting;
+        const named = r.vars({ catOutcomeField: fields }).catOutcomeField;
 
         return r
-          .match(sittings, { child, stage })
-          .match(fields, {
+          .atom(sittings, { child, stage })
+          .atom(fields, {
             field: named.field,
             o: named.o,
             s: named.s,
             section: named.section,
             v: named.v,
           })
-          .find({
+          .project({
             child,
             field: named.field,
             o: named.o,
@@ -1072,26 +1118,26 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             stage,
             v: named.v,
           });
-      }),
-    )
-    .insert(
-      f.CatEngineContext,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const contexts = r.relation("catContexts", headings.contexts);
-        const { child, stage } = g.v(sittings, "contextSitting");
-        const given = g.v(contexts, "catContext");
+      },
+      ),
+      u.insert(
+        f.CatEngineContext,
+        (r, p) => {
+        const sittings = p.sittings;
+        const contexts = p.catContexts;
+        const { child, stage } = r.vars({ contextSitting: sittings }).contextSitting;
+        const given = r.vars({ catContext: contexts }).catContext;
 
         return r
-          .match(sittings, { child, stage })
-          .match(contexts, {
+          .atom(sittings, { child, stage })
+          .atom(contexts, {
             identifier: given.identifier,
             j: given.j,
             s: given.s,
             section: given.section,
             sourceId: given.sourceId,
           })
-          .find({
+          .project({
             child,
             identifier: given.identifier,
             j: given.j,
@@ -1100,39 +1146,39 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             sourceId: given.sourceId,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatOutcomeFeeds,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const feeds = r.relation("catOutcomeFeeds", headings.outcomeFeeds);
-        const { child, stage } = g.v(sittings, "feedSitting");
-        const fed = g.v(feeds, "catOutcomeFeed");
+      },
+      ),
+      u.insert(
+        f.CatOutcomeFeeds,
+        (r, p) => {
+        const sittings = p.sittings;
+        const feeds = p.catOutcomeFeeds;
+        const { child, stage } = r.vars({ feedSitting: sittings }).feedSitting;
+        const fed = r.vars({ catOutcomeFeed: feeds }).catOutcomeFeed;
 
         return r
-          .match(sittings, { child, stage })
-          .match(feeds, { o: fed.o, s: fed.s, section: fed.section, target: fed.target })
-          .find({ child, o: fed.o, s: fed.s, section: fed.section, stage, target: fed.target });
-      }),
-    )
-    .insert(
-      f.CatOutcomeIgnored,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const causes = r.relation("catOutcomeIgnored", headings.outcomeIgnored);
-        const { child, stage } = g.v(sittings, "ignoredSitting");
-        const ignored = g.v(causes, "catOutcomeIgnored");
+          .atom(sittings, { child, stage })
+          .atom(feeds, { o: fed.o, s: fed.s, section: fed.section, target: fed.target })
+          .project({ child, o: fed.o, s: fed.s, section: fed.section, stage, target: fed.target });
+      },
+      ),
+      u.insert(
+        f.CatOutcomeIgnored,
+        (r, p) => {
+        const sittings = p.sittings;
+        const causes = p.catOutcomeIgnored;
+        const { child, stage } = r.vars({ ignoredSitting: sittings }).ignoredSitting;
+        const ignored = r.vars({ catOutcomeIgnored: causes }).catOutcomeIgnored;
 
         return r
-          .match(sittings, { child, stage })
-          .match(causes, {
+          .atom(sittings, { child, stage })
+          .atom(causes, {
             cause: ignored.cause,
             o: ignored.o,
             s: ignored.s,
             section: ignored.section,
           })
-          .find({
+          .project({
             cause: ignored.cause,
             child,
             o: ignored.o,
@@ -1140,53 +1186,53 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: ignored.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatSessionEnd,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const ends = r.relation("catEnds", headings.ends);
-        const { child, stage } = g.v(sittings, "endedSitting");
-        const ended = g.v(ends, "catEnd");
+      },
+      ),
+      u.insert(
+        f.CatSessionEnd,
+        (r, p) => {
+        const sittings = p.sittings;
+        const ends = p.catEnds;
+        const { child, stage } = r.vars({ endedSitting: sittings }).endedSitting;
+        const ended = r.vars({ catEnd: ends }).catEnd;
 
         return r
-          .match(sittings, { child, stage })
-          .match(ends, { by: ended.by, s: ended.s, section: ended.section })
-          .find({ by: ended.by, child, s: ended.s, section: ended.section, stage });
-      }),
-    )
-    .insert(
-      f.CatSessionAbort,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const aborts = r.relation("catAborts", headings.aborts);
-        const { child, stage } = g.v(sittings, "abortedSitting");
-        const aborted = g.v(aborts, "catAbort");
+          .atom(sittings, { child, stage })
+          .atom(ends, { by: ended.by, s: ended.s, section: ended.section })
+          .project({ by: ended.by, child, s: ended.s, section: ended.section, stage });
+      },
+      ),
+      u.insert(
+        f.CatSessionAbort,
+        (r, p) => {
+        const sittings = p.sittings;
+        const aborts = p.catAborts;
+        const { child, stage } = r.vars({ abortedSitting: sittings }).abortedSitting;
+        const aborted = r.vars({ catAbort: aborts }).catAbort;
 
         return r
-          .match(sittings, { child, stage })
-          .match(aborts, { section: aborted.section })
-          .find({ child, section: aborted.section, stage });
-      }),
-    )
-    .insert(
-      f.CatSessionIncident,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const incidents = r.relation("catIncidents", headings.incidents);
-        const { child, stage } = g.v(sittings, "incidentSitting");
-        const met = g.v(incidents, "catIncident");
+          .atom(sittings, { child, stage })
+          .atom(aborts, { section: aborted.section })
+          .project({ child, section: aborted.section, stage });
+      },
+      ),
+      u.insert(
+        f.CatSessionIncident,
+        (r, p) => {
+        const sittings = p.sittings;
+        const incidents = p.catIncidents;
+        const { child, stage } = r.vars({ incidentSitting: sittings }).incidentSitting;
+        const met = r.vars({ catIncident: incidents }).catIncident;
 
         return r
-          .match(sittings, { child, stage })
-          .match(incidents, {
+          .atom(sittings, { child, stage })
+          .atom(incidents, {
             i: met.i,
             kind: met.kind,
             operation: met.operation,
             section: met.section,
           })
-          .find({
+          .project({
             child,
             i: met.i,
             kind: met.kind,
@@ -1194,25 +1240,25 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: met.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatSessionIncidentStatus,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const statuses = r.relation("catIncidentStatuses", headings.incidentStatuses);
-        const { child, stage } = g.v(sittings, "statusSitting");
-        const status = g.v(statuses, "catIncidentStatus");
+      },
+      ),
+      u.insert(
+        f.CatSessionIncidentStatus,
+        (r, p) => {
+        const sittings = p.sittings;
+        const statuses = p.catIncidentStatuses;
+        const { child, stage } = r.vars({ statusSitting: sittings }).statusSitting;
+        const status = r.vars({ catIncidentStatus: statuses }).catIncidentStatus;
 
         return r
-          .match(sittings, { child, stage })
-          .match(statuses, {
+          .atom(sittings, { child, stage })
+          .atom(statuses, {
             codeMajor: status.codeMajor,
             i: status.i,
             section: status.section,
             severity: status.severity,
           })
-          .find({
+          .project({
             child,
             codeMajor: status.codeMajor,
             i: status.i,
@@ -1220,26 +1266,26 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             severity: status.severity,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.CatSessionIncidentMinor,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const minors = r.relation("catIncidentMinors", headings.incidentMinors);
-        const { child, stage } = g.v(sittings, "minorSitting");
-        const minor = g.v(minors, "catIncidentMinor");
+      },
+      ),
+      u.insert(
+        f.CatSessionIncidentMinor,
+        (r, p) => {
+        const sittings = p.sittings;
+        const minors = p.catIncidentMinors;
+        const { child, stage } = r.vars({ minorSitting: sittings }).minorSitting;
+        const minor = r.vars({ catIncidentMinor: minors }).catIncidentMinor;
 
         return r
-          .match(sittings, { child, stage })
-          .match(minors, {
+          .atom(sittings, { child, stage })
+          .atom(minors, {
             field: minor.field,
             i: minor.i,
             m: minor.m,
             section: minor.section,
             value: minor.value,
           })
-          .find({
+          .project({
             child,
             field: minor.field,
             i: minor.i,
@@ -1248,53 +1294,53 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             stage,
             value: minor.value,
           });
-      }),
-    )
-    .insert(
-      f.CatSessionIncidentDescription,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const texts = r.relation("catIncidentDescriptions", headings.incidentDescriptions);
-        const { child, stage } = g.v(sittings, "descriptionSitting");
-        const described = g.v(texts, "catIncidentDescription");
+      },
+      ),
+      u.insert(
+        f.CatSessionIncidentDescription,
+        (r, p) => {
+        const sittings = p.sittings;
+        const texts = p.catIncidentDescriptions;
+        const { child, stage } = r.vars({ descriptionSitting: sittings }).descriptionSitting;
+        const described = r.vars({ catIncidentDescription: texts }).catIncidentDescription;
 
         return r
-          .match(sittings, { child, stage })
-          .match(texts, { i: described.i, section: described.section, text: described.text })
-          .find({
+          .atom(sittings, { child, stage })
+          .atom(texts, { i: described.i, section: described.section, text: described.text })
+          .project({
             child,
             i: described.i,
             section: described.section,
             stage,
             text: described.text,
           });
-      }),
-    )
-    .insert(
-      f.CatSessionIncidentInvalid,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const invalids = r.relation("catIncidentInvalids", headings.incidentInvalids);
-        const { child, stage } = g.v(sittings, "invalidSitting");
-        const broken = g.v(invalids, "catIncidentInvalid");
+      },
+      ),
+      u.insert(
+        f.CatSessionIncidentInvalid,
+        (r, p) => {
+        const sittings = p.sittings;
+        const invalids = p.catIncidentInvalids;
+        const { child, stage } = r.vars({ invalidSitting: sittings }).invalidSitting;
+        const broken = r.vars({ catIncidentInvalid: invalids }).catIncidentInvalid;
 
         return r
-          .match(sittings, { child, stage })
-          .match(invalids, { i: broken.i, rule: broken.rule, section: broken.section })
-          .find({ child, i: broken.i, rule: broken.rule, section: broken.section, stage });
-      }),
-    )
-    .insert(
-      f.MemberPlace,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const places = r.relation("catPlaces", headings.places);
-        const { child, stage } = g.v(sittings, "placingSitting");
-        const placed = g.v(places, "catPlace");
+          .atom(sittings, { child, stage })
+          .atom(invalids, { i: broken.i, rule: broken.rule, section: broken.section })
+          .project({ child, i: broken.i, rule: broken.rule, section: broken.section, stage });
+      },
+      ),
+      u.insert(
+        f.MemberPlace,
+        (r, p) => {
+        const sittings = p.sittings;
+        const places = p.catPlaces;
+        const { child, stage } = r.vars({ placingSitting: sittings }).placingSitting;
+        const placed = r.vars({ catPlace: places }).catPlace;
 
         return r
-          .match(sittings, { child, stage })
-          .match(places, {
+          .atom(sittings, { child, stage })
+          .atom(places, {
             package: placed.package,
             path: placed.path,
             place: placed.place,
@@ -1302,8 +1348,8 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             ref: placed.ref,
             section: placed.section,
           })
-          .match(f.TestSession, { child, stage })
-          .find({
+          .atom(f.TestSession, { child, stage })
+          .project({
             child,
             package: placed.package,
             path: placed.path,
@@ -1313,28 +1359,28 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: placed.section,
             stage,
           });
-      }),
-    )
-    .insert(
-      f.ShuffleRank,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const ranks = r.relation("catRanks", headings.ranks);
-        const { child, stage } = g.v(sittings, "rankingSitting");
-        const ranked = g.v(ranks, "catRank");
-        const { package: pkg, path: test, seed: decision } = g.v(f.TestSession, "rankingTest");
-        const { item } = g.v(f.TestMember, "rankedMember");
+      },
+      ),
+      u.insert(
+        f.ShuffleRank,
+        (r, p) => {
+        const sittings = p.sittings;
+        const ranks = p.catRanks;
+        const { child, stage } = r.vars({ rankingSitting: sittings }).rankingSitting;
+        const ranked = r.vars({ catRank: ranks }).catRank;
+        const { package: pkg, path: test, seed: decision } = r.vars({ rankingTest: f.TestSession }).rankingTest;
+        const { item } = r.vars({ rankedMember: f.TestMember }).rankedMember;
 
         return r
-          .match(sittings, { child, stage })
-          .match(ranks, {
+          .atom(sittings, { child, stage })
+          .atom(ranks, {
             package: ranked.package,
             path: ranked.path,
             ref: ranked.ref,
             section: ranked.section,
           })
-          .match(f.TestSession, { child, package: pkg, path: test, seed: decision, stage })
-          .match(f.TestMember, {
+          .atom(f.TestSession, { child, package: pkg, path: test, seed: decision, stage })
+          .atom(f.TestMember, {
             document: ranked.path,
             item,
             itemPackage: ranked.package,
@@ -1343,12 +1389,12 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: ranked.section,
             start: ranked.ref,
           })
-          .find({
+          .project({
             child,
             package: ranked.package,
             path: ranked.path,
-            rank: g.Fn.call(orderingRank, {
-              decision: g.Type.base(decision),
+            rank: orderingRank.call({
+              decision: decision,
               identifier: item,
               package: pkg,
             }),
@@ -1356,9 +1402,10 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             section: ranked.section,
             stage,
           });
-      }),
-    ) */);
-  const reports = g.updateProgram("reports", delivery, g.call, g.transition(delivery).params({ sittings: g.relationParam(sittingHeading), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
+      },
+      ),
+    ]);
+  const reports = g.transition(delivery.layer).params({ sittings: g.relationParam(sittingHeading), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
       (r, p) => {
         const sittings = p.sittings;
         const reported = p.catReported;
@@ -1434,7 +1481,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             target: last.target,
           });
       },
-    )]), [], () => []);
+    )]);
 
   return { facts, reports } as const;
 };
