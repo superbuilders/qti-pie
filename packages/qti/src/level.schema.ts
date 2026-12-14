@@ -54,6 +54,14 @@ export interface AnyLevel {
 }
 
 /**
+ * A declaration a level factory builds that no level record carries, which the instantiating module must export
+ * because grizzle's descOf reaches a declaration only through a module's exports: a query a derived relation, a law or
+ * another query of the level reads, or a layer the factory builds inside itself under the level it returns. Next
+ * exports no common type for the two; this is their union.
+ */
+export type Declaration = g.AnyQueryProgram | g.Layer<string>;
+
+/**
  * Every relation a list of levels admits, together.
  */
 export type BasesOf<Bs extends ReadonlyArray<AnyLevel>> = Together<
