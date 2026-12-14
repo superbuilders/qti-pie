@@ -1,6 +1,15 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
 import { named } from "#ledger/laws.schema.ts"
+
+import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
+
+/**
+ * The Sessions level of the installation whose root is `Root`: the ledger's stored relations with
+ * its derived item sessions (`#ledger/item-sessions.ts`).
+ *
+ * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
+ */
+type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>
 
 /**
  * The grading laws over the Sessions level.
@@ -8,7 +17,7 @@ import { named } from "#ledger/laws.schema.ts"
  * @param ledger - The Sessions level.
  * @returns The derived relations the laws read and the laws.
  */
-export const gradedLawsOf = (ledger: LedgerLevel) => {
+export const gradedLawsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
     ApplicationDemand,
     GradedFirst,
@@ -47,7 +56,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
 
   /** The rules of MovedUnderSave, one per arm of its union. */
 const MovedUnderSaveRules = g
-      .query("MovedUnderSaveRules", ledger)
+      .query("MovedUnderSaveRules", ledger.layer)
       .rule((r) => {
         const { child, stage, package: pkg, path, at, prior } = r.vars({ savedOn: SavedOn }).savedOn;
         const { at: between } = r.vars({ attemptBetween: ResponseSnapshot }).attemptBetween;
@@ -135,7 +144,7 @@ const MovedUnderSaveRules = g
 
   /** The rules of SkippedPredecessor, one per arm of its union. */
 const SkippedPredecessorRules = g
-      .query("SkippedPredecessorRules", ledger)
+      .query("SkippedPredecessorRules", ledger.layer)
       .rule((r) => {
         const { child, stage, package: pkg, path, at, prior } = r.vars({ gradedOn: GradedOn }).gradedOn;
         const { at: between } = r.vars({ between: ProcessedAttempt }).between;

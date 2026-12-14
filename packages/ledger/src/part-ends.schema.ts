@@ -1,6 +1,15 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import type { LedgerLevel } from "#ledger/delivery.ts"
 import { named } from "#ledger/laws.schema.ts"
+
+import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
+
+/**
+ * The Sessions level of the installation whose root is `Root`: the ledger's stored relations with
+ * its derived item sessions (`#ledger/item-sessions.ts`).
+ *
+ * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
+ */
+type SessionsLevel<Root extends string> = ReturnType<typeof itemSessionsOf<Root>>
 
 /**
  * The item sessions of a sitting's members whose part has ended, by the item session's key: the
@@ -10,10 +19,10 @@ import { named } from "#ledger/laws.schema.ts"
  * @param ledger - The Ledger level.
  * @returns The query.
  */
-export const endedMembersOf = (queryName: string, ledger: LedgerLevel) => {
+export const endedMembersOf = <const Root extends string>(queryName: string, ledger: SessionsLevel<Root>) => {
   const { ItemSession, PartEnd, TestMember, TestSession } = ledger.relations;
 
-  return g.query(queryName, ledger).rule((r) => {
+  return g.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ endedSession: ItemSession }).endedSession;
     const { package: testPackage, path: test } = r.vars({ endedSitting: TestSession }).endedSitting;
     const { part } = r.vars({ endedMember: TestMember }).endedMember;
@@ -43,11 +52,11 @@ export const endedMembersOf = (queryName: string, ledger: LedgerLevel) => {
  * @param ledger - The Ledger level.
  * @returns The query, by the presentation's key and its member's item document.
  */
-export const openPresentationsOf = (queryName: string, ledger: LedgerLevel) => {
+export const openPresentationsOf = <const Root extends string>(queryName: string, ledger: SessionsLevel<Root>) => {
   const { PartEnd, TestMember, TestPresented, TestSession } = ledger.relations;
 
   return g
-    .query(queryName, ledger)
+    .query(queryName, ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path, at, k } = r.vars({ openUnended: TestPresented }).openUnended;
       const { package: testPackage, path: test } = r.vars({ openUnendedSitting: TestSession }).openUnendedSitting;
@@ -96,7 +105,7 @@ export const openPresentationsOf = (queryName: string, ledger: LedgerLevel) => {
  * @returns The derived relations and their laws, and the query of each sitting's end
  *   (`sittingEnds`) for the level's relations to read.
  */
-export const partEndsOf = (ledger: LedgerLevel) => {
+export const partEndsOf = <const Root extends string>(ledger: SessionsLevel<Root>) => {
   const {
     PartEnd,
     ResponseSnapshot,
@@ -115,12 +124,12 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * A query, as every relation here reads it: a derived relation of a level reads none of its own
    * level's.
    */
-  const partPlaces = g.query("partPlaces", ledger).rule((r) => {
+  const partPlaces = g.query("partPlaces", ledger.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ partPlace: TestPart }).partPlace;
 
     return r.atom(TestPart, { package: pkg, path, start }).project({ package: pkg, path, start });
   });
-  const priorParts = g.query("priorParts", ledger).rule((r) => {
+  const priorParts = g.query("priorParts", ledger.layer).rule((r) => {
     const { package: pkg, path, start: part } = r.vars({ laterPart: partPlaces.bind({}) }).laterPart;
     const { start: before } = r.vars({ earlierPart: partPlaces.bind({}) }).earlierPart;
 
@@ -134,7 +143,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
   /**
    * Each test's last part, by its place: the part no part follows.
    */
-  const finalParts = g.query("finalParts", ledger).rule((r) => {
+  const finalParts = g.query("finalParts", ledger.layer).rule((r) => {
     const { package: pkg, path, start: part } = r.vars({ finalPart: TestPart }).finalPart;
 
     return r
@@ -149,7 +158,7 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * `PartEnd`, its sitting's end. The query every relation of the level reads; {@link SittingEnd}
    * is its relation, which the programs and readers above the level read.
    */
-  const sittingEnds = g.query("sittingEnds", ledger).rule((r) => {
+  const sittingEnds = g.query("sittingEnds", ledger.layer).rule((r) => {
     const { child, stage, part, at, by, k } = r.vars({ lastEnd: PartEnd }).lastEnd;
     const { package: pkg, path } = r.vars({ endedSitting: TestSession }).endedSitting;
 

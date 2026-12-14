@@ -25,10 +25,19 @@
 import * as g from "@bjornpagen/grizzle/schema";
 
 import type { SittingTerms } from "#ledger/saved-rows.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
 import { asMicros, Micros, PartEndedBy } from "#ledger/sittings.ts";
 import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "./part-clock.schema.ts"
 export * from "./part-clock.schema.ts"
+
+/**
+ * The read a nested relation starts from, as a parent query's `.nest` hands it to each child with
+ * the parent's parameters, over the layer whose relations `N` names: Next exports no name for it
+ * (grizzle query.ts `Read`).
+ */
+type ChildRead<N extends string> = Parameters<
+  Parameters<ReturnType<g.QueryBody<N, g.ParamSpecs>["rule"]>["nest"]>[0][string]
+>[0];
 
 /**
  * The parts of a sitting with their clocks, the read an application attaches under its own read of
@@ -53,9 +62,10 @@ export * from "./part-clock.schema.ts"
  * at the part's key, so each row holds exactly one of each.
  *
  * @param delivery The delivery level.
- * @returns The read of a sitting's parts, by the sitting's key.
+ * @returns The read of a sitting's parts, a nested relation of the parent's read of a sitting
+ *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's key.
  */
-export const partClockOf = (delivery: DeliveryLevel) => {
+export const partClockOf = <const Root extends string>(delivery: DeliveryLevel<Root>) => {
   const {
     PartBudget,
     PartClock,
@@ -77,7 +87,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * Each part of each sitting's test, with the sitting and its test: what each read restricts to
    * its own sitting, by its parent's key, in its own rules.
    */
-  const sittingParts = g.query("sittingParts", delivery).rule((r) => {
+  const sittingParts = g.query("sittingParts", delivery.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ clockTest: TestSession }).clockTest;
     const { start: part, part: identifier, navigation, submission } = r.vars({ clockPart: TestPart }).clockPart;
 
@@ -99,7 +109,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * session, a later one at the end of the part before it (`PriorPart`), each by its key.
    */
   const enteredParts = g
-    .query("enteredParts", delivery)
+    .query("enteredParts", delivery.layer)
     .rule((r) => {
       const parts = sittingParts.bind({});
       const { child, stage, package: pkg, path, part } = r.vars({ enteredFirst: parts }).enteredFirst;
@@ -126,7 +136,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * Each ended part whose time ran out by its stop (`PartStop`, its end or a later sign of presence
    * committed before it): the end by time.
    */
-  const endedByTime = g.query("endedByTime", delivery).rule((r) => {
+  const endedByTime = g.query("endedByTime", delivery.layer).rule((r) => {
     const { child, stage, part, at } = r.vars({ timedOutStop: PartStop }).timedOutStop;
     const { at: ranOut } = r.vars({ timedOutRunOut: PartRunOut }).timedOutRunOut;
 
@@ -142,7 +152,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * else its writer's `by`, three rules apart by the negation of the end by time.
    */
   const partEnds = g
-    .query("partEnds", delivery)
+    .query("partEnds", delivery.layer)
     .rule((r) => {
       const { at, child, part, stage } = r.vars({ endByTime: PartEnd }).endByTime;
 
@@ -174,7 +184,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * and ended with no clock, an untimed clock or a timed one.
    */
   const standings = g
-    .query("standings", delivery)
+    .query("standings", delivery.layer)
     .rule((r) => {
       const { child, part, stage } = r.vars({ entryPart: sittingParts.bind({}) }).entryPart;
 
@@ -412,7 +422,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * row only for a part that writes `title`).
    */
   const titles = g
-    .query("titles", delivery)
+    .query("titles", delivery.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ titledPart: TestPart }).titledPart;
       const { title } = r.vars({ partTitle: TestPartTitle }).partTitle;
@@ -435,7 +445,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * Each test part's place in its sitting's order, two rules apart by the negation of its range.
    */
   const placements = g
-    .query("placements", delivery)
+    .query("placements", delivery.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ placedPart: TestPart }).placedPart;
       const { first, last } = r.vars({ partQuestions: PartRange }).partQuestions;
@@ -464,7 +474,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * unlimited grant, and neither, which "One budget a part" keeps apart.
    */
   const limits = g
-    .query("limits", delivery)
+    .query("limits", delivery.layer)
     .rule((r) => {
       const { child, part, stage } = r.vars({ budgetedPart: sittingParts.bind({}) }).budgetedPart;
       const key = { child, part, stage };
@@ -511,7 +521,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
    * Each sitting's part's minimum time, two rules apart by the negation of `PartMinimum`.
    */
   const floors = g
-    .query("floors", delivery)
+    .query("floors", delivery.layer)
     .rule((r) => {
       const { child, part, stage } = r.vars({ flooredPart: sittingParts.bind({}) }).flooredPart;
       const key = { child, part, stage };
@@ -532,9 +542,8 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
-  return (sitting: SittingTerms) =>
-    g
-      .query(__v1_query_name__awaits_query_name(), delivery)
+  return (child: ChildRead<DeliveryLevel<Root>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
+    child
       .rule((r) => {
         const row = r.vars({ clockSittingPart: sittingParts.bind({}) }).clockSittingPart;
         const key = { child: row.child, part: row.part, stage: row.stage };
