@@ -7,7 +7,7 @@
  * `#qti/package/media.ts`), put there by its caller before admission took each by its digest
  * (`heldEntriesOf` of `#qti/import/admit.ts`), so no stored row names bytes the store lacks;
  * then the rows of the whole batch are written by one call of the
- * uploader login's narrowest write that holds every relation they fill (`#qti/qti/logins.ts`): a
+ * uploader login's narrowest write that holds every relation they fill (`#qti/qti/logins.schema.ts`): a
  * batch of stimuli by `insertStimulusWrite`, of items and stimuli by `insertItemWrite`, of tests
  * alone by `insertTestWrite`, any other by `insertPackageWrite`, so an item's publish never names a
  * test relation (design T, "Writes"). Every row states its own package, so one call founds the
@@ -47,7 +47,7 @@ import type {
   insertTestWrite,
   itemTraitsOf,
   storedContentOf,
-} from "#qti/qti/logins.ts";
+} from "#qti/qti/logins.schema.ts";
 
 /**
  * Grizzle's call errors but the `refused` one, which the import names as a `PackagesRefused`.

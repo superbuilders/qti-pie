@@ -26,7 +26,7 @@ import type { PackagePath } from "#qti/qti/limits.ts";
 
 /**
  * Everything one package is written as: its name; every row of its insert, the facts of every
- * relation of `insertPackageWrite` (`#qti/qti/logins.ts`), `[]` where it has none; its media
+ * relation of `insertPackageWrite` (`#qti/qti/logins.schema.ts`), `[]` where it has none; its media
  * entries, whose bytes the store takes under the digests the `Media` rows state; its documents'
  * canonical texts; and its foreign item refs, whose traits the caller reads from the other
  * packages before it writes ({@link foreignTraitsOf}).

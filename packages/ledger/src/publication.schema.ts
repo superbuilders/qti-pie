@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema";
 import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
-import type { LoginLimit } from "@qti-pie/qti/qti/logins.ts";
-import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.ts";
+import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
+import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.schema.ts";
 import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { publisherSla } from "#ledger/publication.ts";
