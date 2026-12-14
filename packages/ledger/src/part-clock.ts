@@ -26,29 +26,7 @@ import * as g from "@bjornpagen/grizzle/schema";
 
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { asMicros, Micros, PartEndedBy, toMicros } from "#ledger/sittings.ts";
-import { TestPartTitle } from "../../qti/src/qti/tests.ts"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import { asMicros, Micros, PartEndedBy } from "#ledger/sittings.ts";
 import { PartTitle, PartQuestions, PartLimit, PartFloor, PartStanding } from "./part-clock.schema.ts"
 export * from "./part-clock.schema.ts"
 
@@ -205,7 +183,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .select(r.antijoin(enteredParts.bind({}), { child, part, stage }))
         .project({
           child,
-          counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
           part,
           stage,
           standing: PartStanding.make.entry({}),
@@ -221,7 +199,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartClock, key)))
         .project({
           ...key,
-          counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
           standing: PartStanding.make.open({}),
         });
     })
@@ -367,7 +345,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .select(r.antijoin(PartClock, key))
         .project({
           ...key,
-          counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
+          counted: Micros.of(g.Decimal.ofInteger(0n)),
           standing: PartStanding.make.ended({ at, by }),
         });
     })
