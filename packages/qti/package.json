@@ -49,19 +49,75 @@
 		"./test/run-database.ts": "./src/test/run-database.ts",
 		"./vocab/laws.ts": "./src/vocab/laws.ts",
 		"./qti/limits.schema.ts": "./src/qti/limits.schema.ts",
+		"./qti/limits.schema.g.js": {
+			"types": "./src/qti/limits.schema.g.d.ts",
+			"default": "./src/qti/limits.schema.g.js"
+		},
 		"./qti/rosters.schema.ts": "./src/qti/rosters.schema.ts",
+		"./qti/rosters.schema.g.js": {
+			"types": "./src/qti/rosters.schema.g.d.ts",
+			"default": "./src/qti/rosters.schema.g.js"
+		},
 		"./qti/schema.schema.ts": "./src/qti/schema.schema.ts",
+		"./qti/schema.schema.g.js": {
+			"types": "./src/qti/schema.schema.g.d.ts",
+			"default": "./src/qti/schema.schema.g.js"
+		},
 		"./qti/package.schema.ts": "./src/qti/package.schema.ts",
+		"./qti/package.schema.g.js": {
+			"types": "./src/qti/package.schema.g.d.ts",
+			"default": "./src/qti/package.schema.g.js"
+		},
 		"./qti/declarations.schema.ts": "./src/qti/declarations.schema.ts",
+		"./qti/declarations.schema.g.js": {
+			"types": "./src/qti/declarations.schema.g.d.ts",
+			"default": "./src/qti/declarations.schema.g.js"
+		},
 		"./qti/interactions.schema.ts": "./src/qti/interactions.schema.ts",
+		"./qti/interactions.schema.g.js": {
+			"types": "./src/qti/interactions.schema.g.d.ts",
+			"default": "./src/qti/interactions.schema.g.js"
+		},
 		"./qti/tests.schema.ts": "./src/qti/tests.schema.ts",
+		"./qti/tests.schema.g.js": {
+			"types": "./src/qti/tests.schema.g.d.ts",
+			"default": "./src/qti/tests.schema.g.js"
+		},
 		"./qti/operators.schema.ts": "./src/qti/operators.schema.ts",
+		"./qti/operators.schema.g.js": {
+			"types": "./src/qti/operators.schema.g.d.ts",
+			"default": "./src/qti/operators.schema.g.js"
+		},
 		"./qti/rubrics.schema.ts": "./src/qti/rubrics.schema.ts",
+		"./qti/rubrics.schema.g.js": {
+			"types": "./src/qti/rubrics.schema.g.d.ts",
+			"default": "./src/qti/rubrics.schema.g.js"
+		},
 		"./qti/references.schema.ts": "./src/qti/references.schema.ts",
+		"./qti/references.schema.g.js": {
+			"types": "./src/qti/references.schema.g.d.ts",
+			"default": "./src/qti/references.schema.g.js"
+		},
 		"./qti/stored.schema.ts": "./src/qti/stored.schema.ts",
+		"./qti/stored.schema.g.js": {
+			"types": "./src/qti/stored.schema.g.d.ts",
+			"default": "./src/qti/stored.schema.g.js"
+		},
 		"./qti/law-entries.schema.ts": "./src/qti/law-entries.schema.ts",
+		"./qti/law-entries.schema.g.js": {
+			"types": "./src/qti/law-entries.schema.g.d.ts",
+			"default": "./src/qti/law-entries.schema.g.js"
+		},
 		"./qti/traits.schema.ts": "./src/qti/traits.schema.ts",
-		"./level.schema.ts": "./src/level.schema.ts"
+		"./qti/traits.schema.g.js": {
+			"types": "./src/qti/traits.schema.g.d.ts",
+			"default": "./src/qti/traits.schema.g.js"
+		},
+		"./level.schema.ts": "./src/level.schema.ts",
+		"./level.schema.g.js": {
+			"types": "./src/level.schema.g.d.ts",
+			"default": "./src/level.schema.g.js"
+		}
 	},
 	"scripts": {
 		"typecheck": "toolchain-typecheck",

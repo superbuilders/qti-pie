@@ -7,6 +7,10 @@
  * brought into qti and processing; this refuses it. A stylesheet or other asset key keeps its own
  * extension and is no module; the package's own entry, `.`, names no file.
  *
+ * Each schema module's export (`./x.schema.ts`) has its generated pair beside it (`./x.schema.g.js`, the module
+ * `grizzle generate` writes, its types and its code), unless a pattern key (`./*`) exports both: a consumer of a schema
+ * module imports its generated module, and a manifest a codemod copies as given must name it.
+ *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
@@ -48,6 +52,17 @@ const manifests = readdirSync(path.join(root, "packages"), { withFileTypes: true
   });
 
 /**
+ * Each package's export keys, as written.
+ */
+const keysOf = (file: string): readonly string[] => {
+  const read: unknown = JSON.parse(readFileSync(path.join(root, file), "utf8"));
+  const exports =
+    typeof read === "object" && read !== null && "exports" in read ? read.exports : undefined;
+
+  return typeof exports === "object" && exports !== null ? Object.keys(exports) : [];
+};
+
+/**
  * Whether a module's key carries its target's extension.
  *
  * @param entry - The export's key and target.
@@ -68,5 +83,21 @@ describe("export keys", () => {
     });
 
     assert.deepStrictEqual(mixed, []);
+  });
+
+  it("give every schema module's export its generated pair", () => {
+    const unpaired = manifests.flatMap(({ file }) => {
+      const keys = keysOf(file);
+      const patterned = keys.includes("./*");
+
+      return patterned
+        ? []
+        : keys
+            .filter((key) => key.endsWith(".schema.ts"))
+            .filter((key) => !keys.includes(`${key.slice(0, -".ts".length)}.g.js`))
+            .map((key) => `${file}: ${key} has no ${key.slice(0, -".ts".length)}.g.js`);
+    });
+
+    assert.deepStrictEqual(unpaired, []);
   });
 });
