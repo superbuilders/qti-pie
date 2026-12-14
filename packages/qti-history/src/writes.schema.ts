@@ -1,8 +1,10 @@
 /**
- * QTI's write side (v1 qti-history/src/logins.ts and feedback.ts): the update programs of the
- * writer_app, metadata_app and loader_app logins, the reads only those logins hold, and their
- * workload arrays, which the lane lead wires into the principals of logins.schema.ts. Reads the
- * reader holds too are reads.schema.ts's, imported by v1 name.
+ * Timeback's write side: the update programs of the writer_app, metadata_app and loader_app
+ * logins, the reads only those logins hold, and their workload arrays, which the principals of
+ * `#qti-history/logins.schema.ts` hold. Reads the reader holds too are
+ * `#qti-history/reads-keys.schema.ts`'s.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

@@ -4,9 +4,9 @@
  * line, its keys the table's column names, its times UTC with an offset), each row as it is,
  * through {@link feedbackFactsOf} and the loader's `feedbackLoad`
  * (`#qti-history/writes-feedback.schema.ts`, served by its generated module), one call a shard,
- * each by the loader's SLA. It answers how many rows it loaded and the greatest row id, which the freeze's
- * `floorWrite` states as `feedbackOrdinal`, so every feedback this store creates is placed after
- * every loaded one ("Created after the load"). Feedback loads last in the runbook, after the
+ * each by the loader's SLA. It answers how many rows it loaded and the greatest row id, which the
+ * freeze's `floorWrite` states as `feedbackOrdinal`, so every feedback this store creates is placed
+ * after every loaded one ("Created after the load"). Feedback loads last in the runbook, after the
  * documents.
  *
  * A shard's rows are PII (a user's id and their text): nothing here logs or names a row's value.

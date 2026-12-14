@@ -6,15 +6,15 @@
  * over stored fields are `#qti-history/laws.schema.ts`'s; this module states the lock groups, the
  * derived relations, and the three levels:
  *
- * - **{@link TimebackStored}** (`qti_timeback`): every stored relation, its lock groups and the laws
- *   over stored fields, over the rubric versions' level, `Rubrics`
+ * - **{@link TimebackStored}** (`${root}_timeback`): every stored relation, its lock groups and the
+ *   laws over stored fields, over the rubric versions' level, `Rubrics`
  *   (`@qti-pie/ledger/rubrics.schema.ts`), the one level of rubric versions the ledger extends too:
  *   each rubric version an item version's package applies is stored as the ledger stores it, so a
  *   grading reads an item's own versions by its document's key and compiles the item against them
  *   (QTI-service's rubric option (B)).
- * - **{@link Timeback}** (`qti_current_revisions`): the derived relations over the stored ones (each
- *   key's {@link CurrentChange} and {@link LiveEntry}, a change's step, a version's change) and the
- *   laws over them.
+ * - **{@link Timeback}** (`${root}_current_revisions`): the derived relations over the stored ones
+ *   (each key's {@link CurrentChange} and {@link LiveEntry}, a change's step, a version's change)
+ *   and the laws over them.
  * - **{@link TimebackLists}** (`qti`, the installation's root): {@link LiveFacet} and
  *   {@link LiveOwner}, derived over the stored {@link LiveEntry}, which grizzle admits only a level
  *   above the relation it reads, and the law that a live key has one current owner. Every login of

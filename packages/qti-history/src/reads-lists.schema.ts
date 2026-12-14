@@ -1,5 +1,5 @@
 /**
- * QTI's live lists (v1 qti-history/src/logins.ts): a kind's live listing in every sort, paged, and
+ * Timeback's live lists: a kind's live listing in every sort, paged, and
  * the replies of one page's keys, the reader's (O(log n + size) a window); and the reads whose cost
  * the kind's live keys bound, the scan login's: the live count, the items' search (`query=`, a
  * folded substring) and the tests' and stimuli's pattern search (`query=`, a pattern), each paged,
@@ -11,6 +11,8 @@
  * order against the sort (`column ASC, id DESC`). One index, the sort ascending and its ties
  * descending, serves a sort read either way. Identifiers are distinct among a kind's live keys, so
  * an identifier order's ties, none, are broken by `at` alone.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

@@ -1,13 +1,15 @@
 /**
- * QTI's keyed reads (v1 qti-history/src/logins.ts and feedback.ts, ledger/src/rubrics.ts): every
- * read of the reader login whose cost the keys its call names bound, O(k log n) for the k keys it
- * names. A key's reply, a version's source and grading read, a key's history, the media and module
- * verdicts a write reads, a test's `/questions` and the pairing read of a kind's keys. The writer
- * and the loader serve the ones v1's workloads list beside their writes.
+ * Timeback's keyed reads: every read of the reader login whose cost the keys its call names
+ * bound, O(k log n) for the k keys it names. A key's reply, a version's source and grading read
+ * (its rubric versions as the ledger stores them), a key's history, the media and module verdicts a
+ * write reads, a feedback by its identifier, a test's `/questions` and the pairing read of a kind's
+ * keys. The writer and the loader serve the ones their workloads list beside their writes.
  *
  * A nested relation's child is a rule body over the parent's row (`row`'s attributes as terms,
- * reading no variable), built by the functions below as v1's attachment builders were, so one child
+ * reading no variable), built by the functions below, so one child
  * is written once wherever it nests.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

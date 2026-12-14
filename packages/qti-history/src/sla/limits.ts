@@ -17,7 +17,11 @@ import { contentBytesOf } from "@qti-pie/qti/import/bulk.ts";
 import type { CallLimits } from "@qti-pie/qti/import/bulk.ts";
 import type { Admitted } from "@qti-pie/qti/import/package.ts";
 import type { Loaded } from "@qti-pie/qti/import/pool.ts";
-import { timebackLoaderRate, timebackLoaderSla, wireBytesPerMs } from "#qti-history/logins.schema.ts";
+import {
+  timebackLoaderRate,
+  timebackLoaderSla,
+  wireBytesPerMs,
+} from "#qti-history/logins.schema.ts";
 
 /**
  * The lock table's entries one `loadItemPublished` call held at its peak, by kind: grizzle's

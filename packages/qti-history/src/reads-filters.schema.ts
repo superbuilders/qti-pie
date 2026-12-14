@@ -48,6 +48,8 @@
  * heading is its projection's, each attribute a variable's type, so a constant's field
  * (`ListTextField.handle(...)` in v1) or the call's kind is a variable its selection holds equal to
  * the constant or the parameter.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

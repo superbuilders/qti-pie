@@ -1,13 +1,15 @@
 /**
- * The reader's and the scan login's workloads (v1 qti-history/src/logins.ts `readerMembers`,
- * `scanMembers`), in v1's order: the reads whose cost the call's input bounds, and the list reads
- * whose cost the store's data bounds. The programs are reads-keys.schema.ts's (keyed GETs),
- * reads-lists.schema.ts's (live lists), reads-facets.schema.ts's (one index range a page) and
- * reads-filters.schema.ts's (filters).
+ * The reader's and the scan login's workloads: the reads whose cost the call's input bounds
+ * (`readerReads`), and the list reads whose cost the store's data bounds (`scanReads`). The
+ * programs are `#qti-history/reads-keys.schema.ts`'s (keyed GETs),
+ * `#qti-history/reads-lists.schema.ts`'s (live lists), `#qti-history/reads-facets.schema.ts`'s (one
+ * index range a page) and `#qti-history/reads-filters.schema.ts`'s (filters).
  *
  * The queries a member reads bound (`bind`) beside its own are listed apart (`readerBoundReads`,
- * `scanBoundReads`): no caller calls them, and each is a declaration of its own in Next, where v1
- * inlined it.
+ * `scanBoundReads`): no caller calls them, and each is a declaration of its own, which its
+ * principal reads.
+ *
+ * @module
  */
 
 import { facetedOf, facetPageMembers, facetScanMembers } from "#qti-history/reads-facets.schema.ts";

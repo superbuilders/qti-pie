@@ -1,8 +1,10 @@
 /**
- * QTI's write programs' shared parts (v1 qti-history/src/logins.ts and qti/src/qti/logins.ts): the
+ * Timeback's write programs' shared parts: pantry's publishes over the installation's level, the
  * clock a write stamps, the successor of a seq and of a revision, and each family of facts a write
  * states as relation parameters of its call's rows, one transition a family, so a program is the
  * parallel composition of the families it inserts and every relation is inserted once a program.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";
@@ -471,8 +473,9 @@ export const rawXmlFacts = g
  * and a text that is no canonical base64 is refused before the write. Every write that states a
  * version stores the SHA-256 of the decoded bytes as `VersionSent.sent`, never the bytes themselves
  * (QTI-service's ruling K), so a PUT compares and stores what a create, a revival and a load store.
- * Next has no base64 pattern form (v1's `g.base64Text`); this is its language as a regular
- * expression: groups of four, the last padded, its final character's unused bits zero.
+ * Grizzle's `g.base64` (RFC 4648 §4, padded) admits a final character whose unused bits are set,
+ * which no canonical text holds; this is canonical base64's language as a regular expression:
+ * groups of four, the last padded, its final character's unused bits zero.
  */
 export const SentKey = g.str.matching(
   g.regex("^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"),

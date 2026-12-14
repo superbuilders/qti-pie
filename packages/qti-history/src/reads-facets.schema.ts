@@ -21,9 +21,10 @@
  * compares with the cut bound as with the whole, since they differ, or one ends, within those
  * bytes.
  *
- * V1's `LiveFacet` is one relation an arm here (lists.schema.ts), so a list of one facet value is a
- * union of one rule an arm, each held to its facet by the call's `facet`: PostgreSQL reads only the
- * arm whose facet the call names.
+ * A list of one facet value reads `LiveFacet`'s range of the call's facet and value, by the value's
+ * digest.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

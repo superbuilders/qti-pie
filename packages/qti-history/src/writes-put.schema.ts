@@ -1,9 +1,11 @@
 /**
- * TimeBack's PUT of an item, a test or a stimulus (v1 qti-history/src/logins.ts, lane
- * TIMEBACK-PERF's D1): decided and written in one call under the key's unit lock, whatever another
- * call did before it took the lock, no host read before it. Its one decision is made once, before
- * it writes: the parts below are queries, each bound to a relation parameter of the write (`bind`),
- * so every part reads one state, and every rule that writes reads the parts it is bound.
+ * TimeBack's PUT of an item, a test or a stimulus (lane TIMEBACK-PERF's D1): decided and written in
+ * one call under the key's unit lock, whatever another call did before it took the lock, no host
+ * read before it. Its one decision is made once, before it writes: the parts below are queries,
+ * each bound to a relation parameter of the write (`bind`), so every part reads one state, and
+ * every rule that writes reads the parts it is bound.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

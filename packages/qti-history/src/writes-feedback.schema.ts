@@ -1,8 +1,10 @@
 /**
- * TimeBack's feedback (v1 qti-history/src/feedback.ts): a create, the withdrawals of a row that
- * names no question, of one that names a question and leaves the item's approval as it is, and of
- * one that clears it in the same call, the bulk load, and the reads only the writer and the loader
- * hold.
+ * TimeBack's feedback (the host side is `#qti-history/feedback.ts`): a create, the withdrawals of a
+ * row that names no question, of one that names a question and leaves the item's approval as it is,
+ * and of one that clears it in the same call, the bulk load, and the reads only the writer and the
+ * loader hold.
+ *
+ * @module
  */
 
 import * as g from "@bjornpagen/grizzle/schema";

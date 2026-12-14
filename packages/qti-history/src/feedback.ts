@@ -24,11 +24,11 @@
  *   serializes them as TimeBack's `timestamptz(3)` did, rounded to milliseconds), `__v` 0, each
  *   read back. The question route's `humanApproved: true` with a `questionId` first marks the item,
  *   as TimeBack does, in a call of its own before the create.
- * - **markHumanApproved(questionId, value)**: `#qti-history/logins.ts`'s `itemsMetadataWrite` with
- *   one edit, on the writer's login: the item's live change followed by one that sets the patched
- *   metadata, keeps `version` (TimeBack's `__v`), moves `updatedAt` to the clock and raises the
- *   revision (the ETag). It answers the matched count, 1 for a live item and 0 for none, with no
- *   owner check; where the patch leaves the metadata as it is, the caller writes nothing and
+ * - **markHumanApproved(questionId, value)**: `#qti-history/writes.schema.ts`'s `itemsMetadataWrite`
+ *   with one edit, on the writer's login: the item's live change followed by one that sets the
+ *   patched metadata, keeps `version` (TimeBack's `__v`), moves `updatedAt` to the clock and raises
+ *   the revision (the ETag). It answers the matched count, 1 for a live item and 0 for none, with
+ *   no owner check; where the patch leaves the metadata as it is, the caller writes nothing and
  *   answers 1, as TimeBack's `patchMetadata` writes no row it leaves unchanged.
  * - **DELETE `/feedback/:id`**: the caller reads `liveFeedbackOf` (none: 404), then
  *   `feedbackQuestionOf` and, for a feedback that names a question, `documentOf` the item, and

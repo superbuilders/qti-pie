@@ -63,7 +63,8 @@ export interface FilledSlot {
 
 /**
  * A slot of a reply's text that a media file fills, as a GET's reply and `replyAt` of
- * `#qti-history/logins.ts` deliver a source's and a body's: its range and the digest of its file.
+ * `#qti-history/reads-keys.schema.ts` deliver a source's and a body's: its range and the digest of
+ * its file.
  */
 export interface DigestSlot extends ReplySlot {
   readonly mediaDigest: g.Sha256;
@@ -94,7 +95,7 @@ export type AddressOf = (mediaDigest: g.Sha256) => string;
 
 /**
  * A reply as a GET (`itemReplyOf`, `stimulusReplyOf`, `testReplyOf`) and `replyAt` of
- * `#qti-history/logins.ts` deliver it (Echo): its three stored
+ * `#qti-history/reads-keys.schema.ts` deliver it (Echo): its three stored
  * texts as bytes, the version's source (`rawXml`), its content JSON and its body, and each text's
  * slots, each one relation's range.
  */
@@ -142,8 +143,8 @@ const onceEach = (addressOf: AddressOf): AddressOf => {
 
 /**
  * A reply's body as served: each media slot filled with the address of its file, one address a
- * digest. A listing (`testItemListingsOf` of `#qti-history/logins.ts`) serves its `title` and
- * `type` from it, so a slot there is filled as an item's GET fills it.
+ * digest. A listing (`testItemListingsOf` of `#qti-history/reads-keys.schema.ts`) serves its
+ * `title` and `type` from it, so a slot there is filled as an item's GET fills it.
  *
  * @param reply - The body and its slots.
  * @param addressOf - The host's address of a file's digest.
