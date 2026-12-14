@@ -33,6 +33,7 @@
  *
  * @module
  */
+import { learnerPinOf } from "#ledger/ledger.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
@@ -100,8 +101,10 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The call's replies whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the reply read.
    */
-  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading), child: delivery.learner.type }).rule((r, p) => {
+  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading) }).rule((r, p) => {
     const replies = p.replies;
+    const pin = learnerPinOf(delivery.learner);
+    const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const {
       at: named,
       grader,
@@ -116,6 +119,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
     const { class: operatorClass } = r.vars({ repliedApplication: f.RecordedApplication }).repliedApplication;
 
     return r
+      .atom(pin.mapping, bindings)
       .atom(replies, {
         at: named,
         grader,
@@ -126,12 +130,12 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
         request,
         stage,
       })
-      .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+      .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
       .select(g.eq(g.epochMicros(at), named))
       .project({
         at,
-        child: p.child,
+        child,
         class: operatorClass,
         grader,
         operator,

@@ -15,34 +15,29 @@ import { SittingStanding } from "#ledger/sittings.schema.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**
- * The ledger's subject sittings, the `sittings` relation parameter every sitting builder reads: a
- * sitting by its key, the learner and the stage that holds it (TestSession's for a test,
- * ItemSession's for an item's stage). Each application binds it once per program to its own query;
- * a write that names an item session binds it to {@link sittingOfSessionOf}. The learner is the
- * level's own type (`ledgerOf`'s `learner`).
- *
- * @param delivery The Delivery level, whose learner type `child` is.
- * @returns The heading.
+ * The ledger's subject sittings, the `sittings` relation parameter every sitting builder reads and the head of the
+ * sittings query every read factory takes: a sitting by its key, the stage that holds it (TestSession's for a test,
+ * ItemSession's for an item's stage). It names no learner: a program's learner is the session's own, pinned through the
+ * application's binding (`learnerPinOf`), and a sitting is matched to it by (that learner, `stage`), so a sitting that
+ * is not the session's learner's reaches nothing. Each application binds it once per program to its own query (metis's
+ * claim-pinned `sessionOpenSitting`).
  */
-export const sittingHeadingOf = (delivery: DeliveryLevel) => ({ child: delivery.learner.type, stage: SittingKey }) as const;
+export const sittingHeading = { stage: SittingKey } as const;
 
 /**
  * The take's sittings, the `taken` relation parameter its writes read
- * (`#ledger/sitting-programs.ts` take): a sitting an application's decision made, by its key
- * ({@link sittingHeadingOf}), its test, the package and the path TestSession names it by, and its
+ * (`#ledger/sitting-programs.schema.ts` take): a sitting an application's decision made, by its key
+ * ({@link sittingHeading}), its test, the package and the path TestSession names it by, and its
  * decision's seed, which its item sessions' seeds derive from. The application binds it once, to
  * its query of what its decision wrote, for the take and its own writes of the same sittings alike.
- *
- * @param delivery The Delivery level, whose learner type `child` is.
- * @returns The heading.
+ * Its learner is the session's, pinned, never a column.
  */
-export const takenHeadingOf = (delivery: DeliveryLevel) =>
-  ({
-    ...sittingHeadingOf(delivery),
-    package: PackageName,
-    path: EntryPath,
-    seed: DecisionSeed,
-  }) as const;
+export const takenHeading = {
+  ...sittingHeading,
+  package: PackageName,
+  path: EntryPath,
+  seed: DecisionSeed,
+} as const;
 
 /**
  * Each of the call's sittings with its standing (`SittingStanding`): `unstarted` before its first
@@ -197,12 +192,10 @@ export const unendedSittingsOf = perLevel((delivery: DeliveryLevel) => {
 /**
  * The parts a close reads the members of, the `parts` relation parameter: each a sitting's part by
  * its place (`PartEnd.part`, the part's `TestPart.start`), which a grade's read binds to the parts
- * the end it grades would end, and the end's write to the parts it has just ended.
- *
- * @param delivery The Delivery level, whose learner type `child` is.
- * @returns The heading.
+ * the end it grades would end, and the end's write to the parts it has just ended. Its learner is
+ * the session's, pinned, never a column.
  */
-export const partHeadingOf = (delivery: DeliveryLevel) => ({ ...sittingHeadingOf(delivery), part: g.natural }) as const;
+export const partHeading = { ...sittingHeading, part: g.natural } as const;
 
 /**
  * Each item session of the call's sittings that has a save, with its latest save's instant.

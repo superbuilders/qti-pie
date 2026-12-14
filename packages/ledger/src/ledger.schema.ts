@@ -70,6 +70,50 @@ export interface LearnerBinding<
 export type AnyLearnerBinding = LearnerBinding<LearnerType, g.Heading, string, g.Heading>;
 
 /**
+ * The session's learner, pinned, for every learner-keyed program: a rule takes `mapping` as a source
+ * (`r.vars({ sessionLearner: pin.mapping }).sessionLearner`), `pin.of(row)` gives the learner and the mapping's bindings,
+ * and the atom `r.atom(pin.mapping, bindings)` holds the claim column to the session's claim, so the learner is the one
+ * the session's claim maps to and no caller names it (grizzle refuses a scoped program any parameter reaching the
+ * learner type). The ledger stands over the binding's layer, so its layer and every one above it reach the mapping;
+ * the mapping is handed to rules as a relation of no name their layer's names must hold (`never`), since a level's
+ * names are typed by its own record and the binding's mapping is the application's, which no qti-pie level names.
+ * grizzle's describe and compile check the reach at run time. The binding's `columns` holds the learner column to the
+ * learner type, which a rule's variable row of the widened mapping does not show: the learner is read at that type.
+ *
+ * @param binding - The application's learner, a level's `learner`.
+ * @returns The mapping as a rule's source, and the pin of a variable row of it.
+ * @throws Error The mapping's row has no learner column: what the binding's types refuse.
+ */
+export const learnerPinOf = (binding: AnyLearnerBinding) => {
+  const [claimColumn, learnerColumn] = binding.columns(binding.mapping.row);
+  const claim = binding.claims.claim[binding.claimKey];
+  if (claim === undefined) {
+    throw new Error(`the learner's claims ${binding.claims.name} have no claim ${binding.claimKey}: give the binding one`);
+  }
+  const mapping = binding.mapping as g.Relation<never, g.Heading, g.Mode>;
+  const of = (row: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], string> | undefined }) => {
+    const learner = row[learnerColumn.attribute];
+    if (learner === undefined) {
+      throw new Error(
+        `the learner's mapping ${binding.mapping.name} has no column ${learnerColumn.attribute}: give the binding the ` +
+          "mapping's own learner column",
+      );
+    }
+    // The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
+    // id is not a literal, so it is typed as reading none, as the mapping is typed as naming none.
+    const child = learner as g.Expr<LearnerType["ty"], never>;
+    const bindings: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], never> } = {
+      [claimColumn.attribute]: claim,
+      [learnerColumn.attribute]: child,
+    };
+
+    return { bindings, child };
+  };
+
+  return { mapping, of };
+};
+
+/**
  * The read a nested relation's child is (`.nest({ name: (child, outer) => ... })`): rules over its
  * parent's layer `N`, with its parent's parameters `P`. grizzle names it `Read`, unexported, so a
  * module that states a child once for several parents types it from `g.QueryBody`.
