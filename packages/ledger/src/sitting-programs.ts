@@ -132,7 +132,7 @@ import {
 } from "#ledger/sittings.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.ts";
 import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
@@ -203,7 +203,7 @@ export const presenceWrites = {
  * every `child` parameter and heading is typed by (`delivery.learner`). A level's relations are
  * named by their own names, whatever its root, so one builder serves every installation.
  */
-export type DeliveryLevel = DeliveryLevelOf<string, LearnerType>;
+export type DeliveryLevel = DeliveryLevelOf<string, AnyLearnerBinding>;
 
 /**
  * The names of the relations a rule over the delivery level reads.

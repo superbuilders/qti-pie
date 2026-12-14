@@ -40,7 +40,7 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
  */
 export type AttemptKey = Readonly<{
   at: OuterTerm<Instant>;
-  child: OuterTerm<DeliveryLevel["learner"]>;
+  child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;
   stage: OuterTerm<typeof SittingKey>;
@@ -50,7 +50,7 @@ export type AttemptKey = Readonly<{
  * An item session's key as a parent row carries it.
  */
 export type SessionTerms = Readonly<{
-  child: OuterTerm<DeliveryLevel["learner"]>;
+  child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;
   stage: OuterTerm<typeof SittingKey>;

@@ -170,7 +170,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    * The call's replies whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the reply read.
    */
-  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading), child: delivery.learner }).rule((r, p) => {
+  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading), child: delivery.learner.type }).rule((r, p) => {
     const replies = p.replies;
     const {
       at: named,
@@ -217,7 +217,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
    * The call's declines whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the decline read.
    */
-  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading), child: delivery.learner }).rule((r, p) => {
+  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading), child: delivery.learner.type }).rule((r, p) => {
     const declines = p.declines;
     const {
       at: named,
@@ -260,7 +260,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       });
   });
 
-  const record = g.transition(delivery.layer).params({ child: delivery.learner, replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
+  const record = g.transition(delivery.layer).params({ child: delivery.learner.type, replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
       (r, p) => {
         const replied = pendingReplies.bind({
           child: p.child,

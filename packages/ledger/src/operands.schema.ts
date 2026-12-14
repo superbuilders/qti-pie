@@ -4,7 +4,7 @@ import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { ReplyKind } from "#ledger/evaluations.schema.ts"
 import { QtiValue } from "#ledger/scalars.schema.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * Each recorded application's request operands at an attempt, as a plain query: a relation of this
@@ -14,7 +14,7 @@ import type { LearnerType } from "#ledger/ledger.schema.ts";
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<string, LearnerType>) => {
+export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const {
     ApplicationDemand,
     ApplicationResponse,
@@ -161,7 +161,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
  * @param ledger - The ledger level.
  * @returns The derived relations, the laws, and every query built here (`declarations`).
  */
-export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, LearnerType>) => {
+export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const {
     ApplicationLiteral,
     ApplicationRubric,

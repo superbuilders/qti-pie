@@ -5,7 +5,7 @@ import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
-import type { LearnerType, LedgerLevel } from "#ledger/ledger.schema.ts"
+import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
 import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.schema.ts"
 import { applicationOperandRelationsOf } from "#ledger/operands.schema.ts"
 import { resultRelationsOf } from "#ledger/results.schema.ts"
@@ -71,7 +71,7 @@ export const PieceEnd = named(
  * @returns The Delivery level: its layer, and its relations by name, the levels' below it among
  *   them; and `declarations`, every query and inner layer the levels to it build that no level record carries.
  */
-export const deliveryOf = <const Root extends string, const Learner extends LearnerType>(
+export const deliveryOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
   base: LedgerLevel<Root, Learner>,
 ) => {
@@ -2255,7 +2255,7 @@ const SittingOrderRules = g
 /**
  * The Delivery level of the installation whose root is `Root`.
  */
-export type DeliveryLevel<Root extends string, Learner extends LearnerType> = ReturnType<
+export type DeliveryLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<
   typeof deliveryOf<Root, Learner>
 >;
 

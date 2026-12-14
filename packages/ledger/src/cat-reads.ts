@@ -93,7 +93,7 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
  */
 export const catPriorDataHeadingOf = (delivery: DeliveryLevel) =>
   ({
-    child: delivery.learner,
+    child: delivery.learner.type,
     k: g.natural,
     key: anyText,
     section: g.natural,
@@ -148,7 +148,7 @@ type NaturalTerm = OuterTerm<typeof g.natural>;
  * and section's place, its submission and its number.
  */
 type ReportedTerms = Readonly<{
-  child: OuterTerm<DeliveryLevel["learner"]>;
+  child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   o: NaturalTerm;
   s: NaturalTerm;
   section: NaturalTerm;
@@ -878,7 +878,7 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
 
   return g
     .query("catInputs", delivery.layer)
-    .params({ child: delivery.learner, stage: SittingKey, ...catPriorDataParamsOf(delivery) })
+    .params({ child: delivery.learner.type, stage: SittingKey, ...catPriorDataParamsOf(delivery) })
     .rule((r, p) => {
       const { package: pkg, path: test, seed } = r.vars({ catTest: f.TestSession }).catTest;
       const { section } = r.vars({ catTestAdaptive: f.AdaptiveSection }).catTestAdaptive;
@@ -958,7 +958,7 @@ export const catLuidOf = (delivery: DeliveryLevel) => {
   return g
     .query("catLuid", delivery.layer)
     .params({
-      child: delivery.learner,
+      child: delivery.learner.type,
       engine: CatSession.heading.engine,
       identifier: CatSession.heading.identifier,
     })

@@ -42,20 +42,20 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
 import type { SittingKey } from "#ledger/keys.schema.ts";
-import type { ChildRead, LearnerType } from "#ledger/ledger.schema.ts";
+import type { ChildRead, AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 export * from "#ledger/session-control.schema.ts"
 
 /**
  * The relations of the Delivery level, which an item session's read reads.
  */
-type DeliveryName = keyof DeliveryLevel<string, LearnerType>["relations"] & string;
+type DeliveryName = keyof DeliveryLevel<string, AnyLearnerBinding>["relations"] & string;
 
 /**
  * An item session's key as a parent row carries it: its child, its sitting and its item, each a
  * term of the parent's attribute.
  */
 export type SessionKey = Readonly<{
-  child: g.Expr<DeliveryLevel<string, LearnerType>["learner"]["ty"], never>;
+  child: g.Expr<DeliveryLevel<string, AnyLearnerBinding>["learner"]["type"]["ty"], never>;
   package: g.Expr<(typeof PackageName)["ty"], never>;
   path: g.Expr<(typeof EntryPath)["ty"], never>;
   stage: g.Expr<(typeof SittingKey)["ty"], never>;
@@ -92,7 +92,7 @@ const keyOf = (key: SessionKey) => ({
  * @returns The session's control as a nested relation's rules, given its read and the session's
  *   key its parent row carries: one row, its parent nesting it `g.many`, with `left` nested.
  */
-export const sessionControlOf = (delivery: DeliveryLevel<string, LearnerType>) => {
+export const sessionControlOf = (delivery: DeliveryLevel<string, AnyLearnerBinding>) => {
   const {
     CountedAttempt,
     ItemMode,

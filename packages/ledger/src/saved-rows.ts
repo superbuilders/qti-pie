@@ -23,7 +23,7 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.ts";
  * A sitting's key as a parent row carries it: its child and its stage.
  */
 export type SittingTerms = Readonly<{
-  child: OuterTerm<DeliveryLevel["learner"]>;
+  child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   stage: OuterTerm<typeof SittingKey>;
 }>;
 
@@ -32,7 +32,7 @@ export type SittingTerms = Readonly<{
  */
 type SaveKey = Readonly<{
   at: OuterTerm<Instant>;
-  child: OuterTerm<DeliveryLevel["learner"]>;
+  child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;
   stage: OuterTerm<typeof SittingKey>;

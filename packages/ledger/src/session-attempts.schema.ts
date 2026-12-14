@@ -2,7 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { QtiValue } from "#ledger/scalars.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * The responses an End Attempt binds whose `count-attempt` is false, by their item's package and
@@ -17,7 +17,7 @@ import type { LearnerType } from "#ledger/ledger.schema.ts";
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<string, LearnerType>) => {
+export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { Interaction, UncountingEndAttempt } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
@@ -39,7 +39,7 @@ export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<s
  * @param ledger - The ledger level.
  * @returns The query (`query`), and it with every query it reads (`declarations`).
  */
-export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<string, LearnerType>) => {
+export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
   const uncountingQuery = uncountingResponsesOf(`${queryName}Uncounting`, ledger);
   const uncountingResponses = uncountingQuery.bind({});
@@ -84,7 +84,7 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<string, LearnerType>) => {
+export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
@@ -104,7 +104,7 @@ export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<str
  * @param ledger - The ledger level.
  * @returns The derived relations, and every query built here (`declarations`).
  */
-export const sessionAttemptsOf = (ledger: SessionsLevel<string, LearnerType>) => {
+export const sessionAttemptsOf = (ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   /**
    * Each attempt the built-in `numAttempts` counts: every attempt but those ended through a hint
    * that counts none.

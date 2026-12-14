@@ -4,7 +4,7 @@ import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { endedMembersOf } from "#ledger/part-ends.schema.ts"
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.schema.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * The Delivery level's relations of each item session's control over the ledger `ledger`, and
@@ -13,7 +13,7 @@ import type { LearnerType } from "#ledger/ledger.schema.ts";
  * @param ledger - The ledger level.
  * @returns The derived relations, their laws, and every query built here (`declarations`).
  */
-export const sessionControlsOf = (ledger: SessionsLevel<string, LearnerType>) => {
+export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { ItemMode, ItemSession, MemberControl, StageControl, TestSession } = ledger.relations;
 
   /**

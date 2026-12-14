@@ -3,7 +3,7 @@ import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import type { partEndsOf } from "#ledger/part-ends.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts";
+import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * Each recorded application of an attempt that waits for its evaluation, as a plain query, with its
@@ -22,7 +22,7 @@ import type { LearnerType } from "#ledger/ledger.schema.ts";
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const pendingApplicationsOf = (queryName: string, ledger: SessionsLevel<string, LearnerType>) => {
+export const pendingApplicationsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { ApplicationDemand, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
@@ -87,7 +87,7 @@ export const AttemptStatus = g.unorderedEnumeration("AttemptStatus", [
  * @returns The roster, the derived relations, SittingFinal's laws, and every query built here (`declarations`).
  */
 export const resultRelationsOf = (
-  ledger: SessionsLevel<string, LearnerType>,
+  ledger: SessionsLevel<string, AnyLearnerBinding>,
   sittingEnds: ReturnType<typeof partEndsOf>["sittingEnds"],
 ) => {
   const { ProcessedAttempt, ResponseSnapshot, SittingFinal, TestOutcomeRun, TestSession } =

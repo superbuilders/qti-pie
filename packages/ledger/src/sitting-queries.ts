@@ -23,7 +23,7 @@ import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.
  * @param delivery The Delivery level, whose learner type `child` is.
  * @returns The heading.
  */
-export const sittingHeadingOf = (delivery: DeliveryLevel) => ({ child: delivery.learner, stage: SittingKey }) as const;
+export const sittingHeadingOf = (delivery: DeliveryLevel) => ({ child: delivery.learner.type, stage: SittingKey }) as const;
 
 /**
  * The take's sittings, the `taken` relation parameter its writes read
@@ -138,7 +138,7 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
     .params({
       package: ResponseSnapshot.heading.package,
       path: ResponseSnapshot.heading.path,
-      child: delivery.learner,
+      child: delivery.learner.type,
       stage: ResponseSnapshot.heading.stage,
     })
     .rule((r, p) => {
