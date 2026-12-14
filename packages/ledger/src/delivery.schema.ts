@@ -1078,7 +1078,7 @@ const MinimumEndRules = g
         const { banked, during } = r.vars({ minimumClock: PartClock }).minimumClock;
 
         return r
-          .atom(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
+          .atom(PartEnd, { by: PartEndBy.value.candidate, child, part, stage })
           .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .atom(PartClock, { banked, child, during, part, stage })
           .project({
@@ -1100,7 +1100,7 @@ const MinimumEndRules = g
         const { micros } = r.vars({ minimumOfUnclockedEnd: sittingMinimums.bind({}) }).minimumOfUnclockedEnd;
 
         return r
-          .atom(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
+          .atom(PartEnd, { by: PartEndBy.value.candidate, child, part, stage })
           .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
@@ -1770,7 +1770,7 @@ const SittingOrderRules = g
 
         return r
           .atom(TestVisit, { at: earlier, child, k, stage })
-          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("candidate"), child, k, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.candidate, child, k, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
@@ -1788,7 +1788,7 @@ const SittingOrderRules = g
 
         return r
           .atom(TestVisit, { at: earlier, child, stage })
-          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("candidate"), child, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.candidate, child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(true) });
       })
       .rule((r) => {
@@ -1797,7 +1797,7 @@ const SittingOrderRules = g
 
         return r
           .atom(TestVisit, { at: earlier, child, stage })
-          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.handle("event"), child, stage })
+          .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.event, child, stage })
           .project({ child, earlier, later, stage, strict: g.bool.of(false) });
       })
       .rule((r) => {
@@ -1878,7 +1878,7 @@ const SittingOrderRules = g
           path,
         })
         .atom(SittingPart, {
-          navigation: NavigationMode.handle("linear"),
+          navigation: NavigationMode.value.linear,
           package: pkg,
           path,
           start: part,

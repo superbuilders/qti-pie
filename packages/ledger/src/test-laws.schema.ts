@@ -289,7 +289,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("simultaneous"),
+        submission: SubmissionMode.value.simultaneous,
       })
       .project({ child, part, stage });
   });
@@ -310,7 +310,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("simultaneous"),
+        submission: SubmissionMode.value.simultaneous,
       })
       .project({ child, package: pkg, path, stage });
   });
@@ -332,11 +332,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(PartEnd, { child, part, stage })
       .atom(TestPart, {
-        navigation: NavigationMode.handle("nonlinear"),
+        navigation: NavigationMode.value.nonlinear,
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("individual"),
+        submission: SubmissionMode.value.individual,
       })
       .project({ child, package: pkg, path, stage });
   });
@@ -365,11 +365,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .select(g.or(g.ne(pkg, later.package), g.ne(path, later.path)))
       .atom(sittingMembers.bind({}), { child, package: pkg, part, path, stage, test, testPackage })
       .atom(TestPart, {
-        navigation: NavigationMode.handle("linear"),
+        navigation: NavigationMode.value.linear,
         package: testPackage,
         path: test,
         start: part,
-        submission: SubmissionMode.handle("individual"),
+        submission: SubmissionMode.value.individual,
       })
       .project({ child, package: pkg, path, stage });
   });
@@ -421,7 +421,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         path: test,
       })
       .atom(TestPart, {
-        navigation: NavigationMode.handle("linear"),
+        navigation: NavigationMode.value.linear,
         package: testPackage,
         path: test,
         start: part,

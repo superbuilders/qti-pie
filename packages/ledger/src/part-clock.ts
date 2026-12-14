@@ -171,23 +171,23 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(PartEnd, { at, child, part, stage })
         .atom(endedByTime.bind({}), { child, part, stage })
-        .project({ at, by: PartEndedBy.handle("time"), child, part, stage });
+        .project({ at, by: PartEndedBy.value.time, child, part, stage });
     })
     .rule((r) => {
       const { at, child, part, stage } = r.vars({ endByCandidate: PartEnd }).endByCandidate;
 
       return r
-        .atom(PartEnd, { at, by: PartEndBy.handle("candidate"), child, part, stage })
+        .atom(PartEnd, { at, by: PartEndBy.value.candidate, child, part, stage })
         .select(r.antijoin(endedByTime.bind({}), { child, part, stage }))
-        .project({ at, by: PartEndedBy.handle("candidate"), child, part, stage });
+        .project({ at, by: PartEndedBy.value.candidate, child, part, stage });
     })
     .rule((r) => {
       const { at, child, part, stage } = r.vars({ endByEvent: PartEnd }).endByEvent;
 
       return r
-        .atom(PartEnd, { at, by: PartEndBy.handle("event"), child, part, stage })
+        .atom(PartEnd, { at, by: PartEndBy.value.event, child, part, stage })
         .select(r.antijoin(endedByTime.bind({}), { child, part, stage }))
-        .project({ at, by: PartEndedBy.handle("event"), child, part, stage });
+        .project({ at, by: PartEndedBy.value.event, child, part, stage });
     });
 
   /**
@@ -208,7 +208,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
           counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
           part,
           stage,
-          standing: PartStanding.make("entry", {}),
+          standing: PartStanding.make.entry({}),
         });
     })
     .rule((r) => {
@@ -222,7 +222,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .project({
           ...key,
           counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
-          standing: PartStanding.make("open", {}),
+          standing: PartStanding.make.open({}),
         });
     })
     .rule((r) => {
@@ -245,7 +245,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 )),
             ),
           ),
-          standing: PartStanding.make("open", {}),
+          standing: PartStanding.make.open({}),
         });
     })
     .rule((r) => {
@@ -270,7 +270,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 )),
             ),
           ),
-          standing: PartStanding.make("openFloored", {
+          standing: PartStanding.make.openFloored({
             unlockAt: g.add(
               g.cast(g.numeric, g.lower(during)),
               g.sub(floor, banked),
@@ -306,7 +306,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
               g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("openTimed", {
+          standing: PartStanding.make.openTimed({
             endsAt: g.add(
               g.cast(g.numeric, g.lower(during)),
               g.sub(micros, banked),
@@ -344,7 +344,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
               g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("openTimedFloored", {
+          standing: PartStanding.make.openTimedFloored({
             endsAt: g.add(
               g.cast(g.numeric, g.lower(during)),
               g.sub(micros, banked),
@@ -368,7 +368,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .project({
           ...key,
           counted: __v1_g_Type_literal__awaits_typed_literal(/* v1: g.Type.literal(Micros, toMicros(0n)) */),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
@@ -393,7 +393,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 )),
             ),
           ),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
@@ -425,7 +425,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
               g.cast(g.numeric, micros),
             ),
           ),
-          standing: PartStanding.make("ended", { at, by }),
+          standing: PartStanding.make.ended({ at, by }),
         });
     });
 
@@ -442,7 +442,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestPartTitle, { package: pkg, path, start: part, title })
-        .project({ package: pkg, part, path, title: PartTitle.make("titled", { title }) });
+        .project({ package: pkg, part, path, title: PartTitle.make.titled({ title }) });
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ untitledPart: TestPart }).untitledPart;
@@ -450,7 +450,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(TestPart, { package: pkg, path, start: part })
         .select(r.antijoin(TestPartTitle, { package: pkg, path, start: part }))
-        .project({ package: pkg, part, path, title: PartTitle.make("untitled", {}) });
+        .project({ package: pkg, part, path, title: PartTitle.make.untitled({}) });
     });
 
   /**
@@ -469,7 +469,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
           package: pkg,
           part,
           path,
-          questions: PartQuestions.make("placed", { first, last }),
+          questions: PartQuestions.make.placed({ first, last }),
         });
     })
     .rule((r) => {
@@ -478,7 +478,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(TestPart, { package: pkg, path, start: part })
         .select(r.antijoin(PartRange, { package: pkg, part, path }))
-        .project({ package: pkg, part, path, questions: PartQuestions.make("memberless", {}) });
+        .project({ package: pkg, part, path, questions: PartQuestions.make.memberless({}) });
     });
 
   /**
@@ -496,7 +496,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .atom(sittingParts.bind({}), key)
         .atom(PartBudget, { ...key, micros })
         .select(r.antijoin(PartRunOut, key))
-        .project({ ...key, limit: PartLimit.make("budgeted", { micros }) });
+        .project({ ...key, limit: PartLimit.make.budgeted({ micros }) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ ranOutPart: sittingParts.bind({}) }).ranOutPart;
@@ -508,7 +508,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
         .atom(sittingParts.bind({}), key)
         .atom(PartBudget, { ...key, micros })
         .atom(PartRunOut, { ...key, at })
-        .project({ ...key, limit: PartLimit.make("ranOut", { at, micros }) });
+        .project({ ...key, limit: PartLimit.make.ranOut({ at, micros }) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ unlimitedPart: sittingParts.bind({}) }).unlimitedPart;
@@ -517,7 +517,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .atom(PartUnlimited, key)
-        .project({ ...key, limit: PartLimit.make("unlimited", {}) });
+        .project({ ...key, limit: PartLimit.make.unlimited({}) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ untimedPart: sittingParts.bind({}) }).untimedPart;
@@ -526,7 +526,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .select(g.and(r.antijoin(PartBudget, key), r.antijoin(PartUnlimited, key)))
-        .project({ ...key, limit: PartLimit.make("untimed", {}) });
+        .project({ ...key, limit: PartLimit.make.untimed({}) });
     });
 
   /**
@@ -542,7 +542,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .atom(PartMinimum, { ...key, micros })
-        .project({ ...key, minimum: PartFloor.make("floored", { micros }) });
+        .project({ ...key, minimum: PartFloor.make.floored({ micros }) });
     })
     .rule((r) => {
       const { child, part, stage } = r.vars({ unflooredPart: sittingParts.bind({}) }).unflooredPart;
@@ -551,7 +551,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
       return r
         .atom(sittingParts.bind({}), key)
         .select(r.antijoin(PartMinimum, key))
-        .project({ ...key, minimum: PartFloor.make("unfloored", {}) });
+        .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
   return (sitting: SittingTerms) =>
