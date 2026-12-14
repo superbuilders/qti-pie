@@ -1504,8 +1504,8 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
     .query("itemAnswerInputs", delivery.layer)
     .params({
       child: LearnerId,
-      package: ItemStage.fields.package,
-      path: ItemStage.fields.path,
+      package: ItemStage.heading.package,
+      path: ItemStage.heading.path,
       readAt: g.int8,
       stage: SittingKey,
     })

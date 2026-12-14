@@ -1,3 +1,4 @@
+import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import { openPresentationsOf } from "#ledger/part-ends.schema.ts"
@@ -18,19 +19,16 @@ export const testLawsOf = <const Root extends string>(ledger: SessionsLevel<Root
     AdaptiveSection,
     CatSessionEnd,
     MemberPlace,
-    NavigationMode,
     PartEnd,
     ResponseSnapshot,
     SectionShuffle,
     ShuffleRank,
-    SubmissionMode,
     TestMember,
     TestPart,
     TestPresented,
     TestSession,
     UnlimitedMember,
-    SittingMember,
-  } = ledger.relations;
+    SittingMember,} = ledger.relations;
 
   /**
    * Each presentation made while its part was open (`#ledger/part-ends.ts` openPresentationsOf):

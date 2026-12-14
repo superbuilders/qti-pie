@@ -1,3 +1,4 @@
+import { NavigationMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema"
 import { layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
@@ -11,7 +12,7 @@ import { resultRelationsOf } from "#ledger/results.schema.ts"
 import { servableOf } from "#ledger/servable.schema.ts"
 import { sessionAttemptsOf } from "#ledger/session-attempts.schema.ts"
 import { sessionControlsOf } from "#ledger/session-control.schema.ts"
-import { asMicros, clockTop } from "#ledger/sittings.schema.ts"
+import { PartEndBy, asMicros, clockTop } from "#ledger/sittings.schema.ts";
 import { testLawsOf } from "#ledger/test-laws.schema.ts"
 
 /**
@@ -80,11 +81,9 @@ export const deliveryOf = <const Root extends string>(root: Root, base: LedgerLe
     MaxTime,
     MemberPlace,
     MinTime,
-    NavigationMode,
     PartBudget,
     PartClock,
     PartEnd,
-    PartEndBy,
     PartStretch,
     PartUnlimited,
     ResponseSnapshot,
@@ -102,8 +101,7 @@ export const deliveryOf = <const Root extends string>(root: Root, base: LedgerLe
     UndeliverableTest,
     TestSession,
     TestSuspension,
-    TestVisit,
-  } = ledger.relations;
+    TestVisit,} = ledger.relations;
 
   /**
    * The timed parts that allow late submission, the Ledger's (`LatePart`).

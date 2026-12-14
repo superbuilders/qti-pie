@@ -22,6 +22,7 @@
  *
  * @module
  */
+import { PartEndBy } from "#ledger/sittings.schema.ts";
 import * as g from "@bjornpagen/grizzle/schema";
 
 import type { SittingTerms } from "#ledger/saved-rows.ts";
@@ -70,7 +71,6 @@ export const partClockOf = <const Root extends string>(delivery: DeliveryLevel<R
     PartBudget,
     PartClock,
     PartEnd,
-    PartEndBy,
     PartMinimum,
     PartRange,
     PartRunOut,
@@ -80,8 +80,7 @@ export const partClockOf = <const Root extends string>(delivery: DeliveryLevel<R
     TestPart,
     TestPartTitle,
     TestSession,
-    TestVisit,
-  } = delivery.relations;
+    TestVisit,} = delivery.relations;
 
   /**
    * Each part of each sitting's test, with the sitting and its test: what each read restricts to
