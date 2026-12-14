@@ -13,8 +13,7 @@ import { keyedDigest, orderingRank } from "#ledger/ordering.schema.ts";
 import { memberControlsOf } from "#ledger/member-controls.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
-import { BrowserReading } from "#ledger/sittings.schema.ts"
-import { sittingTablesOf } from "#ledger/sittings.ts"
+import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
 import type { compiledOutcomeOf } from "./ledger.ts"
 
 /**
