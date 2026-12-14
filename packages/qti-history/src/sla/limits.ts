@@ -1,20 +1,23 @@
 /**
  * The bounds one call of `loader_app`'s load keeps (pantry's `CallLimits`, which `bulkLoad` holds
- * every batch to as `BatchPastBound`), built from the login's served file and its member's handle,
- * so no caller types a number: the sla its served file states, the lock reserve and bulk units its
- * handle states, the rate and the wire beside the sla (`#qti-history/logins.ts`), and the locks a
- * document takes, derived from grizzle's PEAK-LOCKS measure.
+ * every batch to as `BatchPastBound`), so no caller types a number: the login's sla, the rate and
+ * the wire beside it (`#qti-history/logins.schema.ts`), the lock reserve and bulk units its
+ * caller's handle states, and the locks a document takes, derived from grizzle's PEAK-LOCKS
+ * measure.
+ *
+ * PENDING(qti bulk.ts on Next): grizzle Next bounds a call's locks by its program's footprint (the
+ * generated module's `footprint`, `R.admit` and `R.pack` over it), which supersedes the measured
+ * locks here once pantry's `CallLimits` packs by it; until then the limits keep pantry's present
+ * shape.
  *
  * @module
  */
-import type * as gLocks from "@bjornpagen/grizzle/locks";
 import type { Array as Arr } from "effect";
 import { contentBytesOf } from "@qti-pie/qti/import/bulk.ts";
 import type { CallLimits } from "@qti-pie/qti/import/bulk.ts";
 import type { Admitted } from "@qti-pie/qti/import/package.ts";
 import type { Loaded } from "@qti-pie/qti/import/pool.ts";
-import loaderLogin from "#migrations/qti/served/loader_app.ts";
-import { timebackLoaderRate, wireBytesPerMs } from "#qti-history/logins.ts";
+import { timebackLoaderRate, timebackLoaderSla, wireBytesPerMs } from "#qti-history/logins.schema.ts";
 
 /**
  * The lock table's entries one `loadItemPublished` call held at its peak, by kind: grizzle's
@@ -23,7 +26,7 @@ import { timebackLoaderRate, wireBytesPerMs } from "#qti-history/logins.ts";
  * keys, one bulk unit's (`TimebackKey`) own lock among them.
  *
  * @limitKind measured
- * @owner Timeback's loader_app (`#qti-history/logins.ts`)
+ * @owner Timeback's loader_app (`#qti-history/logins.schema.ts`)
  * @unit lock table entries
  * @scope one loadItemPublished call (transaction) of the login
  * @measure the call's pg_locks entries at its peak, by locktype
@@ -57,7 +60,7 @@ export const loaderLocksPerDocument =
 export const loaderBulkKeysPerDocument = 1;
 
 /**
- * The limits of a `loader_app` load's calls: its served sla, its member's locks, the
+ * The limits of a `loader_app` load's calls: its sla, its member's locks, the
  * measured rate and the declared wire, the locks a document takes, and a call's bytes, its
  * documents' canonical texts and the level's texts its caller states of them.
  *
@@ -65,11 +68,11 @@ export const loaderBulkKeysPerDocument = 1;
  *   loader's Db), whose `locks` are its served reserve and bulk units.
  * @param member.locks - Its locks.
  * @param levelBytesOf - The UTF-8 bytes of the texts the level adds to an admitted batch's call,
- *   its `ContentJson` texts and bodies, as the rate counts them (`#qti-history/sla/measure.ts`).
+ *   its `ContentJson` texts and bodies, as the rate counts them.
  * @returns The limits.
  */
 export const timebackLoaderLimitsOf = <P extends Loaded>(
-  member: { readonly locks: gLocks.CallLocks },
+  member: { readonly locks: CallLimits<P>["locks"] },
   levelBytesOf: (admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>) => number,
 ): CallLimits<P> => ({
   bulkKeysPerDocument: loaderBulkKeysPerDocument,
@@ -77,6 +80,6 @@ export const timebackLoaderLimitsOf = <P extends Loaded>(
   locks: member.locks,
   locksPerDocument: loaderLocksPerDocument,
   rate: timebackLoaderRate,
-  sla: loaderLogin.file.sla,
+  sla: { millis: timebackLoaderSla },
   wireBytesPerMs,
 });

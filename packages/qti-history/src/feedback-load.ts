@@ -2,8 +2,9 @@
  * The history load of TimeBack's feedback rows: the shards of its `feedback` table as the dump
  * writes them (`dump-1211/feedback/feedback-NNNNNN.jsonl.gz`: gzipped, one `row_to_json` object a
  * line, its keys the table's column names, its times UTC with an offset), each row as it is,
- * through {@link feedbackFactsOf} and the loader's {@link feedbackLoad}, one call a shard, each by
- * the loader's SLA. It answers how many rows it loaded and the greatest row id, which the freeze's
+ * through {@link feedbackFactsOf} and the loader's `feedbackLoad`
+ * (`#qti-history/writes-feedback.schema.ts`, served by its generated module), one call a shard,
+ * each by the loader's SLA. It answers how many rows it loaded and the greatest row id, which the freeze's
  * `floorWrite` states as `feedbackOrdinal`, so every feedback this store creates is placed after
  * every loaded one ("Created after the load"). Feedback loads last in the runbook, after the
  * documents.
@@ -14,12 +15,15 @@
  */
 import { gunzipSync } from "node:zlib";
 import { regex } from "arkregex";
-import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import * as R from "@bjornpagen/grizzle/run";
 import { Duration, Effect, FileSystem, Result, Schema } from "effect";
-import loaderLogin from "#migrations/qti/served/loader_app.ts";
 import type { TimebackFeedbackRow } from "#qti-history/feedback.ts";
 import { feedbackFactsOf } from "#qti-history/feedback.ts";
-import { timebackLoaderSla } from "#qti-history/logins.ts";
+import { timebackLoaderSla } from "#qti-history/logins.schema.ts";
+// PENDING(generate): the generated pairs beside logins.schema.ts and writes-feedback.schema.ts,
+// which `grizzle generate` writes; until then these two imports do not resolve.
+import { loader_app } from "#qti-history/logins.schema.g.js";
+import { feedbackLoad } from "#qti-history/writes-feedback.schema.g.js";
 
 /**
  * A time as TimeBack's `row_to_json` writes a `timestamptz(3)`: a date and time, a fraction of up
@@ -147,11 +151,6 @@ export const shardRowsOf = (
 };
 
 /**
- * The loader's SLA, the deadline of each load call.
- */
-const loaderSla = Result.getOrThrow(gRuntime.Sla.parse(Duration.millis(timebackLoaderSla.millis)));
-
-/**
  * What a load did: how many rows it loaded, in how many calls, and the greatest row id, the
  * freeze's `feedbackOrdinal`.
  */
@@ -164,7 +163,8 @@ export interface FeedbackLoaded {
 /**
  * Load the shards, in the order given, one `feedbackLoad` call a shard (the dump writes 1,000 rows
  * a shard, its texts far within the loader's measured batch of 307,738,350 bytes), each by the
- * loader's SLA, on the loader's login (`gRuntime.Db` of `loader_app`, provided). A row's
+ * loader's SLA, as the loader's principal, on the loader's login (`R.QueryDb` of `loader_app`,
+ * provided, as `R.NodeDb.layer` gives it). A row's
  * every fact rides its own call, so a call is whole by itself; a shard refused or a call refused
  * stops the load there, the calls before it committed, and a load run again meets them as exact
  * repeats, which insert nothing.
@@ -175,7 +175,7 @@ export interface FeedbackLoaded {
 export const loadFeedback = (files: ReadonlyArray<string>) =>
   Effect.gen(function* loadFeedbackShards() {
     const fs = yield* FileSystem.FileSystem;
-    const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+    const loader = R.principal(loader_app.roles.loader, {});
     let rows = 0;
     let calls = 0;
     let feedbackOrdinal = 0n;
@@ -184,9 +184,9 @@ export const loadFeedback = (files: ReadonlyArray<string>) =>
       if (shard.length === 0) {
         continue;
       }
-      yield* db.workload.feedbackLoad
-        .once({ facts: { insert: feedbackFactsOf(shard) }, params: {} })
-        .pipe(gRuntime.Deadline.provide(loaderSla));
+      yield* R.write(feedbackLoad, feedbackFactsOf(shard), loader).pipe(
+        R.Deadline.within(Duration.millis(timebackLoaderSla)),
+      );
       rows += shard.length;
       calls += 1;
       for (const { id } of shard) {
