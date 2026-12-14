@@ -22,16 +22,10 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { followed, int, map, option } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { Duration, Effect, Option } from "effect";
 import type { TimebackFeedbackRow, WithdrawalRead } from "#qti-history/feedback.ts";
 import { feedbackFactsOf, withdrawalOf } from "#qti-history/feedback.ts";
-import { documentTimeKey } from "#qti-history/schema.ts";
-
-/**
- * A time as the store holds one.
- */
-const time = g.mintOf(documentTimeKey);
 
 /**
  * The item a DELETE read, as the decision takes it.
@@ -214,7 +208,7 @@ describe("the facts of TimeBack's feedback rows", () => {
         facts.Feedback.filter((one) => one.identifier === row.identifier),
         [
           {
-            createdAt: time(row.createdAt),
+            createdAt: row.createdAt,
             hasQuestion: row.questionId !== null,
             identifier: row.identifier,
             lessonId: row.lessonId,
@@ -222,7 +216,7 @@ describe("the facts of TimeBack's feedback rows", () => {
             ordinalFloor: 0n,
             textDigest: g.Sha256.ofBytes(text),
             type: row.type,
-            updatedAt: time(row.updatedAt),
+            updatedAt: row.updatedAt,
             userId: row.userId,
             version: row.version,
           },

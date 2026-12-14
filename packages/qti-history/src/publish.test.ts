@@ -9,7 +9,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#qti-history/munged.ts";

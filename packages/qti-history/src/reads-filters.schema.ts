@@ -3139,8 +3139,15 @@ export const filterPageMembers = [
  * `metadata.<path>=` clause (`filterMetadata*`), by `metadata.<path>~` clauses
  * (`filterMetaPattern*`), by an `updatedAt` or `createdAt` range (`filterUpdatedIn*`,
  * `filterCreatedIn*`), or by an items' `search=` term (`filterPrompt*`); each count reads every key
- * the filter admits, at worst the kind's live keys. v1's `filterFacet*` (driven by one equality
- * facet) is not served: see this module's port notes.
+ * the filter admits, at worst the kind's live keys.
+ *
+ * PENDING(N-BIND: a bound query's relation parameter bound to a query): v1's `filterFacet*`, driven
+ * by one equality facet ({@link LiveFacet}), tested each walked row's own text against the required
+ * `~` clauses of the key's identifier or title, and the key against `matching` bound with those
+ * clauses' rows read through a query (v1 `keyedMatchRows.bind({ rows })`, the clauses some row of
+ * which reads another field). Next binds a relation parameter only to a relation parameter
+ * (`g.BindArgs`), so `matching`'s `matchAll` cannot read the keyed rows of the call's own; the
+ * family is not served until it can.
  */
 export const filterScanMembers = [
   filterCountOf,

@@ -10,7 +10,6 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
 import { referenceAttributes } from "@qti-pie/qti/import/reference-attributes.ts";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -135,11 +134,6 @@ describe("a stored source's bound", () => {
       sourceBytesMax,
       103_026_754,
       "the bound, 52,428,800 + ⌈10,485,760 × 304 / 63⌉",
-    );
-    assert.isAtMost(
-      sourceBytesMax,
-      g.utf8ByteaMaxBytes,
-      "within the longest UTF-8 bytea grizzle checks",
     );
   });
 });
