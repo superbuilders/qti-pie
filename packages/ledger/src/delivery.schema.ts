@@ -1461,14 +1461,11 @@ const UnclockedEndedRules = g
    * Each member's summed presented spans, in a part whose time limits allow no late submission, each span clipped at the part's run-out ({@link clockRunOuts}), each span from the later of its
    * presentation and its part's start, ending at its next moment and never past its candidate
    * session's last sign of presence, at least 0. The bare sum, in microseconds as a numeric; its
-   * reader ({@link ItemDurationRules}) holds it as a {@link Micros} (formerly a rule interior stage).
+   * reader ({@link ItemDuration}) holds it as a {@link Micros} (formerly a rule interior stage).
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
    */
-  // PENDING(grizzle: a union over one layer's derived relations): grizzle approved this sum as a derived
-  // relation of its own (602b54a); ItemDuration's union is a query, which must stand over the sessions layer, so it
-  // cannot read a delivery-layer relation (GZ0105). A query until grizzle names the form.
-  const ranOutDurations = g.query("ranOutDurations", ledger.layer).rule((r) => {
+  const RanOutDuration = g.derivedRelation("RanOutDuration", (r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
     const clockRunOutsRows = clockRunOuts.bind({});
@@ -1512,14 +1509,11 @@ const UnclockedEndedRules = g
    * Each member's summed presented spans, where its part has no run-out that stops it ({@link unlateRunOuts}), each span from the later of its
    * presentation and its part's start, ending at its next moment and never past its candidate
    * session's last sign of presence, at least 0. The bare sum, in microseconds as a numeric; its
-   * reader ({@link ItemDurationRules}) holds it as a {@link Micros} (formerly a rule interior stage).
+   * reader ({@link ItemDuration}) holds it as a {@link Micros} (formerly a rule interior stage).
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
    */
-  // PENDING(grizzle: a union over one layer's derived relations): grizzle approved this sum as a derived
-  // relation of its own (602b54a); ItemDuration's union is a query, which must stand over the sessions layer, so it
-  // cannot read a delivery-layer relation (GZ0105). A query until grizzle names the form.
-  const inTimeDurations = g.query("inTimeDurations", ledger.layer).rule((r) => {
+  const InTimeDuration = g.derivedRelation("InTimeDuration", (r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
     const lastPresencesRows = lastPresences.bind({});
@@ -1556,26 +1550,26 @@ const UnclockedEndedRules = g
   });
 
   /** The rules of ItemDuration, one per arm of its union. */
-const ItemDurationRules = g
-      .query("ItemDurationRules", ledger.layer)
-      .rule((r) => {
-        const ranOut = ranOutDurations.bind({});
-        const { child, micros, package: pkg, path, stage } = r.vars({ ranOutDuration: ranOut }).ranOutDuration;
+  /**
+   * ItemDuration: each member's built-in duration, the union of its two sums (N-DERIVED2's derived relation of
+   * several rules): RanOutDuration's in a part whose time limits allow no late submission, InTimeDuration's
+   * elsewhere, each held as a {@link Micros}.
+   */
+  const ItemDuration = g
+    .derivedRelation("ItemDuration", (r) => {
+      const { child, micros, package: pkg, path, stage } = r.vars({ ranOutDuration: RanOutDuration }).ranOutDuration;
 
-        return r
-          .atom(ranOut, { child, micros, package: pkg, path, stage })
-          .project({ child, micros: asMicros(micros), package: pkg, path, stage });
-      })
-      .rule((r) => {
-        const inTime = inTimeDurations.bind({});
-        const { child, micros, package: pkg, path, stage } = r.vars({ inTimeDuration: inTime }).inTimeDuration;
+      return r
+        .atom(RanOutDuration, { child, micros, package: pkg, path, stage })
+        .project({ child, micros: asMicros(micros), package: pkg, path, stage });
+    })
+    .rule((r) => {
+      const { child, micros, package: pkg, path, stage } = r.vars({ inTimeDuration: InTimeDuration }).inTimeDuration;
 
-        return r
-          .atom(inTime, { child, micros, package: pkg, path, stage })
-          .project({ child, micros: asMicros(micros), package: pkg, path, stage });
-      })
-
-const ItemDuration = g.derivedRelation("ItemDuration", (r) => { const source = ItemDurationRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, micros: row.micros, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, micros: row.micros, package: row.package, path: row.path, stage: row.stage }) });
+      return r
+        .atom(InTimeDuration, { child, micros, package: pkg, path, stage })
+        .project({ child, micros: asMicros(micros), package: pkg, path, stage });
+    });
 
   /**
    * Each sitting's latest moment: the instant of its last visit, presentation, suspension or end.
@@ -1931,6 +1925,8 @@ const SittingOrderRules = g
   const deliveryRelations = [
     DeliveredTest,
     RecordedRefItem,
+    RanOutDuration,
+    InTimeDuration,
     ItemDuration,
     TimedSittingPart,
     PartAllowance,
@@ -2198,9 +2194,6 @@ const SittingOrderRules = g
     throughCounts,
     partSizes,
     unlateRunOuts,
-    ranOutDurations,
-    inTimeDurations,
-    ItemDurationRules,
     latestMoments,
     presentPieces,
     SittingOrderRules,
