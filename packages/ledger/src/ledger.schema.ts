@@ -1,7 +1,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { RefusalCode } from "@qti-pie/processing"
 import { type Declaration, layerName, levelOver, type HoldsRelations } from "@qti-pie/qti/level.schema.ts";
-import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { BaseType, Cardinality, DeclarationKind, DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.schema.ts";
 import { catSessionsOf } from "#ledger/cat-sessions.schema.ts"
@@ -16,15 +16,56 @@ import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
 import type { compiledOutcomeOf } from "#ledger/ledger.ts"
 
 /**
+ * The UTF-8 bytes a learner's text holds in the ledger's widest learner key, `SnapshotRecord`'s (child, stage,
+ * package, path, at, variable, field): grizzle's `keyTextBytes` beside that key's other fields, each at its widest, so
+ * the engine sizes the room from their stored widths (KeySize's `besideRoom`: 2704 less 1901, 803 bytes, at this
+ * ledger's fields) and a key of the learner beside them fits PostgreSQL's B-tree entry by construction. The fields are
+ * the ones `SnapshotRecord`'s heading takes: a sitting's key, a package's digest, an item's entry path, the
+ * snapshot's instant, and two QTI identifiers (the variable and the record field). Every other learner key of the
+ * ledger, its sessions and its delivery is narrower; one that grows past this is refused by the engine (GZ0301) at its
+ * own relation.
+ */
+export const learnerKeyBytes = g.keyTextBytes([SittingKey, PackageName, EntryPath, g.timestamp, QtiIdentifier, QtiIdentifier]);
+
+/**
+ * What a learner type must carry, and the refusal tsc prints where one does not: a learner type is declared by
+ * {@link learnerTypeOf}, which bounds its text by {@link learnerKeyBytes}, so every ledger key holding a learner fits.
+ * PENDING(N-SURFACE type-level byte bound, Wed 16 Dec 12:00Z): grizzle's text types carry no byte bound in their
+ * TypeScript type yet (`Typed<Text, V>`), so this mark is the bound's carrier; once a text refinement's bytes are in its
+ * type, {@link LearnerType} requires bytes within {@link learnerKeyBytes} by type and this mark goes, a hard cutover.
+ */
+export interface LearnerKeyFit {
+  readonly learnerKeyFit: "a learner type is declared by learnerTypeOf (#ledger/ledger.schema.ts), which bounds its text by learnerKeyBytes, the bytes the ledger's widest learner key (SnapshotRecord's) leaves it within PostgreSQL's 2704-byte B-tree entry";
+}
+
+/** The mark's text, the one {@link learnerTypeOf} sets. */
+const learnerKeyFit: LearnerKeyFit["learnerKeyFit"] =
+  "a learner type is declared by learnerTypeOf (#ledger/ledger.schema.ts), which bounds its text by learnerKeyBytes, the bytes the ledger's widest learner key (SnapshotRecord's) leaves it within PostgreSQL's 2704-byte B-tree entry";
+
+/**
  * A learner's type: the application's own, which QTI names nowhere (a candidate is the delivery
- * system's own) and qti-pie never declares, a named refinement (`g.refinement`,
- * `g.checkedRefinement`; metis's `TimebackUser`, a refinement over text). An application passes it
- * to {@link ledgerOf}, and every learner position of the ledger, each `child` attribute, the Learner
+ * system's own) and qti-pie never declares, a named refinement over text the application declares through
+ * {@link learnerTypeOf} (metis's `TimebackUser`), so its bytes fit every ledger key that holds it. An application
+ * passes it to {@link ledgerOf}, and every learner position of the ledger, each `child` attribute, the Learner
  * lock group's key and each read's `child` parameter, is typed by it, so a learner is nominal: the
  * grader's scope finds the learner's columns by the refinement's name, whatever they are called
- * (`#ledger/grader-access.schema.ts`). Its literals are never written here, so `of` takes nothing.
+ * (`#ledger/grader-access.schema.ts`). Its literals are never written here, so `of` takes nothing. A refinement
+ * declared otherwise lacks {@link LearnerKeyFit}'s mark, and tsc refuses it at {@link ledgerOf} with the mark's text.
  */
-export type LearnerType = g.Refinement<string, g.Scalar, never>;
+export type LearnerType = g.Refinement<string, g.Scalar, never> & LearnerKeyFit;
+
+/**
+ * Declares an application's learner type: the refinement `name` over a text matching `pattern` within
+ * {@link learnerKeyBytes}, marked as fitting the ledger's keys ({@link LearnerKeyFit}). The application owns the name
+ * and the pattern (metis's `TimebackUser`, a OneRoster `sourcedId`); the ledger owns the byte bound its keys need, so a
+ * learner value too long for a key is refused by the column's CHECK, never by a key's index.
+ *
+ * @param name - The refinement's name.
+ * @param pattern - The learner text's pattern.
+ * @returns The learner type, for {@link LearnerBinding}'s `type` and the application's own columns.
+ */
+export const learnerTypeOf = <const N extends string, P extends string>(name: N, pattern: g.Pattern<P>) =>
+  Object.assign(g.refinement(name, g.str.matchingWithin(pattern, learnerKeyBytes)), { learnerKeyFit } as const);
 
 /**
  * The application's learner, given once at its root and read by everything that scopes, pins or types a learner: its

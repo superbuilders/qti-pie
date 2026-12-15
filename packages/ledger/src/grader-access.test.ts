@@ -23,7 +23,7 @@ import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { graderAccessOf, type LearnerColumnsTyped } from "#ledger/grader-access.schema.ts";
-import { learnerPinOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -46,8 +46,11 @@ const grader = {
   version: "rubric-score-1",
 } as const;
 
-/** The probe application's learner type: a named refinement, as an application's is (metis's TimebackUser). */
-const ProbeLearner = g.refinement("ProbeLearner", g.str.bytes(64));
+/**
+ * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
+ * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
+ */
+const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
 
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);
@@ -232,7 +235,7 @@ describe("the grader's principal", () => {
 });
 
 /** The small chain grizzle's compiler builds: a learner type, a session, the account mapping a Clerk user to a learner. */
-const MiniLearner = g.refinement("MiniLearner", g.str.bytes(64));
+const MiniLearner = learnerTypeOf("MiniLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
 const MiniSession = g.claims("MiniSession", { sub: ClerkUser }, g.fromToken);
 const MiniAccount = g.relation("MiniAccount", { clerk: ClerkUser, person: MiniLearner }, (r) => [r.clerk]);
 /** The access root: the session and the account. */
