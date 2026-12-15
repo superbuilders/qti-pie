@@ -1,12 +1,12 @@
 /**
- * The server's two connections against scripts/db.sh, whose `QTI_PIE_PG_*` settings and
- * database-name rule are the specification: each setting's named variants carry the value or the
- * refusal that script gives them, a required setting left unset or empty refused, naming it, and
- * every combination of them is exhausted.
+ * Where pantry's sessions go and how they sign in, against scripts/db.sh, whose `QTI_PIE_PG_*`
+ * settings and PostgreSQL's database-name rule are the specification: the server's reach
+ * ({@link clusterReach}) and each login role's credential ({@link clusterCredential},
+ * {@link primedCredential}). Each setting's named variants carry the value or the refusal that
+ * script gives them, a required setting left unset or empty refused, naming it, and every
+ * combination of them is exhausted.
  */
-import * as g from "@bjornpagen/grizzle/schema";
-import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import net from "node:net";
+import * as R from "@bjornpagen/grizzle/run";
 import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -26,25 +26,17 @@ import {
   Redacted,
   Result,
 } from "effect";
-import type { Layer } from "effect";
-import pg from "pg";
 import {
   ClusterConfigError,
-  installationConnection,
-  migrationConnection,
+  clusterCredential,
+  clusterReach,
   PasswordCommandFailed,
   PasswordCommandNotRun,
   PasswordCommandSilent,
   PasswordCommandTimedOut,
-  PasswordFileEmpty,
-  primedAuthoringConnection,
-  startupUserOf,
+  primedCredential,
 } from "#qti/db/connection.ts";
-import type {
-  MigrationConnection,
-  PantryConnection,
-  PasswordCommandError,
-} from "#qti/db/connection.ts";
+import type { PasswordCommandError } from "#qti/db/connection.ts";
 
 /**
  * The folder each run's scratch CA and secrets folders are made in, the package's git-ignored
@@ -53,136 +45,54 @@ import type {
 const work = fileURLToPath(new URL("../../work/", import.meta.url));
 
 /**
- * A scratch installation, as small as grizzle builds one: one relation, read by one role.
+ * The login role every case signs in as: a generated login's name, the role grizzle installs under
+ * that very name, which names its password file and is the password command's one argument.
  */
-const ProbeRoot = g.schema(__v1_layer_name__awaits_ROOT_CUT_layer_map(/* v1: "ConnectionProbe" */), [g.relation("Probe", { id: g.natural }, (r) => [r.id])], []);
+const loginRole = "qti__reader_app";
 
 /**
- * The scratch login's SLA: it has no calls, so nothing to bound, and its SLA is the most grizzle
- * admits.
- *
- * @limitKind derived
- * @owner the scratch installation of this file
- * @unit milliseconds
- * @scope a call of the scratch login, which it never makes
- * @derivation grizzle requires an SLA of every login and bounds it by mostSlaMillis, PostgreSQL's
- *   INT_MAX for transaction_timeout less the one millisecond it stands past the SLA
- * @from grizzle engine core/sla.ts mostSlaMillis (2,147,483,646)
+ * The credentials a password command case builds: a login's ({@link clusterCredential}), which runs
+ * the command at each sign-in, and a login's as a boundary builds it ({@link primedCredential}),
+ * which runs it once before the first.
  */
-const noCallsSla = { millis: 2_147_483_646 } as const;
+const commandSides = ["login", "primed login"] as const;
 
 /**
- * The scratch installation's login, whose connection the cases build.
+ * The login's credential as a boundary builds it, running the password command before any sign-in
+ * where one is set.
  */
-/**
- * The installation key the probe login's role is named under: QTI's, `qti`. An authoring login
- * carries no installation, so the test states it, parsed once (grizzle's `parseInstallationKey`); a
- * key the rule refuses fails the file before any case runs.
- */
-const qtiKey = ((): g.InstallationKey => {
-  const parsed = __v1_g_parseInstallationKey__awaits_port(/* v1: g.parseInstallationKey("qti") */);
-  if (!parsed.ok) {
-    throw new Error(`the installation key qti is refused: ${parsed.error.kind}`);
-  }
-
-  return parsed.value;
-})();
-
-const rootLogin = __v1_g_login_principals__awaits_workload_entry_kinds(/* v1: g.login(
-  ProbeRoot,
-  "app",
-  [
-    g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot), {
-      contexts: [],
-      scope: {},
-      writes: {},
-    }),
-  ],
-  { connections: 1, sla: noCallsSla, workload: [] },
-) */);
+const primedLoginCredential = primedCredential(loginRole);
 
 /**
- * The role space every case declares, `QTI_PIE_PG_ROLE_SPACE`: under a prefix of its own, which no
- * case's database name gives, so a connection that inferred its prefix from the database would be
- * caught.
- */
-const declaredRoleSpace = "prefixed:qti_pie";
-
-/**
- * The role space {@link declaredRoleSpace} names, as grizzle reads it.
- */
-const declaredSpace: gRuntime.RoleSpace = {
-  kind: "prefixed",
-  prefix: Result.getOrThrow(gRuntime.rolePrefixOf("qti_pie")),
-};
-
-/**
- * The scratch login's installed role on the default database, which names the password file its
- * connection reads.
- */
-const loginRole = gRuntime.roleNameOf(rootLogin, qtiKey, declaredSpace);
-
-/**
- * The scratch login's connection, built from the settings a case provides.
- */
-const rootConnection = installationConnection;
-
-/**
- * The scratch login's connection as the runtime's layer builds it, running the password command
- * before any attempt where one is set.
- */
-const primedRootConnection = primedAuthoringConnection(rootLogin, qtiKey);
-
-/**
- * The connections a password command case builds: the migration identity's, a login's, which runs
- * the command at each attempt, and a login's as the runtime's layer builds it, which runs it once
- * before the first.
- */
-const commandSides = ["migration", "login", "primed login"] as const;
-
-/**
- * The three sides' builds, one type: each side's connection, failing as any of them fails, under
- * the services any of them reads.
+ * The two sides' builds, one type: each side's credential, failing as either of them fails, under
+ * the services either of them reads.
  */
 type SideBuild = Effect.Effect<
-  PantryConnection,
-  Effect.Error<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>,
-  Effect.Services<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>
+  R.Credential,
+  Effect.Error<typeof clusterCredential | typeof primedLoginCredential>,
+  Effect.Services<typeof clusterCredential | typeof primedLoginCredential>
 >;
 
 /**
- * Build the connection of one side under the settings provided.
+ * Build the credential of one side under the settings provided.
  *
- * @param side - The connection.
- * @returns The connection.
+ * @param side - The credential.
+ * @returns The credential.
  */
-const connectionOfSide = (side: (typeof commandSides)[number]): SideBuild =>
+const credentialOfSide = (side: (typeof commandSides)[number]): SideBuild =>
   ({
-    login: rootConnection,
-    migration: migrationConnection,
-    "primed login": primedRootConnection,
+    login: clusterCredential,
+    "primed login": primedLoginCredential,
   })[side];
 
 /**
- * The migration identity's password, as `scripts/db.sh migrate` exports it.
- */
-const migrationPassword = "the migration identity's password";
-
-/**
- * The migration identity a case names, a lane's owner role.
- */
-const migrationRole = "qti_migrator";
-
-/**
- * The required settings a case that varies none of them holds: the server's host and port, the
- * database whose installation {@link loginRole} is in, and the migration identity.
+ * The required settings of the server a case that varies none of them holds: its host and port,
+ * the lane's database, and the routing.
  */
 const serverSettings = {
   QTI_PIE_PG_DATABASE: "qti_pie",
   QTI_PIE_PG_HOST: "localhost",
-  QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
   QTI_PIE_PG_PORT: "5435",
-  QTI_PIE_PG_ROLE_SPACE: declaredRoleSpace,
   QTI_PIE_PG_ROUTING: "direct",
 } as const;
 
@@ -286,46 +196,54 @@ const ports = [
 const productionBranch = "0emd77qoyua9";
 
 /**
+ * The routing to the branch whose id is `id`, as grizzle's `Routing` states it.
+ *
+ * @param id - The branch's id.
+ * @returns The routing.
+ */
+const branchRouting = (id: string): R.Routing => ({
+  branch: { id, tag: "BranchId" },
+  tag: "Branch",
+});
+
+/**
  * `QTI_PIE_PG_ROUTING`: `direct`, or `branch:` and a branch's id, lowercase ASCII letters and
  * digits, nonempty, as grizzle's `Routing` states it; unset, empty and every other text is refused.
  */
 const routings = [
-  kept<gRuntime.Routing>("direct", "direct", { kind: "direct" }),
-  missing<gRuntime.Routing>(),
-  refused<gRuntime.Routing>("empty", ""),
-  kept<gRuntime.Routing>("PS-1280's production branch", `branch:${productionBranch}`, {
-    branch: productionBranch,
-    kind: "branch",
-  }),
-  kept<gRuntime.Routing>("a one-digit branch id", "branch:7", { branch: "7", kind: "branch" }),
-  refused<gRuntime.Routing>("a branch with no id", "branch:"),
-  refused<gRuntime.Routing>("an uppercase branch id", `branch:${productionBranch.toUpperCase()}`),
-  refused<gRuntime.Routing>("a hyphen in the branch id", "branch:main-1"),
-  refused<gRuntime.Routing>("a period in the branch id", "branch:a.b"),
-  refused<gRuntime.Routing>("a space before the branch id", `branch: ${productionBranch}`),
-  refused<gRuntime.Routing>("a bare branch id", productionBranch),
-  refused<gRuntime.Routing>("the kind alone", "branch"),
-  refused<gRuntime.Routing>("direct capitalized", "Direct"),
-  refused<gRuntime.Routing>("direct with an id", `direct:${productionBranch}`),
+  kept<R.Routing>("direct", "direct", { tag: "Direct" }),
+  missing<R.Routing>(),
+  refused<R.Routing>("empty", ""),
+  kept<R.Routing>(
+    "PS-1280's production branch",
+    `branch:${productionBranch}`,
+    branchRouting(productionBranch),
+  ),
+  kept<R.Routing>("a one-digit branch id", "branch:7", branchRouting("7")),
+  refused<R.Routing>("a branch with no id", "branch:"),
+  refused<R.Routing>("an uppercase branch id", `branch:${productionBranch.toUpperCase()}`),
+  refused<R.Routing>("a hyphen in the branch id", "branch:main-1"),
+  refused<R.Routing>("a period in the branch id", "branch:a.b"),
+  refused<R.Routing>("a space before the branch id", `branch: ${productionBranch}`),
+  refused<R.Routing>("a bare branch id", productionBranch),
+  refused<R.Routing>("the kind alone", "branch"),
+  refused<R.Routing>("direct capitalized", "Direct"),
+  refused<R.Routing>("direct with an id", `direct:${productionBranch}`),
 ] as const;
 
 /**
- * The longest database whose name is a role prefix grizzle admits (at most `maxRolePrefixBytes`)
- * and, as the scratch login's role prefix, leaves its role within PostgreSQL's 63 bytes.
+ * The most bytes of a name PostgreSQL keeps whole, `NAMEDATALEN` less its terminator: past it, a
+ * name is truncated.
+ *
+ * @see https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
  */
-const longestInstalled = "a".repeat(
-  Math.min(
-    gRuntime.maxRolePrefixBytes,
-    63 - "__".length - gRuntime.roleNameOf(rootLogin, qtiKey, { kind: "stems" }).length,
-  ),
-);
+const mostNameBytes = 63;
 
 /**
- * `QTI_PIE_PG_DATABASE`: unset or empty is refused, and a name is kept exactly when it is a
- * lowercase letter, then lowercase letters, digits or underscores, with no `__`, neither `pg` nor
- * starting with `pg_`, and at most `maxRolePrefixBytes`: grizzle's role prefix rule, as its docs
- * state it (`rolePrefixOf`). Every kept name leaves the scratch login's role within 63 bytes, as
- * far as {@link longestInstalled}, so the scratch folders name each one's role by `roleNameOf`.
+ * `QTI_PIE_PG_DATABASE`: unset or empty is refused, and a name is kept exactly when PostgreSQL
+ * keeps it whole written unquoted: a lowercase letter, then lowercase letters, digits or
+ * underscores, at most {@link mostNameBytes} bytes. A database names no role prefix, so `__` and a
+ * leading `pg` are names like any other.
  */
 const databases = [
   kept("qti_pie", "qti_pie", "qti_pie"),
@@ -333,17 +251,13 @@ const databases = [
   refused<string>("empty", ""),
   kept("the swarm's", "qti_pie_swarm", "qti_pie_swarm"),
   kept("one letter", "a", "a"),
-  kept("the longest installed", longestInstalled, longestInstalled),
+  kept("the longest kept whole", "a".repeat(mostNameBytes), "a".repeat(mostNameBytes)),
+  kept("a doubled underscore", "qti__pie", "qti__pie"),
+  kept("a leading pg_", "pg_qti", "pg_qti"),
   refused<string>("an uppercase letter", "Qti_pie"),
   refused<string>("a leading digit", "8des"),
   refused<string>("a leading underscore", "_qti_pie"),
-  refused<string>("a doubled underscore", "qti__pie"),
-  refused<string>("PostgreSQL's reserved pg_", "pg_qti"),
-  refused<string>("PostgreSQL's reserved pg", "pg"),
-  refused<string>(
-    "a byte past grizzle's longest prefix",
-    "a".repeat(gRuntime.maxRolePrefixBytes + 1),
-  ),
+  refused<string>("a byte past the longest kept whole", "a".repeat(mostNameBytes + 1)),
   refused<string>("a hyphen", "gr8-des"),
 ] as const;
 
@@ -354,32 +268,22 @@ const databases = [
 const cas = ["unset", "a file", "a missing file"] as const;
 
 /**
- * Where the login's password file is: in the folder `QTI_PIE_PG_SECRETS` names, or nowhere, the
- * setting unset, which a login refuses, naming it, where no password command is set, and the
- * migration identity never reads.
- */
-const secretFolders = ["set", "unset"] as const;
-
-/**
- * One case of the box: a variant of each setting.
+ * One case of the box: a variant of each of the server's settings.
  */
 interface Settings {
   readonly ca: (typeof cas)[number];
   readonly database: Variant<string>;
   readonly host: Variant<string>;
   readonly port: Variant<number>;
-  readonly routing: Variant<gRuntime.Routing>;
-  readonly secrets: (typeof secretFolders)[number];
+  readonly routing: Variant<R.Routing>;
 }
 
 /**
- * The settings that meet in a case: the database name meets the CA and the secrets folder, since a
- * refused name is refused before the CA is read and a login's password file is named by its role,
- * whose prefix is the name; the port meets the CA, since a refused port is refused before the CA is
- * read; and the host and the routing meet nothing, each setting read apart from the others. So each
- * case varies one of them over those it meets, the others at their first, kept variant (the host's
- * CA a file, so both connections build), the small box in which every interaction the connections
- * have occurs.
+ * The settings that meet in a case: the database name and the port meet the CA, since a refused
+ * one is refused before the CA is read; and the host and the routing meet nothing, each setting
+ * read apart from the others. So each case varies one of them over those it meets, the others at
+ * their first, kept variant (the host's and the routing's CA a file, so the reach builds), the
+ * small box in which every interaction the reach has occurs.
  */
 const settingsAxes = ["database", "port", "host", "routing"] as const;
 
@@ -393,21 +297,20 @@ const settingsOf: Gen<Settings> = (source) => {
   const host = axis === "host" ? source.draw(element(hosts)) : hosts[0];
   const routing = axis === "routing" ? source.draw(element(routings)) : routings[0];
   const ca = axis === "host" || axis === "routing" ? cas[1] : source.draw(element(cas));
-  const secrets = axis === "database" ? source.draw(element(secretFolders)) : secretFolders[0];
 
-  return { ca, database, host, port, routing, secrets };
+  return { ca, database, host, port, routing };
 };
 
 /**
- * What a case reaches: a connection built, a setting refused (malformed, or unset where it is
+ * What a case reaches: a reach built, a setting refused (malformed, or unset where it is
  * required), or the CA unreadable.
  */
 type Reached = "built" | "malformed" | "no CA";
 
 /**
  * The scratch folders a run reads: the file `QTI_PIE_PG_CA` names, the folder `QTI_PIE_PG_SECRETS`
- * names, with the login's password file of each installation a case reads, a folder whose password
- * file for the server's installation holds only whitespace, and an empty folder.
+ * names, with the login's password file, a folder whose password file for the login holds only
+ * whitespace, and an empty folder.
  */
 interface Scratch {
   readonly blank: string;
@@ -428,24 +331,9 @@ const namedCa = "the CA QTI_PIE_PG_CA names";
 const secretsPassword = "the password in QTI_PIE_PG_SECRETS";
 
 /**
- * Write the login's password file into the folder `QTI_PIE_PG_SECRETS` names, the file its role in
- * the declared role space ({@link declaredSpace}) names, whatever the database, with the whitespace
- * around it the reader trims.
- *
- * @param secrets - The folder.
- * @returns Nothing; the file is written.
- */
-const passwordFileWritten = Effect.fnUntraced(function* passwordFileWritten(secrets: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const role = gRuntime.roleNameOf(rootLogin, qtiKey, declaredSpace);
-
-  yield* fs.writeFileString(`${secrets}/${role}.password`, `  ${secretsPassword}  \n`);
-});
-
-/**
  * Write the scratch folders of one run into a temporary folder of `work/` that the scope removes,
- * the secrets folder holding the password file of the server's installation, which every case
- * whose database is the server's reads; a case of another database writes its own.
+ * the secrets folder holding the login's password file, `<role>.password`, with the whitespace
+ * around it the reader trims.
  *
  * @returns The folders.
  */
@@ -461,13 +349,13 @@ const scratchFolders = Effect.gen(function* scratchFolders() {
 
   yield* fs.makeDirectory(scratch.empty, { recursive: true });
   yield* fs.makeDirectory(scratch.blank, { recursive: true });
-  yield* fs.writeFileString(
-    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, qtiKey, declaredSpace)}.password`,
-    "  \n",
-  );
+  yield* fs.writeFileString(`${scratch.blank}/${loginRole}.password`, "  \n");
   yield* fs.writeFileString(scratch.caFile, namedCa);
   yield* fs.makeDirectory(scratch.secrets, { recursive: true });
-  yield* passwordFileWritten(scratch.secrets);
+  yield* fs.writeFileString(
+    `${scratch.secrets}/${loginRole}.password`,
+    `  ${secretsPassword}  \n`,
+  );
 
   return scratch;
 });
@@ -479,12 +367,9 @@ interface Environment {
   QTI_PIE_PG_CA?: string;
   QTI_PIE_PG_DATABASE?: string;
   QTI_PIE_PG_HOST?: string;
-  QTI_PIE_PG_MIGRATION_PASSWORD?: string;
-  QTI_PIE_PG_MIGRATION_ROLE?: string;
   QTI_PIE_PG_PASSWORD_COMMAND?: string;
   QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT?: string;
   QTI_PIE_PG_PORT?: string;
-  QTI_PIE_PG_ROLE_SPACE?: string;
   QTI_PIE_PG_ROUTING?: string;
   QTI_PIE_PG_SECRETS?: string;
 }
@@ -494,14 +379,10 @@ interface Environment {
  *
  * @param settings - The case.
  * @param scratch - The run's folders.
- * @returns The variables, the migration identity and its password always among them.
+ * @returns The variables.
  */
 const environmentOf = (settings: Settings, scratch: Scratch): Environment => {
-  const environment: Environment = {
-    QTI_PIE_PG_MIGRATION_PASSWORD: migrationPassword,
-    QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
-    QTI_PIE_PG_ROLE_SPACE: declaredRoleSpace,
-  };
+  const environment: Environment = {};
   const texts = [
     ["QTI_PIE_PG_DATABASE", settings.database.text],
     ["QTI_PIE_PG_HOST", settings.host.text],
@@ -521,10 +402,6 @@ const environmentOf = (settings: Settings, scratch: Scratch): Environment => {
 
   if (settings.ca === "a missing file") {
     environment.QTI_PIE_PG_CA = `${scratch.caFile}.missing`;
-  }
-
-  if (settings.secrets === "set") {
-    environment.QTI_PIE_PG_SECRETS = scratch.secrets;
   }
 
   return environment;
@@ -572,21 +449,16 @@ const commandVariants = [
 type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
 
 /**
- * The password a connection authenticates with, as grizzle reads it for one attempt as the role it
- * signs in as: the migration role for the migration identity's connection, else the scratch login's
- * role in the connection's installation, `roleNameOf(rootLogin, connection.roleSpace)`.
+ * The password a credential gives at one sign-in as the login's role, as grizzle reads it: its
+ * secret for the role. A credential that signs in by peer gives none, which no case expects.
  *
- * @param connection - The connection.
+ * @param credential - The credential.
  * @returns The password's text.
  */
-const passwordText = (connection: PantryConnection | MigrationConnection) =>
-  connection.transport.credential
-    .password(
-      "role" in connection
-        ? connection.role
-        : gRuntime.roleNameOf(rootLogin, qtiKey, connection.roleSpace),
-    )
-    .pipe(Effect.map(Redacted.value));
+const passwordText = (credential: R.Credential) =>
+  credential.tag === "Password"
+    ? credential.secret(loginRole).pipe(Effect.map(Redacted.value))
+    : Effect.die(new Error("the credential signs in by peer, with no password"));
 
 /**
  * A password command that counts its runs in the file beside it and prints which run it is and the
@@ -617,9 +489,9 @@ const lingeringScripts = [
 
 /**
  * The live clock's cases: each lingering command once, the one that ends on SIGTERM at a login's
- * first attempt and the one that ignores it at the build of the runtime's login connection. One
- * run of the command is bounded and killed the same way wherever it runs; when each connection runs
- * it, and the bound each states, are the fake-clock cases' above.
+ * first sign-in and the one that ignores it at the build of a boundary's primed credential. One
+ * run of the command is bounded and killed the same way wherever it runs; when each credential
+ * runs it, and the bound each states, are the fake-clock cases' above.
  */
 const lingeringCases = [
   { script: lingeringScripts[0], side: "login" },
@@ -627,13 +499,43 @@ const lingeringCases = [
 ] as const;
 
 /**
- * Read a connection's first attempt: the password the attempt reads.
+ * Read a credential's first sign-in: the password the sign-in reads.
  *
- * @param connection - The connection.
+ * @param credential - The credential.
  * @returns The password's text.
  */
-const firstAttempt = (connection: PantryConnection | MigrationConnection) =>
-  passwordText(connection).pipe(Effect.map((text) => ({ password: text })));
+const firstSignIn = (credential: R.Credential) =>
+  passwordText(credential).pipe(Effect.map((text) => ({ password: text })));
+
+/**
+ * The refusal of a sign-in, which must be grizzle's `SecretUnavailable` for the login's role.
+ *
+ * @param failure - What the sign-in failed with: a side's build's failure or a password's, or
+ *   nothing where the sign-in succeeded.
+ * @returns Its detail, the message of the error that gave no password.
+ */
+const signInDetail = (failure: unknown): string => {
+  assert.instanceOf(failure, R.SecretUnavailable);
+  assert.strictEqual(failure.role, loginRole, "the sign-in names the role it was for");
+
+  return failure.detail;
+};
+
+/**
+ * Assert that a password command's refusal, the message of its own error, which the command line
+ * prints and a sign-in's `SecretUnavailable` carries as its detail, names the command, the role and
+ * `QTI_PIE_PG_PASSWORD_COMMAND`.
+ *
+ * @param message - The refusal's message.
+ * @param command - The command the case set.
+ * @param role - The role the command was run for.
+ */
+const assertReported = (message: string, command: string, role: string): void => {
+  assert.include(message, command);
+  assert.include(message, role);
+  assert.include(message, "QTI_PIE_PG_PASSWORD_COMMAND");
+  assert.notInclude(message, "pnpm pg");
+};
 
 /**
  * Test whether a value is one of the password command's errors.
@@ -648,40 +550,22 @@ const isPasswordCommandError = (cause: unknown): cause is PasswordCommandError =
   cause instanceof PasswordCommandTimedOut;
 
 /**
- * The cause of a connection attempt's failure, which must be grizzle's `CredentialRefused`.
+ * The message of a side's refusal: a primed credential's build fails with the command's own
+ * error, and a login's sign-in with grizzle's `SecretUnavailable`, whose detail is that error's
+ * message.
  *
- * @param failure - What the attempt failed with: a side's build's failure or a password's, or
- *   nothing where the attempt succeeded.
- * @returns The `CredentialRefused`'s cause where it is a password command's error, else nothing.
+ * @param side - The credential.
+ * @param failure - What the build or the sign-in failed with.
+ * @returns The refusal's message.
  */
-const attemptCause = (
-  failure: g.CredentialFailure | Effect.Error<SideBuild> | undefined,
-): PasswordCommandError | undefined => {
-  assert.instanceOf(failure, __v1_g_CredentialRefused__awaits_port(/* v1: g.CredentialRefused */));
+const refusalMessage = (side: (typeof commandSides)[number], failure: unknown): string => {
+  if (side === "login") {
+    return signInDetail(failure);
+  }
 
-  return isPasswordCommandError(failure.cause) ? failure.cause : undefined;
-};
+  assert.isTrue(isPasswordCommandError(failure), String(failure));
 
-/**
- * Assert that a password command's refusal is its own error, whose message, which the command line
- * prints, names the command, the role and `QTI_PIE_PG_PASSWORD_COMMAND`, and whose kind there is
- * `config`.
- *
- * @param refusal - The command's error.
- * @param command - The command the case set.
- * @param role - The role the command was run for.
- */
-const assertReported = (
-  refusal: PasswordCommandError | undefined,
-  command: string,
-  role: string,
-): void => {
-  const message = refusal?.message ?? "";
-
-  assert.include(message, command);
-  assert.include(message, role);
-  assert.include(message, "QTI_PIE_PG_PASSWORD_COMMAND");
-  assert.notInclude(message, "pnpm pg");
+  return isPasswordCommandError(failure) ? failure.message : "";
 };
 
 /**
@@ -704,15 +588,14 @@ const groupAlive = (group: number) =>
   );
 
 /**
- * Where a case of the settings box expects a connection: its database, which is its role prefix
- * too, and its host, from the case's settings, and its port and its CA's text, by its side.
+ * Where a case of the settings box expects the reach: its database, host, port and routing from
+ * the case's settings, and the named CA's text.
  */
 interface Expected {
-  readonly ca: string;
   readonly database: string;
   readonly host: string;
   readonly port: number;
-  readonly routing: gRuntime.Routing;
+  readonly routing: R.Routing;
 }
 
 /**
@@ -725,36 +608,29 @@ interface Expected {
  * @returns The startup user.
  * @see https://planetscale.com/docs/postgres/connecting/roles
  */
-const documentedUser = (routing: gRuntime.Routing, role: string): string =>
-  routing.kind === "branch" ? `${role}.${routing.branch}` : role;
+const documentedUser = (routing: R.Routing, role: string): string =>
+  routing.tag === "Branch" ? `${role}.${routing.branch.id}` : role;
 
 /**
- * Assert that a connection is the server's where a case expects it, over node-postgres, opening a
- * TCP socket.
+ * Assert that a reach is the server's where a case expects it, over the network, verified against
+ * the named CA under the host's name.
  *
- * @param connection - The connection.
+ * @param reach - The reach.
  * @param expected - Where it must be.
  */
-const assertAt = (connection: PantryConnection, expected: Expected): void => {
-  assert.strictEqual(connection.driver, pg);
-  assert.strictEqual(connection.database, expected.database);
-  assert.deepStrictEqual(connection.roleSpace, declaredSpace);
-  assert.strictEqual(connection.transport.kind, "directTls");
-  assert.strictEqual(connection.transport.host, expected.host);
-  assert.strictEqual(connection.transport.servername, expected.host);
-  assert.strictEqual(connection.transport.port, expected.port);
-  assert.strictEqual(connection.transport.ca, expected.ca);
-  assert.deepStrictEqual(connection.transport.routing, expected.routing);
-  assert.deepStrictEqual(
-    gRuntime.startupUserFor(connection.transport.routing, loginRole),
-    Result.succeed(documentedUser(expected.routing, loginRole)),
+const assertAt = (reach: R.NetworkReach, expected: Expected): void => {
+  assert.strictEqual(reach.tag, "Network");
+  assert.strictEqual(reach.database, expected.database);
+  assert.strictEqual(reach.host, expected.host);
+  assert.strictEqual(reach.servername, expected.host);
+  assert.strictEqual(reach.port, expected.port);
+  assert.deepStrictEqual(reach.ca, [namedCa]);
+  assert.deepStrictEqual(reach.routing, expected.routing);
+  assert.strictEqual(
+    R.startupUser(reach.routing, loginRole),
+    documentedUser(expected.routing, loginRole),
     "grizzle names the login's role in the startup packet as the routing documents",
   );
-
-  const socket = connection.transport.open();
-
-  assert.instanceOf(socket, net.Socket);
-  socket.destroy();
 };
 
 /**
@@ -794,100 +670,43 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
 };
 
 /**
- * Hold a login's build in a case of the settings box whose settings are well formed, its secrets
- * folder set: refused where the CA file is missing, and else built at the setting's port, against
- * the named CA, with the password file of the case's secrets folder.
+ * Hold the reach's build in a case of the settings box whose settings are well formed: refused
+ * where the CA file is missing, and else built at the settings' database, host, port and routing,
+ * against the named CA.
  *
  * @param settings - The case.
  * @param scratch - The run's folders.
- * @param built - The login's build.
- * @param provider - The case's settings, which its password reads.
+ * @param built - The reach's build.
  * @returns What the build reached.
  */
-const loginReached = Effect.fnUntraced(function* loginReached(
+const reachReached = (
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<PantryConnection, unknown>,
-  provider: Layer.Layer<never>,
-) {
-  const database = Option.getOrThrow(settings.database.value);
-
+  built: Result.Result<R.NetworkReach, unknown>,
+): Reached => {
   if (settings.ca === "a missing file") {
     assertMissingCa(built, scratch);
 
-    return "no CA" as const;
+    return "no CA";
   }
 
   assert.isTrue(Result.isSuccess(built), String(built));
 
   if (Result.isSuccess(built)) {
     assertAt(built.success, {
-      ca: namedCa,
-      database,
-      host: Option.getOrThrow(settings.host.value),
-      port: Option.getOrThrow(settings.port.value),
-      routing: Option.getOrThrow(settings.routing.value),
-    });
-    assert.notProperty(built.success, "role");
-    assert.strictEqual(
-      yield* passwordText(built.success).pipe(Effect.provide(provider)),
-      secretsPassword,
-    );
-  }
-
-  return "built" as const;
-});
-
-/**
- * Hold the migration identity's build in a case of the settings box whose settings are well
- * formed: refused where the CA file is missing, and else built at the setting's port, as
- * `QTI_PIE_PG_MIGRATION_ROLE`, against the named CA, with the migration password the case sets.
- *
- * @param settings - The case.
- * @param scratch - The run's folders.
- * @param built - The migration identity's build.
- * @param provider - The case's settings, which its password reads.
- * @returns What the build reached.
- */
-const migrationReached = Effect.fnUntraced(function* migrationReached(
-  settings: Settings,
-  scratch: Scratch,
-  built: Result.Result<MigrationConnection, unknown>,
-  provider: Layer.Layer<never>,
-) {
-  if (settings.ca === "a missing file") {
-    assertMissingCa(built, scratch);
-
-    return "no CA" as const;
-  }
-
-  assert.isTrue(Result.isSuccess(built), String(built));
-
-  if (Result.isSuccess(built)) {
-    assertAt(built.success, {
-      ca: namedCa,
       database: Option.getOrThrow(settings.database.value),
       host: Option.getOrThrow(settings.host.value),
       port: Option.getOrThrow(settings.port.value),
       routing: Option.getOrThrow(settings.routing.value),
     });
-    assert.strictEqual(built.success.role, migrationRole);
-    assert.strictEqual(
-      yield* startupUserOf(built.success, migrationRole),
-      documentedUser(Option.getOrThrow(settings.routing.value), migrationRole),
-    );
-    assert.strictEqual(
-      yield* passwordText(built.success).pipe(Effect.provide(provider)),
-      migrationPassword,
-    );
   }
 
-  return "built" as const;
-});
+  return "built";
+};
 
 layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (it) => {
   it.effect(
-    "build both connections exactly as scripts/db.sh resolves the settings, refuse what it refuses before reading a file, a required setting unset or empty among them, naming it, and name a CA that cannot be read: every variant of each setting over the settings it meets, exhausted",
+    "build the reach exactly as scripts/db.sh resolves the settings, refuse what it refuses before reading a file, a required setting unset or empty among them, naming it, and name a CA that cannot be read: every variant of each setting over the settings it meets, exhausted",
     (ctx) =>
       Effect.gen(function* everySetting() {
         const scratch = yield* scratchFolders;
@@ -896,7 +715,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           ctx,
           exhaust(
             {
-              box: "the 13 database variants under 3 CA settings and 2 secrets folders, the 10 port variants under 3 CA settings, and the 5 host variants and the 14 routing variants under a CA file, each other setting at its first, kept variant",
+              box: "the 13 database variants and the 10 port variants under 3 CA settings, and the 5 host variants and the 14 routing variants under a CA file, each other setting at its first, kept variant",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<Reached>(["built", "malformed", "no CA"]),
               generator: settingsOf,
@@ -906,21 +725,10 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
             },
             (settings, c) =>
               Effect.gen(function* oneCase() {
-                if (settings.secrets === "set" && Option.isSome(settings.database.value)) {
-                  yield* passwordFileWritten(scratch.secrets);
-                }
-
                 const provider = ConfigProvider.layer(
                   ConfigProvider.fromUnknown(environmentOf(settings, scratch)),
                 );
-                const loginBuild = yield* rootConnection.pipe(
-                  Effect.result,
-                  Effect.provide(provider),
-                );
-                const migrationBuild = yield* migrationConnection.pipe(
-                  Effect.result,
-                  Effect.provide(provider),
-                );
+                const built = yield* clusterReach.pipe(Effect.result, Effect.provide(provider));
                 const malformed = [
                   ...(Option.isNone(settings.host.value) ? ["QTI_PIE_PG_HOST"] : []),
                   ...(Option.isNone(settings.port.value) ? ["QTI_PIE_PG_PORT"] : []),
@@ -935,12 +743,8 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 ) {
                   assert.isTrue(
                     Result.isFailure(
-                      gRuntime.startupUserFor(
-                        {
-                          branch: Option.getOrThrow(settings.routing.text).slice("branch:".length),
-                          kind: "branch",
-                        },
-                        loginRole,
+                      R.branchIdOf(
+                        Option.getOrThrow(settings.routing.text).slice("branch:".length),
                       ),
                     ),
                     "grizzle refuses the branch id the setting refuses",
@@ -949,20 +753,12 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
 
                 if (malformed.length > 0) {
                   c.note("malformed");
-                  assertMalformed(loginBuild, malformed);
-                  assertMalformed(migrationBuild, malformed);
+                  assertMalformed(built, malformed);
 
                   return;
                 }
 
-                if (settings.secrets === "unset") {
-                  c.note("malformed");
-                  assertMalformed(loginBuild, ["QTI_PIE_PG_SECRETS"]);
-                } else {
-                  c.note(yield* loginReached(settings, scratch, loginBuild, provider));
-                }
-
-                c.note(yield* migrationReached(settings, scratch, migrationBuild, provider));
+                c.note(reachReached(settings, scratch, built));
               }),
           ),
         );
@@ -970,7 +766,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "fail a login's connection attempt, never its build, with grizzle's CredentialRefused when its password file is blank, naming it, or absent, and refuse the migration identity's build, naming QTI_PIE_PG_MIGRATION_PASSWORD, where that password is empty or unset: every combination, exhausted",
+    "fail a login's sign-in, never its credential's build, with grizzle's SecretUnavailable when its password file is blank or absent, naming the file, and refuse the build, naming QTI_PIE_PG_SECRETS, where that folder is unset: every case, exhausted",
     (ctx) =>
       Effect.gen(function* missingPasswords() {
         const scratch = yield* scratchFolders;
@@ -979,89 +775,73 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           ctx,
           exhaust(
             {
-              box: "the login's password file present, blank or absent, by the variable that names its folder, and the migration password set, empty or unset",
+              box: "the login's password file present, blank or absent, by the variable that names its folder, or that variable unset",
               caseHang: Duration.seconds(10),
-              coverage: requiredInSpace<"login refused" | "migration refused" | "read">([
+              coverage: requiredInSpace<"login refused" | "no folder" | "read">([
                 "login refused",
-                "migration refused",
+                "no folder",
                 "read",
               ]),
               generator: (source) => ({
-                file: source.draw(element(["present", "blank", "absent"] as const)),
-                migration: source.draw(element(["set", "empty", "unset"] as const)),
+                file: source.draw(element(["present", "blank", "absent", "unset"] as const)),
               }),
               literal: Formatter.format,
               oracle: { kind: "specification", name: "scripts/db.sh migrate's password files" },
               suite: "db/connection/passwords",
             },
-            ({ file, migration }, c) =>
+            ({ file }, c) =>
               Effect.gen(function* oneCase() {
                 const environment: Environment = {
                   ...serverSettings,
                   QTI_PIE_PG_CA: scratch.caFile,
-                  QTI_PIE_PG_SECRETS: {
+                };
+
+                if (file !== "unset") {
+                  environment.QTI_PIE_PG_SECRETS = {
                     absent: scratch.empty,
                     blank: scratch.blank,
                     present: scratch.secrets,
-                  }[file],
-                };
-
-                if (migration !== "unset") {
-                  environment.QTI_PIE_PG_MIGRATION_PASSWORD =
-                    migration === "set" ? migrationPassword : "";
+                  }[file];
                 }
 
                 const provider = ConfigProvider.layer(ConfigProvider.fromUnknown(environment));
-                const loginSide = yield* rootConnection.pipe(Effect.provide(provider));
-                const migrationBuild = yield* migrationConnection.pipe(
+                const built = yield* clusterCredential.pipe(
                   Effect.result,
                   Effect.provide(provider),
                 );
-                const loginPassword = yield* passwordText(loginSide).pipe(
-                  Effect.result,
-                  Effect.provide(provider),
-                );
+
+                if (file === "unset") {
+                  c.note("no folder");
+                  assertMalformed(built, ["QTI_PIE_PG_SECRETS"]);
+
+                  return;
+                }
+
+                assert.isTrue(Result.isSuccess(built), String(built));
+
+                if (Result.isFailure(built)) {
+                  return;
+                }
+
+                const loginPassword = yield* passwordText(built.success).pipe(Effect.result);
 
                 if (file === "present") {
                   c.note("read");
                   assert.deepStrictEqual(loginPassword, Result.succeed(secretsPassword));
-                } else {
-                  c.note("login refused");
-                  assert.strictEqual(
-                    loginPassword._tag,
-                    "Failure",
-                    "the login's password is refused",
-                  );
-                  assert.strictEqual(
-                    Result.isFailure(loginPassword) ? loginPassword.failure._tag : undefined,
-                    "CredentialRefused",
-                  );
 
-                  const cause = Result.isFailure(loginPassword)
-                    ? loginPassword.failure.cause
-                    : undefined;
-
-                  if (file === "blank") {
-                    assert.instanceOf(cause, PasswordFileEmpty);
-                    assert.include(cause.message, `${scratch.blank}/`);
-                  } else {
-                    assert.notInstanceOf(cause, PasswordFileEmpty);
-                  }
+                  return;
                 }
 
-                if (migration === "set") {
-                  assert.isTrue(Result.isSuccess(migrationBuild), "the migration identity builds");
+                c.note("login refused");
 
-                  if (Result.isSuccess(migrationBuild)) {
-                    assert.strictEqual(
-                      yield* passwordText(migrationBuild.success),
-                      migrationPassword,
-                    );
-                  }
-                } else {
-                  c.note("migration refused");
-                  assertMalformed(migrationBuild, ["QTI_PIE_PG_MIGRATION_PASSWORD"]);
-                }
+                const detail = signInDetail(
+                  Result.isFailure(loginPassword) ? loginPassword.failure : undefined,
+                );
+
+                assert.include(
+                  detail,
+                  `${file === "blank" ? scratch.blank : scratch.empty}/${loginRole}.password`,
+                );
               }),
           ),
         );
@@ -1069,9 +849,9 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "verify both connections against the file QTI_PIE_PG_CA names, refuse an unset or empty QTI_PIE_PG_CA, naming it, and name an unreadable CA file by its setting; migrate as QTI_PIE_PG_MIGRATION_ROLE, refused unset or empty, naming it, which a login never reads: every CA and role variant, exhausted",
+    "verify the reach against the file QTI_PIE_PG_CA names, refuse an unset or empty QTI_PIE_PG_CA, naming it, and name an unreadable CA file by its setting, which a credential never reads: every CA variant, exhausted",
     (ctx) =>
-      Effect.gen(function* caAndRole() {
+      Effect.gen(function* caFiles() {
         const scratch = yield* scratchFolders;
         const caVariants = [
           missing<string>(),
@@ -1079,41 +859,27 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           kept("a file", scratch.caFile, namedCa),
           kept("a missing file", `${scratch.caFile}.missing`, ""),
         ] as const;
-        const roles = [
-          missing<string>(),
-          refused<string>("empty", ""),
-          kept("another role", "qti_owner", "qti_owner"),
-        ] as const;
 
         return yield* searched(
           ctx,
           exhaust(
             {
-              box: "every combination of 4 CA and 3 migration role variants",
+              box: "every one of 4 CA variants",
               caseHang: Duration.seconds(10),
-              coverage: requiredInSpace<"built" | "no CA setting" | "no role" | "unreadable">([
+              coverage: requiredInSpace<"built" | "no CA setting" | "unreadable">([
                 "built",
                 "no CA setting",
-                "no role",
                 "unreadable",
               ]),
-              generator: (source) => ({
-                ca: source.draw(element(caVariants)),
-                role: source.draw(element(roles)),
-              }),
+              generator: (source) => ({ ca: source.draw(element(caVariants)) }),
               literal: Formatter.format,
               oracle: { kind: "specification", name: "scripts/db.sh's QTI_PIE_PG_* settings" },
               suite: "db/connection/server",
             },
-            ({ ca, role }, c) =>
+            ({ ca }, c) =>
               Effect.gen(function* oneCase() {
                 const environment: Environment = {
-                  QTI_PIE_PG_DATABASE: serverSettings.QTI_PIE_PG_DATABASE,
-                  QTI_PIE_PG_HOST: serverSettings.QTI_PIE_PG_HOST,
-                  QTI_PIE_PG_MIGRATION_PASSWORD: migrationPassword,
-                  QTI_PIE_PG_PORT: serverSettings.QTI_PIE_PG_PORT,
-                  QTI_PIE_PG_ROLE_SPACE: serverSettings.QTI_PIE_PG_ROLE_SPACE,
-                  QTI_PIE_PG_ROUTING: serverSettings.QTI_PIE_PG_ROUTING,
+                  ...serverSettings,
                   QTI_PIE_PG_SECRETS: scratch.secrets,
                 };
 
@@ -1121,64 +887,39 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   environment.QTI_PIE_PG_CA = ca.text.value;
                 }
 
-                if (Option.isSome(role.text)) {
-                  environment.QTI_PIE_PG_MIGRATION_ROLE = role.text.value;
-                }
-
                 const provider = ConfigProvider.layer(ConfigProvider.fromUnknown(environment));
-                const loginBuild = yield* rootConnection.pipe(
+                const reachBuild = yield* clusterReach.pipe(
                   Effect.result,
                   Effect.provide(provider),
                 );
-                const migrationBuild = yield* migrationConnection.pipe(
+                const credentialBuild = yield* clusterCredential.pipe(
                   Effect.result,
                   Effect.provide(provider),
+                );
+
+                assert.isTrue(
+                  Result.isSuccess(credentialBuild),
+                  "the credential builds whatever the CA",
                 );
 
                 if (Option.isNone(ca.value)) {
                   c.note("no CA setting");
-                  assertMalformed(loginBuild, ["QTI_PIE_PG_CA"]);
-                  assertMalformed(migrationBuild, ["QTI_PIE_PG_CA"]);
+                  assertMalformed(reachBuild, ["QTI_PIE_PG_CA"]);
 
                   return;
                 }
 
                 if (ca.name === "a missing file") {
                   c.note("unreadable");
-                  assertMissingCa(loginBuild, scratch);
-
-                  if (Option.isSome(role.value)) {
-                    assertMissingCa(migrationBuild, scratch);
-                  } else {
-                    assertMalformed(migrationBuild, ["QTI_PIE_PG_MIGRATION_ROLE"]);
-                  }
-
-                  return;
-                }
-
-                assert.strictEqual(
-                  Result.isSuccess(loginBuild) ? loginBuild.success.transport.ca : undefined,
-                  namedCa,
-                );
-                assert.notProperty(Result.isSuccess(loginBuild) ? loginBuild.success : {}, "role");
-
-                if (Option.isNone(role.value)) {
-                  c.note("no role");
-                  assertMalformed(migrationBuild, ["QTI_PIE_PG_MIGRATION_ROLE"]);
+                  assertMissingCa(reachBuild, scratch);
 
                   return;
                 }
 
                 c.note("built");
-                assert.strictEqual(
-                  Result.isSuccess(migrationBuild)
-                    ? migrationBuild.success.transport.ca
-                    : undefined,
-                  namedCa,
-                );
-                assert.strictEqual(
-                  Result.isSuccess(migrationBuild) ? migrationBuild.success.role : undefined,
-                  Option.getOrThrow(role.value),
+                assert.deepStrictEqual(
+                  Result.isSuccess(reachBuild) ? reachBuild.success.ca : undefined,
+                  [namedCa],
                 );
               }),
           ),
@@ -1187,7 +928,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "runs QTI_PIE_PG_PASSWORD_COMMAND, never a shell, with the role as its one argument, its output trimmed the password, in place of both local passwords, and refuses a run that exits otherwise than 0, whatever it printed, prints no password or names no executable, with the command's own error, whose message names the command, the role and the setting: the cause of the attempt's CredentialRefused, or the failure of the runtime's build, which runs it first; every variant, exhausted",
+    "runs QTI_PIE_PG_PASSWORD_COMMAND, never a shell, with the role as its one argument, its output trimmed the password, in place of the password file, and refuses a run that exits otherwise than 0, whatever it printed, prints no password or names no executable, with the command's own error, whose message names the command, the role and the setting: the detail of the sign-in's SecretUnavailable, or the failure of the primed credential's build, which runs it first; every variant, exhausted",
     (ctx) =>
       Effect.gen(function* passwordCommands() {
         const fs = yield* FileSystem.FileSystem;
@@ -1197,7 +938,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           ctx,
           exhaust(
             {
-              box: "every variant of the password command, for the migration identity, the login and the runtime's login",
+              box: "every variant of the password command, for the login's credential and the primed credential",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<CommandReached>([
                 "command",
@@ -1222,10 +963,9 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 const environment: Environment = {
                   ...serverSettings,
                   QTI_PIE_PG_CA: scratch.caFile,
-                  QTI_PIE_PG_MIGRATION_PASSWORD: migrationPassword,
                   QTI_PIE_PG_SECRETS: scratch.secrets,
                 };
-                const role = side === "migration" ? migrationRole : loginRole;
+                const role = loginRole;
                 if (variant === "empty") {
                   environment.QTI_PIE_PG_PASSWORD_COMMAND = "";
                 }
@@ -1247,21 +987,17 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   environment.QTI_PIE_PG_PASSWORD_COMMAND = command;
                 }
 
+                const command = environment.QTI_PIE_PG_PASSWORD_COMMAND ?? "";
                 const provider = ConfigProvider.layer(ConfigProvider.fromUnknown(environment));
-                const read = yield* connectionOfSide(side).pipe(
-                  Effect.flatMap(firstAttempt),
+                const read = yield* credentialOfSide(side).pipe(
+                  Effect.flatMap(firstSignIn),
                   Effect.result,
                   Effect.provide(provider),
                 );
 
                 if (variant === "unset" || variant === "empty") {
                   c.note("local");
-                  assert.deepStrictEqual(
-                    read,
-                    Result.succeed({
-                      password: side === "migration" ? migrationPassword : secretsPassword,
-                    }),
-                  );
+                  assert.deepStrictEqual(read, Result.succeed({ password: secretsPassword }));
 
                   return;
                 }
@@ -1282,26 +1018,41 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 }
 
                 const failure = Result.isFailure(read) ? read.failure : undefined;
-                const refusal = side === "primed login" ? failure : attemptCause(failure);
+                const message = refusalMessage(side, failure);
 
                 if (variant === "failing") {
                   c.note("exited");
-                  assert.instanceOf(refusal, PasswordCommandFailed);
-                  assert.deepStrictEqual(
-                    refusal instanceof PasswordCommandFailed
-                      ? { exitCode: refusal.exitCode, role: refusal.role }
-                      : undefined,
-                    { exitCode: 3, role },
-                  );
+
+                  const expected = new PasswordCommandFailed({ command, exitCode: 3, role });
+
+                  if (side === "primed login") {
+                    assert.instanceOf(failure, PasswordCommandFailed);
+                    assert.deepStrictEqual(
+                      failure instanceof PasswordCommandFailed
+                        ? { exitCode: failure.exitCode, role: failure.role }
+                        : undefined,
+                      { exitCode: 3, role },
+                    );
+                  }
+
+                  assert.strictEqual(message, expected.message);
                 } else if (variant === "silent") {
                   c.note("silent");
-                  assert.instanceOf(refusal, PasswordCommandSilent);
+
+                  if (side === "primed login") {
+                    assert.instanceOf(failure, PasswordCommandSilent);
+                  }
+
+                  assert.strictEqual(message, new PasswordCommandSilent({ command, role }).message);
                 } else {
                   c.note("not run");
-                  assert.instanceOf(refusal, PasswordCommandNotRun);
+
+                  if (side === "primed login") {
+                    assert.instanceOf(failure, PasswordCommandNotRun);
+                  }
                 }
 
-                assertReported(refusal, environment.QTI_PIE_PG_PASSWORD_COMMAND ?? "", role);
+                assertReported(message, command, role);
               }),
           ),
         );
@@ -1309,7 +1060,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "runs the password command at each attempt of the migration identity's connection and of a login's, never when either is built, and once when the runtime's login connection is built, before any attempt, whose first attempt reads that run's password and each later one a run of its own",
+    "runs the password command at each sign-in of a login's credential, never when it is built, and once when the primed credential is built, before any sign-in, whose first sign-in reads that run's password and each later one a run of its own",
     () =>
       Effect.gen(function* primedRuns() {
         const fs = yield* FileSystem.FileSystem;
@@ -1331,30 +1082,24 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           Effect.orElseSucceed(() => ""),
           Effect.map((text) => text.trim()),
         );
-        const migration = yield* migrationConnection.pipe(Effect.provide(provider));
+        const perSignIn = yield* clusterCredential.pipe(Effect.provide(provider));
 
         assert.strictEqual(yield* runs, "");
-        assert.strictEqual(yield* passwordText(migration), `run 1 for ${migrationRole}`);
-        assert.strictEqual(yield* passwordText(migration), `run 2 for ${migrationRole}`);
+        assert.strictEqual(yield* passwordText(perSignIn), `run 1 for ${loginRole}`);
+        assert.strictEqual(yield* passwordText(perSignIn), `run 2 for ${loginRole}`);
 
-        const perAttempt = yield* rootConnection.pipe(Effect.provide(provider));
+        const primed = yield* primedLoginCredential.pipe(Effect.provide(provider));
 
-        assert.strictEqual(yield* runs, "2");
-        assert.strictEqual(yield* passwordText(perAttempt), `run 3 for ${loginRole}`);
-        assert.strictEqual(yield* passwordText(perAttempt), `run 4 for ${loginRole}`);
-
-        const primed = yield* primedRootConnection.pipe(Effect.provide(provider));
-
-        assert.strictEqual(yield* runs, "5");
+        assert.strictEqual(yield* runs, "3");
+        assert.strictEqual(yield* passwordText(primed), `run 3 for ${loginRole}`);
+        assert.strictEqual(yield* runs, "3");
+        assert.strictEqual(yield* passwordText(primed), `run 4 for ${loginRole}`);
         assert.strictEqual(yield* passwordText(primed), `run 5 for ${loginRole}`);
-        assert.strictEqual(yield* runs, "5");
-        assert.strictEqual(yield* passwordText(primed), `run 6 for ${loginRole}`);
-        assert.strictEqual(yield* passwordText(primed), `run 7 for ${loginRole}`);
       }),
   );
 
   it.effect(
-    "bound a password command's run by QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT, 60 seconds where unset or empty, and build both connections under any bound that is a positive duration within Node's timers, 2,147,483,647 ms, refusing every other: every variant, exhausted",
+    "bound a password command's run by QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT, 60 seconds where unset or empty, and build both credentials under any bound that is a positive duration within Node's timers, 2,147,483,647 ms, refusing every other: every variant, exhausted",
     (ctx) =>
       Effect.gen(function* commandTimeouts() {
         const fs = yield* FileSystem.FileSystem;
@@ -1381,7 +1126,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           ctx,
           exhaust(
             {
-              box: "every variant of QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT, for the migration identity, the login and the runtime's login",
+              box: "every variant of QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT, for the login's credential and the primed credential",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<"bounded" | "refused">(["bounded", "refused"]),
               generator: (source) => ({
@@ -1407,7 +1152,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   environment.QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT = timeout.text.value;
                 }
 
-                const built = yield* connectionOfSide(side).pipe(
+                const built = yield* credentialOfSide(side).pipe(
                   Effect.result,
                   Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(environment))),
                 );
@@ -1439,7 +1184,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
   "db/connection.ts, a password command's bound on the live clock",
   (it) => {
     it.effect(
-      "stop a password command its bound outlives, killing its process group, SIGKILL after a second where it ignores SIGTERM, and refuse the run with PasswordCommandTimedOut: each command, at an attempt and at a build",
+      "stop a password command its bound outlives, killing its process group, SIGKILL after a second where it ignores SIGTERM, and refuse the run with PasswordCommandTimedOut: each command, at a sign-in and at a build",
       (ctx) =>
         Effect.gen(function* lingeringCommands() {
           const fs = yield* FileSystem.FileSystem;
@@ -1449,7 +1194,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             ctx,
             exhaust(
               {
-                box: "a command that ends on SIGTERM at a login's first attempt, and one that ignores it at the build of the runtime's login connection, under a 1-second bound",
+                box: "a command that ends on SIGTERM at a login's first sign-in, and one that ignores it at the build of the primed credential, under a 1-second bound",
                 /**
                  * Past the commands' 30 seconds, so a run that waits for one is reported by its
                  * mark.
@@ -1484,24 +1229,32 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                       QTI_PIE_PG_SECRETS: scratch.secrets,
                     }),
                   );
-                  const read = yield* connectionOfSide(side).pipe(
-                    Effect.flatMap(firstAttempt),
+                  const read = yield* credentialOfSide(side).pipe(
+                    Effect.flatMap(firstSignIn),
                     Effect.result,
                     Effect.provide(provider),
                   );
                   const failure = Result.isFailure(read) ? read.failure : undefined;
-                  const refusal = side === "primed login" ? failure : attemptCause(failure);
+                  const message = refusalMessage(side, failure);
                   const group = Number((yield* fs.readFileString(`${command}.pid`)).trim());
 
                   c.note(script.variant);
-                  assert.instanceOf(refusal, PasswordCommandTimedOut);
-                  assert.deepStrictEqual(
-                    refusal instanceof PasswordCommandTimedOut
-                      ? { role: refusal.role, timeout: refusal.timeout }
-                      : undefined,
-                    { role, timeout: "1s" },
+
+                  if (side === "primed login") {
+                    assert.instanceOf(failure, PasswordCommandTimedOut);
+                    assert.deepStrictEqual(
+                      failure instanceof PasswordCommandTimedOut
+                        ? { role: failure.role, timeout: failure.timeout }
+                        : undefined,
+                      { role, timeout: "1s" },
+                    );
+                  }
+
+                  assert.strictEqual(
+                    message,
+                    new PasswordCommandTimedOut({ command, role, timeout: "1s" }).message,
                   );
-                  assertReported(refusal, command, role);
+                  assertReported(message, command, role);
                   assert.isFalse(
                     yield* fs.exists(`${command}.slept`),
                     "the run waited for the command's 30 seconds",
