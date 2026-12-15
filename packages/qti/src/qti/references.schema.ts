@@ -9,14 +9,19 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName } from "#qti/qti/limits.schema.ts"
-import { Document } from "#qti/qti/package.schema.ts"
+import { Document, PackageUnit } from "#qti/qti/package.schema.ts"
 import { DocumentRoot, natural, RefKindRoot, ReferenceAttribute, ReferenceKind, ReferenceScope } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each stimulus reference of an item and item reference of a test, by its element's position and
  * the attribute its href is written in, `name`: its kind, and where its href resolves.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const DocumentReference = g.relation(
+export const DocumentReference = g.relationUnder(
+    PackageUnit,
     "DocumentReference",
     {
       kind: ReferenceKind.one,
@@ -32,8 +37,13 @@ export const DocumentReference = g.relation(
 /**
  * Each reference whose href names a document of its own package: that document's path and root,
  * a root its kind admits ({@link RefKindRoot}). TimeBack holds none.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const PackagedReference = g.relation(
+export const PackagedReference = g.relationUnder(
+    PackageUnit,
     "PackagedReference",
     {
       kind: ReferenceKind.one,

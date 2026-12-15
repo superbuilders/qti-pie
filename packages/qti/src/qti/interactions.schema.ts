@@ -9,6 +9,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { DeclarationName } from "#qti/qti/declarations.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
+import { PackageUnit } from "#qti/qti/package.schema.ts"
 import { DeclarationKind, InteractionKind, natural } from "#qti/qti/rosters.schema.ts"
 
 /**
@@ -16,8 +17,13 @@ import { DeclarationKind, InteractionKind, natural } from "#qti/qti/rosters.sche
  * the response variable it binds (QTI 3.0.1 §5), which a response declaration of the item
  * declares. No two interactions of an item bind one response. Delivery's upload and file checks,
  * the registry's extended text and Timeback's choice renames read it.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Interaction = g.relation(
+export const Interaction = g.relationUnder(
+    PackageUnit,
     "Interaction",
     {
       declarationKind: DeclarationKind.only(["response"]),
@@ -33,8 +39,13 @@ export const Interaction = g.relation(
 /**
  * Each interaction's `expected-length` where it writes one (QTI 3.0.1 §5.65, §5.150): metis
  * delivery's essay length reads it.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const InteractionExpectedLength = g.relation(
+export const InteractionExpectedLength = g.relationUnder(
+    PackageUnit,
     "InteractionExpectedLength",
     { package: PackageName, path: EntryPath, start: natural, value: natural },
     (r) => [r.package, r.path, r.start],
@@ -42,8 +53,13 @@ export const InteractionExpectedLength = g.relation(
 
 /**
  * Each interaction's `expected-lines` where it writes one (QTI 3.0.1 §5.65).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const InteractionExpectedLines = g.relation(
+export const InteractionExpectedLines = g.relationUnder(
+    PackageUnit,
     "InteractionExpectedLines",
     { package: PackageName, path: EntryPath, start: natural, value: natural },
     (r) => [r.package, r.path, r.start],
@@ -54,8 +70,13 @@ export const InteractionExpectedLines = g.relation(
  * position a field beside the interaction's: the identifier is unique within its response (QTI
  * 3.0.1 §5.21: "The identifier of the choice. This identifier must not be used by any other choice
  * or item variable"). Timeback's choice renames are contained here.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Choice = g.relation(
+export const Choice = g.relationUnder(
+    PackageUnit,
     "Choice",
     {
       identifier: QtiIdentifier,
@@ -71,8 +92,13 @@ export const Choice = g.relation(
 /**
  * Each end-attempt interaction whose `count-attempt` is false (QTI 3.0.1 §5.47): a row only there.
  * The ledger's uncounting responses read it.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const UncountingEndAttempt = g.relation(
+export const UncountingEndAttempt = g.relationUnder(
+    PackageUnit,
     "UncountingEndAttempt",
     {
       kind: InteractionKind.only(["qti-end-attempt-interaction"]),

@@ -3,7 +3,7 @@ import { maxFloat8 } from "#qti/qti/limits.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
 import { DeclarationName } from "#qti/qti/declarations.schema.ts"
-import { Document } from "#qti/qti/package.schema.ts"
+import { Document, PackageUnit } from "#qti/qti/package.schema.ts"
 import { DocumentReference } from "#qti/qti/references.schema.ts"
 import { AdaptiveRefRole, Chars, CharsPattern, DocumentRoot, ItemTraitKind, NavigationMode, natural, ReferenceAttribute, ReferenceKind, SessionSetting, SubmissionMode, ScopeKind, UndeliveredRule } from "#qti/qti/rosters.schema.ts"
 
@@ -12,8 +12,13 @@ import { AdaptiveRefRole, Chars, CharsPattern, DocumentRoot, ItemTraitKind, Navi
  * `identifier`, `test`, which is its document's, and its count of parts, `parts`, at least one
  * (QTI 3.0.1 §5.98), so its last part is the one of ordinal `parts - 1`. Every test document has
  * one, and only a test's.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const TestRoot = g.relation(
+export const TestRoot = g.relationUnder(
+    PackageUnit,
     "TestRoot",
     {
       package: PackageName,
@@ -30,8 +35,13 @@ export const TestRoot = g.relation(
  * Each scope-owning element of a document, by its position, with its one role: an item's root, a
  * test, a part, a section or a member. Time limits, session controls and rubric blocks name a
  * scope here, each by one plain containment.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Scope = g.relation(
+export const Scope = g.relationUnder(
+    PackageUnit,
     "Scope",
     { package: PackageName, path: EntryPath, scopeKind: ScopeKind.one, start: natural },
     (r) => [r.package, r.path, r.start],
@@ -43,8 +53,13 @@ export const Scope = g.relation(
  * and `qti-assessment-item-ref`'s identifier: "must be unique within the test and must not be the
  * identifier of any testPart"). Each part, section and member is contained here by its
  * identifier, role and position.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const TestIdentifier = g.relation(
+export const TestIdentifier = g.relationUnder(
+    PackageUnit,
     "TestIdentifier",
     {
       identifier: QtiIdentifier,
@@ -60,8 +75,13 @@ export const TestIdentifier = g.relation(
  * Each test part, by its position (QTI 3.0.1 §5.159): its `identifier`, `part`, its `ordinal` among
  * the test's parts from 0 in document order with no gap, below `parts`, its test's count of parts
  * restated from its `TestRoot`, and its two modes, both required.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const TestPart = g.relation(
+export const TestPart = g.relationUnder(
+    PackageUnit,
     "TestPart",
     {
       navigation: NavigationMode.one,
@@ -79,8 +99,13 @@ export const TestPart = g.relation(
 
 /**
  * Each titled test part's `title`. An untitled part has no row.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const TestPartTitle = g.relation(
+export const TestPartTitle = g.relationUnder(
+    PackageUnit,
     "TestPartTitle",
     {
       package: PackageName,
@@ -94,8 +119,13 @@ export const TestPartTitle = g.relation(
 /**
  * Each section of a test, by its position: the position of the part that holds it, its
  * `identifier`, unique in the test, and its ordinal among its parent's sections.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Section = g.relation(
+export const Section = g.relationUnder(
+    PackageUnit,
     "Section",
     {
       identifier: QtiIdentifier,
@@ -112,8 +142,13 @@ export const Section = g.relation(
 /**
  * Each section nested in another, by the nested section's position: its parent section's
  * position, before its own, so nesting is acyclic by construction.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Subsection = g.relation(
+export const Subsection = g.relationUnder(
+    PackageUnit,
     "Subsection",
     { package: PackageName, parent: natural, path: EntryPath, section: natural },
     (r) => [r.package, r.path, r.section],
@@ -121,8 +156,12 @@ export const Subsection = g.relation(
 
 /**
  * Each section whose ordering shuffles (QTI 3.0.1 §5.98.1).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const SectionShuffle = g.relation("SectionShuffle", { package: PackageName, path: EntryPath, section: natural }, (r) => [r.package, r.path, r.section]);
+export const SectionShuffle = g.relationUnder(PackageUnit, "SectionShuffle", { package: PackageName, path: EntryPath, section: natural }, (r) => [r.package, r.path, r.section]);
 
 /**
  * Each member of a test, an item reference that names an item document, by the reference's
@@ -131,8 +170,13 @@ export const SectionShuffle = g.relation("SectionShuffle", { package: PackageNam
  * `package-item-ref`); the item document's path, `document`; the part and section that hold it; and
  * `k`, its place in delivery order from 0 in document order with no gap. A TimeBack test's external
  * references have no rows: QTI-service delivers those tests.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const TestMember = g.relation(
+export const TestMember = g.relationUnder(
+    PackageUnit,
     "TestMember",
     {
       document: EntryPath,
@@ -161,8 +205,13 @@ export const TestMember = g.relation(
  * a variable "has been declared in a corresponding variableDeclaration or is one of the built-in
  * variables"). Admission judges a read through a member of the test's own package, an item's
  * built-in and a name a variable mapping of the member gives (§7.47, §7.48), and writes no row.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const ForeignPrefixedRead = g.relation(
+export const ForeignPrefixedRead = g.relationUnder(
+    PackageUnit,
     "ForeignPrefixedRead",
     {
       document: EntryPath,
@@ -180,8 +229,13 @@ export const ForeignPrefixedRead = g.relation(
  * Each section that holds a test member, at any depth, by the member's position and the section's,
  * with the section's `identifier`: what a `section-identifier` filter matches ("Items in
  * sub-sections are included in this definition", QTI 3.0.1 §7.27.1).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const ItemRefSection = g.relation(
+export const ItemRefSection = g.relationUnder(
+    PackageUnit,
     "ItemRefSection",
     {
       identifier: QtiIdentifier,
@@ -197,8 +251,13 @@ export const ItemRefSection = g.relation(
  * Each trait of the item a test member names, by the member's position: written at the test's
  * publish from the item's own facts, so delivery's cross-document rules read the test's package
  * alone.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const ItemRefTrait = g.relation(
+export const ItemRefTrait = g.relationUnder(
+    PackageUnit,
     "ItemRefTrait",
     { package: PackageName, path: EntryPath, start: natural, trait: ItemTraitKind.one },
     (r) => [r.package, r.path, r.start, r.trait],
@@ -219,8 +278,13 @@ export const adaptiveHrefBytes = 2048;
 /**
  * Each adaptive section of a test (CAT 1.0), by the section's position: its `identifier`, the
  * position of its part, and its engine's reference as written, `engine`.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const AdaptiveSection = g.relation(
+export const AdaptiveSection = g.relationUnder(
+    PackageUnit,
     "AdaptiveSection",
     {
       engine: Chars,
@@ -236,8 +300,13 @@ export const AdaptiveSection = g.relation(
 /**
  * Each reference of an adaptive section by its role (its settings, usage data or metadata), with
  * its href as written.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const AdaptiveRef = g.relation(
+export const AdaptiveRef = g.relationUnder(
+    PackageUnit,
     "AdaptiveRef",
     {
       href: boundedText(adaptiveHrefBytes, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
@@ -251,8 +320,13 @@ export const AdaptiveRef = g.relation(
 
 /**
  * Each reference of an adaptive section that resolves to an entry of its package, the entry's path.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const AdaptiveRefTarget = g.relation(
+export const AdaptiveRefTarget = g.relationUnder(
+    PackageUnit,
     "AdaptiveRefTarget",
     {
       package: PackageName,
@@ -267,8 +341,13 @@ export const AdaptiveRefTarget = g.relation(
 /**
  * Each member of an adaptive section's pool, by the member's position, restating its member's
  * item, the item's package and document.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const AdaptivePoolItem = g.relation(
+export const AdaptivePoolItem = g.relationUnder(
+    PackageUnit,
     "AdaptivePoolItem",
     {
       document: EntryPath,
@@ -284,8 +363,13 @@ export const AdaptivePoolItem = g.relation(
 
 /**
  * A scope's `max-time` in seconds (QTI 3.0.1 §5.141), finite and not negative.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const MaxTime = g.relation(
+export const MaxTime = g.relationUnder(
+    PackageUnit,
     "MaxTime",
     { package: PackageName, path: EntryPath, scope: natural, seconds: g.float8 },
     (r) => [r.package, r.path, r.scope],
@@ -293,8 +377,13 @@ export const MaxTime = g.relation(
 
 /**
  * A scope's `min-time` in seconds (QTI 3.0.1 §5.141), finite and not negative.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const MinTime = g.relation(
+export const MinTime = g.relationUnder(
+    PackageUnit,
     "MinTime",
     { package: PackageName, path: EntryPath, scope: natural, seconds: g.float8 },
     (r) => [r.package, r.path, r.scope],
@@ -304,8 +393,13 @@ export const MinTime = g.relation(
  * A scope's item session control's `max-attempts` where it writes a limit (QTI 3.0.1 §5.80), at
  * least 1. A scope that writes `0`, unlimited, is an {@link UnlimitedAttempts} row instead; one that
  * writes none has neither, and its members take the nearest enclosing scope's, or QTI's default of 1.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const MaxAttempts = g.relation(
+export const MaxAttempts = g.relationUnder(
+    PackageUnit,
     "MaxAttempts",
     { attempts: g.int4, package: PackageName, path: EntryPath, scope: natural },
     (r) => [r.package, r.path, r.scope],
@@ -315,18 +409,31 @@ export const MaxAttempts = g.relation(
  * Each scope whose item session control writes `max-attempts="0"`: its attempts are unlimited
  * (QTI 3.0.1 §5.80). Disjoint from {@link MaxAttempts}, which the extractor holds: a control writes
  * one value.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const UnlimitedAttempts = g.relation("UnlimitedAttempts", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
+export const UnlimitedAttempts = g.relationUnder(PackageUnit, "UnlimitedAttempts", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
 
 /**
  * Each scope whose time limits allow a late submission (QTI 3.0.1 §5.141).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const LateSubmission = g.relation("LateSubmission", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
+export const LateSubmission = g.relationUnder(PackageUnit, "LateSubmission", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
 
 /**
  * Each boolean setting a scope's item session control writes, with its value (QTI 3.0.1 §5.80).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const SessionControl = g.relation(
+export const SessionControl = g.relationUnder(
+    PackageUnit,
     "SessionControl",
     {
       package: PackageName,
@@ -341,8 +448,13 @@ export const SessionControl = g.relation(
 /**
  * Each test-local rule a test breaks, where the runtime does not deliver it: a sparse row, so a
  * delivered test is one negation probe.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const UndeliverableTest = g.relation(
+export const UndeliverableTest = g.relationUnder(
+    PackageUnit,
     "UndeliverableTest",
     { package: PackageName, path: EntryPath, rule: UndeliveredRule.one },
     (r) => [r.package, r.path, r.rule],

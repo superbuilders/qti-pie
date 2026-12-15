@@ -10,7 +10,7 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { maxFloat8 } from "#qti/qti/limits.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
-import { Document } from "#qti/qti/package.schema.ts"
+import { Document, PackageUnit } from "#qti/qti/package.schema.ts"
 import { BaseType, Cardinality, DeclarationKind, DocumentRoot, ExternalScored, natural } from "#qti/qti/rosters.schema.ts"
 
 /**
@@ -18,8 +18,13 @@ import { BaseType, Cardinality, DeclarationKind, DocumentRoot, ExternalScored, n
  * and its cardinality (QTI 3.0.1 §4.5). `(package, path, identifier)` is a key too, QTI's
  * declaration key, which interactions and references name a declaration by. The ledger's item
  * variables, session variable names and snapshots' declared types read it.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const DeclarationName = g.relation(
+export const DeclarationName = g.relationUnder(
+    PackageUnit,
     "DeclarationName",
     {
       cardinality: Cardinality.one,
@@ -36,8 +41,13 @@ export const DeclarationName = g.relation(
  * Each declaration that is not a record's, with its base type: a record has none (QTI 3.0.1 Table
  * 4.5.3). It restates its declaration's name, kind and cardinality, which a containment holds equal
  * to its {@link DeclarationName}'s, so a reader of a typed declaration reads one row.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const TypedDeclarationName = g.relation(
+export const TypedDeclarationName = g.relationUnder(
+    PackageUnit,
     "TypedDeclarationName",
     {
       baseType: BaseType.one,
@@ -55,8 +65,13 @@ export const TypedDeclarationName = g.relation(
  * Each outcome declaration's `normal-maximum`, the double it names (QTI 3.0.1 Table 4.5.7), which
  * has no default: a declaration that writes none has no row. It is positive and finite (spec
  * reading `normal-maximum-positive`).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const NormalMaximum = g.relation(
+export const NormalMaximum = g.relationUnder(
+    PackageUnit,
     "NormalMaximum",
     {
       declarationKind: DeclarationKind.only(["outcome"]),
@@ -72,8 +87,13 @@ export const NormalMaximum = g.relation(
  * Each outcome declaration whose `external-scored` is written, with who scores it: its value is set
  * outside the delivery's processing (QTI 3.0.1 Table 4.5.7), which delivery's `externallyScored`
  * reads.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const OutcomeExternalScored = g.relation(
+export const OutcomeExternalScored = g.relationUnder(
+    PackageUnit,
     "OutcomeExternalScored",
     {
       declarationKind: DeclarationKind.only(["outcome"]),
@@ -88,8 +108,13 @@ export const OutcomeExternalScored = g.relation(
 /**
  * Each outcome declaration whose `view` is written and names no `candidate` (QTI 3.0.1 Table
  * 4.5.7): a candidate is shown no value of it. The ledger's candidate outcomes read it.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const OutcomeHiddenFromCandidate = g.relation(
+export const OutcomeHiddenFromCandidate = g.relationUnder(
+    PackageUnit,
     "OutcomeHiddenFromCandidate",
     {
       declarationKind: DeclarationKind.only(["outcome"]),
@@ -106,8 +131,13 @@ export const OutcomeHiddenFromCandidate = g.relation(
  * `qti-area-mapping` it declares or a `qti-map-response` or `qti-map-response-point` its response
  * processing applies (`hasPartialCredit`); and whether any of its audio or video elements writes
  * `autoplay` (`hasAutoplay`). Every item has one row, and only an item has one.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const ItemMode = g.relation(
+export const ItemMode = g.relationUnder(
+    PackageUnit,
     "ItemMode",
     {
       adaptive: g.bool,

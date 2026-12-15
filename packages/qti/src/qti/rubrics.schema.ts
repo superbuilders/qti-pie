@@ -7,6 +7,7 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
+import { PackageUnit } from "#qti/qti/package.schema.ts"
 import { Scope } from "#qti/qti/tests.schema.ts"
 import { CharsPattern, natural, RubricView } from "#qti/qti/rosters.schema.ts"
 
@@ -15,8 +16,13 @@ import { CharsPattern, natural, RubricView } from "#qti/qti/rosters.schema.ts"
  * the position of the item root, test part, section or test that owns the block, and `soleView`,
  * whether the block names this view alone, so a block of `view="candidate scorer"` matches no
  * scorer-only rule.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const RubricBlockView = g.relation(
+export const RubricBlockView = g.relationUnder(
+    PackageUnit,
     "RubricBlockView",
     {
       package: PackageName,
@@ -33,8 +39,13 @@ export const RubricBlockView = g.relation(
  * Each scorer rubric block, by its position: its `id` as written, unique in its document (an
  * `xs:ID`), bounded as a QTI identifier is in a key ({@link QtiIdentifier}, a longer one refused at
  * admission under "Key text bound"), and its `use`.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const ScorerRubric = g.relation(
+export const ScorerRubric = g.relationUnder(
+    PackageUnit,
     "ScorerRubric",
     {
       id: QtiIdentifier,

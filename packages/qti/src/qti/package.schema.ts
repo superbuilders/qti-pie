@@ -4,22 +4,30 @@ import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/lim
 import { Chars, CharsPattern, DocumentRoot, ExtractorVersion, MediaType, natural } from "#qti/qti/rosters.schema.ts"
 
 /**
- * A package the store holds, by its name: the key every row of the package leads with, with
- * `digest`, the SHA-256 admission writes of the package's sorted (path, entry digest) list. So a
- * republish under a stored name of other content, a subset of it included, meets `Package`'s key
- * with another payload and is refused, where its rows alone would read as unchanged.
- */
-export const Package = g.relation("Package", { digest: g.sha256, package: PackageName }, (r) => [r.package]);
-
-/**
  * The package as a unit (grizzle's docs/schema.md, "Units"): every stored relation of a package's
  * facts leads its key with `package`, a {@link PackageName}, so each sits under it, here and in
  * every level above that keys its rows by a package first. It is sealed at founding: a package's
  * rows are inserted by the one transaction that founds it and never written after, so the ledger's
  * derived relations over a package's facts read them by reference and stay stored (docs/schema.md
  * "Derived tables", the sealed unit).
+ *
+ * Every stored relation of a package's facts is declared under it (`g.relationUnder`), {@link Package}
+ * first, so a package founds its unit even when it holds no other fact; only {@link Content}, a
+ * text keyed by its digest and shared by every package that holds it, is in no unit.
  */
 export const PackageUnit = g.lockGroup("Package", { package: PackageName }, g.writeOnce, g.keyed, g.kept);
+
+/**
+ * A package the store holds, by its name: the key every row of the package leads with, with
+ * `digest`, the SHA-256 admission writes of the package's sorted (path, entry digest) list. So a
+ * republish under a stored name of other content, a subset of it included, meets `Package`'s key
+ * with another payload and is refused, where its rows alone would read as unchanged.
+ *
+ * It is the root of its package's clock ({@link PackageUnit}, written once): every package, one
+ * that declares nothing included, founds its unit by this row, so a later write under a stored
+ * name, the first `SCORE` of an unscored item among them, meets a founded unit and is refused.
+ */
+export const Package = g.relationUnder(PackageUnit, "Package", { digest: g.sha256, package: PackageName }, (r) => [r.package]);
 
 /**
  * The most UTF-8 bytes one stored text holds: 16 MiB, far above any document of the corpora (the
@@ -66,8 +74,13 @@ export const Content = g.relation("Content", g.withComputed({ text: ContentText 
  * of the document is keyed by `(package, path, …)`, so the ledger, the delivery level and metis
  * keep their keys. No index is on `digest`: the same text beside other media or other reference
  * targets is another package (Neon r2 A-3), so no reader finds a package by its text alone.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Document = g.relation(
+export const Document = g.relationUnder(
+    PackageUnit,
     "Document",
     {
       digest: g.sha256,
@@ -83,8 +96,13 @@ export const Document = g.relation(
 /**
  * Each media entry of a package, by its path: the SHA-256 of its bytes, which a content-addressed
  * bucket holds them under, and the type it is served as, which admission's media policy decided.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const Media = g.relation(
+export const Media = g.relationUnder(
+    PackageUnit,
     "Media",
     {
       mediaDigest: g.sha256,
@@ -98,8 +116,12 @@ export const Media = g.relation(
 /**
  * A multi-document package's manifest, the digest of its stored text. A one-document package
  * stores none: its manifest is derived on export.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const PackageManifest = g.relation("PackageManifest", { digest: g.sha256, package: PackageName }, (r) => [r.package]);
+export const PackageManifest = g.relationUnder(PackageUnit, "PackageManifest", { digest: g.sha256, package: PackageName }, (r) => [r.package]);
 
 /**
  * Each media entry a document references, by the document and the entry's path: every resolved
@@ -107,8 +129,12 @@ export const PackageManifest = g.relation("PackageManifest", { digest: g.sha256,
  * path. Keyed by its target, so repeated hrefs and several candidates of one file are one row
  * (Neon r2 B-5). A file read (`filesOf`) is one range scan of a document's rows, joined by key to
  * {@link Media}. An external URL is no row.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const MediaReference = g.relation("MediaReference", { package: PackageName, path: EntryPath, target: EntryPath }, (r) => [r.package, r.path, r.target]);
+export const MediaReference = g.relationUnder(PackageUnit, "MediaReference", { package: PackageName, path: EntryPath, target: EntryPath }, (r) => [r.package, r.path, r.target]);
 
 /**
  * The most UTF-8 bytes a digital material's `mime-type` holds: RFC 6838's type and subtype names of
@@ -128,8 +154,13 @@ export const mimeTypeBytes = 255;
  * Each digital material of a document (QTI 3.0.1 §5.43, `qti-digital-material`): its `mime-type`,
  * its `href` as written, and `target`, the package entry the href resolves to. A material with no
  * `mime-type` is refused at admission (rule `digital-material-mime-type`).
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const DigitalMaterial = g.relation(
+export const DigitalMaterial = g.relationUnder(
+    PackageUnit,
     "DigitalMaterial",
     {
       href: Chars,

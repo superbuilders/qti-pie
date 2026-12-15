@@ -10,15 +10,20 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
-import { Document } from "#qti/qti/package.schema.ts"
+import { Document, PackageUnit } from "#qti/qti/package.schema.ts"
 import { Chars, CharsPattern, ExpressionLanguage, natural, OperandKind, ValueBase, ValueCardinality } from "#qti/qti/rosters.schema.ts"
 
 /**
  * Each custom operator call, by its element's position (QTI 3.0.1 §7.29): its `class`, its count
  * of element children, the processing it stands in, and whether it writes an attribute of another
  * namespace. Its `definition`, where it writes one, is a {@link CustomOperatorDefinition} row.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const CustomOperatorCall = g.relation(
+export const CustomOperatorCall = g.relationUnder(
+    PackageUnit,
     "CustomOperatorCall",
     {
       className: boundedText(128, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
@@ -35,8 +40,13 @@ export const CustomOperatorCall = g.relation(
 /**
  * Each custom operator call's `definition` where it writes one (QTI 3.0.1 §7.29): the registry's
  * pending applications read it.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const CustomOperatorDefinition = g.relation(
+export const CustomOperatorDefinition = g.relationUnder(
+    PackageUnit,
     "CustomOperatorDefinition",
     {
       definition: boundedText(512, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
@@ -52,8 +62,13 @@ export const CustomOperatorDefinition = g.relation(
  * operands, from 1 with no gap, as the registry numbers its slots and the old OperandOf did: its
  * element's position, its kind, and the base type and cardinality the registry fits it by, with
  * whether every member of a container is a base value.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const CustomOperatorOperand = g.relation(
+export const CustomOperatorOperand = g.relationUnder(
+    PackageUnit,
     "CustomOperatorOperand",
     {
       allMembersBaseValue: g.bool,
@@ -71,8 +86,13 @@ export const CustomOperatorOperand = g.relation(
 
 /**
  * Each operand that is a variable, with the identifier it names.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const OperandVariable = g.relation(
+export const OperandVariable = g.relationUnder(
+    PackageUnit,
     "OperandVariable",
     {
       identifier: QtiIdentifier,
@@ -88,8 +108,12 @@ export const OperandVariable = g.relation(
 /**
  * Each operand that is a base value, with its text as written and that text's SHA-256, which a
  * reader binds it by.
+ *
+ * On its package's clock ({@link PackageUnit}, written once): a package's name is the SHA-256 of
+ * all its rows (`PackageName`, `#qti/qti/limits.schema.ts`, Bjorn, 11 Dec), so this fact never
+ * changes after its package is written, and changed content is a new package under a new name.
  */
-export const OperandLiteral = g.relation("OperandLiteral", g.withComputed({
+export const OperandLiteral = g.relationUnder(PackageUnit, "OperandLiteral", g.withComputed({
       kind: OperandKind.only(["baseValue"]),
       operator: natural,
       package: PackageName,
