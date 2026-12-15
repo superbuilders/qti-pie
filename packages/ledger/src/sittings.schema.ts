@@ -345,6 +345,8 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         priorEnd: Moment,
         priorK: g.natural,
       }, (r) => ({
+        // PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
+        // `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
         end: g.computed(Moment, g.upper(r.during)),
         from: g.computed(Moment, g.lower(r.during)),
         prior: g.computed(
@@ -387,6 +389,8 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         part: g.natural,
         window: g.natural,
       }, (r) => ({
+        // PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
+        // `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
         end: g.computed(Moment, g.upper(r.during)),
         from: g.computed(Moment, g.lower(r.during)),
         prior: g.computed(
@@ -397,6 +401,8 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
           g.natural,
           priorOrdinal(r.window),
         ),
+        // PENDING(SUM-DIGEST refinement literal, cut 2): asMicros's zero arm, `Micros.of(...)`, describes as its base,
+        // numeric(20,0), not as Micros (GZ0205), a grizzle finding: a refinement's own literal carries the refinement.
         reached: g.computed(
           Micros,
           asMicros(
