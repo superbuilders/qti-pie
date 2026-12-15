@@ -105,6 +105,7 @@ type Rule = Extract<ReturnType<Extract<Lowering, { readonly kind: "lowers" }>["l
 const lower: Lower = {
   foreign: () => ({ layer: "", root: "" }),
   fresh: (base) => base,
+  recipients: () => [{ installation: "", principal: "" }],
   ref: (decl) => decl.decl.name,
   rows: (name) => ({ kind: "param", name }),
   spanned: (node) => node,

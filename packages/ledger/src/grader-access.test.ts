@@ -155,12 +155,17 @@ describe("the ledger's learner columns", () => {
 const principalLowered = (() => {
   const strays: Array<string> = [];
   const lower: Lower = {
-    foreign: (root, decl) => {
-      strays.push(`foreign ${root.name} ${decl.decl.name}`);
+    foreign: (decl) => {
+      strays.push(`foreign ${decl.decl.name}`);
 
       return { layer: "", root: "" };
     },
     fresh: (base) => base,
+    recipients: (publication) => {
+      strays.push(`recipients ${publication.decl.name}`);
+
+      return [{ installation: "", principal: "" }];
+    },
     ref: (decl) => decl.decl.name,
     rows: (name) => {
       strays.push(`rows ${name}`);

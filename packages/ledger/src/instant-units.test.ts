@@ -177,6 +177,7 @@ const lowered: ReadonlyArray<{ readonly kind: string; readonly node: Node }> = (
   const lower: Lower = {
     foreign: () => ({ layer: "", root: "" }),
     fresh: (base) => base,
+    recipients: () => [{ installation: "", principal: "" }],
     ref: (decl) => {
       const key = `${decl.decl.kind}:${decl.decl.name}`;
       if (!seen.has(key)) {
