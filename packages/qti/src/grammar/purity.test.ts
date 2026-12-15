@@ -188,9 +188,6 @@ const oracleDataModules: ReadonlySet<string> = new Set([
  * a module of the oracle that starts reading one fails the test, and one that stops fails it until
  * its entry goes.
  *
- * - `test/legacy-limits.ts` reads grizzle's published text bounds (`regexTextMaxBytes`,
- *   `numericText`), the key-text bounds of the shredded store the oracle still states, which no
- *   schema of design T holds.
  * - `test/oracle.ts` reads `splicingParents` from `#qti/qti/tests.ts`, the kinds whose include
  *   splices its document.
  *
@@ -205,7 +202,6 @@ const oracleDataModules: ReadonlySet<string> = new Set([
  *   derivation.
  */
 const oracleStatementReads: readonly string[] = [
-  "test/legacy-limits.ts: @bjornpagen/grizzle",
   "test/oracle.ts: #qti/vocab/open.ts",
 ];
 
