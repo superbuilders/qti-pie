@@ -163,6 +163,9 @@ const WhyField = g.str.matching(g.regexDotAll("^.+$"));
 
 /**
  * One pull: its store and source read instant, what it is, and its registry.
+ *
+ * Its rows, P: one for each pull a host opens (`openPull`), none ever removed (every relation is
+ * insert-only), so P is every pull the installation has taken, each run of the ETL taking one.
  */
 const Pull = g.relation(
   "Pull",
@@ -174,6 +177,8 @@ const Pull = g.relation(
  * A pull whose last page landed, and what it holds: its tests and its records kept apart, each
  * count held to the pull's own rows by the level's laws (`CheckPulls`), so a page loaded after the
  * close, or a close that miscounts, is refused.
+ *
+ * Its rows: at most P ({@link Pull}'s), one for each pull closed, keyed by its pull's key.
  */
 const PullDone = g.relation(
   "PullDone",
@@ -209,6 +214,11 @@ const SubjectGate = g.relation("SubjectGate", { digest: g.sha256, grade: GateGra
 /**
  * Each test a pull saw, its subject, and the registry both share: its test and registry copies held
  * to its subject's and its pull's by the containments below.
+ *
+ * Its rows: T_p of a pull p, one for each test its pages saw, once by its key, so at most the tests
+ * of what its reading reads (a whole reading every test of the store, a subset reading its subset,
+ * a plan its entries); none is removed, so it holds the sum of T_p over every pull ever taken, at
+ * most P times the largest store's tests.
  */
 const PullTest = g.relation(
   "PullTest",
@@ -220,6 +230,10 @@ const PullTest = g.relation(
  * A record of a pull kept apart: its place in the pull, its identifier as written, and, computed by
  * PostgreSQL from it, never written by a host, its identifier's SHA-256 and why the column refused
  * it (empty; of the column's characters, so too long; else of other characters).
+ *
+ * Its rows: R_p of a pull p, one for each record it read whose identifier the test column refuses,
+ * by its line, so at most the records the pull read; none is removed, so it holds the sum of R_p
+ * over every pull ever taken.
  */
 const RefusedRecord = g.relation(
   "RefusedRecord",
@@ -685,62 +699,88 @@ const notReading = g.query("notReading", Checks).rule((r) => {
 
 /**
  * Each current refusal: its store, test, source, check, code, path and why.
+ *
+ * Scans `PullTest` (`.scans`), reading its rows ({@link PullTest}), the sum of T_p over every pull:
+ * it asks whether each test of each pull is current, which no key of the call names: the newest
+ * done reading of its store decides, so every pull's tests are read. Each row read probes the rest
+ * by a key it binds: each test's refusals by its subject's digest.
  */
-const currentRefusals = g.query("currentRefusals", Checks).rule((r) => {
-  const { digest, source, store, test } = r.vars({ current: PullTest }).current;
-  const { check, code, path, why } = r.vars({ refusal: Refusal }).refusal;
+const currentRefusals = g
+  .query("currentRefusals", Checks)
+  .scans(PullTest)
+  .rule((r) => {
+    const { digest, source, store, test } = r.vars({ current: PullTest }).current;
+    const { check, code, path, why } = r.vars({ refusal: Refusal }).refusal;
 
-  return r
-    .atom(PullTest, { digest, source, store, test })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewer.bind({}), { source, store, test }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .atom(Refusal, { check, code, digest, path, why })
-    .project({ check, code, path, source, store, test, why });
-});
+    return r
+      .atom(PullTest, { digest, source, store, test })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewer.bind({}), { source, store, test }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .atom(Refusal, { check, code, digest, path, why })
+      .project({ check, code, path, source, store, test, why });
+  });
 
 /**
  * Each current pass: a check run on a test's current subject that wrote no refusal.
+ *
+ * Scans `PullTest` (`.scans`), reading its rows ({@link PullTest}), the sum of T_p over every pull:
+ * it asks whether each test of each pull is current, which no key of the call names: the newest
+ * done reading of its store decides, so every pull's tests are read. Each row read probes the rest
+ * by a key it binds: each test's runs by its subject's digest, each run's refusals by key.
  */
-const currentPasses = g.query("currentPasses", Checks).rule((r) => {
-  const { digest, source, store, test } = r.vars({ current: PullTest }).current;
-  const { check } = r.vars({ ran: Ran }).ran;
+const currentPasses = g
+  .query("currentPasses", Checks)
+  .scans(PullTest)
+  .rule((r) => {
+    const { digest, source, store, test } = r.vars({ current: PullTest }).current;
+    const { check } = r.vars({ ran: Ran }).ran;
 
-  return r
-    .atom(PullTest, { digest, source, store, test })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewer.bind({}), { source, store, test }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .atom(Ran, { check, digest })
-    .select(r.antijoin(Refusal, { check, digest }))
-    .project({ check, source, store, test });
-});
+    return r
+      .atom(PullTest, { digest, source, store, test })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewer.bind({}), { source, store, test }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .atom(Ran, { check, digest })
+      .select(r.antijoin(Refusal, { check, digest }))
+      .project({ check, source, store, test });
+  });
 
 /**
  * Each current record kept apart: its store, source, line, identifier and why.
+ *
+ * Scans `RefusedRecord` (`.scans`), reading its rows ({@link RefusedRecord}), the sum of R_p over
+ * every pull: it asks whether each record each pull kept apart is current, which no key of the call
+ * names: the newest done reading of its store decides, so every pull's records are read. The
+ * current-state antijoins each row meets are probed by the keys it binds.
  */
-const currentRefusedRecords = g.query("currentRefusedRecords", Checks).rule((r) => {
-  const { digest, identifier, line, reason, source, store } = r.vars({ kept: RefusedRecord }).kept;
+const currentRefusedRecords = g
+  .query("currentRefusedRecords", Checks)
+  .scans(RefusedRecord)
+  .rule((r) => {
+    const { digest, identifier, line, reason, source, store } = r.vars({
+      kept: RefusedRecord,
+    }).kept;
 
-  return r
-    .atom(RefusedRecord, { digest, identifier, line, reason, source, store })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewerApart.bind({}), { digest, source, store }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .project({ identifier, line, reason, source, store });
-});
+    return r
+      .atom(RefusedRecord, { digest, identifier, line, reason, source, store })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewerApart.bind({}), { digest, source, store }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .project({ identifier, line, reason, source, store });
+  });
 
 /**
  * Each check run on a subject that wrote no refusal of it.
@@ -756,147 +796,215 @@ const passedRuns = g.query("passedRuns", Checks).rule((r) => {
 
 /**
  * Of each store, how many tests are current.
+ *
+ * Scans `PullTest` (`.scans`), reading its rows ({@link PullTest}), the sum of T_p over every pull:
+ * it asks whether each test of each pull is current, which no key of the call names: the newest
+ * done reading of its store decides, so every pull's tests are read. The current-state antijoins
+ * each row meets are probed by the keys it binds.
  */
-const currentTestCounts = g.query("currentTestCounts", Checks).rule((r) => {
-  const { digest, source, store, test } = r.vars({ current: PullTest }).current;
+const currentTestCounts = g
+  .query("currentTestCounts", Checks)
+  .scans(PullTest)
+  .rule((r) => {
+    const { digest, source, store, test } = r.vars({ current: PullTest }).current;
 
-  return r
-    .atom(PullTest, { digest, source, store, test })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewer.bind({}), { source, store, test }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .project({ store, tests: r.count() });
-});
+    return r
+      .atom(PullTest, { digest, source, store, test })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewer.bind({}), { source, store, test }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .project({ store, tests: r.count() });
+  });
 
 /**
  * Of each store, how many records kept apart are current.
+ *
+ * Scans `RefusedRecord` (`.scans`), reading its rows ({@link RefusedRecord}), the sum of R_p over
+ * every pull: it asks whether each record each pull kept apart is current, which no key of the call
+ * names: the newest done reading of its store decides, so every pull's records are read. The
+ * current-state antijoins each row meets are probed by the keys it binds.
  */
-const currentRefusedRecordCounts = g.query("currentRefusedRecordCounts", Checks).rule((r) => {
-  const { digest, line, source, store } = r.vars({ kept: RefusedRecord }).kept;
+const currentRefusedRecordCounts = g
+  .query("currentRefusedRecordCounts", Checks)
+  .scans(RefusedRecord)
+  .rule((r) => {
+    const { digest, line, source, store } = r.vars({ kept: RefusedRecord }).kept;
 
-  return r
-    .atom(RefusedRecord, { digest, line, source, store })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewerApart.bind({}), { digest, source, store }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .project({ records: r.count(), store });
-});
+    return r
+      .atom(RefusedRecord, { digest, line, source, store })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewerApart.bind({}), { digest, source, store }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .project({ records: r.count(), store });
+  });
 
 /**
  * Of each store, for each check, how many current tests passed it.
+ *
+ * Scans `PullTest` (`.scans`), reading its rows ({@link PullTest}), the sum of T_p over every pull:
+ * it asks whether each test of each pull is current, which no key of the call names: the newest
+ * done reading of its store decides, so every pull's tests are read. Each row read probes the rest
+ * by a key it binds: each test's runs by its subject's digest, each run's refusals by key.
  */
-const currentPassCounts = g.query("currentPassCounts", Checks).rule((r) => {
-  const { digest, source, store, test } = r.vars({ current: PullTest }).current;
-  const { check } = r.vars({ ran: Ran }).ran;
+const currentPassCounts = g
+  .query("currentPassCounts", Checks)
+  .scans(PullTest)
+  .rule((r) => {
+    const { digest, source, store, test } = r.vars({ current: PullTest }).current;
+    const { check } = r.vars({ ran: Ran }).ran;
 
-  return r
-    .atom(PullTest, { digest, source, store, test })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewer.bind({}), { source, store, test }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .atom(Ran, { check, digest })
-    .select(r.antijoin(Refusal, { check, digest }))
-    .project({ check, store, tests: r.count() });
-});
+    return r
+      .atom(PullTest, { digest, source, store, test })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewer.bind({}), { source, store, test }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .atom(Ran, { check, digest })
+      .select(r.antijoin(Refusal, { check, digest }))
+      .project({ check, store, tests: r.count() });
+  });
 
 /**
  * Of each store, for each check, how many current tests it refused.
+ *
+ * Scans `PullTest` (`.scans`), reading its rows ({@link PullTest}), the sum of T_p over every pull:
+ * it asks whether each test of each pull is current, which no key of the call names: the newest
+ * done reading of its store decides, so every pull's tests are read. Each row read probes the rest
+ * by a key it binds: each test's runs by its subject's digest, each run's refusals by key.
  */
-const currentRefusedCounts = g.query("currentRefusedCounts", Checks).rule((r) => {
-  const { digest, source, store, test } = r.vars({ current: PullTest }).current;
-  const { check } = r.vars({ ran: Ran }).ran;
+const currentRefusedCounts = g
+  .query("currentRefusedCounts", Checks)
+  .scans(PullTest)
+  .rule((r) => {
+    const { digest, source, store, test } = r.vars({ current: PullTest }).current;
+    const { check } = r.vars({ ran: Ran }).ran;
 
-  return r
-    .atom(PullTest, { digest, source, store, test })
-    .select(
-      g.and(
-        r.antijoin(notReading.bind({}), { source, store }),
-        r.antijoin(subsetNewer.bind({}), { source, store, test }),
-        r.antijoin(wholeNewer.bind({}), { source, store }),
-      ),
-    )
-    .atom(Ran, { check, digest })
-    .select(r.antijoin(passedRuns.bind({}), { check, digest }))
-    .project({ check, store, tests: r.count() });
-});
+    return r
+      .atom(PullTest, { digest, source, store, test })
+      .select(
+        g.and(
+          r.antijoin(notReading.bind({}), { source, store }),
+          r.antijoin(subsetNewer.bind({}), { source, store, test }),
+          r.antijoin(wholeNewer.bind({}), { source, store }),
+        ),
+      )
+      .atom(Ran, { check, digest })
+      .select(r.antijoin(passedRuns.bind({}), { check, digest }))
+      .project({ check, store, tests: r.count() });
+  });
 
 /**
  * Of each done pull, plan or reading, for each check, how many of its tests it refused: a plan
  * read as itself, never as current.
+ *
+ * Scans `Pull` (`.scans`), reading its rows ({@link Pull}), P: it answers each pull as itself,
+ * which no key of the call names. Each row read probes the rest by a key it binds: each pull's done
+ * fact by key, its tests by its key's prefix (T_p), their runs by digest, each run's refusals by
+ * key.
  */
-const pullRefusedCounts = g.query("pullRefusedCounts", Checks).rule((r) => {
-  const { kind, source, store } = r.vars({ pull: Pull }).pull;
-  const { digest, test } = r.vars({ test: PullTest }).test;
-  const { check } = r.vars({ ran: Ran }).ran;
+const pullRefusedCounts = g
+  .query("pullRefusedCounts", Checks)
+  .scans(Pull)
+  .rule((r) => {
+    const { kind, source, store } = r.vars({ pull: Pull }).pull;
+    const { digest, test } = r.vars({ test: PullTest }).test;
+    const { check } = r.vars({ ran: Ran }).ran;
 
-  return r
-    .atom(Pull, { kind, source, store })
-    .atom(PullDone, { source, store })
-    .atom(PullTest, { digest, source, store, test })
-    .atom(Ran, { check, digest })
-    .select(r.antijoin(passedRuns.bind({}), { check, digest }))
-    .project({ check, kind, source, store, tests: r.count() });
-});
+    return r
+      .atom(Pull, { kind, source, store })
+      .atom(PullDone, { source, store })
+      .atom(PullTest, { digest, source, store, test })
+      .atom(Ran, { check, digest })
+      .select(r.antijoin(passedRuns.bind({}), { check, digest }))
+      .project({ check, kind, source, store, tests: r.count() });
+  });
 
 /**
  * Of each done pull, for each check, how many of its tests passed it.
+ *
+ * Scans `Pull` (`.scans`), reading its rows ({@link Pull}), P: it answers each pull as itself,
+ * which no key of the call names. Each row read probes the rest by a key it binds: each pull's done
+ * fact by key, its tests by its key's prefix (T_p), their runs by digest, each run's refusals by
+ * key.
  */
-const pullPassCounts = g.query("pullPassCounts", Checks).rule((r) => {
-  const { kind, source, store } = r.vars({ pull: Pull }).pull;
-  const { digest, test } = r.vars({ test: PullTest }).test;
-  const { check } = r.vars({ ran: Ran }).ran;
+const pullPassCounts = g
+  .query("pullPassCounts", Checks)
+  .scans(Pull)
+  .rule((r) => {
+    const { kind, source, store } = r.vars({ pull: Pull }).pull;
+    const { digest, test } = r.vars({ test: PullTest }).test;
+    const { check } = r.vars({ ran: Ran }).ran;
 
-  return r
-    .atom(Pull, { kind, source, store })
-    .atom(PullDone, { source, store })
-    .atom(PullTest, { digest, source, store, test })
-    .atom(Ran, { check, digest })
-    .select(r.antijoin(Refusal, { check, digest }))
-    .project({ check, kind, source, store, tests: r.count() });
-});
+    return r
+      .atom(Pull, { kind, source, store })
+      .atom(PullDone, { source, store })
+      .atom(PullTest, { digest, source, store, test })
+      .atom(Ran, { check, digest })
+      .select(r.antijoin(Refusal, { check, digest }))
+      .project({ check, kind, source, store, tests: r.count() });
+  });
 
 /**
  * Every pull, what it states, the registry that checked it among them.
+ *
+ * Scans `Pull` (`.scans`), reading its rows ({@link Pull}), P: it answers every pull, which no key
+ * of the call names.
  */
-const pulls = g.query("pulls", Checks).rule((r) => {
-  const { kind, registry, source, store } = r.vars({ pull: Pull }).pull;
+const pulls = g
+  .query("pulls", Checks)
+  .scans(Pull)
+  .rule((r) => {
+    const { kind, registry, source, store } = r.vars({ pull: Pull }).pull;
 
-  return r.atom(Pull, { kind, registry, source, store }).project({ kind, registry, source, store });
-});
+    return r
+      .atom(Pull, { kind, registry, source, store })
+      .project({ kind, registry, source, store });
+  });
 
 /**
  * Every done pull.
+ *
+ * Scans `PullDone` (`.scans`), reading its rows ({@link PullDone}), at most P: it answers every
+ * done pull, which no key of the call names.
  */
-const donePulls = g.query("donePulls", Checks).rule((r) => {
-  const { source, store } = r.vars({ done: PullDone }).done;
+const donePulls = g
+  .query("donePulls", Checks)
+  .scans(PullDone)
+  .rule((r) => {
+    const { source, store } = r.vars({ done: PullDone }).done;
 
-  return r.atom(PullDone, { source, store }).project({ source, store });
-});
+    return r.atom(PullDone, { source, store }).project({ source, store });
+  });
 
 /**
  * Every record a pull kept apart.
+ *
+ * Scans `RefusedRecord` (`.scans`), reading its rows ({@link RefusedRecord}), the sum of R_p over
+ * every pull: it answers every record every pull kept apart, which no key of the call names.
  */
-const refusedRecords = g.query("refusedRecords", Checks).rule((r) => {
-  const { digest, identifier, line, reason, source, store } = r.vars({
-    refused: RefusedRecord,
-  }).refused;
+const refusedRecords = g
+  .query("refusedRecords", Checks)
+  .scans(RefusedRecord)
+  .rule((r) => {
+    const { digest, identifier, line, reason, source, store } = r.vars({
+      refused: RefusedRecord,
+    }).refused;
 
-  return r
-    .atom(RefusedRecord, { digest, identifier, line, reason, source, store })
-    .project({ digest, identifier, line, reason, source, store });
-});
+    return r
+      .atom(RefusedRecord, { digest, identifier, line, reason, source, store })
+      .project({ digest, identifier, line, reason, source, store });
+  });
 
 /**
  * The reads a query of the reader serves is built over, each a query of its own the served reads
