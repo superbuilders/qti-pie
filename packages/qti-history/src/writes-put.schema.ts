@@ -537,6 +537,14 @@ const versionRows = {
  * transition reads over, bound at its parameters of the same names, all over the one state the
  * call's changes read.
  *
+ * Its three refusals never write one key in one call, so they are three branches of one change to
+ * `PutAttempt` (grizzle's GZ0606 judges each two disjoint by a semijoin in one and an antijoin in the
+ * other of one served query): `missing` holds where the key has no live change (`putLive` empty);
+ * `forbidden` only where it has one, since `putForbidden` reads the live change; and `mismatch` only
+ * at a writable live change, `putLiveWritable` being the live change less the forbidden one. So
+ * `forbidden` and `mismatch` each state `putLive`, and `mismatch` states it is not `putForbidden`,
+ * which the queries they read already imply.
+ *
  * @param reply - The key's reply query.
  * @returns The facts, unbound.
  */
@@ -969,16 +977,21 @@ const putFactsOf = (reply: ReplyBody) =>
               .project({ identifier: p.identifier, kind: p.kind, outcome: PutOutcome.value.missing }),
           ),
           u.insert(PutAttempt, (r) =>
-            r.select(r.semijoin(forbidden, {})).project({
-              identifier: p.identifier,
-              kind: p.kind,
-              outcome: PutOutcome.value.forbidden,
-            }),
+            r
+              .select(r.semijoin(live, {}))
+              .select(r.semijoin(forbidden, {}))
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                outcome: PutOutcome.value.forbidden,
+              }),
           ),
           u.insert(PutAttempt, (r) => {
             const { w } = r.vars({ w: writable });
             return r
               .atom(writable, { revision: w.revision })
+              .select(r.semijoin(live, {}))
+              .select(r.antijoin(forbidden, {}))
               .select(r.antijoin(p.expected, { revision: w.revision }))
               .project({
                 identifier: p.identifier,
