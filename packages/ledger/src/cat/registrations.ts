@@ -63,7 +63,7 @@
  */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import * as gRun from "@bjornpagen/grizzle/run";
-import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.ts";
+import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.schema.ts";
 import { Effect, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import {
@@ -74,9 +74,11 @@ import {
   CodeMajor,
   CodeMinor,
   Severity,
-} from "#ledger/cat/rosters.ts";
-import type { CatIncidentKindTerm, CatSectionEndByTerm } from "#ledger/cat/rosters.ts";
-import { CatEngines, catSectionOperationTerms } from "#ledger/cat/seam.ts"
+} from "#ledger/cat/rosters.schema.ts";
+import type { CatIncidentKindTerm } from "#ledger/cat/rosters.schema.ts";
+import type { CatSectionEndByTerm } from "#ledger/cat/rosters.ts";
+import { CatEngines } from "#ledger/cat/seam.ts";
+import { catSectionOperationTerms } from "#ledger/cat/seam.schema.ts";
 import type {
   CatEngine,
   CatSectionOperationTerm,
@@ -88,17 +90,15 @@ import { qtiMetadataJson } from "#ledger/cat/json.ts";
 import type { CatJson } from "#ledger/cat/json.ts";
 import { checkEndSection, checkGetSection, draftCreateSection } from "#ledger/cat/validate.ts";
 import type { CheckedIncident } from "#ledger/cat/validate.ts";
-import { anyText } from "#ledger/keys.ts";
-import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.ts";
-import { named } from "#ledger/laws.ts";
+import { anyText } from "#ledger/keys.schema.ts";
+import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts";
+import { named } from "#ledger/laws.schema.ts";
 import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 import type { CallerRowsOf } from "@qti-pie/qti/level.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
-import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
 import { catLuid } from "#ledger/cat/registrations.schema.ts"
-export * from "#ledger/cat/registrations.schema.ts"
-
 /**
  * The relations of a section's registrations, by name and by the mode a role writes each by: every
  * one closed, inserted by {@link catRegistrationRecordOf}'s one write, so a role's insert list names

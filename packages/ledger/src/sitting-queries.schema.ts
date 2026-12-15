@@ -1,6 +1,6 @@
 /**
- * The sitting queries of a part's end and its close (`#ledger/grading/writes.ts` closeOf) and
- * of the sitting programs (`#ledger/sitting-programs.ts`). A read of a close is written once, as
+ * The sitting queries of a part's end and its close (`#ledger/grading/writes.schema.ts` closeOf) and
+ * of the sitting programs (`#ledger/sitting-programs.schema.ts`). A read of a close is written once, as
  * rules over its sources, in two forms: a transition's (`…ParamsOf`), over the `sittings` (and
  * `parts`) relation parameters ({@link sittingHeading}, {@link partHeading}) a write binds to its
  * own; and a served read's (`…Of` over a `SittingsSource`), over the application's sittings (and

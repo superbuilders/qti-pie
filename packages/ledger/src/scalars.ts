@@ -16,8 +16,6 @@ import * as gSchema from "@bjornpagen/grizzle/schema";
  * and its arm's fields (`{ tag: "pair", greatest: "B", least: "A" }`).
  */
 import { QtiValue } from "#ledger/scalars.schema.ts"
-export * from "#ledger/scalars.schema.ts"
-
 /**
  * A field type's host value as a row carries it: a float's a `number` (grizzle Next's wire decodes `float8` and
  * `float4` cells to numbers, run/wire.ts float8, while a float literal's `of` takes its text), any other what its

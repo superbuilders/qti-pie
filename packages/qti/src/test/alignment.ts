@@ -694,7 +694,7 @@ const readingEntries = {
   },
   "end-by-time-derived": {
     owner:
-      'the ledger\'s `PartRunOut`, one probe of the part\'s clock (`@qti-pie/ledger/delivery.ts`), its end by time derived at read by `partClockOf` (`@qti-pie/ledger/part-clock.ts`), and "Response in time" and "Presented in time" past the run-out and the in-flight grace; no timer writes it',
+      'the ledger\'s `PartRunOut`, one probe of the part\'s clock (`@qti-pie/ledger/delivery.ts`), its end by time derived at read by `partClockOf` (`@qti-pie/ledger/part-clock.schema.ts`), and "Response in time" and "Presented in time" past the run-out and the in-flight grace; no timer writes it',
     status: "G",
   },
   "engine-size-limit": {
@@ -1266,7 +1266,7 @@ const readingEntries = {
   },
   "part-time-on-screen": {
     owner:
-      'the ledger\'s part clock, `PartClock` and `PartStretch` over the numbered windows `Presence`, `PresenceLatest` and `PresenceSessionLast` (`@qti-pie/ledger/sittings.ts`), which every sign of presence extends in its one put (`presenceAt`, `@qti-pie/ledger/sitting-programs.ts`), held equal to its definition `OnScreenTime` up to its limit by "Clock on screen", "Windows in turn", "Latest window", "Stretches in turn" and "Banked time" (`@qti-pie/ledger/delivery.ts`)',
+      'the ledger\'s part clock, `PartClock` and `PartStretch` over the numbered windows `Presence`, `PresenceLatest` and `PresenceSessionLast` (`@qti-pie/ledger/sittings.ts`), which every sign of presence extends in its one put (`presenceAt`, `@qti-pie/ledger/sitting-programs.schema.ts`), held equal to its definition `OnScreenTime` up to its limit by "Clock on screen", "Windows in turn", "Latest window", "Stretches in turn" and "Banked time" (`@qti-pie/ledger/delivery.ts`)',
     status: "G",
   },
   "parts-in-order": {

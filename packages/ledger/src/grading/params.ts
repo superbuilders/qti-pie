@@ -1,5 +1,5 @@
 /**
- * The rows a TypeScript grade writes of each attempt it graded (`#ledger/grading/writes.ts`
+ * The rows a TypeScript grade writes of each attempt it graded (`#ledger/grading/writes.schema.ts`
  * gradesOf), built from the grade alone ({@link gradeParamsOf}), the one function that turns a
  * member's result into rows, so no other value reaches the write (G5 §4): its processing or its
  * demands, the processed attempt it followed (L4), the read it was computed from (D4), its credit,
@@ -11,7 +11,7 @@ import type { ItemResult, MemberGrade } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
 import * as gRun from "@bjornpagen/grizzle/run";
 import { Effect, Schema } from "effect";
-import { CompletionStatus } from "#ledger/ledger.ts";
+import { CompletionStatus } from "#ledger/ledger.schema.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { builtInStatus } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";

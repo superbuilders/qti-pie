@@ -48,8 +48,8 @@ import type {
   TestRoot,
   Scope,
   UndeliverableTest,
-} from "#qti/qti/tests.ts";
-import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.ts";
+} from "#qti/qti/tests.schema.ts";
+import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.schema.ts";
 
 /**
  * The traits a delivery of a test reads of an item its member names (pantry's old `ItemTrait`,

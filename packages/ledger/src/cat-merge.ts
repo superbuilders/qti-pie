@@ -7,7 +7,7 @@
  * (`CatOutcomeIgnored`), and the report that last fed each variable (`CatTestOutcomeLatest`,
  * `CatItemOutcomeLatest`), whose value every processing run starts the variable at (reading
  * `cat-engine-value-in-force`). The database holds the facts to their keys and containments and to
- * what a merge's answer must be of them (`#ledger/cat-session-laws.ts`), never the merge itself.
+ * what a merge's answer must be of them (`#ledger/cat-session-laws.schema.ts`), never the merge itself.
  *
  * A scope's declarations are its compiled program's (`@qti-pie/processing` CompiledItem and
  * CompiledTest `declarations`), the built-in variables among them: an item's `numAttempts`,

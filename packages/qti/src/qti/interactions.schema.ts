@@ -1,3 +1,10 @@
+/**
+ * The interaction facts of items (design.md §(a)): each interaction with the response variable it
+ * binds, its expected length and lines where it states them, each choice of an interaction, and
+ * each end-attempt interaction that counts no attempt.
+ *
+ * @module
+ */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import { DeclarationName } from "#qti/qti/declarations.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"

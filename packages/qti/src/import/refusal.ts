@@ -10,7 +10,7 @@
  *   (grizzle's docs/generated-module.md, "Refusal"), and its law is named by the name after the
  *   schema: a row of the law table ({@link lawTable}), with its rule and its spec source, where the
  *   table holds that name, and the name alone where it does not. Naming a refusal builds no schema:
- *   the import loads no schema module, so `lawOfConstraint` of `#qti/qti/law-entries.ts`, which
+ *   the import loads no schema module, so `lawOfConstraint` of `#qti/qti/law-entries.schema.ts`, which
  *   only a schema module's evaluation fills, is not read here.
  * - **A refusal is what the database said.** The refusal carries the constraint, its law, the rule of
  *   it the table gives, and the rows grizzle names; it judges nothing and reads no row.

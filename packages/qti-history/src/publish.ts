@@ -46,7 +46,7 @@ import {
   type StoredColumns,
   testItemRefsOf,
 } from "#qti-history/list-facts.ts";
-import type { MediaAbsentStatus } from "#qti-history/schema.ts";
+import type { MediaAbsentStatus } from "#qti-history/relations.schema.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import { attributeOf, type SentDocument, sentKeyOf } from "#qti-history/sent.ts";
 import { referenceUrnOf } from "#qti-history/urn.ts";
@@ -55,7 +55,7 @@ import { insertItem, insertStimulus, insertTest } from "#qti-history/writes-fact
 
 /**
  * The entry path a Timeback package holds its one document at, by the document's kind: pinned, so
- * a media slot's target is a function of its text (`#qti-history/schema.ts`).
+ * a media slot's target is a function of its text (`#qti-history/schema.schema.ts`).
  */
 export const documentPaths = { item: "i.xml", stimulus: "s.xml", test: "t.xml" } as const;
 
@@ -144,7 +144,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
  * body text and its content JSON text, as TimeBack's current row stored them for a loaded version,
  * or as a live write builds them. A version TimeBack kept only in its history has none: its history
  * tables hold `raw_xml` and `saved_at` alone (beyond-qti-2 9d08345), so its title is the one its
- * own XML names and it has no JSON (`VersionJson` of `#qti-history/schema.ts`).
+ * own XML names and it has no JSON (`VersionJson` of `#qti-history/schema.schema.ts`).
  */
 export interface RowColumns {
   readonly body: Uint8Array<ArrayBuffer>;
@@ -207,7 +207,7 @@ export const contentNameKeysFrom = (
 
 /**
  * The verdicts a publish states of outside media addresses ("Media address", "Media absent",
- * "Media content name", "Module path" of `#qti-history/schema.ts`): each address the writer fetched
+ * "Media content name", "Module path" of `#qti-history/schema.schema.ts`): each address the writer fetched
  * that the store held no verdict on, by its bytes as documents write it (`url`), either a file
  * (`files`: its digest and extension) or an absence (`absent`: why); and each PCI module resolution
  * file the writer fetched (`configurations`: its digest, its extension and its `paths`, each module

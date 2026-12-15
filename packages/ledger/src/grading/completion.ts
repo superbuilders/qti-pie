@@ -1,9 +1,9 @@
 /**
  * A sitting's pending grades completed in TypeScript once replies to their demands are recorded
- * (D7, D8): the completion read (`#ledger/grading/reads.ts` evaluationInputsOf), the rebuild of
+ * (D7, D8): the completion read (`#ledger/grading/reads.schema.ts` evaluationInputsOf), the rebuild of
  * each grade's input as of the read its pending grade was computed from ("Graded on a read",
  * "Ended on a read"), the grade again with the replies in, and the parameters of the graded
- * evaluation write (`#ledger/grading/writes.ts` evaluationGradedOf), built from the grades alone.
+ * evaluation write (`#ledger/grading/writes.schema.ts` evaluationGradedOf), built from the grades alone.
  *
  * - **An ended sitting** (its last part's end, `SittingEnd`): its end's grade rebuilt whole, as of
  *   that end's `EndRead` (the members its end closed, those it read as pending, those an earlier

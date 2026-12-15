@@ -153,7 +153,7 @@ type ChildRead<N extends string> = Parameters<
 
 /**
  * The parts of a sitting with their clocks, the read an application attaches under its own read of
- * a sitting, by the sitting's key its row carries (`#ledger/saved-rows.ts` SittingTerms): one row a
+ * a sitting, by the sitting's key its row carries (`#ledger/saved-rows.schema.ts` SittingTerms): one row a
  * part of the sitting's test, in its test's order, ordered by `part`, its element's place. Every
  * field is total, each a fact or a variant whose arms name what the part is, never a maybe:
  *

@@ -21,9 +21,9 @@ import {
   rubricBlockMismatch,
   rubricBodyOf,
   rubricBlockMisfit,
-  rubricForms,
   rubricMisfit,
 } from "#processing/rubric.ts";
+import { rubricForms } from "#processing/rubric.schema.ts";
 import type { Rubric, RubricBlock, RubricForm, RubricNode } from "#processing/rubric.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { rootOf } from "#processing/test/xml.ts";

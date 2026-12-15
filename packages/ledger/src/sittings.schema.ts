@@ -100,13 +100,13 @@ export const BrowserReading = named(
  * submission of the part or their move on out of it; `event`, the delivery's "expected event"
  * (§2.5), an administration's end of a sitting nobody finished, or the test's end a CAT 1.0 step
  * makes where the session of the test's last adaptive section ended and nothing is left to present
- * (`#ledger/grading/writes.ts` finishEndOf). An end by time is no writer's: it is derived, an end
- * at or after the part's time ran out (`#ledger/part-clock.ts` partClockOf).
+ * (`#ledger/grading/writes.schema.ts` finishEndOf). An end by time is no writer's: it is derived, an end
+ * at or after the part's time ran out (`#ledger/part-clock.schema.ts` partClockOf).
  */
 export const PartEndBy = gSchema.enumeration("PartEndBy", ["candidate", "event"]);
 
 /**
- * How a part ended, as its clock's reader gives it (`#ledger/part-clock.ts` partClockOf): `time`
+ * How a part ended, as its clock's reader gives it (`#ledger/part-clock.schema.ts` partClockOf): `time`
  * where its time ran out by its end, the end "by time" whoever closed it, a fact derived at read;
  * else who ended it ({@link PartEndBy}).
  */
@@ -127,7 +127,7 @@ export const Reading = named(
  * states as its candidate sessions take them): `unstarted` before its first candidate session,
  * `open` in one, `suspended` between two, `ended` once its last part has ended, and `final` once
  * its outcomes are (`SittingFinal`). What each sitting program reads back
- * (`#ledger/sitting-queries.ts` sittingStandingOf), so an application maps a call's outcome in its
+ * (`#ledger/sitting-queries.schema.ts` sittingStandingOf), so an application maps a call's outcome in its
  * own transaction.
  */
 export const SittingStanding = gSchema.enumeration("SittingStanding", [
@@ -197,7 +197,7 @@ export const SittingStanding = gSchema.enumeration("SittingStanding", [
  *   one window a sign grows or is stale against, and the one a session's last sign is read from.
  *   Every sign of presence (a beacon, an entry, a resumption, a presentation, a save, an answer)
  *   puts the hull of its reading and the latest window where its last sign is within the grace of
- *   it in the same candidate session (`#ledger/sitting-programs.ts` presenceAt): it grows the
+ *   it in the same candidate session (`#ledger/sitting-programs.schema.ts` presenceAt): it grows the
  *   latest window or opens one, so a sitting holds one row a stretch of presence, never one a sign.
  *   Open (`mutable(Presence)`, `mutable(PresenceLatest)`, `mutable(PresenceSessionLast)`), in the
  *   learner's unit, changed only under the child's exclusive borrow; a window is no moment of the
@@ -221,14 +221,14 @@ export const SittingStanding = gSchema.enumeration("SittingStanding", [
  *   before it, each to its window's end and, past the first, from its window's first sign:
  *   containments of those fields ("Banked time", "Stretches in turn", "Clock on screen").
  * - **SittingFinal** `(child, stage, at)`: the sitting's outcomes are final, at the instant they
- *   became so; one per sitting, and only of an ended one (`#ledger/part-ends.ts`, "Final after the
+ *   became so; one per sitting, and only of an ended one (`#ledger/part-ends.schema.ts`, "Final after the
  *   end").
  * - **ShuffleRank** `(child, stage, package, path) → rank, ref, section`: the rank the member whose
  *   item document is `path` (its item ref at `ref`) takes in its sitting's order, where its section
  *   (`section`, the section's place in the test) has a `qti-ordering` that shuffles: "If 'true'
  *   causes the order of the child elements to be randomized" (§5.98.1). Its take draws it once, in
  *   the database, from its decision's seed over the test's package and the item ref's identifier
- *   (`#ledger/ordering.ts` orderingRank, plate's keyed digest), and a shuffling section presents
+ *   (`#ledger/ordering.schema.ts` orderingRank, plate's keyed digest), and a shuffling section presents
  *   its members in ascending rank, so the order is the sitting's fact from its start: a resumption,
  *   a review and the end read the one it began with, and two sittings of one test are two draws. No
  *   two members of a sitting share a rank, so the order is total.
@@ -238,7 +238,7 @@ export const SittingStanding = gSchema.enumeration("SittingStanding", [
  *   in the order in which they are defined", §5.98), but a shuffling section's members in ascending
  *   ShuffleRank over the places the section's run holds; `prior`, the place before it; and `ref`
  *   and `section`, its item ref's place in the test and its section's, which the laws hold to the
- *   test's own rows by their keys (`#ledger/test-laws.ts` "Placed at its item ref"). Its take
+ *   test's own rows by their keys (`#ledger/test-laws.schema.ts` "Placed at its item ref"). Its take
  *   writes it after the ranks, once, so every reader of the order (the start, a resumption, the
  *   member after one, a review, the linear laws) reads one number by the sitting's key. No two
  *   members of a sitting share a place, nor a prior, so a member's neighbour is one key probe

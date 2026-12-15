@@ -17,7 +17,7 @@
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { Option, Schema } from "effect";
 import { folded } from "#qti-history/fold.ts";
-import { promptMaxBytes } from "#qti-history/schema.ts";
+import { promptMaxBytes } from "#qti-history/relations.schema.ts";
 import { attributeOf, childElements, isQti } from "#qti-history/sent.ts";
 
 /**

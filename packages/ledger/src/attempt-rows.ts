@@ -6,8 +6,6 @@
  */
 import { Effect, Schema } from "effect";
 import type { AttemptProcessingValue } from "#ledger/ledger.ts";
-export * from "#ledger/attempt-rows.schema.ts";
-
 /**
  * A draw of an essay's evaluation: an application of a recorded operator (`rubric-score`) the
  * attempt's grade demanded, by its attempt's item document and instant and its place, pantry's

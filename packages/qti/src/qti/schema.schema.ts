@@ -6,7 +6,7 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
 
 /**
  * The QTI 3.0.1 schema under the installation's root (`layerName(root, "traits")`, from the one suffix table): every relation of the
- * stored level and the traits level's (`#qti/qti/traits.ts`), each under `relations` by name, and
+ * stored level and the traits level's (`#qti/qti/traits.schema.ts`), each under `relations` by name, and
  * every law over them. Every reader and writer reads its `layer`, the top level of `Qti`.
  *
  * @param root - The installation's root, which names the layer.

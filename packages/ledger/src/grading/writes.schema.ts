@@ -4,7 +4,7 @@
  * result, so no other value reaches them. The database stamps every instant, so a grade's rows join
  * the attempts an earlier stratum of the same write inserted, by their item session.
  *
- * - {@link endPartGradedOf}: an end through a part the call names (`#ledger/sitting-programs.ts`
+ * - {@link endPartGradedOf}: an end through a part the call names (`#ledger/sitting-programs.schema.ts`
  *   endPart, every unended part through it, at one instant), then {@link closeOf};
  *   {@link catEndPartGradedOf}, the same with a CAT 1.0 step's facts beside its end and its reports
  *   after its grades, where the end meets candidate sessions.
@@ -22,7 +22,7 @@
  *   `event`, beside the end's read, its pending members and their presented times, so the sitting
  *   settles and turns final in the same write.
  * - {@link closeOf}: what each part's end the write stored submits: an attempt for each member its
- *   end submits (the close rule, `#ledger/sitting-queries.ts` closeReadsParamsOf), naming the save
+ *   end submits (the close rule, `#ledger/sitting-queries.schema.ts` closeReadsParamsOf), naming the save
  *   it submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
  *   never copied, beside the end's read (`EndRead`, one a part's end: no part's end is stored
  *   ungraded, "Ended on a read") and its pending members (`EndPending`), and, at the sitting's end
@@ -63,7 +63,7 @@ import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * The relations the graded writes insert beside the sitting programs'
- * (`#ledger/sitting-programs.ts` sittingWrites), by name and by the mode a role writes each by,
+ * (`#ledger/sitting-programs.schema.ts` sittingWrites), by name and by the mode a role writes each by,
  * each closed, so a role's insert list names it: an attempt and a save (`ResponseSnapshot`), a
  * default submission, the processed attempt a grade followed or none, an attempt's processing, its
  * demands, its credit and marks and its outcomes' cells, and a sitting's run, its test outcomes'
@@ -817,9 +817,9 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
  * sittings ended with no read yet (`EndRead`), every one of them this write's, since every part's
  * end has its read ("Ended on a read"), where a stratum before this one stored them (an end through
  * a part, a presentation); and the parts the move to the call's `next` crosses
- * (`#ledger/sitting-programs.ts` crossedParts), where this stratum is the answer's own, which ends
+ * (`#ledger/sitting-programs.schema.ts` crossedParts), where this stratum is the answer's own, which ends
  * them, since a call stamps a response snapshot's instant in one stratum alone. Each is closed by
- * the close rule (`#ledger/sitting-queries.ts` closeReadsParamsOf), each member it submits an
+ * the close rule (`#ledger/sitting-queries.schema.ts` closeReadsParamsOf), each member it submits an
  * attempt the grade graded, beside each end's read and pending members and, at the sitting's end,
  * each member's presented time. A write that ends no part closes nothing and writes no read.
  *
@@ -1128,7 +1128,7 @@ const finishHeadingOf = (delivery: DeliveryLevel) =>
  * level, one stratum after the presence its write signs: where the call's `finish` names a section
  * whose session the write ended (its `CatSessionEnd`, the write's CAT facts'), the end of every
  * part of the test not ended, the section's, the test's last, since nothing follows the section,
- * in the open candidate session and at the sitting's presence (`#ledger/sitting-programs.ts`
+ * in the open candidate session and at the sitting's presence (`#ledger/sitting-programs.schema.ts`
  * endReaches), by the delivery's expected event (`event`; QTI 3.0.1 §2.5: "some expected event,
  * such as the end of a test"), at the instant of the session's end, the write's; beside each end's
  * read (`endReads`), its pending attempts, each stored one its grade read as pending
@@ -1294,7 +1294,7 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
  * `finish` names a section, the sitting never entered and not ended has its first candidate session
  * (`k` 0), which presents nothing, so the finish's end ({@link finishEndOf}) is written in a
  * session, at the sitting's one presence its start signs. A start that presents a member opens its
- * session itself (`#ledger/sitting-programs.ts` startTest), and a start that finishes presents
+ * session itself (`#ledger/sitting-programs.schema.ts` startTest), and a start that finishes presents
  * none.
  *
  * @param delivery - The Delivery level.
@@ -1338,7 +1338,7 @@ const finishStartOf = perLevel((delivery: DeliveryLevel) => {
 });
 
 /**
- * An end through the part the call's `part` names (`#ledger/sitting-programs.ts` endPart: every
+ * An end through the part the call's `part` names (`#ledger/sitting-programs.schema.ts` endPart: every
  * unended part through it, at one instant), graded ({@link closeOf}), over a Delivery level:
  * the candidate's submission of a part, or a forced end through the test's last part. An end is no
  * sign of presence: the candidate's last sign before it is.
@@ -1413,7 +1413,7 @@ export const catEndPartGradedOf = perLevel((delivery: DeliveryLevel) => {
 });
 
 /**
- * A presentation of the member the call's `item` names (`#ledger/sitting-programs.ts`
+ * A presentation of the member the call's `item` names (`#ledger/sitting-programs.schema.ts`
  * presentItem), which ends every part the move leaves, graded ({@link closeOf}), over a
  * Delivery level.
  *
@@ -1443,12 +1443,12 @@ export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
 
 /**
  * The strata of an answer or a skip in an individual part through its grades: the attempt, its
- * values and the move (`#ledger/sitting-programs.ts` answerAttempt and snapshotValues, over the
+ * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over the
  * call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
  * response the values in force hide holding none), which ends every part a move into a later part
  * leaves, a skip's default submission, and, after it, what each of those ends submits and the grade
  * of every attempt the write inserted, the answer's among them ({@link closeOf}), and the answer's
- * sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the database's clock, the
+ * sign of presence (`#ledger/sitting-programs.schema.ts` presenceAt, at the database's clock, the
  * transaction's instant).
  *
  * @param delivery - The Delivery level.
@@ -1559,7 +1559,7 @@ export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
 
 /**
  * A start whose first member a CAT 1.0 step decides (`#ledger/cat-step.ts` catStartStep), graded,
- * over a Delivery level: the sitting's start (`#ledger/sitting-programs.ts` startTest) at the
+ * over a Delivery level: the sitting's start (`#ledger/sitting-programs.schema.ts` startTest) at the
  * member the call's `next` names, by its item ref's identifier, the member the engine's first
  * stage presents (or, where the section's entry failed, the first static member after it), with
  * the step's CAT facts in its stratum (`#ledger/cat-writes.ts` catStrataOf), which place that
@@ -1576,7 +1576,7 @@ export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
  * (`g.sequential(take, catStartGradedOf(delivery))`, the start's `sittings` bound to the
  * sitting taken, in the stratum after the take): metis's open (SERVE D46), its parameters built
  * before the write from the sitting's CAT read there, under the seed the caller draws and gives the
- * take (`#ledger/cat-step.ts` catOpenParamsOf, `#ledger/cat-reads.ts` catOpenInputsOf).
+ * take (`#ledger/cat-step.ts` catOpenParamsOf, `#ledger/cat-reads.schema.ts` catOpenInputsOf).
  *
  * @param delivery - The Delivery level.
  * @returns The write, over the call's `sittings`, `next`, the strata's parameters and the

@@ -39,7 +39,7 @@
  *   each (`UnlimitedMember`), so an answer to one closes nothing by itself;
  * - `adaptive`: the places of its test's adaptive sections (`AdaptiveSection`);
  * - `shuffled`: the places of its test's shuffling sections (`SectionShuffle`), and `ranks`, each
- *   member of one with its rank in the sitting (`#ledger/ordering.ts` orderingRank of the row's
+ *   member of one with its rank in the sitting (`#ledger/ordering.schema.ts` orderingRank of the row's
  *   seed, as the take draws it);
  * - `places`: its members placed (`MemberPlace`), each by its item document with its place;
  * - `registrations`: each adaptive section's registration with its engine and section identifier
@@ -55,7 +55,7 @@
  *   sitting's context values; `pending`, each attempt whose processing waits, with what a rebuild
  *   of its grade reads; and `started`, the instant of the sitting's first visit, none before its
  *   start: with its seed, what a run of the test's outcome processing at a submission's claim reads
- *   (`#ledger/grading/reads.ts` endReadsOf, as an end's read; reading `cat-maximal-report`); and
+ *   (`#ledger/grading/reads.schema.ts` endReadsOf, as an end's read; reading `cat-maximal-report`); and
  *   `graded`, each item session's latest attempt by its item with the instant of the read its grade
  *   was computed from (`GradedRead`), the datestamp a report gives the item it closed (reading
  *   `cat-datestamps`);

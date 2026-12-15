@@ -33,7 +33,7 @@ import { processingFactsOf } from "#qti/import/extract-processing.ts";
 import { fileReferencesOf } from "#qti/import/references.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmElement } from "#qti/model/xdm.ts";
-import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.ts";
+import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.schema.ts";
 import type { CallerRowsOf } from "#qti/level.schema.ts";
 import type { QtiLevel } from "#qti/qti/schema.schema.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";

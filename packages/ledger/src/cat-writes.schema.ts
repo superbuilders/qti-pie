@@ -1,9 +1,9 @@
 /**
  * What a CAT 1.0 engine's calls write of a sitting's candidate session (docs/cat/resources.md,
  * "ledger: candidate sessions"), two strata of the graded write that made the calls
- * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.ts` catAnswerGradedOf), its facts in
+ * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its facts in
  * the answer's first stratum and its reports after its grades, so they read the attempts and
- * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.ts`
+ * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.schema.ts`
  * catStartGradedOf), its facts in the start's stratum. The engine answers in process, a pure
  * synchronous function (`#ledger/cat/seam.ts`), so the shell around the grade calls it between the
  * write's read and the write itself (`#ledger/cat-step.ts`), and every claim, its call and its
@@ -34,7 +34,7 @@
  *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
  * - A pool item presented, and the static members past a session's end, take their places
  *   (`MemberPlace`, each with the place before it), and a shuffling section's members among them
- *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.ts` orderingRank of
+ *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts` orderingRank of
  *   the sitting's seed).
  *
  * @module
@@ -95,7 +95,7 @@ export const catClaims = [
 
 /**
  * The sitting's relations the CAT strata claim as a sitting program does
- * (`#ledger/sitting-programs.ts` sittingWrites names them): a member the step presents takes its
+ * (`#ledger/sitting-programs.schema.ts` sittingWrites names them): a member the step presents takes its
  * place, the one after the place before it, and a shuffling section's member its rank, each at a
  * key two writes graded on one read both find free.
  */
@@ -106,7 +106,7 @@ export const sittingClaims = ["MemberPlace", "ShuffleRank"] as const;
  * one key, so neither claims anything there: each is keyed by the write's own instant, which its
  * clock reads at the write and no other write shares (every clock of a call shares its instant).
  * `CatSessionCall`, the call each session's claims are at, and `TestMoment`, the sitting's moment
- * at it (`#ledger/sitting-programs.ts` sittingWrites names it).
+ * at it (`#ledger/sitting-programs.schema.ts` sittingWrites names it).
  */
 export const catUnclaimed = ["CatSessionCall", "TestMoment"] as const;
 
@@ -133,7 +133,7 @@ export const catStrataWrites = [
 
 /**
  * The relations the CAT strata write beside the sitting programs' (`MemberPlace`, `ShuffleRank`,
- * `TestMoment`: `#ledger/sitting-programs.ts` sittingWrites), by the change a principal makes to
+ * `TestMoment`: `#ledger/sitting-programs.schema.ts` sittingWrites), by the change a principal makes to
  * each, the lists its policies are built from: `inserted`, the claims ({@link catClaims}) and each
  * call's own row (`CatSessionCall`), each inserted; `put`, the latest feeds ({@link catPuts}), each
  * inserted and updated.

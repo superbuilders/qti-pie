@@ -14,20 +14,6 @@
 
 
 import { catSessionEndByTerms, catSectionEndByTerms, catOutcomeIgnoreCauseTerms } from "#ledger/cat/rosters.schema.ts"
-export * from "#ledger/cat/rosters.schema.ts"
-
-
-
-
-
-
-
-
-
-
-
-
-
 /**
  * A `CatSectionEndBy` term.
  */
