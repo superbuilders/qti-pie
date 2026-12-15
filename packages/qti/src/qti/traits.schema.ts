@@ -13,7 +13,6 @@ import { DeclarationName, ItemMode, TypedDeclarationName } from "#qti/qti/declar
 import { Interaction } from "#qti/qti/interactions.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
-import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
 import { ItemTraitKind } from "#qti/qti/rosters.schema.ts"
 import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts"
 
@@ -41,10 +40,9 @@ export const ItemRefTraitItem = gSchema.derivedRelation(
  * type `float`; `ItemTrait`, each trait of an item document, one rule per trait; and `ItemRefItemTrait`,
  * each trait of the item a test member names.
  *
- * @param stored - The stored level the traits are read over.
  * @returns The traits level's relations, in its order, and its laws.
  */
-export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>) => {
+export const traitsOf = () => {
   /**
    * The item documents that declare `SCORE` an outcome of cardinality `single` and base type `float`
    * (reading `cat-score-declared`, CAT 1.0 IG §4.3.1: "The SCORE outcome variable must be declared

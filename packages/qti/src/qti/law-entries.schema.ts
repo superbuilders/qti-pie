@@ -11,9 +11,10 @@ import type * as gSchema from "@bjornpagen/grizzle/schema";
 import type { lawTable } from "#qti/vocab/laws.ts"
 
 /**
- * A statement that states a law of its own: a constraint of the schema. Next files no entry on a
- * statement (v1's `g.law(entry, statement)` has no Next form), so the law a constraint states is
- * recorded here instead, by the constraint's name ({@link lawOfConstraint}).
+ * The statements a module files under one law: a constraint of the schema states a law of its own.
+ * Next files no entry on a statement (v1's `g.law(entry, statement)` has no Next form), so the
+ * filing is this call's, in the module's source, and a refusal names the law by the constraint's
+ * name (`#qti/import/refusal.ts`).
  *
  * A constraint's name is its physical name in PostgreSQL, which keeps 63 bytes of a name, and
  * grizzle hashes, cuts or derives none (GZ0106 refuses a longer name). Every name of qti's and the
@@ -33,31 +34,12 @@ import type { lawTable } from "#qti/vocab/laws.ts"
  * So a name is held to 56 bytes less its relation's name wherever one of these applies. `#ledger/law-names.test.ts`
  * checks every name of both installations against all three bounds, and that no name is used twice
  * in one installation.
- */
-export type LawStatement = gSchema.Constraint
-
-/**
- * The law of the law table (`#qti/vocab/laws.ts`) each constraint a module files through
- * {@link declared} states, by the constraint's name, its id in a refusal grizzle reports: what a
- * refusal's reader names the broken law by (`#qti/import/refusal.ts`).
- */
-export const lawOfConstraint = new Map<string, keyof typeof lawTable>()
-
-/**
- * The statements a module files under one law, each recorded as stating that law
- * ({@link lawOfConstraint}).
  *
- * @param name - The law's name, its row of the law table.
- * @param statements - The statements that state it, each a constraint ({@link LawStatement}).
+ * @param _name - The law's name, its row of the law table.
+ * @param statements - The statements that state it, each a constraint.
  * @returns The statements, as given.
  */
-export const declared = <S extends LawStatement>(
-  name: keyof typeof lawTable,
+export const declared = <S extends gSchema.Constraint>(
+  _name: keyof typeof lawTable,
   statements: readonly S[],
-): readonly S[] => {
-  for (const statement of statements) {
-    lawOfConstraint.set(statement.decl.name, name)
-  }
-
-  return statements
-}
+): readonly S[] => statements
