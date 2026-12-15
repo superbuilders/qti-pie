@@ -123,7 +123,7 @@ export type AnyLearnerBinding = LearnerBinding<LearnerType, gSchema.Heading, str
  * @returns The mapping as a rule's source, and the pin of a variable row of it.
  * @throws Error The mapping's row has no learner column: what the binding's types refuse.
  */
-export const learnerPinOf = (binding: AnyLearnerBinding) => {
+export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
   const [claimColumn, learnerColumn] = binding.columns(binding.mapping.row);
   const claim = binding.claims.claim[binding.claimKey];
   if (claim === undefined) {
@@ -142,7 +142,7 @@ export const learnerPinOf = (binding: AnyLearnerBinding) => {
      * The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
      * id is not a literal, so it is typed as reading none, as the mapping is typed as naming none.
      */
-    const child = learner as gSchema.Expr<LearnerType["ty"], never>;
+    const child = learner as gSchema.Expr<B["type"]["ty"], never>;
     const bindings: { readonly [attribute: string]: gSchema.Expr<gSchema.Heading[string]["ty"], never> } = {
       [claimColumn.attribute]: claim,
       [learnerColumn.attribute]: child,
