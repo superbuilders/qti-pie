@@ -22,6 +22,7 @@
  * @module
  */
 import * as gSchema from "@bjornpagen/grizzle/schema";
+import { Schema } from "effect";
 import type { LearnerBinding, LearnerType } from "#ledger/ledger.schema.ts";
 
 /**
@@ -129,16 +130,21 @@ const sameTag = (a: unknown, b: unknown): boolean =>
     : a === b;
 
 /**
- * The error a build refuses a column with.
- *
- * @param relation - The relation's name.
- * @param column - The column's name.
- * @param why - What is wrong with it.
- * @param fix - The repair.
- * @returns The error.
+ * A level's relation holds a column named as a learner's (`child`, `person` or `learner`) that is not of the level's
+ * learner type: the grader's scope binds the learner by type, so it could not scope that column.
  */
-const refusal = (relation: string, column: string, why: string, fix: string): Error =>
-  new Error(`The grader's access refuses ${relation}.${column}: ${why}. ${fix}`);
+export class GraderColumnRefused extends Schema.TaggedError<GraderColumnRefused>()("GraderColumnRefused", {
+  column: Schema.String,
+  learner: Schema.String,
+  relation: Schema.String,
+}) {
+  /**
+   * The relation and column refused, why, and the repair.
+   */
+  override get message(): string {
+    return `The grader's access refuses ${this.relation}.${this.column}: a column named as a learner's that is not of the learner type ${this.learner}, so the grader's scope, which binds by type, could not scope it. Type it ${this.learner}, or rename it.`;
+  }
+}
 
 /**
  * Refuses a level whose record holds a relation with a column named as a learner's of another type: what tsc refuses
@@ -146,7 +152,7 @@ const refusal = (relation: string, column: string, why: string, fix: string): Er
  *
  * @param relations - The level's record.
  * @param learner - The learner type.
- * @throws Error A relation holds a column named `child`, `person` or `learner` not of the learner type.
+ * @throws GraderColumnRefused A relation holds a column named `child`, `person` or `learner` not of the learner type.
  */
 const refuseMistyped = (relations: object, learner: LearnerType): void => {
   const values: ReadonlyArray<unknown> = Object.values(relations);
@@ -160,12 +166,7 @@ const refuseMistyped = (relations: object, learner: LearnerType): void => {
       const named = learnerNames.some((name) => name === column);
       const ty: unknown = typeof field === "object" && field !== null && "ty" in field ? field.ty : undefined;
       if (named && !sameTag(ty, learner.ty)) {
-        throw refusal(
-          String(value.name),
-          column,
-          `a column named as a learner's that is not of the learner type ${learner.name}, so the grader's scope, which binds by type, could not scope it`,
-          `Type it ${learner.name}, or rename it`,
-        );
+        throw new GraderColumnRefused({ column, learner: learner.name, relation: String(value.name) });
       }
     }
   }
@@ -180,7 +181,7 @@ const refuseMistyped = (relations: object, learner: LearnerType): void => {
  * @param input - The level with its learner binding, the layers it opens, the programs, and the login's connections and
  *   deadline.
  * @returns The principal and the login role.
- * @throws Error A relation holds a column named `child`, `person` or `learner` not of the level's learner type, where
+ * @throws GraderColumnRefused A relation holds a column named `child`, `person` or `learner` not of the level's learner type, where
  *   the types did not already refuse it.
  */
 export const graderAccessOf = <
