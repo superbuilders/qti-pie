@@ -3,9 +3,7 @@ import { DeclarationName, ItemMode, TypedDeclarationName } from "#qti/qti/declar
 import { Interaction } from "#qti/qti/interactions.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
-import type { AtopQti } from "#qti/qti/schema.schema.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
-import { PackageName } from "#qti/qti/limits.schema.ts"
 import { ItemTraitKind } from "#qti/qti/rosters.schema.ts"
 import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts"
 
@@ -163,30 +161,3 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
   };
 };
 
-/**
- * The traits of the item documents of a set of packages (`ItemTrait`), by the packages' names, the
- * relation parameter `packages`: each item's package, path and trait. A publisher reads them in one
- * call, before its write, for every other package its tests' members name, a batch's every one at
- * once, and states them as those members' `ItemRefTrait` rows, which "Trait of its item" and
- * "Every trait stated" hold equal to these at its COMMIT. Each package read is sealed, so they stand
- * as read.
- *
- * @param level - `Qti`, or a level above it.
- * @returns The query.
- */
-export const itemTraitsOf = <L extends AtopQti>(level: L) => {
-  const { ItemTrait } = level.relations;
-
-  return g
-    .query("itemTraitsOf", level.layer)
-    .params({ packages: g.relationParam({ package: PackageName }) })
-    .rule((r, p) => {
-      const { package: pkg } = r.vars({ asked: p.packages }).asked;
-      const { path, trait } = r.vars({ trait: ItemTrait }).trait;
-
-      return r
-        .atom(p.packages, { package: pkg })
-        .atom(ItemTrait, { package: pkg, path, trait })
-        .project({ package: pkg, path, trait });
-    });
-};

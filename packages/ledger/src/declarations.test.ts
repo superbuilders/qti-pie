@@ -6,7 +6,8 @@
  * identity, its own layer among them. An application exports one array spreading every factory's `declarations` and
  * names no declaration on its own, and grizzle's descOf reaches a declaration only through a module's exports (GZ0105),
  * so a record value missing from the array is one the application's describe refuses. The queries an application reads
- * by name off a record (metis's `timedParts`, the traits' `itemTraits` and `scoredItems`) are checked to be the same
+ * by name off a record (metis's `timedParts`, the traits' one `itemTraitsOf`, which pantry's uploader, the ledger's
+ * publisher and Timeback's loader all read) are checked to be the same
  * object as the array's entry.
  *
  * The oracle is grizzle's own: a declaration value holds `decl`, whose `locus` is `layer` for a layer and `reads` for
@@ -187,6 +188,13 @@ const consumerReads: ReadonlyArray<{
     name: "timedParts",
     path: "timedParts",
     value: delivery.timedParts,
+  },
+  {
+    declarations: traits.declarations,
+    factory: "qtiOf",
+    name: "itemTraitsOf",
+    path: "itemTraitsOf",
+    value: traits.itemTraitsOf,
   },
 ];
 

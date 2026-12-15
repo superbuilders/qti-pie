@@ -9,7 +9,6 @@
 
 import * as g from "@bjornpagen/grizzle/schema";
 import { storedContentOf } from "@qti-pie/qti/qti/logins.schema.ts";
-import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema.ts";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
   choiceRenamesOf,
@@ -44,7 +43,7 @@ import {
   VersionRawXml,
   VersionSent,
 } from "#qti-history/relations.schema.ts";
-import { CurrentChange, TimebackLists } from "#qti-history/schema.schema.ts";
+import { CurrentChange, Qti, TimebackLists } from "#qti-history/schema.schema.ts";
 import {
   firstSeq,
   insertItem,
@@ -909,16 +908,17 @@ export const documentOf = g
 
 /**
  * Which of the given texts' digests the store already holds, and the traits of the item documents
- * of a set of packages: pantry's reads (`storedContentOf` of `@qti-pie/qti/qti/logins.schema.ts`,
- * `itemTraitsOf` of `@qti-pie/qti/qti/traits.schema.ts`) over the installation's level, which the
- * loader reads before a publish.
+ * of a set of packages: pantry's reads (`storedContentOf` of `@qti-pie/qti/qti/logins.schema.ts`
+ * over the installation's level, and `Qti`'s own `itemTraitsOf`), which the loader reads before a
+ * publish.
  */
 export const storedContentRead = storedContentOf(TimebackLists);
 
 /**
- * Pantry's `itemTraitsOf` over the installation's level, as {@link storedContentRead}.
+ * Pantry's one `itemTraitsOf`, the installation's `Qti` level's (`qtiOf`): an installation holds
+ * one query of a name (GZ0104), so none is built here.
  */
-export const itemTraitsRead = itemTraitsOf(TimebackLists);
+export const itemTraitsRead = Qti.itemTraitsOf;
 
 /**
  * A version's key, as the loader's reads name it.
