@@ -28,19 +28,28 @@ import type { Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
 import { publishedRubricRowsOf } from "@qti-pie/ledger/rubrics.ts";
 import { elementOfText } from "@qti-pie/qti/export/text.ts";
-import { admitEntries } from "@qti-pie/qti/import/admit.ts";
+import { admitEntries, extensionOf } from "@qti-pie/qti/import/admit.ts";
 import { compileItem, rubricKey, rubricsOf } from "@qti-pie/processing";
 import type { Insert } from "@qti-pie/qti/import/extract.ts";
 import { extractorVersion, packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, programNamed } from "@qti-pie/qti/import/program.ts";
 import type { PackageFile } from "@qti-pie/qti/package/read.ts";
+import { configurationMediaTypes } from "@qti-pie/qti/qti/configuration-media-policy.ts";
+import { kindedMediaTypes } from "@qti-pie/qti/qti/kinded-media-policy.ts";
 import { PackagePath } from "@qti-pie/qti/qti/limits.ts";
+import { extensionMediaTypes } from "@qti-pie/qti/qti/media-policy.ts";
 import { Effect, Option, Schema, Struct } from "effect";
 import type { BundleStructure } from "#qti-history/bundle.ts";
 import { bundleDigestOf, noStructure } from "#qti-history/bundle.ts";
 import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { folded, titleBoundBreachOf, titleOrderOf } from "#qti-history/fold.ts";
-import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#qti-history/munged.ts";
+import type {
+  Munged,
+  MungedMedia,
+  MungedReference,
+  MungedRule,
+  MungedSourceSlot,
+} from "#qti-history/munged.ts";
 import {
   listFactsOf,
   promptBoundBreachOf,
@@ -82,13 +91,13 @@ const resourceTypes = {
  * the converted text's external refs (Neon, TIMEBACK-STRUCT r6), munge's structure does not name
  * the converted test's parts and direct sections one to one, a test's item refs do not name its
  * source's as TimeBack read them (`testItemRefsOf` of `#qti-history/list-facts.ts`), munge's source
- * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), the
- * converted root does not carry its key's document name (`documentNameOf` of
- * `#qti-history/name.ts`), or munge's rubric versions are not exactly those the converted item's
- * compile resolves against them, or are given for a document that is no item, so the converter and
- * the bytes disagree. Repair the munge, never the bytes. An item the core refuses to compile
- * whatever its versions is stored as the old service stored it, with no version: its grading
- * refuses it as before.
+ * slots do not fall on the sent text (a slot past its end, out of order, or overlapping), a munged
+ * media file breaks {@link mediaFilesOf}'s rule, the converted root does not carry its key's
+ * document name (`documentNameOf` of `#qti-history/name.ts`), or munge's rubric versions are not
+ * exactly those the converted item's compile resolves against them, or are given for a document
+ * that is no item, so the converter and the bytes disagree. Repair the munge, never the bytes. An
+ * item the core refuses to compile whatever its versions is stored as the old service stored it,
+ * with no version: its grading refuses it as before.
  */
 export class PublishRefused extends Schema.TaggedError<PublishRefused>()("PublishRefused", {
   identifier: Schema.String,
@@ -117,7 +126,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
       case "json":
         return `The content JSON or body of ${this.identifier} is not a UTF-8 JSON text. Send each as one.`;
       case "media":
-        return `A media path of ${this.identifier} is not media/<64 hex>.<extension> of its digest, or names one file by two extensions. Repair the converter's media paths.`;
+        return `A media file munge gives ${this.identifier} has a path with no extension the player's media policy serves (${[...servedExtensions].join(", ")}), or bytes to put whose SHA-256 is not its digest, or its digest is named by two extensions. Repair the converter's media: give each file its digest of its bytes and one path ending in a served extension.`;
       case "name":
         return `The converted root of ${this.identifier} does not carry ${documentNameOf(this.identifier)}, its key's document name (documentNameOf of #qti-history/name.ts) as its identifier. Repair the converter's root identifier.`;
       case "references":
@@ -352,10 +361,54 @@ const referenceHrefsOf = (element: Element): readonly Option.Option<string>[] =>
 const decimalText = regex("^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)$");
 
 /**
- * A media file's package entry path as munge writes it (`mediaPathOf` of `#qti-history/munged.ts`):
- * its digest's hex and its extension.
+ * Every extension the player's media policy serves a file of: those that fix its type alone
+ * (`extensionMediaTypes`), a PCI configuration's (`configurationMediaTypes`), and those whose type
+ * the references playing it decide (`kindedMediaTypes`). Each is a `MediaExtension`.
  */
-const mediaPathForm = regex("^media/([0-9a-f]{64})\\.([a-z0-9]+)$");
+const servedExtensions: ReadonlySet<string> = new Set([
+  ...Object.keys(extensionMediaTypes),
+  ...Object.keys(configurationMediaTypes),
+  ...Object.values(kindedMediaTypes),
+]);
+
+/**
+ * The `MediaFile` rows of munge's media, one a digest, or none where a file breaks the rule. A QTI
+ * package holds a file at any path (a PCI's module beside its item, `equation-editor-question.js`,
+ * as much as `media/<sha256>.png`), and `MediaFile` keys a file by its digest alone, so each file
+ * is named by its path's own extension (`extensionOf` of `@qti-pie/qti/import/admit.ts`, the one
+ * admission types the entry by: its last segment's text after the last `.`, lower-cased), which
+ * must be one the media policy serves; and one digest is never named by two extensions, while one
+ * file at two paths of one extension is one row. A `media/<64 hex>.<extension>` path whose hex is
+ * not its digest is admission's to refuse (`media-digest-name`), before this rule is read.
+ *
+ * The digest is munge's: a publish never reads the bucket, so it holds munge to the digest being
+ * the SHA-256 of the file's bytes. The only bytes it is handed are a file's `put` (bytes the
+ * conversion made, which the caller puts at `media/<sha256>`), and of those it checks the digest is
+ * their SHA-256; a file the bucket already holds carries none, and its digest is munge's alone.
+ *
+ * @param media - Munge's media files.
+ * @returns Each digest's file and extension, or none where a file breaks the rule.
+ */
+const mediaFilesOf = (
+  media: readonly MungedMedia[],
+): Option.Option<readonly { readonly extension: string; readonly mediaDigest: g.Sha256 }[]> => {
+  const files = new Map<string, { readonly extension: string; readonly mediaDigest: g.Sha256 }>();
+  for (const file of media) {
+    const hex = g.Sha256.toHex(file.digest);
+    const extension = extensionOf(file.path);
+    if (
+      !servedExtensions.has(extension) ||
+      (files.get(hex)?.extension ?? extension) !== extension ||
+      Option.exists(file.put, (bytes) => g.Sha256.toHex(g.Sha256.ofBytes(bytes)) !== hex)
+    ) {
+      return Option.none();
+    }
+
+    files.set(hex, { extension, mediaDigest: file.digest });
+  }
+
+  return Option.some([...files.values()]);
+};
 
 /**
  * A text's UTF-8 bytes.
@@ -1065,30 +1118,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   }
   const rubricRows = yield* publishedRubricRowsOf(bundle, rubrics);
   const verdictRows = mediaVerdictRowsOf(input.verdicts);
-  const files = [
-    ...new Map(
-      munged.media.flatMap((file) => {
-        const extension = mediaPathForm.exec(file.path)?.[2];
-
-        return extension === undefined ||
-          mediaPathForm.exec(file.path)?.[1] !== g.Sha256.toHex(file.digest)
-          ? []
-          : [
-              [
-                `${g.Sha256.toHex(file.digest)} ${extension}`,
-                { extension, mediaDigest: file.digest },
-              ] as const,
-            ];
-      }),
-    ).values(),
-  ];
-  if (
-    munged.media.some((file) => !mediaPathForm.test(file.path)) ||
-    new Set(files.map((file) => g.Sha256.toHex(file.mediaDigest))).size !== files.length ||
-    (files.length === 0 && munged.media.length > 0)
-  ) {
-    return yield* refused("media");
-  }
+  const files = yield* Option.match(mediaFilesOf(munged.media), {
+    onNone: () => Effect.fail(refused("media")),
+    onSome: Effect.succeed,
+  });
   const gapCopies = new Set(
     munged.gapRenames.flatMap((rename) => rename.gaps.map((copy) => `${rename.response} ${copy}`)),
   );

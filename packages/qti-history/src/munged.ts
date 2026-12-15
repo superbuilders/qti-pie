@@ -15,8 +15,10 @@ import type { Option } from "effect";
 import type { ChoiceSet, ChoiceShape, InteractionType } from "#qti-history/schema.ts";
 
 /**
- * A media file's package entry path, the one form munge and every reader of a manifest row write:
- * `media/<64 hex>.<extension>`, its extension the one pantry's media policy types the file by.
+ * A media file's package entry path named by its digest, the form munge writes a file it made or
+ * the store holds at, and every reader of a manifest row: `media/<64 hex>.<extension>`, its
+ * extension the one pantry's media policy types the file by. A file may stand at any other path
+ * ({@link MungedMedia}).
  *
  * @param digest - The file's digest.
  * @param extension - Its extension (`MediaUrl.extension`).
@@ -76,12 +78,16 @@ export interface MungedGapRename {
 }
 
 /**
- * A media file the converted text names: its package entry path, the digest of its bytes (the
- * bucket's key, `media/<sha256>`), the bytes to put where the source held them inline (a data:
- * URI), which the caller puts before the write, a file the bucket already holds having none; and
- * its text where it is a PCI module configuration the converted text's PCIs read, none for any
- * other file, which admission reads the configuration's `paths` from (`MediaFile.configuration`
- * of `@qti-pie/qti/package/read.ts`), so a module they locate is judged at the publish.
+ * A media file the converted text names: its package entry path, any path of the package (a PCI's
+ * module beside its item as much as {@link mediaPathOf}'s), whose last extension the media policy
+ * serves the file by, and whose hex, where it is `media/<64 hex>.<extension>`, must be its digest;
+ * the SHA-256 of its bytes (the bucket's key, `media/<sha256>`), which a publish holds a `put` to
+ * (`mediaFilesOf` of `#qti-history/publish.ts`); the bytes to put where the source held them inline
+ * (a data: URI), which the caller puts before the write, a file the bucket already holds having
+ * none; and its text where it is a PCI module configuration the converted text's PCIs read, none
+ * for any other file, which admission reads the configuration's `paths` from
+ * (`MediaFile.configuration` of `@qti-pie/qti/package/read.ts`), so a module they locate is judged
+ * at the publish.
  */
 export interface MungedMedia {
   readonly configuration: Option.Option<string>;
