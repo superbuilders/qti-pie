@@ -31,10 +31,11 @@
  * of the text the markup pass hands it (`readXml` of `@qti-pie/crust/read.ts`, each `&nbsp;`
  * written as `&#160;`), taken in the same loop. The multiples move with the machine's load by more
  * than a ratchet near them can hold: allocation-heavy work inflates more than the parse under
- * contention. Each figure is user-mode CPU of this thread (`process.threadCpuUsage`) over all of
- * its rounds after a warm-up, never one round's: a parse of a few dozen microseconds can read as
- * none under contention, where the thread's clock advances by the scheduler's tick, and no
- * multiple of none is a measure.
+ * contention. Each figure is this thread's CPU, user and system together
+ * (`process.threadCpuUsage`), over all of its rounds after a warm-up, never one round's: a parse
+ * of a few dozen microseconds can read as none under contention, where the thread's clock advances
+ * by the scheduler's tick; Linux splits a thread's time between user and system by sampling at that
+ * tick, so either share alone is a sample, and the read spends a real share in the kernel.
  *
  * @module
  */
@@ -61,25 +62,28 @@ import type { PublishWork } from "#qti-history/publish.ts";
  * A coarse ceiling on a sent document's read, as a multiple of crust's parse of its text: a sanity
  * bound kept far from the noise, never the budget, which is the read's work count.
  *
- * @derivation ten times the most measured, 4.40
- * @measure the CPU of 60 runs after 40 of each, over the sample, at seed 763711628
- * @observed 2.3 to 2.9 alone, and 0.98 to 4.40 among sixteen copies of this suite at once
- *   (2026-12-14); as the median of one run's readings, 5.81 among sixteen copies, where a ceiling
- *   of 3 failed for the same code
+ * @derivation ten times the most measured on user and system CPU, 3.266, rounded up
+ * @measure the CPU, user and system together, of 60 runs after 40 of each, over the sample, at
+ *   seed 763711628, at bounded load (four CPUs' quota, load average 33 to 44 on metis-box's 64)
+ * @observed 1.51 to 2.47 over six runs (2026-12-14,
+ *   ~/.cache/qti-pie/BC/logs/v1-clock-measure.log); 1.43 to 3.27 as the median of one run's
+ *   readings (lane D5, ~/.cache/metis/GATE-SUITES-scratch/clock-measure.log), where a ceiling of 3
+ *   failed for the same code
  */
-const READ_SANITY = 44;
+const READ_SANITY = 33;
 
 /**
  * A coarse ceiling on a version's read and facts, as a multiple of crust's parse of its text: a
  * sanity bound kept far from the noise, never the budget, which is the version's work count.
  *
- * @derivation ten times the most measured, 85.7
- * @measure the CPU of 60 runs after 40 of each, over the sample, at seed 763711628
- * @observed 41 to 49 alone, and 18.6 to 85.7 among sixteen copies of this suite at once
- *   (2026-12-14); as the median of one run's readings, 72.5 and 87.5 among sixteen copies and 83
- *   in the move gate's run, where a ceiling of 70 failed for the same code
+ * @derivation ten times the most measured on user and system CPU, 43.818, rounded up
+ * @measure the CPU, user and system together, of 60 runs after 40 of each, over the sample, at
+ *   seed 763711628, at bounded load (four CPUs' quota, load average 33 to 44 on metis-box's 64)
+ * @observed 24.7 to 40.6 over six runs (2026-12-14,
+ *   ~/.cache/qti-pie/BC/logs/v1-clock-measure.log); 22.9 to 43.8 as the median of one run's
+ *   readings (lane D5, ~/.cache/metis/GATE-SUITES-scratch/clock-measure.log)
  */
-const VERSION_SANITY = 857;
+const VERSION_SANITY = 439;
 
 /**
  * How many times each measure runs before it is read, and how many runs its reading spans.
@@ -255,19 +259,22 @@ const boundOf = (root: Element, admitted: Shaped): VersionWork => {
 };
 
 /**
- * This thread's user-mode CPU, in microseconds, read exactly (the testing library's
- * `threadUsageNow`: the process's reading first brings the thread's up to date).
+ * This thread's CPU, user and system together, in microseconds, read exactly (the testing
+ * library's `threadUsageNow`: the process's reading first brings the thread's up to date). Linux
+ * samples the split between the two at the scheduler's tick, so only their sum is the thread's
+ * time.
  *
  * @returns The CPU.
  */
 const workNow = (): number => {
   process.cpuUsage();
-  return process.threadCpuUsage().user;
+  const { system, user } = process.threadCpuUsage();
+  return user + system;
 };
 
 /**
- * The user-mode CPU of {@link ROUNDS} runs of `run`, read once over all of them, after {@link WARM}
- * runs.
+ * The CPU, user and system together, of {@link ROUNDS} runs of `run`, read once over all of them,
+ * after {@link WARM} runs.
  *
  * @param run - What is measured.
  * @returns The CPU, in microseconds.
