@@ -107,6 +107,12 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
   if (claim === undefined) {
     throw new Error(`the learner's claims ${binding.claims.name} have no claim ${binding.claimKey}: give the binding one`);
   }
+  /**
+   * The mapping as a source of no name a level's names must hold: a rule's atom over a relation of a heading a type
+   * parameter holds is not read as itself at the vendored grizzle (210968a6), and callers reach the binding at
+   * AnyLearnerBinding, whose mapping's name is no literal of a layer's names. grizzle's N-SURFACE finding (the mapping
+   * atom over a generic heading) reads it as itself from next 0fcb3d40, which retires this cast.
+   */
   const mapping = binding.mapping as g.Relation<never, g.Heading, g.Mode>;
   const of = (row: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], string> | undefined }) => {
     const learner = row[learnerColumn.attribute];
@@ -118,7 +124,10 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
     }
     /**
      * The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
-     * id is not a literal, so it is typed as reading none, as the mapping is typed as naming none.
+     * id is not a literal, so it is typed as reading none, as the mapping is typed as naming none. A binding stating its
+     * learner variable at its type (`learnerOf(vars)`) does not retire it at 210968a6: a variable read at a learner of
+     * id `string` meets no head or atom its rules project; grizzle next 0fcb3d40's invariant Var binds the learner at
+     * its type directly.
      */
     const child = learner as g.Expr<B["type"]["ty"], never>;
     const bindings: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], never> } = {
