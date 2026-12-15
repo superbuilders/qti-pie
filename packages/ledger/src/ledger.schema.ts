@@ -998,6 +998,18 @@ const SessionVariableNameRules = g
    */
   const RecordedItem = g.derivedRelation("RecordedItem", (r) => { const source = recordedItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
 
+  /**
+   * A response snapshot: the response and outcome values an item session held at an instant.
+   *
+   * PENDING(grizzle: transaction time is now(), lane LA's findings of 2026-12-15 in docs/grizzle-findings.md): its
+   * instant is `g.transactionTime`, which grizzle 9a61a3e6 writes as PostgreSQL's `now()`, the instant the writing
+   * transaction began, before the write takes the child's lock (`learnerUnit`): Check/Program.idr:142 fills it
+   * `FilledNow`, Plan/Catalogue.idr:1064 and :1178 write it as the transaction time, Lower/Program.idr:348 spells it
+   * `now()`. So it is not strictly increasing per child: two serialized writes of one child can stamp one microsecond,
+   * or the later the earlier instant, and "Snapshot instant" ("greater than every instant of its session") is not
+   * held by construction. The per-child clock that holds it (lane-la-stamp-held) meets grizzle defects and gaps at
+   * this pin, recorded there.
+   */
   const ResponseSnapshot = named(
     "Snapshot instant",
     g.relationUnder(
