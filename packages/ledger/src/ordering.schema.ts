@@ -1,46 +1,52 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { anyText, DecisionSeed } from "#ledger/keys.schema.ts"
+
+/** A text term of any variables, as a digest's key and fields are. */
+type TextTerm<V extends string> = g.Expr<g.Text, V> | string
 
 /**
- * HMAC-SHA256 (RFC 2104) of a text message under a text key, each its UTF-8 bytes: plate's `keyedDigest`
- * (`@qti-pie/plate/digest.ts`), byte for byte, whose test pins both to RFC 4231's vectors and the ordering ranks'. Its
- * ranks are stored (ShuffleRank) and recomputed live (the CAT reads), so the primitive never changes without a
- * recompute of every stored rank: g.framedSha256 is another function, not this one restated.
+ * HMAC-SHA-256 (RFC 2104) of fields under a key: grizzle's `g.hmacSha256` keyed by the key's UTF-8 bytes over the
+ * fields' UTF-8 bytes joined by U+001F, plate's `keyedDigest` (`@qti-pie/plate/digest.ts`) byte for byte, whose test
+ * pins both to RFC 4231's vectors and the ordering ranks'. Its ranks are stored (ShuffleRank) and recomputed live (the
+ * CAT reads), so the primitive never changes without a recompute of every stored rank.
+ *
+ * @param key - The key.
+ * @param fields - The message's fields, each free of U+001F but at most one.
+ * @returns The 32-byte digest.
  */
-// PENDING(SUM-DIGEST hmacSha256, Tue 15 Dec 22:00Z): this hand body becomes grizzle's engine-stated
-// `g.hmacSha256(key, message)` (RFC 2104 on PostgreSQL's sha256(), the same bytes), a hard cutover; plate's
-// digest.test.ts stays green unchanged.
-export const keyedDigest = g.fn(
-  "keyedDigest",
-  { key: anyText, message: anyText },
-  g.sha256,
-  g.plpgsql,
-  g.immutable,
-  `
-declare k bytea := convert_to(key, 'UTF8'); ipad bytea := ''; opad bytea := ''; j int;
-begin
-  k := case when length(k) > 64 then sha256(k) else k end;
-  k := k || decode(repeat('00', 64 - length(k)), 'hex');
-  for j in 0 .. 63 loop
-    ipad := ipad || set_byte('\\x00'::bytea, 0, get_byte(k, j) # 54);
-    opad := opad || set_byte('\\x00'::bytea, 0, get_byte(k, j) # 92);
-  end loop;
-  return sha256(opad || sha256(ipad || convert_to(message, 'UTF8')));
-end `,
-);
+export const keyedDigest = <V1 extends string, V2 extends string>(
+  key: TextTerm<V1>,
+  fields: readonly [TextTerm<V2>, ...Array<TextTerm<V2>>],
+): g.Expr<g.Bytea, V1 | V2> => {
+  const [first, ...rest] = fields
+  const message = rest.reduce<TextTerm<V2>>((joined, field) => g.concat(g.concat(joined, "\u001F"), field), first)
+
+  return g.hmacSha256(key, message)
+}
 
 /**
- * A shuffling section's member's rank in its sitting's order: the keyed digest of `ordering`, the
- * test's package's name as its 64 lowercase hex digits (pantry's `nameHexOf`) and the member's item
- * ref's identifier, under the sitting's decision seed.
+ * A digest's bytes as their 64 lowercase hex digits, PostgreSQL's `encode(bytes, 'hex')`: the bytes' text is `\x`
+ * then those digits (bytea's hex output), and no hex digit is `\` or `x`, so deleting both leaves exactly the digits.
+ *
+ * @param digest - The digest.
+ * @returns Its hex digits.
  */
-export const orderingRank = g.fn(
-  "orderingRank",
-  { decision: DecisionSeed, identifier: anyText, package: g.sha256 },
-  g.sha256,
-  g.sql,
-  g.immutable,
-  `
-  select keyed_digest(key => decision::text, message => 'ordering' || chr(31) || encode(package, 'hex') || chr(31) || identifier)
-`,
-);
+const hexOf = <V extends string>(digest: g.Expr<g.Prim<"sha256">, V>): g.Expr<g.Text, V> =>
+  g.translate(g.cast(g.str.any, digest), "\\x", "")
+
+/**
+ * A shuffling section's member's rank in its sitting's order: the keyed digest of `ordering`, the test's package's
+ * name as its 64 lowercase hex digits (pantry's `nameHexOf`) and the member's item ref's identifier, under the
+ * sitting's decision seed (its text, the uuid's canonical form).
+ *
+ * @param of - The sitting's decision seed, the item ref's identifier and the test's package.
+ * @returns The rank.
+ */
+export const orderingRank = <V1 extends string, V2 extends string, V3 extends string>(of: {
+  readonly decision: g.Expr<g.Scalar, V1>
+  readonly identifier: g.Expr<g.Text, V2>
+  readonly package: g.Expr<g.Prim<"sha256">, V3>
+}): g.Expr<g.Prim<"sha256">, V1 | V2 | V3> =>
+  g.cast(
+    g.sha256,
+    keyedDigest<V1, V2 | V3>(g.cast(g.str.any, of.decision), ["ordering", hexOf(of.package), of.identifier]),
+  )

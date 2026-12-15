@@ -656,7 +656,7 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
           .project({
             package: itemPackage,
             path: document,
-            rank: orderingRank.call({
+            rank: orderingRank({
               decision: sitting.seed,
               identifier: item,
               package: sitting.package,

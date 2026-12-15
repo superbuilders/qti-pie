@@ -1157,7 +1157,7 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             child,
             package: ranked.package,
             path: ranked.path,
-            rank: orderingRank.call({
+            rank: orderingRank({
               decision: decision,
               identifier: item,
               package: pkg,
