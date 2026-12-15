@@ -565,7 +565,7 @@ const PartAllowanceRules = g
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { at, child, k: 0n, stage })
         .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
-        .project({ at: at, child, part, stage });
+        .project({ at: g.epochMicros(at), child, part, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ laterPartSitting: TestSession }).laterPartSitting;
@@ -1377,7 +1377,7 @@ const UnclockedEndedRules = g
         .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
-          arrived: g.cast(g.numeric, g.sub(at, inFlightGraceMicros)),
+          arrived: g.cast(g.numeric, g.sub(g.epochMicros(at), inFlightGraceMicros)),
           at,
           child,
           package: pkg,
@@ -1417,7 +1417,7 @@ const UnclockedEndedRules = g
         .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
-          arrived: g.cast(g.numeric, g.sub(at, inFlightGraceMicros)),
+          arrived: g.cast(g.numeric, g.sub(g.epochMicros(at), inFlightGraceMicros)),
           at,
           child,
           ranOut,
@@ -1481,7 +1481,7 @@ const UnclockedEndedRules = g
     const { at: out } = r.vars({ ranOutAt: clockRunOutsRows }).ranOutAt;
     const { at: last } = r.vars({ ranOutPresence: lastPresencesRows }).ranOutPresence;
     const { at: partStart } = r.vars({ ranOutPartStart: partStartsRows }).ranOutPartStart;
-    const from = g.cast(g.int8, g.greatest(at, partStart));
+    const from = g.cast(g.int8, g.greatest(g.epochMicros(at), partStart));
 
     return r
       .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
@@ -1527,7 +1527,7 @@ const UnclockedEndedRules = g
     const { part } = r.vars({ inTimeMember: memberPartsRows }).inTimeMember;
     const { at: last } = r.vars({ inTimePresence: lastPresencesRows }).inTimePresence;
     const { at: partStart } = r.vars({ inTimePartStart: partStartsRows }).inTimePartStart;
-    const from = g.cast(g.int8, g.greatest(at, partStart));
+    const from = g.cast(g.int8, g.greatest(g.epochMicros(at), partStart));
 
     return r
       .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
@@ -1598,7 +1598,7 @@ const UnclockedEndedRules = g
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path, end } = r.vars({ pieceSpan: presentedSpans.bind({}) }).pieceSpan;
       const { during } = r.vars({ pieceWindow: Presence }).pieceWindow;
-      const from = g.greatest(g.lower(during), at);
+      const from = g.greatest(g.lower(during), g.epochMicros(at));
       const to = g.least(
         g.cast(g.int8, g.sub(g.upper(during), 1n)),
         g.cast(g.int8, end),
@@ -1622,7 +1622,7 @@ const UnclockedEndedRules = g
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
       const { during } = r.vars({ onScreenWindow: Presence }).onScreenWindow;
-      const from = g.greatest(g.lower(during), at);
+      const from = g.greatest(g.lower(during), g.epochMicros(at));
       const to = g.cast(g.int8, g.sub(g.upper(during), 1n));
 
       return r
@@ -2057,7 +2057,7 @@ const SittingOrderRules = g
     ),
     named(
       "Window in its session",
-      g.tupleConstraint("Window_to_its_suspension", g.hidden, WindowSuspension, (w) => g.le(w.last, w.suspended)),
+      g.tupleConstraint("Window_to_its_suspension", g.hidden, WindowSuspension, (w) => g.le(w.last, g.epochMicros(w.suspended))),
     ),
     named(
       "End at a window",
