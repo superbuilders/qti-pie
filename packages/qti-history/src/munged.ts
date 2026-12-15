@@ -88,9 +88,11 @@ export interface MungedMedia {
 
 /**
  * A media address of the source, as the source's slot: its range in the sent bytes' octets, from
- * `from` up to `to` (an attribute value whole, or one srcset candidate's URL), the address as its
- * attribute's value reads (entities decoded, attribute-value normalized), which the content JSON
- * and the body hold where they name it, and the digest whose address a reply writes there.
+ * `from` up to `to` (an attribute value whole, one srcset candidate's URL, or a catalog card's
+ * `qti-html-content` whose whole text is one address, the white space around it outside the slot:
+ * metis `timeback-import/src/source-slots.ts`), the address as the source reads it (entities
+ * decoded, an attribute's value normalized), which the content JSON and the body hold at its
+ * position (`#qti-history/json-slots.ts`), and the digest whose address a reply writes there.
  */
 export interface MungedSourceSlot {
   readonly address: string;

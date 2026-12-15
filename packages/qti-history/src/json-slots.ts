@@ -1,14 +1,20 @@
 /**
- * Positional slots of a content JSON (QTI-service's ask, lane RD): each media slot of a version's
- * source names the position its address takes in the source's xml2js shape (`contentOf` of
- * `#qti-history/sent.ts`), an RFC 6901 pointer under the holding element's `_attributes`, so a
- * content JSON is slotted at those positions and nowhere else. A JSON string that merely equals an
- * address (a prompt quoting a URL) stands at a text node's position, which no attribute's pointer
- * names: no value selects a slot.
+ * Positional slots of a version's JSON copies (QTI-service's ask, lane RD): each media slot of a
+ * version's source names the position its address takes in the content JSON, the source's xml2js
+ * shape (`contentOf` of `#qti-history/sent.ts`), an RFC 6901 pointer, and a JSON is slotted at
+ * those positions and nowhere else. A JSON string that merely equals an address (a prompt quoting a
+ * URL, a `data-audio-stimulus` naming a catalog's file) stands at a position no slot names: no
+ * value selects a slot.
  *
- * The positions are read from the sent bytes, whose ranges munge's slots are given in: one pass
- * over the markup keeps the element stack and each attribute value's byte range, so each slot lies
- * in exactly one attribute's value, whole or as one `srcset` candidate's URL.
+ * A source slot is an attribute's value whole, at `.../_attributes/<qname>`; or a card's
+ * `qti-html-content` whose whole text, white space around it aside, is one address, at the
+ * element's pointer (`/_` beside its attributes; metis `timeback-import/src/source-slots.ts`,
+ * QTI-service's ruling of 12 Dec 2026); a `srcset` candidate's URL inside a value has no position
+ * in a JSON, whose strings are slotted whole, so its JSON string is served as stored. The positions
+ * are read from the sent bytes, whose ranges munge's slots are given in, by one pass over the
+ * markup that keeps the element stack. A body holds the source's card text at
+ * `/catalogInfo/<k>/content`, the entry `k` whose `id` and `support` are the card's `qti-catalog`'s
+ * and `qti-card`'s: matched by those keys, never by the address.
  *
  * @module
  */
@@ -24,14 +30,30 @@ import type { MungedSourceSlot } from "#qti-history/munged.ts";
 export type JsonPointer = string;
 
 /**
- * What a content JSON's position is slotted with: the source slot's address as its attribute's
- * value reads, which the JSON holds there, its digest, and `candidate`, 0 for a whole value and the
- * URL's place among a `srcset` value's candidates otherwise.
+ * What a JSON's position is slotted with: the source slot's address as the source reads it, which
+ * the JSON holds there whole, and its digest.
  */
 export interface SlotSpec {
   readonly address: string;
-  readonly candidate: number;
   readonly digest: g.Sha256;
+}
+
+/**
+ * A source slot in a card's text: the keys of the body's `catalogInfo` entry that holds it, its
+ * `qti-catalog`'s `id` and its `qti-card`'s `support`.
+ */
+export interface CardSlot {
+  readonly id: string;
+  readonly spec: SlotSpec;
+  readonly support: string;
+}
+
+/**
+ * Where a version's slots stand: each content JSON position's, and each card text's.
+ */
+export interface SlotPositions {
+  readonly cards: readonly CardSlot[];
+  readonly content: ReadonlyMap<JsonPointer, SlotSpec>;
 }
 
 /**
@@ -73,12 +95,17 @@ const isSpace = (byte: number) => byte === 0x20 || byte === 0x09 || byte === 0x0
 
 /**
  * An element of the sent text: its parent's index (-1 for the root), its qname as written, its
- * index among its parent's children of that qname.
+ * index among its parent's children of that qname (-1 where it is the only one), its content's byte
+ * range (empty for an empty-element tag), and whether it holds a child element or an attribute.
  */
 interface ElementAt {
+  readonly attributes: boolean;
+  readonly children: boolean;
+  readonly from: number;
   readonly nth: number;
   readonly parent: number;
   readonly qname: string;
+  readonly to: number;
 }
 
 /**
@@ -141,7 +168,15 @@ const utf8 = new TextDecoder("utf-8", { fatal: true });
 const markupOf = (
   bytes: Uint8Array,
 ): Option.Option<{ readonly attributes: AttributeAt[]; readonly elements: ElementAt[] }> => {
-  const elements: ElementAt[] = [];
+  const elements: {
+    attributes: boolean;
+    children: boolean;
+    from: number;
+    nth: number;
+    parent: number;
+    qname: string;
+    to: number;
+  }[] = [];
   const attributes: AttributeAt[] = [];
   const counts: Map<string, number>[] = [];
   const rootCounts = new Map<string, number>();
@@ -151,7 +186,7 @@ const markupOf = (
     const end = indexOf(bytes, needle, from);
     return end < 0 ? -1 : end + needle.length;
   };
-  while (at < bytes.length) {
+  while (at >= 0 && at < bytes.length) {
     if (bytes[at] !== LT) {
       at++;
       continue;
@@ -166,7 +201,10 @@ const markupOf = (
     } else if (next === BANG) {
       at = skipTo(">", at + 2);
     } else if (next === SLASH) {
-      stack.pop();
+      const closed = elements[stack.pop() ?? -1];
+      if (closed !== undefined) {
+        closed.to = at;
+      }
       at = skipTo(">", at + 2);
     } else {
       let end = at + 1;
@@ -180,11 +218,16 @@ const markupOf = (
       }
       const qname = utf8.decode(bytes.subarray(at + 1, end));
       const parent = stack.at(-1) ?? -1;
+      const holder = elements[parent];
+      if (holder !== undefined) {
+        holder.children = true;
+      }
       const siblings = parent < 0 ? rootCounts : (counts[parent] ?? new Map<string, number>());
       const nth = siblings.get(qname) ?? 0;
       siblings.set(qname, nth + 1);
       const element = elements.length;
-      elements.push({ nth, parent, qname });
+      const opened = { attributes: false, children: false, from: 0, nth, parent, qname, to: 0 };
+      elements.push(opened);
       counts.push(new Map());
       at = end;
       for (;;) {
@@ -196,11 +239,14 @@ const markupOf = (
         }
         if (bytes[at] === SLASH) {
           at = skipTo(">", at);
+          opened.from = at;
+          opened.to = at;
           break;
         }
         if (bytes[at] === GT) {
           stack.push(element);
           at++;
+          opened.from = at;
           break;
         }
         let nameEnd = at;
@@ -221,41 +267,39 @@ const markupOf = (
           return Option.none();
         }
         attributes.push({ element, from: quote + 1, qname: name, to: close });
+        opened.attributes = true;
         at = close + 1;
       }
     }
-    if (at < 0) {
-      return Option.none();
-    }
+  }
+  if (at < 0) {
+    return Option.none();
   }
 
   return Option.some({
     attributes,
     elements: elements.map((element) => ({
+      ...element,
       nth:
         ((element.parent < 0 ? rootCounts : counts[element.parent])?.get(element.qname) ?? 0) > 1
           ? element.nth
           : -1,
-      parent: element.parent,
-      qname: element.qname,
     })),
   });
 };
 
 /**
- * The pointer of an attribute's value in the xml2js shape of its document: the root's qname, then
- * each element below the root down to the attribute's own, its qname and, where its parent holds
- * more than one child of that qname, its index among them; then `_attributes` and the attribute's
- * qname.
+ * The reference tokens of an element in the xml2js shape of its document: the root's qname, then
+ * each element below the root down to it, its qname and, where its parent holds more than one child
+ * of that qname, its index among them.
  *
- * @param elements - The document's elements, each `nth` -1 where it is its parent's only child of its
- *   qname.
- * @param attribute - The attribute.
- * @returns Its pointer.
+ * @param elements - The document's elements.
+ * @param index - The element's index.
+ * @returns Its tokens.
  */
-const attributePointerOf = (elements: readonly ElementAt[], attribute: AttributeAt) => {
+const elementTokensOf = (elements: readonly ElementAt[], index: number) => {
   const tokens: string[] = [];
-  for (let at = attribute.element; at >= 0; at = elements[at]?.parent ?? -1) {
+  for (let at = index; at >= 0; at = elements[at]?.parent ?? -1) {
     const element = elements[at];
     if (element === undefined) {
       break;
@@ -266,119 +310,120 @@ const attributePointerOf = (elements: readonly ElementAt[], attribute: Attribute
     tokens.push(element.qname);
   }
 
-  return pointerOf([...tokens.reverse(), "_attributes", attribute.qname]);
+  return tokens.reverse();
 };
 
 /**
- * The ranges of a `srcset` value's candidate URLs, in order (HTML's "parse a srcset attribute":
- * white space and commas before a candidate are passed over, its URL runs to white space, a URL
- * ending in commas ends its candidate there, those commas not its own, and its descriptors run to
- * the next comma outside parentheses).
+ * An attribute's value as the source reads it, of the five predefined entities and character
+ * references (an `id` or `support` key's; neither holds white space to normalize).
  *
- * @param value - The value, as UTF-16 code units or as bytes, its delimiters ASCII.
- * @param length - Its length.
- * @param at - Its code unit or byte at an offset.
- * @returns Each candidate URL's range.
- * @see {@link https://html.spec.whatwg.org/multipage/images.html#parse-a-srcset-attribute | HTML, parse a srcset attribute}
+ * @param bytes - The text.
+ * @param attribute - The attribute.
+ * @returns Its value.
  */
-const srcsetUrlsOf = (length: number, at: (offset: number) => number) => {
-  const urls: { readonly from: number; readonly to: number }[] = [];
-  const space = (code: number) =>
-    code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d;
-  let p = 0;
-  while (p < length) {
-    while (p < length && (space(at(p)) || at(p) === 0x2c)) {
-      p++;
-    }
-    if (p >= length) {
-      break;
-    }
-    const from = p;
-    while (p < length && !space(at(p))) {
-      p++;
-    }
-    let to = p;
-    if (at(to - 1) === 0x2c) {
-      while (to > from && at(to - 1) === 0x2c) {
-        to--;
-      }
-      urls.push({ from, to });
-      continue;
-    }
-    urls.push({ from, to });
-    let depth = 0;
-    while (p < length && (depth > 0 || at(p) !== 0x2c)) {
-      depth += at(p) === 0x28 ? 1 : at(p) === 0x29 && depth > 0 ? -1 : 0;
-      p++;
-    }
-  }
-
-  return urls;
-};
+const attributeValueOf = (bytes: Uint8Array, attribute: AttributeAt) =>
+  utf8
+    .decode(bytes.subarray(attribute.from, attribute.to))
+    .replaceAll(/&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|amp|quot|apos);/g, (_, name: string) =>
+      name.startsWith("#x")
+        ? String.fromCodePoint(Number.parseInt(name.slice(2), 16))
+        : name.startsWith("#")
+          ? String.fromCodePoint(Number.parseInt(name.slice(1), 10))
+          : ({ amp: "&", apos: "'", gt: ">", lt: "<", quot: '"' } as const)[
+              name as "amp" | "apos" | "gt" | "lt" | "quot"
+            ],
+    );
 
 /**
- * The positions munge's source slots take in the content JSON: each slot's attribute, found by the
- * slot's byte range in the sent text, gives its pointer; a slot that is its value whole is
- * candidate 0, and one inside it is the `srcset` candidate whose URL starts where it does.
+ * The local part of a qname.
+ *
+ * @param qname - The qname.
+ * @returns Its local part.
+ */
+const localOf = (qname: string) => qname.slice(qname.indexOf(":") + 1);
+
+/**
+ * The positions munge's source slots take: an attribute's whole value at its pointer under
+ * `_attributes`; a `qti-html-content`'s whole text, the element holding no child element and
+ * nothing but white space beside the slot, at the element's pointer (`/_` where it has attributes),
+ * and, where it is a `qti-card`'s of a `qti-catalog`, the keys of its body entry; and a `srcset`
+ * candidate's URL, inside its value, nowhere.
  *
  * @param sent - The sent text's UTF-8, the bytes munge's ranges are in.
  * @param slots - Munge's source slots.
- * @returns Each position's slots, in candidate order, or none where a slot lies in no attribute's
- *   value or starts no candidate's URL.
+ * @returns The positions, or none where a slot is neither, or a card's keys are missing.
  */
 export const slotPositionsOf = (
   sent: Uint8Array,
   slots: readonly MungedSourceSlot[],
-): Option.Option<ReadonlyMap<JsonPointer, readonly SlotSpec[]>> =>
+): Option.Option<SlotPositions> =>
   Option.flatMap(markupOf(sent), ({ attributes, elements }) => {
-    const positions = new Map<JsonPointer, SlotSpec[]>();
+    const content = new Map<JsonPointer, SlotSpec>();
+    const cards: CardSlot[] = [];
+    const attributeOf = (element: number, local: string) =>
+      Option.fromNullishOr(
+        attributes.find((attribute) => attribute.element === element && attribute.qname === local),
+      );
+    const blank = (from: number, to: number) => sent.subarray(from, to).every(isSpace);
     for (const slot of slots) {
-      let low = 0;
-      let high = attributes.length - 1;
-      let found: AttributeAt | undefined;
-      while (low <= high) {
-        const middle = (low + high) >> 1;
-        const attribute = attributes[middle];
-        if (attribute === undefined) {
-          break;
+      const spec = { address: slot.address, digest: slot.digest };
+      const attribute = attributes.find((one) => one.from <= slot.from && slot.to <= one.to);
+      if (attribute !== undefined) {
+        if (slot.from === attribute.from && slot.to === attribute.to) {
+          content.set(
+            pointerOf([
+              ...elementTokensOf(elements, attribute.element),
+              "_attributes",
+              attribute.qname,
+            ]),
+            spec,
+          );
+          continue;
         }
-        if (attribute.to < slot.to) {
-          low = middle + 1;
-        } else if (attribute.from > slot.from) {
-          high = middle - 1;
-        } else {
-          found = attribute;
-          break;
+        if (localOf(attribute.qname) === "srcset") {
+          continue;
         }
-      }
-      if (found === undefined || found.from > slot.from || found.to < slot.to) {
+
         return Option.none();
       }
-      const attribute = found;
-      const whole = slot.from === attribute.from && slot.to === attribute.to;
-      const candidate = whole
-        ? 0
-        : srcsetUrlsOf(
-            attribute.to - attribute.from,
-            (k) => sent[attribute.from + k] ?? 0,
-          ).findIndex((url) => url.from === slot.from - attribute.from);
-      if (candidate < 0) {
+      const index = elements.findIndex(
+        (element) =>
+          localOf(element.qname) === "qti-html-content" &&
+          !element.children &&
+          element.from <= slot.from &&
+          slot.to <= element.to &&
+          blank(element.from, slot.from) &&
+          blank(slot.to, element.to),
+      );
+      const element = elements[index];
+      if (element === undefined) {
         return Option.none();
       }
-      const pointer = attributePointerOf(elements, attribute);
-      const held = positions.get(pointer) ?? [];
-      held.push({ address: slot.address, candidate, digest: slot.digest });
-      positions.set(pointer, held);
+      const tokens = elementTokensOf(elements, index);
+      content.set(pointerOf(element.attributes ? [...tokens, "_"] : tokens), spec);
+      const card = elements[element.parent];
+      const catalog = elements[card?.parent ?? -1];
+      if (
+        localOf(element.qname) === "qti-html-content" &&
+        card !== undefined &&
+        localOf(card.qname) === "qti-card" &&
+        catalog !== undefined &&
+        localOf(catalog.qname) === "qti-catalog"
+      ) {
+        const id = attributeOf(card.parent, "id");
+        const support = attributeOf(element.parent, "support");
+        if (Option.isNone(id) || Option.isNone(support)) {
+          return Option.none();
+        }
+        cards.push({
+          id: attributeValueOf(sent, id.value),
+          spec,
+          support: attributeValueOf(sent, support.value),
+        });
+      }
     }
 
-    return Option.some(
-      new Map(
-        [...positions].map(([pointer, specs]) => [
-          pointer,
-          specs.toSorted((left, right) => left.candidate - right.candidate),
-        ]),
-      ),
-    );
+    return Option.some({ cards, content });
   });
 
 /**
@@ -465,98 +510,94 @@ export const valueStringsOf = (
 };
 
 /**
- * The offset in a JSON string's raw characters of each UTF-16 code unit of its decoded value, and
- * of its end: an escape (`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, `\uXXXX`) is one code unit
- * of the value at its backslash.
- *
- * @param characters - The string's raw characters, between its quotes.
- * @returns The raw offsets, one more than the value's length.
- */
-const rawOffsetsOf = (characters: string) => {
-  const offsets: number[] = [];
-  let at = 0;
-  while (at < characters.length) {
-    offsets.push(at);
-    at += characters[at] === "\\" ? (characters[at + 1] === "u" ? 6 : 2) : 1;
-  }
-  offsets.push(at);
-
-  return offsets;
-};
-
-/**
  * A slot placed in a JSON text: its UTF-16 range, its digest (none for the `rawXml` slot), its
  * position.
  */
 export interface PlacedJsonSlot {
-  readonly candidate: number;
   readonly digest: Option.Option<g.Sha256>;
   readonly from: number;
   readonly pointer: JsonPointer;
   readonly to: number;
-  readonly value: string;
 }
 
 /**
  * Place the slots of a JSON text at their positions: each value string whose pointer `slotsAt`
- * names, a whole value where it reads as the slot's address, a `srcset` candidate's URL where that
- * candidate is the address; and the `rawXml` member, where it is the version's source. Every slot
- * of `slotsAt` is placed, or the text is refused: a position the JSON does not hold as the source
- * does is a converter's or a writer's fault, never served as stored.
+ * names, where it reads as that slot's address, its characters between the quotes; and the
+ * `rawXml` member, where it is the version's source, quotes included. Every slot of `slotsAt` is
+ * placed, or the text is refused: a position the JSON does not hold as the source does is a
+ * converter's or a writer's fault, never served as stored.
  *
  * @param text - The JSON text, well formed.
- * @param slotsAt - Each position's slots ({@link slotPositionsOf}).
+ * @param slotsAt - Each position's slot.
  * @param rawXml - The version's source, as the JSON would hold it, or none.
- * @returns The slots in text order, each with the value it replaces, or the refusal: a repeated member
- *   name, or a slot not placed.
+ * @returns The slots in text order, or the refusal: a repeated member name, or a slot not placed.
  */
 export const jsonSlotsOf = (
   text: string,
-  slotsAt: ReadonlyMap<JsonPointer, readonly SlotSpec[]>,
+  slotsAt: ReadonlyMap<JsonPointer, SlotSpec>,
   rawXml: Option.Option<string>,
 ): Result.Result<readonly PlacedJsonSlot[], "duplicate" | "unplaced"> =>
   Result.flatMap(valueStringsOf(text), (strings) => {
     const placed: PlacedJsonSlot[] = [];
-    let wanted = [...slotsAt.values()].reduce((sum, specs) => sum + specs.length, 0);
     for (const string of strings) {
       if (string.pointer === rawXmlPointer && Option.contains(rawXml, string.value)) {
         placed.push({
-          candidate: 0,
           digest: Option.none(),
           from: string.at,
           pointer: string.pointer,
           to: string.end,
-          value: string.value,
         });
         continue;
       }
-      const specs = slotsAt.get(string.pointer);
-      if (specs === undefined) {
-        continue;
-      }
-      const offsets = rawOffsetsOf(string.characters);
-      const urls = srcsetUrlsOf(string.value.length, (k) => string.value.charCodeAt(k));
-      for (const spec of specs) {
-        const url =
-          spec.candidate === 0 && string.value === spec.address
-            ? { from: 0, to: string.value.length }
-            : urls[spec.candidate];
-        if (url === undefined || string.value.slice(url.from, url.to) !== spec.address) {
-          continue;
-        }
-        const from = string.at + 1 + (offsets[url.from] ?? 0);
-        const to = string.at + 1 + (offsets[url.to] ?? 0);
+      const spec = slotsAt.get(string.pointer);
+      if (spec !== undefined && string.value === spec.address) {
         placed.push({
-          candidate: spec.candidate,
           digest: Option.some(spec.digest),
-          from,
+          from: string.at + 1,
           pointer: string.pointer,
-          to,
-          value: spec.address,
+          to: string.end - 1,
         });
-        wanted--;
       }
     }
+    const media = placed.filter((slot) => Option.isSome(slot.digest)).length;
 
-    return wanted === 0 ? Result.succeed(placed) : Result.fail("unplaced");
+    return media === slotsAt.size ? Result.succeed(placed) : Result.fail("unplaced");
   });
+
+/**
+ * The positions of a body's slots: each card slot at `/catalogInfo/<k>/content`, where entry `k` is
+ * the one whose `id` and `support` are the card's keys. A card no entry or several entries match is
+ * a refusal, as a body that holds no `catalogInfo` list where a card is slotted.
+ *
+ * @param body - The body JSON's value.
+ * @param cards - The card slots ({@link slotPositionsOf}).
+ * @returns Each position's slot, or the refusal.
+ */
+export const bodyPositionsOf = (
+  body: unknown,
+  cards: readonly CardSlot[],
+): Result.Result<ReadonlyMap<JsonPointer, SlotSpec>, "unplaced"> => {
+  const entries =
+    body !== null && typeof body === "object" && "catalogInfo" in body ? body.catalogInfo : [];
+  const list: readonly unknown[] = Array.isArray(entries) ? entries : [];
+  const positions = new Map<JsonPointer, SlotSpec>();
+  for (const card of cards) {
+    const matched = list.flatMap((entry, k) =>
+      entry !== null &&
+      typeof entry === "object" &&
+      "id" in entry &&
+      "support" in entry &&
+      entry.id === card.id &&
+      entry.support === card.support
+        ? [k]
+        : [],
+    );
+    const [k] = matched;
+    if (matched.length !== 1 || k === undefined) {
+      return Result.fail("unplaced");
+    }
+    positions.set(pointerOf(["catalogInfo", String(k), "content"]), card.spec);
+  }
+
+  return Result.succeed(positions);
+};

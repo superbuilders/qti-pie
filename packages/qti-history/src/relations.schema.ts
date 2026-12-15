@@ -1078,11 +1078,10 @@ export const ContentRawXml = g.relation(
 
 /**
  * Each slot of a stored content JSON, media or its `rawXml`, numbered from 0 in byte order, and the
- * position it replaces: `pointer`, the RFC 6901 pointer of the JSON value string it stands in (a
- * media slot's, the source attribute's place in the source's xml2js shape, under `_attributes`,
- * where no text node of the shape can stand; the `rawXml` slot's, `/rawXml`), its UTF-8 bytes,
- * since an element's qname need not be NFC; and `candidate`, 0 for a whole value and the URL's
- * place among a `srcset` value's candidates otherwise. A slot is placed at a position, never at a
+ * position it replaces, `pointer`: the RFC 6901 pointer of the JSON string it stands in (a media
+ * slot's, its source slot's place in the source's xml2js shape, an attribute's value under
+ * `_attributes` or an element's whole text; the `rawXml` slot's, `/rawXml`), its UTF-8 bytes, since
+ * an element's qname need not be NFC. A slot is a whole string, placed at a position, never at a
  * value that equals an address, so a text spelling an address is never slotted; one slot a position
  * ("Text slot"). The byte range is the position's in the stored bytes, a fact of them stored.
  */
@@ -1091,7 +1090,6 @@ export const JsonSlot = g.relation(
   g.withComputed(
     {
       ...slotFields,
-      candidate: g.natural,
       contentDigest: g.sha256,
       fill: SlotFill.one,
       pointer: g.bytea.utf8(jsonPointerMaxBytes),
@@ -1132,11 +1130,21 @@ export const BodyContent = g.relation(
 
 /**
  * Each media address of a body, numbered from 0 in byte order, keyed by the body's digest: the
- * digest whose fresh address a reply writes there.
+ * digest whose fresh address a reply writes there, and the position it replaces (`pointer`, as
+ * {@link JsonSlot}'s): a card's text at its `catalogInfo` entry, matched by the card's keys, never
+ * by the address; one slot a position ("Text slot").
  */
 export const BodySlot = g.relation(
   "BodySlot",
-  { ...slotFields, bodyDigest: g.sha256, mediaDigest: g.sha256 },
+  g.withComputed(
+    {
+      ...slotFields,
+      bodyDigest: g.sha256,
+      mediaDigest: g.sha256,
+      pointer: g.bytea.utf8(jsonPointerMaxBytes),
+    },
+    (s) => ({ pointerDigest: g.computed(g.sha256, g.sha256Of(s.pointer)) }),
+  ),
   (s) => [s.bodyDigest, s.place],
 );
 

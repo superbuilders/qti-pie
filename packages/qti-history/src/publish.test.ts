@@ -233,7 +233,6 @@ const slottedTreeOf = (value: Json, at: string, slotted: ReadonlySet<string>): J
  */
 const specOf = (address: string) => ({
   address,
-  candidate: 0,
   digest: digests.get(address) ?? g.Sha256.ofBytes(new Uint8Array()),
 });
 
@@ -252,7 +251,7 @@ describe("a publish's content JSON", () => {
       const slotted = new Set(held.filter(() => random() < 0.5).map(([at]) => at));
       collisions += held.filter(([at]) => !slotted.has(at)).length;
       const slotsAt = new Map(
-        held.filter(([at]) => slotted.has(at)).map(([at, value]) => [at, [specOf(value)]] as const),
+        held.filter(([at]) => slotted.has(at)).map(([at, value]) => [at, specOf(value)] as const),
       );
       const stored = Result.getOrThrow(storedJsonOf(text, slotsAt, Option.some(rawXml)));
       const storedText = utf8.decode(stored.bytes);
@@ -297,7 +296,7 @@ describe("a publish's content JSON", () => {
 
   it("refuses a slotted position that does not hold its address", () => {
     const text = JSON.stringify({ a: { _attributes: { src: addressB } }, p: addressA });
-    const slotsAt = new Map([["/a/_attributes/src", [specOf(addressA)]]]);
+    const slotsAt = new Map([["/a/_attributes/src", specOf(addressA)]]);
 
     assert.deepStrictEqual(storedJsonOf(text, slotsAt, Option.none()), Result.fail("unplaced"));
   });
