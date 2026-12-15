@@ -4,7 +4,8 @@
  * {@link mediaFileFacts}, but the owner, metadata and tools facts a change states of its key) also
  * names every relation of pantry's package insert
  * ({@link insertStimulus}, the relations every document root's publish shares), so it is one of
- * the `<step><Kind>Published` programs; the withdrawal and the test's metadata write take keys of
+ * the `<step><Kind>Published` programs, and a continued publish takes no standing, so its change is
+ * live; the withdrawal and the test's metadata write take keys of
  * a stored change and metadata facts alone. Oracle: the programs' own parameter records, searched
  * over every writer update, and the compiler, each negative a `@ts-expect-error` tsc refuses where
  * no error follows it.
@@ -13,7 +14,14 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { insertStimulus, mediaFileFacts, versionFacts } from "#qti-history/writes-facts.schema.ts";
-import { testMetadataWrite, withdrawWrite, writerUpdates } from "#qti-history/writes.schema.ts";
+import {
+  continueItemPublished,
+  continueStimulusPublished,
+  continueTestPublished,
+  testMetadataWrite,
+  withdrawWrite,
+  writerUpdates,
+} from "#qti-history/writes.schema.ts";
 
 /**
  * Whether a fact is one a change states of its key rather than of a version: its owner, metadata
@@ -111,5 +119,21 @@ describe("testMetadataWrite", () => {
       "TestTools",
       "version",
     ]);
+  });
+});
+
+describe("continue<Kind>Published", () => {
+  it("takes no standing: a published version's change is live", () => {
+    // @ts-expect-error a continued item publish states no standing
+    assert.isUndefined(continueItemPublished.params.standing);
+    // @ts-expect-error a continued stimulus publish states no standing
+    assert.isUndefined(continueStimulusPublished.params.standing);
+    // @ts-expect-error a continued test publish states no standing
+    assert.isUndefined(continueTestPublished.params.standing);
+    const continued = writerUpdates.filter((program) => program.name.startsWith("continue"));
+    assert.lengthOf(continued, 3);
+    for (const program of continued) {
+      assert.notInclude(Object.keys(program.params), "standing", program.name);
+    }
   });
 });

@@ -210,8 +210,9 @@ const stepParams = { ...changeParams, read: g.natural, seq: g.natural } as const
 /**
  * A change of a live key: inserted only where the change it read (`read`, with `seq` the one after)
  * is live; its `createdAt` carried, its `updatedAt` the database's clock never below the change it
- * follows, its revision one past the greater of that change's and the floor, and its standing
- * (live, or withdrawn for a delete) as stated. Each of owner, metadata and tools it either sets
+ * follows, its revision one past the greater of that change's and the floor, and itself live: it
+ * takes no standing, so a published version is never stored withdrawn (a delete is
+ * {@link withdrawWrite}, which states no version). Each of owner, metadata and tools it either sets
  * (`setsOwner`, its presence `hasOwner`, its row among the facts) or keeps with the presence the
  * change it follows names, so no pointer names another change.
  */
@@ -222,7 +223,6 @@ const continueChanges = g
     setsMetadata: g.bool,
     setsOwner: g.bool,
     setsTools: g.bool,
-    standing: Standing.one,
   })
   .changes((u, p) => [
     u.insert(DocumentChange, (r) => {
@@ -256,7 +256,7 @@ const continueChanges = g
           ownerSeq: g.cond(p.setsOwner, p.seq, b.ownerSeq),
           seq: p.seq,
           source: ChangeSource.value.store,
-          standing: p.standing,
+          standing: Standing.value.live,
           toolsSeq: g.cond(p.setsTools, p.seq, b.toolsSeq),
           updatedAt: stampedAfter(b.updatedAt, b.createdAt),
           version: p.version,
