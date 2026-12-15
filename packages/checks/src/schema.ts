@@ -379,7 +379,10 @@ export const ChecksCore = g.schema(
     /*
      * v1's SubjectRanTally had no arm for a subject that ran none, so a subject stating no run was
      * refused: every record runs at least `record-readable`. `Subject_ran_held` alone admits a
-     * subject stating 0 runs and holding none, so the seal states it.
+     * subject stating 0 runs and holding none, so the seal states it. It is a law, not the type of
+     * `ran`: typed as a natural of at least 1, `ran` is paired by `Subject_ran_held` with
+     * `runsHeld`, an accumulated natural that starts at 0, and the engine refuses the pairing
+     * (GZ0402, "pairs `ran` with an attribute of another type"), as tsc does.
      */
     g.tupleConstraint("SubjectRanOne", g.hidden, Subject, (s) => g.ge(s.ran, 1n)),
     g.lockGroup("PullUnit", { source: g.natural, store: Store }, g.anyFirstInsert, g.keyed, g.kept),
