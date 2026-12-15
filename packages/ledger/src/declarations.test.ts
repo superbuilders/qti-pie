@@ -188,20 +188,6 @@ const consumerReads: ReadonlyArray<{
     path: "timedParts",
     value: delivery.timedParts,
   },
-  {
-    declarations: traits.declarations,
-    factory: "qtiOf",
-    name: "itemTraits",
-    path: "queries.itemTraits",
-    value: traits.queries.itemTraits,
-  },
-  {
-    declarations: traits.declarations,
-    factory: "qtiOf",
-    name: "scoredItems",
-    path: "queries.scoredItems",
-    value: traits.queries.scoredItems,
-  },
 ];
 
 describe("every level factory's declarations", () => {
@@ -214,7 +200,7 @@ describe("every level factory's declarations", () => {
         ? []
         : [`${name}: missing from declarations: ${absent.map((r) => `${r.decl.name} (at ${r.path})`).join(", ")}`];
     });
-    assert.isAbove(reachedOf(traits).length, 1);
+    assert.isAbove(reachedOf(delivery).length, 1);
     assert.deepStrictEqual(missing, []);
   });
 
