@@ -28,10 +28,10 @@ export const ItemRefTraitItem = g.derivedRelation(
 
 /**
  * The traits level's own relations and laws over a stored level: {@link ItemRefTraitItem}, and the
- * relations and laws that read the stored level's item traits, which are queries over its layer:
- * `scoredItems`, the item documents that declare `SCORE` an outcome of cardinality `single` and
- * base type `float`; `itemTraits`, each trait of an item document; `ItemTrait`, those traits as a
- * relation; and `ItemRefItemTrait`, each trait of the item a test member names.
+ * derived relations and laws that read the stored level's item traits, each a stored fact of the level:
+ * `ScoredItem`, the item documents that declare `SCORE` an outcome of cardinality `single` and base
+ * type `float`; `ItemTrait`, each trait of an item document, one rule per trait; and `ItemRefItemTrait`,
+ * each trait of the item a test member names.
  *
  * @param stored - The stored level the traits are read over.
  * @returns The traits level's relations, in its order, and its laws.
@@ -42,7 +42,7 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
    * (reading `cat-score-declared`, CAT 1.0 IG §4.3.1: "The SCORE outcome variable must be declared
    * in the item"). An item that declares none is `unscored`.
    */
-  const scoredItems = g.query("scoredItems", stored.layer).rule((r) => {
+  const ScoredItem = g.derivedRelationKeyed("ScoredItem", (r) => {
     const { package: pkg, path, start } = r.vars({ score: DeclarationName }).score;
 
     return r
@@ -56,23 +56,26 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
       })
       .atom(TypedDeclarationName, { baseType: "float", package: pkg, path, start })
       .project({ package: pkg, path });
-  });
+  }, (r) => [r.package, r.path]);
 
   /**
-   * Each trait of an item document, by the document and the trait: `adaptive`, `templateProcessing`,
+   * Each trait of an item document, by the document and the trait, one rule per trait: `adaptive`, `templateProcessing`,
    * `partialCredit` and `autoplay` from its `ItemMode`, `upload` where it holds an upload
    * interaction, `fileDeclaration` where it declares a variable of base type `file`, and `unscored`
-   * where it declares no `SCORE` ({@link scoredItems}).
+   * where it declares no `SCORE` ({@link ScoredItem}).
    */
-  const itemTraits = g
-    .query("itemTraits", stored.layer)
-    .rule((r) => {
-      const { package: pkg, path } = r.vars({ adaptiveItem: ItemMode }).adaptiveItem;
+  const ItemTrait = g
+    .derivedRelationKeyed(
+      "ItemTrait",
+      (r) => {
+        const { package: pkg, path } = r.vars({ adaptiveItem: ItemMode }).adaptiveItem;
 
-      return r
-        .atom(ItemMode, { adaptive: true, package: pkg, path })
-        .project({ package: pkg, path, trait: ItemTraitKind.value.adaptive });
-    })
+        return r
+          .atom(ItemMode, { adaptive: true, package: pkg, path })
+          .project({ package: pkg, path, trait: ItemTraitKind.value.adaptive });
+      },
+      (r) => [r.package, r.path, r.trait],
+    )
     .rule((r) => {
       const { package: pkg, path } = r.vars({ templatedItem: ItemMode }).templatedItem;
 
@@ -113,14 +116,9 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
 
       return r
         .atom(Document, { package: pkg, path, root: "item" })
-        .select(r.antijoin(scoredItems.bind({}), { package: pkg, path }))
+        .select(r.antijoin(ScoredItem, { package: pkg, path }))
         .project({ package: pkg, path, trait: ItemTraitKind.value.unscored });
     });
-
-  /**
-   * {@link itemTraits} as a relation of `Qti`.
-   */
-  const ItemTrait = g.derivedRelation("ItemTrait", (r) => { const source = itemTraits.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path, trait: row.trait }).project({ package: row.package, path: row.path, trait: row.trait }) });
 
   /**
    * Each trait of the item a test member names, by the member: the side "Every trait stated" holds
@@ -131,11 +129,11 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
     "ItemRefItemTrait",
     (r) => {
       const { document, itemPackage, package: pkg, path, start } = r.vars({ member: TestMember }).member;
-      const { trait } = r.vars({ itemTrait: itemTraits.bind({}) }).itemTrait;
+      const { trait } = r.vars({ itemTrait: ItemTrait }).itemTrait;
 
       return r
         .atom(TestMember, { document, itemPackage, package: pkg, path, start })
-        .atom(itemTraits.bind({}), { package: itemPackage, path: document, trait })
+        .atom(ItemTrait, { package: itemPackage, path: document, trait })
         .project({ package: pkg, path, start, trait });
     },
   );
@@ -160,14 +158,8 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
   } as const;
 
   return {
-    relations: [ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
+    relations: [ScoredItem, ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
     laws: Object.values(lawsByName).flat(),
-    /**
-     * The queries the derived relations read (`ItemTrait` reads `itemTraits`, `ItemRefItemTrait`
-     * reads `scoredItems`): a description reaches them through the derived relations, so the module
-     * that instantiates the level exports them (GZ0105).
-     */
-    queries: { itemTraits, scoredItems },
   };
 };
 

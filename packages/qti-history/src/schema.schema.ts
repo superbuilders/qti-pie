@@ -120,12 +120,6 @@ export const QtiStored = qtiStoredOf(timebackRoot);
 export const Qti = qtiOf(timebackRoot, QtiStored);
 
 /**
- * The trait queries `Qti`'s derived relations read, exported so a description reaches them
- * (grizzle's GZ0105).
- */
-export const { itemTraits, scoredItems } = Qti.queries;
-
-/**
  * The rubric versions' level under the root, over `Qti` (`@qti-pie/ledger/rubrics.schema.ts`).
  */
 export const Rubrics = rubricsOf(timebackRoot, Qti);
