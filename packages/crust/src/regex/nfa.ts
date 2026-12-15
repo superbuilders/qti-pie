@@ -172,7 +172,7 @@ const unreached: Scope = Object.freeze({ chain: Object.freeze([]), own: false })
  * Each state's scope, read off the edges' operations by a walk from the start state.
  */
 export const scopesOf = (nfa: Nfa): ReadonlyArray<Scope> => {
-  const around: Array<Scope | undefined> = nfa.edges.map(() => undefined);
+  const around = Array.from<Scope | undefined>({ length: nfa.edges.length });
   around[nfa.start] = { chain: [], own: false };
   const stack: Array<number> = [nfa.start];
   for (let s = stack.pop(); s !== undefined; s = stack.pop()) {

@@ -142,7 +142,7 @@ const pathFault = (path: string): Result.Result<string, HttpsUriFault> => {
  * The one unchecked mint of HttpsUri, for a text parseHttpsUri has read whole: its caller, which
  * reads every rule first, is the proof.
  */
-const provedUri: (text: string) => asserts text is HttpsUri = () => undefined;
+const provedUri: (text: string) => asserts text is HttpsUri = () => {};
 
 /**
  * `text` read as a canonical https URI (see the header), or the first rule it breaks: its scheme
@@ -198,7 +198,7 @@ const isScopeCharacter = (c: string): boolean =>
  * The one unchecked mint of OAuthScope, for a text parseScope has read whole: its caller, which
  * reads every rule first, is the proof.
  */
-const provedScope: (text: string) => asserts text is OAuthScope = () => undefined;
+const provedScope: (text: string) => asserts text is OAuthScope = () => {};
 
 /**
  * `text` read as a scope a resource requires (RFC 6749 §3.3), or why it is none.
