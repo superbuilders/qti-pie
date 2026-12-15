@@ -229,7 +229,8 @@ export const putLive = g
 
 /**
  * The key's greatest version number: a new version is numbered one above it, never above the
- * current one, which a lost version may follow. One descent of the versions' key.
+ * current one, which a lost version may follow. One descent of the versions' key, its greatest
+ * number as one rule's maximum, so a write reads it as an atom (no row where the key has none).
  */
 export const putGreatestVersion = g
   .query("putGreatestVersion", qti)
@@ -238,10 +239,8 @@ export const putGreatestVersion = g
     const { v } = r.vars({ v: DocumentVersion });
     return r
       .atom(DocumentVersion, { identifier: p.identifier, kind: p.kind, number: v.number })
-      .project({ number: v.number });
-  })
-  .orderBy((h) => [g.desc(h.number)])
-  .take(1);
+      .project({ number: r.max(v.number) });
+  });
 
 /**
  * The metadata a PUT sets (`setMetadata`, none to keep the stored one), where it differs from the
