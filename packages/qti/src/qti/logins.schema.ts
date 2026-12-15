@@ -15,7 +15,7 @@
  *
  * A package is published whole and never changed or removed: every relation of `Qti` is
  * insert-only, so its name is one revision forever. A write takes one relation parameter for each
- * relation it inserts (`g.tuplesOf`), the packages' rows, each row stating its package.
+ * relation it inserts (`g.tuplesOfEach`), the packages' rows, each row stating its package.
  *
  * One program per root kind (design.md §(a), "Writes", Neon r2 A-8): a statement over an empty
  * input still locks its table and the indexes it reads, so an item's publish names no test
@@ -155,37 +155,6 @@ export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
   qtiWrittenRelations(q).map((relation: Written) => g.policy(relation, g.allTuples));
 
 /**
- * A publish's parameters: one relation parameter for each relation it inserts, under the
- * relation's own name, of the attributes its caller writes (`g.tuplesOf` of its heading), so two
- * publishes composed by `g.parallel` meet at their parameters by name and type.
- */
-type PublishParams<Rs extends ReadonlyArray<Written>> = {
-  readonly [R in Rs[number] as R["name"]]: R extends g.Relation<string, infer H, "insertOnly">
-    ? ReturnType<typeof g.tuplesOf<H>>
-    : never;
-};
-
-/**
- * A publish's parameters: each relation's relation parameter under its name.
- *
- * @param relations - The relations a publish inserts.
- * @returns Each one's relation parameter, under its name.
- */
-const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
-  relations: Rs,
-): PublishParams<Rs> => {
-  /**
-   * Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
-   * tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
-   */
-  const params = Object.fromEntries(
-    relations.map((relation) => [relation.name, g.tuplesOf(relation)]),
-  ) as PublishParams<Rs>;
-
-  return params;
-};
-
-/**
  * A publish of the given relations over `level`, one stratum: an insert of each, its rows the
  * call's relation parameter of the relation's name, every row stating its own `package`, so one
  * call founds any number of packages, each its own lock group (`PackageUnit`), which the call
@@ -195,9 +164,8 @@ const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
  * every fact, and the laws hold them. It reads back `founded`, the packages whose `Package` row the
  * call added, so a caller tells each package of a batch accepted from unchanged.
  *
- * Each insert reads its relation's own parameter (PublishParams keys each by its relation's name)
- * by the relation's name; the parameters are read as a record indexed by name, since `Rs` is
- * generic there.
+ * Each insert reads its relation's own parameter of `g.tuplesOfEach(relations)` (`u.insertEach`), so no
+ * parameter is read by a name the generic `Rs` defers.
  *
  * @param level - `Qti`, or a level above it.
  * @param relations - The relations it inserts.
@@ -211,14 +179,9 @@ const publishOf = <Qs extends QtiRelations, const Rs extends ReadonlyArray<Writt
 
   return g
     .transition(level.layer)
-    .params(publishParamsOf(relations))
+    .params(g.tuplesOfEach(relations))
     .changes((u, p) => [
-      ...relations.map((relation) =>
-        u.insert(
-          relation,
-          (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!,
-        ),
-      ),
+      ...u.insertEach(relations, p),
       u.readBack("founded", (q) =>
         q.rule((r) => {
           const { package: pkg } = r.vars({ founded: g.added(added) }).founded;

@@ -1,14 +1,13 @@
 /**
- * A level as qti-pie's level factories build it on grizzle Next: the layer `g.schema` or `g.layer` makes, untouched,
- * beside a record of every relation the layer admits, its own and its bases', each under its own name at its own
- * `Relation` type. Next's layer is `{ info, relationNames, decl }` and has no relation record; a factory's programs
- * still name their bases' relations (deliveryOf's queries read the ledger's sessions), so each factory returns its own
- * result, `{ layer, relations }`, and programs take `level.layer` while readers take `level.relations.Name`.
+ * A level as qti-pie's level factories build it on grizzle Next: the layer `g.schema` or `g.layer` makes, beside the
+ * record of every relation the layer admits, its own and its bases', each under its own name at its own `Relation`
+ * type, which is the layer's own (grizzle's `HoldsRelations`, `layer.relations`). A factory's programs name their
+ * bases' relations (deliveryOf's queries read the ledger's sessions), so each factory returns its own result,
+ * `{ layer, relations }`, and programs take `level.layer` while readers take `level.relations.Name`.
  *
- * The record is built from the relation list the layer is built from, never written by hand. Each key is its
- * relation's own name, mapped by type from the relation's `name`, and the key set is exactly the layer's
- * `relationNames`. So naming a relation the layer does not admit fails to type, and so does reading one at another
- * heading.
+ * The record is grizzle's, keyed by each relation's own name (`g.RelationsByName`), and its key set is exactly the
+ * layer's `relationNames`. So naming a relation the layer does not admit fails to type, and so does reading one at
+ * another heading.
  *
  * A level is a function of its installation's root (grizzle's G5a ruling (a)): each factory takes the root, a literal
  * string, and the level it stands on, and builds its layers' names from the root (`${root}_ledger`), so one factory
@@ -24,41 +23,20 @@ import * as g from "@bjornpagen/grizzle/schema"
 export type AnyRelation = g.Relation<string, g.Heading, g.Mode>;
 
 /**
- * The record of a list of relations: each one under its own name, at its own type.
+ * A level: its layer, and the record of every relation the layer admits, the layer's own, keyed by exactly its
+ * relation names.
  */
-export type RelationsOf<Rs extends ReadonlyArray<AnyRelation>> = {
-  readonly [R in Rs[number] as R["name"]]: R;
-};
-
-/**
- * One record holding every member of a union of records: a level's bases' relations together.
- */
-type Together<U> = (U extends unknown ? (u: U) => void : never) extends (u: infer I) => void
-  ? { readonly [K in keyof I]: I[K] }
-  : never;
-
-/**
- * A level: its layer, and the record of every relation the layer admits, keyed by exactly its relation names.
- */
-export interface Level<Rs extends object> {
-  readonly layer: g.Layer<keyof Rs & string> & HoldsRelations<Extract<Rs[keyof Rs], AnyRelation>>;
+export interface Level<Rs extends Readonly<Record<string, AnyRelation>>> {
+  readonly layer: g.Layer<keyof Rs & string> & g.HoldsRelations<Rs>;
   readonly relations: Rs;
-}
-
-/**
- * A layer as its relations, grizzle's `HoldsRelations` (unexported, matched structurally): what `g.layer` requires of
- * each base, so a level's layer is one an application may stand its own layers on.
- */
-export interface HoldsRelations<R extends AnyRelation> {
-  readonly relations: ReadonlyArray<R>;
 }
 
 /**
  * Any level: the bound a factory's base levels meet.
  */
 export interface AnyLevel {
-  readonly layer: g.Layer<string> & HoldsRelations<AnyRelation>;
-  readonly relations: object;
+  readonly layer: g.Layer<string> & g.HoldsRelations<Readonly<Record<string, AnyRelation>>>;
+  readonly relations: Readonly<Record<string, AnyRelation>>;
 }
 
 /**
@@ -68,29 +46,6 @@ export interface AnyLevel {
  * exports no common type for the two; this is their union.
  */
 export type Declaration = g.AnyQueryProgram | g.Layer<string>;
-
-/**
- * Every relation a list of levels admits, together.
- */
-export type BasesOf<Bs extends ReadonlyArray<AnyLevel>> = Together<
-  Bs[number]["relations"]
->;
-
-/**
- * Each relation of a list under its own name.
- *
- * @param relations - The relations.
- * @returns Their record.
- */
-const recordOf = <const Rs extends ReadonlyArray<AnyRelation>>(relations: Rs): RelationsOf<Rs> => {
-  /**
-   * Object.fromEntries types its result as an index signature; the keys are the relations' own names, which
-   * RelationsOf maps by type, so the record is exactly RelationsOf<Rs>.
-   */
-  const record: RelationsOf<Rs> = Object.fromEntries(relations.map((relation) => [relation.name, relation])) as RelationsOf<Rs>;
-
-  return record;
-};
 
 /**
  * A root level: `g.schema(name, relations, statements)`, the record of its relations, and `declarations`, its layer, the
@@ -106,14 +61,10 @@ export const rootLevel = <const Rs extends ReadonlyArray<AnyRelation>>(
   name: string,
   relations: Rs,
   statements: ReadonlyArray<g.Member>,
-): Level<RelationsOf<Rs>> & { readonly declarations: ReadonlyArray<Declaration> } => {
-  /**
-   * `g.schema` holds exactly `relations`, which recordOf keys by name, so its relations are the record's values;
-   * tsc cannot relate the tuple's element type to the record's, as levelOver's names below.
-   */
-  const layer = g.schema(name, relations, statements) as Level<RelationsOf<Rs>>["layer"];
+): Level<g.RelationsByName<Rs[number]>> & { readonly declarations: ReadonlyArray<Declaration> } => {
+  const layer = g.schema(name, relations, statements);
 
-  return { declarations: [layer], layer, relations: recordOf(relations) };
+  return { declarations: [layer], layer, relations: layer.relations };
 };
 
 /**
@@ -134,24 +85,11 @@ export const levelOver = <
   bases: Bs,
   relations: Rs,
   statements: ReadonlyArray<g.Member>,
-): Level<Together<BasesOf<Bs> | RelationsOf<Rs>>> => {
-  type All = Together<BasesOf<Bs> | RelationsOf<Rs>>;
+): Level<g.RelationsByName<Rs[number] | g.RelationsOf<Bs[number]["layer"]>>> => {
   const [first, ...rest] = bases;
-  /**
-   * `g.layer` names its relations as its bases' layers type them; each base's relationNames is exactly its
-   * record's keys (a Level's layer is typed so), so the layer's names are exactly All's keys.
-   */
-  const layer = g.layer(name, [first.layer, ...rest.map((base) => base.layer)], relations, statements) as g.Layer<
-    keyof All & string
-  > &
-    HoldsRelations<Extract<All[keyof All], AnyRelation>>;
-  /**
-   * Every base's relations and the level's own under their names, the own last: what `Object.assign` merges is
-   * exactly All, a union's members merged, which tsc cannot fold from the bases' tuple.
-   */
-  const all: All = Object.assign({}, ...bases.map((base) => base.relations), recordOf(relations));
+  const layer = g.layer(name, [first.layer, ...rest.map((base) => base.layer)], relations, statements);
 
-  return { layer, relations: all };
+  return { layer, relations: layer.relations };
 };
 
 /**
@@ -234,11 +172,3 @@ export const layerName = <const Root extends string, const K extends keyof typeo
   root: Root,
   level: K,
 ): `${Root}_${(typeof levelSuffixes)[K]}` => `${root}_${levelSuffixes[level]}`;
-
-/**
- * The rows a caller writes into each writable relation of a level, by relation name (grizzle's `g.CallerRows`), read
- * from the level's own typed relations record, so a host builds its inserts at each relation's caller-written heading.
- */
-export type CallerRowsOf<Lv extends { readonly relations: object }> = g.CallerRows<{
-  readonly relations: ReadonlyArray<Extract<Lv["relations"][keyof Lv["relations"]], AnyRelation>>;
-}>;

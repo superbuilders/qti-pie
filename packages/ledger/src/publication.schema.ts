@@ -6,27 +6,6 @@ import type { ItemTraitsQuery } from "@qti-pie/qti/qti/schema.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
 /**
- * The relation parameter of the rows a caller sends of a relation every row of which is one
- * package's: the attributes its caller writes but `package`, which the program fixes by its own
- * parameter `package` (v1's `insertAllComputed(..., { package })`).
- *
- * @param r - The relation.
- * @returns The relation parameter.
- */
-const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly" | "mutable">) => {
-  const caller = g.tuplesOf(r).relationParam;
-  /**
-   * The caller's heading without its attribute `package`, which every relation this takes has (its rows are one
-   * package's): Object.fromEntries types its record by index, so the heading is named as what it is.
-   */
-  const rest = Object.fromEntries(
-    Object.entries(caller).filter(([attribute]) => attribute !== "package"),
-  ) as Omit<typeof caller, "package">;
-
-  return g.relationParam(rest);
-};
-
-/**
  * The publisher over a delivery level: the principal `publisher`, which reads `Qti`'s stored
  * relations, the compile's verdicts, the item refs whose item holds an application of a recorded
  * class (`RecordedItemRef`) and the rubric families, and only inserts, pantry's package write and
@@ -117,22 +96,30 @@ export const publisherOf = (
     });
 
   /**
+   * The rubric families' relations, whose rows the caller sends whole, each inserted from its own
+   * relation parameter (`g.tuplesOfEach`).
+   */
+  const rubricRelations = [
+    RubricAllAny,
+    RubricCap,
+    RubricCriterion,
+    RubricKOfN,
+    RubricRole,
+    RubricVersion,
+    RubricWeight,
+  ] as const;
+
+  /**
    * The first stratum beside the package's: its verdicts and the rubrics it applies and uses, each
    * of the package `package`, and the rubric families' rows, as the caller sends them.
    */
   const verdicts = g
     .transition(delivery.layer)
     .params({
-      CompileVerdict: packageRowsOf(CompileVerdict),
-      RubricAllAny: g.tuplesOf(RubricAllAny),
-      RubricApplied: packageRowsOf(RubricApplied),
-      RubricCap: g.tuplesOf(RubricCap),
-      RubricCriterion: g.tuplesOf(RubricCriterion),
-      RubricKOfN: g.tuplesOf(RubricKOfN),
-      RubricRole: g.tuplesOf(RubricRole),
-      RubricUse: packageRowsOf(RubricUse),
-      RubricVersion: g.tuplesOf(RubricVersion),
-      RubricWeight: g.tuplesOf(RubricWeight),
+      ...g.tuplesOfEach(rubricRelations),
+      CompileVerdict: g.tuplesOf(CompileVerdict).without("package"),
+      RubricApplied: g.tuplesOf(RubricApplied).without("package"),
+      RubricUse: g.tuplesOf(RubricUse).without("package"),
       package: PackageName,
     })
     .changes((u, p) => [
@@ -151,13 +138,7 @@ export const publisherOf = (
 
         return r.atom(q.RubricUse, row).project({ ...row, package: q.package });
       }),
-      u.insert(RubricAllAny, p.RubricAllAny),
-      u.insert(RubricCap, p.RubricCap),
-      u.insert(RubricCriterion, p.RubricCriterion),
-      u.insert(RubricKOfN, p.RubricKOfN),
-      u.insert(RubricRole, p.RubricRole),
-      u.insert(RubricVersion, p.RubricVersion),
-      u.insert(RubricWeight, p.RubricWeight),
+      ...u.insertEach(rubricRelations, p),
     ]);
 
   /**
@@ -167,7 +148,7 @@ export const publisherOf = (
    */
   const recorded = g
     .transition(delivery.layer)
-    .params({ RecordedItemRef: packageRowsOf(RecordedItemRef), package: PackageName })
+    .params({ RecordedItemRef: g.tuplesOf(RecordedItemRef).without("package"), package: PackageName })
     .changes((u) => [
       u.insert(RecordedItemRef, (r, p) => {
         const { document, path, start } = r.vars({ ownRecorded: TestMember }).ownRecorded;
