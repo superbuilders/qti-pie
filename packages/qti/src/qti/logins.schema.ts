@@ -40,7 +40,7 @@ import type { AtopQti, ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.sch
  * A relation a publish inserts: an insert-only relation of `Qti`, of any heading, so a publish over
  * a level above `Qti` inserts it under the level's own relation names.
  */
-type Written = gSchema.Relation<keyof QtiRelations & string, gSchema.Heading, "insertOnly">;
+type Written = gSchema.Relation<keyof QtiRelations, gSchema.Heading, "insertOnly">;
 
 /**
  * A package's name, its stored texts, its documents and media, which every write inserts.
@@ -174,8 +174,10 @@ type PublishParams<Rs extends ReadonlyArray<Written>> = {
 const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
   relations: Rs,
 ): PublishParams<Rs> => {
-  // Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
-  // tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
+  /**
+   * Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
+   * tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
+   */
   const params = Object.fromEntries(
     relations.map((relation) => [relation.name, gSchema.tuplesOf(relation)]),
   ) as PublishParams<Rs>;
@@ -193,6 +195,10 @@ const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
  * every fact, and the laws hold them. It reads back `founded`, the packages whose `Package` row the
  * call added, so a caller tells each package of a batch accepted from unchanged.
  *
+ * Each insert reads its relation's own parameter (PublishParams keys each by its relation's name)
+ * by the relation's name; the parameters are read as a record indexed by name, since `Rs` is
+ * generic there.
+ *
  * @param level - `Qti`, or a level above it.
  * @param relations - The relations it inserts.
  * @returns The transition.
@@ -208,8 +214,6 @@ const publishOf = <Qs extends QtiRelations, const Rs extends ReadonlyArray<Writt
     .params(publishParamsOf(relations))
     .changes((u, p) => [
       ...relations.map((relation) =>
-        // Each parameter is its relation's own (PublishParams keys each by its relation's name), so the
-        // relation's name reads its rows; the record is indexed by name since Rs is generic here.
         u.insert(
           relation,
           (p as Readonly<Record<string, gSchema.RelationParam<gSchema.Heading>>>)[relation.name]!,

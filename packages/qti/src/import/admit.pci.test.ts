@@ -185,13 +185,11 @@ describe("import/admit.ts, a PCI's module code and configuration", () => {
           ]),
           "the item references the files its own attributes name: its image, its module's primary-path and its configuration",
         );
-        for (const path of configuredFiles) {
-          assert.notInclude(
-            targets,
-            path,
-            `${path}, which only the configuration's paths name, is no media reference of the item`,
-          );
-        }
+        assert.deepStrictEqual(
+          configuredFiles.filter((path) => targets.includes(path)),
+          [],
+          "a file only the configuration's paths name is no media reference of the item",
+        );
       }).pipe(Effect.provide(memoryMediaStore)),
   );
 });

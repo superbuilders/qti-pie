@@ -83,8 +83,10 @@ export type BasesOf<Bs extends ReadonlyArray<AnyLevel>> = Together<
  * @returns Their record.
  */
 const recordOf = <const Rs extends ReadonlyArray<AnyRelation>>(relations: Rs): RelationsOf<Rs> => {
-  // Object.fromEntries types its result as an index signature; the keys are the relations' own names, which
-  // RelationsOf maps by type, so the record is exactly RelationsOf<Rs>.
+  /**
+   * Object.fromEntries types its result as an index signature; the keys are the relations' own names, which
+   * RelationsOf maps by type, so the record is exactly RelationsOf<Rs>.
+   */
   const record: RelationsOf<Rs> = Object.fromEntries(relations.map((relation) => [relation.name, relation])) as RelationsOf<Rs>;
 
   return record;
@@ -105,8 +107,10 @@ export const rootLevel = <const Rs extends ReadonlyArray<AnyRelation>>(
   relations: Rs,
   statements: ReadonlyArray<gSchema.Member>,
 ): Level<RelationsOf<Rs>> & { readonly declarations: ReadonlyArray<Declaration> } => {
-  // g.schema holds exactly `relations`, which recordOf keys by name, so its relations are the record's values; tsc
-  // cannot relate the tuple's element type to the record's, as levelOver's names below.
+  /**
+   * `gSchema.schema` holds exactly `relations`, which recordOf keys by name, so its relations are the record's values;
+   * tsc cannot relate the tuple's element type to the record's, as levelOver's names below.
+   */
   const layer = gSchema.schema(name, relations, statements) as Level<RelationsOf<Rs>>["layer"];
 
   return { declarations: [layer], layer, relations: recordOf(relations) };
@@ -133,12 +137,18 @@ export const levelOver = <
 ): Level<Together<BasesOf<Bs> | RelationsOf<Rs>>> => {
   type All = Together<BasesOf<Bs> | RelationsOf<Rs>>;
   const [first, ...rest] = bases;
-  // g.layer names its relations as its bases' layers type them; each base's relationNames is exactly its record's
-  // keys (a Level's layer is typed so), so the layer's names are exactly All's keys.
+  /**
+   * `gSchema.layer` names its relations as its bases' layers type them; each base's relationNames is exactly its
+   * record's keys (a Level's layer is typed so), so the layer's names are exactly All's keys.
+   */
   const layer = gSchema.layer(name, [first.layer, ...rest.map((base) => base.layer)], relations, statements) as gSchema.Layer<
     keyof All & string
   > &
     HoldsRelations<Extract<All[keyof All], AnyRelation>>;
+  /**
+   * Every base's relations and the level's own under their names, the own last: what `Object.assign` merges is
+   * exactly All, a union's members merged, which tsc cannot fold from the bases' tuple.
+   */
   const all: All = Object.assign({}, ...bases.map((base) => base.relations), recordOf(relations));
 
   return { layer, relations: all };
