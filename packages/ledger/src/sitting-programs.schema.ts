@@ -2068,7 +2068,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       } = r.vars({ closedNewWindow: windows }).closedNewWindow;
       const { part, at: partStart } = r.vars({ closedNewStart: f.PartStart }).closedNewStart;
       const { at: stop } = r.vars({ closedNewStop: f.PartStop }).closedNewStop;
-      const from = gSchema.greatest(gSchema.cast(gSchema.int8, start), gSchema.epochMicros(partStart));
+      const from = gSchema.greatest(gSchema.cast(gSchema.int8, start), partStart);
       const to = gSchema.least(
         gSchema.cast(gSchema.int8, end),
         gSchema.cond(gSchema.between(gSchema.add(stop, 1n), 0n, clockTop), gSchema.cast(gSchema.int8, gSchema.add(stop, 1n)), stop),

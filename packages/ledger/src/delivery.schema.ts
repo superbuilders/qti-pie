@@ -568,7 +568,7 @@ const PartAllowanceRules = gSchema
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { at, child, k: 0n, stage })
         .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
-        .project({ at: at, child, part, stage });
+        .project({ at: gSchema.epochMicros(at), child, part, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ laterPartSitting: TestSession }).laterPartSitting;
@@ -604,7 +604,7 @@ const PartAllowanceRules = gSchema
     .rule((r) => {
       const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts.bind({}) }).openPieceStart;
       const { during } = r.vars({ openPieceWindow: Presence }).openPieceWindow;
-      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)));
+      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), start));
       const to = gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n));
 
       return r
@@ -617,7 +617,7 @@ const PartAllowanceRules = gSchema
       const { at: start, child, part, stage } = r.vars({ endedPieceStart: partStarts.bind({}) }).endedPieceStart;
       const { at: ended } = r.vars({ endedPieceStop: partStops.bind({}) }).endedPieceStop;
       const { during } = r.vars({ endedPieceWindow: Presence }).endedPieceWindow;
-      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)));
+      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), start));
       const to = gSchema.least(
         gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
         ended,
@@ -935,7 +935,7 @@ const ClockReachRules = gSchema
           .select(r.antijoin(PartEnd, { child, part, stage }))
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(window), gSchema.epochMicros(start)),
+            from: gSchema.greatest(gSchema.lower(window), start),
             lower: gSchema.lower(during),
             part,
             stage,
@@ -956,7 +956,7 @@ const ClockReachRules = gSchema
           .atom(partStops.bind({}), { at: stop, child, part, stage })
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(window), gSchema.epochMicros(start)),
+            from: gSchema.greatest(gSchema.lower(window), start),
             lower: gSchema.lower(during),
             part,
             stage,
@@ -1006,7 +1006,7 @@ const ClockReachRules = gSchema
         .atom(Presence, { child, during: window, n: w, stage })
         .project({
           child,
-          from: gSchema.greatest(gSchema.lower(window), gSchema.epochMicros(start)),
+          from: gSchema.greatest(gSchema.lower(window), start),
           lower: gSchema.lower(during),
           part,
           stage,
@@ -1232,7 +1232,7 @@ const UnclockedEndedRules = gSchema
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)),
+            from: gSchema.greatest(gSchema.lower(during), start),
             n,
             part,
             stage,
@@ -1256,7 +1256,7 @@ const UnclockedEndedRules = gSchema
           .select(gSchema.and(r.antijoin(PartClock, { child, part, stage }), gSchema.eq(anchor, prior)))
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)),
+            from: gSchema.greatest(gSchema.lower(during), start),
             n,
             part,
             stage,
@@ -1520,7 +1520,7 @@ const UnclockedEndedRules = gSchema
     const { at: out } = r.vars({ ranOutAt: clockRunOutsRows }).ranOutAt;
     const { at: last } = r.vars({ ranOutPresence: lastPresencesRows }).ranOutPresence;
     const { at: partStart } = r.vars({ ranOutPartStart: partStartsRows }).ranOutPartStart;
-    const from = gSchema.greatest(gSchema.epochMicros(at), gSchema.epochMicros(partStart));
+    const from = gSchema.greatest(gSchema.epochMicros(at), partStart);
 
     return r
       .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
@@ -1568,7 +1568,7 @@ const UnclockedEndedRules = gSchema
     const { part } = r.vars({ inTimeMember: memberPartsRows }).inTimeMember;
     const { at: last } = r.vars({ inTimePresence: lastPresencesRows }).inTimePresence;
     const { at: partStart } = r.vars({ inTimePartStart: partStartsRows }).inTimePartStart;
-    const from = gSchema.greatest(gSchema.epochMicros(at), gSchema.epochMicros(partStart));
+    const from = gSchema.greatest(gSchema.epochMicros(at), partStart);
 
     return r
       .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
