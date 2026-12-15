@@ -14,7 +14,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { vocabularyNamespaces } from "#qti/vocab/namespaces.ts";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
@@ -79,7 +79,7 @@ export interface ItemSummary {
  */
 export interface TestContext {
   readonly itemOf: (path: string) => Option.Option<ItemSummary>;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   /**
    * The root of an entry a `qti-usagedata-ref` names, as `{namespace}local`
    * (`QtiPackage.usageDataRoots`), none where it is no XML document.
@@ -93,7 +93,7 @@ export interface TestContext {
  * the item's own package, which the caller reads (`itemTraitsOf`) and writes as `ItemRefTrait`.
  */
 export interface ForeignItemRef {
-  readonly itemPackage: g.Sha256;
+  readonly itemPackage: gSchema.Sha256;
   readonly itemPath: string;
   readonly path: string;
   readonly start: bigint;
@@ -102,7 +102,7 @@ export interface ForeignItemRef {
 /**
  * A relation's row as a write inserts it.
  */
-type Row<R> = g.CallerRow<R>;
+type Row<R> = gSchema.CallerRow<R>;
 
 /**
  * A test document's test facts, one array per relation, every row stating its own `package`, and
@@ -226,7 +226,7 @@ interface Member {
   readonly document: string;
   readonly foreign: boolean;
   readonly item: string;
-  readonly itemPackage: g.Sha256;
+  readonly itemPackage: gSchema.Sha256;
   readonly part: bigint;
   readonly section: bigint;
   readonly start: bigint;
@@ -894,9 +894,9 @@ const itemBuiltIns: ReadonlySet<string> = (() => {
 export interface ForeignPrefixedReadRow {
   readonly document: string;
   readonly identifier: string;
-  readonly itemPackage: g.Sha256;
+  readonly itemPackage: gSchema.Sha256;
   readonly member: bigint;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   readonly start: bigint;
 }
@@ -919,12 +919,12 @@ export interface ForeignPrefixedReadRow {
  */
 export const foreignPrefixedReadsOf = (
   test: Pick<AdmittedDocument, "path" | "tree">,
-  pkg: g.Sha256,
+  pkg: gSchema.Sha256,
   members: readonly {
     readonly identifier: string;
     readonly mapped: ReadonlySet<string>;
     readonly document: string;
-    readonly itemPackage: g.Sha256;
+    readonly itemPackage: gSchema.Sha256;
     readonly replaceable: boolean;
     readonly start: bigint;
   }[],

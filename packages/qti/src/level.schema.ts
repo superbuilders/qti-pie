@@ -16,12 +16,12 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 
 /**
  * A relation of any name, heading and mode: the bound a level's members meet.
  */
-export type AnyRelation = g.Relation<string, g.Heading, g.Mode>;
+export type AnyRelation = gSchema.Relation<string, gSchema.Heading, gSchema.Mode>;
 
 /**
  * The record of a list of relations: each one under its own name, at its own type.
@@ -41,7 +41,7 @@ type Together<U> = (U extends unknown ? (u: U) => void : never) extends (u: infe
  * A level: its layer, and the record of every relation the layer admits, keyed by exactly its relation names.
  */
 export interface Level<Rs extends object> {
-  readonly layer: g.Layer<keyof Rs & string> & HoldsRelations<Extract<Rs[keyof Rs], AnyRelation>>;
+  readonly layer: gSchema.Layer<keyof Rs & string> & HoldsRelations<Extract<Rs[keyof Rs], AnyRelation>>;
   readonly relations: Rs;
 }
 
@@ -57,7 +57,7 @@ export interface HoldsRelations<R extends AnyRelation> {
  * Any level: the bound a factory's base levels meet.
  */
 export interface AnyLevel {
-  readonly layer: g.Layer<string> & HoldsRelations<AnyRelation>;
+  readonly layer: gSchema.Layer<string> & HoldsRelations<AnyRelation>;
   readonly relations: object;
 }
 
@@ -67,7 +67,7 @@ export interface AnyLevel {
  * another query of the level reads, or a layer the factory builds inside itself under the level it returns. Next
  * exports no common type for the two; this is their union.
  */
-export type Declaration = g.AnyQueryProgram | g.Layer<string>;
+export type Declaration = gSchema.AnyQueryProgram | gSchema.Layer<string>;
 
 /**
  * Every relation a list of levels admits, together.
@@ -103,11 +103,11 @@ const recordOf = <const Rs extends ReadonlyArray<AnyRelation>>(relations: Rs): R
 export const rootLevel = <const Rs extends ReadonlyArray<AnyRelation>>(
   name: string,
   relations: Rs,
-  statements: ReadonlyArray<g.Member>,
+  statements: ReadonlyArray<gSchema.Member>,
 ): Level<RelationsOf<Rs>> & { readonly declarations: ReadonlyArray<Declaration> } => {
   // g.schema holds exactly `relations`, which recordOf keys by name, so its relations are the record's values; tsc
   // cannot relate the tuple's element type to the record's, as levelOver's names below.
-  const layer = g.schema(name, relations, statements) as Level<RelationsOf<Rs>>["layer"];
+  const layer = gSchema.schema(name, relations, statements) as Level<RelationsOf<Rs>>["layer"];
 
   return { declarations: [layer], layer, relations: recordOf(relations) };
 };
@@ -129,13 +129,13 @@ export const levelOver = <
   name: string,
   bases: Bs,
   relations: Rs,
-  statements: ReadonlyArray<g.Member>,
+  statements: ReadonlyArray<gSchema.Member>,
 ): Level<Together<BasesOf<Bs> | RelationsOf<Rs>>> => {
   type All = Together<BasesOf<Bs> | RelationsOf<Rs>>;
   const [first, ...rest] = bases;
   // g.layer names its relations as its bases' layers type them; each base's relationNames is exactly its record's
   // keys (a Level's layer is typed so), so the layer's names are exactly All's keys.
-  const layer = g.layer(name, [first.layer, ...rest.map((base) => base.layer)], relations, statements) as g.Layer<
+  const layer = gSchema.layer(name, [first.layer, ...rest.map((base) => base.layer)], relations, statements) as gSchema.Layer<
     keyof All & string
   > &
     HoldsRelations<Extract<All[keyof All], AnyRelation>>;
@@ -177,6 +177,6 @@ export const layerName = <const Root extends string, const K extends keyof typeo
  * The rows a caller writes into each writable relation of a level, by relation name (grizzle's `g.CallerRows`), read
  * from the level's own typed relations record, so a host builds its inserts at each relation's caller-written heading.
  */
-export type CallerRowsOf<Lv extends { readonly relations: object }> = g.CallerRows<{
+export type CallerRowsOf<Lv extends { readonly relations: object }> = gSchema.CallerRows<{
   readonly relations: ReadonlyArray<Extract<Lv["relations"][keyof Lv["relations"]], AnyRelation>>;
 }>;

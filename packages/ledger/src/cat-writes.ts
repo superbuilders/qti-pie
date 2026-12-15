@@ -36,7 +36,7 @@
  *
  * @module
  */
-import type { Sha256 } from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import type { CatOutcomeIgnoreCauseTerm, CatSessionEndBy } from "#ledger/cat/rosters.ts";
 import type {
   BaseTypeTerm,
@@ -107,7 +107,7 @@ export interface CatParams {
   readonly catCalls: readonly (OfSection & {
     readonly n: bigint;
     readonly path: string;
-    readonly testPackage: Sha256;
+    readonly testPackage: gRun.Sha256;
   })[];
   /**
    * An answer's `Context` session identifiers, `j` from 1 (`CatEngineContext`).
@@ -159,7 +159,7 @@ export interface CatParams {
    * document, the variable's latest feed (`CatItemOutcomeLatest`, put).
    */
   readonly catItemOutcomeLatest: readonly (OfOutcome & {
-    readonly package: Sha256;
+    readonly package: gRun.Sha256;
     readonly path: string;
     readonly target: string;
   })[];
@@ -186,7 +186,7 @@ export interface CatParams {
    * The pool item an outcome is of, by its item's package and document (`CatOutcomeItem`).
    */
   readonly catOutcomeItems: readonly (OfOutcome & {
-    readonly package: Sha256;
+    readonly package: gRun.Sha256;
     readonly path: string;
   })[];
   /**
@@ -234,7 +234,7 @@ export interface CatParams {
    * A member placed, by its item's package and document (`MemberPlace`).
    */
   readonly catPlaces: readonly {
-    readonly package: Sha256;
+    readonly package: gRun.Sha256;
     readonly path: string;
     readonly place: bigint;
     readonly prior: bigint;
@@ -244,7 +244,7 @@ export interface CatParams {
   /**
    * The digest of the `personalNeedsAndPreferences` a request sent (`CatSessionPnp`).
    */
-  readonly catPnps: readonly (OfSection & { readonly digest: Sha256 })[];
+  readonly catPnps: readonly (OfSection & { readonly digest: gRun.Sha256 })[];
   /**
    * A prior data pair a request sent, `k` from 1 (`CatPriorData`).
    */
@@ -257,7 +257,7 @@ export interface CatParams {
    * A member of a shuffling section placed, by its item's package and document (`ShuffleRank`).
    */
   readonly catRanks: readonly {
-    readonly package: Sha256;
+    readonly package: gRun.Sha256;
     readonly path: string;
     readonly ref: bigint;
     readonly section: bigint;
@@ -267,7 +267,7 @@ export interface CatParams {
    * (`CatSubmissionAttempt`).
    */
   readonly catReported: readonly (OfStage & {
-    readonly package: Sha256;
+    readonly package: gRun.Sha256;
     readonly path: string;
   })[];
   /**
@@ -277,7 +277,7 @@ export interface CatParams {
   readonly catRequests: readonly (OfSection & {
     readonly n: bigint;
     readonly path: string;
-    readonly testPackage: Sha256;
+    readonly testPackage: gRun.Sha256;
   })[];
   /**
    * A session the engine created (`CatSession`).

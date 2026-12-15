@@ -50,7 +50,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { catStrataOf } from "#ledger/cat-writes.schema.ts";
 import { evaluationProgramsOf } from "#ledger/evaluation-programs.schema.ts";
@@ -109,9 +109,9 @@ export const gradeWrites = {
 const finalOf = perLevel((delivery: DeliveryLevel) => {
   const { SettledSitting, SittingFinal } = delivery.relations;
 
-  const built = g
+  const built = gSchema
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .changes((u) => [
       u.insert(SittingFinal, (r, p) => {
         const sittings = p.sittings;
@@ -209,7 +209,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
     value: cell,
     variable,
   } as const;
-  const gradedOnHeading = { package: packageField, path: pathField, prior: g.int8 } as const;
+  const gradedOnHeading = { package: packageField, path: pathField, prior: gSchema.int8 } as const;
   const gradedFirstHeading = { package: packageField, path: pathField } as const;
   const readHeading = {
     duration: f.GradedRead.heading.duration,
@@ -224,9 +224,9 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
    * neither processed nor waiting on a demand. Every write of an attempt grades it ("Graded with
    * its attempt"), so these are the attempts an earlier stratum of this write inserted.
    */
-  const ungradedAttempt = g
+  const ungradedAttempt = gSchema
     .query("ungradedAttempt", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), reads: g.relationParam(readHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading), reads: gSchema.relationParam(readHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const graded = p.reads;
@@ -242,7 +242,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
         .atom(sittings, { stage })
         .atom(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(f.ProcessedAttempt, { at, child, package: pkg, path, stage }),
             r.antijoin(f.ApplicationDemand, { at, child, package: pkg, path, stage }),
           ),
@@ -258,23 +258,23 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
    * @returns The inserts.
    */
   const resultParams = {
-    credits: g.relationParam(creditHeading),
-    marks: g.relationParam(markHeading),
-    outcomeFields: g.relationParam(outcomeHeadings.fields),
-    outcomeMultiples: g.relationParam(outcomeHeadings.multiples),
-    outcomeOrdereds: g.relationParam(outcomeHeadings.ordereds),
-    outcomeSingles: g.relationParam(outcomeHeadings.singles),
-    processed: g.relationParam(processedHeading),
-    reads: g.relationParam(readHeading),
-    sittings: g.relationParam(sittingHeading),
-    unscored: g.relationParam(unscoredHeading),
+    credits: gSchema.relationParam(creditHeading),
+    marks: gSchema.relationParam(markHeading),
+    outcomeFields: gSchema.relationParam(outcomeHeadings.fields),
+    outcomeMultiples: gSchema.relationParam(outcomeHeadings.multiples),
+    outcomeOrdereds: gSchema.relationParam(outcomeHeadings.ordereds),
+    outcomeSingles: gSchema.relationParam(outcomeHeadings.singles),
+    processed: gSchema.relationParam(processedHeading),
+    reads: gSchema.relationParam(readHeading),
+    sittings: gSchema.relationParam(sittingHeading),
+    unscored: gSchema.relationParam(unscoredHeading),
   } as const;
 
   /**
    * A transition's start over the grade's result's parameters, which {@link resultsOf}'s changes
    * are typed over.
    */
-  const overResults = g.transition(delivery.layer).params(resultParams);
+  const overResults = gSchema.transition(delivery.layer).params(resultParams);
 
   const resultsOf =
     (target: typeof ungradedAttempt): Parameters<typeof overResults.changes>[0] =>
@@ -487,9 +487,9 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
    * Each attempt of one of the call's sittings whose grade waits on a demand, of a member the
    * completion's `reads` names: not processed, with a demand recorded. A completion grades these.
    */
-  const pendingAttempt: typeof ungradedAttempt = g
+  const pendingAttempt: typeof ungradedAttempt = gSchema
     .query("pendingAttempt", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), reads: g.relationParam(readHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading), reads: gSchema.relationParam(readHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const graded = p.reads;
@@ -509,14 +509,14 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
         .project({ at, package: pkg, path, stage });
     });
 
-  const grades = g
+  const grades = gSchema
     .transition(delivery.layer)
     .params({
       ...resultParams,
-      demands: g.relationParam(demandHeading),
-      gradedFirst: g.relationParam(gradedFirstHeading),
-      gradedOn: g.relationParam(gradedOnHeading),
-      rubrics: g.relationParam(rubricHeading),
+      demands: gSchema.relationParam(demandHeading),
+      gradedFirst: gSchema.relationParam(gradedFirstHeading),
+      gradedOn: gSchema.relationParam(gradedOnHeading),
+      rubrics: gSchema.relationParam(rubricHeading),
     })
     .changes((u, p) => [
       ...resultsOf(ungradedAttempt)(u, p),
@@ -587,7 +587,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .atom(attempt, { at, package: pkg, path: item, stage })
           .atom(graded, { package: pkg, path: item, prior: read })
           .atom(f.ProcessedAttempt, { at: prior, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(prior), read))
+          .select(gSchema.eq(gSchema.epochMicros(prior), read))
           .project({ at, child, package: pkg, path: item, prior, stage });
       }),
       u.insert(f.GradedFirst, (r, p) => {
@@ -673,9 +673,9 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
    * run follows it ("Final at its run"), so a reply or a decline redelivered after it, which
    * changes nothing, writes no run.
    */
-  const runSitting = g
+  const runSitting = gSchema
     .query("runSitting", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), run: g.relationParam(runHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading), run: gSchema.relationParam(runHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const run = p.run;
@@ -691,15 +691,15 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
         .select(r.antijoin(f.SittingFinal, { child, stage }))
         .project({ stage });
     });
-  const built = g
+  const built = gSchema
     .transition(delivery.layer)
     .params({
-      run: g.relationParam(runHeading),
-      runFields: g.relationParam(runHeadings.fields),
-      runMultiples: g.relationParam(runHeadings.multiples),
-      runOrdereds: g.relationParam(runHeadings.ordereds),
-      runSingles: g.relationParam(runHeadings.singles),
-      sittings: g.relationParam(sittingHeading),
+      run: gSchema.relationParam(runHeading),
+      runFields: gSchema.relationParam(runHeadings.fields),
+      runMultiples: gSchema.relationParam(runHeadings.multiples),
+      runOrdereds: gSchema.relationParam(runHeadings.ordereds),
+      runSingles: gSchema.relationParam(runHeadings.singles),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u) => [
       u.insert(f.TestOutcomeRun, (r, p) => {
@@ -798,7 +798,7 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
       path: f.EndDuration.heading.path,
     },
     endPendingHeading: {
-      at: g.int8,
+      at: gSchema.int8,
       package: f.EndPending.heading.package,
       part: f.EndPending.heading.part,
       path: f.EndPending.heading.path,
@@ -843,9 +843,9 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    * Each part of the call's sittings the write ends: ended with no read, or crossed by the move to
    * the call's `next`.
    */
-  const unreadEnds = g
+  const unreadEnds = gSchema
     .query("unreadEnds", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), next: g.relationParam(nextHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading), next: gSchema.relationParam(nextHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const pin = learnerPinOf(delivery.learner);
@@ -874,7 +874,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
   const savedHeading = {
     package: f.ResponseSnapshot.heading.package,
     path: f.ResponseSnapshot.heading.path,
-    saved: g.int8,
+    saved: gSchema.int8,
   } as const;
   const defaultedHeading = {
     package: f.ResponseSnapshot.heading.package,
@@ -884,12 +884,12 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    * Each member an end of one of the call's sittings submits that the grade graded on its save,
    * with that save's instant.
    */
-  const closedSave = g
+  const closedSave = gSchema
     .query("closedSave", delivery.layer)
     .params({
-      closedSaves: g.relationParam(savedHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
+      closedSaves: gSchema.relationParam(savedHeading),
+      parts: gSchema.relationParam(partHeading),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .rule((r, p) => {
       const graded = p.closedSaves;
@@ -905,7 +905,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
         .atom(closingAt, { package: pkg, path, stage })
         .atom(graded, { package: pkg, path, saved: read })
         .atom(f.ResponseSnapshot, { at: saved, child, kind: "save", package: pkg, path, stage })
-        .select(g.eq(g.epochMicros(saved), read))
+        .select(gSchema.eq(gSchema.epochMicros(saved), read))
         .project({ package: pkg, path, saved, stage });
     });
 
@@ -913,12 +913,12 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    * Each member an end of one of the call's sittings submits that the grade graded on its
    * defaults.
    */
-  const closedDefault = g
+  const closedDefault = gSchema
     .query("closedDefault", delivery.layer)
     .params({
-      closedDefaults: g.relationParam(defaultedHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
+      closedDefaults: gSchema.relationParam(defaultedHeading),
+      parts: gSchema.relationParam(partHeading),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .rule((r, p) => {
       const graded = p.closedDefaults;
@@ -934,13 +934,13 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * Each member the grade graded, on its save or its defaults: the attempts the ends write.
    */
-  const closed = g
+  const closed = gSchema
     .query("closed", delivery.layer)
     .params({
-      closedDefaults: g.relationParam(defaultedHeading),
-      closedSaves: g.relationParam(savedHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
+      closedDefaults: gSchema.relationParam(defaultedHeading),
+      closedSaves: gSchema.relationParam(savedHeading),
+      parts: gSchema.relationParam(partHeading),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .rule((r, p) => {
       const saved = closedSave.bind({
@@ -976,16 +976,16 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    * The close over the parts it closes (`parts`), which {@link closeOf} binds to the parts the
    * write ends ({@link unreadEnds}), read once where the close's stratum starts.
    */
-  const close = g
+  const close = gSchema
     .transition(delivery.layer)
     .params({
-      closedDefaults: g.relationParam(defaultedHeading),
-      closedSaves: g.relationParam(savedHeading),
-      endDurations: g.relationParam(endDurationHeading),
-      endPending: g.relationParam(endPendingHeading),
-      endReads: g.relationParam(endReadHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
+      closedDefaults: gSchema.relationParam(defaultedHeading),
+      closedSaves: gSchema.relationParam(savedHeading),
+      endDurations: gSchema.relationParam(endDurationHeading),
+      endPending: gSchema.relationParam(endPendingHeading),
+      endReads: gSchema.relationParam(endReadHeading),
+      parts: gSchema.relationParam(partHeading),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u) => [
       u.insert(f.EndPending, (r, p) => {
@@ -1002,7 +1002,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ends, { part, stage })
           .atom(pending, { at: read, package: pkg, part, path: item })
           .atom(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(at), read))
+          .select(gSchema.eq(gSchema.epochMicros(at), read))
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndRead, (r, p) => {
@@ -1158,9 +1158,9 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
    * Each part of the call's sittings a finish ends: of the test of a sitting whose open candidate
    * session the session of its `finish` section ended in, not ended, with that end's instant.
    */
-  const finishing = g
+  const finishing = gSchema
     .query("finishing", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), finish: g.relationParam(finishHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading), finish: gSchema.relationParam(finishHeading) })
     .rule((r, p) => {
       const open = openVisit.bind({ sittings: p.sittings });
       const finish = p.finish;
@@ -1185,15 +1185,15 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
         .project({ at, k, package: pkg, part, stage });
     });
 
-  const built = g
+  const built = gSchema
     .transition(delivery.layer)
     .params({
-      endDurations: g.relationParam(endDurationHeading),
-      endPending: g.relationParam(endPendingHeading),
-      endReads: g.relationParam(endReadHeading),
-      finish: g.relationParam(finishHeading),
-      finishPending: g.relationParam(finishPendingHeading),
-      sittings: g.relationParam(sittingHeading),
+      endDurations: gSchema.relationParam(endDurationHeading),
+      endPending: gSchema.relationParam(endPendingHeading),
+      endReads: gSchema.relationParam(endReadHeading),
+      finish: gSchema.relationParam(finishHeading),
+      finishPending: gSchema.relationParam(finishPendingHeading),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u) => [
       u.insert(f.PartEnd, (r, p) => {
@@ -1244,7 +1244,7 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ending, { package: pkg, part, stage })
           .atom(pending, { at: read, package: pkg, part, path: item })
           .atom(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(at), read))
+          .select(gSchema.eq(gSchema.epochMicros(at), read))
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndPending, (r, p) => {
@@ -1305,9 +1305,9 @@ const finishStartOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const finishHeading = finishHeadingOf(delivery);
 
-  const built = g
+  const built = gSchema
     .transition(delivery.layer)
-    .params({ finish: g.relationParam(finishHeading), sittings: g.relationParam(sittingHeading) })
+    .params({ finish: gSchema.relationParam(finishHeading), sittings: gSchema.relationParam(sittingHeading) })
     .changes((u) => [
       u.insert(f.TestVisit, (r, p) => {
         const sittings = p.sittings;
@@ -1325,7 +1325,7 @@ const finishStartOf = perLevel((delivery: DeliveryLevel) => {
           .atom(finish, { section })
           .atom(f.TestSession, { child, stage })
           .select(
-            g.and(
+            gSchema.and(
               r.antijoin(f.TestVisit, { child, stage }),
               r.antijoin(f.SittingEnd, { child, stage }),
             ),
@@ -1349,7 +1349,7 @@ const finishStartOf = perLevel((delivery: DeliveryLevel) => {
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const endPartGradedOf = perLevel((delivery: DeliveryLevel) =>
-  declaring(g.sequential(endPartStrataOf(delivery), finalOf(delivery)), [
+  declaring(gSchema.sequential(endPartStrataOf(delivery), finalOf(delivery)), [
     endPartStrataOf(delivery),
     finalOf(delivery),
   ]),
@@ -1368,7 +1368,7 @@ export const endPartGradedOf = perLevel((delivery: DeliveryLevel) =>
  */
 export const endPartStrataOf = perLevel((delivery: DeliveryLevel) =>
   declaring(
-    g.sequential(
+    gSchema.sequential(
       sittingProgramsOf(delivery).endPart,
       closeOf(delivery),
       gradesOf(delivery).grades,
@@ -1393,8 +1393,8 @@ export const endPartStrataOf = perLevel((delivery: DeliveryLevel) =>
 export const catEndPartGradedOf = perLevel((delivery: DeliveryLevel) => {
   const { facts, reports } = catStrataOf(delivery);
 
-  const built = g.sequential(
-    g.parallel(sittingProgramsOf(delivery).endPart, facts),
+  const built = gSchema.sequential(
+    gSchema.parallel(sittingProgramsOf(delivery).endPart, facts),
     closeOf(delivery),
     gradesOf(delivery).grades,
     reports,
@@ -1424,7 +1424,7 @@ export const catEndPartGradedOf = perLevel((delivery: DeliveryLevel) => {
  */
 export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
   declaring(
-    g.sequential(
+    gSchema.sequential(
       sittingProgramsOf(delivery).presentItem,
       closeOf(delivery),
       gradesOf(delivery).grades,
@@ -1464,12 +1464,12 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
    * A skip's default submission, of the response's item session ({@link responseTarget}), where
    * the grade graded its defaults (`submittedDefaults`, one row).
    */
-  const defaults = g
+  const defaults = gSchema
     .transition(delivery.layer)
     .params({
       item: QtiIdentifier,
-      sittings: g.relationParam(sittingHeading),
-      submittedDefaults: g.relationParam({
+      sittings: gSchema.relationParam(sittingHeading),
+      submittedDefaults: gSchema.relationParam({
         package: f.ResponseSnapshot.heading.package,
         path: f.ResponseSnapshot.heading.path,
       }),
@@ -1491,10 +1491,10 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, stage });
       }),
     ]);
-  const answer = g.parallel(answerAttempt, snapshotValues, defaults);
+  const answer = gSchema.parallel(answerAttempt, snapshotValues, defaults);
 
-  const built = g.sequential(
-    g.parallel(answer, closeOf(delivery)),
+  const built = gSchema.sequential(
+    gSchema.parallel(answer, closeOf(delivery)),
     presenceAt,
     gradesOf(delivery).grades,
   );
@@ -1519,7 +1519,7 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const answerGradedOf = perLevel((delivery: DeliveryLevel) =>
-  declaring(g.sequential(answerStrataOf(delivery), settledOf(delivery), finalOf(delivery)), [
+  declaring(gSchema.sequential(answerStrataOf(delivery), settledOf(delivery), finalOf(delivery)), [
     answerStrataOf(delivery),
     settledOf(delivery),
     finalOf(delivery),
@@ -1541,9 +1541,9 @@ export const answerGradedOf = perLevel((delivery: DeliveryLevel) =>
 export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   const { facts, reports } = catStrataOf(delivery);
 
-  const built = g.sequential(
-    g.parallel(answerStrataOf(delivery), facts),
-    g.parallel(reports, finishEndOf(delivery)),
+  const built = gSchema.sequential(
+    gSchema.parallel(answerStrataOf(delivery), facts),
+    gSchema.parallel(reports, finishEndOf(delivery)),
     settledOf(delivery),
     finalOf(delivery),
   );
@@ -1586,11 +1586,11 @@ export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
 export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const programs = sittingProgramsOf(delivery);
-  const entries = g
+  const entries = gSchema
     .query("entries", delivery.layer)
     .params({
-      sittings: g.relationParam(sittingHeading),
-      next: g.relationParam({ item: QtiIdentifier }),
+      sittings: gSchema.relationParam(sittingHeading),
+      next: gSchema.relationParam({ item: QtiIdentifier }),
     })
     .rule((r, p) => {
       const sittings = p.sittings;
@@ -1623,9 +1623,9 @@ export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
 
   const { facts, reports } = catStrataOf(delivery);
 
-  const built = g.sequential(
-    g.parallel(programs.startTest.bind({ entries }), facts, finishStartOf(delivery)),
-    g.parallel(reports, finishEndOf(delivery)),
+  const built = gSchema.sequential(
+    gSchema.parallel(programs.startTest.bind({ entries }), facts, finishStartOf(delivery)),
+    gSchema.parallel(reports, finishEndOf(delivery)),
     settledOf(delivery),
     finalOf(delivery),
   );
@@ -1656,7 +1656,7 @@ export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
 export const evaluationGradedOf = perLevel((delivery: DeliveryLevel) => {
   const { record } = evaluationProgramsOf(delivery);
 
-  const built = g.sequential(
+  const built = gSchema.sequential(
     record,
     gradesOf(delivery).completed,
     settledOf(delivery),
@@ -1691,10 +1691,10 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * The item session the answer is given in: the item stage's, open for another attempt.
    */
-  const target = g
+  const target = gSchema
     .query("target", delivery.layer)
     .params({
-      sittings: g.relationParam(sittingHeading),
+      sittings: gSchema.relationParam(sittingHeading),
       package: f.ItemStage.heading.package,
       path: f.ItemStage.heading.path,
     })
@@ -1712,32 +1712,32 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
         .project({ package: p.package, path: p.path, stage });
     });
 
-  const answer = g
+  const answer = gSchema
     .transition(delivery.layer)
     .params({
       package: f.ItemStage.heading.package,
       path: f.ItemStage.heading.path,
-      sittings: g.relationParam(sittingHeading),
-      fields: g.relationParam({
+      sittings: gSchema.relationParam(sittingHeading),
+      fields: gSchema.relationParam({
         field: f.SnapshotRecord.heading.field,
         value: f.SnapshotRecord.heading.value,
         variable: f.SnapshotRecord.heading.variable,
       }),
-      multiples: g.relationParam({
+      multiples: gSchema.relationParam({
         count: f.SnapshotMultiple.heading.count,
         value: f.SnapshotMultiple.heading.value,
         variable: f.SnapshotMultiple.heading.variable,
       }),
-      ordereds: g.relationParam({
+      ordereds: gSchema.relationParam({
         place: f.SnapshotOrdered.heading.place,
         value: f.SnapshotOrdered.heading.value,
         variable: f.SnapshotOrdered.heading.variable,
       }),
-      singles: g.relationParam({
+      singles: gSchema.relationParam({
         value: f.SnapshotSingle.heading.value,
         variable: f.SnapshotSingle.heading.variable,
       }),
-      submittedDefaults: g.relationParam({
+      submittedDefaults: gSchema.relationParam({
         package: f.ResponseSnapshot.heading.package,
         path: f.ResponseSnapshot.heading.path,
       }),
@@ -1835,16 +1835,16 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
             path,
             stage,
             at,
-          } = r.vars({ written: g.added(f.ResponseSnapshot) }).written;
+          } = r.vars({ written: gSchema.added(f.ResponseSnapshot) }).written;
 
           return r
-            .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+            .atom(gSchema.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
             .project({ at, package: pkg, path, stage });
         }),
       ),
     ]);
 
-  const built = g.sequential(answer, gradesOf(delivery).grades);
+  const built = gSchema.sequential(answer, gradesOf(delivery).grades);
 
   return declaring(built, [target, gradesOf(delivery)]);
 });

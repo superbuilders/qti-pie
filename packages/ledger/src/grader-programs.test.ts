@@ -20,7 +20,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -49,7 +49,7 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = learnerTypeOf("ProbeLearner", gSchema.regex("^[\\x20-\\x7E]{1,255}$"));
 
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);
@@ -60,11 +60,11 @@ const registry = registryOf("probe", rubrics, {
   operators: customOperators,
 });
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
+const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user, no learner claim of its own. */
-const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
+const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+const ClerkAccount = gSchema.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
 /** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
 /** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
@@ -83,14 +83,14 @@ const delivery = deliveryOf("probe", ledger);
 const app = levelOver("probe_app", [delivery], [], []);
 const pin = learnerPinOf(delivery.learner);
 /** The stand-in sittings query: the session's own learner's sittings, by key, its head exactly `{ stage }`. */
-const probeSittings = g.query("probeSittings", app.layer).rule((r) => {
+const probeSittings = gSchema.query("probeSittings", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { stage } = r.vars({ sitting: delivery.relations.TestSession }).sitting;
 
   return r.atom(pin.mapping, bindings).atom(delivery.relations.TestSession, { child, stage }).project({ stage });
 });
 /** The application's parts of its sittings, the stand-in for metis's ownUnendedParts: each part by its place. */
-const probeParts = g.query("probeParts", app.layer).rule((r) => {
+const probeParts = gSchema.query("probeParts", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { part, stage } = r.vars({ ended: delivery.relations.PartEnd }).ended;
 
@@ -100,13 +100,13 @@ const probeParts = g.query("probeParts", app.layer).rule((r) => {
 const source = { layer: app.layer, parts: probeParts, sittings: probeSittings } as const;
 
 /** A field type of any tag: what a heading's column is (grizzle exports no name for its tag union, `Ty`). */
-type Field = g.Heading[string];
+type Field = gSchema.Heading[string];
 
 /** A type tag, of any field. */
 type Tag = Field["ty"];
 
 /** A program's parameter spec, as grizzle keeps it: a field type, or a relation parameter's heading. */
-type Spec = Field | { readonly relationParam: g.Heading };
+type Spec = Field | { readonly relationParam: gSchema.Heading };
 
 /** A program as the walk reads it: its label, the specs its `.params` was given, and the program itself. */
 interface Walked {
@@ -174,9 +174,9 @@ const programsOf = (factory: string, result: unknown): ReadonlyArray<Walked> => 
 };
 
 /** A field type's columns where it has any: a sum's arms, each a heading. */
-const armsOf = (field: unknown): ReadonlyArray<readonly [string, g.Heading]> =>
+const armsOf = (field: unknown): ReadonlyArray<readonly [string, gSchema.Heading]> =>
   isRecord(field) && isRecord(field["arms"])
-    ? Object.entries(field["arms"]).flatMap(([tag, heading]) => (isRecord(heading) ? [[tag, heading as g.Heading] as const] : []))
+    ? Object.entries(field["arms"]).flatMap(([tag, heading]) => (isRecord(heading) ? [[tag, heading as gSchema.Heading] as const] : []))
     : [];
 
 /**
@@ -332,10 +332,10 @@ const clockOffences = (
     .filter((offence, i, all) => !allowed.some((path) => offence.endsWith(` ${path}`)) && all.indexOf(offence) === i);
 
 /** A sum carrying the learner in an arm: a stand-in's parameter type. */
-const LearnerSum = g.sum("ProbeLearnerSum", g.enumeration("ProbeLearnerTag", ["pupil", "nobody"]), {
-  nobody: { note: g.str.bytes(8) },
+const LearnerSum = gSchema.sum("ProbeLearnerSum", gSchema.enumeration("ProbeLearnerTag", ["pupil", "nobody"]), {
+  nobody: { note: gSchema.str.bytes(8) },
   pupil: { who: ProbeLearner },
-}, { nobody: g.noCheck, pupil: g.noCheck });
+}, { nobody: gSchema.noCheck, pupil: gSchema.noCheck });
 
 /**
  * Stand-in programs built to break check (a), each offender known by construction: a scalar of the learner's type, a
@@ -343,7 +343,7 @@ const LearnerSum = g.sum("ProbeLearnerSum", g.enumeration("ProbeLearnerTag", ["p
  * refuse, so it is built past them: the walk reads what the types would let through).
  */
 const learnerParametered = [
-  g
+  gSchema
     .query("learnerScalar", delivery.layer)
     .params({ child: ProbeLearner })
     .rule((r, p) => {
@@ -351,21 +351,21 @@ const learnerParametered = [
 
       return r.atom(delivery.relations.TestSession, { child: p.child, stage }).project({ stage });
     }),
-  g
+  gSchema
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam({ child: ProbeLearner, stage: delivery.relations.TestSession.heading.stage }) })
+    .params({ sittings: gSchema.relationParam({ child: ProbeLearner, stage: delivery.relations.TestSession.heading.stage }) })
     .changes(() => []),
-  { layers: [], params: { who: LearnerSum, span: g.range(ProbeLearner as never) }, query: true, name: "learnerShaped" },
+  { layers: [], params: { who: LearnerSum, span: gSchema.range(ProbeLearner as never) }, query: true, name: "learnerShaped" },
 ];
 
 /** Stand-in programs built to break check (b): an instant by type, by refinement, in a relation's column, and by name. */
 const clockParametered = [
-  { name: "clockTyped", params: { when: g.timestamp, sensed: BrowserReading, read: Reading }, query: true },
+  { name: "clockTyped", params: { when: gSchema.timestamp, sensed: BrowserReading, read: Reading }, query: true },
   {
     layers: [],
-    params: { rows: g.relationParam({ stamped: g.transactionTime, k: g.natural }), span: g.range(g.timestamp) },
+    params: { rows: gSchema.relationParam({ stamped: gSchema.transactionTime, k: gSchema.natural }), span: gSchema.range(gSchema.timestamp) },
   },
-  { name: "clockNamed", params: { now: g.int8, readAt: g.int8, takenAt: g.natural, asOf: g.int8 }, query: true },
+  { name: "clockNamed", params: { now: gSchema.int8, readAt: gSchema.int8, takenAt: gSchema.natural, asOf: gSchema.int8 }, query: true },
 ];
 
 describe("the checks", () => {
@@ -587,7 +587,7 @@ const f = delivery.relations;
  * Stand-in (i): a response whose browser's reading is compared with the transaction clock, a deadline held to it,
  * though it is written as SnapshotGiven's given too.
  */
-const clockedGiven = g
+const clockedGiven = gSchema
   .transition(delivery.layer)
   .params({ given: BrowserReading })
   .changes((u) => [
@@ -596,21 +596,21 @@ const clockedGiven = g
 
       return r
         .atom(f.ResponseSnapshot, { child, package: pkg, path, stage })
-        .select(g.lt(p.given as never, g.epochMicros(g.transactionTimestamp)))
+        .select(gSchema.lt(p.given as never, gSchema.epochMicros(gSchema.transactionTimestamp)))
         .project({ child, given: p.given, package: pkg, path, stage });
     }),
   ]);
 
 /** A relation of the stand-in's own level holding a browser's reading: a sink other than SnapshotGiven. */
-const ProbeEvidence = g.relation("ProbeEvidence", { given: BrowserReading, k: g.natural }, (r) => [r.k]);
+const ProbeEvidence = gSchema.relation("ProbeEvidence", { given: BrowserReading, k: gSchema.natural }, (r) => [r.k]);
 
 /** The stand-in level that lists {@link ProbeEvidence}. */
 const evidence = rootLevel("probe_evidence", [ProbeEvidence], []);
 
 /** Stand-in (ii): a browser's reading stored into a relation other than SnapshotGiven. */
-const storedGiven = g
+const storedGiven = gSchema
   .transition(evidence.layer)
-  .params({ given: BrowserReading, keys: g.relationParam({ k: g.natural }) })
+  .params({ given: BrowserReading, keys: gSchema.relationParam({ k: gSchema.natural }) })
   .changes((u) => [
     u.insert(ProbeEvidence, (r, p) => {
       const { k } = r.vars({ key: p.keys }).key;
@@ -620,24 +620,24 @@ const storedGiven = g
   ]);
 
 /** Stand-in (iii): each learner's latest browser's reading, an aggregate of SnapshotGiven's given in a derived relation. */
-const GivenLatest = g.derivedRelation("GivenLatest", (r) => {
+const GivenLatest = gSchema.derivedRelation("GivenLatest", (r) => {
   const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
 
-  return r.atom(f.SnapshotGiven, { child, given }).project({ child, latest: r.max(g.cast(g.int8, given)) });
+  return r.atom(f.SnapshotGiven, { child, given }).project({ child, latest: r.max(gSchema.cast(gSchema.int8, given)) });
 });
 
 /** Stand-in (iii), ordered: SnapshotGiven's readings, latest first, a query ordered by given. */
-const givenOrdered = g
+const givenOrdered = gSchema
   .query("givenOrdered", delivery.layer)
   .rule((r) => {
     const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
 
     return r.atom(f.SnapshotGiven, { child, given }).project({ child, given });
   })
-  .orderBy((h) => [g.desc(h.given)]);
+  .orderBy((h) => [gSchema.desc(h.given)]);
 
 /** The proven stand-in: a reading written as SnapshotGiven's given alone, its parameter named for no instant. */
-const keptGiven = g
+const keptGiven = gSchema
   .transition(delivery.layer)
   .params({ sensed: BrowserReading })
   .changes((u) => [

@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { nameHexOf } from "#qti/qti/limits.ts";
 
 /**
@@ -17,9 +17,9 @@ import { nameHexOf } from "#qti/qti/limits.ts";
  */
 const packageDigestOf = (text: string) => {
   const path = text.startsWith("<qti-assessment-test") ? "t.xml" : "i.xml";
-  const entry = Sha256.toHex(Sha256.ofBytes(new TextEncoder().encode(text)));
+  const entry = gRun.Sha256.toHex(gRun.Sha256.ofBytes(new TextEncoder().encode(text)));
 
-  return Sha256.ofBytes(new TextEncoder().encode(`${path} ${entry}`));
+  return gRun.Sha256.ofBytes(new TextEncoder().encode(`${path} ${entry}`));
 };
 
 /**
@@ -73,7 +73,7 @@ export const lettersOf = (length: number) => {
  * @param text - The item's text.
  * @returns The rows of one call.
  */
-export const itemFacts = (pkg: Sha256, identifier: string, text: string) => {
+export const itemFacts = (pkg: gRun.Sha256, identifier: string, text: string) => {
   const place = { package: pkg, path: "i.xml" };
 
   return {
@@ -105,7 +105,7 @@ export const itemFacts = (pkg: Sha256, identifier: string, text: string) => {
     Document: [
       {
         ...place,
-        digest: Sha256.ofBytes(new TextEncoder().encode(text)),
+        digest: gRun.Sha256.ofBytes(new TextEncoder().encode(text)),
         extractor: "t1",
         identifier,
         root: "item",
@@ -177,7 +177,7 @@ export const itemFacts = (pkg: Sha256, identifier: string, text: string) => {
  * @param variable - The name the outcome processing reads through the member, `i.<variable>`.
  * @returns The test's canonical text.
  */
-export const testText = (identifier: string, itemPackage: Sha256, variable: string) =>
+export const testText = (identifier: string, itemPackage: gRun.Sha256, variable: string) =>
   [
     `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="${identifier}">`,
     `<qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>`,
@@ -204,10 +204,10 @@ export const testText = (identifier: string, itemPackage: Sha256, variable: stri
  * @returns The rows of one call.
  */
 export const testFacts = (
-  pkg: Sha256,
+  pkg: gRun.Sha256,
   identifier: string,
   text: string,
-  itemPackage: Sha256,
+  itemPackage: gRun.Sha256,
   variable: string,
 ) => {
   const place = { package: pkg, path: "t.xml" };
@@ -234,7 +234,7 @@ export const testFacts = (
     Document: [
       {
         ...place,
-        digest: Sha256.ofBytes(new TextEncoder().encode(text)),
+        digest: gRun.Sha256.ofBytes(new TextEncoder().encode(text)),
         extractor: "t1",
         identifier,
         root: "test",

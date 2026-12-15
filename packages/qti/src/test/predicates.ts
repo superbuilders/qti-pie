@@ -21,7 +21,7 @@
  * `src/grammar/purity.test.ts` holds it to that, so it imports nothing of grizzle's but types.
  */
 import { regex as arkregex } from "arkregex";
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { Array as Arr, Option, Order, pipe, Predicate, Schema } from "effect";
 
 /**
@@ -687,7 +687,7 @@ export interface Closed {
  * @param members - The schema's members by name, its `relations`.
  * @returns The closed relations.
  */
-export const closedOf = (members: g.AnySchema["relations"]): Closed => {
+export const closedOf = (members: gSchema.AnySchema["relations"]): Closed => {
   const read = new Map<string, Option.Option<ClosedFacts>>();
 
   return {
@@ -1424,12 +1424,12 @@ export const fieldsOf = (side: StoredSide): readonly string[] => side.terms.map(
  * @param side - The side.
  * @returns The law side, its selection's conjuncts left out, as an outcome names it.
  */
-export const lawSideOf = (side: StoredSide): g.LawSide => ({
+export const lawSideOf = (side: StoredSide): gSchema.LawSide => ({
   relation: sourceOf(side).name,
   selection: { conjuncts: [] },
   terms: pipe(
     side.terms,
-    Arr.map((term): g.LawSide["terms"][number] =>
+    Arr.map((term): gSchema.LawSide["terms"][number] =>
       Predicate.isString(term)
         ? { field: term, kind: "field" }
         : { field: term.field, kind: "pred" },

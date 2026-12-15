@@ -21,7 +21,7 @@
  *
  * @module
  */
-import type * as R from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import { Effect } from "effect";
 import { isStaleConstraint } from "#ledger/stale.ts";
 
@@ -29,7 +29,7 @@ import { isStaleConstraint } from "#ledger/stale.ts";
  * Every failure a graded write's call can answer, whatever constraints its program can be refused for: grizzle
  * Next's `WriteError` of any constraint ids.
  */
-export type WriteFailure = R.WriteError<R.RefusalKeys>;
+export type WriteFailure = gRun.WriteError<gRun.RefusalKeys>;
 
 /**
  * A graded write refused because the state moved under its grade, the arm every graded driver

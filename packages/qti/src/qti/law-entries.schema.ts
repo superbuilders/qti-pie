@@ -1,4 +1,4 @@
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import type { lawTable } from "#qti/vocab/laws.ts"
 
 /**
@@ -25,7 +25,7 @@ import type { lawTable } from "#qti/vocab/laws.ts"
  * checks every name of both installations against all three bounds, and that no name is used twice
  * in one installation.
  */
-export type LawStatement = g.Constraint
+export type LawStatement = gSchema.Constraint
 
 /**
  * The law of the law table (`#qti/vocab/laws.ts`) each constraint a module files through

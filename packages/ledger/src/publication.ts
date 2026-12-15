@@ -35,7 +35,7 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
@@ -267,14 +267,14 @@ export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* r
 export interface ForeignReads<Trait, E, R> {
   /** pantry's `itemTraitsOf`: the traits of the items of the given packages. */
   readonly itemTraitsOf: (input: {
-    readonly packages: readonly { readonly package: Sha256 }[];
+    readonly packages: readonly { readonly package: gRun.Sha256 }[];
   }) => Effect.Effect<
-    Iterable<{ readonly package: Sha256; readonly path: string; readonly trait: Trait }>,
+    Iterable<{ readonly package: gRun.Sha256; readonly path: string; readonly trait: Trait }>,
     E,
     R
   >;
   /** {@link publisherOf}'s `recordedItemsOf`: one package's items that hold an application of a recorded class. */
-  readonly recordedItemsOf: (input: { readonly package: Sha256 }) => Effect.Effect<
+  readonly recordedItemsOf: (input: { readonly package: gRun.Sha256 }) => Effect.Effect<
     Iterable<{ readonly path: string }>,
     E,
     R
@@ -295,7 +295,7 @@ export interface ForeignReads<Trait, E, R> {
  */
 export const foreignRecordedOf = <
   Ref extends {
-    readonly itemPackage: Sha256;
+    readonly itemPackage: gRun.Sha256;
     readonly itemPath: string;
     readonly path: string;
     readonly start: bigint;

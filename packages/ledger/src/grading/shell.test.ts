@@ -7,7 +7,7 @@
  *
  * @module
  */
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { gradedWrite } from "#ledger/grading/shell.ts";
@@ -23,7 +23,7 @@ const staleId = "constraint qti_ledger.Graded_latest_save";
  * A write refused because the state moved under its grade: refused by a stale constraint, its
  * violating rows supplied by the concurrent change that moved it.
  */
-const stale: WriteFailure = new R.Refused({
+const stale: WriteFailure = new gRun.Refused({
   constraint: staleId,
   violating: { tag: "ConcurrentChange" },
 });
@@ -31,7 +31,7 @@ const stale: WriteFailure = new R.Refused({
 /**
  * A write refused by a constraint that says nothing of a moved state: a session's own key.
  */
-const refused: WriteFailure = new R.Refused({
+const refused: WriteFailure = new gRun.Refused({
   constraint: "key qti_ledger.ItemSession",
   violating: { tag: "ConcurrentChange" },
 });
@@ -39,7 +39,7 @@ const refused: WriteFailure = new R.Refused({
 /**
  * A failure that says nothing of a moved state: the server could not be reached.
  */
-const unavailable: WriteFailure = new R.Unavailable({
+const unavailable: WriteFailure = new gRun.Unavailable({
   detail: "connection refused",
   phase: "connect",
   retry: "safe",

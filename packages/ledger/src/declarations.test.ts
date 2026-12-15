@@ -16,7 +16,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -44,13 +44,13 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = learnerTypeOf("ProbeLearner", gSchema.regex("^[\\x20-\\x7E]{1,255}$"));
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
+const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user. */
-const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
+const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+const ClerkAccount = gSchema.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
 /** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
 /** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
@@ -79,8 +79,8 @@ const ledger = ledgerOf("probe", registry, learner);
  * mark. Its binding is otherwise whole, its mapping's learner column of its own type, so the mark is the one refusal.
  * Never called: the refusal is the type's.
  */
-const BareLearner = g.refinement("BareLearner", g.str.matching(g.regexDotAll("^.{1,255}$")));
-const BareAccount = g.relation("BareAccount", { clerk: ClerkUser, person: BareLearner }, (r) => [r.clerk]);
+const BareLearner = gSchema.refinement("BareLearner", gSchema.str.matching(gSchema.regexDotAll("^.{1,255}$")));
+const BareAccount = gSchema.relation("BareAccount", { clerk: ClerkUser, person: BareLearner }, (r) => [r.clerk]);
 export const bareLearnerRefused = () =>
   ledgerOf("bare", registry, {
     ...learner,

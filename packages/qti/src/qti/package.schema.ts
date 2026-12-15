@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
 import { Chars, CharsPattern, DocumentRoot, ExtractorVersion, MediaType, natural } from "#qti/qti/rosters.schema.ts"
@@ -9,7 +9,7 @@ import { Chars, CharsPattern, DocumentRoot, ExtractorVersion, MediaType, natural
  * republish under a stored name of other content, a subset of it included, meets `Package`'s key
  * with another payload and is refused, where its rows alone would read as unchanged.
  */
-export const Package = g.relation("Package", { digest: g.sha256, package: PackageName }, (r) => [r.package]);
+export const Package = gSchema.relation("Package", { digest: gSchema.sha256, package: PackageName }, (r) => [r.package]);
 
 /**
  * The package as a unit (grizzle's docs/schema.md, "Units"): every stored relation of a package's
@@ -19,7 +19,7 @@ export const Package = g.relation("Package", { digest: g.sha256, package: Packag
  * derived relations over a package's facts read them by reference and stay stored (docs/schema.md
  * "Derived tables", the sealed unit).
  */
-export const PackageUnit = g.lockGroup("Package", { package: PackageName }, g.writeOnce, g.keyed, g.kept);
+export const PackageUnit = gSchema.lockGroup("Package", { package: PackageName }, gSchema.writeOnce, gSchema.keyed, gSchema.kept);
 
 /**
  * The most UTF-8 bytes one stored text holds: 16 MiB, far above any document of the corpora (the
@@ -40,7 +40,7 @@ export const contentTextBytes = 16_777_216;
  * which the host's admission writes it in (PostgreSQL's text holds no NUL, and grizzle stores every
  * text as written). No pattern checks it in the database: the host judged it before it was written.
  */
-export const ContentText = boundedText(contentTextBytes, (bytes) => g.str.bytes(bytes));
+export const ContentText = boundedText(contentTextBytes, (bytes) => gSchema.str.bytes(bytes));
 
 /**
  * Each canonical text the store holds, once, keyed by `digest`, the SHA-256 of its UTF-8, which
@@ -55,9 +55,9 @@ export const ContentText = boundedText(contentTextBytes, (bytes) => g.str.bytes(
  * DESIGN-T-REVIEW): two statements could deadlock against a concurrent call that splits them the
  * other way, and in one statement an exact repeat resolves to `unchanged` under READ COMMITTED.
  */
-export const Content = g.relation("Content", g.withComputed({ text: ContentText }, (c) => ({
-    digest: g.computed(g.sha256, g.sha256Of(c.text)),
-    octets: g.computed(natural, g.cast(g.natural, g.octetLength(c.text))),
+export const Content = gSchema.relation("Content", gSchema.withComputed({ text: ContentText }, (c) => ({
+    digest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(c.text)),
+    octets: gSchema.computed(natural, gSchema.cast(gSchema.natural, gSchema.octetLength(c.text))),
   })), (r) => [r.digest]);
 
 /**
@@ -67,10 +67,10 @@ export const Content = g.relation("Content", g.withComputed({ text: ContentText 
  * keep their keys. No index is on `digest`: the same text beside other media or other reference
  * targets is another package (Neon r2 A-3), so no reader finds a package by its text alone.
  */
-export const Document = g.relation(
+export const Document = gSchema.relation(
     "Document",
     {
-      digest: g.sha256,
+      digest: gSchema.sha256,
       extractor: ExtractorVersion.one,
       identifier: QtiIdentifier,
       package: PackageName,
@@ -84,10 +84,10 @@ export const Document = g.relation(
  * Each media entry of a package, by its path: the SHA-256 of its bytes, which a content-addressed
  * bucket holds them under, and the type it is served as, which admission's media policy decided.
  */
-export const Media = g.relation(
+export const Media = gSchema.relation(
     "Media",
     {
-      mediaDigest: g.sha256,
+      mediaDigest: gSchema.sha256,
       mediaType: MediaType.one,
       package: PackageName,
       path: EntryPath,
@@ -99,7 +99,7 @@ export const Media = g.relation(
  * A multi-document package's manifest, the digest of its stored text. A one-document package
  * stores none: its manifest is derived on export.
  */
-export const PackageManifest = g.relation("PackageManifest", { digest: g.sha256, package: PackageName }, (r) => [r.package]);
+export const PackageManifest = gSchema.relation("PackageManifest", { digest: gSchema.sha256, package: PackageName }, (r) => [r.package]);
 
 /**
  * Each media entry a document references, by the document and the entry's path: every resolved
@@ -108,7 +108,7 @@ export const PackageManifest = g.relation("PackageManifest", { digest: g.sha256,
  * (Neon r2 B-5). A file read (`filesOf`) is one range scan of a document's rows, joined by key to
  * {@link Media}. An external URL is no row.
  */
-export const MediaReference = g.relation("MediaReference", { package: PackageName, path: EntryPath, target: EntryPath }, (r) => [r.package, r.path, r.target]);
+export const MediaReference = gSchema.relation("MediaReference", { package: PackageName, path: EntryPath, target: EntryPath }, (r) => [r.package, r.path, r.target]);
 
 /**
  * The most UTF-8 bytes a digital material's `mime-type` holds: RFC 6838's type and subtype names of
@@ -129,11 +129,11 @@ export const mimeTypeBytes = 255;
  * its `href` as written, and `target`, the package entry the href resolves to. A material with no
  * `mime-type` is refused at admission (rule `digital-material-mime-type`).
  */
-export const DigitalMaterial = g.relation(
+export const DigitalMaterial = gSchema.relation(
     "DigitalMaterial",
     {
       href: Chars,
-      mimeType: boundedText(mimeTypeBytes, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
+      mimeType: boundedText(mimeTypeBytes, (bytes) => gSchema.str.matchingWithin(CharsPattern, bytes)),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -161,18 +161,18 @@ export const packageRelations = {
 export const packageLawsByName = {
   "Package sealed": [PackageUnit],
   "Stored document": declared("Stored document", [
-    g.inclusion("Document_package_in_Package_package", g.hidden, g.on(Document, (x) => [x.package]), g.on(Package, (x) => [x.package])),
-    g.inclusion("Document_digest_in_Content_digest", g.hidden, g.on(Document, (x) => [x.digest]), g.on(Content, (x) => [x.digest])),
+    gSchema.inclusion("Document_package_in_Package_package", gSchema.hidden, gSchema.on(Document, (x) => [x.package]), gSchema.on(Package, (x) => [x.package])),
+    gSchema.inclusion("Document_digest_in_Content_digest", gSchema.hidden, gSchema.on(Document, (x) => [x.digest]), gSchema.on(Content, (x) => [x.digest])),
   ]),
   "Stored manifest": declared("Stored manifest", [
-    g.inclusion("PackageManifest_package_in_Package_package", g.hidden, g.on(PackageManifest, (x) => [x.package]), g.on(Package, (x) => [x.package])),
-    g.inclusion("PackageManifest_digest_in_Content_digest", g.hidden, g.on(PackageManifest, (x) => [x.digest]), g.on(Content, (x) => [x.digest])),
+    gSchema.inclusion("PackageManifest_package_in_Package_package", gSchema.hidden, gSchema.on(PackageManifest, (x) => [x.package]), gSchema.on(Package, (x) => [x.package])),
+    gSchema.inclusion("PackageManifest_digest_in_Content_digest", gSchema.hidden, gSchema.on(PackageManifest, (x) => [x.digest]), gSchema.on(Content, (x) => [x.digest])),
   ]),
   "Stored media": declared("Stored media", [
-    g.inclusion("Media_package_in_Package_package", g.hidden, g.on(Media, (x) => [x.package]), g.on(Package, (x) => [x.package])),
-    g.inclusion("MediaReference_package_path_in_Document_package_path", g.hidden, g.on(MediaReference, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
-    g.inclusion("MediaReference_package_target_in_Media_package_path", g.hidden, g.on(MediaReference, (x) => [x.package, x.target]), g.on(Media, (x) => [x.package, x.path])),
-    g.inclusion("DigitalMaterial_package_path_in_Document_package_path", g.hidden, g.on(DigitalMaterial, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
-    g.inclusion("DigitalMaterial_package_target_in_Media_package_path", g.hidden, g.on(DigitalMaterial, (x) => [x.package, x.target]), g.on(Media, (x) => [x.package, x.path])),
+    gSchema.inclusion("Media_package_in_Package_package", gSchema.hidden, gSchema.on(Media, (x) => [x.package]), gSchema.on(Package, (x) => [x.package])),
+    gSchema.inclusion("MediaReference_package_path_in_Document_package_path", gSchema.hidden, gSchema.on(MediaReference, (x) => [x.package, x.path]), gSchema.on(Document, (x) => [x.package, x.path])),
+    gSchema.inclusion("MediaReference_package_target_in_Media_package_path", gSchema.hidden, gSchema.on(MediaReference, (x) => [x.package, x.target]), gSchema.on(Media, (x) => [x.package, x.path])),
+    gSchema.inclusion("DigitalMaterial_package_path_in_Document_package_path", gSchema.hidden, gSchema.on(DigitalMaterial, (x) => [x.package, x.path]), gSchema.on(Document, (x) => [x.package, x.path])),
+    gSchema.inclusion("DigitalMaterial_package_target_in_Media_package_path", gSchema.hidden, gSchema.on(DigitalMaterial, (x) => [x.package, x.target]), gSchema.on(Media, (x) => [x.package, x.path])),
   ]),
 } as const;

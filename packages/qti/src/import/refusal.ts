@@ -17,7 +17,7 @@
  *
  * @module
  */
-import type * as R from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import { writeJson } from "@bjornpagen/grizzle-text/json";
 import { Array as Arr } from "effect";
 import type { RefusalWitness, RefusedLaw } from "#qti/package/refusal-origin.ts";
@@ -77,7 +77,7 @@ export const refusedLawOf = (constraint: string): typeof RefusedLaw.Type => {
  * @param violating - The refusal's `violating`.
  * @returns The witness.
  */
-const witnessOf = (violating: R.ViolatingRows<unknown>): typeof RefusalWitness.Type =>
+const witnessOf = (violating: gRun.ViolatingRows<unknown>): typeof RefusalWitness.Type =>
   violating.tag === "Confirmed"
     ? { _tag: "Confirmed", rows: Arr.map(violating.rows, ({ json }) => writeJson(json)) }
     : { _tag: "ConcurrentChange" };
@@ -117,7 +117,7 @@ const detailOf = (
  * @param error - Grizzle's refusal.
  * @returns The refusal.
  */
-export const refusalOf = (error: R.Refused | R.DomainRefused): ImportRefused => {
+export const refusalOf = (error: gRun.Refused | gRun.DomainRefused): ImportRefused => {
   if (error._tag === "DomainRefused") {
     return new ImportRefused({
       detail: `the database refused a value outside its column's domain ${error.schema}.${error.domain} (past its byte bound, or matching none of its patterns). Change the document so the value fits its column`,

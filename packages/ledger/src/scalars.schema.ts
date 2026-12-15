@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { BaseType } from "@qti-pie/qti/qti/rosters.schema.ts"
 import { someText } from "#ledger/keys.schema.ts"
 
@@ -7,7 +7,7 @@ import { someText } from "#ledger/keys.schema.ts"
  * themselves. Inside a {@link QtiValue} a double compares by its identity, the cell's one equality:
  * `-0` and `0` two values, every NaN one.
  */
-export const QtiFloat = g.float8;
+export const QtiFloat = gSchema.float8;
 
 /**
  * One single of a QTI value (QTI 3.0.1 information model §8.14, BaseTypeEnum): grizzle's typed sum
@@ -39,33 +39,33 @@ export const QtiFloat = g.float8;
  * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`. An integer of any size is
  * Next's `g.integral` (numeric with no typmod holding only integers, its values bigints), v1's `exactInteger`.
  */
-export const QtiValue = g.sum("QtiValue", BaseType, {
-  boolean: { value: g.bool },
+export const QtiValue = gSchema.sum("QtiValue", BaseType, {
+  boolean: { value: gSchema.bool },
   directedPair: { source: someText, target: someText },
   duration: { value: QtiFloat },
-  file: { contentType: someText, digest: g.sha256, name: someText },
+  file: { contentType: someText, digest: gSchema.sha256, name: someText },
   float: { value: QtiFloat },
   identifier: { value: someText },
-  integer: { value: g.integral },
+  integer: { value: gSchema.integral },
   pair: { greatest: someText, least: someText },
-  point: { x: g.integral, y: g.integral },
+  point: { x: gSchema.integral, y: gSchema.integral },
   string: { value: someText },
   uri: { value: someText },
 }, {
-  boolean: g.noCheck,
-  directedPair: g.noCheck,
-  duration: g.noCheck,
-  file: g.noCheck,
-  float: g.noCheck,
-  identifier: g.noCheck,
-  integer: g.noCheck,
+  boolean: gSchema.noCheck,
+  directedPair: gSchema.noCheck,
+  duration: gSchema.noCheck,
+  file: gSchema.noCheck,
+  float: gSchema.noCheck,
+  identifier: gSchema.noCheck,
+  integer: gSchema.noCheck,
   /**
    * A pair's two identifiers in code-point order, `least` first, so the two orders of one pair are one value
    * (§8.14, BaseTypeEnum: "pair - The association is undirected so (A,B) and (B,A) are equivalent"), judged by
    * the cell's own CHECK wherever a cell stands ("Least first").
    */
-  pair: g.armCheck((a) => g.le(a.least, a.greatest)),
-  point: g.noCheck,
-  string: g.noCheck,
-  uri: g.noCheck,
+  pair: gSchema.armCheck((a) => gSchema.le(a.least, a.greatest)),
+  point: gSchema.noCheck,
+  string: gSchema.noCheck,
+  uri: gSchema.noCheck,
 });

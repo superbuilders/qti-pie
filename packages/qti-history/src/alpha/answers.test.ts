@@ -14,7 +14,7 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -368,14 +368,14 @@ describe("answersOf", () => {
                 responseShifts: [{ offset: thousandths(offset), response: "SLIDER" }],
               };
               const answer = answersOf(renames, { OTHER: "1.5", SLIDER: write(posted) });
-              const got = g.Decimal.fromText(String(answer["SLIDER"]));
-              const expected = g.Decimal.fromText(thousandths(sum));
+              const got = gSchema.Decimal.fromText(String(answer["SLIDER"]));
+              const expected = gSchema.Decimal.fromText(thousandths(sum));
 
               assert.strictEqual(answer["OTHER"], "1.5", "an unshifted response stands");
               assert.isTrue(
                 got.tag === "Read" &&
                   expected.tag === "Read" &&
-                  g.Decimal.equals(got.value, expected.value),
+                  gSchema.Decimal.equals(got.value, expected.value),
                 String(answer["SLIDER"]),
               );
               assert.strictEqual(

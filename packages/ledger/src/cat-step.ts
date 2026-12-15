@@ -71,8 +71,8 @@ import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/proc
 import type { AnswerGrade, CompiledTest, MemberRef, Submitted } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
-import * as g from "@bjornpagen/grizzle/schema"
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { choiceSequences, shuffleSeed } from "@qti-pie/plate";
@@ -192,7 +192,7 @@ export interface CatRows {
     readonly section: bigint;
     readonly start: bigint;
   })[];
-  readonly package: Sha256;
+  readonly package: gRun.Sha256;
   readonly partEnds: readonly { readonly part: bigint }[];
   readonly parts: SubmitRows["parts"];
   readonly pending: SubmitRows["pending"];
@@ -203,7 +203,7 @@ export interface CatRows {
     readonly section: bigint;
     readonly value: string;
   }[];
-  readonly ranks: readonly (ItemOf & { readonly rank: Sha256 })[];
+  readonly ranks: readonly (ItemOf & { readonly rank: gRun.Sha256 })[];
   readonly readAt: bigint;
   readonly registrations: readonly {
     readonly engine: string;
@@ -254,7 +254,7 @@ export interface SectionRef {
   readonly n: bigint;
   readonly path: string;
   readonly section: bigint;
-  readonly testPackage: Sha256;
+  readonly testPackage: gRun.Sha256;
 }
 
 /**
@@ -296,9 +296,9 @@ export interface CatEnv<E, R> {
  */
 const sentPnpOf = (
   profile: AccessForAllPnp,
-): { readonly digest: Sha256; readonly text: string } => {
+): { readonly digest: gRun.Sha256; readonly text: string } => {
   const bytes = new TextEncoder().encode(writePnpDocument({ _tag: "access-for-all-pnp", profile }));
-  return { digest: Sha256.ofBytes(bytes), text: Base64.encode(bytes) };
+  return { digest: gRun.Sha256.ofBytes(bytes), text: Base64.encode(bytes) };
 };
 
 /**

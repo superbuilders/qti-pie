@@ -9,7 +9,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { PublishedRubric } from "@qti-pie/ledger/rubrics.ts";
 import type { Option } from "effect";
 import type { ChoiceSet, ChoiceShape, InteractionType } from "#qti-history/schema.ts";
@@ -22,8 +22,8 @@ import type { ChoiceSet, ChoiceShape, InteractionType } from "#qti-history/schem
  * @param extension - Its extension (`MediaUrl.extension`).
  * @returns The path.
  */
-export const mediaPathOf = (digest: g.Sha256, extension: string): string =>
-  `media/${g.Sha256.toHex(digest)}.${extension}`;
+export const mediaPathOf = (digest: gSchema.Sha256, extension: string): string =>
+  `media/${gSchema.Sha256.toHex(digest)}.${extension}`;
 
 /**
  * A choice identifier the conversion renamed, as `ChoiceRename` and `ResponseShape` store it: the
@@ -81,7 +81,7 @@ export interface MungedGapRename {
  * URI), which the caller puts before the write; a file the bucket already holds has none.
  */
 export interface MungedMedia {
-  readonly digest: g.Sha256;
+  readonly digest: gSchema.Sha256;
   readonly path: string;
   readonly put: Option.Option<Uint8Array>;
 }
@@ -94,7 +94,7 @@ export interface MungedMedia {
  */
 export interface MungedSourceSlot {
   readonly address: string;
-  readonly digest: g.Sha256;
+  readonly digest: gSchema.Sha256;
   readonly from: number;
   readonly to: number;
 }

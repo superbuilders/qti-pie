@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
 import { insertPackageOf, publishPoliciesOf } from "@qti-pie/qti/qti/logins.schema.ts";
@@ -14,15 +14,15 @@ import type { publishInputOf, ForeignReads } from "#ledger/publication.ts";
  * @param r - The relation.
  * @returns The relation parameter.
  */
-const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly" | "mutable">) => {
-  const caller = g.tuplesOf(r).relationParam;
+const packageRowsOf = <H extends gSchema.Heading>(r: gSchema.Relation<string, H, "insertOnly" | "mutable">) => {
+  const caller = gSchema.tuplesOf(r).relationParam;
   // The caller's heading without its attribute `package`, which every relation this takes has (its rows are one
   // package's): Object.fromEntries types its record by index, so the heading is named as what it is.
   const rest = Object.fromEntries(
     Object.entries(caller).filter(([attribute]) => attribute !== "package"),
   ) as Omit<typeof caller, "package">;
 
-  return g.relationParam(rest);
+  return gSchema.relationParam(rest);
 };
 
 /**
@@ -88,7 +88,7 @@ export const publisherOf = (
    * `RecordedApplication`), by the package's name: each item's path. A publish reads it, before
    * its write, for each other package its item refs name ({@link publishInputOf}).
    */
-  const recordedItemsOf = g
+  const recordedItemsOf = gSchema
     .query("recordedItemsOf", delivery.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -104,7 +104,7 @@ export const publisherOf = (
    * else the next is one above the highest, 1 for a family with none (the laws `Rubric versions
    * from 1 without a gap` and `One version a rubric's content`, `#ledger/rubrics.ts`).
    */
-  const rubricFamilyOf = g
+  const rubricFamilyOf = gSchema
     .query("rubricFamilyOf", delivery.layer)
     .params({ family: QtiIdentifier })
     .rule((r, p) => {
@@ -119,19 +119,19 @@ export const publisherOf = (
    * The first stratum beside the package's: its verdicts and the rubrics it applies and uses, each
    * of the package `package`, and the rubric families' rows, as the caller sends them.
    */
-  const verdicts = g
+  const verdicts = gSchema
     .transition(delivery.layer)
     .params({
       CompileVerdict: packageRowsOf(CompileVerdict),
-      RubricAllAny: g.tuplesOf(RubricAllAny),
+      RubricAllAny: gSchema.tuplesOf(RubricAllAny),
       RubricApplied: packageRowsOf(RubricApplied),
-      RubricCap: g.tuplesOf(RubricCap),
-      RubricCriterion: g.tuplesOf(RubricCriterion),
-      RubricKOfN: g.tuplesOf(RubricKOfN),
-      RubricRole: g.tuplesOf(RubricRole),
+      RubricCap: gSchema.tuplesOf(RubricCap),
+      RubricCriterion: gSchema.tuplesOf(RubricCriterion),
+      RubricKOfN: gSchema.tuplesOf(RubricKOfN),
+      RubricRole: gSchema.tuplesOf(RubricRole),
       RubricUse: packageRowsOf(RubricUse),
-      RubricVersion: g.tuplesOf(RubricVersion),
-      RubricWeight: g.tuplesOf(RubricWeight),
+      RubricVersion: gSchema.tuplesOf(RubricVersion),
+      RubricWeight: gSchema.tuplesOf(RubricWeight),
       package: PackageName,
     })
     .changes((u, p) => [
@@ -164,7 +164,7 @@ export const publisherOf = (
    * class, an own item's read over the rows the first stratum wrote, another package's as the
    * caller sends it, each of the package `package`.
    */
-  const recorded = g
+  const recorded = gSchema
     .transition(delivery.layer)
     .params({ RecordedItemRef: packageRowsOf(RecordedItemRef), package: PackageName })
     .changes((u) => [
@@ -183,11 +183,11 @@ export const publisherOf = (
       }),
     ]);
 
-  const publish = g.updateProgram(
+  const publish = gSchema.updateProgram(
     "publish",
     delivery.layer,
-    g.call,
-    g.parallel(insertPackageOf(delivery), g.sequential(verdicts, recorded)),
+    gSchema.call,
+    gSchema.parallel(insertPackageOf(delivery), gSchema.sequential(verdicts, recorded)),
     [],
     [],
     () => [],
@@ -204,22 +204,22 @@ export const publisherOf = (
    * relation takes no policy of its own: it is read through its body's. No relation of a learner:
    * it reaches none.
    */
-  const policies: ReadonlyArray<g.Policy> = [
+  const policies: ReadonlyArray<gSchema.Policy> = [
     ...publishPoliciesOf(delivery.relations),
-    g.policy(CompileVerdict, g.allTuples),
-    g.policy(RecordedItemRef, g.allTuples),
-    g.policy(RubricAllAny, g.allTuples),
-    g.policy(RubricApplied, g.allTuples),
-    g.policy(RubricCap, g.allTuples),
-    g.policy(RubricCriterion, g.allTuples),
-    g.policy(RubricKOfN, g.allTuples),
-    g.policy(RubricRole, g.allTuples),
-    g.policy(RubricUse, g.allTuples),
-    g.policy(RubricVersion, g.allTuples),
-    g.policy(RubricWeight, g.allTuples),
+    gSchema.policy(CompileVerdict, gSchema.allTuples),
+    gSchema.policy(RecordedItemRef, gSchema.allTuples),
+    gSchema.policy(RubricAllAny, gSchema.allTuples),
+    gSchema.policy(RubricApplied, gSchema.allTuples),
+    gSchema.policy(RubricCap, gSchema.allTuples),
+    gSchema.policy(RubricCriterion, gSchema.allTuples),
+    gSchema.policy(RubricKOfN, gSchema.allTuples),
+    gSchema.policy(RubricRole, gSchema.allTuples),
+    gSchema.policy(RubricUse, gSchema.allTuples),
+    gSchema.policy(RubricVersion, gSchema.allTuples),
+    gSchema.policy(RubricWeight, gSchema.allTuples),
   ];
 
-  const Publisher = g.principal(
+  const Publisher = gSchema.principal(
     "publisher",
     delivery.layer,
     [],
@@ -232,7 +232,7 @@ export const publisherOf = (
     [],
   );
 
-  const PublisherApp = g.loginRole(
+  const PublisherApp = gSchema.loginRole(
     "publisher_app",
     delivery.layer,
     [Publisher],

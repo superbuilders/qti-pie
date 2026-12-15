@@ -2,7 +2,7 @@
  * The long values `qti/long-values.db.test.ts` stores and exports, with PostgreSQL as the judge,
  * and the table sites whose identifier keys it holds to their bound.
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 
 /**
  * The UTF-8 bytes of each case's correct response: 433, the served item's; one past what a lone

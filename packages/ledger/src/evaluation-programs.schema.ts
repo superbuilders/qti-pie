@@ -34,7 +34,7 @@
  * @module
  */
 import { learnerPinOf } from "#ledger/ledger.schema.ts";
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
@@ -71,7 +71,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * read gave it, and the operator's place in the item's document.
    */
   const application = {
-    at: g.int8,
+    at: gSchema.int8,
     operator: f.OperatorEvaluation.heading.operator,
     package: f.ResponseSnapshot.heading.package,
     path: f.ResponseSnapshot.heading.path,
@@ -103,7 +103,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The call's replies whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the reply read.
    */
-  const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading) }).rule((r, p) => {
+  const pendingReplies = gSchema.query("pendingReplies", delivery.layer).params({ replies: gSchema.relationParam(replyHeading) }).rule((r, p) => {
     const replies = p.replies;
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const {
@@ -133,7 +133,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .select(g.eq(g.epochMicros(at), named))
+      .select(gSchema.eq(gSchema.epochMicros(at), named))
       .project({
         at,
         child,
@@ -152,7 +152,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The call's declines whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the decline read.
    */
-  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading) }).rule((r, p) => {
+  const pendingDeclines = gSchema.query("pendingDeclines", delivery.layer).params({ declines: gSchema.relationParam(declineHeading) }).rule((r, p) => {
     const declines = p.declines;
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const {
@@ -182,7 +182,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .select(g.eq(g.epochMicros(at), named))
+      .select(gSchema.eq(gSchema.epochMicros(at), named))
       .project({
         at,
         child,
@@ -197,7 +197,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       });
   });
 
-  const record = g.transition(delivery.layer).params({ replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
+  const record = gSchema.transition(delivery.layer).params({ replies: gSchema.relationParam(replyHeading), levels: gSchema.relationParam(levelHeading), feedbacks: gSchema.relationParam(feedbackHeading), declines: gSchema.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
       (r, p) => {
         const replied = pendingReplies.bind({ replies: p.replies });
         const {
@@ -267,12 +267,12 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           })
           .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .select(g.eq(g.epochMicros(at), named))
+          .select(gSchema.eq(gSchema.epochMicros(at), named))
           .project({
             at,
             child,
             criterion,
-            evaluated: g.transactionTimestamp,
+            evaluated: gSchema.transactionTimestamp,
             level,
             operator,
             package: pkg,
@@ -298,11 +298,11 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(pin.mapping, bindings)
           .atom(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
           .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .select(g.eq(g.epochMicros(at), named))
+          .select(gSchema.eq(gSchema.epochMicros(at), named))
           .project({
             at,
             child,
-            evaluated: g.transactionTimestamp,
+            evaluated: gSchema.transactionTimestamp,
             feedback,
             operator,
             package: pkg,

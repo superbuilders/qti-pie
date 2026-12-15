@@ -1,5 +1,5 @@
 import { PartEndBy } from "#ledger/sittings.schema.ts";
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
@@ -44,7 +44,7 @@ export const catSessionLawsOf = <const Root extends string, const Learner extend
   } = ledger.relations;
 
   /** The rules of CatSessionSection, one per arm of its union. */
-const CatSessionSectionRules = g
+const CatSessionSectionRules = gSchema
       .query("CatSessionSectionRules", ledger.layer)
       .rule((r) => {
         const { child, section, stage } = r.vars({ requested: CatSessionRequest }).requested;
@@ -69,12 +69,12 @@ const CatSessionSectionRules = g
    * Each candidate session of each sitting with its sitting's test: a request's, or an end's that
    * no request precedes (`unavailable`).
    */
-  const CatSessionSection = g.derivedRelation("CatSessionSection", (r) => { const source = CatSessionSectionRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path, section: row.section }).project({ package: row.package, path: row.path, section: row.section }) });
+  const CatSessionSection = gSchema.derivedRelation("CatSessionSection", (r) => { const source = CatSessionSectionRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path, section: row.section }).project({ package: row.package, path: row.path, section: row.section }) });
 
   /**
    * Each session request's registration, by its section and its number `n`.
    */
-  const CatSessionRegistration = g.derivedRelation(
+  const CatSessionRegistration = gSchema.derivedRelation(
     "CatSessionRegistration",
     (r) => {
       const { child, n, section, stage } = r.vars({ registeredRequest: CatSessionRequest }).registeredRequest;
@@ -90,7 +90,7 @@ const CatSessionSectionRules = g
   /**
    * Each session's registration with the engine its session names.
    */
-  const CatSessionEngine = g.derivedRelation(
+  const CatSessionEngine = gSchema.derivedRelation(
     "CatSessionEngine",
     (r) => {
       const { child, engine, section, stage } = r.vars({ engineSession: CatSession }).engineSession;
@@ -108,7 +108,7 @@ const CatSessionSectionRules = g
   /**
    * Each item a stage lists, by its section in its sitting's test and its identifier.
    */
-  const CatStagedItem = g.derivedRelation(
+  const CatStagedItem = gSchema.derivedRelation(
     "CatStagedItem",
     (r) => {
       const { child, item, section, stage } = r.vars({ stagedItem: CatStageItem }).stagedItem;
@@ -124,7 +124,7 @@ const CatSessionSectionRules = g
   /**
    * Each stage of a closing submission's answer: none may be.
    */
-  const ClosingStage = g.derivedRelation(
+  const ClosingStage = gSchema.derivedRelation(
     "ClosingStage",
     (r) => {
       const { child, s, section, stage } = r.vars({ closing: CatSubmissionClosing }).closing;
@@ -139,7 +139,7 @@ const CatSessionSectionRules = g
   /**
    * Each stage of the answer its engine ended its session at: none may be.
    */
-  const EngineEndStage = g.derivedRelation(
+  const EngineEndStage = gSchema.derivedRelation(
     "EngineEndStage",
     (r) => {
       const { child, s, section, stage } = r.vars({ engineEnd: CatSessionEnd }).engineEnd;
@@ -154,7 +154,7 @@ const CatSessionSectionRules = g
   /**
    * Each session ended `unavailable` that has a request: none may be.
    */
-  const UnavailableRequest = g.derivedRelation(
+  const UnavailableRequest = gSchema.derivedRelation(
     "UnavailableRequest",
     (r) => {
       const { child, s, section, stage } = r.vars({ unavailable: CatSessionEnd }).unavailable;
@@ -170,7 +170,7 @@ const CatSessionSectionRules = g
    * Each submission of an ended session, `s` its number and `ended` the number of submissions its
    * end counts.
    */
-  const SubmissionPastEnd = g.derivedRelation(
+  const SubmissionPastEnd = gSchema.derivedRelation(
     "SubmissionPastEnd",
     (r) => {
       const { child, s, section, stage } = r.vars({ endedSubmission: CatSubmission }).endedSubmission;
@@ -187,7 +187,7 @@ const CatSessionSectionRules = g
    * Each presentation of a pool item of an ended session's section, `at` its instant and `ended`
    * the session's end's.
    */
-  const PresentedAfterEnd = g.derivedRelation(
+  const PresentedAfterEnd = gSchema.derivedRelation(
     "PresentedAfterEnd",
     (r) => {
       const { at, child, package: pkg, path, stage } = r.vars({ poolPresented: TestPresented }).poolPresented;
@@ -214,7 +214,7 @@ const CatSessionSectionRules = g
    * Each session an administration's end withdrew, with its section's part: `at` its end's
    * instant.
    */
-  const WithdrawnPart = g.derivedRelation(
+  const WithdrawnPart = gSchema.derivedRelation(
     "WithdrawnPart",
     (r) => {
       const { at, child, section, stage } = r.vars({ withdrawnEnd: CatSessionEnd }).withdrawnEnd;
@@ -239,7 +239,7 @@ const CatSessionSectionRules = g
    * Each adaptive section of a test something follows: a member after it outside it, a static
    * member or another section's pool item, or a part after it.
    */
-  const followedSections = g
+  const followedSections = gSchema
     .query("followedSections", ledger.layer)
     .rule((r) => {
       const { package: pkg, path, section } = r.vars({ memberFollowed: AdaptiveSection }).memberFollowed;
@@ -248,7 +248,7 @@ const CatSessionSectionRules = g
       return r
         .atom(AdaptiveSection, { package: pkg, path, section })
         .atom(TestMember, { package: pkg, path, section: holder, start })
-        .select(g.and(g.lt(section, start), g.ne(holder, section)))
+        .select(gSchema.and(gSchema.lt(section, start), gSchema.ne(holder, section)))
         .project({ package: pkg, path, section });
     })
     .rule((r) => {
@@ -258,7 +258,7 @@ const CatSessionSectionRules = g
       return r
         .atom(AdaptiveSection, { package: pkg, path, section })
         .atom(TestPart, { package: pkg, path, start })
-        .select(g.lt(section, start))
+        .select(gSchema.lt(section, start))
         .project({ package: pkg, path, section });
     });
 
@@ -266,7 +266,7 @@ const CatSessionSectionRules = g
    * Each end of the session of its test's last adaptive section, one nothing follows, with the
    * section's part, the test's last: once that session ends nothing is left to present.
    */
-  const LastSectionEnd = g.derivedRelation(
+  const LastSectionEnd = gSchema.derivedRelation(
     "LastSectionEnd",
     (r) => {
       const { child, section, stage } = r.vars({ lastSectionEnd: CatSessionEnd }).lastSectionEnd;
@@ -286,7 +286,7 @@ const CatSessionSectionRules = g
    * Each withdrawn session beside its part's end: `at` the session's end's instant, `ended` the
    * part's.
    */
-  const WithdrawnAtPartEnd = g.derivedRelation(
+  const WithdrawnAtPartEnd = gSchema.derivedRelation(
     "WithdrawnAtPartEnd",
     (r) => {
       const { at, child, section, stage } = r.vars({ withdrawnAt: CatSessionEnd }).withdrawnAt;
@@ -312,7 +312,7 @@ const CatSessionSectionRules = g
   /**
    * Each closing submission of a session whose part an administration's end ended.
    */
-  const ClosingAtEventEnd = g.derivedRelation(
+  const ClosingAtEventEnd = gSchema.derivedRelation(
     "ClosingAtEventEnd",
     (r) => {
       const { child, s, section, stage } = r.vars({ eventClosing: CatSubmissionClosing }).eventClosing;
@@ -332,7 +332,7 @@ const CatSessionSectionRules = g
    * Each stage after the first whose part has ended: `at` its submission's claim, the instant of
    * its answer, and `ended` its part's end's.
    */
-  const StageAtPartEnd = g.derivedRelation(
+  const StageAtPartEnd = gSchema.derivedRelation(
     "StageAtPartEnd",
     (r) => {
       const { child, s, section, stage } = r.vars({ partStage: CatStage }).partStage;
@@ -355,7 +355,7 @@ const CatSessionSectionRules = g
    * Each reported attempt beside its submission's claim: `at` the attempt's instant, `claimed`
    * the claim's.
    */
-  const ReportedClaim = g.derivedRelation(
+  const ReportedClaim = gSchema.derivedRelation(
     "ReportedClaim",
     (r) => {
       const {
@@ -379,7 +379,7 @@ const CatSessionSectionRules = g
   /**
    * Each reported attempt's item by its session's section in its sitting's test.
    */
-  const ReportedPoolItem = g.derivedRelation(
+  const ReportedPoolItem = gSchema.derivedRelation(
     "ReportedPoolItem",
     (r) => {
       const {
@@ -401,7 +401,7 @@ const CatSessionSectionRules = g
   /**
    * Each item an outcome was reported of, by its session's section in its sitting's test.
    */
-  const CatOutcomeScope = g.derivedRelation(
+  const CatOutcomeScope = gSchema.derivedRelation(
     "CatOutcomeScope",
     (r) => {
       const { child, package: pkg, path, section, stage } = r.vars({ itemOutcome: CatOutcomeItem }).itemOutcome;
@@ -417,7 +417,7 @@ const CatSessionSectionRules = g
   /**
    * Each value of an outcome that is no record, with its tag: what its outcome's base type holds.
    */
-  const CatValueTag = g.derivedRelation(
+  const CatValueTag = gSchema.derivedRelation(
     "CatValueTag",
     (r) => {
       const { baseType, child, o, s, section, stage } = r.vars({ taggedValue: CatOutcomeValue }).taggedValue;
@@ -433,7 +433,7 @@ const CatSessionSectionRules = g
   /**
    * Each final sitting with a candidate session it requested that has not ended: none may be.
    */
-  const UnendedFinal = g.derivedRelation(
+  const UnendedFinal = gSchema.derivedRelation(
     "UnendedFinal",
     (r) => {
       const { child, stage } = r.vars({ finalSitting: SittingFinal }).finalSitting;
@@ -451,7 +451,7 @@ const CatSessionSectionRules = g
    * Each session incident of an answer whose status is outside the IM's vocabularies
    * (`statusTerm`) that records a status: none may, such a status having none to record.
    */
-  const SessionStatusTermWithStatus = g.derivedRelation(
+  const SessionStatusTermWithStatus = gSchema.derivedRelation(
     "SessionStatusTermWithStatus",
     (r) => {
       const { child, i, section, stage } = r.vars({ statusTermIncident: CatSessionIncidentInvalid }).statusTermIncident;
@@ -472,7 +472,7 @@ const CatSessionSectionRules = g
   /**
    * Each outcome the merge both fed and ignored: none may be.
    */
-  const FedAndIgnored = g.derivedRelation(
+  const FedAndIgnored = gSchema.derivedRelation(
     "FedAndIgnored",
     (r) => {
       const { child, o, s, section, stage } = r.vars({ ignoredFeed: CatOutcomeFeeds }).ignoredFeed;
@@ -487,7 +487,7 @@ const CatSessionSectionRules = g
   /**
    * Each outcome the merge neither fed nor ignored: none may be.
    */
-  const UnmergedOutcome = g.derivedRelation(
+  const UnmergedOutcome = gSchema.derivedRelation(
     "UnmergedOutcome",
     (r) => {
       const { child, o, s, section, stage } = r.vars({ unmerged: CatOutcome }).unmerged;
@@ -495,7 +495,7 @@ const CatSessionSectionRules = g
       return r
         .atom(CatOutcome, { child, o, s, section, stage })
         .select(
-          g.and(r.antijoin(CatOutcomeFeeds, { child, o, s, section, stage }),
+          gSchema.and(r.antijoin(CatOutcomeFeeds, { child, o, s, section, stage }),
           r.antijoin(CatOutcomeIgnored, { child, o, s, section, stage })),
         )
         .project({ child, o, s, section, stage });
@@ -505,7 +505,7 @@ const CatSessionSectionRules = g
   /**
    * Each feed of an outcome of the test, one of no item (`CatOutcomeItem`).
    */
-  const CatTestFeed = g.derivedRelation(
+  const CatTestFeed = gSchema.derivedRelation(
     "CatTestFeed",
     (r) => {
       const { child, o, s, section, stage, target } = r.vars({ testFeed: CatOutcomeFeeds }).testFeed;
@@ -520,7 +520,7 @@ const CatSessionSectionRules = g
   /**
    * Each feed of an outcome of an item, by the item's package and document.
    */
-  const CatItemFeed = g.derivedRelation(
+  const CatItemFeed = gSchema.derivedRelation(
     "CatItemFeed",
     (r) => {
       const { child, o, s, section, stage, target } = r.vars({ itemFeed: CatOutcomeFeeds }).itemFeed;
@@ -537,7 +537,7 @@ const CatSessionSectionRules = g
    * Each variable of the test an engine's report fed, with the engine of the session whose answer
    * reported it: one engine a variable, its owner (reading `cat-outcome-merge`).
    */
-  const CatTestOutcomeOwner = g.derivedRelation(
+  const CatTestOutcomeOwner = gSchema.derivedRelation(
     "CatTestOutcomeOwner",
     (r) => {
       const { child, o, s, section, stage, target } = r.vars({ ownedFeed: CatOutcomeFeeds }).ownedFeed;
@@ -552,7 +552,7 @@ const CatSessionSectionRules = g
   );
 
   /** The rules of FeedBesideLatest, one per arm of its union. */
-const FeedBesideLatestRules = g
+const FeedBesideLatestRules = gSchema
       .query("FeedBesideLatestRules", ledger.layer)
       .rule((r) => {
         const { child, o, s, section, stage, target } = r.vars({ testFed: CatOutcomeFeeds }).testFed;
@@ -604,7 +604,7 @@ const FeedBesideLatestRules = g
    * Each feed of a variable beside the variable's latest feed, of the test or of the feed's item:
    * `section`, `s` and `o` the feed's, `latestSection`, `latestS` and `latestO` the latest's.
    */
-  const FeedBesideLatest = g.derivedRelation("FeedBesideLatest", (r) => { const source = FeedBesideLatestRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, latestO: row.latestO, latestS: row.latestS, latestSection: row.latestSection, o: row.o, s: row.s, section: row.section, stage: row.stage, target: row.target }).project({ child: row.child, latestO: row.latestO, latestS: row.latestS, latestSection: row.latestSection, o: row.o, s: row.s, section: row.section, stage: row.stage, target: row.target }) });
+  const FeedBesideLatest = gSchema.derivedRelation("FeedBesideLatest", (r) => { const source = FeedBesideLatestRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, latestO: row.latestO, latestS: row.latestS, latestSection: row.latestSection, o: row.o, s: row.s, section: row.section, stage: row.stage, target: row.target }).project({ child: row.child, latestO: row.latestO, latestS: row.latestS, latestSection: row.latestSection, o: row.o, s: row.s, section: row.section, stage: row.stage, target: row.target }) });
 
   const relations = [
     CatSessionSection,
@@ -638,166 +638,166 @@ const FeedBesideLatestRules = g
   const laws = [
     named(
       "Session in an adaptive section of its test",
-      g.inclusion(
-        "CatSessionSection_package_path_section_in_AdaptiveSection", g.hidden, g.on(CatSessionSection, (x) => [x.package, x.path, x.section]),
-        g.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
+      gSchema.inclusion(
+        "CatSessionSection_package_path_section_in_AdaptiveSection", gSchema.hidden, gSchema.on(CatSessionSection, (x) => [x.package, x.path, x.section]),
+        gSchema.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
       ),
     ),
     named(
       "Session on a usable registration",
-      g.inclusion(
-        "CatSessionRegistration_package_path_section_n_in_CatSection", g.hidden, g.on(CatSessionRegistration, (x) => [x.package, x.path, x.section, x.n]),
-        g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
+      gSchema.inclusion(
+        "CatSessionRegistration_package_path_section_n_in_CatSection", gSchema.hidden, gSchema.on(CatSessionRegistration, (x) => [x.package, x.path, x.section, x.n]),
+        gSchema.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Session answers its request",
-      g.inclusion(
-        "CatSessionEngine_package_path_section_n_engine_in_CatSection", g.hidden, g.on(CatSessionEngine, (x) => [x.package, x.path, x.section, x.n, x.engine]),
-        g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
+      gSchema.inclusion(
+        "CatSessionEngine_package_path_section_n_engine_in_CatSection", gSchema.hidden, gSchema.on(CatSessionEngine, (x) => [x.package, x.path, x.section, x.n, x.engine]),
+        gSchema.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
       ),
     ),
     named(
       "Staged from the pool",
-      g.inclusion(
-        "CatStagedItem_package_path_section_item_in_AdaptivePoolItem", g.hidden, g.on(CatStagedItem, (x) => [x.package, x.path, x.section, x.item]),
-        g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.item]),
+      gSchema.inclusion(
+        "CatStagedItem_package_path_section_item_in_AdaptivePoolItem", gSchema.hidden, gSchema.on(CatStagedItem, (x) => [x.package, x.path, x.section, x.item]),
+        gSchema.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.item]),
       ),
     ),
     named(
       "Stage of an answer",
-      g.tupleConstraint("No_stage_of_a_closing_answer", g.hidden, ClosingStage, (c) => g.lt(c.s, c.s)),
+      gSchema.tupleConstraint("No_stage_of_a_closing_answer", gSchema.hidden, ClosingStage, (c) => gSchema.lt(c.s, c.s)),
     ),
     named(
       "End by engine at an answer",
-      g.tupleConstraint("No_stage_at_the_engines_end", g.hidden, EngineEndStage, (c) => g.lt(c.s, c.s)),
+      gSchema.tupleConstraint("No_stage_at_the_engines_end", gSchema.hidden, EngineEndStage, (c) => gSchema.lt(c.s, c.s)),
     ),
     named(
       "Session ended once",
-      g.tupleConstraint("Unavailable_never_requested", g.hidden, UnavailableRequest, (c) => g.lt(c.s, c.s)),
+      gSchema.tupleConstraint("Unavailable_never_requested", gSchema.hidden, UnavailableRequest, (c) => gSchema.lt(c.s, c.s)),
     ),
     named(
       "Session ended once",
-      g.tupleConstraint("No_submission_past_the_end", g.hidden, SubmissionPastEnd, (c) => g.le(c.s, c.ended)),
+      gSchema.tupleConstraint("No_submission_past_the_end", gSchema.hidden, SubmissionPastEnd, (c) => gSchema.le(c.s, c.ended)),
     ),
     named(
       "Nothing after a session's end",
-      g.tupleConstraint("No_pool_item_after_the_end", g.hidden, PresentedAfterEnd, (c) => g.le(c.at, c.ended)),
+      gSchema.tupleConstraint("No_pool_item_after_the_end", gSchema.hidden, PresentedAfterEnd, (c) => gSchema.le(c.at, c.ended)),
     ),
     named(
       "No stage after part end",
-      g.tupleConstraint("No_stage_after_part_end", g.hidden, StageAtPartEnd, (c) => g.lt(c.at, c.ended)),
+      gSchema.tupleConstraint("No_stage_after_part_end", gSchema.hidden, StageAtPartEnd, (c) => gSchema.lt(c.at, c.ended)),
     ),
     named(
       "Withdrawn at an administration's end",
-      g.inclusion(
-        "WithdrawnPart_child_stage_part_in_PartEnd_where", g.hidden, g.on(WithdrawnPart, (x) => [x.child, x.stage, x.part]),
-        g.on(
-          g.select(PartEnd, (p) => g.eq(p.by, PartEndBy.value.event)), (x) => [x.child, x.stage, x.part]),
+      gSchema.inclusion(
+        "WithdrawnPart_child_stage_part_in_PartEnd_where", gSchema.hidden, gSchema.on(WithdrawnPart, (x) => [x.child, x.stage, x.part]),
+        gSchema.on(
+          gSchema.select(PartEnd, (p) => gSchema.eq(p.by, PartEndBy.value.event)), (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Withdrawn at an administration's end",
-      g.tupleConstraint("Withdrawn_at_or_after_its_part_end", g.hidden, WithdrawnAtPartEnd, (c) =>
-        g.le(c.ended, c.at),
+      gSchema.tupleConstraint("Withdrawn_at_or_after_its_part_end", gSchema.hidden, WithdrawnAtPartEnd, (c) =>
+        gSchema.le(c.ended, c.at),
       ),
     ),
     named(
       "Withdrawn at an administration's end",
-      g.tupleConstraint("No_closing_at_an_administration_end", g.hidden, ClosingAtEventEnd, (c) =>
-        g.lt(c.s, c.s),
+      gSchema.tupleConstraint("No_closing_at_an_administration_end", gSchema.hidden, ClosingAtEventEnd, (c) =>
+        gSchema.lt(c.s, c.s),
       ),
     ),
     named(
       "Test ends with its last section",
-      g.inclusion(
-        "LastSectionEnd_child_stage_part_in_PartEnd_child_stage_part", g.hidden, g.on(LastSectionEnd, (x) => [x.child, x.stage, x.part]),
-        g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
+      gSchema.inclusion(
+        "LastSectionEnd_child_stage_part_in_PartEnd_child_stage_part", gSchema.hidden, gSchema.on(LastSectionEnd, (x) => [x.child, x.stage, x.part]),
+        gSchema.on(PartEnd, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Reported attempt processed",
-      g.tupleConstraint("Reported_before_its_claim", g.hidden, ReportedClaim, (c) => g.le(c.at, c.claimed)),
+      gSchema.tupleConstraint("Reported_before_its_claim", gSchema.hidden, ReportedClaim, (c) => gSchema.le(c.at, c.claimed)),
     ),
     named(
       "Reported attempt processed",
-      g.inclusion(
-        "ReportedPoolItem_in_AdaptivePoolItem", g.hidden, g.on(ReportedPoolItem, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
-        g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.itemPackage, x.document]),
+      gSchema.inclusion(
+        "ReportedPoolItem_in_AdaptivePoolItem", gSchema.hidden, gSchema.on(ReportedPoolItem, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
+        gSchema.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.itemPackage, x.document]),
       ),
     ),
     named(
       "Outcome of a pool item",
-      g.inclusion(
-        "CatOutcomeScope_in_AdaptivePoolItem", g.hidden, g.on(CatOutcomeScope, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
-        g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.itemPackage, x.document]),
+      gSchema.inclusion(
+        "CatOutcomeScope_in_AdaptivePoolItem", gSchema.hidden, gSchema.on(CatOutcomeScope, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
+        gSchema.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.itemPackage, x.document]),
       ),
     ),
     named(
       "Values of an outcome",
-      g.inclusion(
-        "CatValueTag_in_CatOutcomeBaseType", g.hidden, g.on(CatValueTag, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
-        g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
+      gSchema.inclusion(
+        "CatValueTag_in_CatOutcomeBaseType", gSchema.hidden, gSchema.on(CatValueTag, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
+        gSchema.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
       ),
     ),
     named(
       "Final after the engines",
-      g.tupleConstraint("Final_after_the_engines", g.hidden, UnendedFinal, (c) => g.lt(c.n, c.n)),
+      gSchema.tupleConstraint("Final_after_the_engines", gSchema.hidden, UnendedFinal, (c) => gSchema.lt(c.n, c.n)),
     ),
     named(
       "Status of its kind",
-      g.tupleConstraint("Session_status_term_without_status", g.hidden, SessionStatusTermWithStatus, (c) =>
-        g.lt(c.i, c.i),
+      gSchema.tupleConstraint("Session_status_term_without_status", gSchema.hidden, SessionStatusTermWithStatus, (c) =>
+        gSchema.lt(c.i, c.i),
       ),
     ),
     named(
       "Feeds its scope",
-      g.tupleConstraint("Fed_or_ignored_not_both", g.hidden, FedAndIgnored, (c) => g.lt(c.o, c.o)),
+      gSchema.tupleConstraint("Fed_or_ignored_not_both", gSchema.hidden, FedAndIgnored, (c) => gSchema.lt(c.o, c.o)),
     ),
     named(
       "Feeds its scope",
-      g.tupleConstraint("Every_outcome_merged", g.hidden, UnmergedOutcome, (c) => g.lt(c.o, c.o)),
+      gSchema.tupleConstraint("Every_outcome_merged", gSchema.hidden, UnmergedOutcome, (c) => gSchema.lt(c.o, c.o)),
     ),
-    named("One owner a test outcome", g.key("CatTestOutcomeOwner_key", g.hidden, g.on(CatTestOutcomeOwner, (x) => [x.child, x.stage, x.target]))),
+    named("One owner a test outcome", gSchema.key("CatTestOutcomeOwner_key", gSchema.hidden, gSchema.on(CatTestOutcomeOwner, (x) => [x.child, x.stage, x.target]))),
     named(
       "One latest engine value",
-      g.inclusion(
-        "CatTestFeed_child_stage_target_in_CatTestOutcomeLatest", g.hidden, g.on(CatTestFeed, (x) => [x.child, x.stage, x.target]),
-        g.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.target]),
+      gSchema.inclusion(
+        "CatTestFeed_child_stage_target_in_CatTestOutcomeLatest", gSchema.hidden, gSchema.on(CatTestFeed, (x) => [x.child, x.stage, x.target]),
+        gSchema.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.target]),
       ),
     ),
     named(
       "One latest engine value",
-      g.inclusion(
-        "CatItemFeed_in_CatItemOutcomeLatest", g.hidden, g.on(CatItemFeed, (x) => [x.child, x.stage, x.package, x.path, x.target]),
-        g.on(CatItemOutcomeLatest, (x) => [x.child, x.stage, x.package, x.path, x.target]),
+      gSchema.inclusion(
+        "CatItemFeed_in_CatItemOutcomeLatest", gSchema.hidden, gSchema.on(CatItemFeed, (x) => [x.child, x.stage, x.package, x.path, x.target]),
+        gSchema.on(CatItemOutcomeLatest, (x) => [x.child, x.stage, x.package, x.path, x.target]),
       ),
     ),
     named(
       "One latest engine value",
-      g.inclusion(
-        "CatTestOutcomeLatest_in_CatTestFeed", g.hidden, g.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
-        g.on(CatTestFeed, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
+      gSchema.inclusion(
+        "CatTestOutcomeLatest_in_CatTestFeed", gSchema.hidden, gSchema.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
+        gSchema.on(CatTestFeed, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
       ),
     ),
     named(
       "One latest engine value",
-      g.inclusion(
-        "CatItemOutcomeLatest_in_CatItemFeed", g.hidden, g.on(
+      gSchema.inclusion(
+        "CatItemOutcomeLatest_in_CatItemFeed", gSchema.hidden, gSchema.on(
           CatItemOutcomeLatest, (x) => [x.child, x.stage, x.section, x.s, x.o, x.package, x.path, x.target]),
-        g.on(CatItemFeed, (x) => [x.child, x.stage, x.section, x.s, x.o, x.package, x.path, x.target]),
+        gSchema.on(CatItemFeed, (x) => [x.child, x.stage, x.section, x.s, x.o, x.package, x.path, x.target]),
       ),
     ),
     named(
       "One latest engine value",
-      g.tupleConstraint("No_feed_past_its_latest", g.hidden, FeedBesideLatest, (c) =>
-        g.or(
-          g.lt(c.section, c.latestSection),
-          g.and(g.eq(c.section, c.latestSection), g.lt(c.s, c.latestS)),
-          g.and(
-            g.eq(c.section, c.latestSection),
-            g.eq(c.s, c.latestS),
-            g.le(c.o, c.latestO),
+      gSchema.tupleConstraint("No_feed_past_its_latest", gSchema.hidden, FeedBesideLatest, (c) =>
+        gSchema.or(
+          gSchema.lt(c.section, c.latestSection),
+          gSchema.and(gSchema.eq(c.section, c.latestSection), gSchema.lt(c.s, c.latestS)),
+          gSchema.and(
+            gSchema.eq(c.section, c.latestSection),
+            gSchema.eq(c.s, c.latestS),
+            gSchema.le(c.o, c.latestO),
           ),
         ),
       ),
@@ -808,10 +808,10 @@ const FeedBesideLatestRules = g
        * A reported item's attempt is a processed attempt of its session, at that attempt's own
        * instant: no writer can store a CatSubmissionAttempt at any other `at`.
        */
-      g.inclusion(
-        "CatSubmissionAttempt_in_ProcessedAttempt", g.hidden,
-        g.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-        g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+      gSchema.inclusion(
+        "CatSubmissionAttempt_in_ProcessedAttempt", gSchema.hidden,
+        gSchema.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        gSchema.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
       ),
     ),
   ] as const;
