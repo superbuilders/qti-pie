@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { anyText } from "#ledger/keys.schema.ts"
+import { anyText, DecisionSeed } from "#ledger/keys.schema.ts"
 
 /**
  * HMAC-SHA256 (RFC 2104) of a text message under a text key, each its UTF-8 bytes: plate's `keyedDigest`
@@ -36,7 +36,7 @@ end `,
  */
 export const orderingRank = g.fn(
   "orderingRank",
-  { decision: g.uuid, identifier: anyText, package: g.sha256 },
+  { decision: DecisionSeed, identifier: anyText, package: g.sha256 },
   g.sha256,
   g.sql,
   g.immutable,
