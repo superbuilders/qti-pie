@@ -10,7 +10,7 @@
  */
 import { regex } from "arkregex";
 import { element, int } from "@bjornpagen/testing/gen";
-import { parsedNumericBytes } from "#qti/test/legacy-limits.ts";
+import { identifierBytes } from "#qti/qti/limits.ts";
 import {
   passageAt,
   replaceDrawn,
@@ -25,6 +25,11 @@ import type { Mutation } from "#qti/test/oracle-complete/mutation.ts";
  * The every-relation item.
  */
 const item = "items/item.xml";
+
+/**
+ * The every-relation bank, a standalone section document.
+ */
+const section = "section.xml";
 
 /**
  * The every-relation manifest.
@@ -354,14 +359,11 @@ export const packageMutations = {
     '  <xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="fragment.xml"/>\n  <p id="fragment-note"',
   ]),
   /**
-   * Key text bound (the stated limit, reading `key-text-length`): the item's division's
-   * aria-valuemin, an `xs:decimal` of zeros past `parsedNumericBytes`, the most `Text.parseNumeric`
-   * reads (`AriaBounds.min`), each digit one byte, its value 0, so its range holds and the bound
-   * alone refuses it. A foreign element's names are bounded at half and a text a query matches at
-   * all of `matchedTextBytes`, a quarter of a gigabyte, which no drawn package reaches; a path, a
-   * prefix, an open attribute's names, an IDREF's token, an ID and an identifier a key holds are
-   * each held to its key text type's bound (`#qti/qti/limits.ts`), and an href as written to
-   * none.
+   * Key text bound (the stated limit, reading `key-text-length`): the bank's first item ref given a
+   * `category` of one token past `identifierBytes` (`TestIdentifierBytes.bytes`), each letter one
+   * byte, a QTI identifier no other law reads, so the bound alone refuses it. A path, a prefix, an
+   * open attribute's names, an IDREF's token, an ID and every other identifier a key holds are each
+   * held to its key text type's bound (`#qti/qti/limits.ts`), and an href as written to none.
    */
   "Key text bound": {
     law: "Key text bound",
@@ -370,11 +372,11 @@ export const packageMutations = {
       (source) =>
         withText(
           entries,
-          item,
+          section,
           replaceOnce(
-            textOf(entries, item),
-            'aria-valuemin="0" aria-valuemax="10"',
-            `aria-valuemin="${"0".repeat(parsedNumericBytes + 1 + source.draw(int(0, 40)))}" aria-valuemax="10"`,
+            textOf(entries, section),
+            '<qti-assessment-item-ref identifier="item1"',
+            `<qti-assessment-item-ref category="${"c".repeat(identifierBytes + 1 + source.draw(int(0, 40)))}" identifier="item1"`,
           ),
         ),
     over: "package",

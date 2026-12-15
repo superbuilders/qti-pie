@@ -83,10 +83,8 @@ type DisjointFromLaws<Rules extends string> = [
 
 /**
  * The rules that name a stated limit of the representation, never a law of the specification:
- * `key-text-bound` is a bound on a text the store holds (`src/qti/limits.ts`), PostgreSQL's: the
- * regex engine's and the decimal parse's on a text a query matches or parses (`matchedText`, a
- * foreign element's names at `foreignNameBytes`, which a query matches as one expanded name, and
- * `parsedNumericBytes`); `href-form` an href the importer reads no name from (reading
+ * `key-text-bound` is a bound on a text a key holds, the bytes its field's declared type states
+ * (`src/qti/limits.ts`); `href-form` an href the importer reads no name from (reading
  * `href-resolution`, `overlays/package.ts` `Limit`); and `data-ssml-text` a `data-ssml` value one
  * of whose decoded strings holds U+0000 or an unpaired surrogate, which no text of the store holds
  * (`DataSsmlText`, `#qti/qti/data-ssml.ts`).

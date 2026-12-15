@@ -135,14 +135,6 @@ import { attributeDeclarations } from "#qti/vocab/inventory/attributes.ts";
 import type { Domain, WhiteSpace } from "#qti/vocab/inventory/types.ts";
 import { entryPathBytes, identifierBytes, utf8Length } from "#qti/qti/limits.ts";
 import {
-  foreignNameBytes,
-  langTextBytes,
-  literalTextBytes,
-  matchedTextBytes,
-  namespaceNameBytes,
-  parsedNumericBytes,
-} from "#qti/test/legacy-limits.ts";
-import {
   admittedOf as admittedChildrenOf,
   arityOf,
   contentEnds,
@@ -2248,17 +2240,6 @@ const decimalForm = arkregex(
 );
 
 /**
- * Whether a form is an `xs:decimal` whose collapsed text is past the bytes `Text.parseNumeric`
- * reads, `parsedNumericBytes` (`#qti/qti/limits.ts`): a text that can name a decimal
- * PostgreSQL's numeric does not hold, which no rule orders.
- *
- * @param form - The form as written.
- * @returns Whether it is.
- */
-const pastParsedDecimal = (form: string): boolean =>
-  decimalForm.test(collapsed(form)) && utf8Length(collapsed(form)) > parsedNumericBytes;
-
-/**
  * Order two `xs:decimal` lexical forms exactly, by the values XML Schema 1.1's decimalLexicalMap
  * gives them (Part 2 §3.3.3.1 and §E.1): each form's digits, signed, over ten to the count of its
  * fraction digits, of any digits.
@@ -2858,16 +2839,6 @@ const attributeBreaches = (
 };
 
 /**
- * Whether a text is past the most a text a query reads by a pattern holds (`matchedText`): a value
- * the schema copies into a field of that type, refused by its type before any law of the
- * specification reads it.
- *
- * @param value - The text.
- * @returns Whether its UTF-8 bytes are past `matchedTextBytes`.
- */
-const overKeyText = (value: string): boolean => utf8Length(value) > matchedTextBytes;
-
-/**
  * The package's manifest's path: its one `imsmanifest.xml`, at its root (IMS Content Packaging
  * 1.2).
  */
@@ -2897,15 +2868,6 @@ const documentTypeOf = (view: View, laws: Laws): string => {
       ?.type ?? ""
   );
 };
-
-/**
- * The ARIA bounds "Aria value range" parses, by name, each with the field of `AriaBounds`
- * (`#qti/qti/overlay-queries/interaction.ts`) that holds it.
- */
-const ariaFields: ReadonlyMap<string, string> = new Map([
-  ["aria-valuemax", "AriaBounds.max"],
-  ["aria-valuemin", "AriaBounds.min"],
-]);
 
 /**
  * The sources, collapsed, of the LOM vocabulary's terms (reading `lom-learning-resource-type`):
@@ -2987,22 +2949,6 @@ const writtenPatternOf = (view: View, node: FoldedNode<Composed>): Option.Option
 };
 
 /**
- * The kinds of the lookup tables, whose `default-value` a `LookupValue` holds.
- */
-const lookupTableKindSet: ReadonlySet<string> = new Set([
-  "qti-interpolation-table",
-  "qti-match-table",
-]);
-
-/**
- * The kinds of the lookup tables' entries, whose `target-value` a `LookupValue` holds.
- */
-const lookupEntryKindSet: ReadonlySet<string> = new Set([
-  "qti-interpolation-table-entry",
-  "qti-match-table-entry",
-]);
-
-/**
  * The identifiers a check holds within a key text's bound where a view keys them, each an
  * attribute's value, collapsed: each declaration's `identifier` (`DeclaredIdentifierText`,
  * `#qti/qti/names.ts`), and each test's and each variable mapping's `target-identifier`
@@ -3040,29 +2986,13 @@ const checkedIdentifiers: readonly {
 
 /**
  * Collect the texts of a document the schema holds in a key, each with the field that holds it, its
- * node, and the bound of that field's type (`#qti/qti/limits.ts`):
- *
- * - The texts the host writes from the document where they stand, each at its type's bound (a
- *   namespace prefix and an open attribute's names are held by their SHA-256s, of any length): each
- *   choice's and hottext's identifier (`Choice.identifier`, `Hottext.identifier`,
- *   `identifierBytes`), each interaction's binding that names a variable
- *   (`BindingName.identifier`), and each identifier a check holds where a view keys it
- *   ({@link checkedIdentifiers}), an item ref's `category` tokens among them
- *   (`TestIdentifierBytes.bytes`);
- * - Each language tag a view keys, case-folded, at `langTextBytes`: every `xml:lang` that states one
- *   (`LangValue.value`) and every `lom:language` of a `general` category
- *   (`RecordNode.stringValue`);
- * - Each map key and lookup value, as written, at `literalTextBytes` (`TableKeyText.text`): a
- *   `qti-map-entry`'s `map-key`, a lookup table entry's `target-value` and a lookup table's
- *   `default-value`;
- * - As a parse's operand, each ARIA bound of an element that writes both that is an `xs:decimal`
- *   ({@link ariaFields}), at `parsedNumericBytes`;
- * - A foreign element's namespace name and local name (`OpenElementName.namespace`,
- *   `OpenElementName.local`), each at `foreignNameBytes`, half of the regex engine's bytes, within
- *   which a query matches the two as one expanded name, and which no key holds;
- * - And the namespace name of each element that holds an open attribute
- *   (`OpenAttribute.elementNamespace`), its foreign namespace or its kind's, at
- *   `namespaceNameBytes`, which its key holds it to.
+ * node, and the bound of that field's type (`#qti/qti/limits.ts`): the texts the host writes from
+ * the document where they stand, each at its type's bound (a namespace prefix and an open
+ * attribute's names are held by their SHA-256s, of any length): each choice's and hottext's
+ * identifier (`Choice.identifier`, `Hottext.identifier`, `identifierBytes`), each interaction's
+ * binding that names a variable (`BindingName.identifier`), and each identifier a check holds where
+ * a view keys it ({@link checkedIdentifiers}), an item ref's `category` tokens among them
+ * (`TestIdentifierBytes.bytes`).
  *
  * An entry's path is the package's ({@link packageBreaches}), held to `entryPathBytes` there.
  *
@@ -3129,68 +3059,6 @@ const keyTexts = (
                 value: token,
               })),
           )
-        : [],
-    ),
-    ...view.rows.attributes.flatMap(({ lexical, name, start }) =>
-      name === "xml:lang" && collapsed(lexical) !== ""
-        ? [
-            {
-              bound: langTextBytes,
-              field: "LangValue.value",
-              node: start,
-              value: collapsed(lexical),
-            },
-          ]
-        : [],
-    ),
-    ...view.members.flatMap((node) =>
-      node.kind === "lom:language" && view.byStart.get(node.parent)?.kind === "lom:general"
-        ? [
-            {
-              bound: langTextBytes,
-              field: "RecordNode.stringValue",
-              node: node.start,
-              value: contentOf(view, node.start),
-            },
-          ]
-        : [],
-    ),
-    ...view.rows.attributes.flatMap(({ kind, lexical, name, start }) =>
-      (name === "map-key" && kind === "qti-map-entry") ||
-      (name === "target-value" && lookupEntryKindSet.has(kind)) ||
-      (name === "default-value" && lookupTableKindSet.has(kind))
-        ? [{ bound: literalTextBytes, field: "TableKeyText.text", node: start, value: lexical }]
-        : [],
-    ),
-    ...view.rows.attributes.flatMap(({ lexical, name, start }) => {
-      const ariaField = ariaFields.get(name);
-      const paired = view.rows.attributes.some(
-        (other) => other.start === start && other.name !== name && ariaFields.has(other.name),
-      );
-
-      return ariaField !== undefined && paired && decimalForm.test(collapsed(lexical))
-        ? [{ bound: parsedNumericBytes, field: ariaField, node: start, value: collapsed(lexical) }]
-        : [];
-    }),
-    ...view.rows.openElementNames.flatMap(({ local, namespace, start }) => [
-      {
-        bound: foreignNameBytes,
-        field: "OpenElementName.namespace",
-        node: start,
-        value: namespace,
-      },
-      { bound: foreignNameBytes, field: "OpenElementName.local", node: start, value: local },
-    ]),
-    ...view.members.flatMap((node) =>
-      (view.openAttributesOf.get(node.start)?.length ?? 0) > 0
-        ? [
-            {
-              bound: namespaceNameBytes,
-              field: "OpenAttribute.elementNamespace",
-              node: node.start,
-              value: Option.getOrElse(namespaceOf(view, laws.grammar, node), () => ""),
-            },
-          ]
         : [],
     ),
   ];
@@ -3434,10 +3302,7 @@ const wholeBreaches = (
     ...rows.nodes.flatMap((node) => {
       const compiled = checkedTextOf(laws, node);
 
-      return Option.exists(
-        compiled,
-        (held) => !overKeyText(node.stringValue) && !held.regex.test(node.stringValue),
-      )
+      return Option.exists(compiled, (held) => !held.regex.test(node.stringValue))
         ? [
             breach("TextDomain", {
               ...governsKeys(node.governs),
@@ -3684,20 +3549,14 @@ const typedFormHolds = (baseType: string, text: string): boolean =>
  * value): a map key, a table entry's target or a table's default, read as written for `string` and
  * for every other base type after XML Schema's `collapse`, the whitespace facet each typed simple
  * type fixes (XML Schema 1.0 Part 2 §4.3.6; reading `typed-value-whitespace`), so `" 3 "` is the
- * integer 3. QTI bounds no such value; the database holds each as a `LiteralText` (`MapKey`,
- * `LookupValue`), a text past `literalTextBytes` the empty text of its byte guard, which "Key text
- * bound" refuses beside this law ({@link keyTexts}), and the law reads that text as the database
- * holds it.
+ * integer 3. QTI bounds no such value, and the law reads it of any length.
  *
  * @param baseType - The value's base type, its declaration's.
  * @param text - The attribute's lexical form.
  * @returns Whether it is one.
  */
-const typedAttributeHolds = (baseType: string, text: string): boolean => {
-  const held = utf8Length(text) > literalTextBytes ? "" : text;
-
-  return typedFormHolds(baseType, baseType === "string" ? held : collapsed(held));
-};
+const typedAttributeHolds = (baseType: string, text: string): boolean =>
+  typedFormHolds(baseType, baseType === "string" ? text : collapsed(text));
 
 /**
  * Decide whether an element's text is a lexical form of a base type, as reading
@@ -4212,18 +4071,15 @@ const equalTolerance: OverlayLaw = (node, overlay) => {
 };
 
 /**
- * An element's `aria-valuemax` below its `aria-valuemin` breaks Aria value range. A bound past the
- * parse's bytes is refused under "Key text bound" ({@link keyTexts}), and the pair holds this law
- * by its own arm.
+ * An element's `aria-valuemax` below its `aria-valuemin` breaks Aria value range, each read exactly
+ * as the decimal it names, of any digits ({@link decimalBelow}).
  */
 const ariaValueBounds: OverlayLaw = (node, overlay) =>
   Option.all([
     valueOf(overlay.view, node.start, "aria-valuemin"),
     valueOf(overlay.view, node.start, "aria-valuemax"),
   ]).pipe(
-    Option.filter(
-      ([min, max]) => !pastParsedDecimal(min) && !pastParsedDecimal(max) && decimalBelow(max, min),
-    ),
+    Option.filter(([min, max]) => decimalBelow(max, min)),
     Option.map(([min, max]): Finding => ({
       keys: { max: collapsed(max), min: collapsed(min) },
       law: "Aria value range",
