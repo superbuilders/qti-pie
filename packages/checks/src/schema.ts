@@ -1044,54 +1044,35 @@ export const readerReads = [
 export const loaderWrites = [closePull, loadPullPage, openPull] as const;
 
 /**
- * A read of every stored relation whole, every attribute of every row: what v1's roles granted
- * both principals (`g.wholeEntriesOf`-style entries naming each relation whole).
- *
- * @param principal - The principal granted the reads.
- * @returns One read policy for each stored relation.
+ * The loader's rows: every row of each stored relation, the eight its writes insert into. Its
+ * privileges are what its programs touch (grizzle's derived least privilege): `openPull` inserts a
+ * pull, `loadPullPage` a page's subjects, gates, runs, tests, kept-apart records and refusals, and
+ * `closePull` a pull's done fact, each insert's laws probing the relations they name. `CheckCode`, a
+ * constant, takes none.
  */
-const readsWhole = (principal: g.Principal): ReadonlyArray<g.Policy> => [
-  g.readPolicy(principal, Pull, (r) => [r.kind, r.registry, r.source, r.store], g.allTuples),
-  g.readPolicy(principal, PullDone, (r) => [r.refused, r.source, r.store, r.tests], g.allTuples),
-  g.readPolicy(
-    principal,
-    PullTest,
-    (r) => [r.digest, r.registry, r.source, r.store, r.test],
-    g.allTuples,
-  ),
-  g.readPolicy(principal, Ran, (r) => [r.check, r.digest], g.allTuples),
-  g.readPolicy(principal, Refusal, (r) => [r.check, r.code, r.digest, r.path, r.why], g.allTuples),
-  g.readPolicy(
-    principal,
-    RefusedRecord,
-    (r) => [r.digest, r.identifier, r.line, r.reason, r.source, r.store],
-    g.allTuples,
-  ),
-  g.readPolicy(
-    principal,
-    Subject,
-    (r) => [r.digest, r.gated, r.ran, r.refusals, r.registry, r.test],
-    g.allTuples,
-  ),
-  g.readPolicy(principal, SubjectGate, (r) => [r.digest, r.grade], g.allTuples),
+const loaderPolicies: ReadonlyArray<g.Policy> = [
+  g.policy(Pull, g.allTuples),
+  g.policy(PullDone, g.allTuples),
+  g.policy(PullTest, g.allTuples),
+  g.policy(Ran, g.allTuples),
+  g.policy(Refusal, g.allTuples),
+  g.policy(RefusedRecord, g.allTuples),
+  g.policy(Subject, g.allTuples),
+  g.policy(SubjectGate, g.allTuples),
 ];
 
 /**
- * An insert into every stored relation, any tuple: v1's loader role's `g.writesUnder("insert",
- * ...)` over each.
- *
- * @param principal - The principal granted the inserts.
- * @returns One insert policy for each stored relation.
+ * The reader's rows: every row of the six stored relations its reads reach (pulls, done facts,
+ * tests, runs, refusals and kept-apart records). No read reaches `Subject` or `SubjectGate`, so it
+ * holds no policy over them: one would be dead (grizzle's DeadPolicy).
  */
-const insertsWhole = (principal: g.Principal): ReadonlyArray<g.Policy> => [
-  g.insertPolicy(principal, Pull, g.allTuples),
-  g.insertPolicy(principal, PullDone, g.allTuples),
-  g.insertPolicy(principal, PullTest, g.allTuples),
-  g.insertPolicy(principal, Ran, g.allTuples),
-  g.insertPolicy(principal, Refusal, g.allTuples),
-  g.insertPolicy(principal, RefusedRecord, g.allTuples),
-  g.insertPolicy(principal, Subject, g.allTuples),
-  g.insertPolicy(principal, SubjectGate, g.allTuples),
+const readerPolicies: ReadonlyArray<g.Policy> = [
+  g.policy(Pull, g.allTuples),
+  g.policy(PullDone, g.allTuples),
+  g.policy(PullTest, g.allTuples),
+  g.policy(Ran, g.allTuples),
+  g.policy(Refusal, g.allTuples),
+  g.policy(RefusedRecord, g.allTuples),
 ];
 
 /**
@@ -1131,12 +1112,21 @@ export const checkLoaderSla = 41233;
  * @returns The login.
  */
 export const checkLoaderOf = (limit: LoginLimit) => {
-  const loader = g.principal("loader", Checks, [], [], [...loaderWrites], [], []);
-  const policies = [...readsWhole(loader), ...insertsWhole(loader)];
+  const loader = g.principal(
+    "loader",
+    Checks,
+    [],
+    [],
+    [...loaderWrites],
+    [],
+    [],
+    loaderPolicies,
+    [],
+    [],
+  );
 
   return {
     loader,
-    loaderPolicies: policies,
     checkLoader: g.loginRole("check_loader", Checks, [loader], limit.connections, checkLoaderSla),
   };
 };
@@ -1175,12 +1165,21 @@ export const checkReaderSla = 7464;
  * @returns The login.
  */
 export const checkReaderOf = (limit: LoginLimit) => {
-  const reader = g.principal("reader", Checks, [], [...readerReads], [], [], []);
-  const policies = readsWhole(reader);
+  const reader = g.principal(
+    "reader",
+    Checks,
+    [],
+    [...readerReads],
+    [],
+    [],
+    [],
+    readerPolicies,
+    [],
+    [],
+  );
 
   return {
     reader,
-    readerPolicies: policies,
     checkReader: g.loginRole("check_reader", Checks, [reader], limit.connections, checkReaderSla),
   };
 };

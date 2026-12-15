@@ -9,9 +9,9 @@
  * holds it.
  *
  * Where the ledger is installed above `Qti`, its publisher composes {@link insertPackageOf} over its
- * own level with its own rows, and grants its principal an insert policy on each of
- * {@link qtiWrittenRelations}; pantry's own tests and command line publish through
- * {@link uploaderAppOf}'s login role.
+ * own level with its own rows, and its principal holds a policy of every row over each of
+ * {@link qtiWrittenRelations} ({@link publishPoliciesOf}); pantry's own tests and command line
+ * publish through {@link uploaderAppOf}'s login role.
  *
  * A package is published whole and never changed or removed: every relation of `Qti` is
  * insert-only, so its name is one revision forever. A write takes one relation parameter for each
@@ -126,11 +126,11 @@ const testRelationsOf = (q: QtiRelations) =>
   ] as const;
 
 /**
- * Every relation of `Qti` a publish writes, each insert-only: what v1's `wholeWritesOf(Qti)` named
- * by mode, which has no Next form (a policy is per principal, relation and operation). A principal
- * that publishes a package (pantry's uploader, the ledger's publisher) holds an insert policy on
- * each, built from this list ({@link insertPoliciesOf}). `RefKindRoot` is a constant relation and
- * the traits level's relations are derived, so neither is written.
+ * Every relation of `Qti` a publish writes, each insert-only: every stored relation of the QTI
+ * documents' level. A principal that publishes a package (pantry's uploader, the ledger's
+ * publisher) holds a policy of every row over each, built from this list
+ * ({@link publishPoliciesOf}). `RefKindRoot` is a constant relation and the traits level's
+ * relations are derived, so neither is written.
  *
  * @param q - `Qti`'s relations.
  * @returns The relations, in their order.
@@ -145,16 +145,15 @@ export const qtiWrittenRelations = (q: QtiRelations) =>
   ] as const;
 
 /**
- * An insert policy of every tuple for `principal` on each relation of {@link qtiWrittenRelations}.
+ * A policy of every row over each relation of {@link qtiWrittenRelations}, for a principal that
+ * publishes a package: a publish inserts into each, and its laws and read-back read them. The
+ * principal's privileges on each are what its programs touch (grizzle's derived least privilege).
  *
- * @param principal - The principal that publishes.
  * @param q - `Qti`'s relations.
- * @returns The policies.
+ * @returns The policies, one per relation.
  */
-export const insertPoliciesOf = (principal: g.Principal, q: QtiRelations): readonly g.Policy[] =>
-  qtiWrittenRelations(q).map((relation: Written) =>
-    g.insertPolicy(principal, relation, g.allTuples),
-  );
+export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
+  qtiWrittenRelations(q).map((relation: Written) => g.policy(relation, g.allTuples));
 
 /**
  * A publish's parameters: one relation parameter for each relation it inserts, under the
@@ -501,17 +500,16 @@ export const uploaderSla = 49788;
  * `uploader`, which runs the four publishes ({@link publishesOf}), {@link storedContentOf}, which
  * texts a publish need not send, and `itemTraitsOf` (`#qti/qti/traits.schema.ts`), the traits of
  * another package's items a test states: whoever holds its password publishes packages and reads
- * nothing else through it. Its policies insert every tuple of each relation a publish writes
- * ({@link insertPoliciesOf}) and read exactly what its reads and the publishes' read-back read:
- * `Content`'s digest, `ItemTrait` and `Package`'s name. Where the ledger is installed, its
- * publisher's login role is the door instead.
+ * nothing else through it. Its policies reach every row of each relation a publish writes
+ * ({@link publishPoliciesOf}), which holds every stored relation its reads read too (`Content`,
+ * `Package` and the documents' relations `ItemTrait` is derived from); it takes no scope and opens
+ * no level. Where the ledger is installed, its publisher's login role is the door instead.
  *
  * @param level - `Qti`, or a level above it.
  * @param limit - The installation's connection limit for the login role.
- * @returns The programs, the principal, its policies and the login role.
+ * @returns The programs, the principal and the login role.
  */
 export const uploaderAppOf = <Qs extends QtiRelations>(level: Level<Qs>, limit: LoginLimit) => {
-  const { Content: content, ItemTrait, Package: pkg } = level.relations;
   const publishes = publishesOf(level);
   const reads = { itemTraitsOf: itemTraitsOf(level), storedContentOf: storedContentOf(level) };
   const uploader = g.principal(
@@ -527,19 +525,15 @@ export const uploaderAppOf = <Qs extends QtiRelations>(level: Level<Qs>, limit: 
     ],
     [],
     [],
+    publishPoliciesOf(level.relations),
+    [],
+    [],
   );
-  const policies = [
-    ...insertPoliciesOf(uploader, level.relations),
-    g.readPolicy(uploader, content, (x) => [x.digest], g.allTuples),
-    g.readPolicy(uploader, ItemTrait, (x) => [x.package, x.path, x.trait], g.allTuples),
-    g.readPolicy(uploader, pkg, (x) => [x.package], g.allTuples),
-  ];
 
   return {
     ...publishes,
     ...reads,
     uploader,
-    uploaderPolicies: policies,
     uploaderApp: g.loginRole(
       "uploader_app",
       level.layer,
@@ -582,12 +576,13 @@ export const authorSla = 116;
 
 /**
  * The author application's login role over `level`, `author_app`, serving the principal `author`,
- * which runs {@link authorReadsOf} and writes nothing. Its policies read exactly the attributes
- * those reads read, `Package` whole.
+ * which runs {@link authorReadsOf} and writes nothing. Its policies reach every row of each stored
+ * relation those reads read: `Content`, `Document`, `Media`, `MediaReference`, `Package` and
+ * `PackageManifest`; it takes no scope and opens no level.
  *
  * @param level - `Qti`, or a level above it.
  * @param limit - The installation's connection limit for the login role.
- * @returns The reads, the principal, its policies and the login role.
+ * @returns The reads, the principal and the login role.
  */
 export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
   const reads = authorReadsOf(level);
@@ -606,30 +601,21 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
     [],
     [],
     [],
+    [
+      g.policy(Content, g.allTuples),
+      g.policy(Document, g.allTuples),
+      g.policy(Media, g.allTuples),
+      g.policy(MediaReference, g.allTuples),
+      g.policy(Package, g.allTuples),
+      g.policy(PackageManifest, g.allTuples),
+    ],
+    [],
+    [],
   );
-  const policies = [
-    g.readPolicy(author, Content, (x) => [x.digest, x.text], g.allTuples),
-    g.readPolicy(
-      author,
-      Document,
-      (x) => [x.digest, x.identifier, x.package, x.path, x.root],
-      g.allTuples,
-    ),
-    g.readPolicy(
-      author,
-      Media,
-      (x) => [x.mediaDigest, x.mediaType, x.package, x.path],
-      g.allTuples,
-    ),
-    g.readPolicy(author, MediaReference, (x) => [x.package, x.path, x.target], g.allTuples),
-    g.readPolicy(author, Package, (x) => [x.digest, x.package], g.allTuples),
-    g.readPolicy(author, PackageManifest, (x) => [x.digest, x.package], g.allTuples),
-  ];
 
   return {
     ...reads,
     author,
-    authorPolicies: policies,
     authorApp: g.loginRole("author_app", level.layer, [author], limit.connections, authorSla),
   };
 };
