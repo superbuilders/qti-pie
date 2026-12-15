@@ -264,7 +264,7 @@ export const documentLaws = {
   },
   "Text slot": {
     source:
-      "a stored text's media and reference slots are one sequence in text order, so no two overlap by construction; each slot's fill is exactly one row of its kind's relation",
+      "a stored text's media and reference slots are one sequence in text order, so no two overlap by construction; each slot's fill is exactly one row of its kind's relation; a content JSON's slot names the position it replaces, never a value, one slot a position",
   },
   Times: {
     source:
@@ -1241,6 +1241,14 @@ export const lawStatements = {
     ),
   ],
   "Text slot": [
+    g.key(
+      "key_JsonSlot_position",
+      g.hidden,
+      g.on(JsonSlot, (r) => [r.contentDigest, r.pointerDigest, r.candidate]),
+    ),
+    g.tupleConstraint("JsonSlot_Json_xml_slot_whole", g.hidden, JsonSlot, (r) =>
+      g.or(g.eq(r.fill, SlotFill.value.media), g.eq(r.candidate, 0n)),
+    ),
     g.key(
       "key_JsonSlot_128",
       g.hidden,

@@ -34,11 +34,19 @@ import { extractorVersion, packageNameOf } from "@qti-pie/qti/import/extract.ts"
 import { admitPackage, programNamed } from "@qti-pie/qti/import/program.ts";
 import type { PackageFile } from "@qti-pie/qti/package/read.ts";
 import { PackagePath } from "@qti-pie/qti/qti/limits.ts";
-import { Effect, Option, Schema, Struct } from "effect";
+import { Effect, Option, Result, Schema, Struct } from "effect";
 import type { BundleStructure } from "#qti-history/bundle.ts";
 import { bundleDigestOf, noStructure } from "#qti-history/bundle.ts";
 import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { folded, titleBoundBreachOf, titleOrderOf } from "#qti-history/fold.ts";
+import {
+  type JsonPointer,
+  jsonSlotsOf,
+  type PlacedJsonSlot,
+  type SlotSpec,
+  slotPositionsOf,
+  valueStringsOf,
+} from "#qti-history/json-slots.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#qti-history/munged.ts";
 import {
   listFactsOf,
@@ -92,10 +100,12 @@ const resourceTypes = {
 export class PublishRefused extends Schema.TaggedError<PublishRefused>()("PublishRefused", {
   identifier: Schema.String,
   reason: Schema.Literals([
+    "contentSlots",
     "itemRefs",
     "json",
     "media",
     "name",
+    "positions",
     "references",
     "renames",
     "reserved",
@@ -111,6 +121,8 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
    */
   override get message(): string {
     switch (this.reason) {
+      case "contentSlots":
+        return `The content JSON of ${this.identifier} does not hold each of its source's media addresses at the address's position in the source's xml2js shape (each attribute's value under its element's _attributes), or names one member twice in an object. Send the content JSON as the source's xml2js shape.`;
       case "itemRefs":
         return `The item refs munge gives ${this.identifier} do not name, in document order, the identifiers of the item refs its source holds as TimeBack read them (storedTestStructure's itemRefs), or its source is not XML TimeBack read. Repair the converter's references.`;
       case "json":
@@ -119,6 +131,8 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
         return `A media path of ${this.identifier} is not media/<64 hex>.<extension> of its digest, or names one file by two extensions. Repair the converter's media paths.`;
       case "name":
         return `The converted root of ${this.identifier} does not carry ${documentNameOf(this.identifier)}, its key's document name (documentNameOf of #qti-history/name.ts) as its identifier. Repair the converter's root identifier.`;
+      case "positions":
+        return `A source slot munge gives ${this.identifier} lies in no attribute value of its sent text, or inside a value starts no srcset candidate's URL. Repair the converter's slots.`;
       case "references":
         return `Munge's references of ${this.identifier} do not pair one to one, in document order and by kind, with the item and stimulus refs of its converted text, or a ref's href is not the URN of the key munge stores for it (urn:timeback:<kind>:<identifier>). Repair the converter's references.`;
       case "renames":
@@ -453,121 +467,103 @@ const storedSourceOf = (
 };
 
 /**
- * Each token of a JSON text a walk of its value strings reads: a string (a member's name exactly
- * where `:` follows it past whitespace, which the token takes with it), or one of the structural
- * characters `{`, `}`, `[`, `]`, `:` and `,`. Numbers and literals are passed over: in a JSON text
- * none stands just before a string, so none decides whether a string is a member's value.
- */
-const JSON_TOKEN = regex('"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"([ \\t\\n\\r]*:)?|[{}\\[\\]:,]', "g");
-
-/**
- * Each string of a JSON text that stands as a value, never a member's name: its UTF-16 range,
- * quotes included, its decoded value, the name of the member it is the value of, if any (an array's
- * element is no member's), and its depth, how many objects and arrays enclose it (1 for a member of
- * the root object). A walk of the text's tokens (RFC 8259 §7) by native search
- * ({@link JSON_TOKEN}): a string is a member's name exactly where the next character past
- * whitespace is `:`, and a string's end is the first `"` no backslash escapes, so every escape form
- * (`\/`, `\u0026`) is read as JSON reads it; a string with no backslash is its characters as
- * written.
- *
- * @param text - A JSON text, already parsed once, so well formed.
- * @returns Its value strings, in text order.
- */
-const valueStringsOf = (text: string) => {
-  const values: {
-    readonly at: number;
-    readonly depth: number;
-    readonly end: number;
-    readonly member: Option.Option<string>;
-    readonly value: string;
-  }[] = [];
-  let member: Option.Option<string> = Option.none();
-  let named = false;
-  let depth = 0;
-  const token = JSON_TOKEN;
-  token.lastIndex = 0;
-  for (let found = token.exec(text); found !== null; found = token.exec(text)) {
-    const [whole, characters, colon] = found;
-    if (characters === undefined) {
-      named = whole === ":";
-      depth += whole === "{" || whole === "[" ? 1 : whole === "}" || whole === "]" ? -1 : 0;
-      continue;
-    }
-    const value = characters.includes("\\") ? String(JSON.parse(`"${characters}"`)) : characters;
-    if (colon === undefined) {
-      const at = found.index;
-      values.push({
-        at,
-        depth,
-        end: at + characters.length + 2,
-        member: named ? member : Option.none(),
-        value,
-      });
-      named = false;
-    } else {
-      member = Option.some(value);
-      named = true;
-    }
-  }
-
-  return values;
-};
-
-/**
- * A JSON text with each value string that is, decoded, a resolved address written as its digest's
- * placeholder and slotted as a JSON string's characters; and, where a source is given, the value of
- * the root object's first `rawXml` member, where it is, decoded, that source, stored as
- * `sourceXmlPlaceholder` (`#qti-history/splice.ts`) and slotted as the served source (its one `xml`
- * slot: `ContentRawXml` holds one a JSON, Neon, TIMEBACK-STRUCT r6 f-laws). A body is given none:
- * no body slot is filled with the source (r6 e-writeback 1). Only whole value strings are slotted:
+ * A body JSON with each value string that is, decoded, a resolved address written as its digest's
+ * placeholder and slotted as a JSON string's characters. Only whole value strings are slotted:
  * never a member's name, never part of a longer string (Neon, TIMEBACK-STRUCT r5 e5-3), so no two
- * slots overlap.
+ * slots overlap. By value, not by position: where a body holds its addresses is a census of
+ * TimeBack's bodies not yet taken (lane RD's design, its open point), so a body string that spells
+ * a resolved address is slotted.
  *
- * @param text - The JSON text, well formed.
+ * @param text - The body JSON, well formed.
  * @param addresses - Each resolved address, as its attribute's value reads, and its digest.
- * @param rawXml - The version's stored source, as the JSON would hold it, or none.
- * @returns The stored bytes, its media slots and its `xml` slot, if any.
+ * @returns The stored bytes and its media slots, or the refusal of a repeated member name.
  */
-export const storedJsonOf = (
-  text: string,
-  addresses: ReadonlyMap<string, g.Sha256>,
-  rawXml: Option.Option<string>,
-) => {
+export const storedBodyJsonOf = (text: string, addresses: ReadonlyMap<string, g.Sha256>) =>
+  Result.map(valueStringsOf(text), (strings) =>
+    splicedJsonOf(
+      text,
+      strings.flatMap((string) => {
+        const digest = addresses.get(string.value);
+
+        return digest === undefined
+          ? []
+          : [
+              {
+                candidate: 0,
+                digest: Option.some(digest),
+                from: string.at + 1,
+                pointer: string.pointer,
+                to: string.end - 1,
+                value: string.value,
+              },
+            ];
+      }),
+    ),
+  );
+
+/**
+ * A JSON text with each placed slot's range written as its placeholder: a media slot's as its
+ * digest's (`sourcePlaceholderOf`), the `rawXml` slot's, quotes included, as
+ * `sourceXmlPlaceholder`.
+ *
+ * @param text - The JSON text.
+ * @param placed - Its slots, in text order.
+ * @returns The stored bytes and each slot's byte range, digest and position.
+ */
+const splicedJsonOf = (text: string, placed: readonly PlacedJsonSlot[]) => {
   const pieces: string[] = [];
   const slots: {
+    readonly candidate: number;
     readonly digest: Option.Option<g.Sha256>;
     readonly from: number;
+    readonly pointer: string;
     readonly to: number;
   }[] = [];
   let cursor = 0;
   let written = 0;
-  const place = (at: number, end: number, value: string, digest: Option.Option<g.Sha256>) => {
-    const head = text.slice(cursor, at);
+  for (const slot of placed) {
+    const value = Option.match(slot.digest, {
+      onNone: () => sourceXmlPlaceholder,
+      onSome: sourcePlaceholderOf,
+    });
+    const head = text.slice(cursor, slot.from);
     pieces.push(head, value);
     written += utf8(head).length;
-    slots.push({ digest, from: written, to: written + utf8(value).length });
+    slots.push({
+      candidate: slot.candidate,
+      digest: slot.digest,
+      from: written,
+      pointer: slot.pointer,
+      to: written + utf8(value).length,
+    });
     written += utf8(value).length;
-    cursor = end;
-  };
-  let sourced = false;
-  for (const string of valueStringsOf(text)) {
-    const digest = addresses.get(string.value);
-    if (
-      !sourced &&
-      string.depth === 1 &&
-      Option.contains(string.member, "rawXml") &&
-      Option.contains(rawXml, string.value)
-    ) {
-      sourced = true;
-      place(string.at, string.end, sourceXmlPlaceholder, Option.none());
-    } else if (digest !== undefined) {
-      place(string.at + 1, string.end - 1, sourcePlaceholderOf(digest), Option.some(digest));
-    }
+    cursor = slot.to;
   }
   pieces.push(text.slice(cursor));
 
   return { bytes: utf8(pieces.join("")), slots };
 };
+
+/**
+ * A content JSON with each media address of its source written as its digest's placeholder and
+ * slotted, at its position in the source's xml2js shape ({@link jsonSlotsOf}): a whole value as a
+ * JSON string's characters, a `srcset` candidate's URL inside its string; and, where a source is
+ * given, the `rawXml` member, where it is, decoded, that source, stored as `sourceXmlPlaceholder`
+ * (`#qti-history/splice.ts`) and slotted as the served source (its one `xml` slot: `ContentRawXml`
+ * holds one a JSON, Neon, TIMEBACK-STRUCT r6 f-laws). A string is slotted only at a position the
+ * source's slots name, never because it equals an address.
+ *
+ * @param text - The JSON text, well formed.
+ * @param slotsAt - Each position's slots ({@link slotPositionsOf}).
+ * @param rawXml - The version's stored source, as the JSON would hold it, or none.
+ * @returns The stored bytes and its slots, or the refusal: a repeated member name, or a slot its
+ *   position does not hold.
+ */
+export const storedJsonOf = (
+  text: string,
+  slotsAt: ReadonlyMap<JsonPointer, readonly SlotSpec[]>,
+  rawXml: Option.Option<string>,
+) => Result.map(jsonSlotsOf(text, slotsAt, rawXml), (placed) => splicedJsonOf(text, placed));
 
 /**
  * Order two positions.
@@ -885,7 +881,11 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
    */
   const sentBytes = source.placed.length === 0 ? Option.none() : Option.some(utf8(sentText));
   const addresses = new Map(munged.sourceSlots.map((slot) => [slot.address, slot.digest] as const));
-  const jsonOf = (bytes: Uint8Array, rawXml: Option.Option<string>) =>
+  const slotsAt = yield* Option.match(slotPositionsOf(utf8(sentText), munged.sourceSlots), {
+    onNone: () => Effect.fail(refused("positions")),
+    onSome: Effect.succeed,
+  });
+  const jsonTextOf = (bytes: Uint8Array) =>
     Effect.try({
       catch: () => refused("json"),
       try: () => {
@@ -899,12 +899,25 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         (json) => !holdsPlaceholder(json),
         () => refused("reserved"),
       ),
-      Effect.map((json) => storedJsonOf(json, addresses, rawXml)),
+    );
+  const contentOf = (bytes: Uint8Array) =>
+    Effect.flatMap(jsonTextOf(bytes), (json) =>
+      Result.match(storedJsonOf(json, slotsAt, Option.some(sentText)), {
+        onFailure: () => Effect.fail(refused("contentSlots")),
+        onSuccess: Effect.succeed,
+      }),
+    );
+  const bodyOf = (bytes: Uint8Array) =>
+    Effect.flatMap(jsonTextOf(bytes), (json) =>
+      Result.match(storedBodyJsonOf(json, addresses), {
+        onFailure: () => Effect.fail(refused("json")),
+        onSuccess: Effect.succeed,
+      }),
     );
   const rows = yield* Effect.forEach(Option.toArray(input.row), (row) =>
     Effect.all({
-      body: jsonOf(row.body, Option.none()),
-      content: jsonOf(row.content, Option.some(sentText)),
+      body: bodyOf(row.body),
+      content: contentOf(row.content),
     }).pipe(
       Effect.map(({ body, content }) => {
         const bodyValue: unknown = JSON.parse(strict.decode(row.body));
@@ -1186,12 +1199,14 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       JsonSlot: rows.flatMap(({ content, contentDigest }) =>
         content.slots.map((slot, place) => ({
           after: place === 0 ? 0n : BigInt(content.slots[place - 1]?.to ?? 0),
+          candidate: BigInt(slot.candidate),
           contentDigest,
           encoding: Option.isNone(slot.digest) ? ("jsonValue" as const) : ("jsonString" as const),
           fill: Option.isNone(slot.digest) ? ("xml" as const) : ("media" as const),
           from: BigInt(slot.from),
           octets: BigInt(content.bytes.length),
           place: BigInt(place),
+          pointer: utf8(slot.pointer),
           slots: BigInt(content.slots.length),
           to: BigInt(slot.to),
         })),

@@ -895,9 +895,16 @@ const rederivationHeadOf =
  *
  * Bound, first principles: one descent of `CurrentChange`'s key and one of `VersionDocument`'s,
  * then one arm's one or two (`VersionRawXml` and `RawXmlBytes`, or `SourceBytes`), and one descent
- * of `DocumentVersion`'s key from its greatest end: at most six index descents and one row, its
- * input bytes at most the 10 MiB a sent document holds, read whole from TOAST, as `itemReplyOf`
- * reads a source.
+ * of `DocumentVersion`'s key from its greatest end: at most six descents of B-trees three or four
+ * levels deep, each level a cached page, so well under 1 ms; then one row, its input at most the
+ * 10 MiB a sent document holds, read from TOAST as one range of at most ⌈10,485,760 / 1,996⌉ =
+ * 5,254 chunks, about 1 µs a chunk and 10 MiB copied, single-digit milliseconds, and written out:
+ * as binary, one more copy; as text, node-postgres's form, 20 MiB of hex, about 10 to 20 ms more.
+ * The bound is about 7 ms of server time for a 10 MiB input in binary and 30 ms in text. Measured
+ * on a private PostgreSQL 19 cluster (3,000,000 keys, the same keys and two disjoint arms, 10 MiB
+ * inputs stored raw and LZ4-compressed, lane RD, 2026-12-15): a key of a small input 0.07 to
+ * 0.17 ms execution; a 10 MiB input warm 5.3 to 8.7 ms in binary and 16 to 30 ms in text, at the
+ * bound.
  */
 export const rederivationOf = g
   .query("rederivationOf", qti)

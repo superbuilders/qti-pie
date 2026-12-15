@@ -55,6 +55,34 @@ export const maxBodyBytes = 50 * 1024 * 1024;
 export const maxDocumentBytes = 10 * 1024 * 1024;
 
 /**
+ * The deepest a sent document's elements nest, which upstream's parse reads (its 400 "The document
+ * nests elements more than 256 deep", `#qti-history/sent.ts`).
+ *
+ * @limitKind published
+ * @owner TimeBack's API (beyond-qti-2 `src/qti/xml/parse.ts`)
+ * @unit elements on one path from the root
+ * @scope one document a write sends
+ * @constraint hard quota
+ * @source beyond-qti-2 9d08345 `src/qti/xml/parse.ts`
+ * @quote The document nests elements more than 256 deep
+ * @verified 2026-12-15
+ */
+export const maxElementDepth = 256;
+
+/**
+ * The most UTF-8 bytes of a content JSON slot's position, an RFC 6901 pointer into the source's
+ * xml2js shape (`#qti-history/json-slots.ts`): `/` and the root's qname, then for each element
+ * below it down to the one holding the attribute `/` and its qname and, where its parent holds more
+ * than one child of that qname, `/` and its index, then `/_attributes/` and the attribute's qname.
+ * Every qname on the path is a distinct name of the document, so all of them together are at most
+ * {@link maxDocumentBytes}; no NCName holds `~` or `/`, so none is escaped; and each of at most
+ * {@link maxElementDepth} levels adds two `/` and an index of at most seven digits (a document of
+ * 10 MiB holds fewer than 10^7 elements), and the attribute's 13 bytes of `/_attributes/`, so the
+ * bound is their sum. The `rawXml` slot's is `/rawXml`.
+ */
+export const jsonPointerMaxBytes = maxDocumentBytes + maxElementDepth * 9 + "/_attributes/".length;
+
+/**
  * The bytes of a media slot's placeholder, `urn:timeback:media:<64 hex>` (`sourcePlaceholderOf`).
  */
 export const placeholderBytes = reservedPrefixes[0].length + 64;

@@ -1,17 +1,20 @@
 /**
- * How a publish slots a content JSON or body (`storedJsonOf` of `#qti-history/publish.ts`), against
- * the parsed JSON tree as its oracle (RFC 8259): over seeded random trees whose strings are
- * addresses, addresses' prefixes and extensions, member names that are addresses, and the source,
- * each written with random escape forms, the stored text parses to the tree with exactly each value
- * string equal to an address replaced by its placeholder and the root object's `rawXml` member,
- * where it equals the source, replaced by the source's placeholder; each slot covers exactly what
- * it replaced; and filling each slot, as a reply does, gives back the sent tree.
+ * How a publish slots a content JSON (`storedJsonOf` of `#qti-history/publish.ts`), against the
+ * parsed JSON tree as its oracle (RFC 8259, its positions RFC 6901's): over seeded random trees
+ * whose strings are addresses, addresses' prefixes and extensions, member names that are addresses,
+ * and the source, each written with random escape forms, and a random set of the tree's positions
+ * holding an address named as slots, the stored text parses to the tree with exactly the value at
+ * each named position replaced by its placeholder, every other string kept, one that equals an
+ * address included, and the root object's `rawXml` member, where it equals the source, replaced by
+ * the source's placeholder; each slot covers exactly what it replaced; filling each slot, as a
+ * reply does, gives back the sent tree; and a named position that does not hold its address is
+ * refused.
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import type { PublishInput } from "#qti-history/publish.ts";
@@ -168,21 +171,45 @@ const treeOf = (random: () => number, depth: number): Json => {
 };
 
 /**
- * The oracle: the tree with each value string equal to an address its placeholder, and the root
- * object's `rawXml` member, where it equals the source, the source's placeholder.
+ * Each string of a JSON value with its RFC 6901 pointer, the oracle's own walk of the parsed tree.
+ *
+ * @param value - The value.
+ * @param at - Its pointer.
+ * @returns Each string and its pointer.
+ */
+const stringsAt = (value: Json, at: string): readonly (readonly [string, string])[] => {
+  if (typeof value === "string") {
+    return [[at, value]];
+  }
+  const token = (name: string) => `${at}/${name.replaceAll("~", "~0").replaceAll("/", "~1")}`;
+  if (isJsonArray(value)) {
+    return value.flatMap((element, k) => stringsAt(element, token(String(k))));
+  }
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+
+  return Object.entries(value).flatMap(([name, member]) => stringsAt(member, token(name)));
+};
+
+/**
+ * The oracle: the tree with the string at each slotted pointer its address's placeholder, and the
+ * root object's `rawXml` member, where it equals the source, the source's placeholder.
  *
  * @param value - The sent tree.
- * @param root - Whether the value is the root.
+ * @param at - Its pointer.
+ * @param slotted - The slotted pointers.
  * @returns The stored tree.
  */
-const storedTreeOf = (value: Json, root: boolean): Json => {
+const slottedTreeOf = (value: Json, at: string, slotted: ReadonlySet<string>): Json => {
+  const token = (name: string) => `${at}/${name.replaceAll("~", "~0").replaceAll("/", "~1")}`;
   if (typeof value === "string") {
     const digest = digests.get(value);
 
-    return digest === undefined ? value : sourcePlaceholderOf(digest);
+    return slotted.has(at) && digest !== undefined ? sourcePlaceholderOf(digest) : value;
   }
   if (isJsonArray(value)) {
-    return value.map((element) => storedTreeOf(element, false));
+    return value.map((element, k) => slottedTreeOf(element, token(String(k)), slotted));
   }
   if (value === null || typeof value !== "object") {
     return value;
@@ -191,34 +218,55 @@ const storedTreeOf = (value: Json, root: boolean): Json => {
   return Object.fromEntries(
     Object.entries(value).map(([name, member]) => [
       name,
-      root && name === "rawXml" && member === rawXml
+      at === "" && name === "rawXml" && member === rawXml
         ? parsedOf(sourceXmlPlaceholder)
-        : storedTreeOf(member, false),
+        : slottedTreeOf(member, token(name), slotted),
     ]),
   );
 };
 
+/**
+ * A slot's spec for an address of {@link digests}.
+ *
+ * @param address - The address.
+ * @returns Its whole-value spec.
+ */
+const specOf = (address: string) => ({
+  address,
+  candidate: 0,
+  digest: digests.get(address) ?? g.Sha256.ofBytes(new Uint8Array()),
+});
+
 describe("a publish's content JSON", () => {
-  it("slots exactly the whole value strings that are an address or the source", () => {
+  it("slots exactly the strings at the slotted positions, never a string for equalling an address", () => {
     const random = randomOf(seed);
     const utf8 = new TextDecoder();
+    let collisions = 0;
     for (let round = 0; round < 2000; round += 1) {
       const tree = treeOf(random, 4);
       const text = writtenOf(tree, random);
       const sent = parsedOf(text);
-      const stored = storedJsonOf(text, digests, Option.some(rawXml));
+      const held = stringsAt(sent, "").filter(
+        ([at, value]) => digests.has(value) && at !== "/rawXml",
+      );
+      const slotted = new Set(held.filter(() => random() < 0.5).map(([at]) => at));
+      collisions += held.filter(([at]) => !slotted.has(at)).length;
+      const slotsAt = new Map(
+        held.filter(([at]) => slotted.has(at)).map(([at, value]) => [at, [specOf(value)]] as const),
+      );
+      const stored = Result.getOrThrow(storedJsonOf(text, slotsAt, Option.some(rawXml)));
       const storedText = utf8.decode(stored.bytes);
-      assert.deepStrictEqual(JSON.parse(storedText), storedTreeOf(sent, true), text);
+      assert.deepStrictEqual(JSON.parse(storedText), slottedTreeOf(sent, "", slotted), text);
 
       let cursor = 0;
       let filled = "";
       for (const slot of stored.slots) {
         assert.isAtLeast(slot.from, cursor, "the slots are in order and apart");
-        const held = utf8.decode(stored.bytes.subarray(slot.from, slot.to));
+        const kept = utf8.decode(stored.bytes.subarray(slot.from, slot.to));
         const fill = Option.match(slot.digest, {
           onNone: () => {
             assert.strictEqual(
-              held,
+              kept,
               sourceXmlPlaceholder,
               "the source's slot holds its placeholder",
             );
@@ -227,7 +275,7 @@ describe("a publish's content JSON", () => {
           },
           onSome: (digest) => {
             assert.strictEqual(
-              held,
+              kept,
               sourcePlaceholderOf(digest),
               "a media slot holds its placeholder",
             );
@@ -244,6 +292,20 @@ describe("a publish's content JSON", () => {
       filled += utf8.decode(stored.bytes.subarray(cursor));
       assert.deepStrictEqual(JSON.parse(filled), sent, "the filled text is the sent tree");
     }
+    assert.isAbove(collisions, 0, "some string equalled an address at no slotted position");
+  });
+
+  it("refuses a slotted position that does not hold its address", () => {
+    const text = JSON.stringify({ a: { _attributes: { src: addressB } }, p: addressA });
+    const slotsAt = new Map([["/a/_attributes/src", [specOf(addressA)]]]);
+
+    assert.deepStrictEqual(storedJsonOf(text, slotsAt, Option.none()), Result.fail("unplaced"));
+  });
+
+  it("refuses an object that names one member twice", () => {
+    const text = `{"a":{"_attributes":{"src":${JSON.stringify(addressA)},"src":"x"}}}`;
+
+    assert.deepStrictEqual(storedJsonOf(text, new Map(), Option.none()), Result.fail("duplicate"));
   });
 });
 

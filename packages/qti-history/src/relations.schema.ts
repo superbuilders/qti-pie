@@ -22,7 +22,11 @@ import {
   regexTextMaxBytes,
   titleFoldMaxBytes,
 } from "#qti-history/bounds.schema.ts";
-import { maxBodyBytes, sourceBytesMax } from "#qti-history/source-bound.schema.ts";
+import {
+  jsonPointerMaxBytes,
+  maxBodyBytes,
+  sourceBytesMax,
+} from "#qti-history/source-bound.schema.ts";
 
 /**
  * An NCName (Namespaces in XML 1.0, §3), the pattern pantry holds a package's name to, restated
@@ -1073,11 +1077,27 @@ export const ContentRawXml = g.relation(
 );
 
 /**
- * Each slot of a stored content JSON, media or its `rawXml`, numbered from 0 in byte order.
+ * Each slot of a stored content JSON, media or its `rawXml`, numbered from 0 in byte order, and the
+ * position it replaces: `pointer`, the RFC 6901 pointer of the JSON value string it stands in (a
+ * media slot's, the source attribute's place in the source's xml2js shape, under `_attributes`,
+ * where no text node of the shape can stand; the `rawXml` slot's, `/rawXml`), its UTF-8 bytes,
+ * since an element's qname need not be NFC; and `candidate`, 0 for a whole value and the URL's
+ * place among a `srcset` value's candidates otherwise. A slot is placed at a position, never at a
+ * value that equals an address, so a text spelling an address is never slotted; one slot a position
+ * ("Text slot"). The byte range is the position's in the stored bytes, a fact of them stored.
  */
 export const JsonSlot = g.relation(
   "JsonSlot",
-  { ...slotFields, contentDigest: g.sha256, fill: SlotFill.one },
+  g.withComputed(
+    {
+      ...slotFields,
+      candidate: g.natural,
+      contentDigest: g.sha256,
+      fill: SlotFill.one,
+      pointer: g.bytea.utf8(jsonPointerMaxBytes),
+    },
+    (s) => ({ pointerDigest: g.computed(g.sha256, g.sha256Of(s.pointer)) }),
+  ),
   (s) => [s.contentDigest, s.place],
 );
 
