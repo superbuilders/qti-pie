@@ -80,8 +80,10 @@
  * both are the response's own JSON, so a child who comes back finds as many pieces of each kind on
  * the mat as they left there, in its first slots (the count is the response; where a piece lay is
  * not). A bound value the PCI could not have posted (one past the supply, or every count zero,
- * which it posts as NULL) is no interaction: `getInstance` returns none, the frame host reports
- * the PCI failed, and a broken item is seen, never shown wrong.
+ * which it posts as NULL) is no interaction: `getInstance` throws, naming it, as it does for its
+ * properties, the frame host reports the PCI failed, and a broken item is seen, never shown wrong.
+ * It never answers by returning nothing, which under QTI 3's contract is a PCI that hands its
+ * instance to `onready` later, and which the frame host waits for.
  *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it runs in the PCI's sandboxed frame, which loads none of plate's modules or styles, so it
@@ -220,7 +222,7 @@ interface InteractionContext {
       dom: HTMLElement,
       configuration: Configuration,
       state: unknown,
-    ) => Interaction | undefined;
+    ) => Interaction;
     readonly typeIdentifier: string;
   }) => void;
 }
@@ -773,14 +775,15 @@ define(["qtiCustomInteractionContext"], (context) => {
    * @param dom The element the PCI is handed.
    * @param configuration Its configuration.
    * @param state The state the host gives, if any.
-   * @returns The PCI object; none when the bound response does not decode.
-   * @throws {AlphaPciRefusedError} When its properties are no set its record admits, naming why.
+   * @returns The PCI object.
+   * @throws {AlphaPciRefusedError} When its properties are no set its record admits, or the bound
+   *   response is none it could have posted, naming why.
    */
   const instanceOf = (
     dom: HTMLElement,
     configuration: Configuration,
     state: unknown,
-  ): Interaction | undefined => {
+  ): Interaction => {
     const supply = supplyOf(propertiesOf(configuration.properties));
     const placed = placedOf(
       state ?? configuration.boundTo[configuration.responseIdentifier],
@@ -788,7 +791,9 @@ define(["qtiCustomInteractionContext"], (context) => {
     );
 
     if (placed === undefined) {
-      return undefined;
+      return refuse(
+        "the response it is bound to is none it could have posted (a count past the supply, or every count zero); bind it to a response it gave, or to none.",
+      );
     }
 
     const page = dom.ownerDocument;

@@ -62,9 +62,12 @@
  * as it runs is its location's failure, set aside once that location's load is decided. Once the
  * load is answered, an error answers nothing again, as one after `getInstance` has given the PCI
  * is the PCI's own and leaves it running. The island's `instantiate` is answered by the PCI's
- * `ready`, once it has handed an instance, or by a `failed`: an `onready` with no instance handed
- * by it or by `getInstance`, or the factory's own error. A PCI that never calls `onready` leaves
- * the island waiting, as a script that never answers does: no clock judges it. Once the PCI is
+ * `ready`, once it has handed an instance, or by a `failed` (`no-instance`): a `getInstance`
+ * that returns a value which is no instance, with no instance handed to `onready` inside it, or an
+ * `onready` with no instance handed by it or by `getInstance`; or by the factory's own error. A
+ * `getInstance` that returns nothing is QTI 3's, whose instance comes by `onready`, maybe later; a
+ * PCI that never calls it leaves the island waiting, as a script that never answers does: no clock
+ * judges it. Once the PCI is
  * completed, its `onready` and `ondone` are relayed no more. A `load`
  * for another frame page is refused as `stale`, and not taken.
  *
@@ -128,12 +131,14 @@ interface PciInstance {
  * island's `instantiate`; `asked` once the factory's `getInstance` was called and no instance has
  * been handed yet (a QTI 3 PCI's `getInstance` returns nothing and hands its instance to `onready`,
  * maybe later); `running`, its instance handed, by `getInstance`'s return or by `onready`,
- * whichever came first; `completed` once the frame completed it, after which the frame relays
- * nothing of it.
+ * whichever came first; `refused` once the frame answered the island's `instantiate` with `failed`
+ * (`no-instance`), after which an `onready` answers nothing again; `completed` once the frame
+ * completed it, after which the frame relays nothing of it.
  */
 type PciPhase =
   | { readonly kind: "asked" }
   | { readonly kind: "completed" }
+  | { readonly kind: "refused" }
   | { readonly instance: PciInstance; readonly kind: "running" }
   | { readonly kind: "unasked" };
 
@@ -1951,22 +1956,37 @@ export const bootFrame = (
      */
     let early: { readonly state: unknown } | undefined;
     /**
-     * Tell the island the PCI is ready, with the state `onready` gave, or that it handed no
-     * instance.
+     * Tell the island the PCI handed no instance (`no-instance`), once: the PCI is `refused`, so an
+     * `onready` after it answers nothing again.
+     */
+    const refuse = (): void => {
+      pci = { kind: "refused" };
+      post({
+        failure: { cause: "no-instance", typeIdentifier: message.typeIdentifier },
+        kind: "failed",
+        nonce,
+      });
+    };
+    /**
+     * Tell the island the PCI is ready, with the state `onready` gave, or, where no instance was
+     * handed, that it gave none ({@link refuse}).
      *
      * @param state The state.
      */
     const ready = (state: unknown): void => {
-      post(
-        pci.kind === "running"
-          ? { kind: "ready", nonce, state }
-          : {
-              failure: { cause: "no-instance", typeIdentifier: message.typeIdentifier },
-              kind: "failed",
-              nonce,
-            },
-      );
+      if (pci.kind === "running") {
+        post({ kind: "ready", nonce, state });
+      } else {
+        refuse();
+      }
     };
+    /**
+     * Read where the PCI stands now, as `take` may have moved it since the frame asked: a read
+     * through a call, so no narrowing of the assignment before it stands in for it.
+     *
+     * @returns The phase.
+     */
+    const phaseNow = (): PciPhase => pci;
     const configuration: GivenConfiguration = {
       ...message.configuration,
       ondone: (...[, response, state, status]) => {
@@ -1975,7 +1995,7 @@ export const bootFrame = (
         }
       },
       onready: (interaction, state) => {
-        if (pci.kind === "completed") {
+        if (pci.kind === "completed" || pci.kind === "refused") {
           return;
         }
 
@@ -2002,8 +2022,14 @@ export const bootFrame = (
     answering.instantiating = false;
     take(made);
 
-    if (early !== undefined && !refused) {
+    if (refused) {
+      return;
+    }
+
+    if (early !== undefined) {
       ready(early.state);
+    } else if (phaseNow().kind === "asked" && made !== undefined) {
+      refuse();
     }
   };
 
