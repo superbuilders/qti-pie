@@ -251,7 +251,7 @@ type PartsOf<P extends gSchema.ParamSpecs> = (p: ReadParams<P>) => PartRows;
 /**
  * Each builder's results, by the objects it was built over and its query's name.
  */
-const built = new WeakMap<object, unknown>();
+const memo = new WeakMap<object, unknown>();
 
 /**
  * A builder's result, built once for its key: the first call builds, every later call with the
@@ -266,7 +266,7 @@ const built = new WeakMap<object, unknown>();
  * @returns The result.
  */
 export const onceFor = <R>(keys: readonly [object, ...ReadonlyArray<object>], name: string, make: () => R): R => {
-  let level: WeakMap<object, unknown> = built;
+  let level: WeakMap<object, unknown> = memo;
   for (const key of keys) {
     const next = (level.get(key) as WeakMap<object, unknown> | undefined) ?? new WeakMap<object, unknown>();
     level.set(key, next);
@@ -503,19 +503,19 @@ type LastShownRows = RowsOf<ReturnType<typeof lastShownParamsOf>>;
  *
  * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param lastShownOf - Where its sittings' latest presentations come from.
+ * @param lastShownRowsOf - Where its sittings' latest presentations come from.
  * @returns The read.
  */
 const shownMemberRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
-  lastShownOf: (p: ReadParams<P>) => LastShownRows,
+  lastShownRowsOf: (p: ReadParams<P>) => LastShownRows,
 ) => {
   const { TestPresented } = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
   return start.rule((r, p) => {
-    const lastShownAt = lastShownOf(p);
+    const lastShownAt = lastShownRowsOf(p);
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
     const { package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
@@ -859,7 +859,7 @@ type InProgressRows = RowsOf<ReturnType<typeof inProgressParamsOf>>;
  * @param delivery - The delivery level.
  * @param sittingsOf - Where its sittings come from.
  * @param partsOf - Where the parts whose ends it reads come from.
- * @param inProgressOf - Where its sittings' item sessions in progress come from.
+ * @param inProgressRowsOf - Where its sittings' item sessions in progress come from.
  * @param shownOf - Where its sittings' members on screen come from.
  * @returns The read.
  */
@@ -868,7 +868,7 @@ const closingRules = <P extends gSchema.ParamSpecs>(
   delivery: DeliveryLevel,
   sittingsOf: SittingsOf<P>,
   partsOf: PartsOf<P>,
-  inProgressOf: (p: ReadParams<P>) => InProgressRows,
+  inProgressRowsOf: (p: ReadParams<P>) => InProgressRows,
   shownOf: (p: ReadParams<P>) => ShownRows,
 ) => {
   const { TestMember, TestPresented, TestSession } = delivery.relations;
@@ -879,7 +879,7 @@ const closingRules = <P extends gSchema.ParamSpecs>(
     .rule((r, p) => {
       const sittings = sittingsOf(p);
       const ending = partsOf(p);
-      const inProgressAt = inProgressOf(p);
+      const inProgressAt = inProgressRowsOf(p);
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ presentedPart: ending }).presentedPart;
       const { package: pkg, path: test } = r.vars({ presentedTest: TestSession }).presentedTest;
@@ -900,7 +900,7 @@ const closingRules = <P extends gSchema.ParamSpecs>(
       const sittings = sittingsOf(p);
       const ending = partsOf(p);
       const shownAt = shownOf(p);
-      const inProgressAt = inProgressOf(p);
+      const inProgressAt = inProgressRowsOf(p);
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ linearPart: ending }).linearPart;
       const { package: pkg, path: test } = r.vars({ linearTest: TestSession }).linearTest;

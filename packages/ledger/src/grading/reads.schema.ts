@@ -628,7 +628,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
 
   const built = (c: DeliveryRead, sitting: SittingTerms) =>
     c
-      .rule((r, p) => {
+      .rule((r) => {
         const {
           at,
           child,
@@ -688,7 +688,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             submission: submitted,
           });
       })
-      .rule((r, p) => {
+      .rule((r) => {
         const { at, child, stage, part } = r.vars({ ending: PartEnd }).ending;
         const { package: pkg, path } = r.vars({ endAttempt: ResponseSnapshot }).endAttempt;
         const { package: testPackage, path: test } = r.vars({ endTest: TestSession }).endTest;
@@ -746,7 +746,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             submission: submitted,
           });
       })
-      .rule((r, p) => {
+      .rule((r) => {
         const {
           at,
           child,
@@ -806,8 +806,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
       .nest(
         {
           demands: attempt.demands,
-          ends: (c, pending) =>
-            c.rule((r, p) => {
+          ends: (nested, pending) =>
+            nested.rule((r) => {
               const { part } = r.vars({ ownEnd: PartEnd }).ownEnd;
               const { package: testPackage, path: test } = r.vars({ ownTest: TestSession }).ownTest;
 
@@ -835,8 +835,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             }),
           multiple: attempt.multiple,
           ordered: attempt.ordered,
-          pendingIn: (c, pending) =>
-            c.rule((r, p) => {
+          pendingIn: (nested, pending) =>
+            nested.rule((r) => {
               const { part } = r.vars({ pendingEnd: EndPending }).pendingEnd;
 
               return r
@@ -865,8 +865,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
       )
       .nest(
         {
-          count: (c, pending) =>
-            c.rule((r, p) => {
+          count: (nested, pending) =>
+            nested.rule((r) => {
               const { at } = r.vars({ countedBefore: CountedAttempt }).countedBefore;
 
               return r
@@ -885,8 +885,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
       )
       .nest(
         {
-          declines: (c, pending) =>
-            c.rule((r, p) => {
+          declines: (nested, pending) =>
+            nested.rule((r) => {
               const { operator } = r.vars({ pendingDecline: OperatorDecline }).pendingDecline;
 
               return r
@@ -900,8 +900,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ operator });
             }),
-          evaluations: (c, pending) =>
-            c.rule((r, p) => {
+          evaluations: (nested, pending) =>
+            nested.rule((r) => {
               const { evaluated, operator, reply } = r.vars({
                 pendingReply: OperatorEvaluation,
               }).pendingReply;
@@ -919,8 +919,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ evaluated, operator, reply });
             }),
-          feedbacks: (c, pending) =>
-            c.rule((r, p) => {
+          feedbacks: (nested, pending) =>
+            nested.rule((r) => {
               const { evaluated, feedback, operator } = r.vars({
                 pendingFeedback: OperatorFeedback,
               }).pendingFeedback;
@@ -938,8 +938,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ evaluated, feedback, operator });
             }),
-          levels: (c, pending) =>
-            c.rule((r, p) => {
+          levels: (nested, pending) =>
+            nested.rule((r) => {
               const { criterion, evaluated, level, operator } = r.vars({
                 pendingLevel: OperatorLevel,
               }).pendingLevel;
@@ -997,7 +997,7 @@ export const endReadsOf = perLevel((delivery: DeliveryLevel) => {
   const built = {
     attempts: (c: DeliveryRead, sitting: SittingTerms) =>
       c
-        .rule((r, p) => {
+        .rule((r) => {
           const {
             at,
             child,
@@ -1832,7 +1832,7 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
         {
           carried: (c, sitting) =>
             c
-              .rule((r, p) => {
+              .rule((r) => {
                 const {
                   at,
                   child,
@@ -1891,8 +1891,8 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
               )
               .nest(
                 {
-                  count: (c, carried) =>
-                    c.rule((r, p) => {
+                  count: (nested, carried) =>
+                    nested.rule((r) => {
                       const { at } = r.vars({ countedCarried: CountedAttempt }).countedCarried;
 
                       return r
@@ -1911,7 +1911,7 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
               ),
           contexts: contextsOf,
           endDurations: (c, sitting) =>
-            c.rule((r, p) => {
+            c.rule((r) => {
               const {
                 micros,
                 package: pkg,
@@ -1929,7 +1929,7 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
                 .project({ micros, package: pkg, path });
             }),
           ends: (c, sitting) =>
-            c.rule((r, p) => {
+            c.rule((r) => {
               const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
               const { at } = r.vars({ readEnd: PartEnd }).readEnd;
 

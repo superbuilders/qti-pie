@@ -63,22 +63,11 @@
  */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import * as gRun from "@bjornpagen/grizzle/run";
-import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.schema.ts";
 import { Effect, Schema } from "effect";
 import { Base64 } from "effect/encoding";
-import {
-  CatIncidentKind,
-  CatInvalidRule,
-  CatOperation,
-  CatSectionEndBy,
-  CodeMajor,
-  CodeMinor,
-  Severity,
-} from "#ledger/cat/rosters.schema.ts";
 import type { CatIncidentKindTerm } from "#ledger/cat/rosters.schema.ts";
 import type { CatSectionEndByTerm } from "#ledger/cat/rosters.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
-import { catSectionOperationTerms } from "#ledger/cat/seam.schema.ts";
 import type {
   CatEngine,
   CatSectionOperationTerm,
@@ -90,12 +79,8 @@ import { qtiMetadataJson } from "#ledger/cat/json.ts";
 import type { CatJson } from "#ledger/cat/json.ts";
 import { checkEndSection, checkGetSection, draftCreateSection } from "#ledger/cat/validate.ts";
 import type { CheckedIncident } from "#ledger/cat/validate.ts";
-import { anyText } from "#ledger/keys.schema.ts";
-import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts";
-import { named } from "#ledger/laws.schema.ts";
 import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 import type { CallerRowsOf } from "@qti-pie/qti/level.schema.ts";
-import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
 import { catLuid } from "#ledger/cat/registrations.schema.ts"

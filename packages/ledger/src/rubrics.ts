@@ -107,7 +107,7 @@ import { Array as Arr, Effect, Schema } from "effect";
 /**
  * The rubric versions' level, the level the registry is built over.
  */
-import { CombineKind, RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied } from "#ledger/rubrics.schema.ts"
+import { CombineKind } from "#ledger/rubrics.schema.ts"
 /**
  * The relations a publication writes of the rubric versions it carries, by name and by the mode a
  * role writes each by, each closed, so the publisher's insert list names them.

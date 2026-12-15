@@ -1169,7 +1169,7 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
       },
       ),
     ]);
-  const reports = gSchema.transition(delivery.layer).params({ catItemOutcomeLatest: gSchema.relationParam(headings.itemOutcomeLatest), catReported: gSchema.relationParam(headings.reported), catTestOutcomeLatest: gSchema.relationParam(headings.testOutcomeLatest), sittings: gSchema.relationParam(sittingHeading) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
+  const reports = gSchema.transition(delivery.layer).params({ catItemOutcomeLatest: gSchema.relationParam(headings.itemOutcomeLatest), catReported: gSchema.relationParam(headings.reported), catTestOutcomeLatest: gSchema.relationParam(headings.testOutcomeLatest), sittings: gSchema.relationParam(sittingHeading) }).changes((u) => [u.insert(f.CatSubmissionAttempt,
       (r, p) => {
         const sittings = p.sittings;
         const reported = p.catReported;

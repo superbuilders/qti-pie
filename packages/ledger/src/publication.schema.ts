@@ -4,7 +4,6 @@ import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
 import { insertPackageOf, publishPoliciesOf } from "@qti-pie/qti/qti/logins.schema.ts";
 import type { ItemTraitsQuery } from "@qti-pie/qti/qti/schema.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
-import type { publishInputOf, ForeignReads } from "#ledger/publication.ts";
 
 /**
  * The relation parameter of the rows a caller sends of a relation every row of which is one

@@ -520,12 +520,12 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
     })
     .changes((u, p) => [
       ...resultsOf(ungradedAttempt)(u, p),
-      u.insert(f.ApplicationDemand, (r, p) => {
+      u.insert(f.ApplicationDemand, (r, q) => {
         const attempt = ungradedAttempt.bind({
-          reads: p.reads,
-          sittings: p.sittings,
+          reads: q.reads,
+          sittings: q.sittings,
         });
-        const demands = p.demands;
+        const demands = q.demands;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ demandedAttemptLearner: pin.mapping }).demandedAttemptLearner,
@@ -544,12 +544,12 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .atom(demands, { operator, package: pkg, path })
           .project({ at, child, operator, package: pkg, path, stage });
       }),
-      u.insert(f.ApplicationRubric, (r, p) => {
+      u.insert(f.ApplicationRubric, (r, q) => {
         const attempt = ungradedAttempt.bind({
-          reads: p.reads,
-          sittings: p.sittings,
+          reads: q.reads,
+          sittings: q.sittings,
         });
-        const rubrics = p.rubrics;
+        const rubrics = q.rubrics;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ rubricAttemptLearner: pin.mapping }).rubricAttemptLearner,
@@ -563,12 +563,12 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .atom(rubrics, { family, operator, package: pkg, path, version })
           .project({ at, child, family, operator, package: pkg, path, stage, version });
       }),
-      u.insert(f.GradedOn, (r, p) => {
+      u.insert(f.GradedOn, (r, q) => {
         const attempt = ungradedAttempt.bind({
-          reads: p.reads,
-          sittings: p.sittings,
+          reads: q.reads,
+          sittings: q.sittings,
         });
-        const graded = p.gradedOn;
+        const graded = q.gradedOn;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ gradedAttemptLearner: pin.mapping }).gradedAttemptLearner,
@@ -590,12 +590,12 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .select(gSchema.eq(gSchema.epochMicros(prior), read))
           .project({ at, child, package: pkg, path: item, prior, stage });
       }),
-      u.insert(f.GradedFirst, (r, p) => {
+      u.insert(f.GradedFirst, (r, q) => {
         const attempt = ungradedAttempt.bind({
-          reads: p.reads,
-          sittings: p.sittings,
+          reads: q.reads,
+          sittings: q.sittings,
         });
-        const graded = p.gradedFirst;
+        const graded = q.gradedFirst;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ firstAttemptLearner: pin.mapping }).firstAttemptLearner,
@@ -613,12 +613,12 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .atom(graded, { package: pkg, path: item })
           .project({ at, child, package: pkg, path: item, stage });
       }),
-      u.insert(f.GradedRead, (r, p) => {
+      u.insert(f.GradedRead, (r, q) => {
         const attempt = ungradedAttempt.bind({
-          reads: p.reads,
-          sittings: p.sittings,
+          reads: q.reads,
+          sittings: q.sittings,
         });
-        const reads = p.reads;
+        const reads = q.reads;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ readAttemptLearner: pin.mapping }).readAttemptLearner,
@@ -1828,7 +1828,7 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, stage });
       }),
       u.readBack("attempt", (q) =>
-        q.rule((r, p) => {
+        q.rule((r) => {
           const {
             child,
             package: pkg,

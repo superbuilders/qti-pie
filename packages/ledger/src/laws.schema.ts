@@ -1,4 +1,4 @@
-import type { ledgerLaws, LedgerLawName, LawDeclaration, Filed } from "#ledger/laws.ts";
+import type { LedgerLawName, LawDeclaration, Filed } from "#ledger/laws.ts";
 
 /**
  * A declaration with its law's catalog entry, grizzle's `law` of the name and its source: a

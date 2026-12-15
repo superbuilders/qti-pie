@@ -77,7 +77,6 @@
  * Instants are microseconds on the database's clock; a duration is the difference of two instants
  * of the sitting's clock, read as the bigint it is (`Type.base`).
  */
-import { PieceStart, PieceEnd, LastBeacon } from "#ledger/delivery.schema.ts"
 /**
  * A sitting's last beacon ({@link LastPresence}): the last microsecond of a window, one before its
  * end, so never past the last microsecond of the clock's top; its lower end the one before a

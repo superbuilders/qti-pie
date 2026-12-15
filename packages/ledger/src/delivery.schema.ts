@@ -379,13 +379,13 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ rootLimitPart: TestPart }).rootLimitPart;
-      const { start: root } = r.vars({ rootLimitTest: TestRoot }).rootLimitTest;
+      const { start: testRoot } = r.vars({ rootLimitTest: TestRoot }).rootLimitTest;
       const { seconds } = r.vars({ rootLimit: MaxTime }).rootLimit;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .atom(TestRoot, { package: pkg, path, start: root })
-        .atom(MaxTime, { package: pkg, path, scope: root, seconds })
+        .atom(TestRoot, { package: pkg, path, start: testRoot })
+        .atom(MaxTime, { package: pkg, path, scope: testRoot, seconds })
         .project({ package: pkg, part, path, seconds });
     });
 
@@ -425,13 +425,13 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ rootMinimumPart: TestPart }).rootMinimumPart;
-      const { start: root } = r.vars({ rootMinimumTest: TestRoot }).rootMinimumTest;
+      const { start: testRoot } = r.vars({ rootMinimumTest: TestRoot }).rootMinimumTest;
       const { seconds } = r.vars({ rootMinimum: MinTime }).rootMinimum;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .atom(TestRoot, { package: pkg, path, start: root })
-        .atom(MinTime, { package: pkg, path, scope: root, seconds })
+        .atom(TestRoot, { package: pkg, path, start: testRoot })
+        .atom(MinTime, { package: pkg, path, scope: testRoot, seconds })
         .project({ package: pkg, part, path, seconds });
     });
 

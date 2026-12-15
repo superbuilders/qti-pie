@@ -13,7 +13,6 @@ import { memberControlsOf } from "#ledger/member-controls.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
 import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
-import type { compiledOutcomeOf } from "#ledger/ledger.ts";
 
 /**
  * The UTF-8 bytes a learner's text holds in the ledger's widest learner key, `SnapshotRecord`'s (child, stage,
@@ -641,13 +640,13 @@ const SessionVariableNameRules = gSchema
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ lateRootPart: TestPart }).lateRootPart;
-      const { start: root } = r.vars({ lateRoot: TestRoot }).lateRoot;
+      const { start: testRoot } = r.vars({ lateRoot: TestRoot }).lateRoot;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .atom(TestRoot, { package: pkg, path, start: root })
-        .atom(MaxTime, { package: pkg, path, scope: root })
-        .atom(LateSubmission, { package: pkg, path, scope: root })
+        .atom(TestRoot, { package: pkg, path, start: testRoot })
+        .atom(MaxTime, { package: pkg, path, scope: testRoot })
+        .atom(LateSubmission, { package: pkg, path, scope: testRoot })
         .project({ package: pkg, part, path });
     });
 
@@ -819,7 +818,7 @@ const SessionVariableNameRules = gSchema
   /**
    * A package as the ledger names it: the name it is published under, pantry's.
    */
-  const PackageName = Package.heading.package;
+  const LedgerPackageName = Package.heading.package;
 
   /**
    * An item as the ledger names it in its package: its document's path, pantry's `Document` key
@@ -882,7 +881,7 @@ const SessionVariableNameRules = gSchema
    */
   const sessionFields = {
     child: learnerField,
-    package: PackageName,
+    package: LedgerPackageName,
     path: ItemPath,
     stage: SittingKey,
   } as const;
@@ -911,7 +910,7 @@ const SessionVariableNameRules = gSchema
       "ItemStage",
       {
         child: learnerField,
-        package: PackageName,
+        package: LedgerPackageName,
         path: ItemPath,
         seed: DecisionSeed,
         stage: SittingKey,
@@ -949,11 +948,11 @@ const SessionVariableNameRules = gSchema
   const CompiledDocument = gSchema.derivedRelation(
     "CompiledDocument",
     (r) => {
-      const { package: pkg, path, root } = r.vars({ compiled: Document }).compiled;
+      const { package: pkg, path, root: documentRoot } = r.vars({ compiled: Document }).compiled;
 
       return r
-        .atom(Document, { package: pkg, path, root })
-        .select(gSchema.isIn(root, ...compiledRoots))
+        .atom(Document, { package: pkg, path, root: documentRoot })
+        .select(gSchema.isIn(documentRoot, ...compiledRoots))
         .project({ package: pkg, path });
     },
   );
@@ -970,7 +969,7 @@ const SessionVariableNameRules = gSchema
     "One verdict a document",
     gSchema.relation(
       "CompileVerdict",
-      { package: PackageName, path: ItemPath, verdict: CompileOutcome.one },
+      { package: LedgerPackageName, path: ItemPath, verdict: CompileOutcome.one },
       (r) => [r.package, r.path],
     ),
   );
@@ -990,7 +989,7 @@ const SessionVariableNameRules = gSchema
    */
   const RecordedItemRef = named(
     "Recorded at its item",
-    gSchema.relation("RecordedItemRef", { package: PackageName, path: ItemPath, start: gSchema.natural }, (r) => [r.package, r.path, r.start]),
+    gSchema.relation("RecordedItemRef", { package: LedgerPackageName, path: ItemPath, start: gSchema.natural }, (r) => [r.package, r.path, r.start]),
   );
 
   /**
