@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { verdictOf } from "#qti/admission-check.ts";
 import { examplesTarball, materializeZip } from "#qti/test/fixtures.ts";
 import { processWidth } from "#qti/test/settings.ts";
@@ -17,10 +17,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("the offline admission 
         const judged = yield* Effect.forEach(
           rows,
           (row) =>
-            Effect.map(Effect.flatMap(materializeZip(row.file), verdictOf), (verdict) => ({
-              row,
-              verdict,
-            })),
+            Effect.map(
+              Effect.flatMap(materializeZip(row.file), (zip) => verdictOf(zip, Option.none())),
+              (verdict) => ({
+                row,
+                verdict,
+              }),
+            ),
           { concurrency: processWidth },
         );
 
