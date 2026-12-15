@@ -10,6 +10,9 @@
  *   after its grades, where the end meets candidate sessions.
  * - {@link presentGradedOf}: a presentation (`presentItem`), which ends every part it leaves, then
  *   {@link closeOf}.
+ * - {@link showGradedOf}: a page's show (`showTest`), a suspended sitting's resumption at the member
+ *   the call names or, in an open candidate session, the move to it, which ends every part it
+ *   leaves, then {@link closeOf}.
  * - {@link answerGradedOf}: an answer or a skip in an individual part: its attempt, values and move,
  *   which ends every part a move into a later part leaves, then {@link closeOf}, which grades the
  *   answer's attempt with every attempt the ends write; {@link catAnswerGradedOf}, the same with a
@@ -1426,6 +1429,36 @@ export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
   declaring(
     gSchema.sequential(
       sittingProgramsOf(delivery).presentItem,
+      closeOf(delivery),
+      gradesOf(delivery).grades,
+      settledOf(delivery),
+      finalOf(delivery),
+    ),
+    [
+      sittingProgramsOf(delivery),
+      closeOf(delivery),
+      gradesOf(delivery),
+      settledOf(delivery),
+      finalOf(delivery),
+    ],
+  ),
+);
+
+/**
+ * A page's show of the member the call's `item` names (`#ledger/sitting-programs.ts` showTest): a
+ * suspended sitting's resumption presenting it, or the move to it in an open candidate session,
+ * which ends every part the move leaves, graded ({@link closeOf}), over a Delivery level. It signs
+ * presence and reads back `standing` once, in `showTest`; no stratum after it does either.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over the call's `sittings`, its `item`, an empty `next` (its move is its
+ *   `item`'s, whose ends it stores before its close, {@link closeOf}) and the grade's parameters.
+ *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ */
+export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
+  declaring(
+    gSchema.sequential(
+      sittingProgramsOf(delivery).showTest,
       closeOf(delivery),
       gradesOf(delivery).grades,
       settledOf(delivery),

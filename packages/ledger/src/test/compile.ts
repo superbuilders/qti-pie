@@ -39,6 +39,34 @@ export interface Refused {
 /** What a compile answered: generated, or its refusals. */
 export type Compiled = { readonly kind: "generated" } | { readonly kind: "refused"; readonly refusals: ReadonlyArray<Refused> };
 
+/** What grizzle's descOf answers for a probe module: the compile inputs of its installations, or its refusals. */
+export type Described = ReturnType<typeof descOf>;
+
+/** One update program of a described installation, as descOf describes it. */
+export type DescribedProgram = Extract<
+  Described,
+  { readonly kind: "described" }
+>["inputs"][number]["description"]["schemas"][number]["updatePrograms"][number];
+
+/**
+ * Describes every value of `values` (a module's exports, by name) as grizzle's descOf does for `grizzle generate`, from
+ * one probe module, with no engine: the compile inputs of the installations they declare, or descOf's refusals.
+ *
+ * @param values - The exports.
+ * @returns descOf's answer.
+ */
+export const describeValues = (values: Readonly<Record<string, unknown>>): Described => {
+  /** The repository's root, which every span's file is a path from. */
+  const root = resolve(import.meta.dirname, "../../../..");
+  const exports: Array<ModuleExport> = Object.entries(values).map(([name, value]) => ({
+    export: name,
+    module: "probe.schema.ts",
+    value,
+  }));
+
+  return descOf(root, exports);
+};
+
 /**
  * Compiles every value of `values` (a module's exports, by name) as one installation set, fresh.
  *
@@ -50,14 +78,7 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
   if (!existsSync(engine)) {
     throw new Error(`No grizzle-compile at ${engine}: build one at the harness's grizzle, or set QTI_PIE_GRIZZLE_ENGINE`);
   }
-  /** The repository's root, which every span's file is a path from. */
-  const root = resolve(import.meta.dirname, "../../../..");
-  const exports: Array<ModuleExport> = Object.entries(values).map(([name, value]) => ({
-    export: name,
-    module: "probe.schema.ts",
-    value,
-  }));
-  const described = descOf(root, exports);
+  const described = describeValues(values);
   if (described.kind === "refused") {
     return {
       kind: "refused",

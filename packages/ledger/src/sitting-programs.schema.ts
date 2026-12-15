@@ -25,22 +25,33 @@
  *   part's time is "the durations of all the item sessions plus any other time spent navigating
  *   that part of the test"; the ruling of 2026-12-01), so a client that saves and sends no beacon
  *   is on screen as one that beacons, and its part runs out at its `max-time`.
- * - `startTest`, `resumeTest` { sittings, entries }: a sitting's candidate session (§1.5,
- *   §2.2.1), presenting the member its entry names by its item document, the application binding
- *   `entries` to the entries its call makes (`firstEntries`, the member its sitting places first;
- *   `lastEntries`, where its candidate left it; `namedEntries`, the member a call names by its item
- *   ref's identifier): in a nonlinear part "the candidate is free to navigate to any item in the
- *   test at any time" (the overview, from TestPart's `navigation-mode`, Table 5.159.4), and in a
- *   linear part the delivery level's laws hold it to the member order ("Linear in order", "Linear
- *   never back") and, in an individual part, to the member the candidate is on ("In turn"). A start
- *   opens a sitting never entered, its first session (`k` 0), which starts its first part's clock;
- *   a resumption opens a suspended sitting's next, its `k` the count of the sessions before it. A
- *   timed part's applied limit is the application's, stated at the take (`PartBudget`), and its
- *   clock reads its presence alone (`presenceAt`). A resumption into a part whose time ran out
- *   presents nothing of it, so the application ends it. They are two writes, each its own
- *   statement, so a start never plans a resumption and a resumption never plans a start. Each
- *   answers the member it presented (`entered`), so the application's first show of it presents it
- *   no second time.
+ * - `enterTest` { sittings }: a sitting's candidate session (§1.5, §2.2.1), a start or a
+ *   resumption, one transition whose two arms are disjoint by construction: a start opens a sitting
+ *   never entered, its first session (`k` 0), which starts its first part's clock, presenting the
+ *   member its sitting places first (`firstEntries`); a resumption opens a suspended sitting's
+ *   next, its `k` the count of the sessions before it, presenting where its candidate left it
+ *   (`lastEntries`). The arms' guards are one fact, the sitting's first candidate session, negated
+ *   and held, so a call plans both in one statement per relation and no sitting is both's. In a
+ *   nonlinear part "the candidate is free to navigate to any item in the test at any time" (the
+ *   overview, from TestPart's `navigation-mode`, Table 5.159.4), and in a linear part the delivery
+ *   level's laws hold it to the member order ("Linear in order", "Linear never back") and, in an
+ *   individual part, to the member the candidate is on ("In turn"). A timed part's applied limit is
+ *   the application's, stated at the take (`PartBudget`), and its clock reads its presence alone
+ *   (`presenceAt`). A resumption into a part whose time ran out presents nothing of it, so the
+ *   application ends it. It answers the member it presented (`entered`), so the application's
+ *   first show of it presents it no second time, and each sitting's `standing`, each once.
+ * - `startTest` { sittings, entries }: a start alone, presenting the member its entry names by its
+ *   item document, the application binding `entries` to the entries its call makes
+ *   (`namedEntries`, the member a call names by its item ref's identifier; a CAT step's, the start
+ *   of its graded write, `#ledger/grading/writes.ts`).
+ * - `showTest` { sittings, item }: a page's show of the member `item` names, one transition whose two
+ *   arms are disjoint by construction: a suspended sitting's resumption presenting it
+ *   (`namedEntries`), or, in an open candidate session, the candidate's move to it, ending every
+ *   part the move leaves. The arms' guards are one fact, the sitting's open candidate session,
+ *   negated and held. The first strata of the graded show (`#ledger/grading/writes.ts`
+ *   showGradedOf), never served alone, since a part it ends is closed and graded in that write
+ *   ("Ended on a read"). It answers each member presented (`presented`) and each sitting's
+ *   `standing`, each once.
  * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is
  *   `item`, ending every part the move leaves: the first stratum of the graded presentation
  *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never served
@@ -1083,13 +1094,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     ]);
 
   /**
-   * The entries a call makes, the `entries` relation parameter a start or a resumption reads
-   * ({@link startTest}, {@link resumeTest}): each a sitting by its key ({@link sittingHeading}) with
+   * The entries a call makes, the entries a start or a resumption reads ({@link startTest}'s
+   * `entries`, {@link entering}'s and {@link showing}'s own): each a sitting by its key ({@link sittingHeading}) with
    * the item, its package and its document, of the member its next candidate session presents, the
    * member as the ledger names it (`TestPresented`, `MemberPlace`, `ItemSession`): the test's
    * package, or the one a `qti-package:` item ref names (spec reading `package-item-ref`). An
-   * application binds it to the entries its call makes: {@link firstEntries} or {@link namedEntries}
-   * at a start, {@link lastEntries} or {@link namedEntries} at a resumption.
+   * entry reads {@link firstEntries} at a start and {@link lastEntries} at a resumption, a show
+   * {@link namedEntries}, and an application binds {@link startTest}'s to the entries its call makes.
    */
   const entryHeading = {
     ...sittingHeading,
@@ -1247,8 +1258,20 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
-   * A sitting of `sittings` the call starts: one never entered (no candidate session) and not
-   * ended, with the member its entry names (`entries`, {@link entryHeading}), by its item document.
+   * A transition's start over the call's `sittings` and the entries it resumes at (`resumes`, of
+   * {@link entryHeading}): what the resumption's arm ({@link resumption}) is typed over, since
+   * grizzle exports no name for a transition's update; a transition of more parameters, these
+   * among them, hands its own update to it.
+   */
+  const overResumptions = gSchema
+    .transition(delivery.layer)
+    .params({ resumes: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) });
+
+  /**
+   * A sitting of `sittings` the call starts: one never entered (no first candidate session, `k` 0,
+   * the fact {@link resumingSitting} holds of a sitting it resumes; the sessions run gapless from
+   * 0, so a sitting with none at 0 has none) and not ended, with the member its entry names
+   * (`entries`, {@link entryHeading}), by its item document.
    */
   const startingSitting = gSchema
     .query("startingSitting", delivery.layer)
@@ -1267,7 +1290,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(entries, { package: pkg, path, stage })
         .select(
           gSchema.and(
-            r.antijoin(f.TestVisit, { child, stage }),
+            r.antijoin(f.TestVisit, { child, k: f.TestVisit.heading.k.of(0n), stage }),
             r.antijoin(f.SittingEnd, { child, stage }),
           ),
         )
@@ -1431,67 +1454,141 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
-   * A sitting's resumption: its moment, its next candidate session, its `k` the count of the
-   * sessions before it (they run gapless from 0, each after the one before it was suspended), the
-   * member its entry names ({@link resumingSitting}) presented in it, read back (`entered`) with
-   * the presented member's item ref as a start's is, and its sign of presence. A resumption into a
-   * part whose time ran out ({@link timedOutParts}) opens the candidate session and presents
-   * nothing (`entered` empty): the part ended by time, and the application ends it (`endPart`,
-   * whose end is the end by time) or moves the candidate out of it, so a sitting suspended past its
-   * run-out is never wedged. A sitting never entered, open or ended is no resumption's: its call
-   * writes nothing and answers `unchanged`. Each fold binds its source's whole key.
+   * The resumption's arm of an entry ({@link entering}, {@link showing}), over the call's `sittings`
+   * and the entries it resumes them at (`resumes`, {@link lastEntries} or {@link namedEntries}): a
+   * suspended sitting's moment, its next candidate session, its `k` the count of the sessions
+   * before it, and the member its entry names presented in it where that member's part has not run
+   * out ({@link presentableResumptions}). Its guard is {@link resumingSitting}'s: the sitting's
+   * first candidate session held, no candidate session open, not ended. It carries no read-back:
+   * the transition it is an arm of reads back once.
+   *
+   * @param u - The entry's update.
+   * @returns The arm's inserts.
    */
-  const resumeTest = gSchema
+  const resumption = (u: Parameters<Parameters<typeof overResumptions.changes>[0]>[0]) => [
+    u.insert(f.TestMoment, (r, p) => {
+      const resuming = resumingSitting.bind({ entries: p.resumes, sittings: p.sittings });
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { stage } = r.vars({ resumed: resuming }).resumed;
+
+      return r.atom(pin.mapping, bindings).atom(resuming, { stage }).project({ child, stage });
+    }),
+    u.insert(f.TestVisit, (r, p) => {
+      const resuming = resumingSitting.bind({ entries: p.resumes, sittings: p.sittings });
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const {
+        stage,
+        package: pkg,
+        path,
+        test,
+        testPackage,
+      } = r.vars({ resumedVisit: resuming }).resumedVisit;
+      const { k: visited, at } = r.vars({ visited: f.TestVisit }).visited;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(resuming, { package: pkg, path, stage, test, testPackage })
+        .atom(f.TestVisit, { at, child, k: visited, stage })
+        .project({ child, k: r.count(), stage });
+    }),
+    u.insert(f.TestPresented, (r, p) => {
+      const presentable = presentableResumptions.bind({ entries: p.resumes, sittings: p.sittings });
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { stage, package: pkg, path } = r.vars({ resumedMember: presentable }).resumedMember;
+      const { k: visited, at } = r.vars({ resumedVisit: f.TestVisit }).resumedVisit;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(presentable, { package: pkg, path, stage })
+        .atom(f.TestVisit, { at, child, k: visited, stage })
+        .project({ child, k: r.count(), package: pkg, path, stage });
+    }),
+  ];
+
+  /**
+   * A sitting's entry, a start or a resumption, in one stratum and one statement per relation, its
+   * arms disjoint by construction: their guards are one fact, the sitting's first candidate session
+   * (`TestVisit` at `k` 0), negated in the start's arm ({@link startingSitting}) and held in the
+   * resumption's ({@link resumingSitting}), so no sitting satisfies both, and each relation's insert
+   * is one change of two branches (grizzle's `mergedChanges`) read back once.
+   *
+   * - The start: a sitting never entered, its moment, its first candidate session (`k` 0) and the
+   *   member its sitting places first ({@link firstEntries}) presented in it. A timed part's
+   *   applied limit is the application's, stated at the take (`PartBudget`).
+   * - The resumption: a suspended sitting, its moment, its next candidate session, its `k` the count
+   *   of the sessions before it (they run gapless from 0, each after the one before it was
+   *   suspended), and the member where its candidate left it ({@link lastEntries}) presented in it.
+   *   A resumption into a part whose time ran out ({@link timedOutParts}) opens the candidate
+   *   session and presents nothing: the part ended by time, and the application ends it (`endPart`,
+   *   whose end is the end by time) or moves the candidate out of it, so a sitting suspended past
+   *   its run-out is never wedged. Each fold binds its source's whole key.
+   *
+   * It reads back the member presented (`entered`, with its item ref, so the application's first
+   * show of it presents it no second time) and each sitting's standing (`standing`), each once; a
+   * sitting open or ended is neither arm's, and its call writes nothing and answers `unchanged`.
+   * `enterTest` is it with its sign of presence ({@link presenceAt}), one stratum after it.
+   *
+   * PENDING(EMPTY-ENUMS gSchema.rangeOf/gSchema.boundedRange, cut 2): its sign of presence puts a window by
+   * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
+   */
+  const entering = gSchema
     .transition(delivery.layer)
-    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
+    .params({
+      resumes: gSchema.relationParam(entryHeading),
+      sittings: gSchema.relationParam(sittingHeading),
+      starts: gSchema.relationParam(entryHeading),
+    })
     .changes((u) => [
       u.insert(f.TestMoment, (r, p) => {
-        const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const starting = startingSitting.bind({ entries: p.starts, sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { stage } = r.vars({ resumed: resuming }).resumed;
+        const { stage } = r.vars({ started: starting }).started;
 
-        return r.atom(pin.mapping, bindings).atom(resuming, { stage }).project({ child, stage });
+        return r.atom(pin.mapping, bindings).atom(starting, { stage }).project({ child, stage });
       }),
       u.insert(f.TestVisit, (r, p) => {
-        const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const starting = startingSitting.bind({ entries: p.starts, sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          stage,
-          package: pkg,
-          path,
-          test,
-          testPackage,
-        } = r.vars({ resumedVisit: resuming }).resumedVisit;
-        const { k: visited, at } = r.vars({ visited: f.TestVisit }).visited;
+        const { stage } = r.vars({ startedVisit: starting }).startedVisit;
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(resuming, { package: pkg, path, stage, test, testPackage })
-          .atom(f.TestVisit, { at, child, k: visited, stage })
-          .project({ child, k: r.count(), stage });
+          .atom(starting, { stage })
+          .project({ child, k: f.TestVisit.heading.k.of(0n), stage });
       }),
       u.insert(f.TestPresented, (r, p) => {
-        const presentable = presentableResumptions.bind({
-          entries: p.entries,
-          sittings: p.sittings,
-        });
+        const starting = startingSitting.bind({ entries: p.starts, sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          stage,
-          package: pkg,
-          path,
-        } = r.vars({ resumedMember: presentable }).resumedMember;
-        const { k: visited, at } = r.vars({ resumedVisit: f.TestVisit }).resumedVisit;
+        const { stage, package: pkg, path } = r.vars({ startedMember: starting }).startedMember;
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(presentable, { package: pkg, path, stage })
-          .atom(f.TestVisit, { at, child, k: visited, stage })
-          .project({ child, k: r.count(), package: pkg, path, stage });
+          .atom(starting, { package: pkg, path, stage })
+          .project({ child, k: f.TestPresented.heading.k.of(0n), package: pkg, path, stage });
       }),
+      ...resumption(u),
       u.readBack("entered", enteredBack),
       u.readBack("standing", standingBack),
-    ]);
+    ])
+    .bind({ resumes: lastEntries, starts: firstEntries });
+
+  /**
+   * The read-back `presented` of a presentation and a show, over the state after the call: each
+   * member the call presented, by its sitting, its candidate session's `k` and its item document.
+   *
+   * @param q - The read-back's read.
+   * @returns The read.
+   */
+  const presentedBack = (q: DeliveryRead) =>
+    q.rule((r) => {
+      const { child, stage, k, package: pkg, path } = r.vars({
+        presentedMember: gSchema.added(f.TestPresented),
+      }).presentedMember;
+
+      return r
+        .atom(gSchema.added(f.TestPresented), { child, k, package: pkg, path, stage })
+        .project({ k, package: pkg, path, stage });
+    });
 
   /**
    * The candidate's move to the member `item` names, in its sitting's open candidate session, and
@@ -1532,25 +1629,76 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(reaches, { reach, stage, window })
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
-      u.readBack("presented", (q) =>
-        q.rule((r) => {
-          const {
-            child,
-            stage,
-            k,
-            package: pkg,
-            path,
-          } = r.vars({
-            presentedMember: gSchema.added(f.TestPresented),
-          }).presentedMember;
-
-          return r
-            .atom(gSchema.added(f.TestPresented), { child, k, package: pkg, path, stage })
-            .project({ k, package: pkg, path, stage });
-        }),
-      ),
+      u.readBack("presented", presentedBack),
       u.readBack("standing", standingBack),
     ]);
+
+  /**
+   * A page's show of the member `item` names, in one stratum and one statement per relation, its
+   * arms disjoint by construction: their guards are one fact, the sitting's open candidate session
+   * ({@link openVisit} over the call's `sittings`), negated in the resumption's arm ({@link
+   * resumingSitting}, through {@link closedSitting}) and held in the presentation's ({@link
+   * memberTarget}), so no sitting satisfies both, and each relation's insert is one change of two
+   * branches (grizzle's `mergedChanges`) read back once.
+   *
+   * - The resumption: a suspended sitting's next candidate session presenting the member `item`
+   *   names ({@link namedEntries}), as {@link entering}'s resumption arm writes it ({@link
+   *   resumption}).
+   * - The presentation: the candidate's move to that member in the sitting's open candidate
+   *   session, and the end of every part the move leaves ({@link crossedParts}), at its instant.
+   *
+   * It reads back each member presented (`presented`) and each sitting's standing (`standing`),
+   * each once; a sitting never entered or ended is neither arm's, and its call writes nothing and
+   * answers `unchanged`. `showTest` is it with its sign of presence ({@link presenceAt}), one
+   * stratum after it: the graded show's first strata (`#ledger/grading/writes.ts` showGradedOf),
+   * never served alone, since a part it ends is closed and graded in that write ("Ended on a read").
+   *
+   * PENDING(EMPTY-ENUMS gSchema.rangeOf/gSchema.boundedRange, cut 2): its sign of presence puts a window by
+   * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
+   */
+  const showing = gSchema
+    .transition(delivery.layer)
+    .params({
+      item: ItemRef,
+      resumes: gSchema.relationParam(entryHeading),
+      sittings: gSchema.relationParam(sittingHeading),
+    })
+    .changes((u) => [
+      ...resumption(u),
+      u.insert(f.TestMoment, (r, p) => {
+        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage } = r.vars({ moving: member }).moving;
+
+        return r.atom(pin.mapping, bindings).atom(member, { stage }).project({ child, stage });
+      }),
+      u.insert(f.TestPresented, (r, p) => {
+        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage, k, package: pkg, path } = r.vars({ moved: member }).moved;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(member, { k, package: pkg, path, stage })
+          .project({ child, k, package: pkg, path, stage });
+      }),
+      u.insert(f.PartEnd, (r, p) => {
+        const crossed = crossedParts.bind({ item: p.item, sittings: p.sittings });
+        const reaches = endReaches.bind({ sittings: p.sittings });
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage, k, part } = r.vars({ crossed }).crossed;
+        const { reach, window } = r.vars({ crossedReach: reaches }).crossedReach;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(crossed, { k, part, stage })
+          .atom(reaches, { reach, stage, window })
+          .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
+      }),
+      u.readBack("presented", presentedBack),
+      u.readBack("standing", standingBack),
+    ])
+    .bind({ resumes: namedEntries });
 
   /**
    * The open candidate session's suspension, AlphaTest's pause, or an application's close of a
@@ -2516,6 +2664,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     crossedParts,
     endPart,
     endReaches,
+    enterTest: gSchema.sequential(entering, presenceAt),
     firstEntries,
     lastEntries,
     memberTarget,
@@ -2524,8 +2673,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     presenceAt,
     presenceClocks,
     presentItem: gSchema.sequential(presentItem, presenceAt),
-    resumeTest: gSchema.sequential(resumeTest, presenceAt),
     saveTestItem: gSchema.sequential(saveTestItem, presenceAt),
+    showTest: gSchema.sequential(showing, presenceAt),
     signWindows,
     snapshotValues,
     startTest: gSchema.sequential(startTest, presenceAt),
