@@ -243,12 +243,12 @@ export type Instant = typeof g.timestamp;
  * `PartClock.during`): v1's head producer `r.range(lower, upper)`, whose "none where the end is not after the start"
  * each rule that writes one states itself, `select(g.lt(lower, upper))`.
  *
- * PENDING(grizzle: a range-constructing term, `g.rangeOf(lower, upper)` of `Expr<E, V>` and `Expr<E, W>` to
- * `Expr<["range", E], V | W>`, PostgreSQL's `int8range(lower, upper, '[)')` over a refinement endpoint): grizzle Next
- * builds no range from its endpoints (its scalar catalogue, desc.ts computeFns, reads a range's `lower`, `upper` and
- * `width` and makes none; rule.ts's builtins are series, split, splitLast, tokens and rest), so this answers the empty
- * range, a typed literal, until it lands: every program that puts a window or a clock (`presenceAt`, `beaconTest`,
- * and the start, resumption, presentation and save that sequence it) describes, and is not served before then.
+ * It is the range's own text, `[lower,upper)`, cast to the range type: PostgreSQL parses the endpoints back at run time,
+ * so the stored range is exactly `[lower, upper)`, and a text it cannot parse raises rather than storing another value.
+ * Each moment's text is its int8's digits.
+ *
+ * PENDING(grizzle EMPTY-ENUMS rangeOf, Tue 15 Dec 21:00Z): grizzle's range constructor `g.rangeOf(lower, upper)`
+ * (int8range `[lower, upper)` over a refinement endpoint, `lower < upper` proved) replaces the cast, a hard cutover.
  *
  * @param lower - The range's first moment, included.
  * @param upper - The moment past its last, excluded.
@@ -257,12 +257,11 @@ export type Instant = typeof g.timestamp;
 const momentRange = <V extends string, W extends string>(
   lower: g.Expr<MomentTy, V>,
   upper: g.Expr<MomentTy, W>,
-): g.Expr<readonly ["range", MomentTy], never> => {
-  void lower;
-  void upper;
-
-  return g.typed(g.range(Moment), "empty");
-};
+): g.Expr<readonly ["range", MomentTy], V | W> =>
+  g.cast(
+    g.range(Moment),
+    g.concat(g.concat(g.concat(g.concat("[", g.cast(g.str.any, lower)), ","), g.cast(g.str.any, upper)), ")"),
+  );
 
 /**
  * The type tag of a presence moment ({@link Moment}).
