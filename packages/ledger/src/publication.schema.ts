@@ -15,8 +15,10 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
  */
 const packageRowsOf = <H extends gSchema.Heading>(r: gSchema.Relation<string, H, "insertOnly" | "mutable">) => {
   const caller = gSchema.tuplesOf(r).relationParam;
-  // The caller's heading without its attribute `package`, which every relation this takes has (its rows are one
-  // package's): Object.fromEntries types its record by index, so the heading is named as what it is.
+  /**
+   * The caller's heading without its attribute `package`, which every relation this takes has (its rows are one
+   * package's): Object.fromEntries types its record by index, so the heading is named as what it is.
+   */
   const rest = Object.fromEntries(
     Object.entries(caller).filter(([attribute]) => attribute !== "package"),
   ) as Omit<typeof caller, "package">;

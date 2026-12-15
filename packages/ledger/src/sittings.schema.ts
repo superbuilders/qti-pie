@@ -345,8 +345,10 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: gSchema.LockGr
         priorEnd: Moment,
         priorK: gSchema.natural,
       }, (r) => ({
-        // PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
-        // `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
+        /**
+         * PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
+         * `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
+         */
         end: gSchema.computed(Moment, gSchema.upper(r.during)),
         from: gSchema.computed(Moment, gSchema.lower(r.during)),
         prior: gSchema.computed(
@@ -389,8 +391,10 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: gSchema.LockGr
         part: gSchema.natural,
         window: gSchema.natural,
       }, (r) => ({
-        // PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
-        // `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
+        /**
+         * PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
+         * `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
+         */
         end: gSchema.computed(Moment, gSchema.upper(r.during)),
         from: gSchema.computed(Moment, gSchema.lower(r.during)),
         prior: gSchema.computed(
@@ -401,8 +405,10 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: gSchema.LockGr
           gSchema.natural,
           priorOrdinal(r.window),
         ),
-        // PENDING(SUM-DIGEST refinement literal, cut 2): asMicros's zero arm, `Micros.of(...)`, describes as its base,
-        // numeric(20,0), not as Micros (GZ0205), a grizzle finding: a refinement's own literal carries the refinement.
+        /**
+         * PENDING(SUM-DIGEST refinement literal, cut 2): asMicros's zero arm, `Micros.of(...)`, describes as its base,
+         * numeric(20,0), not as Micros (GZ0205), a grizzle finding: a refinement's own literal carries the refinement.
+         */
         reached: gSchema.computed(
           Micros,
           asMicros(

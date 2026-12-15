@@ -138,8 +138,10 @@ export const learnerPinOf = (binding: AnyLearnerBinding) => {
           "mapping's own learner column",
       );
     }
-    // The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
-    // id is not a literal, so it is typed as reading none, as the mapping is typed as naming none.
+    /**
+     * The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
+     * id is not a literal, so it is typed as reading none, as the mapping is typed as naming none.
+     */
     const child = learner as gSchema.Expr<LearnerType["ty"], never>;
     const bindings: { readonly [attribute: string]: gSchema.Expr<gSchema.Heading[string]["ty"], never> } = {
       [claimColumn.attribute]: claim,
