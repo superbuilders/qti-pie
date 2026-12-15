@@ -1,5 +1,5 @@
 /**
- * `loadRefreshing` (`#qti/import/bulk.ts`), `bulkLoad`'s driver with its refresh given, the one
+ * `bulkLoad` (`#qti/import/bulk.ts`), with its refresh given, the one
  * driver of a load's published writes, over calls of its own (`ImportCalls`, the import's seam):
  * the oracle is the runbook's order, stated by hand. A phase's batches are all admitted on the
  * worker pool and written before the next phase's first; a package admission refuses is recorded
@@ -12,13 +12,12 @@
 import { nameHexOf } from "#qti/qti/limits.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
-import { Array as Arr, ConfigProvider, Effect, Exit, Option } from "effect";
+import * as R from "@bjornpagen/grizzle/run";
+import { Array as Arr, Effect, Exit, Option } from "effect";
 import {
   BatchPastBound,
+  bulkLoad,
   contentBytesOf,
-  documentBoundOf,
-  loadRefreshing,
-  maxLocksSetting,
   PhaseRefused,
 } from "#qti/import/bulk.ts";
 import type { CallLimits, LoadPhases } from "#qti/import/bulk.ts";
@@ -94,15 +93,12 @@ const batchOf = (packages: ReadonlyMap<string, Loaded>, names: readonly string[]
 };
 
 /**
- * Limits no batch of these tests reaches but the one a test states: a lock table of 100 reserved
- * entries and 4 a document, 2 bytes a millisecond of the server and 1 of the wire (2 ms a byte, so
- * an sla of 2b carries b bytes), and the canonical texts as the call's bytes.
+ * Limits no batch of these tests reaches but the one a test states: 2 bytes a millisecond of the
+ * server and 1 of the wire (2 ms a byte, so an sla of 2b carries b bytes), and the canonical texts
+ * as the call's bytes.
  */
 const roomy: CallLimits = {
-  bulkKeysPerDocument: 1,
   inputBytesOf: contentBytesOf,
-  locks: { bulk: [], reserve: 100 },
-  locksPerDocument: 4,
   rate: 2,
   sla: { millis: Number.MAX_SAFE_INTEGER },
   wireBytesPerMs: 1,
@@ -128,7 +124,7 @@ describe("import/bulk.ts", () => {
           end: (phase: string) => Effect.sync(() => events.push(`refresh ${phase}`)),
         };
 
-        const first = yield* loadRefreshing(calls, phases, 2, refresh, roomy).pipe(
+        const first = yield* bulkLoad(calls, phases, 2, refresh, roomy).pipe(
           Effect.provide(memoryMediaStore),
         );
         const stimuli = events.slice(0, events.indexOf("refresh stimuli"));
@@ -155,7 +151,7 @@ describe("import/bulk.ts", () => {
           ],
         );
 
-        const again = yield* loadRefreshing(calls, phases, 2, refresh, roomy).pipe(
+        const again = yield* bulkLoad(calls, phases, 2, refresh, roomy).pipe(
           Effect.provide(memoryMediaStore),
         );
         assert.deepStrictEqual(
@@ -176,7 +172,7 @@ describe("import/bulk.ts", () => {
           label: "b0000001",
         };
         const error = yield* Effect.flip(
-          loadRefreshing(
+          bulkLoad(
             callsOf(events, new Map()),
             {
               items: [[[packageNamed("a0000001"), broken]], [[packageNamed("c0000001")]]],
@@ -218,19 +214,21 @@ describe("import/bulk.ts", () => {
       Effect.gen(function* rejected() {
         const events: string[] = [];
         const writes = callsOf(events, new Map());
+        const serverFailed = new R.Unavailable({
+          detail: "the server failed",
+          phase: "server",
+          retry: "safe",
+        });
         const rejecting = (failing: string): ImportCalls<Loaded, never> => ({
           ...writes,
           write: (insert, batch) =>
             batch.some(({ label }) => label === failing)
               ? Effect.fail(
                   failing === "f0000001"
-                    ? { _tag: "failed", message: "the server failed", retry: "never" }
-                    : {
-                        _tag: "outsideWorld",
-                        message: `${failing} lies outside the world`,
-                        relation: "package",
-                        retry: "never",
-                      },
+                    ? serverFailed
+                    : new R.InputRefused({
+                        fault: { fault: `${failing} holds no value of its type`, path: ["Package"] },
+                      }),
                 )
               : writes.write(insert, batch),
         });
@@ -249,7 +247,7 @@ describe("import/bulk.ts", () => {
         const noRefresh = { early: () => Effect.void, end: () => Effect.void };
 
         const error = yield* Effect.flip(
-          loadRefreshing(
+          bulkLoad(
             rejecting("r0000002"),
             phases(["r0000001", "r0000002", "r0000003"]),
             1,
@@ -268,7 +266,7 @@ describe("import/bulk.ts", () => {
         );
 
         const failed = yield* Effect.flip(
-          loadRefreshing(
+          bulkLoad(
             rejecting("f0000001"),
             phases(["f0000001", "f0000002"]),
             1,
@@ -276,11 +274,7 @@ describe("import/bulk.ts", () => {
             roomy,
           ).pipe(Effect.provide(memoryMediaStore)),
         );
-        assert.deepStrictEqual(
-          failed,
-          { _tag: "failed", message: "the server failed", retry: "never" },
-          "an error of the run ends the load as it is",
-        );
+        assert.deepStrictEqual(failed, serverFailed, "an error of the run ends the load as it is");
       }),
   );
 
@@ -313,7 +307,7 @@ describe("import/bulk.ts", () => {
               return insert.Package.map(({ package: name }) => name);
             }),
         };
-        yield* loadRefreshing(
+        yield* bulkLoad(
           calls,
           {
             items: [[batchOf(packages, ["i0000001"])], [batchOf(packages, ["i0000002"])]],
@@ -361,47 +355,6 @@ describe("import/bulk.ts", () => {
       }),
   );
   describe("BatchPastBound", () => {
-    /**
-     * A batch of `documents` base items.
-     *
-     * @param documents - How many.
-     * @returns The batch.
-     */
-    const batchOfSize = (documents: number) => {
-      const batch = Array.from({ length: documents }, (_, at) =>
-        packageNamed(`g${String(at).padStart(7, "0")}`),
-      );
-      if (!Arr.isReadonlyArrayNonEmpty(batch)) {
-        throw new Error("an empty batch");
-      }
-
-      return batch;
-    };
-
-    /**
-     * The bound a batch is past, as its name and its measure against its limit, or none.
-     *
-     * @param limits - The limits.
-     * @param maxLocks - The server's max_locks_per_transaction.
-     * @param documents - The batch's documents.
-     * @returns The bound, or none.
-     */
-    const pastOf = (limits: CallLimits, maxLocks: number, documents: number) =>
-      Option.map(
-        documentBoundOf(limits, maxLocks, batchOfSize(documents)),
-        ({ bound, limit, measured }) => `${bound} ${measured} > ${limit}`,
-      );
-
-    it("passes a batch of a bulk unit's keys at grizzle's bulkKeys and refuses one more document", () => {
-      const limits: CallLimits = {
-        ...roomy,
-        locks: { bulk: ["TimebackKey"], reserve: 445 },
-      };
-      const maxLocks = 445 + 4 * 3 + 1;
-      assert.deepStrictEqual(pastOf(limits, maxLocks, 3), Option.none());
-      assert.deepStrictEqual(pastOf(limits, maxLocks, 4), Option.some("bulkKeys 4 > 0"));
-    });
-
     it.effect(
       "holds an admitted batch's canonical texts to its sla's bytes before its write: at the cap it is written, one byte over it is refused, and raw bytes under the cap do not hide canonical ones over it",
       () =>
@@ -428,7 +381,7 @@ describe("import/bulk.ts", () => {
 
             return Effect.map(
               Effect.exit(
-                loadRefreshing(
+                bulkLoad(
                   callsOf(events, new Map()),
                   { items: [[[expanding]]], stimuli: [], tests: [] },
                   1,
@@ -458,37 +411,5 @@ describe("import/bulk.ts", () => {
           yield* refusedAt(2 * raw);
         }).pipe(Effect.provide(memoryMediaStore)),
     );
-
-    it("passes a batch of the documents the lock table holds and refuses one more", () => {
-      const maxLocks = 100 + 4 * 7;
-      assert.deepStrictEqual(pastOf(roomy, maxLocks, 7), Option.none());
-      assert.deepStrictEqual(pastOf(roomy, maxLocks, 8), Option.some("locks 8 > 7"));
-    });
-
-    it.effect("refuses a load whose max_locks_per_transaction is not set, naming the setting", () =>
-      Effect.gen(function* unset() {
-        const error = yield* Effect.flip(
-          maxLocksSetting.pipe(
-            Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
-          ),
-        );
-        assert.include(String(error), "QTI_PIE_LOAD_MAX_LOCKS");
-        const set = yield* maxLocksSetting.pipe(
-          Effect.provide(
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ QTI_PIE_LOAD_MAX_LOCKS: "1024" })),
-          ),
-        );
-        assert.strictEqual(set, 1024);
-      }),
-    );
-
-    it("names the batch's first and last documents", () => {
-      const past = Option.getOrThrowWith(
-        documentBoundOf(roomy, 100 + 4, batchOfSize(3)),
-        () => new Error("a batch of 3 passed a lock table of 1"),
-      );
-      assert.instanceOf(past, BatchPastBound);
-      assert.deepStrictEqual([past.first, past.last], ["g0000000", "g0000002"]);
-    });
   });
 });
