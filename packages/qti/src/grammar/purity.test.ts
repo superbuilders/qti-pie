@@ -155,7 +155,7 @@ const oracleModules = (read: (file: string) => string): readonly string[] => {
  * oracle reads none of the values of, so it never decides a breach by a selection or a check the
  * schema states. `vocab/` holds judgments as well as data (the importer's `data-ssml` check among
  * them), so its prefix is forbidden and its data modules are listed one by one
- * ({@link oracleDataModules}), beside the stated bounds of `#qti/qti/limits.ts`.
+ * ({@link oracleDataModules}), beside the stated bounds of `#qti/qti/limits.schema.ts`.
  */
 const oracleForbidden = [
   "#qti/qti/",
@@ -169,13 +169,15 @@ const oracleForbidden = [
  * The modules under {@link oracleForbidden}'s prefixes that hold data and no statement, which the
  * oracle may read:
  *
- * - `#qti/qti/limits.ts` holds the bounds a key's text and a name are held to.
+ * - `#qti/qti/limits.schema.ts` holds the bounds a key's text and a name are held to, and
+ *   `#qti/qti/limits.ts` the host's measures of them (`utf8Length`).
  * - `#qti/vocab/laws.ts` is the law catalog, where a law's rule and source live.
  * - `#qti/vocab/namespaces.ts` holds the namespace names.
  * - `#qti/vocab/inventory/attributes.ts` is the XSD inventory of attribute declarations.
  * - `#qti/vocab/derive/domains.ts` holds XML Schema's built-in domains, the grammar's data.
  */
 const oracleDataModules: ReadonlySet<string> = new Set([
+  "#qti/qti/limits.schema.ts",
   "#qti/qti/limits.ts",
   "#qti/vocab/derive/domains.ts",
   "#qti/vocab/inventory/attributes.ts",
