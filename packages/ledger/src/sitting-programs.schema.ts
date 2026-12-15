@@ -2161,7 +2161,121 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     }),
   ];
 
+  /**
+   * What a sign of presence's rules join besides its reading (`by`): a move's sign the moment its
+   * stratum added (`g.added(TestMoment)`), an answer's or a save's the snapshot its stratum added
+   * (`g.added(ResponseSnapshot)`). A beacon's sign has no gate ({@link presenceChanges}).
+   *
+   * @param by - What signs.
+   * @returns The source a sign's rule joins by child and stage.
+   */
+  const signedBy = (by: "moved" | "snapshot") =>
+    by === "moved" ? g.added(f.TestMoment) : g.added(f.ResponseSnapshot);
+
+  /**
+   * The changes of a sign of presence after a move, by what signs it (`by`): a move's, one stratum
+   * after the move, over the sittings the move added a moment to (`moved`: `g.added(TestMoment)`,
+   * an entry, a start, a presentation, a show); an answer's or a save's, over the sittings it added
+   * a snapshot to (`snapshot`: `g.added(ResponseSnapshot)`). Each rule joins `g.added` ({@link
+   * signedBy}) in the sign's own stratum, the rows the strata before it in this call wrote, so a
+   * move, an answer or a save that lost its state to a concurrent write, writing nothing, signs
+   * nothing: no clock is compared and no stored row is mistaken for the call's. `g.added` cannot be
+   * read through a bound query (GZ0103, GZ0605: docs/grizzle-findings.md), so the gate stands in
+   * every rule.
+   *
+   * PENDING(N-GRANTS-WRITES mapped pins, cut 1): each put (Presence, PresenceLatest,
+   * PresenceSessionLast, PartClock) is a learner's put, its key pinned through the learner mapping
+   * (learnerPinOf).
+   *
+   * @param by - What signs: `moved` or `snapshot`.
+   * @returns The changes.
+   */
+  const presenceChangesOf =
+    (by: "moved" | "snapshot"): Parameters<typeof overPresence.changes>[0] =>
+    (u, _p, [windows, clocks, stretches]) => [
+      u.put(f.Presence, (r) => {
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { began, stage, k, n, priorEnd, priorK, start, end } = r.vars({
+          signWindow: windows,
+        }).signWindow;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(signedBy(by), { child, stage })
+          .atom(windows, { began, end, k, n, priorEnd, priorK, stage, start })
+          .select(g.lt(g.cast(g.int8, start), g.cast(g.int8, end)))
+          .project({
+            began,
+            child,
+            during: momentRange(start, end),
+            k,
+            n,
+            priorEnd,
+            priorK,
+            stage,
+          });
+      }),
+      u.put(f.PresenceLatest, (r) => {
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage, k, n } = r.vars({ signLatest: windows }).signLatest;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(signedBy(by), { child, stage })
+          .atom(windows, { k, n, stage })
+          .project({ child, k, n, stage });
+      }),
+      u.put(f.PresenceSessionLast, (r) => {
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage, k, n } = r.vars({ signSessionLast: windows }).signSessionLast;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(signedBy(by), { child, stage })
+          .atom(windows, { k, n, stage })
+          .project({ child, k, n, stage });
+      }),
+      u.put(f.PartClock, (r) => {
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { banked, during, n, part, stage, window } = r.vars({ signClock: clocks }).signClock;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(signedBy(by), { child, stage })
+          .atom(clocks, { banked, during, n, part, stage, window })
+          .project({ banked, child, during, n, part, stage, window });
+      }),
+      u.insert(f.PartStretch, (r) => {
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { before, during, n, part, stage, window } = r.vars({
+          signStretch: stretches,
+        }).signStretch;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(signedBy(by), { child, stage })
+          .atom(stretches, { before, during, n, part, stage, window })
+          .project({ before, child, during, n, part, stage, window });
+      }),
+    ];
+
+  /**
+   * A beacon's sign of presence, over the call's open candidate session ({@link
+   * presenceChangesOf}).
+   */
   const presenceAt = overPresence.changes(presenceChanges);
+
+  /**
+   * A move's sign of presence, over the sittings the move's stratum added a moment to: an entry, a
+   * start, a presentation and a show ({@link presenceChangesOf} `moved`).
+   */
+  const movedPresence = overPresence.changes(presenceChangesOf("moved"));
+
+  /**
+   * An answer's or a save's sign of presence, over the sittings its stratum added a snapshot to
+   * ({@link presenceChangesOf} `snapshot`).
+   */
+  const snapshotPresence = overPresence.changes(presenceChangesOf("snapshot"));
 
   /**
    * The open candidate session's presence beacon at `now`, the database's clock as the program
@@ -2630,7 +2744,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     crossedParts,
     endPart,
     endReaches,
-    enterTest: g.sequential(entering, presenceAt),
+    enterTest: g.sequential(entering, movedPresence),
     firstEntries,
     lastEntries,
     memberTarget,
@@ -2638,12 +2752,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     openVisit,
     presenceAt,
     presenceClocks,
-    presentItem: g.sequential(presentItem, presenceAt),
-    saveTestItem: g.sequential(saveTestItem, presenceAt),
-    showTest: g.sequential(showing, presenceAt),
+    presentItem: g.sequential(presentItem, movedPresence),
+    saveTestItem: g.sequential(saveTestItem, snapshotPresence),
+    showTest: g.sequential(showing, movedPresence),
     signWindows,
+    snapshotPresence,
     snapshotValues,
-    startTest: g.sequential(startTest, presenceAt),
+    startTest: g.sequential(startTest, movedPresence),
     suspendTest,
     take,
   };
