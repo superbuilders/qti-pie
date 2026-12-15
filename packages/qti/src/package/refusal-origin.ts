@@ -51,6 +51,8 @@ export const RefusalOrigin = Schema.Union([
   // PENDING(N-WRITES B20, Tue 15 Dec 08:00Z): DomainRefused gains its witness row and field; the
   // case gains them as its relation, row key and field.
   Schema.TaggedStruct("Domain", { domain: Schema.String, schema: Schema.String }),
+  // PENDING(N-EMIT2 typed law, Wed 16 Dec 06:00Z): R.Refused and R.DomainRefused return the law typed (its declared
+  // name, kind and source span) from the generated module, so `law` and `sources` read it, never the constraint's name.
   Schema.TaggedStruct("Database", {
     constraint: Schema.String,
     law: RefusedLaw,
