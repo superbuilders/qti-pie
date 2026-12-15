@@ -20,7 +20,11 @@
  * a private cluster pg holds, two fibers importing at once after both read the name absent:
  * (i) the same package twice, one `accepted` and the other refused by `Package`'s key naming it,
  * then `unchanged` when imported again; (ii) two contents under one name, one `accepted` and the
- * other refused by `Package`'s key naming it, then `PackageNameHeld` when imported again.
+ * other refused by `Package`'s key naming it, then `PackageNameHeld` when imported again. With the
+ * binding, the key's id is read from the generated insert write's refusal map, not the literal
+ * {@link packageKey}: grizzle names a refusal `<kind> <layer>.<name>` ("key qti_documents.Package"
+ * for a primary key), the same stable string that map is keyed by (N-SURFACE, 15 Dec;
+ * Analysis.Catalogue.constraintId).
  *
  * @module
  */
