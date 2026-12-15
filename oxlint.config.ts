@@ -679,14 +679,14 @@ const pathNames = (restrictionPath: string, file: string): boolean =>
  *
  * @param restrictions The restrictions in order, every file named by the root's at least.
  * @param files The files.
- * @param change What becomes of a place's import lists for its files among them.
+ * @param change What becomes of a place's lists for its files among them.
  * @returns One restriction per restriction that is the last to name some of the files, on those
  *   files, in order.
  */
 const restatedOn = (
   restrictions: ReadonlyArray<Restriction>,
   files: ReadonlyArray<string>,
-  change: (imports: RestrictedImports) => RestrictedImports,
+  change: (restriction: Restriction) => Restriction,
 ): ReadonlyArray<Restriction> =>
   restrictions.flatMap((restriction, index) => {
     const named = files.filter(
@@ -700,9 +700,8 @@ const restatedOn = (
       ? []
       : [
           {
-            ...restriction,
+            ...change(restriction),
             paths: named,
-            restrictedImports: change(restriction.restrictedImports),
           },
         ];
   });
@@ -785,18 +784,83 @@ const selfImporting: ReadonlyArray<string> = [
  */
 const owned: ReadonlyArray<Restriction> = [
   ...refusingOwnName(placed),
-  ...restatedOn(placed, selfImporting, (imports) => imports),
+  ...restatedOn(placed, selfImporting, (restriction) => restriction),
 ];
 
 /**
- * Qti-pie's restrictions: those of each place, each package's refusing its own name
- * ({@link owned}), then the UI's data entry's ban on rendering modules joined to the lists of each
- * module it reaches ({@link dataEntryModules}), after every other, so a narrower place a module
- * joins, a page's or a leaf's, keeps the ban.
+ * Qti-pie's restrictions of each place and of their owners ({@link owned}), then the UI's data
+ * entry's ban on rendering modules joined to the lists of each module it reaches
+ * ({@link dataEntryModules}), after every other, so a narrower place a module joins, a page's or a
+ * leaf's, keeps the ban.
+ */
+const entered: ReadonlyArray<Restriction> = [
+  ...owned,
+  ...restatedOn(owned, [...dataEntryModules], (restriction) => ({
+    ...restriction,
+    restrictedImports: joined(restriction.restrictedImports, entryRefusesRendering),
+  })),
+];
+
+/**
+ * The modules of the packages that hold a minted value (`Graded`, the evaluator's grade;
+ * `QtiPackage` and `PackageProgram`, admission's) that may call `Object.assign`, each with why: the
+ * grade's mint, and three that never touch a minted value.
+ */
+const assignHolders: ReadonlyArray<{ readonly file: string; readonly reason: string }> = [
+  {
+    file: "packages/processing/src/grade.ts",
+    reason:
+      "The grade's mint: `mint` assigns an entry's result onto the GradeKey that holds its proof, the one Graded value made.",
+  },
+  {
+    file: "packages/ledger/src/declaring.schema.ts",
+    reason:
+      "A builder's result, a fresh object or a nested read's builder function, takes its declarations in place: a spread would drop a function's call and the result's identity. No minted value.",
+  },
+  {
+    file: "packages/qti/src/level.schema.ts",
+    reason:
+      "A level over others merges its bases' relation records and its own, whose types TypeScript cannot relate to the merged record's: Object.assign's untyped result is the merge's one form without a cast, a spread or a loop needing one. A record of relations: no minted value.",
+  },
+  {
+    file: "packages/ledger/src/ledger.schema.ts",
+    reason:
+      "A learner type is grizzle's refinement value with its key fit beside, the refinement's own identity and prototype kept: no minted value.",
+  },
+];
+
+/**
+ * Every module of the packages that hold a minted value, but those that may assign
+ * ({@link assignHolders}).
+ */
+const assignRefusing: ReadonlyArray<string> = pathsOf(
+  "packages/{processing,ledger,qti,qti-history}/{,src/**/,tools/**/,scripts/**/,migrations/**/}*.{ts,tsx,mts,js,mjs}",
+).filter((file) => !assignHolders.some((holder) => holder.file === file));
+
+/**
+ * The ban on `Object.assign` where a minted value may be held: a minted value's private key is no
+ * property a spread copies, so a spread of one with a field replaced is no minted value, but
+ * `Object.assign`'s result is typed as the intersection of its arguments, which keeps the key, so
+ * an assign of a minted value with a field replaced would type as minted.
+ */
+const assignRefused: RestrictedProperty = {
+  message:
+    "Object.assign is banned where a minted value (Graded, QtiPackage, PackageProgram) may be held: its result types as the intersection of its arguments, which keeps a minted value's private key that a spread drops, so an assign of a grade with a field replaced would type as a grade. Build the object with a spread or a constructor; only a minting module may assign.",
+  object: "Object",
+  property: "assign",
+};
+
+/**
+ * Qti-pie's restrictions ({@link entered}), then the ban on `Object.assign` joined to the lists of
+ * each module of the packages that hold a minted value ({@link assignRefusing}), after every
+ * other, so a narrower place a module joins keeps the ban.
  */
 const restrictions: ReadonlyArray<Restriction> = [
-  ...owned,
-  ...restatedOn(owned, [...dataEntryModules], (imports) => joined(imports, entryRefusesRendering)),
+  ...entered,
+  ...restatedOn(entered, assignRefusing, (restriction) => ({
+    ...restriction,
+    restrictedProperties: [...restriction.restrictedProperties, assignRefused],
+  })),
 ];
 
 /**
