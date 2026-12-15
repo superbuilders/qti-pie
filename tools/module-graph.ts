@@ -301,7 +301,7 @@ const isCreateRequire = (callee: Callee): boolean =>
  * @returns The declarations and the loads in source order, and the lines of those it could not
  *   classify: the line of the parser's first error, for a module that does not parse.
  */
-const readImports = (source: string, lang: Language): ModuleImports => {
+export const readImports = (source: string, lang: Language): ModuleImports => {
   const { errors, program } = parseSync(`module.${lang}`, source, {
     lang,
     sourceType: lang === "js" ? "unambiguous" : "module",
@@ -590,7 +590,7 @@ export const valueClosure = (
  * @param specifier The specifier.
  * @returns The package's name.
  */
-const packageNameOf = (specifier: string): string => {
+export const packageNameOf = (specifier: string): string => {
   if (isBuiltin(specifier)) {
     return specifier;
   }
@@ -994,14 +994,29 @@ export const nodeResolve = (specifier: string, from: string, asked: Asked): Reso
   return Option.match(found, {
     onNone: (): Resolution => ({ kind: "unresolved" }),
     onSome: (folder) => {
-      const subpath = `.${specifier.slice(name.length)}`;
-      const { exports, main } = manifestIn(folder);
-
-      return Option.match(exports, {
-        onNone: () => fileAt(path.join(folder, subpath === "." ? main : subpath)),
-        onSome: (stated) => mappedIn(folder, matchedIn(exportsMap(stated), subpath, conditions)),
-      });
+      return packageResolve(folder, `.${specifier.slice(name.length)}`, asked);
     },
+  });
+};
+
+/**
+ * Resolve a subpath of a package in a given folder as Node resolves a bare specifier once it has
+ * found the package: through its exports under the conditions {@link nodeResolve} reads, or its
+ * `main` (or the subpath's own file) where it states no exports.
+ *
+ * @param folder The package's folder.
+ * @param subpath The specifier's subpath in it, `.` or `./…`.
+ * @param asked How the module asks for it.
+ * @returns Where it leads: unresolved where the exports map does not export the subpath, or no
+ *   file is where it points.
+ */
+export const packageResolve = (folder: string, subpath: string, asked: Asked): Resolution => {
+  const conditions = conditionsAsked(importConditions, asked);
+  const { exports, main } = manifestIn(folder);
+
+  return Option.match(exports, {
+    onNone: () => fileAt(path.join(folder, subpath === "." ? main : subpath)),
+    onSome: (stated) => mappedIn(folder, matchedIn(exportsMap(stated), subpath, conditions)),
   });
 };
 
