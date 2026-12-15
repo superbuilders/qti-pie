@@ -336,7 +336,9 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
    * @param p - The read's parameters.
    * @returns The key's attributes.
    */
-  const keyOf = <P extends Readonly<Record<keyof typeof sectionParams, unknown>>>(p: P) => ({
+  const keyOf = <P extends Readonly<Record<keyof typeof sectionParams, unknown>>>(
+    p: P,
+  ): Pick<P, keyof typeof sectionParams> => ({
     path: p.path,
     section: p.section,
     testPackage: p.testPackage,
