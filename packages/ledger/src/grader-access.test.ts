@@ -1,17 +1,18 @@
 /**
- * The grader's isolation, as its row scopes and policies state it (`#ledger/grader-access.schema.ts`): over the real
- * level chain an application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → deliveryOf, with a
- * roster, under a probe root and a probe learner type), with a stand-in Session, ClerkAccount and a learner's relation
- * of its own above it, the registry's layer opened as content: every relation holding a learner's data is reached only
- * at the session's own learner's tuples, whatever its learner column is called; an opened layer's relations at every
- * tuple; no other relation at all; and a column named as a learner's of another type, or an opened layer holding a
- * learner's column, is refused. Beside it, the guarantee that makes the opened layers safe, as a pure walk of the
- * composed chain: every column the ledger names `child`, `person` or `learner` is of the root's learner type.
+ * The grader's isolation (`#ledger/grader-access.schema.ts`), now grizzle's (lane N-GRANTS, derived least privilege).
+ * Over the real level chain an application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf →
+ * deliveryOf, under a probe root and learner type, with a stand-in Session and ClerkAccount as a root access level
+ * below the ledger), the grader's principal states exactly one scope, through the learner binding's mapping, the
+ * content layer it opens, and no policy; the guarantee that keeps a scope whole, as a pure walk of the composed chain:
+ * every column the ledger names `child`, `person` or `learner` is of the root's learner type; and a column so named of
+ * another type is refused here, at the call's types and at the build. Over a small chain grizzle's compiler builds
+ * (an access root, a content root, an application level with one learner's relation, pinned and keyed programs), the
+ * grader compiles, and grizzle refuses every way out of its scope (GZ0718): a policy beside the scope, an opened layer
+ * holding a learner's column, a mapping whose source is not its key, a claim of another type, a policy no program
+ * touches.
  *
- * The oracle is each relation's heading read by name: a learner's relation is one naming `child` or `person` (every
- * learner column the ledger declares is a `child`, the account's a `person`), or the stand-in's `pupil`; content is
- * what the opened layer names. The policies' assertions read the lowered policies, the description grizzle's engine
- * emits RLS and grants from. No database.
+ * The oracle is grizzle itself: the principal's lowered description, and the refusals of the compiler built at the
+ * harness's grizzle (`#ledger/test/compile.ts`). No database.
  *
  * @module
  */
@@ -22,21 +23,16 @@ import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { graderAccessOf, type LearnerColumnsTyped } from "#ledger/grader-access.schema.ts";
-import { ledgerOf } from "#ledger/ledger.schema.ts";
+import { learnerPinOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
+import { compile, type Compiled } from "#ledger/test/compile.ts";
 
 /** How a declaration lowers, where it does. */
-type Lowers = Extract<g.Policy["decl"]["lowering"], { readonly kind: "lowers" }>["lower"];
+type Lowers = Extract<g.Principal["decl"]["lowering"], { readonly kind: "lowers" }>["lower"];
 /** What a lowering resolves names through. */
 type Lower = Parameters<Lowers>[0];
-/** A lowered policy: its principal, its relation and its rule (grizzle's desc `Policy`). */
-type LoweredPolicy = Extract<ReturnType<Lowers>, { readonly kind: "policy" }>["node"];
-/** A lowered policy's rule. */
-type Rule = LoweredPolicy["rule"];
-/** The tuples a lowered rule admits. */
-type RuleTuples = Extract<Rule, { readonly kind: "read" }>["using"];
 
 /** One rubric grader of the roster, as an application's would name one. */
 const grader = {
@@ -107,28 +103,6 @@ const graderAccess = graderAccessOf({
   updates: [],
 });
 
-/** Every relation of the level the grader is built over (delivery and the stand-ins above it), by whether its heading names a learner. */
-const relations = Object.values(app.relations).flatMap((value) =>
-  typeof value === "object" && value !== null && "row" in value && "name" in value && typeof value.name === "string"
-    ? [
-        {
-          learner:
-            typeof value.row === "object" &&
-            value.row !== null &&
-            ("child" in value.row || "person" in value.row || "pupil" in value.row),
-          name: value.name,
-        },
-      ]
-    : [],
-);
-const learners = new Set(relations.filter((r) => r.learner).map((r) => r.name));
-/** The opened layer's relations: content, by the application's declaration. */
-const content = new Set<string>(registry.layer.relationNames);
-/** The relations neither a learner's nor opened: the delivery levels' derived views that name no learner among them. */
-const closed = new Set(relations.filter((r) => !r.learner && !content.has(r.name)).map((r) => r.name));
-/** Each row scope, by its relation's name. */
-const scopes = new Map(graderAccess.scopes.map((s) => [s.relation.name, s] as const));
-
 /** A relation whose `person` is a plain text, not the learner type. */
 const PlainPerson = g.relation("PlainPerson", { note: g.str.bytes(64), person: g.str.bytes(64) }, (r) => [r.person]);
 
@@ -167,41 +141,52 @@ describe("the ledger's learner columns", () => {
   });
 });
 
-describe("the grader's row scopes", () => {
-  it("scope every learner's relation to the session's learner, and no other", () => {
-    assert.isAbove(learners.size, 0);
-    assert.isAbove(content.size, 0);
-    assert.deepStrictEqual(
-      [...learners].filter((name) => scopes.get(name)?.tuples.kind !== "where"),
-      [],
-    );
-    assert.deepStrictEqual(
-      [...content].filter((name) => scopes.get(name)?.tuples.kind !== "all"),
-      [],
-    );
-    assert.deepStrictEqual(
-      graderAccess.scopes.filter((s) => (s.learners.length > 0) !== learners.has(s.relation.name)).map((s) => s.relation.name),
-      [],
-    );
-  });
+/** Every name a lowering reached that a policy must not: another installation's declaration, a program parameter. */
+const strays: Array<string> = [];
+/** A lowering that names each declaration by its own name: enough to read a policy's relation and rule. */
+const lower: Lower = {
+  foreign: (root, decl) => {
+    strays.push(`foreign ${root.name} ${decl.decl.name}`);
 
-  it("reach no relation neither a learner's nor opened", () => {
-    assert.isAbove(closed.size, 0);
-    assert.deepStrictEqual(
-      [...closed].filter((name) => scopes.has(name)),
-      [],
-    );
-  });
+    return { layer: "", root: "" };
+  },
+  fresh: (base) => base,
+  ref: (decl) => decl.decl.name,
+  rows: (name) => {
+    strays.push(`rows ${name}`);
 
-  it("read the learner's mapping only at the session's own claim, and never write it", () => {
-    const mapping = scopes.get("ClerkAccount");
-    assert.deepStrictEqual(mapping?.learners, []);
-    assert.strictEqual(mapping?.tuples.kind, "where");
-  });
+    return { kind: "param", name };
+  },
+  spanned: (node) => node,
+};
 
-  it("scope a learner's column by its type, whatever it is called", () => {
-    assert.deepStrictEqual(scopes.get("PupilNote")?.learners, ["pupil"]);
-    assert.strictEqual(scopes.get("PupilNote")?.tuples.kind, "where");
+/** The grader's principal, lowered: the description grizzle's engine derives its privileges, RLS and grants from. */
+const principalDesc = (() => {
+  const lowering = graderAccess.principal.decl.lowering;
+  if (lowering.kind !== "lowers") {
+    throw new Error("the grader's principal does not lower");
+  }
+  const lowered = lowering.lower(lower);
+  if (lowered.kind !== "principal") {
+    throw new Error(`the grader's principal lowered as ${lowered.kind}`);
+  }
+
+  return lowered.node;
+})();
+
+describe("the grader's principal", () => {
+  it("scopes every learner's row through the binding's mapping, opens the content layer, and states no policy", () => {
+    assert.deepStrictEqual(strays, []);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(principalDesc.scopes)), [
+      {
+        attribute: "sub",
+        claims: "Session",
+        refinement: "ProbeLearner",
+        through: { kind: "mapping", relation: "ClerkAccount", source: "clerk", target: "person" },
+      },
+    ]);
+    assert.deepStrictEqual(principalDesc.opens, [registry.layer.info.name]);
+    assert.deepStrictEqual(principalDesc.claims, ["Session"]);
   });
 
   it("refuse a column named as a learner's of another type, at the call's types and at the build", () => {
@@ -244,148 +229,151 @@ describe("the grader's row scopes", () => {
     );
   });
 
-  it("refuse an opened layer that holds a learner's column, at the call's types and at the build", () => {
-    /** The refusal tsc gives: the ledger's layer, which holds every learner's sittings. Typed only, never run. */
-    const typed = () =>
-      graderAccessOf({
-        connections: 1,
-        level: app,
-        // @ts-expect-error The ledger's layer holds learner columns (TestSession.child among them).
-        opens: [ledger.layer],
-        reads: [],
-        slaMillis: 1_000,
-        updates: [],
-      });
-    void typed;
-    /** The level with its relations widened past their headings, which tsc cannot see into: the build throws. */
-    const widened: {
-      readonly layer: g.Layer<string>;
-      readonly relations: { readonly [N in keyof typeof app.relations]: unknown };
-      readonly learner: typeof learner;
-    } = app;
-    assert.throws(
-      () =>
-        graderAccessOf({
-          connections: 1,
-          level: widened,
-          opens: [ledger.layer],
-          reads: [],
-            slaMillis: 1_000,
-          updates: [],
-        }),
-      /opened layer probe_ledger[\s\S]*ProbeLearner/,
-    );
-  });
 });
 
-// PENDING(N-GRANTS rows-only, Wed 16 Dec 18:00Z): the assertions below read the operations each policy grants (what
-// it reads, inserts, updates or deletes), which grizzle derives from the served programs when its policies become rows
-// only; they are deleted then with graderAccessOf's operation block, a hard cutover, and the row scopes' above remain.
+/** The small chain grizzle's compiler builds: a learner type, a session, the account mapping a Clerk user to a learner. */
+const MiniLearner = g.refinement("MiniLearner", g.str.bytes(64));
+const MiniSession = g.claims("MiniSession", { sub: ClerkUser }, g.fromToken);
+const MiniAccount = g.relation("MiniAccount", { clerk: ClerkUser, person: MiniLearner }, (r) => [r.clerk]);
+/** The access root: the session and the account. */
+const miniAccess = rootLevel("mini_access", [MiniAccount], [MiniSession]);
+/** Content, a root of its own: an item by its id. */
+const Item = g.relation("Item", { id: g.int8, text: g.str.bytes(64) }, (r) => [r.id]);
+/** Content no program of the chain reads. */
+const Tag = g.relation("Tag", { tag: g.str.bytes(64) }, (r) => [r.tag]);
+const miniContent = rootLevel("mini_content", [Item, Tag], []);
+/** A learner's relation, keyed leading with its learner. */
+const Note = g.relation("Note", { note: g.str.bytes(64), pupil: MiniLearner }, (r) => [r.pupil, r.note]);
+/** The learner: the session's `sub` through the account to its `person`. */
+const miniLearner = {
+  claimKey: "sub",
+  claims: MiniSession,
+  columns: (a: typeof MiniAccount.row) => [a.clerk, a.person] as const,
+  layer: miniAccess.layer,
+  mapping: MiniAccount,
+  type: MiniLearner,
+} as const;
+/** The application's level over both roots, carrying its learner. */
+const miniApp = { ...levelOver("mini_app", [miniAccess, miniContent], [Note], []), learner: miniLearner };
+const miniPin = learnerPinOf(miniLearner);
+/** The session's own notes, its learner pinned through the mapping. */
+const ownNotes = g.query("ownNotes", miniApp.layer).rule((r) => {
+  const { bindings, child } = miniPin.of(r.vars({ sessionLearner: miniPin.mapping }).sessionLearner);
+  const { note } = r.vars({ own: Note }).own;
 
-/** Every name a lowering reached that a policy must not: another installation's declaration, a program parameter. */
-const strays: Array<string> = [];
-/** A lowering that names each declaration by its own name: enough to read a policy's relation and rule. */
-const lower: Lower = {
-  foreign: (root, decl) => {
-    strays.push(`foreign ${root.name} ${decl.decl.name}`);
-
-    return { layer: "", root: "" };
-  },
-  fresh: (base) => base,
-  ref: (decl) => decl.decl.name,
-  rows: (name) => {
-    strays.push(`rows ${name}`);
-
-    return { kind: "param", name };
-  },
-  spanned: (node) => node,
-};
-
-/** Each policy lowered: its relation and its rule, or the refusals that kept it from lowering. */
-const lowered = graderAccess.policies.map((policy): LoweredPolicy | string => {
-  const lowering = policy.decl.lowering;
-  if (lowering.kind === "refused") {
-    return policy.decl.refusals.map((r) => `${r.code} ${r.message}`).join("; ") || "refused";
-  }
-  const node = lowering.lower(lower);
-
-  return node.kind === "policy" ? node.node : `lowered to ${node.kind}`;
+  return r.atom(miniPin.mapping, bindings).atom(Note, { note, pupil: child }).project({ note });
 });
-const policies = lowered.filter((p): p is LoweredPolicy => typeof p !== "string");
+/** An item's text, by its key. */
+const itemText = g
+  .query("itemText", miniApp.layer)
+  .params({ id: g.int8 })
+  .rule((r, p) => {
+    const { text } = r.vars({ item: Item }).item;
 
-/** The tuples a policy rule admits: its `using`, and its `check` where it has one. */
-const tuplesOf = (rule: Rule): ReadonlyArray<RuleTuples> =>
-  rule.kind === "read" || rule.kind === "delete"
-    ? [rule.using]
-    : rule.kind === "insert"
-      ? [rule.check]
-      : [rule.using, rule.check];
-
-describe("the grader's policies", () => {
-  it("lower, every one, and name nothing outside the level", () => {
-    assert.deepStrictEqual(
-      lowered.filter((p) => typeof p === "string"),
-      [],
-    );
-    assert.deepStrictEqual(strays, []);
+    return r.atom(Item, { id: p.id, text }).project({ text });
   });
+/** The chain's declarations: what an application's schema module exports beside its login. */
+const miniLayers = [miniAccess.layer, miniContent.layer, miniApp.layer];
+/** The grader over the small chain, the content root opened. */
+const miniGrader = graderAccessOf({
+  connections: 1,
+  level: miniApp,
+  opens: [miniContent.layer],
+  reads: [ownNotes, itemText],
+  slaMillis: 1_000,
+  updates: [],
+});
+/** The scope a principal of the small chain states, the grader's. */
+const miniScope = g.scopeThrough(MiniLearner, MiniSession, "sub", MiniAccount, (a) => [a.clerk, a.person]);
 
-  it("(a) read every learner's relation, scoped to the session's learner", () => {
-    const read = new Set(policies.filter((p) => p.rule.kind === "read").map((p) => p.relation));
-    assert.deepStrictEqual(
-      [...learners].filter((name) => !read.has(name)),
-      [],
-    );
-    const unscoped = policies.filter(
-      (p) => learners.has(p.relation) && tuplesOf(p.rule).some((t) => t.kind !== "where"),
-    );
-    assert.deepStrictEqual(
-      unscoped.map((p) => `${p.rule.kind} ${p.relation}`),
-      [],
-    );
-  });
+/**
+ * The GZ0718 refusals a compile answered.
+ *
+ * @param compiled - The compile's answer.
+ * @returns Each GZ0718 refusal's message.
+ */
+const policyRefusals = (compiled: Compiled): ReadonlyArray<string> =>
+  compiled.kind === "refused" ? compiled.refusals.map((r) => `${r.code} ${r.message}`) : [];
 
-  it("(b) give no learner's relation all tuples", () => {
-    const all = policies.filter((p) => learners.has(p.relation) && tuplesOf(p.rule).some((t) => t.kind === "all"));
-    assert.deepStrictEqual(
-      all.map((p) => `${p.rule.kind} ${p.relation}`),
-      [],
-    );
-  });
-
-  it("(c) write no relation without a learner", () => {
-    const written = policies.filter(
-      (p) => !learners.has(p.relation) && (p.rule.kind === "insert" || p.rule.kind === "update"),
-    );
-    assert.deepStrictEqual(
-      written.map((p) => `${p.rule.kind} ${p.relation}`),
-      [],
-    );
-  });
-
-  it("(d) delete nothing", () => {
-    assert.deepStrictEqual(
-      policies.filter((p) => p.rule.kind === "delete").map((p) => p.relation),
-      [],
-    );
-  });
-
-  it("read every content relation at every attribute", () => {
-    const read = new Map(policies.flatMap((p) => (p.rule.kind === "read" ? [[p.relation, p.rule] as const] : [])));
-    assert.deepStrictEqual(
-      [...content].filter((name) => !read.has(name)),
-      [],
-    );
-    const narrowed = relations.flatMap(({ name }) => {
-      const relation: unknown = Reflect.get(app.relations, name);
-      const rule = read.get(name);
-      const heading =
-        typeof relation === "object" && relation !== null && "row" in relation && typeof relation.row === "object"
-          ? Object.keys(relation.row ?? {})
-          : [];
-
-      return rule === undefined || rule.attributes.length === heading.length ? [] : [name];
+describe("grizzle's compiled isolation", () => {
+  it("compiles the grader: its scope through the mapping, its opened content and a read of it", async () => {
+    const contentGrader = graderAccessOf({
+      connections: 1,
+      level: miniApp,
+      opens: [miniContent.layer],
+      reads: [itemText],
+      slaMillis: 1_000,
+      updates: [],
     });
-    assert.deepStrictEqual(narrowed, []);
+    const compiled = await compile({ itemText, layers: miniLayers, login: contentGrader.login, principal: contentGrader.principal });
+    assert.deepStrictEqual(compiled, { kind: "generated" }, JSON.stringify(compiled).slice(0, 4000));
+  });
+
+  // PENDING(N-GRANTS-WRITES mapped pins, Tue 15 Dec): the engine at 06d20e04 does not yet compile a claim read in a
+  // rule's atom through the mapping (GZ0090, "this engine does not implement this expression yet"), the pin every
+  // learner-keyed program of the ledger reads its learner by (`learnerPinOf`). It fails until the engine compiles it,
+  // then this case goes red: make it `it` then.
+  it.fails("compiles a read of the session's own learner's rows, pinned through the mapping", async () => {
+    const compiled = await compile({ itemText, layers: miniLayers, login: miniGrader.login, ownNotes, principal: miniGrader.principal });
+    assert.deepStrictEqual(compiled, { kind: "generated" }, JSON.stringify(compiled).slice(0, 4000));
+  });
+
+  it("refuses a policy beside the scope covering its relation (BesideScope)", async () => {
+    const principal = g.principal("beside", miniApp.layer, [MiniSession], [ownNotes], [], [], [], [g.policy(Note, g.allTuples)], [miniScope], []);
+    const login = g.loginRole("beside", miniApp.layer, [principal], 1, 1_000);
+    const refused = policyRefusals(await compile({ layers: miniLayers, login, ownNotes, principal }));
+    assert.isAbove(refused.filter((m) => /GZ0718/.test(m) && /Note/.test(m) && /scope/i.test(m)).length, 0, refused.join("\n"));
+  });
+
+  it("refuses an opened layer holding a learner's column (OpenBesideScope)", async () => {
+    const opened = graderAccessOf({
+      connections: 1,
+      level: miniApp,
+      opens: [miniApp.layer],
+      reads: [ownNotes, itemText],
+      slaMillis: 1_000,
+      updates: [],
+    });
+    const refused = policyRefusals(await compile({ itemText, layers: miniLayers, login: opened.login, ownNotes, principal: opened.principal }));
+    assert.isAbove(refused.filter((m) => /GZ0718/.test(m) && /open/i.test(m)).length, 0, refused.join("\n"));
+  });
+
+  it("refuses a mapping whose source is not its whole key (ScopeSourceNotKey)", async () => {
+    const WideAccount = g.relation("WideAccount", { clerk: ClerkUser, person: MiniLearner }, (r) => [r.clerk, r.person]);
+    const wideAccess = rootLevel("wide_access", [WideAccount], [MiniSession]);
+    const wideApp = levelOver("wide_app", [wideAccess, miniContent], [Note], []);
+    const scope = g.scopeThrough(MiniLearner, MiniSession, "sub", WideAccount, (a) => [a.clerk, a.person]);
+    const principal = g.principal("wide", wideApp.layer, [MiniSession], [], [], [], [], [], [scope], []);
+    const login = g.loginRole("wide", wideApp.layer, [principal], 1, 1_000);
+    const refused = policyRefusals(await compile({ layers: [wideAccess.layer, miniContent.layer, wideApp.layer], login, principal }));
+    assert.isAbove(refused.filter((m) => /GZ0718/.test(m) && /whole key/i.test(m)).length, 0, refused.join("\n"));
+  });
+
+  it("refuses a claim, source or target of another type (ScopeTypeMismatch)", async () => {
+    const NumberedSession = g.claims("NumberedSession", { sub: g.int8 }, g.fromToken);
+    const numbered = rootLevel("numbered_access", [], [NumberedSession]);
+    const numberedApp = levelOver("numbered_app", [miniAccess, numbered, miniContent], [Note], []);
+    const numberedText = g
+      .query("numberedText", numberedApp.layer)
+      .params({ id: g.int8 })
+      .rule((r, p) => {
+        const { text } = r.vars({ item: Item }).item;
+
+        return r.atom(Item, { id: p.id, text }).project({ text });
+      });
+    const scope = g.scopeThrough(MiniLearner, NumberedSession, "sub", MiniAccount, (a) => [a.clerk, a.person]);
+    const principal = g.principal("numbered", numberedApp.layer, [NumberedSession], [numberedText], [], [], [], [], [scope], [miniContent.layer]);
+    const login = g.loginRole("numbered", numberedApp.layer, [principal], 1, 1_000);
+    const layers = [miniAccess.layer, numbered.layer, miniContent.layer, numberedApp.layer];
+    const refused = policyRefusals(await compile({ layers, login, numberedText, principal }));
+    assert.isAbove(refused.filter((m) => /GZ0718/.test(m) && /type/i.test(m)).length, 0, refused.join("\n"));
+  });
+
+  it("refuses a policy no served program touches (DeadPolicy)", async () => {
+    const principal = g.principal("dead", miniApp.layer, [MiniSession], [itemText], [], [], [], [g.policy(Item, g.allTuples), g.policy(Tag, g.allTuples)], [miniScope], []);
+    const login = g.loginRole("dead", miniApp.layer, [principal], 1, 1_000);
+    const refused = policyRefusals(await compile({ itemText, layers: miniLayers, login, principal }));
+    assert.isAbove(refused.filter((m) => /GZ0718/.test(m) && /Tag/.test(m)).length, 0, refused.join("\n"));
+    assert.deepStrictEqual(refused.filter((m) => /GZ0718/.test(m) && /\bItem\b/.test(m)), [], refused.join("\n"));
   });
 });

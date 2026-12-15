@@ -7,10 +7,10 @@
  * SLA and sessions are none of the writer's; and the loader's (`loader_app`), the bulk load until
  * the freeze. Each login's connections are its total across the QTI service's tasks
  * ({@link timebackConnections}). Each principal holds its login's workload: its reads
- * (`#qti-history/reads.schema.ts`) and updates (`#qti-history/writes.schema.ts`), and a policy for
- * every relation and operation they touch: every principal reads every relation whole; the writer
- * and the loader insert into every stored relation (each is insert-only); the metadata principal
- * inserts into the four relations its one program writes.
+ * (`#qti-history/reads.schema.ts`) and updates (`#qti-history/writes.schema.ts`), and the rows
+ * they reach: a policy over each relation they touch, or an opened content level where they touch
+ * most of it, every row, and no scope. Each principal's privileges are what its programs touch
+ * (grizzle's derived least privilege); a touched relation nothing covers yields no rows.
  *
  * @module
  */
@@ -29,7 +29,32 @@ import {
   writerReads,
   writerUpdates,
 } from "#qti-history/writes.schema.ts";
-import { TimebackLists } from "#qti-history/schema.schema.ts";
+import { Content } from "@qti-pie/qti/qti/package.schema.ts";
+import {
+  ChangeRevision,
+  DocumentChange,
+  DocumentKey,
+  DocumentMetadata,
+  DocumentOwner,
+  DocumentVersion,
+  MetadataFacet,
+  MetadataString,
+  RawXmlBytes,
+  ReferenceTarget,
+  RepairedRevision,
+  RevisionFloor,
+  SourceBytes,
+  TestTools,
+  VersionDocument,
+  VersionItemCount,
+  VersionItemType,
+  VersionJson,
+  VersionListing,
+  VersionPrompt,
+  VersionRawXml,
+  VersionTestMode,
+} from "#qti-history/relations.schema.ts";
+import { QtiStored, Rubrics, TimebackLists, TimebackStored } from "#qti-history/schema.schema.ts";
 
 /**
  * The installation's top level, every program's layer.
@@ -389,7 +414,18 @@ export const timebackLoaderRate = 25970;
 export const wireBytesPerMs = 12500;
 
 /**
- * Every GET whose cost its input bounds, by key or by page.
+ * The installation's stored content, every base relation of the three levels that store one: the
+ * QTI documents (`QtiStored`), the rubric versions (`Rubrics`) and Timeback's history
+ * (`TimebackStored`). Every relation of them is content; none holds a learner's value.
+ */
+const storedContent = [QtiStored.layer, Rubrics.layer, TimebackStored.layer] as const;
+
+/**
+ * Every GET whose cost its input bounds, by key or by page. Its reads reach Timeback's history and
+ * the rubric versions nearly whole (all but `ContentRawXml`, `FeedbackQuestionWithdrawn`,
+ * `PutAttempt`, `RepairedRevision`, `ResponseShape`, `RevisionFloor`, `TestStructure`, `TestTools`
+ * and `RubricUse`), so it opens those two levels; of the QTI documents it reads `Content` alone
+ * (`gradingReadAt`), its one policy. Its privileges are what its reads touch, every row.
  */
 export const reader = g.principal(
   "reader",
@@ -399,17 +435,64 @@ export const reader = g.principal(
   [],
   [],
   [],
+  [g.policy(Content, g.allTuples)],
+  [],
+  [Rubrics.layer, TimebackStored.layer],
 );
 /**
- * Every list read whose cost the store's data bounds, under upstream's 110 s.
+ * Every list read whose cost the store's data bounds, under upstream's 110 s. Its reads reach
+ * fifteen relations of Timeback's history, the lists' keys, changes, owners, versions and the
+ * fields they filter and sort by: a policy over each, every row.
  */
-export const scan = g.principal("scan", qti, [], [...scanReads, ...scanBoundReads], [], [], []);
+export const scan = g.principal(
+  "scan",
+  qti,
+  [],
+  [...scanReads, ...scanBoundReads],
+  [],
+  [],
+  [],
+  [
+    g.policy(DocumentChange, g.allTuples),
+    g.policy(DocumentKey, g.allTuples),
+    g.policy(DocumentOwner, g.allTuples),
+    g.policy(MetadataFacet, g.allTuples),
+    g.policy(MetadataString, g.allTuples),
+    g.policy(RawXmlBytes, g.allTuples),
+    g.policy(ReferenceTarget, g.allTuples),
+    g.policy(SourceBytes, g.allTuples),
+    g.policy(VersionDocument, g.allTuples),
+    g.policy(VersionItemCount, g.allTuples),
+    g.policy(VersionItemType, g.allTuples),
+    g.policy(VersionListing, g.allTuples),
+    g.policy(VersionPrompt, g.allTuples),
+    g.policy(VersionRawXml, g.allTuples),
+    g.policy(VersionTestMode, g.allTuples),
+  ],
+  [],
+  [],
+);
 /**
- * Every write of one key.
+ * Every write of one key. Its publishes and feedback writes insert into, and their laws probe,
+ * every base relation of the stored content, so it opens the three levels that store it.
  */
-export const writer = g.principal("writer", qti, [], [...writerReads], [...writerUpdates], [], []);
+export const writer = g.principal(
+  "writer",
+  qti,
+  [],
+  [...writerReads],
+  [...writerUpdates],
+  [],
+  [],
+  [],
+  [],
+  storedContent,
+);
 /**
- * The bulk metadata call alone: one atomic call of up to 850,000 keys.
+ * The bulk metadata call alone: one atomic call of up to 850,000 keys. Its one program,
+ * `itemsMetadataWrite`, inserts a change, its revision, its metadata and their strings, reading the
+ * key's revision floor; its laws probe the key, its owner, its versions, its repaired revisions,
+ * its tools and the current change's version JSON and listing. A policy over each, every row.
  */
 export const metadata = g.principal(
   "metadata",
@@ -419,11 +502,40 @@ export const metadata = g.principal(
   [...metadataUpdates],
   [],
   [],
+  [
+    g.policy(ChangeRevision, g.allTuples),
+    g.policy(DocumentChange, g.allTuples),
+    g.policy(DocumentKey, g.allTuples),
+    g.policy(DocumentMetadata, g.allTuples),
+    g.policy(DocumentOwner, g.allTuples),
+    g.policy(DocumentVersion, g.allTuples),
+    g.policy(MetadataString, g.allTuples),
+    g.policy(RepairedRevision, g.allTuples),
+    g.policy(RevisionFloor, g.allTuples),
+    g.policy(TestTools, g.allTuples),
+    g.policy(VersionDocument, g.allTuples),
+    g.policy(VersionJson, g.allTuples),
+    g.policy(VersionListing, g.allTuples),
+  ],
+  [],
+  [],
 );
 /**
- * The bulk load until the freeze.
+ * The bulk load until the freeze. Its loads insert into every base relation of the stored content
+ * but `PutAttempt`, so it opens the three levels that store it.
  */
-export const loader = g.principal("loader", qti, [], [...loaderReads], [...loaderUpdates], [], []);
+export const loader = g.principal(
+  "loader",
+  qti,
+  [],
+  [...loaderReads],
+  [...loaderUpdates],
+  [],
+  [],
+  [],
+  [],
+  storedContent,
+);
 
 /**
  * The reader's login, at {@link timebackConnections}' `reader` and {@link timebackReaderSla}.
@@ -482,88 +594,3 @@ export const loader_app = g.loginRole(
   timebackConnections.loader,
   timebackLoaderSla,
 );
-
-// ---------------------------------------------------------------------------------------------------------------
-// Policies: v1's roles, each over `g.wholeEntriesOf(TimebackLists)` (logins.ts g.role): every principal reads every
-// relation whole; the writer and the loader insert into every stored relation (every v1 relation is closed: insert
-// only); the metadata role inserts into the four relations its one program writes (v1 `g.writesUnder("insert", [...])`).
-
-type StoredMode = "insertOnly" | "mutable";
-type AnyRelation = g.Relation<string, g.Heading, g.Mode>;
-
-const isRelation = (m: g.Member): m is AnyRelation => "mode" in m && "row" in m && "heading" in m;
-
-/**
- * Every relation of `layer` and of every layer below it, each once, layers bottom first.
- */
-const relationsOf = (layer: g.Layer<string>): ReadonlyArray<AnyRelation> => {
-  const seen = new Set<string>();
-  const out: Array<AnyRelation> = [];
-  const walk = (info: g.Layer<string>["info"]): void => {
-    if (seen.has(info.name)) {
-      return;
-    }
-    seen.add(info.name);
-    for (const b of info.bases) {
-      walk(b);
-    }
-    for (const m of info.members) {
-      if (isRelation(m)) {
-        out.push(m);
-      }
-    }
-  };
-  walk(layer.info);
-  return out;
-};
-
-const isReadable = (r: AnyRelation): r is g.Relation<string, g.Heading, StoredMode | "derived"> =>
-  r.mode !== "imported";
-
-const isStored = (r: AnyRelation): r is g.Relation<string, g.Heading, StoredMode> =>
-  r.mode === "insertOnly" || r.mode === "mutable";
-
-/**
- * A field of any relation's row.
- */
-type AnyField = AnyRelation["row"][string];
-type Fields = readonly [AnyField, ...Array<AnyField>];
-
-const isNonEmpty = (fields: ReadonlyArray<AnyField>): fields is Fields => fields.length > 0;
-
-/**
- * A relation's whole entry: every attribute of its row, in its order (a relation has at least one).
- */
-const wholeOf = (r: AnyRelation): ReadonlyArray<Fields> => {
-  const fields = Object.values<AnyField>(r.row);
-  return isNonEmpty(fields) ? [fields] : [];
-};
-
-const all = relationsOf(qti);
-
-const readsWhole = (p: g.Principal): ReadonlyArray<g.Policy> =>
-  all
-    .filter(isReadable)
-    .flatMap((r) => wholeOf(r).map((fields) => g.readPolicy(p, r, () => fields, g.allTuples)));
-
-const insertsWhole = (p: g.Principal): ReadonlyArray<g.Policy> =>
-  all.filter(isStored).map((r) => g.insertPolicy(p, r, g.allTuples));
-
-const metadataWrites = new Set([
-  "ChangeRevision",
-  "DocumentChange",
-  "DocumentMetadata",
-  "MetadataString",
-]);
-
-export const readerPolicies = readsWhole(reader);
-export const scanPolicies = readsWhole(scan);
-export const writerPolicies = [...readsWhole(writer), ...insertsWhole(writer)];
-export const metadataPolicies = [
-  ...readsWhole(metadata),
-  ...all
-    .filter(isStored)
-    .filter((r) => metadataWrites.has(r.name))
-    .map((r) => g.insertPolicy(metadata, r, g.allTuples)),
-];
-export const loaderPolicies = [...readsWhole(loader), ...insertsWhole(loader)];
