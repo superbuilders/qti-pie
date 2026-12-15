@@ -9,13 +9,14 @@
  * (an access root, a content root, an application level with one learner's relation, pinned and keyed programs), the
  * grader compiles, and grizzle refuses every way out of its scope (GZ0718): a policy beside the scope, an opened layer
  * holding a learner's column, a mapping whose source is not its key, a claim of another type, a policy no program
- * touches.
+ * touches (GZ0718), and a program taking the learner as a parameter, at that parameter (GZ0719).
  *
  * The oracle is grizzle itself: the principal's lowered description, and the refusals of the compiler built at the
  * harness's grizzle (`#ledger/test/compile.ts`). No database.
  *
  * @module
  */
+import { relative, resolve } from "node:path";
 import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
@@ -290,6 +291,22 @@ const miniGrader = graderAccessOf({
 const miniScope = g.scopeThrough(MiniLearner, MiniSession, "sub", MiniAccount, (a) => [a.clerk, a.person]);
 
 /**
+ * A planted read of a learner's notes that takes the learner from its caller: under the grader's scope no program may
+ * take a parameter reaching the learner type, so no caller can name another learner (GZ0719, ParameterOfScope).
+ */
+const notesOf = g
+  .query("notesOf", miniApp.layer)
+  .params({ pupil: MiniLearner })
+  .rule((r, p) => {
+    const { note } = r.vars({ named: Note }).named;
+
+    return r.atom(Note, { note, pupil: p.pupil }).project({ note });
+  });
+
+/** This file, as a path from the repository's root, the form a span names its file by. */
+const here = relative(resolve(import.meta.dirname, "../../.."), import.meta.filename);
+
+/**
  * The GZ0718 refusals a compile answered.
  *
  * @param compiled - The compile's answer.
@@ -366,6 +383,35 @@ describe("grizzle's compiled isolation", () => {
     const layers = [miniAccess.layer, numbered.layer, miniContent.layer, numberedApp.layer];
     const refused = policyRefusals(await compile({ layers, login, numberedText, principal }));
     assert.isAbove(refused.filter((m) => /GZ0718/.test(m) && /type/i.test(m)).length, 0, refused.join("\n"));
+  });
+
+  it("refuses a program taking the learner as a parameter, at that parameter (ParameterOfScope)", async () => {
+    const planted = graderAccessOf({
+      connections: 1,
+      level: miniApp,
+      opens: [miniContent.layer],
+      reads: [notesOf],
+      slaMillis: 1_000,
+      updates: [],
+    });
+    const compiled = await compile({ layers: miniLayers, login: planted.login, notesOf, principal: planted.principal });
+    const refused = compiled.kind === "refused" ? compiled.refusals.filter((r) => r.code === "GZ0719") : [];
+    // The refusal stands at the parameter's own node; its span is the nearest spanned node's, the query's (descOf spans
+    // no parameter), in this file. The span's line is not held here: descOf reads it from the stack of the code Vitest
+    // runs, which Vitest's transform renumbers.
+    assert.deepStrictEqual(
+      refused.map((r) =>
+        r.at.kind === "node" ? { file: r.at.span?.file, names: r.at.names.slice(-2), node: r.at.node } : r.at,
+      ),
+      [
+        {
+          file: here,
+          names: ["notesOf", "pupil"],
+          node: { name: "pupil", type: { kind: "scalar", type: { kind: "refinement", name: "MiniLearner" } } },
+        },
+      ],
+      JSON.stringify(compiled).slice(0, 4000),
+    );
   });
 
   it("refuses a policy no served program touches (DeadPolicy)", async () => {
