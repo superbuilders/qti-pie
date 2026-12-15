@@ -1,6 +1,6 @@
 /**
- * The mutations the oracle-completeness property draws (`src/test/complete.oracle.test.ts`), and
- * the base packages they break.
+ * The mutations the oracle-completeness property draws
+ * (`#qti/test/oracle-complete/complete.ts`), and the base packages they break.
  *
  * A {@link Mutation} names one law of the law oracle (`#qti/test/oracle.ts`) and breaks exactly
  * it in a package the oracle accepts: the every-relation package

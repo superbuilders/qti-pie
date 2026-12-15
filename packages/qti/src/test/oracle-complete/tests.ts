@@ -1,7 +1,7 @@
 /**
  * The mutations of the law oracle's laws over tests, sections, banks and what they hold
  * (`#qti/test/oracle-laws/tests.ts`, `#qti/test/oracle-laws/readings.ts`), each drawn to
- * break exactly its law in an accepted package (`src/test/complete.oracle.test.ts`).
+ * break exactly its law in an accepted package (`#qti/test/oracle-complete/complete.ts`).
  *
  * Each edits the every-relation package's bank (`section.xml`: the bank `bank1` of the item refs
  * `item1`, `item2` and `item3`, each named by its item's identifier), its manifest or an item, or
