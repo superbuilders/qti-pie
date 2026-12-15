@@ -33,7 +33,7 @@ import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { endPartGradedOf, showGradedOf } from "#ledger/grading/writes.schema.ts";
-import { learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { type AnyLearnerBinding, learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -104,7 +104,12 @@ const delivery = deliveryOf("probe", ledger);
 const programs = sittingProgramsOf(delivery);
 const endGraded = endPartGradedOf(delivery);
 const showGraded = showGradedOf(delivery);
-const pin = learnerPinOf(delivery.learner);
+/**
+ * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType` (`ledgerOf`'s
+ * level record states its columns at the bound, not the application's refinement), which grizzle binds a column of that
+ * type alone to.
+ */
+const pin = learnerPinOf<AnyLearnerBinding>(delivery.learner);
 
 /**
  * The application's own fact of a submission, metis's assignment event in small.
@@ -254,11 +259,11 @@ const ownName = (relation: string): string => relation.slice(relation.lastIndexO
  */
 const shapeOf = (program: DescribedProgram) => ({
   branches: program.strata.map((s) =>
-    Object.fromEntries(s.changes.map((c) => [`${c.op} ${ownName(c.relation)}`, c.branches.length])),
+    Object.fromEntries(s.changes.map((c) => [`${c.op} ${ownName(c.target.kind === "relation" ? c.target.name : c.target.root)}`, c.branches.length])),
   ),
   reads: program.reads.map((r) => r.name).toSorted(),
   signs: program.strata.flatMap((s, k) => {
-    const signed = s.changes.filter((c) => signRelations.includes(ownName(c.relation)));
+    const signed = s.changes.filter((c) => signRelations.includes(ownName(c.target.kind === "relation" ? c.target.name : c.target.root)));
 
     return signed.length === 0
       ? []

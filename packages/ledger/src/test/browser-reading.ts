@@ -790,6 +790,28 @@ const walkSource = (w: Walk, source: D.Source, scope: Scope, at: At): Read => {
         source: `sum arm ${source.tag}`,
       };
     }
+    case "request":
+      return named(`request ${source.root}`);
+    case "requestSequence":
+      return named(`request sequence ${source.root}.${source.field}`);
+  }
+};
+
+/**
+ * What a change writes, by name: a relation's own name, or a den root's request relation or request sequence by its
+ * root, which no universe of the ledger types.
+ *
+ * @param target - The change's target.
+ * @returns Its name.
+ */
+const targetName = (target: D.ChangeTarget): string => {
+  switch (target.kind) {
+    case "relation":
+      return target.name;
+    case "request":
+      return `request ${target.root}`;
+    case "requestSequence":
+      return `request sequence ${target.root}.${target.field}`;
   }
 };
 
@@ -1051,12 +1073,13 @@ const walkStrata = (
       );
     });
     stratum.changes.forEach((change) => {
-      const columns = w.universe.sources.get(change.relation) ?? new Set();
+      const relation = targetName(change.target);
+      const columns = w.universe.sources.get(relation) ?? new Set();
       const sink =
-        (change.op === "insert" || change.op === "put") && change.relation === w.universe.sink
+        (change.op === "insert" || change.op === "put") && relation === w.universe.sink
           ? columns
           : new Set<string>();
-      const changeAt = into(w, here, change, `${change.relation}.${change.op}`);
+      const changeAt = into(w, here, change, `${relation}.${change.op}`);
       change.branches.forEach((branch, b) => {
         const branchAt = into(w, changeAt, branch, `${b}`);
         const written = (from: ReadonlySet<string>, what: string): void =>
@@ -1066,7 +1089,7 @@ const walkStrata = (
               offend(
                 w,
                 branchAt,
-                `${what}'s BrowserReading ${c} written to ${change.relation} by ${change.op}`,
+                `${what}'s BrowserReading ${c} written to ${relation} by ${change.op}`,
               ),
             );
         switch (branch.tuples.kind) {

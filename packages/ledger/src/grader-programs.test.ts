@@ -31,7 +31,7 @@ import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
-import { learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { type AnyLearnerBinding, learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -96,7 +96,12 @@ const delivery = deliveryOf("probe", ledger);
 
 /** The stand-in application's level above delivery, which its sittings query is declared over, as metis's is. */
 const app = levelOver("probe_app", [delivery], [], []);
-const pin = learnerPinOf(delivery.learner);
+/**
+ * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType` (`ledgerOf`'s
+ * level record states its columns at the bound, not the application's refinement), which grizzle binds a column of that
+ * type alone to.
+ */
+const pin = learnerPinOf<AnyLearnerBinding>(delivery.learner);
 /** The stand-in sittings query: the session's own learner's sittings, by key, its head exactly `{ stage }`. */
 const probeSittings = gSchema.query("probeSittings", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -366,7 +371,7 @@ const LearnerSum = gSchema.sum("ProbeLearnerSum", gSchema.enumeration("ProbeLear
 const learnerParametered = Object.freeze([
   gSchema
     .query("learnerScalar", delivery.layer)
-    .params({ child: ProbeLearner })
+    .params({ child: delivery.relations.TestSession.heading.child })
     .rule((r, p) => {
       const { stage } = r.vars({ s: delivery.relations.TestSession }).s;
 
