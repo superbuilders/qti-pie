@@ -848,6 +848,13 @@ export default defineConfig(
   lintConfig({
     ceremony: [],
     environment: { library: [], readers: [] },
+    /**
+     * What lint never reads: the vendored submodules, build output, the agents' folders, kept migrations, plate's
+     * fixtures and the generated scripts; and the modules waiting on a decision, as `tools/install-gate.test.ts` lists
+     * them: `packages/checks/**`, grizzle v1's runtime, PENDING(Bjorn: checks keep/retire disposition), and plan-budget's
+     * `served.ts` and `calls.ts`, PENDING(plan-budget rewrite on qti's Next generated modules, Wed 16 Dec 18:00Z).
+     * `lint-config-paths.test.ts` fails on a listed path the tree no longer holds, so the list holds only what waits.
+     */
     ignorePatterns: [
       "vendor/**",
       "dist/**",
@@ -857,6 +864,9 @@ export default defineConfig(
       "packages/plate/fixtures/**",
       "packages/plate/src/alpha/pci-modules/*.js",
       "packages/processing/src/alpha/timeback-codemod.js",
+      "packages/checks/**",
+      "packages/plan-budget/src/calls.ts",
+      "packages/plan-budget/src/served.ts",
     ],
     overrides: [
       {
