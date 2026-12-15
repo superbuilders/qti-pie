@@ -31,13 +31,14 @@ import { admitPackage } from "#qti/import/program.ts";
 import { packageNameOf } from "#qti/import/extract.ts";
 import { memoryMediaStore } from "#qti/package/media.ts";
 import { locatePackage } from "#qti/package/read.ts";
+import type { Rule } from "#qti/import/rules.ts";
 
 /**
  * A package's verdict: accepted, or refused under its rules, with the refusal's detail.
  */
 export type Verdict =
   | { readonly kind: "accepted" }
-  | { readonly detail: string; readonly kind: "refused"; readonly rules: readonly string[] };
+  | { readonly detail: string; readonly kind: "refused"; readonly rules: readonly Rule[] };
 
 /**
  * Judge one package by the tree's admission, writing nothing: read, admitted and its facts

@@ -6975,7 +6975,9 @@ const run = Effect.fn("fixtures.run")(function* run(
  * @returns `top`, the tarball's single top-level directory, and `members`, every entry under it
  *   as a path relative to `top` (directories end in `/`), or an {@link ExamplesError}.
  */
-const listTarball = Effect.fn("fixtures.listTarball")(function* listTarball(tarball: string) {
+export const listTarball = Effect.fn("fixtures.listTarball")(function* listTarball(
+  tarball: string,
+) {
   const fs = yield* FileSystem.FileSystem;
 
   if (!(yield* fs.exists(tarball))) {

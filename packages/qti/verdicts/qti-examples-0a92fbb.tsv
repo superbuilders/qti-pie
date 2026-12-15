@@ -19,7 +19,7 @@ qtiv3-examples/packaging/items/items.zip	refused	required-attribute|text-copy|me
 qtiv3-examples/packaging/lti/lti.zip	refused	text-copy
 qtiv3-examples/packaging/maxfiles/maxfiles.zip	refused	text-copy|media-policy-type
 qtiv3-examples/packaging/metaData/metaData.zip	refused	text-copy
-qtiv3-examples/packaging/pci-simple/pci_simple_example.zip	refused	text-copy|pci-entry-module
+qtiv3-examples/packaging/pci-simple/pci_simple_example.zip	refused	text-copy|pci-module-location
 qtiv3-examples/packaging/pci/pci_item_examples.zip	refused	attribute-admission
 qtiv3-examples/packaging/sharedMedia/sharedMedia.zip	refused	text-copy
 qtiv3-examples/packaging/sharedStimulus/sharedStimulus.zip	refused	file-exists|text-copy|media-policy-type
