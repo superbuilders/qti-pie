@@ -342,6 +342,30 @@ export const storedContentOf = <L extends AtopQti>(level: L) =>
     });
 
 /**
+ * The stored packages among the given names, each with the digest of its stored entries
+ * (`Package`): what an import reads before its write, so a package stored already under its name
+ * with the same digest is never written again, and one whose name the store holds for another
+ * digest is refused by name before any write (`#qti/import/package.ts`). One key probe of
+ * `Package` a name.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The query.
+ */
+export const storedPackagesOf = <L extends AtopQti>(level: L) =>
+  g
+    .query("storedPackagesOf", level.layer)
+    .params({ packages: g.relationParam({ package: PackageName }) })
+    .rule((r, p) => {
+      const { package: pkg } = r.vars({ asked: p.packages }).asked;
+      const { digest } = r.vars({ stored: Package }).stored;
+
+      return r
+        .atom(p.packages, { package: pkg })
+        .atom(Package, { digest, package: pkg })
+        .project({ digest, package: pkg });
+    });
+
+/**
  * One document's canonical text, by its package and path: its `Document` row, then its `Content`
  * row by the digest, two index descents and the text's TOAST read (design.md §(b), at most 3 index
  * searches). With it, the document's root kind, its identifier and the digest.
@@ -501,7 +525,8 @@ export const uploaderSla = 49788;
 /**
  * The uploader application's login role over `level`, `uploader_app`, serving the principal
  * `uploader`, which runs the four publishes ({@link publishesOf}), {@link storedContentOf}, which
- * texts a publish need not send, and the `Qti` level's one `itemTraitsOf` (`qtiOf` of
+ * texts a publish need not send, {@link storedPackagesOf}, which packages it holds already and
+ * under which digests, and the `Qti` level's one `itemTraitsOf` (`qtiOf` of
  * `#qti/qti/schema.schema.ts`), the traits of another package's items a test states: whoever holds
  * its password publishes packages and reads nothing else through it. Its policies reach every row
  * of each relation a publish writes ({@link publishPoliciesOf}), which holds every stored relation
@@ -521,12 +546,16 @@ export const uploaderAppOf = <Qs extends QtiRelations>(
   limit: LoginLimit,
 ) => {
   const publishes = publishesOf(level);
-  const reads = { itemTraitsOf: qti.itemTraitsOf, storedContentOf: storedContentOf(level) };
+  const reads = {
+    itemTraitsOf: qti.itemTraitsOf,
+    storedContentOf: storedContentOf(level),
+    storedPackagesOf: storedPackagesOf(level),
+  };
   const uploader = g.principal(
     "uploader",
     level.layer,
     [],
-    [reads.itemTraitsOf, reads.storedContentOf],
+    [reads.itemTraitsOf, reads.storedContentOf, reads.storedPackagesOf],
     [
       publishes.insertItemWrite,
       publishes.insertPackageWrite,

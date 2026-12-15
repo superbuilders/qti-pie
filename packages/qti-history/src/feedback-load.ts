@@ -21,8 +21,11 @@ import type { TimebackFeedbackRow } from "#qti-history/feedback.ts";
 import { feedbackFactsOf } from "#qti-history/feedback.ts";
 import { timebackLoaderSla } from "#qti-history/logins.schema.ts";
 /**
- * PENDING(generate): the generated pairs beside logins.schema.ts and writes-feedback.schema.ts,
- * which `grizzle generate` writes; until then this import and the next do not resolve.
+ * PENDING(qti-history generate): the generated pairs (`.schema.g.js`, `.schema.g.d.ts`) beside
+ * logins.schema.ts and writes-feedback.schema.ts, which `grizzle generate grizzle.config.ts` writes
+ * from qti-history's folder and which are committed, as every generated module is. At this pin it
+ * refuses six N-STRATA two-branch GZ0090s, so neither pair exists, and this module, with
+ * feedback-load.test.ts, does not load until a generate that passes commits them.
  */
 import { loader_app } from "#qti-history/logins.schema.g.js";
 import { feedbackLoad } from "#qti-history/writes-feedback.schema.g.js";
