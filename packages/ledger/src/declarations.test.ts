@@ -1,7 +1,7 @@
 /**
- * Every level factory's `declarations` carry what its record reaches: over the real content chain an application
- * composes (qtiStoredOf → qtiOf → rubricsOf → registryOf, with a roster, under a probe root), each factory's returned
- * record is walked at run time, and every
+ * Every level factory's `declarations` carry what its record reaches: over the real level chain an application composes
+ * (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → itemSessionsOf, and deliveryOf over the ledger, with a
+ * roster, under a probe root and a probe learner), each factory's returned record is walked at run time, and every
  * grizzle layer and reader (query, program, snapshot, flow) it holds must be in that factory's `declarations`, by
  * identity, its own layer among them. An application exports one array spreading every factory's `declarations` and
  * names no declaration on its own, and grizzle's descOf reaches a declaration only through a module's exports (GZ0105),
@@ -17,8 +17,12 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
+import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
+import { deliveryOf } from "#ledger/delivery.schema.ts";
+import { itemSessionsOf } from "#ledger/item-sessions.schema.ts";
+import { ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -35,6 +39,26 @@ const grader = {
   version: "rubric-score-1",
 } as const;
 
+/** The probe application's learner type: a named refinement, as an application's is (metis's TimebackUser). */
+const ProbeLearner = g.refinement("ProbeLearner", g.str.bytes(64));
+/** A Clerk user's id, the stand-in's. */
+const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
+/** The stand-in session: the verified Clerk user. */
+const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
+/** The stand-in account: a Clerk user beside the learner they sign in as. */
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+/** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
+const access = rootLevel("probe_access", [ClerkAccount], [Session]);
+/** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
+const learner = {
+  claimKey: "sub",
+  claims: Session,
+  columns: (a: typeof ClerkAccount.row) => [a.clerk, a.person] as const,
+  layer: access.layer,
+  mapping: ClerkAccount,
+  type: ProbeLearner,
+} as const;
+
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);
 const rubrics = rubricsOf("probe", traits);
@@ -43,6 +67,9 @@ const registry = registryOf("probe", rubrics, {
   graders: [grader],
   operators: customOperators,
 });
+const ledger = ledgerOf("probe", registry, learner);
+const sessions = itemSessionsOf("probe", ledger);
+const delivery = deliveryOf("probe", ledger);
 
 /** A factory's result as the walk reads it: its own layer, its declarations, and the rest of its record. */
 interface Factory {
@@ -56,6 +83,9 @@ const factories: ReadonlyArray<Factory> = [
   { name: "qtiOf", result: traits },
   { name: "rubricsOf", result: rubrics },
   { name: "registryOf", result: registry },
+  { name: "ledgerOf", result: ledger },
+  { name: "itemSessionsOf", result: sessions },
+  { name: "deliveryOf", result: delivery },
 ];
 
 /** A grizzle declaration value's `decl`, as far as the walk reads it: its name and its locus's kind. */

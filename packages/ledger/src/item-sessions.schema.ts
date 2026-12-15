@@ -10,7 +10,7 @@ import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
  * @param root - The installation's root, which names its layer (`${root}_sessions`).
  * @param ledger - The Ledger level.
  * @returns The level with ItemSession and the laws that hold each session's facts
- * to it, and every declaration the levels to it build that no level record carries.
+ * to it, and `declarations`, every declaration the levels to it build, its own layer among them.
  */
 export const itemSessionsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
@@ -113,18 +113,9 @@ const SittingStageRules = g
   const catRegistrations = catRegistrationViewsOf(ledger);
 
   /**
-   * The declarations the level builds that no level record carries, its base's first: every query its relations
-   * and laws read.
+   * The sessions level's own: its layer over the ledger's, and the record of its relations and its bases'.
    */
-  const declarations: ReadonlyArray<Declaration> = [
-    ...ledger.declarations,
-    stagedItems,
-    SittingStageRules,
-    ...catRegistrations.declarations,
-  ];
-
-  return {
-    ...levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
+  const level = levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
       named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
       named(
         "Snapshot of its session",
@@ -141,7 +132,21 @@ const SittingStageRules = g
         ),
       ),
       ...catRegistrations.laws,
-    ]),
+    ]);
+
+  /**
+   * The declarations the level builds, its base's first: its own layer, and every query its relations and laws read.
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...ledger.declarations,
+    level.layer,
+    stagedItems,
+    SittingStageRules,
+    ...catRegistrations.declarations,
+  ];
+
+  return {
+    ...level,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
