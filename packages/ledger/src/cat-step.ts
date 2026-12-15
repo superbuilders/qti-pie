@@ -119,10 +119,15 @@ import type { AnsweredItem, ReportedItem, SkippedItem } from "#ledger/cat-report
 import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
-import type { EndClosed, EndParams, OwnMember } from "#ledger/grading/end.ts";
+import type { EndClosed, EndParams, OwnMember, PartsEnded } from "#ledger/grading/end.ts";
 import type { SumValueOf } from "#ledger/scalars.ts";
-import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
-import type { Found } from "#ledger/grading/shell.ts";
+import {
+  committedOf,
+  endsCommittedOf,
+  gradedWrite,
+  type WriteFailure,
+} from "#ledger/grading/shell.ts";
+import type { Closed, Committed, Found } from "#ledger/grading/shell.ts";
 import {
   builtInStatus,
   declaredOf,
@@ -2374,11 +2379,14 @@ type EndBuilt =
  * @param call - The application's reads and writes: who ends the part (`PartEnd.by`), its CAT read
  *   of the sitting, its one row `found`, or `absent` where its test has no adaptive section, its
  *   end read (`#ledger/grading/reads.schema.ts` endInputsOf), its one row `found` or `absent`, and
- *   its writes, the end's and the end's with a CAT step's, over the parameters.
+ *   its writes, the end's and the end's with a CAT step's, over the parameters, each answering at
+ *   least its read-back `ended` (`#ledger/grading/end.ts` PartsEnded).
  * @param env - What the step reads beside its row.
- * @returns The write's outcome.
+ * @returns The committed end, every part it ended beside the write's outcome; or the closed arm,
+ *   its read-back empty, an end that lost to a concurrent end or move and wrote nothing
+ *   (`#ledger/grading/shell.ts` endsCommittedOf); or the stale arm.
  */
-export const catEndPart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+export const catEndPart = <Outcome extends PartsEnded, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly by: CatEnded["by"];
     readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
@@ -2391,7 +2399,7 @@ export const catEndPart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   gradedWrite<
     { readonly cat: Found<CatRows>; readonly end: Found<SubmitRows> },
     EndBuilt,
-    Outcome,
+    Committed<readonly [Outcome["ended"][number], ...Outcome["ended"][number][]], Outcome> | Closed,
     E | CatEngineUnbound,
     W,
     RR,
@@ -2401,7 +2409,10 @@ export const catEndPart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
     {
       read: Effect.all({ cat: call.cat, end: call.read }),
       write: (built) =>
-        built._tag === "cat" ? call.catWrite(built.params) : call.write(built.params),
+        Effect.flatMap(
+          built._tag === "cat" ? call.catWrite(built.params) : call.write(built.params),
+          (outcome) => endsCommittedOf(outcome, outcome.ended),
+        ),
     },
     ({ cat, end }) =>
       Effect.gen(function* catEnding() {
@@ -2480,6 +2491,28 @@ const startParamsOf = <E, R>(env: CatEnv<E, R>, move: CatMove) =>
   );
 
 /**
+ * A row of a start's read-back `entered` (`#ledger/sitting-programs.schema.ts` startTest): the
+ * member the start presented, by its item ref, in the sitting's candidate session `k`, at its
+ * instant.
+ */
+export interface EnteredMember {
+  readonly at: bigint;
+  readonly item: string;
+  readonly k: bigint;
+  readonly stage: bigint;
+}
+
+/**
+ * What an application's start write answers: at least its read-back `entered`, the member the
+ * start presented, which the driver reads as committed or closed (`committedOf`): every row of a
+ * start is gated on a sitting never entered, so a start that lost to a concurrent start writes
+ * nothing and answers closed.
+ */
+export interface MemberEntered {
+  readonly entered: readonly EnteredMember[];
+}
+
+/**
  * A start no CAT 1.0 step decides: the take placed the sitting's first member, or its test has no
  * adaptive section, so the application starts it at the member it names, as any start.
  */
@@ -2501,11 +2534,14 @@ const staticStart: StaticStart = { _tag: "static" };
  * step decides the start it writes nothing and answers {@link StaticStart}.
  *
  * @param call - The application's CAT read of the sitting, its one row `found`, or `absent` where
- *   its test has no adaptive section, and its write of the start, over the step's parameters.
+ *   its test has no adaptive section, and its write of the start, over the step's parameters,
+ *   answering at least its read-back `entered` ({@link MemberEntered}).
  * @param env - What the step reads beside its row.
- * @returns The write's outcome, or the static start, which wrote nothing.
+ * @returns The committed start, its one read-back row beside the write's outcome; the closed arm,
+ *   a start that lost to a concurrent start and wrote nothing; the static start, which wrote
+ *   nothing; or the stale arm.
  */
-export const catStart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+export const catStart = <Outcome extends MemberEntered, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
@@ -2515,7 +2551,7 @@ export const catStart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   gradedWrite<
     Found<CatRows>,
     CatStartParams | StaticStart,
-    Outcome | StaticStart,
+    Committed<Outcome["entered"][number], Outcome> | Closed | StaticStart,
     E | CatEngineUnbound,
     W,
     RR,
@@ -2524,7 +2560,10 @@ export const catStart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   >(
     {
       read: call.read,
-      write: (built) => ("_tag" in built ? Effect.succeed(built) : call.write(built)),
+      write: (built) =>
+        "_tag" in built
+          ? Effect.succeed(built)
+          : Effect.flatMap(call.write(built), (outcome) => committedOf(outcome, outcome.entered)),
     },
     (found) =>
       found.kind === "absent"
@@ -2567,11 +2606,13 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Found<CatRows>) =
  * arm (`#ledger/grading/shell.ts` gradedWrite).
  *
  * @param call - The application's CAT read of the sitting before its take, its one row `found`
- *   or `absent`, and its write of the take and the start, over the start's parameters.
+ *   or `absent`, and its write of the take and the start, over the start's parameters,
+ *   answering at least its read-back `entered` ({@link MemberEntered}).
  * @param env - What the step reads beside its row.
- * @returns The write's outcome.
+ * @returns The committed start, its one read-back row beside the write's outcome; the closed arm,
+ *   where its start entered no member, which wrote no start; or the stale arm.
  */
-export const catOpen = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+export const catOpen = <Outcome extends MemberEntered, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
@@ -2581,10 +2622,17 @@ export const catOpen = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   gradedWrite<
     Found<CatRows>,
     CatStartParams,
-    Outcome,
+    Committed<Outcome["entered"][number], Outcome> | Closed,
     E | CatEngineUnbound,
     W,
     RR,
     WR,
     PR | CatEngines
-  >(call, (rows) => catOpenParamsOf(env, rows));
+  >(
+    {
+      read: call.read,
+      write: (params) =>
+        Effect.flatMap(call.write(params), (outcome) => committedOf(outcome, outcome.entered)),
+    },
+    (rows) => catOpenParamsOf(env, rows),
+  );

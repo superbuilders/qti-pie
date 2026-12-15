@@ -1,22 +1,36 @@
 /**
- * A snapshot write's outcome is read off its read-back of the snapshot it added
- * (`#ledger/grading/shell.ts` committedOf): one row is a committed answer or save carrying exactly
- * that row, and none is closed, since every row such a write adds is gated on its item session
- * taking another attempt, so a write that commits and adds nothing met a session a concurrent
- * attempt closed after its read (review of the item-stage answer, 2026-12-15: a loser on a stage
- * its winner closed committed a 0-row write the driver answered as committed). The oracle is that
- * rule on read-backs of known size; the type cases hold that no application builds a committed arm
- * itself, from an empty read-back or any other, that a read-back of two rows is a defect, and that
- * a driver refuses a write whose outcome drops the read-back.
+ * A write's outcome is read off the read-back its transition proves it by
+ * (`#ledger/grading/shell.ts` committedOf, endsCommittedOf; `#ledger/sitting-moves.ts`): a row is
+ * a committed answer, save, presentation, show, entry, start, suspension or beacon carrying exactly
+ * that row, an end's rows a committed end carrying every one, and none is closed, since every row
+ * such a write adds is gated on the state it acts on, so a write that commits and adds nothing met
+ * that state gone (review of the item-stage answer, 2026-12-15: a loser on a stage its winner
+ * closed committed a 0-row write the driver answered as committed; lane LA2: an end, a
+ * presentation, a show, an entry, a suspension and a beacon that lost likewise). A beacon with no
+ * window is reached where its sitting's candidate session is open, and closed where it is not. The
+ * oracle is that rule on read-backs of known size; the type cases hold that no application builds
+ * a committed arm itself, from an empty read-back or any other, that a read-back of two rows where
+ * a transition adds one is a defect, and that every driver refuses a write whose outcome drops its
+ * read-back.
  *
  * @module
  */
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit } from "effect";
-import type { Programs } from "#ledger/grading/sitting-input.ts";
-import { answerStageItem } from "#ledger/grading/answer.ts";
-import { closed, committedOf } from "#ledger/grading/shell.ts";
-import type { Committed, WrittenSnapshot } from "#ledger/grading/shell.ts";
+import { Duration, Effect, Exit } from "effect";
+import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
+import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
+import { catEndPart, catOpen, catStart } from "#ledger/cat-step.ts";
+import type { CatEnv, CatRows } from "#ledger/cat-step.ts";
+import { endPartGraded, presentGraded, showGraded } from "#ledger/grading/end.ts";
+import { saveSitting } from "#ledger/grading/save.ts";
+import { closed, committedOf, endsCommittedOf } from "#ledger/grading/shell.ts";
+import type { Committed, Found, WrittenSnapshot } from "#ledger/grading/shell.ts";
+import { beaconTest, enterTest, suspendTest } from "#ledger/sitting-moves.ts";
+import { SittingStanding } from "#ledger/sittings.schema.ts";
 
 /**
  * The read-back row of an attempt a write added.
@@ -35,7 +49,7 @@ describe("a snapshot write's outcome by its read-back", () => {
       const written = yield* committedOf(outcome, outcome.attempt);
       assert.strictEqual(written._tag, "committed");
       if (written._tag === "committed") {
-        assert.strictEqual(written.snapshot, row);
+        assert.strictEqual(written.written, row);
         assert.strictEqual(written.outcome, outcome);
       }
     }),
@@ -82,6 +96,193 @@ describe("a snapshot write's outcome by its read-back", () => {
         { kind: "default" },
         programs,
       );
+    assert.isFunction(built);
+  });
+});
+
+describe("an end's outcome by its read-back of the parts it ended", () => {
+  const part = { k: 0n, part: 1n, stage: 7n } as const;
+
+  it.effect("the parts it ended are committed, every one of them, beside the outcome", () =>
+    Effect.gen(function* endedParts() {
+      const outcome = { ended: [part, { ...part, part: 2n }], standing: [] };
+      const written = yield* endsCommittedOf(outcome, outcome.ended);
+      assert.strictEqual(written._tag, "committed");
+      if (written._tag === "committed") {
+        assert.deepStrictEqual([...written.written], [...outcome.ended]);
+        assert.strictEqual(written.outcome, outcome);
+      }
+    }),
+  );
+
+  it.effect("no part ended is closed: a concurrent end or move ended them first", () =>
+    Effect.gen(function* noPart() {
+      const outcome = { ended: [], standing: [] };
+      assert.deepStrictEqual(yield* endsCommittedOf(outcome, outcome.ended), closed);
+    }),
+  );
+});
+
+describe("a move no grade precedes, by its read-back", () => {
+  const moment = { at: 1_797_480_000_000_001n, stage: 7n } as const;
+  const visit = { k: 0n, stage: 7n } as const;
+  const window = { end: 1_797_480_000_000_002n, stage: 7n, start: 1_797_480_000_000_001n } as const;
+
+  it.effect(
+    "an entry that added its moment is committed with it, and one that added none closed",
+    () =>
+      Effect.gen(function* entries() {
+        const entered = yield* enterTest(Effect.succeed({ moved: [moment], standing: [] }));
+        assert.strictEqual(entered._tag, "committed");
+        if (entered._tag === "committed") {
+          assert.strictEqual(entered.written, moment);
+        }
+        assert.deepStrictEqual(
+          yield* enterTest(Effect.succeed({ moved: [], standing: [] })),
+          closed,
+        );
+      }),
+  );
+
+  it.effect(
+    "a suspension that suspended a session is committed, and one that suspended none closed",
+    () =>
+      Effect.gen(function* suspensions() {
+        const suspended = yield* suspendTest(Effect.succeed({ standing: [], suspended: [visit] }));
+        assert.strictEqual(suspended._tag, "committed");
+        assert.deepStrictEqual(
+          yield* suspendTest(Effect.succeed({ standing: [], suspended: [] })),
+          closed,
+        );
+      }),
+  );
+
+  it.effect("a beacon's window is committed, whatever its sitting's standing reads", () =>
+    Effect.gen(function* signed() {
+      const committed = yield* beaconTest(
+        Effect.succeed({ presence: [window], standing: [{ stage: 7n, standing: "open" }] }),
+      );
+      assert.strictEqual(committed._tag, "committed");
+      if (committed._tag === "committed") {
+        assert.strictEqual(committed.written, window);
+      }
+    }),
+  );
+
+  it.effect(
+    "a beacon with no window is reached exactly where its sitting's session is open",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every standing of a sitting (SittingStanding) a beacon with no window reads back",
+            caseHang: Duration.seconds(10),
+            coverage: requiredInSpace<"open" | "not open">(["open", "not open"]),
+            generator: element(SittingStanding.values),
+            literal: (standing) => standing,
+            oracle: {
+              kind: "specification",
+              name: "a sign of presence is of an open candidate session (QTI 3.0.1 §2.8.5; sitting-programs presenceAt)",
+            },
+            suite: "ledger/committed",
+          },
+          (standing, c) =>
+            Effect.gen(function* reachedOrClosed() {
+              c.note(standing === "open" ? "open" : "not open");
+              const answered = yield* beaconTest(
+                Effect.succeed({ presence: [], standing: [{ stage: 7n, standing }] }),
+              );
+              assert.deepStrictEqual(answered, standing === "open" ? { _tag: "reached" } : closed);
+            }),
+        ),
+      ),
+  );
+
+  it.effect("two moments of one call's sitting are a defect, never one of them committed", () =>
+    Effect.gen(function* twoMoments() {
+      const exit = yield* Effect.exit(
+        enterTest(Effect.succeed({ moved: [moment, { ...moment, at: moment.at + 1n }] })),
+      );
+      assert.isTrue(Exit.hasDies(exit));
+    }),
+  );
+});
+
+describe("every driver requires the read-back that proves its write", () => {
+  const absentRows: Found<never> = { kind: "absent" };
+  const read = Effect.succeed(absentRows);
+  const dropped = () => Effect.succeed({ standing: [] });
+
+  it("the graded writes", () => {
+    const built = (programs: Programs<never, never>) => [
+      endPartGraded(
+        // @ts-expect-error an end must answer its read-back `ended`
+        { read: Effect.succeed<Found<SubmitRows>>(absentRows), write: dropped },
+        programs,
+      ),
+      presentGraded(
+        // @ts-expect-error a presentation must answer its read-back `presented`
+        { read: Effect.succeed<Found<SubmitRows>>(absentRows), write: dropped },
+        programs,
+      ),
+      // @ts-expect-error a show must answer its read-back `moved`
+      showGraded({ read: Effect.succeed<Found<SubmitRows>>(absentRows), write: dropped }, programs),
+      // @ts-expect-error a save must answer its read-back `snapshot`
+      saveSitting({ read, write: dropped }, new Map(), programs),
+    ];
+    const answered = (env: CatEnv<never, never>) =>
+      answerItem(
+        {
+          cat: Effect.succeed<Found<CatRows>>(absentRows),
+          // @ts-expect-error a CAT answer must answer its read-back `snapshot`
+          catWrite: dropped,
+          move: () => Effect.succeed<Found<SubmitRows>>(absentRows),
+          next: { kind: "last" },
+          read,
+          // @ts-expect-error an answer must answer its read-back `snapshot`
+          write: dropped,
+        },
+        { kind: "default" },
+        env,
+      );
+    assert.isFunction(built);
+    assert.isFunction(answered);
+  });
+
+  it("the CAT 1.0 writes", () => {
+    const built = (env: CatEnv<never, never>) => [
+      catEndPart(
+        {
+          by: "candidate",
+          cat: Effect.succeed<Found<CatRows>>(absentRows),
+          // @ts-expect-error a CAT end with its step's strata must answer its read-back `ended`
+          catWrite: dropped,
+          read: Effect.succeed<Found<SubmitRows>>(absentRows),
+          // @ts-expect-error a CAT end must answer its read-back `ended`
+          write: dropped,
+        },
+        env,
+      ),
+      // @ts-expect-error a CAT start must answer its read-back `entered`
+      catStart({ read: Effect.succeed<Found<CatRows>>(absentRows), write: dropped }, env),
+      // @ts-expect-error a CAT open must answer its read-back `entered`
+      catOpen({ read: Effect.succeed<Found<CatRows>>(absentRows), write: dropped }, env),
+    ];
+    assert.isFunction(built);
+  });
+
+  it("the moves no grade precedes", () => {
+    const built = () => [
+      // @ts-expect-error an entry must answer its read-back `moved`
+      enterTest(dropped()),
+      // @ts-expect-error a suspension must answer its read-back `suspended`
+      suspendTest(dropped()),
+      // @ts-expect-error a beacon must answer its read-back `presence`
+      beaconTest(Effect.succeed({ standing: [{ standing: "open" }] })),
+      // @ts-expect-error a beacon must answer its read-back `standing`
+      beaconTest(Effect.succeed({ presence: [] })),
+    ];
     assert.isFunction(built);
   });
 });

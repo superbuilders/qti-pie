@@ -91,27 +91,33 @@ export interface WrittenSnapshot {
 }
 
 /**
- * The mark only {@link committedOf} gives a {@link Committed}, so no application builds one.
+ * The mark only {@link committedOf} and {@link endsCommittedOf} give a {@link Committed}, so no
+ * application builds one.
  */
 const committedMark: unique symbol = Symbol("committed");
 
 /**
- * A snapshot write that committed its snapshot (`_tag: "committed"`): exactly the one row its
- * read-back named (`snapshot`), never a list, and the application's outcome beside it. Only
- * {@link committedOf} makes one, from a read-back that holds a row, so an application's write whose
- * read-back is empty can never stand for a committed answer or save.
+ * A write that committed what its transition writes (`_tag: "committed"`): exactly what its
+ * read-back named (`written`: the one row of a snapshot, a presentation, an entry or a suspension,
+ * or every part an end ended, never none), and the application's outcome beside it. Only
+ * {@link committedOf} and {@link endsCommittedOf} make one, from a read-back that holds a row, so a
+ * write whose read-back is empty can never stand for a committed one.
  */
-export interface Committed<Row extends WrittenSnapshot, Outcome> {
+export interface Committed<Written, Outcome> {
   readonly _tag: "committed";
   readonly [committedMark]: true;
   readonly outcome: Outcome;
-  readonly snapshot: Row;
+  readonly written: Written;
 }
 
 /**
- * A write to an item session that took no other attempt by the time it wrote (`_tag: "closed"`),
- * or a read that found no open session: nothing was written. A session closes only by its last
- * attempt, so a fresh read of it answers closed too.
+ * A write that met no state its transition acts on by the time it wrote (`_tag: "closed"`), or a
+ * read that found none: nothing was written. Each driver says what it acts on: an item session
+ * taking another attempt (an answer, a save), an open candidate session (a presentation, a
+ * suspension, a beacon), a suspended or untaken sitting (an entry), a part not yet ended (an end).
+ * Every row such a write adds is gated on that state, so a write that commits and reads back
+ * nothing met it gone: a concurrent write closed it after the read, and a fresh read answers the
+ * same.
  */
 export interface Closed {
   readonly _tag: "closed";
@@ -123,42 +129,66 @@ export interface Closed {
 export const closed: Closed = { _tag: "closed" };
 
 /**
- * A snapshot write that read back more than one snapshot of its item session: each such write adds
- * at most one (its item session's, at its one stamp), so more is a defect of the write's program or
- * of the application's binding of it (two stages of one item in its `sittings`), never the
- * candidate's.
+ * A read-back of more than one row where its transition adds at most one per call: a snapshot
+ * write's of its item session (its one stamp), a presentation's, an entry's or a suspension's of
+ * its sitting (the call's one moment). More is a defect of the write's program or of the
+ * application's binding of it (more than one sitting in its `sittings`, two stages of one item),
+ * never the candidate's.
  */
-class SnapshotsWritten extends Schema.TaggedError<SnapshotsWritten>()("SnapshotsWritten", {
+class ReadBackRows extends Schema.TaggedError<ReadBackRows>()("ReadBackRows", {
   count: Schema.Number,
-}) {}
+}) {
+  override get message(): string {
+    return `A write read back ${this.count} rows where its transition adds at most one per call: its program or its binding acts on more than one item session or sitting. Bind the write's \`sittings\` to the one sitting the call names.`;
+  }
+}
 
 /**
- * What a snapshot write did, by its read-back of the snapshot it added to its item session:
- * committed, with that one row, or closed, where it added none. A snapshot write's every row is
- * gated on its item session taking another attempt when it writes (`ItemSessionOpen`,
- * `responseTarget`), so a write that commits and adds no snapshot met no open item session: one a
- * concurrent attempt closed after the read, or one whose part or sitting ended since, as a read
- * then answers absent too. A write graded on a moved state while the session stayed open is
- * refused instead ("Graded on its predecessor", "Saved on its session's latest attempt") and
- * answered {@link Stale}. A read-back of more than one row dies ({@link SnapshotsWritten}).
+ * What a write did, by its read-back of the one row its transition adds: committed, with that row,
+ * or closed, where it added none ({@link Closed}: every row it adds is gated on the state it acts
+ * on). A write graded on a moved state while that state stayed is refused instead ("Graded on its
+ * predecessor", "Saved on its session's latest attempt") and answered {@link Stale}. A read-back of
+ * more than one row dies ({@link ReadBackRows}).
  *
  * @param outcome - The application's outcome of the write.
- * @param readBack - The write's read-back of the snapshot it added to its item session.
+ * @param readBack - The write's read-back of the row it added.
  * @returns Committed, or closed.
  */
-export const committedOf = <Row extends WrittenSnapshot, Outcome>(
+export const committedOf = <Row, Outcome>(
   outcome: Outcome,
   readBack: readonly Row[],
 ): Effect.Effect<Committed<Row, Outcome> | Closed> => {
   const [written, ...more] = readBack;
   if (more.length > 0) {
-    return Effect.die(new SnapshotsWritten({ count: readBack.length }));
+    return Effect.die(new ReadBackRows({ count: readBack.length }));
   }
 
   return Effect.succeed(
-    written === undefined
+    written === undefined ? closed : { _tag: "committed", [committedMark]: true, outcome, written },
+  );
+};
+
+/**
+ * What an end did, by its read-back `ended` of the parts it ended
+ * (`#ledger/sitting-programs.schema.ts` endPart): committed, with every one of them, or closed,
+ * where it ended none: the end's every row is gated on an unended part through the one it names in
+ * an open candidate session, so an end that commits and ends nothing met them ended, by a
+ * concurrent end, a move across them or the sitting's suspension.
+ *
+ * @param outcome - The application's outcome of the end.
+ * @param ended - The end's read-back of the parts it ended.
+ * @returns Committed, or closed.
+ */
+export const endsCommittedOf = <Row, Outcome>(
+  outcome: Outcome,
+  ended: readonly Row[],
+): Effect.Effect<Committed<readonly [Row, ...Row[]], Outcome> | Closed> => {
+  const [first, ...rest] = ended;
+
+  return Effect.succeed(
+    first === undefined
       ? closed
-      : { _tag: "committed", [committedMark]: true, outcome, snapshot: written },
+      : { _tag: "committed", [committedMark]: true, outcome, written: [first, ...rest] },
   );
 };
 

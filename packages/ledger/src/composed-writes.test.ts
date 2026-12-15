@@ -284,7 +284,7 @@ describe("the sitting writes an application serves", () => {
     const start = (await describedPrograms()).get("start");
     assert.isDefined(start);
     const shape = shapeOf(start);
-    assert.deepStrictEqual(shape.reads, ["entered", "standing"]);
+    assert.deepStrictEqual(shape.reads, ["entered", "moved", "standing"]);
     assert.deepStrictEqual(shape.signs, [{ branches: [1, 1, 1, 1, 1], stratum: 2 }]);
     assert.deepStrictEqual(shape.branches[0], {
       "insert TestMoment": 2,
@@ -297,7 +297,7 @@ describe("the sitting writes an application serves", () => {
     const show = (await describedPrograms()).get("show");
     assert.isDefined(show);
     const shape = shapeOf(show);
-    assert.deepStrictEqual(shape.reads, ["presented", "standing"]);
+    assert.deepStrictEqual(shape.reads, ["moved", "presented", "standing"]);
     assert.deepStrictEqual(shape.signs, [{ branches: [1, 1, 1, 1, 1], stratum: 2 }]);
     assert.deepStrictEqual(shape.branches[0], {
       "insert PartEnd": 1,

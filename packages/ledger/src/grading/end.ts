@@ -34,7 +34,12 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
-import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
+import {
+  committedOf,
+  endsCommittedOf,
+  gradedWrite,
+  type WriteFailure,
+} from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
 import {
   builtInStatus,
@@ -500,25 +505,72 @@ export const endParamsOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
   Effect.map(endGradesOf(rows, programs), ({ params }) => params);
 
 /**
- * A graded write that may end parts, graded in TypeScript: the application's read, the pure grades
- * of the parts it ends ({@link endParamsOf}), none where it ends none, and the application's graded
- * write, built from the grades alone, once, a state that moved under the grade answered as stale
- * (`#ledger/grading/shell.ts`): an end through a part (its read `endInputsOf`, its write
- * `#ledger/grading/writes.schema.ts` endPartGradedOf), or a presentation, which ends every part it
- * leaves (its read `moveInputsOf`, its write presentGradedOf). The end submits every member it
- * closes without validation (QTI 3.0.1 §4.6: validate-responses governs an individual part's
- * per-item submission alone), and a stored value passed tier (a) at its save
- * (`#ledger/grading/save.ts`), so an end is never refused: its grades have no refused arm.
+ * A row of an end's read-back `ended` (`#ledger/sitting-programs.schema.ts` endPart): a part the
+ * end ended, by its place, in its sitting's candidate session `k`.
+ */
+export interface EndedPart {
+  readonly k: bigint;
+  readonly part: bigint;
+  readonly stage: bigint;
+}
+
+/**
+ * What an application's graded end write answers: at least its read-back `ended`, the parts the
+ * call ended, which the driver reads as committed or closed (`endsCommittedOf`), so no
+ * application's end stands for a committed end without its parts.
+ */
+export interface PartsEnded {
+  readonly ended: readonly EndedPart[];
+}
+
+/**
+ * A row of a presentation's or a show's read-back `presented`
+ * (`#ledger/sitting-programs.schema.ts` presentItem, showTest): the member the call presented, by
+ * its item document, in its sitting's candidate session `k`.
+ */
+export interface PresentedMember {
+  readonly k: bigint;
+  readonly path: string;
+  readonly stage: bigint;
+}
+
+/**
+ * What an application's graded presentation write answers: at least its read-back `presented`,
+ * the member the call presented, which the driver reads as committed or closed (`committedOf`).
+ */
+export interface MemberPresented {
+  readonly presented: readonly PresentedMember[];
+}
+
+/**
+ * A row of a read-back `moved` (`#ledger/sitting-programs.schema.ts` showTest, enterTest): the
+ * moment the call added to its sitting, at its instant, the one row every arm of the move writes.
+ */
+export interface SittingMoved {
+  readonly at: bigint;
+  readonly stage: bigint;
+}
+
+/**
+ * What an application's show write and entry write answer: at least their read-back `moved`, the
+ * moment the call added, which the driver reads as committed or closed (`committedOf`). A
+ * resumption into a part whose time ran out presents nothing (`presented`, `entered` empty) and
+ * still opens the candidate session, so the member presented proves no show or entry: its moment
+ * does.
+ */
+export interface Moved {
+  readonly moved: readonly SittingMoved[];
+}
+
+/**
+ * The application's read and write of a graded move, and the grades between them ({@link
+ * endParamsOf}), none where its read is absent.
  *
  * @param call - The application's read and write.
- * @param call.read - Its end or move read (`#ledger/grading/reads.schema.ts`), served clocked, its one row
- *   `found`, or `absent` where a move ends no part (`moveEndingOf` read first), whose write is
- *   then the move alone.
- * @param call.write - Its write, given the grades' parameters.
- * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
- * @returns The write's outcome.
+ * @param programs - The compiled programs.
+ * @returns The write's outcome, or the stale arm.
  */
-export const endPartGraded = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+const movedGraded = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
     readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
@@ -527,4 +579,115 @@ export const endPartGraded = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
 ) =>
   gradedWrite<Found<SubmitRows>, EndParams, Outcome, E, W, RR, WR, PR>(call, (found) =>
     found.kind === "absent" ? Effect.succeed(noEnd) : endParamsOf(found.rows, programs),
+  );
+
+/**
+ * An end through a part, graded in TypeScript: the application's end read
+ * (`#ledger/grading/reads.schema.ts` endInputsOf), the pure grades of the parts it ends
+ * ({@link endParamsOf}), and the application's graded end write
+ * (`#ledger/grading/writes.schema.ts` endPartGradedOf), built from the grades alone, once, a state
+ * that moved under the grade answered as stale (`#ledger/grading/shell.ts`). The end submits every
+ * member it closes without validation (QTI 3.0.1 §4.6: validate-responses governs an individual
+ * part's per-item submission alone), and a stored value passed tier (a) at its save
+ * (`#ledger/grading/save.ts`), so an end is never refused: its grades have no refused arm.
+ *
+ * Its write's read-back `ended` decides what it did (`endsCommittedOf`): the parts it ended,
+ * committed, or none, closed, since every row of the end, its close and its grades is gated on an
+ * unended part it ends ({@link PartsEnded}): an end that lost to a concurrent end, a move across
+ * its parts or a suspension writes nothing and answers closed, never the outcome of a write that
+ * ended nothing.
+ *
+ * @param call - The application's read and write.
+ * @param call.read - Its end read, served clocked, its one row `found`, or `absent` where the
+ *   sitting has no open candidate session.
+ * @param call.write - Its write, given the grades' parameters, answering at least `ended`.
+ * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
+ * @returns The committed end, every part it ended beside the write's outcome; or the closed arm,
+ *   which wrote nothing; or the stale arm.
+ */
+export const endPartGraded = <Outcome extends PartsEnded, E, W extends WriteFailure, RR, WR, PR>(
+  call: {
+    readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
+    readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
+  },
+  programs: Programs<E, PR>,
+) =>
+  movedGraded(
+    {
+      read: call.read,
+      write: (params) =>
+        Effect.flatMap(call.write(params), (outcome) => endsCommittedOf(outcome, outcome.ended)),
+    },
+    programs,
+  );
+
+/**
+ * A presentation, which ends every part it leaves, graded in TypeScript: the application's move
+ * read (`#ledger/grading/reads.schema.ts` moveInputsOf, `absent` where the move ends no part, whose
+ * write is then the move alone), the grades of the parts it ends, and its graded write
+ * (`#ledger/grading/writes.schema.ts` presentGradedOf), once, a stale read answered as its own
+ * arm.
+ *
+ * Its write's read-back `presented` decides what it did (`committedOf`): the member it presented,
+ * committed, or none, closed: every row of the move is gated on the sitting's open candidate
+ * session, so a presentation that lost to the end of the sitting's last part or to a suspension
+ * writes nothing and answers closed.
+ *
+ * @param call - The application's read and write, the write answering at least `presented`.
+ * @param programs - The compiled programs.
+ * @returns The committed presentation, its one read-back row beside the write's outcome; or the
+ *   closed arm, which wrote nothing; or the stale arm.
+ */
+export const presentGraded = <
+  Outcome extends MemberPresented,
+  E,
+  W extends WriteFailure,
+  RR,
+  WR,
+  PR,
+>(
+  call: {
+    readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
+    readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
+  },
+  programs: Programs<E, PR>,
+) =>
+  movedGraded(
+    {
+      read: call.read,
+      write: (params) =>
+        Effect.flatMap(call.write(params), (outcome) => committedOf(outcome, outcome.presented)),
+    },
+    programs,
+  );
+
+/**
+ * A page's show of a member, graded in TypeScript: a suspended sitting's resumption presenting it,
+ * or, in an open candidate session, the move to it, which ends every part it leaves: the
+ * application's move read, the grades of the parts it ends, and its graded write
+ * (`#ledger/grading/writes.schema.ts` showGradedOf), once, a stale read answered as its own arm.
+ *
+ * Its write's read-back `moved` decides what it did (`committedOf`): the moment it added,
+ * committed, or none, closed: a sitting never entered or ended is neither arm's
+ * ({@link Moved}).
+ *
+ * @param call - The application's read and write, the write answering at least `moved`.
+ * @param programs - The compiled programs.
+ * @returns The committed show, its one moment beside the write's outcome; or the closed arm, which
+ *   wrote nothing; or the stale arm.
+ */
+export const showGraded = <Outcome extends Moved, E, W extends WriteFailure, RR, WR, PR>(
+  call: {
+    readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
+    readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
+  },
+  programs: Programs<E, PR>,
+) =>
+  movedGraded(
+    {
+      read: call.read,
+      write: (params) =>
+        Effect.flatMap(call.write(params), (outcome) => committedOf(outcome, outcome.moved)),
+    },
+    programs,
   );

@@ -39,8 +39,9 @@
  *   individual part, to the member the candidate is on ("In turn"). A timed part's applied limit is
  *   the application's, stated at the take (`PartBudget`), and its clock reads its presence alone
  *   (`presenceAt`). A resumption into a part whose time ran out presents nothing of it, so the
- *   application ends it. It answers the member it presented (`entered`), so the application's first
- *   show of it presents it no second time, and each sitting's `standing`, each once.
+ *   application ends it. It answers the member it presented (`entered`), so the application's
+ *   first show of it presents it no second time, the moment it added (`moved`), which proves the
+ *   entry where it presented nothing, and each sitting's `standing`, each once.
  * - `startTest` { sittings, entries }: a start alone, presenting the member its entry names by its
  *   item document, the application binding `entries` to the entries its call makes (`namedEntries`,
  *   the member a call names by its item ref's identifier; a CAT step's, the start of its graded
@@ -51,12 +52,12 @@
  *   part the move leaves. The arms' guards are one fact, the sitting's open candidate session,
  *   negated and held. The first strata of the graded show (`#ledger/grading/writes.ts`
  *   showGradedOf), never served alone, since a part it ends is closed and graded in that write
- *   ("Ended on a read"). It answers each member presented (`presented`) and each sitting's
- *   `standing`, each once.
- * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is `item`,
- *   ending every part the move leaves: the first stratum of the graded presentation
- *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never
- *   served alone, since a part it ends is closed and graded in that write ("Ended on a read").
+ *   ("Ended on a read"). It answers each member presented (`presented`), the moment it added
+ *   (`moved`) and each sitting's `standing`, each once.
+ * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is
+ *   `item`, ending every part the move leaves: the first stratum of the graded presentation
+ *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never served
+ *   alone, since a part it ends is closed and graded in that write ("Ended on a read").
  * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
  *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
  *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
@@ -1291,6 +1292,23 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
+   * The read-back `moved` of an entry and a show, over the state after the call: the moment the
+   * call added to each of its sittings, at its instant. Every arm of an entry and of a show adds
+   * it, a resumption into a part whose time ran out among them, which presents nothing, so it, not
+   * the member presented, proves the move (`#ledger/sitting-moves.ts` enterTest,
+   * `#ledger/grading/end.ts` showGraded).
+   *
+   * @param q - The read-back's read.
+   * @returns The read.
+   */
+  const movedBack = (q: DeliveryRead) =>
+    q.rule((r) => {
+      const { at, child, stage } = r.vars({ movedMoment: g.added(f.TestMoment) }).movedMoment;
+
+      return r.atom(g.added(f.TestMoment), { at, child, stage }).project({ at, stage });
+    });
+
+  /**
    * The read-back `entered` of a start and a resumption, over the state after the call: each
    * candidate session the call opened, by its sitting and its `k`, at its instant, with the item
    * ref of the member presented in it, none where it presented nothing.
@@ -1482,9 +1500,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    *   its run-out is never wedged. Each fold binds its source's whole key.
    *
    * It reads back the member presented (`entered`, with its item ref, so the application's first
-   * show of it presents it no second time) and each sitting's standing (`standing`), each once; a
-   * sitting open or ended is neither arm's, and its call writes nothing and answers `unchanged`.
-   * `enterTest` is it with its sign of presence ({@link presenceAt}), one stratum after it.
+   * show of it presents it no second time), the moment it added (`moved`) and each sitting's
+   * standing (`standing`), each once; a sitting open or ended is neither arm's, and its call writes
+   * nothing and answers `unchanged`. `enterTest` is it with its sign of presence
+   * ({@link presenceAt}), one stratum after it.
    *
    * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): its sign of presence puts a window by
    * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
@@ -1526,6 +1545,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       }),
       ...resumption(u),
       u.readBack("entered", enteredBack),
+      u.readBack("moved", movedBack),
       u.readBack("standing", standingBack),
     ])
     .bind({ resumes: lastEntries, starts: firstEntries });
@@ -1611,12 +1631,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * - The presentation: the candidate's move to that member in the sitting's open candidate session,
    *   and the end of every part the move leaves ({@link crossedParts}), at its instant.
    *
-   * It reads back each member presented (`presented`) and each sitting's standing (`standing`),
-   * each once; a sitting never entered or ended is neither arm's, and its call writes nothing and
-   * answers `unchanged`. `showTest` is it with its sign of presence ({@link presenceAt}), one
-   * stratum after it: the graded show's first strata (`#ledger/grading/writes.ts` showGradedOf),
-   * never served alone, since a part it ends is closed and graded in that write ("Ended on a
-   * read").
+   * It reads back each member presented (`presented`), the moment it added (`moved`) and each
+   * sitting's standing (`standing`), each once; a sitting never entered or ended is neither arm's,
+   * and its call writes nothing and answers `unchanged`. `showTest` is it with its sign of presence
+   * ({@link presenceAt}), one stratum after it: the graded show's
+   * first strata (`#ledger/grading/writes.ts` showGradedOf), never served alone, since a part it
+   * ends is closed and graded in that write ("Ended on a read").
    *
    * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): its sign of presence puts a window by
    * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
@@ -1652,6 +1672,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(reaches, { reach, stage, window })
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
+      u.readBack("moved", movedBack),
       u.readBack("presented", presentedBack),
       u.readBack("standing", standingBack),
     ])
