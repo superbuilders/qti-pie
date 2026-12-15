@@ -11,9 +11,10 @@
  * of numbers, so an instant under one, beside an untyped literal too, is a microsecond it was
  * never read as.
  *
- * A `timestamp` column is an instant the database stamps (a transaction time), and the ledger's
- * clocks are int8 microseconds since the Unix epoch, so one meets the other only as
- * `epochMicros(instant)`. grizzle refuses each mix: GZ0225 ("no greatest takes (timestamp, int8)")
+ * A `timestamp` column is a reading of the database's clock (a transaction time: an operator's
+ * evaluation), and the ledger's clocks are int8 microseconds since the Unix epoch, a child's history
+ * among them (`Instant`, the stamps of `learnerUnit`'s clock: a moment, a part's end, a snapshot), so
+ * one meets the other only as `epochMicros(instant)`. grizzle refuses each mix: GZ0225 ("no greatest takes (timestamp, int8)")
  * and GZ0205. tsc refuses most mixes too, though not a union whose arms disagree. Behind a derived
  * relation's inferred head at grizzle next `c34f4be5`, the refusal became an internal compiler
  * error that hid every other refusal (docs/grizzle-findings.md). This walk needs no engine and no
@@ -556,8 +557,12 @@ const found: ReadonlyArray<string> = lowered.flatMap(({ kind, node }) => {
 describe("the ledger chain's instants", () => {
   it("are read off a chain that holds a stamped instant and the rules reading it", () => {
     assert.strictEqual(
-      unitOfType(typeOfColumn({ kind: "relation", name: "TestPresented" }, "at", fuel)),
+      unitOfType(typeOfColumn({ kind: "relation", name: "OperatorEvaluation" }, "evaluated", fuel)),
       "instant",
+    );
+    assert.strictEqual(
+      unitOfType(typeOfColumn({ kind: "relation", name: "TestPresented" }, "at", fuel)),
+      "number",
     );
     assert.strictEqual(
       unitOfType(typeOfColumn({ kind: "relation", name: "PartEnd" }, "reach", fuel)),

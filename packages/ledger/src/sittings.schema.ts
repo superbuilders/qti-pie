@@ -137,6 +137,24 @@ export const Moment = named(
 );
 
 /**
+ * An instant of a child's history: a stamp of the child's clock, the lock group `learnerUnit` (`ledgerOf`), in
+ * microseconds since the Unix epoch: the call's reading of the database's clock or one past the last stamp the child's
+ * clock gave, whichever is later, so a child's instants strictly increase in the order its calls commit, and every
+ * instant one call stamps at the child's key is one value (grizzle's Check.Schema.Stamp: one head row per key, locked
+ * until commit). A sitting's moment (`TestMoment`), its final instant and a response snapshot are stamped
+ * (`g.stamp(Instant)`); a visit, a suspension, a presentation, a part's end, a CAT call and a snapshot's same-call
+ * facts carry their moment's or snapshot's stamp through their inclusion into it. Never a presence {@link Moment},
+ * which is a reading of the clock, not the clock's order.
+ *
+ * PENDING(grizzle: Ordered excludes refinements, packages/schema/src/index.ts:906 at 210968a6): int8 itself until
+ * grizzle's comparisons take a refinement, then one line, `g.checkedRefinement("Instant", g.int8, (t) =>
+ * g.between(t, 0n, clockTop))`. Until then an instant compared with a bare int8 is unguarded by type, and the
+ * grader's H13 clock rule (`#ledger/grader-programs.test.ts`), which finds time parameters by their type, cannot tell
+ * an instant parameter (a grade's prior, a save's admission) from any int8.
+ */
+export const Instant = g.int8;
+
+/**
  * The browser's reading of the database's clock when the candidate gave a response, in
  * microseconds since the Unix epoch, as the application sends it: the browser's estimate, a sensor
  * reading of a clock of its own, which may run ahead of the database's or behind it. A type of its
@@ -344,15 +362,15 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   );
   const TestMoment = named(
     "Moment instant",
-    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.transactionTime(g.timestamp) }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.stamp(Instant) }, (r) => [r.child, r.stage, r.at]),
   );
   const TestVisit = named(
     "Candidate session place",
-    g.relationUnder(unit, "TestVisit", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(unit, "TestVisit", { ...sitting, at: g.stamp(Instant), k: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const TestSuspension = named(
     "Candidate session place",
-    g.relationUnder(unit, "TestSuspension", { ...sitting, at: g.timestamp, k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(unit, "TestSuspension", { ...sitting, at: g.stamp(Instant), k: g.natural }, (r) => [r.child, r.stage, r.k]),
   );
   const PartBudget = named(
     "One budget a part",
@@ -367,7 +385,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     g.relationUnder(
       unit,
       "TestPresented",
-      { ...sitting, at: g.timestamp, k: g.natural, package: PackageName, path: DocumentPath },
+      { ...sitting, at: g.stamp(Instant), k: g.natural, package: PackageName, path: DocumentPath },
       (r) => [r.child, r.stage, r.at],
     ),
   );
@@ -378,7 +396,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
       "PartEnd",
       {
         ...sitting,
-        at: g.timestamp,
+        at: g.stamp(Instant),
         by: PartEndBy.one,
         k: g.natural,
         part: g.natural,
@@ -392,7 +410,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     "Presence window",
     g.mutable(unit, "Presence", g.withComputed({
         ...sitting,
-        began: g.timestamp,
+        began: Instant,
         during: g.range(Moment),
         k: g.natural,
         n: g.natural,
@@ -489,7 +507,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
    */
   const SittingFinal = named(
     "Final instant",
-    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.transactionTime(g.timestamp) }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.stamp(Instant) }, (r) => [r.child, r.stage, r.at]),
   );
   const ShuffleRank = named(
     "One rank a member",
@@ -665,7 +683,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Window in its session",
       g.tupleConstraint("Window_from_its_session", g.hidden, Presence, (p) =>
-        g.ge(g.cast(g.int8, g.lower(p.during)), g.epochMicros(p.began)),
+        g.ge(g.cast(g.int8, g.lower(p.during)), p.began),
       ),
     ),
     named(

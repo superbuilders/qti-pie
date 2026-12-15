@@ -24,7 +24,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema"
 import { declaring } from "#ledger/declaring.schema.ts";
-import { asMicros, Micros, PartEndBy, PartEndedBy } from "#ledger/sittings.schema.ts";
+import { asMicros, Instant, Micros, PartEndBy, PartEndedBy } from "#ledger/sittings.schema.ts";
 import { TestPartTitle } from "@qti-pie/qti/qti/tests.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
 import type { DeliveryLevel } from "#ledger/delivery.schema.ts";
@@ -134,7 +134,7 @@ export const PartStandingKind = g.enumeration("PartStandingKind", [
  *   `time` where its time ran out by its end, else who ended it (`PartEnd.by`).
  */
 export const PartStanding = g.sum("PartStanding", PartStandingKind, {
-  ended: { at: g.timestamp, by: PartEndedBy.one },
+  ended: { at: Instant, by: PartEndedBy.one },
   entry: {},
   open: {},
   openFloored: { unlockAt: g.numeric },

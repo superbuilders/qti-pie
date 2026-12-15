@@ -15,7 +15,8 @@
  */
 import * as g from "@bjornpagen/grizzle/schema"
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
-import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.schema.ts";
+import type { Instant } from "#ledger/ledger.schema.ts";
+import type { DeliveryLevel, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.schema.ts";
 import { latestSavesAtOf } from "#ledger/sitting-queries.schema.ts";
 import type { SittingKey } from "#ledger/keys.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
@@ -32,7 +33,7 @@ export type SittingTerms = Readonly<{
  * A save's key as a parent row carries it: its item session's and its instant.
  */
 type SaveKey = Readonly<{
-  at: OuterTerm<Instant>;
+  at: OuterTerm<typeof Instant>;
   child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;

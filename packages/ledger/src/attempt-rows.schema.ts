@@ -30,7 +30,8 @@ import * as g from "@bjornpagen/grizzle/schema"
 import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { AttemptProcessing } from "#ledger/ledger.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
-import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.schema.ts";
+import type { Instant } from "#ledger/ledger.schema.ts";
+import type { DeliveryLevel, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.schema.ts";
 import type { SittingKey } from "#ledger/keys.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 
@@ -38,7 +39,7 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
  * An attempt's key as a parent row carries it: its item session's and its instant.
  */
 export type AttemptKey = Readonly<{
-  at: OuterTerm<Instant>;
+  at: OuterTerm<typeof Instant>;
   child: OuterTerm<DeliveryLevel["learner"]["type"]>;
   package: OuterTerm<typeof PackageName>;
   path: OuterTerm<typeof EntryPath>;

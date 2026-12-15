@@ -12,7 +12,9 @@ import { named } from "#ledger/laws.schema.ts";
 import { memberControlsOf } from "#ledger/member-controls.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
-import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
+import { BrowserReading, Instant, sittingTablesOf } from "#ledger/sittings.schema.ts"
+
+export { Instant } from "#ledger/sittings.schema.ts";
 
 /**
  * The UTF-8 bytes a learner's text may hold: the room the ledger's widest learner key, `SnapshotRecord`'s (child,
@@ -227,7 +229,7 @@ export const SubmissionKind = g.unorderedEnumeration("SubmissionKind", ["default
 export const Submission = g.sum("Submission", SubmissionKind, {
   default: {},
   posted: {},
-  save: { at: g.timestamp },
+  save: { at: Instant },
 }, { default: g.noCheck, posted: g.noCheck, save: g.noCheck });
 
 /**
@@ -243,7 +245,7 @@ export const PriorKind = g.unorderedEnumeration("PriorKind", ["after", "first"])
  * ("One prior an attempt" holds exactly one of the two at a graded attempt).
  */
 export const PriorGrade = g.sum("PriorGrade", PriorKind, {
-  after: { at: g.timestamp, completionStatus: CompletionStatus.one },
+  after: { at: Instant, completionStatus: CompletionStatus.one },
   first: {},
 }, { after: g.noCheck, first: g.noCheck });
 
@@ -868,7 +870,15 @@ const SessionVariableNameRules = g
    * A response snapshot's key's fields: its item session's, and the instant it was taken, a
    * reference to its clock, `ResponseSnapshot.at`, which only the snapshot stamps.
    */
-  const snapshotFields = { ...sessionFields, at: g.timestamp } as const;
+  const snapshotFields = { ...sessionFields, at: Instant } as const;
+
+  /**
+   * The key's fields of a fact written only in its snapshot's call (a save's admission, a default or saved submission,
+   * the browser's reading): its snapshot's, its instant a stamp of the child's clock, which grizzle gives every row of
+   * one call at the child's key once, so exactly its snapshot's (carried by its inclusion into `ResponseSnapshot`);
+   * no caller states it.
+   */
+  const stampedFields = { ...sessionFields, at: g.stamp(Instant) } as const;
 
   /**
    * A snapshot's value's key's fields: its snapshot's, and the variable.
@@ -1003,23 +1013,17 @@ const SessionVariableNameRules = g
   const RecordedItem = g.derivedRelation("RecordedItem", (r) => { const source = recordedItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
 
   /**
-   * A response snapshot: the response and outcome values an item session held at an instant.
-   *
-   * PENDING(grizzle: transaction time is now(), lane LA's findings of 2026-12-15 in docs/grizzle-findings.md): its
-   * instant is `g.transactionTime`, which grizzle 9a61a3e6 writes as PostgreSQL's `now()`, the instant the writing
-   * transaction began, before the write takes the child's lock (`learnerUnit`): Check/Program.idr:142 fills it
-   * `FilledNow`, Plan/Catalogue.idr:1064 and :1178 write it as the transaction time, Lower/Program.idr:348 spells it
-   * `now()`. So it is not strictly increasing per child: two serialized writes of one child can stamp one microsecond,
-   * or the later the earlier instant, and "Snapshot instant" ("greater than every instant of its session") is not
-   * held by construction. The per-child clock that holds it (lane-la-stamp-held) meets grizzle defects and gaps at
-   * this pin, recorded there.
+   * A response snapshot: the response and outcome values an item session held at an instant, its `at` a stamp of the
+   * child's clock (`g.stamp(Instant)`, {@link Instant}), so "Snapshot instant" holds by construction: each instant is
+   * greater than every instant the child's clock gave before it, so than every instant of its session. Every fact of a
+   * snapshot holds its instant by an inclusion into it on (child, stage, package, path, at).
    */
   const ResponseSnapshot = named(
     "Snapshot instant",
     g.relationUnder(
       learnerUnit,
       "ResponseSnapshot",
-      { ...snapshotFields, at: g.transactionTime(g.timestamp), kind: SnapshotKind.one },
+      { ...stampedFields, kind: SnapshotKind.one },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1061,7 +1065,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "DefaultSubmission",
-      snapshotFields,
+      stampedFields,
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1126,7 +1130,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "SubmittedSave",
-      { ...snapshotFields, saved: g.timestamp },
+      { ...stampedFields, saved: Instant },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1141,7 +1145,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "GradedOn",
-      { ...snapshotFields, prior: g.timestamp },
+      { ...snapshotFields, prior: Instant },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1170,7 +1174,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "SavedOn",
-      { ...snapshotFields, prior: g.timestamp },
+      { ...stampedFields, prior: Instant },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1183,7 +1187,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "SavedFirst",
-      snapshotFields,
+      stampedFields,
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1269,7 +1273,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "SnapshotGiven",
-      { ...snapshotFields, given: BrowserReading },
+      { ...stampedFields, given: BrowserReading },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1349,7 +1353,7 @@ const SessionVariableNameRules = g
    *   variables, by the test's declared identifier, in the relation of the variable's declared
    *   cardinality, each a cell (`QtiValue`) as a snapshot's is. NULL is no row.
    */
-  const runFields = { at: g.timestamp, child: learnerField, stage: SittingKey } as const;
+  const runFields = { at: g.stamp(Instant), child: learnerField, stage: SittingKey } as const;
   const runValue = { ...runFields, variable: VariableName } as const;
   const runFielded = { ...runValue, field: QtiIdentifier } as const;
 
@@ -1358,7 +1362,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "TestOutcomeRun",
-      { ...runFields, at: g.transactionTime(g.timestamp) },
+      runFields,
       (r) => [r.child, r.stage, r.at],
     ),
   );

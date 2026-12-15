@@ -240,10 +240,6 @@ export type DeliveryRead = Parameters<
  */
 export type OuterTerm<F extends g.FieldType<g.Scalar>> = g.Expr<F["ty"], never>;
 
-/**
- * The type of an instant the database's clock stamps (`g.transactionTime(g.timestamp)`).
- */
-export type Instant = typeof g.timestamp;
 
 /**
  * The half-open range `[lower, upper)` of two moments of a presence window or a part's stretch (`Presence.during`,
@@ -571,7 +567,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
             r.antijoin(f.PartEnd, { child, part, stage }),
           ),
         )
-        .project({ part, stage, start: g.epochMicros(start) });
+        .project({ part, stage, start });
     })
     .rule((r, _p, [open]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -1698,7 +1694,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       const { stage, part, start } = r.vars({ signedPart: open }).signedPart;
       const { k } = r.vars({ signedVisit: visit }).signedVisit;
       const { at: began } = r.vars({ signedVisitStart: f.TestVisit }).signedVisitStart;
-      const reading = g.greatest(g.epochMicros(g.transactionTimestamp), start, g.epochMicros(began));
+      const reading = g.greatest(g.epochMicros(g.transactionTimestamp), start, began);
 
       return r
         .atom(pin.mapping, bindings)
@@ -2215,6 +2211,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * `multiples`, `ordereds`, `fields`, each a cell with its variable and where it stands), of the
    * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
    * the same rows.
+   *
+   * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2, not at 210968a6): a value's `at` is its snapshot's
+   * instant, which no caller states and these inserts do not project; their form is a stratum after the snapshot,
+   * each row at the exact key of `g.added(ResponseSnapshot)` joined with its value list (lane-la-stamp-responses),
+   * which 210968a6's planner refuses (GZ0920, docs/grizzle-findings.md). Not a stamp: the evaluator's later call
+   * writes an attempt's outcome values into these relations at the attempt's stored instant.
    */
   const snapshotValues = g
     .transition(delivery.layer)
@@ -2380,7 +2382,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
             path,
             stage,
           })
-          .select(g.eq(g.epochMicros(prior), read))
+          .select(g.eq(prior, read))
           .project({ child, package: pkg, path, prior, stage });
       }),
       u.insert(f.SavedFirst, (r, q) => {
