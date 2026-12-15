@@ -15,7 +15,12 @@ import { Effect, Option } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import type { PublishInput } from "#qti-history/publish.ts";
-import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#qti-history/publish.ts";
+import {
+  mediaVerdictRowsOf,
+  noMediaVerdicts,
+  publishFactsOf,
+  storedJsonOf,
+} from "#qti-history/publish.ts";
 import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { encodedValue, sourcePlaceholderOf } from "#qti-history/splice.ts";
 import { sentDocumentOf } from "#qti-history/sent.ts";
@@ -629,4 +634,63 @@ describe("a publish's test structure", () => {
         );
       }),
   );
+});
+
+describe("a publish's PCI configuration verdicts", () => {
+  /**
+   * The QTI 3.0.1 implementation guide's module resolution example (§3.7.12.4,
+   * `modules/maths_config.js`): its `paths`, module id to location, each a fact of the
+   * configuration's file that only a PCI's module loader resolves.
+   */
+  const mathsPaths = [
+    { module: "exampleGraphing", path: "modules/graphing" },
+    { module: "exampleLikertScale", path: "modules/likert" },
+    { module: "handlebars", path: "modules/lib/handlebarsv101.min" },
+  ] as const;
+  const configDigest = g.Sha256.ofBytes(
+    new TextEncoder().encode(
+      '{"waitSeconds":10,"paths":{"exampleLikertScale":"modules/likert","exampleGraphing":"modules/graphing","handlebars":"modules/lib/handlebarsv101.min"}}',
+    ),
+  );
+  const image = new TextEncoder().encode("https://media.example.test/a.png");
+  const imageDigest = g.Sha256.ofBytes(Uint8Array.of(0x89, 0x50, 0x4e, 0x47));
+
+  it("states a configuration's paths as its file's module paths alone, never as a media address", () => {
+    const rows = mediaVerdictRowsOf({
+      absent: [],
+      configurations: [{ extension: "js", mediaDigest: configDigest, paths: mathsPaths }],
+      files: [{ extension: "png", mediaDigest: imageDigest, url: image }],
+    });
+    const hex = (digest: g.Sha256) => g.Sha256.toHex(digest);
+
+    assert.sameDeepMembers(
+      rows.ModulePath.map(({ configDigest: file, module, path }) => [hex(file), module, path]),
+      mathsPaths.map(({ module, path }) => [hex(configDigest), module, path]),
+      "each module the configuration's paths name, by the configuration's digest",
+    );
+    assert.deepStrictEqual(
+      rows.MediaFile.map(({ extension, mediaDigest }) => [extension, hex(mediaDigest)]),
+      [["js", hex(configDigest)]],
+      "the configuration's file is held by its digest, as sent",
+    );
+    const addresses = rows.MediaAddress.map(({ url }) => new TextDecoder().decode(url));
+    assert.deepStrictEqual(
+      addresses,
+      [new TextDecoder().decode(image)],
+      "the image's address alone",
+    );
+    const pathDigests = new Set(
+      mathsPaths.flatMap(({ path }) =>
+        [path, `${path}.js`].map((text) => hex(g.Sha256.ofBytes(new TextEncoder().encode(text)))),
+      ),
+    );
+    for (const { urlDigest } of [...rows.MediaUrl, ...rows.MediaAbsent, ...rows.MediaContentName]) {
+      assert.isFalse(pathDigests.has(hex(urlDigest)), "no configuration path is an address's key");
+    }
+    assert.deepStrictEqual(
+      rows.MediaUrl.map(({ mediaDigest }) => hex(mediaDigest)),
+      [hex(imageDigest)],
+      "only the image is a fetched file of an address",
+    );
+  });
 });
