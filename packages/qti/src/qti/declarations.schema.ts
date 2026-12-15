@@ -6,12 +6,19 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { maxFloat8 } from "#qti/qti/limits.schema.ts"
-import { declared } from "#qti/qti/law-entries.schema.ts"
-import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
-import { Document } from "#qti/qti/package.schema.ts"
-import { BaseType, Cardinality, DeclarationKind, DocumentRoot, ExternalScored, natural } from "#qti/qti/rosters.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { maxFloat8 } from "#qti/qti/limits.schema.ts";
+import { declared } from "#qti/qti/law-entries.schema.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts";
+import { Document } from "#qti/qti/package.schema.ts";
+import {
+  BaseType,
+  Cardinality,
+  DeclarationKind,
+  DocumentRoot,
+  ExternalScored,
+  natural,
+} from "#qti/qti/rosters.schema.ts";
 
 /**
  * Each variable declaration of a document, by its element's position: its `identifier`, its kind
@@ -20,17 +27,17 @@ import { BaseType, Cardinality, DeclarationKind, DocumentRoot, ExternalScored, n
  * variables, session variable names and snapshots' declared types read it.
  */
 export const DeclarationName = g.relation(
-    "DeclarationName",
-    {
-      cardinality: Cardinality.one,
-      declarationKind: DeclarationKind.one,
-      identifier: QtiIdentifier,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "DeclarationName",
+  {
+    cardinality: Cardinality.one,
+    declarationKind: DeclarationKind.one,
+    identifier: QtiIdentifier,
+    package: PackageName,
+    path: EntryPath,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each declaration that is not a record's, with its base type: a record has none (QTI 3.0.1 Table
@@ -38,18 +45,18 @@ export const DeclarationName = g.relation(
  * to its {@link DeclarationName}'s, so a reader of a typed declaration reads one row.
  */
 export const TypedDeclarationName = g.relation(
-    "TypedDeclarationName",
-    {
-      baseType: BaseType.one,
-      cardinality: Cardinality.only(["single", "multiple", "ordered"]),
-      declarationKind: DeclarationKind.one,
-      identifier: QtiIdentifier,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "TypedDeclarationName",
+  {
+    baseType: BaseType.one,
+    cardinality: Cardinality.only(["single", "multiple", "ordered"]),
+    declarationKind: DeclarationKind.one,
+    identifier: QtiIdentifier,
+    package: PackageName,
+    path: EntryPath,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each outcome declaration's `normal-maximum`, the double it names (QTI 3.0.1 Table 4.5.7), which
@@ -57,16 +64,16 @@ export const TypedDeclarationName = g.relation(
  * reading `normal-maximum-positive`).
  */
 export const NormalMaximum = g.relation(
-    "NormalMaximum",
-    {
-      declarationKind: DeclarationKind.only(["outcome"]),
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-      value: g.float8,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "NormalMaximum",
+  {
+    declarationKind: DeclarationKind.only(["outcome"]),
+    package: PackageName,
+    path: EntryPath,
+    start: natural,
+    value: g.float8,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each outcome declaration whose `external-scored` is written, with who scores it: its value is set
@@ -74,31 +81,31 @@ export const NormalMaximum = g.relation(
  * reads.
  */
 export const OutcomeExternalScored = g.relation(
-    "OutcomeExternalScored",
-    {
-      declarationKind: DeclarationKind.only(["outcome"]),
-      package: PackageName,
-      path: EntryPath,
-      scoredBy: ExternalScored.one,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "OutcomeExternalScored",
+  {
+    declarationKind: DeclarationKind.only(["outcome"]),
+    package: PackageName,
+    path: EntryPath,
+    scoredBy: ExternalScored.one,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each outcome declaration whose `view` is written and names no `candidate` (QTI 3.0.1 Table
  * 4.5.7): a candidate is shown no value of it. The ledger's candidate outcomes read it.
  */
 export const OutcomeHiddenFromCandidate = g.relation(
-    "OutcomeHiddenFromCandidate",
-    {
-      declarationKind: DeclarationKind.only(["outcome"]),
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "OutcomeHiddenFromCandidate",
+  {
+    declarationKind: DeclarationKind.only(["outcome"]),
+    package: PackageName,
+    path: EntryPath,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each item's mode: whether it is `adaptive` and `time-dependent` (QTI 3.0.1 §5.1, both required);
@@ -108,19 +115,19 @@ export const OutcomeHiddenFromCandidate = g.relation(
  * `autoplay` (`hasAutoplay`). Every item has one row, and only an item has one.
  */
 export const ItemMode = g.relation(
-    "ItemMode",
-    {
-      adaptive: g.bool,
-      hasAutoplay: g.bool,
-      hasPartialCredit: g.bool,
-      hasTemplateProcessing: g.bool,
-      package: PackageName,
-      path: EntryPath,
-      root: DocumentRoot.only(["item"]),
-      timeDependent: g.bool,
-    },
-    (r) => [r.package, r.path],
-  );
+  "ItemMode",
+  {
+    adaptive: g.bool,
+    hasAutoplay: g.bool,
+    hasPartialCredit: g.bool,
+    hasTemplateProcessing: g.bool,
+    package: PackageName,
+    path: EntryPath,
+    root: DocumentRoot.only(["item"]),
+    timeDependent: g.bool,
+  },
+  (r) => [r.package, r.path],
+);
 
 /**
  * The relations of this module, by name.
@@ -142,39 +149,82 @@ export const itemDocuments = g.select(Document, (d) => g.eq(d.root, DocumentRoot
 /**
  * The declarations that are not a record's, the side every typed declaration is held complete over.
  */
-export const typedDeclarations = g.select(DeclarationName, (d) => g.ne(d.cardinality, Cardinality.value.record));
+export const typedDeclarations = g.select(DeclarationName, (d) =>
+  g.ne(d.cardinality, Cardinality.value.record),
+);
 
 /**
  * Every law of this module.
  */
 export const declarationLaws = declared("Declaration facts", [
-  g.inclusion("DeclarationName_package_path_in_Document_package_path", g.hidden, g.on(DeclarationName, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
-  g.key("DeclarationName_key", g.hidden, g.on(DeclarationName, (x) => [x.package, x.path, x.identifier])),
   g.inclusion(
-    "TypedDeclarationName_in_DeclarationName", g.hidden, g.on(
-      TypedDeclarationName, (x) => [x.package, x.path, x.start, x.identifier, x.declarationKind, x.cardinality]),
-    g.on(
-      DeclarationName, (x) => [x.package, x.path, x.start, x.identifier, x.declarationKind, x.cardinality]),
+    "DeclarationName_package_path_in_Document_package_path",
+    g.hidden,
+    g.on(DeclarationName, (x) => [x.package, x.path]),
+    g.on(Document, (x) => [x.package, x.path]),
+  ),
+  g.key(
+    "DeclarationName_key",
+    g.hidden,
+    g.on(DeclarationName, (x) => [x.package, x.path, x.identifier]),
   ),
   g.inclusion(
-    "typedDeclarations_package_path_start_in_TypedDeclarationName", g.hidden, g.on(typedDeclarations, (x) => [x.package, x.path, x.start]),
+    "TypedDeclarationName_in_DeclarationName",
+    g.hidden,
+    g.on(TypedDeclarationName, (x) => [
+      x.package,
+      x.path,
+      x.start,
+      x.identifier,
+      x.declarationKind,
+      x.cardinality,
+    ]),
+    g.on(DeclarationName, (x) => [
+      x.package,
+      x.path,
+      x.start,
+      x.identifier,
+      x.declarationKind,
+      x.cardinality,
+    ]),
+  ),
+  g.inclusion(
+    "typedDeclarations_package_path_start_in_TypedDeclarationName",
+    g.hidden,
+    g.on(typedDeclarations, (x) => [x.package, x.path, x.start]),
     g.on(TypedDeclarationName, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "NormalMaximum_in_DeclarationName", g.hidden, g.on(NormalMaximum, (x) => [x.package, x.path, x.start, x.declarationKind]),
+    "NormalMaximum_in_DeclarationName",
+    g.hidden,
+    g.on(NormalMaximum, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
   g.tupleConstraint("Normal_maximum_positive", g.hidden, NormalMaximum, (m) =>
     g.and(g.gt(m.value, g.float8.of("0.0")), g.le(m.value, g.float8.of(maxFloat8))),
   ),
   g.inclusion(
-    "OutcomeExternalScored_in_DeclarationName", g.hidden, g.on(OutcomeExternalScored, (x) => [x.package, x.path, x.start, x.declarationKind]),
+    "OutcomeExternalScored_in_DeclarationName",
+    g.hidden,
+    g.on(OutcomeExternalScored, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
   g.inclusion(
-    "OutcomeHiddenFromCandidat_in_DeclaratName", g.hidden, g.on(OutcomeHiddenFromCandidate, (x) => [x.package, x.path, x.start, x.declarationKind]),
+    "OutcomeHiddenFromCandidat_in_DeclaratName",
+    g.hidden,
+    g.on(OutcomeHiddenFromCandidate, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
-  g.inclusion("ItemMode_package_path_root_in_Document", g.hidden, g.on(ItemMode, (x) => [x.package, x.path, x.root]), g.on(Document, (x) => [x.package, x.path, x.root])),
-  g.inclusion("itemDocuments_package_path_in_ItemMode_package_path", g.hidden, g.on(itemDocuments, (x) => [x.package, x.path]), g.on(ItemMode, (x) => [x.package, x.path])),
+  g.inclusion(
+    "ItemMode_package_path_root_in_Document",
+    g.hidden,
+    g.on(ItemMode, (x) => [x.package, x.path, x.root]),
+    g.on(Document, (x) => [x.package, x.path, x.root]),
+  ),
+  g.inclusion(
+    "itemDocuments_package_path_in_ItemMode_package_path",
+    g.hidden,
+    g.on(itemDocuments, (x) => [x.package, x.path]),
+    g.on(ItemMode, (x) => [x.package, x.path]),
+  ),
 ]);

@@ -5,11 +5,11 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { DeclarationName } from "#qti/qti/declarations.schema.ts"
-import { declared } from "#qti/qti/law-entries.schema.ts"
-import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts"
-import { DeclarationKind, InteractionKind, natural } from "#qti/qti/rosters.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { DeclarationName } from "#qti/qti/declarations.schema.ts";
+import { declared } from "#qti/qti/law-entries.schema.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "#qti/qti/limits.schema.ts";
+import { DeclarationKind, InteractionKind, natural } from "#qti/qti/rosters.schema.ts";
 
 /**
  * Each interaction of an item, by its element's position: its kind and its `response-identifier`,
@@ -18,36 +18,36 @@ import { DeclarationKind, InteractionKind, natural } from "#qti/qti/rosters.sche
  * the registry's extended text and Timeback's choice renames read it.
  */
 export const Interaction = g.relation(
-    "Interaction",
-    {
-      declarationKind: DeclarationKind.only(["response"]),
-      kind: InteractionKind.one,
-      package: PackageName,
-      path: EntryPath,
-      responseIdentifier: QtiIdentifier,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "Interaction",
+  {
+    declarationKind: DeclarationKind.only(["response"]),
+    kind: InteractionKind.one,
+    package: PackageName,
+    path: EntryPath,
+    responseIdentifier: QtiIdentifier,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each interaction's `expected-length` where it writes one (QTI 3.0.1 §5.65, §5.150): metis
  * delivery's essay length reads it.
  */
 export const InteractionExpectedLength = g.relation(
-    "InteractionExpectedLength",
-    { package: PackageName, path: EntryPath, start: natural, value: natural },
-    (r) => [r.package, r.path, r.start],
-  );
+  "InteractionExpectedLength",
+  { package: PackageName, path: EntryPath, start: natural, value: natural },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each interaction's `expected-lines` where it writes one (QTI 3.0.1 §5.65).
  */
 export const InteractionExpectedLines = g.relation(
-    "InteractionExpectedLines",
-    { package: PackageName, path: EntryPath, start: natural, value: natural },
-    (r) => [r.package, r.path, r.start],
-  );
+  "InteractionExpectedLines",
+  { package: PackageName, path: EntryPath, start: natural, value: natural },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * Each choice of an interaction, keyed by its response and the choice's `identifier`, its element's
@@ -56,32 +56,32 @@ export const InteractionExpectedLines = g.relation(
  * or item variable"). Timeback's choice renames are contained here.
  */
 export const Choice = g.relation(
-    "Choice",
-    {
-      identifier: QtiIdentifier,
-      interaction: natural,
-      package: PackageName,
-      path: EntryPath,
-      responseIdentifier: QtiIdentifier,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.responseIdentifier, r.identifier],
-  );
+  "Choice",
+  {
+    identifier: QtiIdentifier,
+    interaction: natural,
+    package: PackageName,
+    path: EntryPath,
+    responseIdentifier: QtiIdentifier,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.responseIdentifier, r.identifier],
+);
 
 /**
  * Each end-attempt interaction whose `count-attempt` is false (QTI 3.0.1 §5.47): a row only there.
  * The ledger's uncounting responses read it.
  */
 export const UncountingEndAttempt = g.relation(
-    "UncountingEndAttempt",
-    {
-      kind: InteractionKind.only(["qti-end-attempt-interaction"]),
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    (r) => [r.package, r.path, r.start],
-  );
+  "UncountingEndAttempt",
+  {
+    kind: InteractionKind.only(["qti-end-attempt-interaction"]),
+    package: PackageName,
+    path: EntryPath,
+    start: natural,
+  },
+  (r) => [r.package, r.path, r.start],
+);
 
 /**
  * The relations of this module, by name.
@@ -99,24 +99,38 @@ export const interactionRelations = {
  */
 export const interactionLaws = declared("Interaction facts", [
   g.inclusion(
-    "Interaction_in_DeclarationName", g.hidden, g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier, x.declarationKind]),
+    "Interaction_in_DeclarationName",
+    g.hidden,
+    g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.identifier, x.declarationKind]),
   ),
-  g.key("Interaction_key", g.hidden, g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier])),
+  g.key(
+    "Interaction_key",
+    g.hidden,
+    g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier]),
+  ),
   g.inclusion(
-    "InteractionExpectedLength_package_path_start_in_Interaction", g.hidden, g.on(InteractionExpectedLength, (x) => [x.package, x.path, x.start]),
+    "InteractionExpectedLength_package_path_start_in_Interaction",
+    g.hidden,
+    g.on(InteractionExpectedLength, (x) => [x.package, x.path, x.start]),
     g.on(Interaction, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "InteractionExpectedLines_package_path_start_in_Interaction", g.hidden, g.on(InteractionExpectedLines, (x) => [x.package, x.path, x.start]),
+    "InteractionExpectedLines_package_path_start_in_Interaction",
+    g.hidden,
+    g.on(InteractionExpectedLines, (x) => [x.package, x.path, x.start]),
     g.on(Interaction, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "Choice_in_Interaction", g.hidden, g.on(Choice, (x) => [x.package, x.path, x.interaction, x.responseIdentifier]),
+    "Choice_in_Interaction",
+    g.hidden,
+    g.on(Choice, (x) => [x.package, x.path, x.interaction, x.responseIdentifier]),
     g.on(Interaction, (x) => [x.package, x.path, x.start, x.responseIdentifier]),
   ),
   g.inclusion(
-    "UncountingEndAttempt_in_Interaction", g.hidden, g.on(UncountingEndAttempt, (x) => [x.package, x.path, x.start, x.kind]),
+    "UncountingEndAttempt_in_Interaction",
+    g.hidden,
+    g.on(UncountingEndAttempt, (x) => [x.package, x.path, x.start, x.kind]),
     g.on(Interaction, (x) => [x.package, x.path, x.start, x.kind]),
   ),
 ]);
