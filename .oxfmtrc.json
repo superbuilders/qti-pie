@@ -4,6 +4,8 @@
     ".claude/**",
     "vendor/**",
     "**/migrations/**",
+    "**/*.schema.g.js",
+    "**/*.schema.g.d.ts",
     "README.md",
     "packages/*/README.md",
     "packages/qti/src/grammar/production.generated.json",

@@ -41,6 +41,7 @@ const tooLarge = new gRun.OverShare({ share: bound, taking: bound + 1 });
 const callsOf = (taken: number[]): ImportCalls<QtiPackage, never> => ({
   itemTraits: () => Effect.succeed([]),
   storedContent: () => Effect.succeed(new Set()),
+  storedPackages: () => Effect.succeed([]),
   write: (insert) => {
     const texts = insert.Content.length;
     if (texts > bound) {
@@ -106,6 +107,7 @@ describe("import/package.ts, a batch past its share", () => {
           {
             itemTraits: () => Effect.succeed([]),
             storedContent: () => Effect.succeed(new Set<string>()),
+            storedPackages: () => Effect.succeed([]),
             write: (insert, documents) => {
               for (const document of documents) {
                 handed.push(document);
