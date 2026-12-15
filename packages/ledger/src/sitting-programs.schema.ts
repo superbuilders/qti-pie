@@ -778,7 +778,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           package: itemPackage,
           path: document,
           rank: orderingRank.call({
-            decision: g.cast(g.uuid, decision),
+            decision,
             identifier: item,
             package: pkg,
           }),

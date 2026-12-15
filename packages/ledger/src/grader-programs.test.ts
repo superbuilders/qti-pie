@@ -83,8 +83,15 @@ const probeSittings = g.query("probeSittings", app.layer).rule((r) => {
 
   return r.atom(pin.mapping, bindings).atom(delivery.relations.TestSession, { child, stage }).project({ stage });
 });
-/** The application's sittings, as a read factory takes them. */
-const source = { layer: app.layer, sittings: probeSittings } as const;
+/** The application's parts of its sittings, the stand-in for metis's ownUnendedParts: each part by its place. */
+const probeParts = g.query("probeParts", app.layer).rule((r) => {
+  const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+  const { part, stage } = r.vars({ ended: delivery.relations.PartEnd }).ended;
+
+  return r.atom(pin.mapping, bindings).atom(delivery.relations.PartEnd, { child, part, stage }).project({ part, stage });
+});
+/** The application's sittings and their parts, as a read factory takes them. */
+const source = { layer: app.layer, parts: probeParts, sittings: probeSittings } as const;
 
 /** A field type of any tag: what a heading's column is (grizzle exports no name for its tag union, `Ty`). */
 type Field = g.Heading[string];
@@ -230,10 +237,16 @@ const isTimestamp = (ty: Tag): boolean =>
 const clockName = /^(now|at|readAt|asOf|time|clock)$/i;
 
 /**
- * The parameters a grader program may take though they name an instant, each `program parameter`, with the historical
- * as-of semantics that justify it in a comment above it. Empty: lane LG's readAt triage fills it.
+ * The parameter paths a grader program may take though they hold an instant, each with the semantics that justify it:
+ * a value no deadline, order, admission or write decision is taken from (H13). Matched by path, in any program.
  */
-const clockAllowList: ReadonlyArray<string> = [];
+const clockAllowList: ReadonlyArray<string> = [
+  // A response's BrowserReading, the browser's reading of the clock when the candidate gave it: stored only, into
+  // SnapshotGiven, as evidence beside the database's own stamp; the ledger never orders by it, admits a response by it
+  // nor holds it to any instant (ledger.schema.ts SnapshotGiven), and its one reader (delivery.schema.ts, the timed
+  // snapshots) matches SnapshotGiven by its key and reads no `given`.
+  "given",
+];
 
 /**
  * Check (b), the H13 clock rule: every parameter of a time type at any path (a timestamp or a refinement of one, the
@@ -256,7 +269,7 @@ const clockOffences = (programs: ReadonlyArray<Walked>, allowed: ReadonlyArray<s
         .filter((name) => clockName.test(name) || name.endsWith("At"))
         .map((name) => `${walked.program} ${name}`),
     ])
-    .filter((offence, i, all) => !allowed.includes(offence) && all.indexOf(offence) === i);
+    .filter((offence, i, all) => !allowed.some((path) => offence.endsWith(` ${path}`)) && all.indexOf(offence) === i);
 
 /** A sum carrying the learner in an arm: a stand-in's parameter type. */
 const LearnerSum = g.sum("ProbeLearnerSum", g.enumeration("ProbeLearnerTag", ["pupil", "nobody"]), {
@@ -318,7 +331,10 @@ describe("the checks", () => {
       "standIn2: clockNamed takenAt",
       "standIn2: clockNamed asOf",
     ]);
-    assert.deepStrictEqual(clockOffences(programs, ["standIn2: clockNamed readAt"]).includes("standIn2: clockNamed readAt"), false);
+    assert.deepStrictEqual(
+      clockOffences(programs, ["readAt"]),
+      clockOffences(programs, []).filter((offence) => offence !== "standIn2: clockNamed readAt"),
+    );
   });
 });
 
