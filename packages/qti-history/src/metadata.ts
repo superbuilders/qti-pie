@@ -195,7 +195,7 @@ const asciiTokenOf = (token: string): string => {
  */
 const stringTokenOf = (text: string): `"${string}` => {
   const token = JSON.stringify(text);
-  // `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling keeps.
+  /** `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling keeps. */
   const rest = (isNfc(token) ? token : asciiTokenOf(token)).slice(1);
 
   return `"${rest}`;
@@ -225,7 +225,8 @@ export type MetadataText = gSchema.CallerRow<typeof DocumentMetadata>["value"];
  * (`1e309`, which `JSON.parse` reads as `Infinity`) is written `null`, as the old service's reply
  * wrote it: its driver read `jsonb` with `JSON.parse`, and `JSON.stringify` writes a non-finite
  * number as `null`, so a caller never saw another value (Neon, TIMEBACK-STRUCT r3 d3c); `-0` is
- * written `0`, as PostgreSQL's `numeric` held it.
+ * written `0`, as PostgreSQL's `numeric` held it. A finite number's token is `JSON.stringify`'s,
+ * which is its `toString` (ECMAScript's Number::toString).
  *
  * @param value - The value as sent.
  * @returns Its stored text.
@@ -242,8 +243,6 @@ export const metadataTextOf = (value: MetadataValue): MetadataText => {
     return value ? "true" : "false";
   }
   if (typeof value === "number") {
-    // A finite number's token is `JSON.stringify`'s, which is its `toString` (ECMAScript's
-    // Number::toString); a non-finite one is `null`, as `JSON.stringify` writes it.
     return Number.isFinite(value) ? `${value}` : "null";
   }
   if (isList(value)) {

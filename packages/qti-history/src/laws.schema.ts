@@ -1538,4 +1538,4 @@ export const lawStatements = {
       gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, r.number]),
     ),
   ],
-} satisfies { readonly [L in keyof typeof documentLaws]?: ReadonlyArray<gSchema.Constraint> };
+} as const satisfies { readonly [L in keyof typeof documentLaws]?: ReadonlyArray<gSchema.Constraint> };
