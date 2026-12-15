@@ -4634,6 +4634,15 @@ against it. A reading that is not an information-model-over-XSD case says which 
   accepted. This binds pantry and plate alike. This is not a case of documents in conflict. (Decided 2026-11-15 by
   lane P-SCHEMA under Bjorn's standing ruling that the specification wins, survey row RQ-t, from QAPP-PCI's open on
   the path base.)
+  Amended 2026-12-15 by Bjorn's ruling ("Only reviewed digest-pinned, approved hosted modules may use our media
+  origin. A signed URL alone never grants executable trust. No third-party runtime downloads"): the guide's "If the
+  location starts with a protocol (e.g. https://) then the module should be fetched from that location" is read
+  under its own "A delivery engine MAY apply security rules to the URLs from which it will load Javascript files"
+  (section 3.7.12.2), so a module location or a configuration with a scheme or a leading `/` names no file and is
+  refused (`pci-module-location`), the exemption of QTI-service's ruling of 2026-12-11 for `https` locations ending;
+  a module hosted in the media store is written as the package path `media/<sha256>.js`. The rule is stated once, in
+  `@qti-pie/crust/pci.ts`, which admission (`#qti/import/admit.ts`) and plate's frame host (`#plate/pci/resolve.ts`)
+  both call, each held to the conformance cases of `@qti-pie/crust/test/pci-conformance.ts`.
 
 - [`param-variable-containers`] **A `param-variable` template variable of a container cardinality passes its members joined by `;`, and one holding
   NULL passes the empty string.** The information model's Param `value` says how a single value of each base type
@@ -5692,6 +5701,14 @@ against it. A reading that is not an information-model-over-XSD case says which 
   fallback to another module's file. Amended 2026-11-26 by reading `pci-wait-before-fallback`: a wait times only a
   primary with a fallback after it, and the secondary configuration's wait, which timed a fallback load, times
   nothing.)
+  Amended 2026-12-15 by Bjorn's ruling ("Keep package-local modules and configuration relative to the package,
+  including paths maps and declared alternative paths per QTI ... Same admission and playback resolver"): a
+  configuration's `paths` now give a location, under the same base and the same rule as a module's own paths
+  (`@qti-pie/crust/pci.ts`, `moduleLocationsOf`), to a module that writes no location of its own: the primary
+  configuration's `paths` its primary and the secondary's its fallback. A module that writes a `primary-path` or a
+  `fallback-path` still loads from its own locations alone, so lane RED's counterexample (a configuration routing a
+  module held at its own fallback to another file first) stays impossible, and every location a configuration gives
+  names a file of the package, never an address outside it.
 
 - [`integer-lexical`] **An integer's text is read in `xs:integer`'s lexical space, so `+7` and `007` name 7; a Text Entry bound to an
   integer reads the candidate's text in that space, in its `base`; and plate's codec, which carries an integer
