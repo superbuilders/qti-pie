@@ -224,16 +224,17 @@ const bytes = (name: string): number => new TextEncoder().encode(name).length;
 
 describe("every law's name", () => {
   it("is read off a chain that holds laws", () => {
-    for (const installation of installations) {
-      assert.isAbove(installation.laws.length, 0, installation.name);
-    }
+    assert.deepStrictEqual(
+      installations.filter(({ laws }) => laws.length === 0).map(({ name }) => name),
+      [],
+    );
   });
 
   it("fits PostgreSQL's 63 bytes", () => {
     const long = installations.flatMap(({ laws, name }) =>
       laws.filter((l) => bytes(l.name) > nameBytes).map((l) => `${name}: ${l.name} is ${bytes(l.name)} bytes`),
     );
-    assert.deepStrictEqual([...new Set(long)], []);
+    assert.deepStrictEqual(long, []);
   });
 
   it("leaves every name grizzle derives from it within PostgreSQL's 63 bytes", () => {
@@ -244,7 +245,7 @@ describe("every law's name", () => {
           .map(([derived, what]) => `${installation.name}: ${law.name}'s ${what} ${derived} is ${bytes(derived)} bytes`),
       ),
     );
-    assert.deepStrictEqual([...new Set(long)], []);
+    assert.deepStrictEqual(long, []);
   });
 
   it("is its installation's alone", () => {
