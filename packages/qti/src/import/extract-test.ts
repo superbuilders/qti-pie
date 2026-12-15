@@ -527,10 +527,10 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
   for (const limits of elements.filter(({ kind }) => kind === "qti-time-limits")) {
     const scope = limits.parent;
     Option.map(attributeValueOf(limits.element, "max-time"), (value) =>
-      facts.MaxTime.push({ ...at, scope, seconds: Number(value) }),
+      facts.MaxTime.push({ ...at, scope, seconds: String(Number(value)) }),
     );
     Option.map(attributeValueOf(limits.element, "min-time"), (value) =>
-      facts.MinTime.push({ ...at, scope, seconds: Number(value) }),
+      facts.MinTime.push({ ...at, scope, seconds: String(Number(value)) }),
     );
     if (Option.contains(booleanAt(limits, "allow-late-submission"), true)) {
       facts.LateSubmission.push({ ...at, scope });
@@ -559,7 +559,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
       if (Number.isInteger(attempts) && Math.abs(attempts) <= int4Max) {
         attemptsStated.push({ attempts, scope });
         if (attempts >= 1) {
-          facts.MaxAttempts.push({ ...at, attempts, scope });
+          facts.MaxAttempts.push({ ...at, attempts: BigInt(attempts), scope });
         } else if (attempts === 0) {
           facts.UnlimitedAttempts.push({ ...at, scope });
         }
@@ -686,7 +686,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
 
     return member !== undefined && submissionOf.get(member.part) === "individual";
   };
-  const minAt = new Map(facts.MinTime.map((row) => [row.scope, row.seconds] as const));
+  const minAt = new Map(facts.MinTime.map((row) => [row.scope, Number(row.seconds)] as const));
   const limits = elements.filter(({ kind }) => kind === "qti-time-limits");
   for (const met of elements) {
     if (undeliveredKinds.has(met.kind)) {
@@ -756,7 +756,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
   }
 
   for (const { scope, seconds } of facts.MinTime) {
-    if (timing.has(scope) && seconds > longestMaxTime) {
+    if (timing.has(scope) && Number(seconds) > longestMaxTime) {
       rules.add("test-min-time-bound");
     }
   }
@@ -766,12 +766,12 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
       continue;
     }
 
-    if (seconds <= 0 || seconds > longestMaxTime) {
+    if (Number(seconds) <= 0 || Number(seconds) > longestMaxTime) {
       rules.add("test-max-time-bound");
     }
 
     const minimum = minAt.get(scope);
-    if (minimum !== undefined && minimum > seconds) {
+    if (minimum !== undefined && minimum > Number(seconds)) {
       rules.add("test-min-exceeds-max-time");
     }
   }
