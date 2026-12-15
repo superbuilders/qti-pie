@@ -155,10 +155,43 @@ export const levelOver = <
 };
 
 /**
+ * The schema names C4 (the QTI service's v1 database, beside which Next installs for the crossing) holds live or claims
+ * at adoption. Read from QTI-service's offline C4 evidence, not inferred:
+ * - live schemas of its two databases, `~/.cache/qti-service/cutover3/catalog/ps1280-timeback/schemas.csv` and
+ *   `.../catalog/rds-metis/schemas.csv` (their `qti`-rooted and level names);
+ * - the names its adoption under key `qti` renames its levels to, and its private schema,
+ *   `~/.cache/qti-service/cutover3/heads/qti/OWNERSHIP.md` (qti_qti, qti_qti_traits, qti_rubrics, qti_timeback_stored,
+ *   qti_timeback, qti_timeback_lists, __grizzle_qti).
+ * No layer of root `qti` may take one of these names ({@link levelSuffixes}).
+ */
+export const c4LiveSchemas = [
+  "__grizzle_qti",
+  "qti",
+  "qti_lom",
+  "qti_lom_vocabulary",
+  "qti_media",
+  "qti_media_policy",
+  "qti_qti",
+  "qti_qti_traits",
+  "qti_queries",
+  "qti_rubrics",
+  "qti_speech",
+  "qti_timeback",
+  "qti_timeback_lists",
+  "qti_timeback_stored",
+  "qti_traits",
+  "qti_views",
+  "rubrics",
+  "timeback",
+  "timeback_lists",
+  "timeback_stored",
+] as const;
+
+/**
  * Each level's layer-name suffix, one table for every root (grizzle's ruling (ii), 15 Dec): a level of root `r` is the
- * layer `${r}_${suffix}`. The suffixes keep qti's own root clear of C4's live schemas (qti_content, qti_traits,
- * qti_rubrics), which is why the stored level is `documents`. No factory states a suffix of its own, and no root
- * overrides one.
+ * layer `${r}_${suffix}`. No factory states a suffix of its own, and no root overrides one. Every `qti_${suffix}` is
+ * clear of {@link c4LiveSchemas}, which tsc holds ({@link levelSuffixesClearOfC4}): the stored level is `documents`,
+ * the traits `item_traits` and the rubrics `scoring_rubrics`, since C4 holds qti_traits and qti_rubrics.
  */
 export const levelSuffixes = {
   delivery: "delivery",
@@ -166,10 +199,22 @@ export const levelSuffixes = {
   ledger: "ledger",
   registry: "registry",
   registryRoster: "registry_roster",
-  rubrics: "rubrics",
+  rubrics: "scoring_rubrics",
   sessions: "sessions",
-  traits: "traits",
+  traits: "item_traits",
 } as const;
+
+/** Every layer root `qti` names, one per suffix. */
+type QtiLayerName = `qti_${(typeof levelSuffixes)[keyof typeof levelSuffixes]}`;
+
+/** The layer names of root `qti` that C4 already holds: none, or tsc refuses {@link levelSuffixesClearOfC4}. */
+export type C4Clashes = Extract<QtiLayerName, (typeof c4LiveSchemas)[number]>;
+
+/**
+ * Holds by type that no `qti_${suffix}` is a schema C4 holds: a suffix that clashes makes {@link C4Clashes} non-empty,
+ * and this declaration a type error.
+ */
+export const levelSuffixesClearOfC4: [C4Clashes] extends [never] ? true : never = true;
 
 /**
  * The layer name of a level of a root.
