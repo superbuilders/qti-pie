@@ -1,16 +1,20 @@
 /**
  * What a CAT 1.0 step reads of a sitting (`#ledger/cat-step.ts`): one served statement keyed by the
  * call's sitting, read beside the answer or the start that may call an engine, the engines'
- * identifiers taken ({@link catLuidOf}: the call's child's own sessions' and every
+ * identifiers taken ({@link catLuidOf}: the session's learner's own sessions' and every
  * registration's), read once an engine returned one, and the registrations the sitting's sessions
  * found their engine holds no more ({@link catUnknownSectionsOf}), read after the step's write,
  * each of which the application retires.
  *
- * - {@link catInputsOf}, over the call's `child` and `stage`: a sitting taken, its row where its test
- *   has an adaptive section, with its key, its test and its decision's seed. A sitting of a test
- *   with none has no row, so its answers and its start call no engine and read nothing more.
- * - {@link catOpenInputsOf}, over the take's parameters (`child`, `stage`, `package`, `path` and
- *   `seed`, `#ledger/sitting-queries.ts` takenHeadingOf): a sitting its call takes in the write it
+ * Every read's learner is the session's own, pinned through the application's binding
+ * (`#ledger/ledger.schema.ts` learnerPinOf): no parameter names a learner.
+ *
+ * - {@link catInputsOf}, over the application's sittings query (`#ledger/sittings-query.schema.ts`):
+ *   each sitting it gives, its row where its test has an adaptive section, with its key, its test
+ *   and its decision's seed. A sitting of a test with none has no row, so its answers and its start
+ *   call no engine and read nothing more.
+ * - {@link catOpenInputsOf}, over the take's parameters (`stage`, `package`, `path` and `seed`,
+ *   `#ledger/sitting-queries.schema.ts` takenHeading): a sitting its call takes in the write it
  *   starts it in (metis's open: its pin, the take and the start in one write, SERVE D46), read
  *   before that write, so it holds no test session yet. Its row is the one {@link catInputsOf}
  *   would read just after the take: the test's rows, the ranks drawn from `seed` as the take draws
@@ -62,7 +66,7 @@
  *   each stated or unstated ({@link OutcomeBaseType} and its kin), its views, and its values, the
  *   value in force a report carries (reading `cat-results-reporting`);
  * - `priorData`: the prior data the application gives each section's request, the relation parameter
- *   `catPriorDataOf` ({@link catPriorDataHeadingOf}), which an application binds to its own query of
+ *   `catPriorDataOf` ({@link catPriorDataHeading}), which an application binds to its own query of
  *   the candidate (SERVE-needs 12) or passes as rows.
  *
  * @module
@@ -82,35 +86,33 @@ import { anyText, SittingKey } from "#ledger/keys.schema.ts";
 import type { DecisionSeed } from "#ledger/keys.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
-import { takenHeadingOf } from "#ledger/sitting-queries.schema.ts";
+import { learnerPinOf } from "#ledger/ledger.schema.ts";
+import { takenHeading } from "#ledger/sitting-queries.schema.ts";
+import type { SittingsSource } from "#ledger/sittings-query.schema.ts";
 import type { DeliveryLevel, DeliveryNames, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.schema.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * The prior data an application gives a section's request (IM §7.1.7 `priorData`; reading
- * `cat-pnp-demographics-prior`), the `catPriorDataOf` relation parameter's heading: by the sitting,
- * the adaptive section's place and the pair's place `k`, from 1, its `key` and `value`.
+ * `cat-pnp-demographics-prior`), the `catPriorDataOf` relation parameter's heading: by the sitting's
+ * key `stage`, the adaptive section's place and the pair's place `k`, from 1, its `key` and `value`.
+ * It names no learner: the read's learner is the session's, pinned, and a row is matched to the
+ * read's sitting by its key alone.
  */
-export const catPriorDataHeadingOf = (delivery: DeliveryLevel) =>
-  ({
-    child: delivery.learner.type,
-    k: g.natural,
-    key: anyText,
-    section: g.natural,
-    stage: SittingKey,
-    value: anyText,
-  }) as const;
+export const catPriorDataHeading = {
+  k: g.natural,
+  key: anyText,
+  section: g.natural,
+  stage: SittingKey,
+  value: anyText,
+} as const;
 
 /**
  * The relation parameter every CAT read declares for its `priorData` child: the prior data the
- * application gives the sitting's requests ({@link catPriorDataHeadingOf}).
- *
- * @param delivery The Delivery level, whose learner type the heading's `child` is.
- * @returns The parameters.
+ * application gives the sitting's requests ({@link catPriorDataHeading}).
  */
-export const catPriorDataParamsOf = (delivery: DeliveryLevel) =>
-  ({ catPriorDataOf: g.relationParam(catPriorDataHeadingOf(delivery)) }) as const;
+export const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorDataHeading) } as const;
 
 /**
  * A read's start over the delivery level, declared only for its type: grizzle exports no name for
@@ -119,12 +121,12 @@ export const catPriorDataParamsOf = (delivery: DeliveryLevel) =>
 declare const deliveryRead: ReturnType<typeof g.query<DeliveryNames>>;
 
 /**
- * A nested read under a parent that declares {@link catPriorDataParamsOf}, as its `.nest` hands it
+ * A nested read under a parent that declares {@link catPriorDataParams}, as its `.nest` hands it
  * to a child: the `priorData` child reads the parent's `catPriorDataOf` through it.
  */
 type CatPriorDataRead = Parameters<
   Parameters<
-    ReturnType<ReturnType<typeof deliveryRead.params<ReturnType<typeof catPriorDataParamsOf>>>["rule"]>["nest"]
+    ReturnType<ReturnType<typeof deliveryRead.params<typeof catPriorDataParams>>["rule"]>["nest"]
   >[0][string]
 >[0];
 
@@ -634,7 +636,7 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
         const { k, key, section, value } = r.vars({ catProvided: provided }).catProvided;
 
         return r
-          .atom(provided, { child: sitting.child, k, key, section, stage: sitting.stage, value })
+          .atom(provided, { k, key, section, stage: sitting.stage, value })
           .project({ k, key, section, value });
       }),
     ranks: (c: DeliveryRead, sitting: CatSittingTerms) =>
@@ -881,73 +883,134 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
   return declaring({ children }, [reads, ended, reported]);
 });
 
+
 /**
- * The CAT step's read of a sitting taken ({@link catInputsOf} in the module's terms).
+ * The tags a sittings query projects: the sitting's key (`#ledger/sittings-query.schema.ts`).
+ */
+type SittingTags = { readonly stage: (typeof SittingKey)["ty"] };
+
+/**
+ * The CAT step's read of each sitting the application's sittings query gives, its learner the
+ * session's ({@link catInputsOf} in the module's terms), once per sittings source.
+ */
+const catInputsBuilt = new WeakMap<DeliveryLevel, WeakMap<object, unknown>>();
+
+/**
+ * The CAT step's read of a sitting taken ({@link catInputsOf} in the module's terms): each sitting
+ * the application's sittings query gives (metis's claim-pinned `sessionOpenSitting`), matched at
+ * the session's own learner (`#ledger/ledger.schema.ts` learnerPinOf), where its test has an
+ * adaptive section. No parameter names the learner or the sitting: its served parameters are the
+ * sittings query's, followed by its own, the prior data ({@link catPriorDataParams}). It is built at
+ * the source's layer, the application's, which stands above the delivery level and reaches both
+ * the sittings query and every relation the read joins. One read per delivery level and source.
  *
  * @param delivery - The Delivery level.
- * @returns The read, over the call's sitting, `child` and `stage`.
+ * @param source - The application's sittings: its layer, and its served sittings query, whose head
+ *   is exactly `{ stage }`.
+ * @returns The read, over the sittings query's parameters and `catPriorDataOf`.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catInputsOf = perLevel((delivery: DeliveryLevel) => {
+export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
+  delivery: DeliveryLevel,
+  source: SittingsSource<N, S>,
+) => {
+  const memo = catInputsBuilt.get(delivery) ?? new WeakMap<object, unknown>();
+  catInputsBuilt.set(delivery, memo);
+  const held = memo.get(source);
+  const made = held === undefined ? buildCatInputs(delivery, source) : (held as ReturnType<typeof buildCatInputs<N, S>>);
+  memo.set(source, made);
+
+  return made;
+};
+
+/**
+ * {@link catInputsOf}'s build, once per delivery level and source.
+ *
+ * @param delivery - The Delivery level.
+ * @param source - The application's sittings.
+ * @returns The read.
+ */
+const buildCatInputs = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
+  delivery: DeliveryLevel,
+  source: SittingsSource<N, S>,
+) => {
   const f = delivery.relations;
   const attachments = catAttachmentsOf(delivery);
+  const pin = learnerPinOf(delivery.learner);
+  const sittings: S = source.sittings;
+  // The source's layer stands above the delivery level, so its names hold the delivery level's; TypeScript states no
+  // lower bound on N, so the layer is read at the delivery level's names (grizzle's describe checks the reach).
+  const layer = source.layer as unknown as Parameters<typeof g.query<DeliveryNames>>[1];
 
   const built = g
-    .query("catInputs", delivery.layer)
-    .params({ child: delivery.learner.type, stage: SittingKey, ...catPriorDataParamsOf(delivery) })
+    .query("catInputs", layer)
+    .params({ ...(sittings.params as g.NoParams), ...catPriorDataParams })
     .rule((r, p) => {
+      // The sittings query bound to the read's own parameters of the same names, which `.params` declared from its own.
+      const terms: Readonly<Record<string, unknown>> = p;
+      const own = sittings.bind(
+        Object.fromEntries(Object.keys(sittings.params).map((name) => [name, terms[name]])) as never,
+      );
+      const { bindings, child } = pin.of(r.vars({ catLearner: pin.mapping }).catLearner);
+      const { stage } = r.vars({ catSitting: own }).catSitting;
       const { package: pkg, path: test, seed } = r.vars({ catTest: f.TestSession }).catTest;
       const { section } = r.vars({ catTestAdaptive: f.AdaptiveSection }).catTestAdaptive;
 
       return r
-        .atom(f.TestSession, { child: p.child, package: pkg, path: test, seed, stage: p.stage })
+        .atom(pin.mapping, bindings)
+        .atom(own, { stage })
+        .atom(f.TestSession, { child, package: pkg, path: test, seed, stage })
         .atom(f.AdaptiveSection, { package: pkg, path: test, section })
         .project({
-          child: p.child,
+          child,
           package: pkg,
           readAt: g.epochMicros(g.transactionTimestamp),
           seed,
-          stage: p.stage,
+          stage,
           test,
         });
     })
     .nest(attachments.children, g.many);
+  // The served parameters as built: the sittings query's, then the read's own.
+  const served = built as typeof built & { readonly params: S["params"] & typeof catPriorDataParams };
 
-  return declaring(built, [built, attachments]);
-});
+  return declaring(served, [served, attachments]);
+};
 
 /**
  * The CAT step's read of a sitting its call takes in the write that starts it
  * ({@link catOpenInputsOf} in the module's terms): the take's sitting, its test and its seed, as
- * parameters, where the test has an adaptive section and the sitting holds no test session.
+ * parameters, where the test has an adaptive section and the session's own learner (pinned,
+ * `#ledger/ledger.schema.ts` learnerPinOf) holds no test session of that key.
  *
  * @param delivery - The Delivery level.
- * @returns The read, over the call's `child`, `stage`, `package`, `path` and `seed`.
+ * @returns The read, over the call's `stage`, `package`, `path` and `seed`, and `catPriorDataOf`.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const catOpenInputsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const attachments = catAttachmentsOf(delivery);
-  const taken = takenHeadingOf(delivery);
+  const pin = learnerPinOf(delivery.learner);
 
   const built = g
     .query("catOpenInputs", delivery.layer)
     .params({
-      child: taken.child,
-      package: taken.package,
-      path: taken.path,
-      seed: taken.seed,
-      stage: taken.stage,
-      ...catPriorDataParamsOf(delivery),
+      package: takenHeading.package,
+      path: takenHeading.path,
+      seed: takenHeading.seed,
+      stage: takenHeading.stage,
+      ...catPriorDataParams,
     })
     .rule((r, p) => {
+      const { bindings, child } = pin.of(r.vars({ catOpenLearner: pin.mapping }).catOpenLearner);
       const { section } = r.vars({ catOpenAdaptive: f.AdaptiveSection }).catOpenAdaptive;
 
       return r
+        .atom(pin.mapping, bindings)
         .atom(f.AdaptiveSection, { package: p.package, path: p.path, section })
-        .select(r.antijoin(f.TestSession, { child: p.child, stage: p.stage }))
+        .select(r.antijoin(f.TestSession, { child, stage: p.stage }))
         .project({
-          child: p.child,
+          child,
           package: p.package,
           readAt: g.epochMicros(g.transactionTimestamp),
           seed: p.seed,
@@ -962,32 +1025,37 @@ export const catOpenInputsOf = perLevel((delivery: DeliveryLevel) => {
 
 /**
  * Whether an engine has returned an identifier before, for a section or a session (reading
- * `cat-luid`), as the call's learner may see it: the registration (`CatSection`, content, no
- * learner's) of the call's `engine` that holds the call's `identifier`, and the call's `child`'s own
- * candidate session (`CatSession`) of that engine that holds it, a row each. The read is the
- * learner's by construction, its `CatSession` atom bound to the call's `child`, so the grader's
- * policies (`#ledger/grader-access.schema.ts`, which reach a learner's rows only at the session's
- * own learner) prove it. Another learner's session holding the identifier is no row here: its reuse
- * is refused at the write, by `CatSession`'s key `CatSession_engine_identifier_key` on (engine,
- * identifier), which holds across learners whatever a principal's policies admit.
+ * `cat-luid`), as the session's learner may see it: the registration (`CatSection`, content, no
+ * learner's) of the call's `engine` that holds the call's `identifier`, and the session's own
+ * learner's candidate session (`CatSession`) of that engine that holds it, a row each. The read is
+ * the learner's by construction, its `CatSession` atom bound to the learner the session's claim maps
+ * to (`#ledger/ledger.schema.ts` learnerPinOf), which no caller names. Another learner's session
+ * holding the identifier is no row here: its reuse is refused at the write, by `CatSession`'s key
+ * `CatSession_engine_identifier_key` on (engine, identifier), which holds across learners whatever
+ * a principal's policies admit.
  *
  * @param delivery - The Delivery level.
- * @returns The read, over the call's `child`, `engine` and `identifier`.
+ * @returns The read, over the call's `engine` and `identifier`.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const catLuidOf = perLevel((delivery: DeliveryLevel) => {
   const { CatSection, CatSession } = delivery.relations;
+  const pin = learnerPinOf(delivery.learner);
 
   const built = g
     .query("catLuid", delivery.layer)
     .params({
-      child: delivery.learner.type,
       engine: CatSession.heading.engine,
       identifier: CatSession.heading.identifier,
     })
-    .rule((r, p) =>
-      r.atom(CatSession, { child: p.child, engine: p.engine, identifier: p.identifier }).project({ identifier: p.identifier }),
-    )
+    .rule((r, p) => {
+      const { bindings, child } = pin.of(r.vars({ luidLearner: pin.mapping }).luidLearner);
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(CatSession, { child, engine: p.engine, identifier: p.identifier })
+        .project({ identifier: p.identifier });
+    })
     .rule((r, p) => {
       const { n } = r.vars({ luidSection: CatSection }).luidSection;
 
@@ -1007,31 +1075,38 @@ export const catLuidOf = perLevel((delivery: DeliveryLevel) => {
  * and the section identifier its `CatSection` holds. The step's write is a session's and writes no
  * registration's row; the application retires each (`#ledger/cat/registrations.ts`
  * retireSection), whose `endSection` the engine answers `unknownobject` too, so the registration
- * ends `unknown` (docs/cat/engine-seam.md, "Outcomes").
+ * ends `unknown` (docs/cat/engine-seam.md, "Outcomes"). The sitting is the session's own learner's
+ * (pinned, `#ledger/ledger.schema.ts` learnerPinOf) at the call's `stage`.
  *
  * @param delivery - The Delivery level.
- * @returns The read, over the call's `child` and `stage`.
+ * @returns The read, over the call's `stage`.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const catUnknownSectionsOf = perLevel((delivery: DeliveryLevel) => {
   const { CatSection, CatSectionEnd, CatSession, CatSessionEnd, CatSessionRequest, TestSession } =
     delivery.relations;
+  const pin = learnerPinOf(delivery.learner);
 
-  const built = g.query("catUnknownSections", delivery.layer).params({ child: CatSessionEnd.heading.child, stage: CatSessionEnd.heading.stage }).rule((r, p) => {
-    const { section } = r.vars({ unknownEnded: CatSessionEnd }).unknownEnded;
-    const { n } = r.vars({ unknownRequest: CatSessionRequest }).unknownRequest;
-    const { package: testPackage, path } = r.vars({ unknownTest: TestSession }).unknownTest;
-    const { engine, identifier } = r.vars({ unknownSection: CatSection }).unknownSection;
+  const built = g
+    .query("catUnknownSections", delivery.layer)
+    .params({ stage: CatSessionEnd.heading.stage })
+    .rule((r, p) => {
+      const { bindings, child } = pin.of(r.vars({ unknownLearner: pin.mapping }).unknownLearner);
+      const { section } = r.vars({ unknownEnded: CatSessionEnd }).unknownEnded;
+      const { n } = r.vars({ unknownRequest: CatSessionRequest }).unknownRequest;
+      const { package: testPackage, path } = r.vars({ unknownTest: TestSession }).unknownTest;
+      const { engine, identifier } = r.vars({ unknownSection: CatSection }).unknownSection;
 
-    return r
-      .atom(CatSessionEnd, { by: "section", child: p.child, section, stage: p.stage })
-      .atom(CatSessionRequest, { child: p.child, n, section, stage: p.stage })
-      .select(r.antijoin(CatSession, { child: p.child, section, stage: p.stage }))
-      .atom(TestSession, { child: p.child, package: testPackage, path, stage: p.stage })
-      .atom(CatSection, { engine, identifier, n, path, section, testPackage })
-      .select(r.antijoin(CatSectionEnd, { n, path, section, testPackage }))
-      .project({ engine, identifier, n, path, section, testPackage });
-  });
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(CatSessionEnd, { by: "section", child, section, stage: p.stage })
+        .atom(CatSessionRequest, { child, n, section, stage: p.stage })
+        .select(r.antijoin(CatSession, { child, section, stage: p.stage }))
+        .atom(TestSession, { child, package: testPackage, path, stage: p.stage })
+        .atom(CatSection, { engine, identifier, n, path, section, testPackage })
+        .select(r.antijoin(CatSectionEnd, { n, path, section, testPackage }))
+        .project({ engine, identifier, n, path, section, testPackage });
+    });
 
   return declaring(built, [built]);
 });
