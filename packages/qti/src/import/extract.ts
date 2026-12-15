@@ -53,7 +53,8 @@ import { manifestPath } from "#qti/vocab/terms/package.ts";
 export const extractorVersion = "t1";
 
 /**
- * Every relation the writes insert (`insertPackageWrite` of `#qti/qti/logins.schema.ts`), each once.
+ * Every relation the writes insert (`insertPackageWrite` of `#qti/qti/logins.schema.ts`), each
+ * once.
  */
 export const writtenRelations = [
   "AdaptivePoolItem",

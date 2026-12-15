@@ -1,8 +1,8 @@
 /**
  * A portable custom interaction's modules as admission reads them, once for the judgment
  * (`strictSubset` of `#qti/import/admit.ts`) and once for the facts (`pciModuleFilesOf` of
- * `#qti/import/extract.ts`): its configurations, written or the guide's defaults, each read from the
- * package; its entry and its listed modules; and every module it names, lists or its
+ * `#qti/import/extract.ts`): its configurations, written or the guide's defaults, each read from
+ * the package; its entry and its listed modules; and every module it names, lists or its
  * configurations map, with its locations by the one resolution plate's frame host routes by
  * (`moduleLocationsOf` of `@qti-pie/crust/pci.ts`).
  *

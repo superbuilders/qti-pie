@@ -14,13 +14,13 @@
  * The output's first line says so. A TimeBack version's publish (`publishFactsOf` of
  * `@qti-pie/qti-history/publish.ts`) is itself write-free, and is that publish's check.
  *
- * Usage: `node packages/qti/src/admission-check.ts [--approved <digests file>] <package directory or
- * .zip>...`. Given a file of approved module digests (one SHA-256 a line, as hex), it also holds
- * every PCI module file of each package to them, as the law "PCI module approved" does at COMMIT. Each package's
- * verdict is one line, as the corpus verdict files write it (`packages/qti/verdicts/`): its path,
- * `accepted` or `refused`, the rules joined by `|`, and the refusal's detail. Exit code 0 when
- * every package is accepted, 1 when one is refused, 2 for a command line naming no package, 74 when
- * a package cannot be read.
+ * Usage: `node packages/qti/src/admission-check.ts [--approved <digests file>] <package directory
+ * or .zip>...`. Given a file of approved module digests (one SHA-256 a line, as hex), it also holds
+ * every PCI module file of each package to them, as the law "PCI module approved" does at COMMIT.
+ * Each package's verdict is one line, as the corpus verdict files write it
+ * (`packages/qti/verdicts/`): its path, `accepted` or `refused`, the rules joined by `|`, and the
+ * refusal's detail. Exit code 0 when every package is accepted, 1 when one is refused, 2 for a
+ * command line naming no package, 74 when a package cannot be read.
  *
  * @module
  */
@@ -151,7 +151,8 @@ const digestLine = regex("^[0-9a-f]{64}$", "u");
  * passed over.
  *
  * @param file - The file's path.
- * @returns The digests. Fails naming the first line that is no digest, or with the platform's error.
+ * @returns The digests. Fails naming the first line that is no digest, or with the platform's
+ *   error.
  */
 const approvedOf = Effect.fn("admissionCheck.approvedOf")(function* approvedOf(file: string) {
   const fs = yield* FileSystem.FileSystem;

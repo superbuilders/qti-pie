@@ -1743,8 +1743,9 @@ const configurationEntryOf = (entry: HeldFile): Option.Option<PciConfiguration> 
  * `readEntries` reads a directory or a ZIP): the manifest and each document its item, stimulus and
  * test resources name kept whole, and every other entry's bytes put in the media store, which
  * returns their digest, each a media entry (`MediaFile` of `#qti/package/read.ts`) with its XML
- * root where it is XML and its PCI module configuration where it is one. The one way a holder of bytes (the command line, a test) gives admission a
- * package: admission itself takes no media bytes.
+ * root where it is XML and its PCI module configuration where it is one. The one way a holder of
+ * bytes (the command line, a test) gives admission a package: admission itself takes no media
+ * bytes.
  *
  * @param held - The package's entries, with their bytes.
  * @returns The entries. Fails as the manifest's reader or codec refuses it, or as the store refuses
