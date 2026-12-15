@@ -130,7 +130,6 @@ import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.t
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import { SnapshotKind } from "#ledger/ledger.schema.ts";
 import {
-  onceFor,
   type ReadParams,
   type ReadStart,
   servedLayer,
@@ -327,17 +326,16 @@ const sittingMemberRules = <P extends g.ParamSpecs>(
  * @param delivery - The delivery level.
  * @returns The read, `sittingMember`.
  */
-const sittingMemberParamsOf = (delivery: DeliveryLevel) =>
-  onceFor([sittingMemberParamsOf, delivery], "sittingMember", () => {
-    const query = sittingMemberRules(
-      g.query("sittingMember", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => p.sittings,
-      (p) => p.item,
-    );
+const sittingMemberParamsOf = (delivery: DeliveryLevel) => {
+  const query = sittingMemberRules(
+    g.query("sittingMember", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => p.sittings,
+    (p) => p.item,
+  );
 
-    return declaring(query, [query]);
-  });
+  return declaring(query, [query]);
+};
 
 /**
  * The rows of the members a response's read composes, in either form.
@@ -406,18 +404,17 @@ const responseTargetRules = <P extends g.ParamSpecs>(
  * @param delivery - The delivery level.
  * @returns The read, `responseTarget`.
  */
-export const responseTargetParamsOf = (delivery: DeliveryLevel) =>
-  onceFor([responseTargetParamsOf, delivery], "responseTarget", () => {
-    const member = sittingMemberParamsOf(delivery);
-    const query = responseTargetRules(
-      g.query("responseTarget", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => member.bind({ item: p.item, sittings: p.sittings }),
-      (p) => p.item,
-    );
+export const responseTargetParamsOf = (delivery: DeliveryLevel) => {
+  const member = sittingMemberParamsOf(delivery);
+  const query = responseTargetRules(
+    g.query("responseTarget", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => member.bind({ item: p.item, sittings: p.sittings }),
+    (p) => p.item,
+  );
 
-    return declaring(query, [query, member]);
-  });
+  return declaring(query, [query, member]);
+};
 
 /**
  * The item session a served read's response is given in ({@link responseTargetRules}), of the
@@ -434,24 +431,23 @@ export const responseTargetOf = <N extends string, S extends g.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S> &
     ("item" extends keyof S["params"] ? { readonly "a sittings query of a response's read declares no item": never } : unknown),
-) =>
-  onceFor([responseTargetOf, delivery, source.layer, source.sittings], "servedResponseTarget", () => {
-    const params = { ...source.sittings.params, item: QtiIdentifier };
-    const member = sittingMemberRules(
-      g.query("servedSittingMember", servedLayer(source)).params(params),
-      delivery,
-      (p) => sittingRowsAt(source.sittings, p),
-      (p) => p.item,
-    );
-    const query = responseTargetRules(
-      g.query("servedResponseTarget", servedLayer(source)).params(params),
-      delivery,
-      (p) => rowsAt(member, p) as MemberRows,
-      (p) => p.item,
-    );
+) => {
+  const params = { ...source.sittings.params, item: QtiIdentifier };
+  const member = sittingMemberRules(
+    g.query("servedSittingMember", servedLayer(source)).params(params),
+    delivery,
+    (p) => sittingRowsAt(source.sittings, p),
+    (p) => p.item,
+  );
+  const query = responseTargetRules(
+    g.query("servedResponseTarget", servedLayer(source)).params(params),
+    delivery,
+    (p) => rowsAt(member, p) as MemberRows,
+    (p) => p.item,
+  );
 
-    return declaring(query, [query, member]);
-  });
+  return declaring(query, [query, member]);
+};
 
 /**
  * The test runtime's builders over a delivery level.

@@ -249,43 +249,6 @@ export type SittingsOf<P extends g.ParamSpecs> = (p: ReadParams<P>) => SittingRo
 type PartsOf<P extends g.ParamSpecs> = (p: ReadParams<P>) => PartRows;
 
 /**
- * Each builder's results, by the objects it was built over and its query's name.
- */
-const memo = new WeakMap<object, unknown>();
-
-/**
- * A builder's result, built once for its key: the first call builds, every later call with the
- * same objects and name answers the same result, so a read is one declaration of its name
- * (`#ledger/declaring.schema.ts`), and two reads over different sittings or parts queries never
- * share one.
- *
- * @param keys - The builder itself, then the objects it is built over (its delivery level, its
- *   source's layer and queries, the reads it composes).
- * @param name - The query's name.
- * @param make - The build.
- * @returns The result.
- */
-export const onceFor = <R>(keys: readonly [object, ...ReadonlyArray<object>], name: string, make: () => R): R => {
-  let level: WeakMap<object, unknown> = memo;
-  for (const key of keys) {
-    const next = (level.get(key) as WeakMap<object, unknown> | undefined) ?? new WeakMap<object, unknown>();
-    level.set(key, next);
-    level = next;
-  }
-  const names = level as unknown as WeakMap<object, unknown> & { byName?: Map<string, R> };
-  const byName = names.byName ?? new Map<string, R>();
-  names.byName = byName;
-  const held = byName.get(name);
-  if (held !== undefined) {
-    return held;
-  }
-  const made = make();
-  byName.set(name, made);
-
-  return made;
-};
-
-/**
  * The layer a served read over `source` is declared at, as the delivery level's layer types it:
  * its rules read delivery's relations, the learner's binding and the source's queries, each of
  * which that layer reaches (grizzle's describe checks the reach); a grizzle query names no layer
@@ -343,16 +306,15 @@ export const latestSavesOf = <N extends string, S extends g.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
-) =>
-  onceFor([latestSavesOf, delivery, source.layer, source.sittings], queryName, () => {
-    const query = latestSavesRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
-      delivery,
-      (p) => sittingRowsAt(source.sittings, p),
-    );
+) => {
+  const query = latestSavesRules(
+    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+    delivery,
+    (p) => sittingRowsAt(source.sittings, p),
+  );
 
-    return declaring(query, [query]);
-  });
+  return declaring(query, [query]);
+};
 
 /**
  * Each item session of a transition's `sittings` that has a save, with its latest save's instant
@@ -364,16 +326,15 @@ export const latestSavesOf = <N extends string, S extends g.AnyQueryProgram>(
  * @param delivery - The delivery level.
  * @returns The read.
  */
-export const latestSavesParamsOf = (queryName: string, delivery: DeliveryLevel) =>
-  onceFor([latestSavesParamsOf, delivery], queryName, () => {
-    const query = latestSavesRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => p.sittings,
-    );
+export const latestSavesParamsOf = (queryName: string, delivery: DeliveryLevel) => {
+  const query = latestSavesRules(
+    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => p.sittings,
+  );
 
-    return declaring(query, [query]);
-  });
+  return declaring(query, [query]);
+};
 
 /**
  * The rows of the latest saves a read composes, in either form.
@@ -461,16 +422,15 @@ export const lastShownOf = <N extends string, S extends g.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
-) =>
-  onceFor([lastShownOf, delivery, source.layer, source.sittings], queryName, () => {
-    const query = lastShownRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
-      delivery,
-      (p) => sittingRowsAt(source.sittings, p),
-    );
+) => {
+  const query = lastShownRules(
+    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+    delivery,
+    (p) => sittingRowsAt(source.sittings, p),
+  );
 
-    return declaring(query, [query]);
-  });
+  return declaring(query, [query]);
+};
 
 /**
  * The instant of each of a transition's `sittings`' latest presentation ({@link lastShownRules}).
@@ -481,16 +441,15 @@ export const lastShownOf = <N extends string, S extends g.AnyQueryProgram>(
  * @param delivery - The delivery level.
  * @returns The read.
  */
-const lastShownParamsOf = (queryName: string, delivery: DeliveryLevel) =>
-  onceFor([lastShownParamsOf, delivery], queryName, () => {
-    const query = lastShownRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => p.sittings,
-    );
+const lastShownParamsOf = (queryName: string, delivery: DeliveryLevel) => {
+  const query = lastShownRules(
+    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => p.sittings,
+  );
 
-    return declaring(query, [query]);
-  });
+  return declaring(query, [query]);
+};
 
 /**
  * The rows of the latest presentations a read composes, in either form.
@@ -543,17 +502,16 @@ export const shownMemberOf = <N extends string, S extends g.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
-) =>
-  onceFor([shownMemberOf, delivery, source.layer, source.sittings], queryName, () => {
-    const lastShown = lastShownOf(`${queryName}LastShown`, delivery, source);
-    const query = shownMemberRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
-      delivery,
-      (p) => rowsAt(lastShown, p) as LastShownRows,
-    );
+) => {
+  const lastShown = lastShownOf(`${queryName}LastShown`, delivery, source);
+  const query = shownMemberRules(
+    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+    delivery,
+    (p) => rowsAt(lastShown, p) as LastShownRows,
+  );
 
-    return declaring(query, [query, lastShown]);
-  });
+  return declaring(query, [query, lastShown]);
+};
 
 /**
  * The member on screen in each of a transition's `sittings` ({@link shownMemberRules}).
@@ -564,17 +522,16 @@ export const shownMemberOf = <N extends string, S extends g.AnyQueryProgram>(
  * @param delivery - The delivery level.
  * @returns The read.
  */
-export const shownMemberParamsOf = (queryName: string, delivery: DeliveryLevel) =>
-  onceFor([shownMemberParamsOf, delivery], queryName, () => {
-    const lastShown = lastShownParamsOf(`${queryName}LastShown`, delivery);
-    const query = shownMemberRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => lastShown.bind({ sittings: p.sittings }),
-    );
+export const shownMemberParamsOf = (queryName: string, delivery: DeliveryLevel) => {
+  const lastShown = lastShownParamsOf(`${queryName}LastShown`, delivery);
+  const query = shownMemberRules(
+    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => lastShown.bind({ sittings: p.sittings }),
+  );
 
-    return declaring(query, [query, lastShown]);
-  });
+  return declaring(query, [query, lastShown]);
+};
 
 /**
  * The rows of the members on screen a read composes, in either form.
@@ -755,24 +712,23 @@ export const inProgressOf = <N extends string, S extends g.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
   saves: ReturnType<typeof latestSavesOf<N, S>>,
-) =>
-  onceFor([inProgressOf, delivery, source.layer, source.sittings, saves], queryName, () => {
-    const savesOf = (p: Readonly<Record<string, unknown>>) => rowsAt(saves, p) as SavesRows;
-    const attemptedSince = attemptedSinceRules(
-      g.query(`${queryName}AttemptedSince`, servedLayer(source)).params({ ...source.sittings.params }),
-      delivery,
-      savesOf,
-    );
-    const query = inProgressRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
-      delivery,
-      (p) => sittingRowsAt(source.sittings, p),
-      savesOf,
-      (p) => rowsAt(attemptedSince, p) as AttemptedSinceRows,
-    );
+) => {
+  const savesOf = (p: Readonly<Record<string, unknown>>) => rowsAt(saves, p) as SavesRows;
+  const attemptedSince = attemptedSinceRules(
+    g.query(`${queryName}AttemptedSince`, servedLayer(source)).params({ ...source.sittings.params }),
+    delivery,
+    savesOf,
+  );
+  const query = inProgressRules(
+    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+    delivery,
+    (p) => sittingRowsAt(source.sittings, p),
+    savesOf,
+    (p) => rowsAt(attemptedSince, p) as AttemptedSinceRows,
+  );
 
-    return declaring(query, [query, attemptedSince, saves]);
-  });
+  return declaring(query, [query, attemptedSince, saves]);
+};
 
 /**
  * The attempts since a save of a transition's `sittings` ({@link attemptedSinceRules}), over the
@@ -789,16 +745,15 @@ const attemptedSinceParamsOf = (
   queryName: string,
   delivery: DeliveryLevel,
   saves: ReturnType<typeof latestSavesParamsOf>,
-) =>
-  onceFor([attemptedSinceParamsOf, delivery, saves], queryName, () => {
-    const query = attemptedSinceRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => saves.bind({ sittings: p.sittings }),
-    );
+) => {
+  const query = attemptedSinceRules(
+    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => saves.bind({ sittings: p.sittings }),
+  );
 
-    return declaring(query, [query, saves]);
-  });
+  return declaring(query, [query, saves]);
+};
 
 /**
  * The item sessions in progress of a transition's `sittings` ({@link inProgressRules}), over the
@@ -815,19 +770,18 @@ const inProgressParamsOf = (
   queryName: string,
   delivery: DeliveryLevel,
   saves: ReturnType<typeof latestSavesParamsOf>,
-) =>
-  onceFor([inProgressParamsOf, delivery, saves], queryName, () => {
-    const attemptedSince = attemptedSinceParamsOf(`${queryName}AttemptedSince`, delivery, saves);
-    const query = inProgressRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => p.sittings,
-      (p) => saves.bind({ sittings: p.sittings }),
-      (p) => attemptedSince.bind({ sittings: p.sittings }),
-    );
+) => {
+  const attemptedSince = attemptedSinceParamsOf(`${queryName}AttemptedSince`, delivery, saves);
+  const query = inProgressRules(
+    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => p.sittings,
+    (p) => saves.bind({ sittings: p.sittings }),
+    (p) => attemptedSince.bind({ sittings: p.sittings }),
+  );
 
-    return declaring(query, [query, attemptedSince, saves]);
-  });
+  return declaring(query, [query, attemptedSince, saves]);
+};
 
 /**
  * The rows of the item sessions in progress a close composes, in either form.
@@ -938,21 +892,20 @@ export const closingOf = <N extends string, S extends g.AnyQueryProgram, Q exten
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, Q>,
   saves: ReturnType<typeof latestSavesOf<N, S>>,
-) =>
-  onceFor([closingOf, delivery, source.layer, source.sittings, source.parts, saves], queryName, () => {
-    const inProgress = inProgressOf(`${queryName}InProgress`, delivery, source, saves);
-    const shown = shownMemberOf(`${queryName}Shown`, delivery, source);
-    const query = closingRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params, ...source.parts.params }),
-      delivery,
-      (p) => sittingRowsAt(source.sittings, p),
-      (p) => partRowsAt(source.parts, p),
-      (p) => rowsAt(inProgress, p) as InProgressRows,
-      (p) => rowsAt(shown, p) as ShownRows,
-    );
+) => {
+  const inProgress = inProgressOf(`${queryName}InProgress`, delivery, source, saves);
+  const shown = shownMemberOf(`${queryName}Shown`, delivery, source);
+  const query = closingRules(
+    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params, ...source.parts.params }),
+    delivery,
+    (p) => sittingRowsAt(source.sittings, p),
+    (p) => partRowsAt(source.parts, p),
+    (p) => rowsAt(inProgress, p) as InProgressRows,
+    (p) => rowsAt(shown, p) as ShownRows,
+  );
 
-    return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
-  });
+  return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
+};
 
 /**
  * The item sessions the ends of a transition's `parts` submit ({@link closingRules}), of its
@@ -971,23 +924,22 @@ export const closingParamsOf = (
   queryName: string,
   delivery: DeliveryLevel,
   saves: ReturnType<typeof latestSavesParamsOf>,
-) =>
-  onceFor([closingParamsOf, delivery, saves], queryName, () => {
-    const inProgress = inProgressParamsOf(`${queryName}InProgress`, delivery, saves);
-    const shown = shownMemberParamsOf(`${queryName}Shown`, delivery);
-    const query = closingRules(
-      g
-        .query(queryName, delivery.layer)
-        .params({ parts: g.relationParam(partHeading), sittings: g.relationParam(sittingHeading) }),
-      delivery,
-      (p) => p.sittings,
-      (p) => p.parts,
-      (p) => inProgress.bind({ sittings: p.sittings }),
-      (p) => shown.bind({ sittings: p.sittings }),
-    );
+) => {
+  const inProgress = inProgressParamsOf(`${queryName}InProgress`, delivery, saves);
+  const shown = shownMemberParamsOf(`${queryName}Shown`, delivery);
+  const query = closingRules(
+    g
+      .query(queryName, delivery.layer)
+      .params({ parts: g.relationParam(partHeading), sittings: g.relationParam(sittingHeading) }),
+    delivery,
+    (p) => p.sittings,
+    (p) => p.parts,
+    (p) => inProgress.bind({ sittings: p.sittings }),
+    (p) => shown.bind({ sittings: p.sittings }),
+  );
 
-    return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
-  });
+  return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
+};
 
 /**
  * What a served read of a close reads, each once: the latest saves of its source's sittings
@@ -1004,13 +956,12 @@ export const closingParamsOf = (
 export const closeReadsOf = <N extends string, S extends g.AnyQueryProgram, Q extends g.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, Q>,
-) =>
-  onceFor([closeReadsOf, delivery, source.layer, source.sittings, source.parts], "closeReads", () => {
-    const saves = latestSavesOf("servedSaves", delivery, source);
-    const reads = { closing: closingOf("servedClosing", delivery, source, saves), saves } as const;
+) => {
+  const saves = latestSavesOf("servedSaves", delivery, source);
+  const reads = { closing: closingOf("servedClosing", delivery, source, saves), saves } as const;
 
-    return declaring(reads, [reads.closing, reads.saves]);
-  });
+  return declaring(reads, [reads.closing, reads.saves]);
+};
 
 /**
  * What a write's close reads, each once, in the transition form: the latest saves of its
