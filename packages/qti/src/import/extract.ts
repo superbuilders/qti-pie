@@ -17,7 +17,6 @@
  * @module
  */
 import { regex } from "arkregex";
-import * as gSchema from "@bjornpagen/grizzle/schema";
 import * as gRun from "@bjornpagen/grizzle/run";
 import { createHash } from "node:crypto";
 import { Option } from "effect";
@@ -320,7 +319,7 @@ const declarationFactsOf = (
 
     const outcome = { ...at, declarationKind: "outcome" as const };
     Option.map(valueOf(element, "normal-maximum"), (value) =>
-      facts.NormalMaximum.push({ ...outcome, value: Number(value) }),
+      facts.NormalMaximum.push({ ...outcome, value: String(Number(value)) }),
     );
     Option.map(
       Option.flatMap(valueOf(element, "external-scored"), (value) =>
