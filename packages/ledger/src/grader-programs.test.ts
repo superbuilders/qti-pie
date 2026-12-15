@@ -11,7 +11,9 @@
  *   session's, pinned through the binding (`#ledger/ledger.schema.ts` learnerPinOf), never a caller's;
  * - (b) the H13 clock rule: no parameter of a time type the ledger declares (a timestamp, the transaction time, and the
  *   instant refinements `Moment`, `Reading` and `BrowserReading`), at any depth, and none named for a clock or an
- *   instant, unless the allow-list names it with the historical as-of semantics that justify it.
+ *   instant, unless the allow-list names it with the historical as-of semantics that justify it; a `BrowserReading`
+ *   parameter is spared by structure alone, whatever its name: where the program's description proves the browser's
+ *   reading reaches nothing but `SnapshotGiven`'s `given` (`#ledger/test/browser-reading.ts`, rules (1) and (2)).
  *
  * Each check lists every offender by program and parameter path. Each is proven red on stand-in programs built to
  * break it, whose offenders are known by construction: the oracle. No database.
@@ -29,6 +31,7 @@ import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
 import { BrowserReading, Moment, Reading } from "#ledger/sittings.schema.ts";
+import { type Judged, judgedOf, unitsOf, universeOf } from "#ledger/test/browser-reading.ts";
 
 /** One rubric grader of the roster, as an application's would name one. */
 const grader = {
@@ -102,10 +105,11 @@ type Tag = Field["ty"];
 /** A program's parameter spec, as grizzle keeps it: a field type, or a relation parameter's heading. */
 type Spec = Field | { readonly relationParam: g.Heading };
 
-/** A program as the walk reads it: its label, and the specs its `.params` was given. */
+/** A program as the walk reads it: its label, the specs its `.params` was given, and the program itself. */
 interface Walked {
   readonly program: string;
   readonly params: Readonly<Record<string, Spec>>;
+  readonly value: object;
 }
 
 /** Whether a value is a plain record. */
@@ -150,7 +154,7 @@ const programsOf = (factory: string, result: unknown): ReadonlyArray<Walked> => 
       return;
     }
     if (isProgram(value)) {
-      found.set(value, { params: value.params, program: label(value, path) });
+      found.set(value, { params: value.params, program: label(value, path), value });
 
       return;
     }
@@ -238,32 +242,85 @@ const clockName = /^(now|at|readAt|asOf|time|clock)$/i;
 
 /**
  * The parameter paths a grader program may take though they hold an instant, each with the semantics that justify it:
- * a value no deadline, order, admission or write decision is taken from (H13). Matched by path, in any program.
+ * a value no deadline, order, admission or write decision is taken from (H13). Matched by path, in any program. None
+ * today: a response's `BrowserReading` is spared by structure ({@link provenIn}), never by its name.
  */
-const clockAllowList: ReadonlyArray<string> = [
-  // A response's BrowserReading, the browser's reading of the clock when the candidate gave it: stored only, into
-  // SnapshotGiven, as evidence beside the database's own stamp; the ledger never orders by it, admits a response by it
-  // nor holds it to any instant (ledger.schema.ts SnapshotGiven), and its one reader (delivery.schema.ts, the timed
-  // snapshots) matches SnapshotGiven by its key and reads no `given`.
-  "given",
-];
+const clockAllowList: ReadonlyArray<string> = [];
+
+/** Whether a parameter's field type is `BrowserReading`, by identity: the type itself, or its tag, which every copy shares. */
+const isBrowserReading = (field: Field | undefined): boolean =>
+  field !== undefined && (field === BrowserReading || field.ty === BrowserReading.ty);
+
+/**
+ * What the composition's description says of a browser's reading: each unit's verdict, by its value, and every offence
+ * of every unit described.
+ */
+interface Judgement {
+  readonly judged: ReadonlyMap<object, Judged>;
+  readonly offences: ReadonlyArray<string>;
+}
+
+/**
+ * Judges what `roots` hold against rules (1) and (2) (`#ledger/test/browser-reading.ts`): every declaration and
+ * transition they reach, and every declaration those refer to.
+ *
+ * @param roots - The values, by label.
+ * @returns The judgement.
+ */
+const judge = (roots: ReadonlyArray<readonly [string, unknown]>): Judgement => {
+  const judged = judgedOf(universeOf(BrowserReading, delivery.relations.SnapshotGiven), unitsOf(roots));
+
+  return {
+    judged,
+    offences: [...judged.values()].flatMap(({ verdict }) => (verdict.kind === "described" ? verdict.offences : [])),
+  };
+};
+
+/**
+ * Whether a program's `BrowserReading` parameters are spared under a judgement: exactly where rules (1) and (2) hold
+ * of it, the program described and its walk finding no offence, and no described declaration of the composition
+ * offending either (no law, derived relation or other program meets `SnapshotGiven`'s `given`).
+ *
+ * The semantics that justify the spare: a response's `BrowserReading`, the browser's reading of the clock when the
+ * candidate gave it, is evidence, stored only, into `SnapshotGiven`, beside the database's own stamp; the ledger never
+ * orders by it, admits a response by it nor holds it to any instant (ledger.schema.ts SnapshotGiven), and its one
+ * reader (delivery.schema.ts, the timed snapshots) matches SnapshotGiven by its key and reads no `given`. The proof is
+ * the program's description, never its parameter's name, so a reading put to a deadline fails whatever it is called.
+ *
+ * @param judgement - The judgement.
+ * @returns The test of a program.
+ */
+const provenIn =
+  (judgement: Judgement) =>
+  (walked: Walked): boolean => {
+    const verdict = judgement.judged.get(walked.value)?.verdict;
+
+    return verdict?.kind === "described" && verdict.offences.length === 0 && judgement.offences.length === 0;
+  };
 
 /**
  * Check (b), the H13 clock rule: every parameter of a time type at any path (a timestamp or a refinement of one, the
  * transaction time, or an instant refinement the ledger declares), and every parameter named for a clock or an instant
- * (`now`, `at`, `readAt`, `asOf`, `time`, `clock`, or ending in `At`), less the allow-list.
+ * (`now`, `at`, `readAt`, `asOf`, `time`, `clock`, or ending in `At`), less the allow-list, and less a
+ * `BrowserReading` parameter or relation parameter column of a program `spared` holds proven.
  *
  * @param programs - The programs.
  * @param allowed - The allow-list.
+ * @param spared - Whether a program's `BrowserReading` parameters are spared ({@link provenIn}).
  * @returns `program parameter.path` for each offender.
  */
-const clockOffences = (programs: ReadonlyArray<Walked>, allowed: ReadonlyArray<string>): ReadonlyArray<string> =>
+const clockOffences = (
+  programs: ReadonlyArray<Walked>,
+  allowed: ReadonlyArray<string>,
+  spared: (walked: Walked) => boolean,
+): ReadonlyArray<string> =>
   programs
     .flatMap((walked) => [
       ...typeOffences(
         walked,
         (field, ty) =>
-          isTimestamp(ty) || instantTypes.some((instant) => field === instant || ty === instant.ty),
+          (isTimestamp(ty) || instantTypes.some((instant) => field === instant || ty === instant.ty)) &&
+          !(isBrowserReading(field) && spared(walked)),
       ),
       ...Object.keys(walked.params)
         .filter((name) => clockName.test(name) || name.endsWith("At"))
@@ -320,7 +377,8 @@ describe("the checks", () => {
 
   it("(b) finds every clock parameter of a stand-in built to break it, by program and path, and spares the allowed", () => {
     const programs = clockParametered.flatMap((p, i) => programsOf(`standIn${i}`, p));
-    assert.deepStrictEqual(clockOffences(programs, []), [
+    const spared = provenIn(judge(clockParametered.map((p, i) => [`standIn${i}`, p] as const)));
+    assert.deepStrictEqual(clockOffences(programs, [], spared), [
       "standIn0: clockTyped when",
       "standIn0: clockTyped sensed",
       "standIn0: clockTyped read",
@@ -332,8 +390,8 @@ describe("the checks", () => {
       "standIn2: clockNamed asOf",
     ]);
     assert.deepStrictEqual(
-      clockOffences(programs, ["readAt"]),
-      clockOffences(programs, []).filter((offence) => offence !== "standIn2: clockNamed readAt"),
+      clockOffences(programs, ["readAt"], spared),
+      clockOffences(programs, [], spared).filter((offence) => offence !== "standIn2: clockNamed readAt"),
     );
   });
 });
@@ -379,18 +437,19 @@ const factories: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
     async () => {
       const writes = await import("#ledger/grading/writes.schema.ts");
 
-      return [
-        build(writes.gradesOf, delivery),
-        build(writes.endPartGradedOf, delivery),
-        build(writes.endPartStrataOf, delivery),
-        build(writes.catEndPartGradedOf, delivery),
-        build(writes.presentGradedOf, delivery),
-        build(writes.answerGradedOf, delivery),
-        build(writes.catAnswerGradedOf, delivery),
-        build(writes.catStartGradedOf, delivery),
-        build(writes.evaluationGradedOf, delivery),
-        build(writes.itemAnswerGradedOf, delivery),
-      ];
+      // By builder, so each unnamed write is labelled by its builder's name (`grading writes: answerGradedOf`).
+      return {
+        answerGradedOf: build(writes.answerGradedOf, delivery),
+        catAnswerGradedOf: build(writes.catAnswerGradedOf, delivery),
+        catEndPartGradedOf: build(writes.catEndPartGradedOf, delivery),
+        catStartGradedOf: build(writes.catStartGradedOf, delivery),
+        endPartGradedOf: build(writes.endPartGradedOf, delivery),
+        endPartStrataOf: build(writes.endPartStrataOf, delivery),
+        evaluationGradedOf: build(writes.evaluationGradedOf, delivery),
+        gradesOf: build(writes.gradesOf, delivery),
+        itemAnswerGradedOf: build(writes.itemAnswerGradedOf, delivery),
+        presentGradedOf: build(writes.presentGradedOf, delivery),
+      };
     },
   ],
   ["savedRowsOf", async () => build((await import("#ledger/saved-rows.schema.ts")).savedRowsOf, delivery)],
@@ -431,6 +490,34 @@ const factories: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ],
 ];
 
+/** The levels the composition stands on, and the application's sittings source: judged beside every factory's programs. */
+const levels = [access, documents, traits, rubrics, registry, ledger, delivery, app, source] as const;
+
+/** The composition's judgement, built once: the levels and every factory's programs. */
+let judged: Promise<Judgement> | undefined;
+
+/**
+ * The judgement of the whole composition: the levels, and what every factory builds.
+ *
+ * @returns The judgement.
+ */
+const compositionJudgement = (): Promise<Judgement> => {
+  judged ??= Promise.all(factories.map(async ([label, made]) => [label, await made()] as const)).then((built) =>
+    judge([["levels", levels], ...built]),
+  );
+
+  return judged;
+};
+
+/**
+ * The programs whose `BrowserReading` grizzle cannot yet describe, so neither rule can be proven of them: each a
+ * composite write binding a query whose projection computes a value of a type the description cannot state yet
+ * (GZ0108, `endReaches`'s `reach`), so the transition holds no lowering. PENDING(N-SURFACE inferred heads, Tue 15 Dec
+ * 16:00Z): when grizzle describes such a projection, each case below goes red, and its program joins the proven ones
+ * (this list emptied, with its cases).
+ */
+const pending: ReadonlyArray<string> = ["grading writes: answerGradedOf", "grading writes: catAnswerGradedOf"];
+
 describe("the grader's programs", () => {
   for (const [factory, made] of factories) {
     it(`${factory}: build programs, and take no parameter reaching the learner's type (a)`, async () => {
@@ -441,8 +528,179 @@ describe("the grader's programs", () => {
     });
 
     it(`${factory}: take no clock parameter (b)`, async () => {
-      const found = clockOffences(programsOf(factory, await made()), clockAllowList);
+      const proven = provenIn(await compositionJudgement());
+      const found = clockOffences(
+        programsOf(factory, await made()),
+        clockAllowList,
+        (walked) => proven(walked) || pending.includes(walked.program),
+      );
       assert.deepStrictEqual(found, [], `clock parameters:\n${found.join("\n")}`);
     });
   }
+
+  for (const program of pending) {
+    it.fails(`PENDING(N-SURFACE inferred heads, Tue 15 Dec 16:00Z): ${program} is undescribed (GZ0108), so its BrowserReading is unproven`, async () => {
+      const made = factories.find(([factory]) => factory === "grading writes")?.[1];
+      const walked = programsOf("grading writes", await made?.()).find((w) => w.program === program);
+      const verdict = walked === undefined ? undefined : (await compositionJudgement()).judged.get(walked.value)?.verdict;
+      const reason =
+        verdict === undefined ? "not built" : verdict.kind === "undescribed" ? verdict.reason : "described";
+      // Throws, so the case passes, exactly while the program is undescribed for GZ0108.
+      assert.notMatch(reason, /^undescribed \(GZ0108/, `${program}: ${reason}`);
+    });
+  }
+});
+
+/**
+ * The browser's reading's sinks over the whole composition (rules (1) and (2), `#ledger/test/browser-reading.ts`):
+ * every declaration, derived relation, law and program grizzle describes, and every one they refer to.
+ */
+describe("BrowserReading's sinks (H13)", () => {
+  it("(1) and (2) hold of every declaration and program the composition describes", async () => {
+    const { offences } = await compositionJudgement();
+    assert.deepStrictEqual(offences, [], `BrowserReading offences:\n${offences.join("\n")}`);
+  });
+
+  it("answerAttempt and saveTestItem are described, and each writes its `given` as SnapshotGiven's given, once", async () => {
+    const { judged } = await compositionJudgement();
+    const made = factories.find(([factory]) => factory === "sittingProgramsOf")?.[1];
+    const programs = programsOf("sittingProgramsOf", await made?.());
+    for (const name of ["answerAttempt", "saveTestItem"]) {
+      const walked = programs.find((w) => w.program === `sittingProgramsOf: ${name}`);
+      const verdict = walked === undefined ? undefined : judged.get(walked.value)?.verdict;
+      assert.strictEqual(verdict?.kind, "described", `${name}: ${JSON.stringify(verdict)}`);
+      const sinks = verdict?.kind === "described" ? verdict.sinks : [];
+      // The response's reading recorded beside its snapshot (sitting-programs.schema.ts givenOf): one insert of SnapshotGiven.
+      assert.strictEqual(sinks.length, 1, `${name}'s sinks:\n${sinks.join("\n")}`);
+      assert.match(sinks[0] ?? "", /\/SnapshotGiven\.insert\/.*\/projection\/given\/param: parameter given$/);
+    }
+  });
+});
+
+/** The delivery level's relations, which the stand-ins write and read. */
+const f = delivery.relations;
+
+/**
+ * Stand-in (i): a response whose browser's reading is compared with the transaction clock, a deadline held to it,
+ * though it is written as SnapshotGiven's given too.
+ */
+const clockedGiven = g
+  .transition(delivery.layer)
+  .params({ given: BrowserReading })
+  .changes((u) => [
+    u.insert(f.SnapshotGiven, (r, p) => {
+      const { child, package: pkg, path, stage } = r.vars({ response: f.ResponseSnapshot }).response;
+
+      return r
+        .atom(f.ResponseSnapshot, { child, package: pkg, path, stage })
+        .select(g.lt(p.given as never, g.epochMicros(g.transactionTimestamp)))
+        .project({ child, given: p.given, package: pkg, path, stage });
+    }),
+  ]);
+
+/** A relation of the stand-in's own level holding a browser's reading: a sink other than SnapshotGiven. */
+const ProbeEvidence = g.relation("ProbeEvidence", { given: BrowserReading, k: g.natural }, (r) => [r.k]);
+
+/** The stand-in level that lists {@link ProbeEvidence}. */
+const evidence = rootLevel("probe_evidence", [ProbeEvidence], []);
+
+/** Stand-in (ii): a browser's reading stored into a relation other than SnapshotGiven. */
+const storedGiven = g
+  .transition(evidence.layer)
+  .params({ given: BrowserReading, keys: g.relationParam({ k: g.natural }) })
+  .changes((u) => [
+    u.insert(ProbeEvidence, (r, p) => {
+      const { k } = r.vars({ key: p.keys }).key;
+
+      return r.atom(p.keys, { k }).project({ given: p.given, k });
+    }),
+  ]);
+
+/** Stand-in (iii): each learner's latest browser's reading, an aggregate of SnapshotGiven's given in a derived relation. */
+const GivenLatest = g.derivedRelation("GivenLatest", (r) => {
+  const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
+
+  return r.atom(f.SnapshotGiven, { child, given }).project({ child, latest: r.max(g.cast(g.int8, given)) });
+});
+
+/** Stand-in (iii), ordered: SnapshotGiven's readings, latest first, a query ordered by given. */
+const givenOrdered = g
+  .query("givenOrdered", delivery.layer)
+  .rule((r) => {
+    const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
+
+    return r.atom(f.SnapshotGiven, { child, given }).project({ child, given });
+  })
+  .orderBy((h) => [g.desc(h.given)]);
+
+/** The proven stand-in: a reading written as SnapshotGiven's given alone, its parameter named for no instant. */
+const keptGiven = g
+  .transition(delivery.layer)
+  .params({ sensed: BrowserReading })
+  .changes((u) => [
+    u.insert(f.SnapshotGiven, (r, p) => {
+      const { child, package: pkg, path, stage } = r.vars({ response: f.ResponseSnapshot }).response;
+
+      return r
+        .atom(f.ResponseSnapshot, { child, package: pkg, path, stage })
+        .project({ child, given: p.sensed, package: pkg, path, stage });
+    }),
+  ]);
+
+/**
+ * The offences of a stand-in alone, by its label: what the walk finds of it and of what it refers to, each without the
+ * source line it ends with, which must be the stand-in's own, in this file.
+ *
+ * @param label - The stand-in's label.
+ * @param value - The stand-in.
+ * @returns Its offences.
+ */
+const standInOffences = (label: string, value: unknown): ReadonlyArray<string> =>
+  judge([[label, value]]).offences.map((offence) => {
+    assert.match(offence, / \(ledger\/src\/grader-programs\.test\.ts:\d+\)$/, "an offence names the stand-in's line");
+
+    return offence.replace(/ \([^()]*\)$/, "");
+  });
+
+describe("the BrowserReading check, proven red by stand-ins built to break it", () => {
+  it("(i) finds a reading compared with the transaction clock, by program and node", () => {
+    assert.deepStrictEqual(standInOffences("clockedGiven", clockedGiven), [
+      "clockedGiven strata/0/SnapshotGiven.insert/0/rules/0/selection/0/compare/left/param: parameter given under compare lt",
+    ]);
+  });
+
+  it("(ii) finds a reading stored into a relation other than SnapshotGiven, by program and node", () => {
+    assert.deepStrictEqual(standInOffences("storedGiven", storedGiven), [
+      "storedGiven strata/0/ProbeEvidence.insert/0/rules/0/projection/given/param: parameter given under projection of given",
+      "relation ProbeEvidence ProbeEvidence: holds the BrowserReading column given: only SnapshotGiven may",
+    ]);
+  });
+
+  it("(iii) finds SnapshotGiven's given aggregated in a derived relation, by relation and node", () => {
+    assert.deepStrictEqual(standInOffences("givenLatest", GivenLatest), [
+      "relation GivenLatest GivenLatest/rules/0/projection/latest/cast/arg/attribute: SnapshotGiven.given under cast",
+    ]);
+  });
+
+  it("(iii) finds SnapshotGiven's given ordered by, and read out, in a query, by query and node", () => {
+    assert.deepStrictEqual(standInOffences("givenOrdered", givenOrdered), [
+      "query givenOrdered givenOrdered/order/rules/0/projection/given/attribute: SnapshotGiven.given under projection of given",
+      "query givenOrdered givenOrdered/order: order by the BrowserReading given",
+    ]);
+  });
+
+  it("(b) spares a BrowserReading parameter exactly where its program is proven, whatever its name", () => {
+    const stood = [
+      ["clockedGiven", clockedGiven],
+      ["storedGiven", storedGiven],
+      ["keptGiven", keptGiven],
+    ] as const;
+    const programs = stood.flatMap(([label, value]) => programsOf(label, value));
+    const verdicts = stood.map(([label, value]) => provenIn(judge([[label, value]])));
+    const spared = (walked: Walked): boolean => verdicts.some((proven) => proven(walked));
+    assert.deepStrictEqual(clockOffences(programs, clockAllowList, spared), [
+      "clockedGiven given",
+      "storedGiven given",
+    ]);
+  });
 });
