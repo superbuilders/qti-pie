@@ -682,7 +682,9 @@ describe("a publish's PCI configuration verdicts", () => {
     );
     const pathDigests = new Set(
       mathsPaths.flatMap(({ path }) =>
-        [path, `${path}.js`].map((text) => hex(gRun.Sha256.ofBytes(new TextEncoder().encode(text)))),
+        [path, `${path}.js`].map((text) =>
+          hex(gRun.Sha256.ofBytes(new TextEncoder().encode(text))),
+        ),
       ),
     );
     assert.deepStrictEqual(
@@ -698,4 +700,152 @@ describe("a publish's PCI configuration verdicts", () => {
       "only the image is a fetched file of an address",
     );
   });
+});
+
+describe("a publish's media files", () => {
+  /**
+   * A PCI module's bytes, and their SHA-256 as `sha256sum` printed it: the oracle the file's
+   * `MediaFile` row is held to.
+   */
+  const moduleBytes = new TextEncoder().encode(
+    'define("equation-editor-question",[],function(){return{};});',
+  );
+  const moduleHex = "677af23705032410e0f7fa7e1dbedebf8fd835a52ecfc9fe43aa9c21ecf77678";
+  /**
+   * An image's stand-in bytes, and their SHA-256 as `sha256sum` printed it.
+   */
+  const image = new TextEncoder().encode("PNG stand-in");
+  const imageHex = "bf069ecfaf48de2f109970961ac70f07fee1c993992a9a4427ebb327264efe7c";
+  const moduleDigest = gRun.Sha256.ofBytes(moduleBytes);
+  const imageDigest = gRun.Sha256.ofBytes(image);
+  const hex = (digest: gRun.Sha256) => gRun.Sha256.toHex(digest);
+
+  /**
+   * Publish {@link testMunged} with these media files, each put with its bytes.
+   */
+  const publishWith = (media: Munged["media"]) =>
+    Effect.gen(function* publishWithMedia() {
+      return yield* publishFactsOf(
+        yield* sentDocumentOf(testSent),
+        { ...testMunged, media },
+        testInput,
+      );
+    });
+
+  /**
+   * The reason a publish with these media files is refused for.
+   */
+  const refusalOf = (media: Munged["media"]) =>
+    Effect.map(Effect.flip(publishWith(media)), (refused) =>
+      refused._tag === "PublishRefused" ? refused.reason : refused._tag,
+    );
+
+  it.effect("accepts a module at its own path, by its path's extension and its bytes' digest", () =>
+    Effect.gen(function* moduleAtItsPath() {
+      const published = yield* publishWith([
+        {
+          digest: moduleDigest,
+          path: "equation-editor-question.js",
+          put: Option.some(moduleBytes),
+        },
+      ]);
+      assert.deepStrictEqual(
+        published.timeback.MediaFile.map(({ extension, mediaDigest }) => [
+          extension,
+          hex(mediaDigest),
+        ]),
+        [["js", moduleHex]],
+      );
+      assert.deepStrictEqual(
+        published.puts.map(({ digest }) => hex(digest)),
+        [moduleHex],
+      );
+    }),
+  );
+
+  it.effect("accepts a file named media/<its digest>.<extension> as before, one row a digest", () =>
+    Effect.gen(function* digestNamed() {
+      const path = `media/${imageHex}.png`;
+      const published = yield* publishWith([
+        { digest: imageDigest, path, put: Option.some(image) },
+        { digest: imageDigest, path: "images/same.png", put: Option.none() },
+      ]);
+      assert.deepStrictEqual(
+        published.timeback.MediaFile.map(({ extension, mediaDigest }) => [
+          extension,
+          hex(mediaDigest),
+        ]),
+        [["png", imageHex]],
+      );
+      assert.deepStrictEqual(
+        published.puts.map(({ digest }) => hex(digest)),
+        [imageHex],
+      );
+    }),
+  );
+
+  it.effect("refuses a media/<64 hex>.<extension> path whose hex is not its digest", () =>
+    Effect.gen(function* misnamed() {
+      assert.strictEqual(
+        yield* refusalOf([
+          { digest: imageDigest, path: `media/${moduleHex}.png`, put: Option.none() },
+        ]),
+        "media",
+      );
+    }),
+  );
+
+  it.effect("refuses a path with no extension", () =>
+    Effect.gen(function* noExtension() {
+      assert.strictEqual(
+        yield* refusalOf([
+          { digest: moduleDigest, path: "equation-editor-question", put: Option.none() },
+        ]),
+        "media",
+      );
+    }),
+  );
+
+  it.effect("refuses a dot file's name, which holds no extension", () =>
+    Effect.gen(function* dotFile() {
+      assert.strictEqual(
+        yield* refusalOf([{ digest: moduleDigest, path: "modules/.js", put: Option.none() }]),
+        "media",
+      );
+    }),
+  );
+
+  it.effect("refuses an extension the media policy serves no file of, named by digest or not", () =>
+    Effect.gen(function* unservedExtension() {
+      assert.strictEqual(
+        yield* refusalOf([
+          { digest: moduleDigest, path: `media/${moduleHex}.exe`, put: Option.none() },
+        ]),
+        "media",
+      );
+    }),
+  );
+
+  it.effect("refuses one digest named by two extensions", () =>
+    Effect.gen(function* twoExtensions() {
+      assert.strictEqual(
+        yield* refusalOf([
+          { digest: imageDigest, path: `media/${imageHex}.png`, put: Option.none() },
+          { digest: imageDigest, path: "images/same.jpg", put: Option.none() },
+        ]),
+        "media",
+      );
+    }),
+  );
+
+  it.effect("refuses bytes to put whose SHA-256 is not the file's digest", () =>
+    Effect.gen(function* wrongBytes() {
+      assert.strictEqual(
+        yield* refusalOf([
+          { digest: imageDigest, path: `media/${imageHex}.png`, put: Option.some(moduleBytes) },
+        ]),
+        "media",
+      );
+    }),
+  );
 });

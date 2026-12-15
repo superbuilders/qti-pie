@@ -1521,12 +1521,15 @@ const servedTypes: ReadonlyMap<string, MediaType> = new Map(Object.entries(exten
 const kindedExtensions: ReadonlySet<string> = new Set(Object.values(kindedMediaTypes));
 
 /**
- * Each entry's extension, lower-cased: the characters after the last `.` of its last segment.
+ * Each entry's extension, lower-cased: the characters after the last `.` of its last segment, none
+ * where that segment holds no `.` past its first character (`.js` names no extension). The player's
+ * media policy types an entry by it, and qti-history's publish names a munged media file's
+ * `MediaFile.extension` by it, so the two never read one path apart.
  *
  * @param path - The entry's path.
  * @returns Its extension, `""` where it has none.
  */
-const extensionOf = (path: string): string => {
+export const extensionOf = (path: string): string => {
   const last = path.slice(path.lastIndexOf("/") + 1);
   const dot = last.lastIndexOf(".");
 

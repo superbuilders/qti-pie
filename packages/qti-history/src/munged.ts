@@ -15,8 +15,10 @@ import type { Option } from "effect";
 import type { ChoiceSet, ChoiceShape, InteractionType } from "#qti-history/relations.schema.ts";
 
 /**
- * A media file's package entry path, the one form munge and every reader of a manifest row write:
- * `media/<64 hex>.<extension>`, its extension the one pantry's media policy types the file by.
+ * A media file's package entry path named by its digest, the form munge writes a file it made or
+ * the store holds at, and every reader of a manifest row: `media/<64 hex>.<extension>`, its
+ * extension the one pantry's media policy types the file by. A file may stand at any other path
+ * ({@link MungedMedia}).
  *
  * @param digest - The file's digest.
  * @param extension - Its extension (`MediaUrl.extension`).
@@ -76,9 +78,13 @@ export interface MungedGapRename {
 }
 
 /**
- * A media file the converted text names: its package entry path, the digest of its bytes (the
- * bucket's key, `media/<sha256>`), and the bytes to put where the source held them inline (a data:
- * URI), which the caller puts before the write; a file the bucket already holds has none.
+ * A media file the converted text names: its package entry path, any path of the package (a PCI's
+ * module beside its item as much as {@link mediaPathOf}'s), whose last extension the media policy
+ * serves the file by; the SHA-256 of its bytes (the bucket's key, `media/<sha256>`); and the bytes
+ * to put where the conversion made them (a data: URI's), which the caller puts before the write; a
+ * file the bucket already holds has none. A publish refuses a `put` whose SHA-256 is not the
+ * digest, a digest-named path whose hex is not it, and one digest at two extensions (`mediaFilesOf`
+ * of `#qti-history/publish.ts`).
  */
 export interface MungedMedia {
   readonly digest: gSchema.Sha256;
@@ -205,7 +211,8 @@ export interface Munged {
   readonly rubrics: readonly PublishedRubric[];
   /**
    * Each step that changed the text, by its id as munge records it (`RepairRule` of
-   * `#qti-history/schema.schema.ts`: `codemod <id>`, `fallback <id>`, `step <id>` or `C-<RULE-ID>`).
+   * `#qti-history/schema.schema.ts`: `codemod <id>`, `fallback <id>`, `step <id>` or
+   * `C-<RULE-ID>`).
    */
   readonly repairs: readonly string[];
   /**
