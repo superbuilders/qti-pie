@@ -161,12 +161,19 @@ export const levelOver = <
  *   `.../catalog/rds-metis/schemas.csv` (their `qti`-rooted and level names);
  * - the names its adoption under key `qti` renames its levels to, and its private schema,
  *   `~/.cache/qti-service/cutover3/heads/qti/OWNERSHIP.md` (qti_qti, qti_qti_traits, qti_rubrics, qti_timeback_stored,
- *   qti_timeback, qti_timeback_lists, __grizzle_qti).
+ *   qti_timeback, qti_timeback_lists, __grizzle_qti);
+ * - V1's schema names under key `qti`, `~/.cache/qti-pie/v1-names/ps1280-rename-map.txt`, the V1 names map Bjorn
+ *   approved on 14 Dec (qti_content, qti_traits, qti_rubrics, qti_history, qti_current, qti_lists). The catalog CSVs
+ *   miss these because they list grizzle's hashed internals (__qti_content_…, __qti_history_…, __qti_current_…).
  * No layer of root `qti` may take one of these names ({@link levelSuffixes}).
  */
 export const c4LiveSchemas = [
   "__grizzle_qti",
   "qti",
+  "qti_content",
+  "qti_current",
+  "qti_history",
+  "qti_lists",
   "qti_lom",
   "qti_lom_vocabulary",
   "qti_media",
