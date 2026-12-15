@@ -382,7 +382,7 @@ const entryRefusesRendering: RestrictedImports = {
 /**
  * What a module a page loads may load beside its place's lists: from `effect` only what costs a
  * page little, no Schema, no Effect runtime, no Brand, and nothing but effect, arkregex, plate's
- * own modules, crust's re-exports of grizzle-text, processing's value model and its lexical forms,
+ * own modules, crust's regex and text entries and its XML name module, processing's value model and its lexical forms,
  * and the packages its place names as its own. A type-only import loads nothing.
  *
  * @param own The packages beyond those the module may load, each by its specifier: the page's
@@ -408,6 +408,7 @@ const pageLoads = (own: ReadonlyArray<string>): RestrictedImports => ({
         "!arkregex",
         "!#plate/**",
         "!@qti-pie/crust/regex.ts",
+        "!@qti-pie/crust/regex/xml.ts",
         "!@qti-pie/crust/text.ts",
         "!@qti-pie/processing/lexical.ts",
         "!@qti-pie/processing/value.ts",
@@ -417,7 +418,7 @@ const pageLoads = (own: ReadonlyArray<string>): RestrictedImports => ({
         "effect",
         "arkregex (the one form of a regular expression, a typed new RegExp)",
         "plate's own modules",
-        "crust's re-exports of grizzle-text",
+        "crust's regex and text entries and its XML names (@qti-pie/crust/regex/xml.ts)",
         "@qti-pie/processing's value model and its lexical forms",
         ...own,
       ].join(", ")}.`,
