@@ -40,8 +40,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
       const { class: operatorClass } = r.vars({ requestedApplication: RecordedApplication }).requestedApplication;
       const { identifier } = r.vars({ requestedResponse: ApplicationResponse }).requestedResponse;
       const { value: cell } = r.vars({ requestedSingle: SnapshotSingle }).requestedSingle;
-      // PENDING(N-SURFACE: sum.arm, by 15 Dec 13:00Z): the sum's own arm read, v1's spelling kept as written: only
-      // rows in the `string` arm match, with its fields.
+      // The sum's own arm read: only rows in the `string` arm match, with its fields.
       const text = QtiValue.arm(cell, "string");
       const { value: response } = r.vars({ requestedText: text }).requestedText;
       const { family, version } = r.vars({ requestedRubric: ApplicationRubric }).requestedRubric;
@@ -102,8 +101,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
       const { class: operatorClass } = r.vars({ savedApplication: RecordedApplication }).savedApplication;
       const { identifier } = r.vars({ savedResponse: ApplicationResponse }).savedResponse;
       const { value: cell } = r.vars({ savedSingle: SnapshotSingle }).savedSingle;
-      // PENDING(N-SURFACE: sum.arm, by 15 Dec 13:00Z): the sum's own arm read, v1's spelling kept as written: only
-      // rows in the `string` arm match, with its fields.
+      // The sum's own arm read: only rows in the `string` arm match, with its fields.
       const text = QtiValue.arm(cell, "string");
       const { value: response } = r.vars({ savedText: text }).savedText;
       const { family, version } = r.vars({ savedRubric: ApplicationRubric }).savedRubric;

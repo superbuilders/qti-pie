@@ -247,7 +247,7 @@ export type Instant = typeof g.timestamp;
  * so the stored range is exactly `[lower, upper)`, and a text it cannot parse raises rather than storing another value.
  * Each moment's text is its int8's digits.
  *
- * PENDING(grizzle EMPTY-ENUMS rangeOf, Tue 15 Dec 21:00Z): grizzle's range constructor `g.rangeOf(lower, upper)`
+ * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): grizzle's range constructor `g.rangeOf(lower, upper)`
  * (int8range `[lower, upper)` over a refinement endpoint, `lower < upper` proved) replaces the cast, a hard cutover.
  *
  * @param lower - The range's first moment, included.
@@ -1999,7 +1999,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * @returns The changes.
    */
   const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u) => [
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
+    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.Presence, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2020,7 +2020,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           stage,
         });
     }),
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
+    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.PresenceLatest, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2028,7 +2028,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
+    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.PresenceSessionLast, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2036,7 +2036,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
+    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.PartClock, (r, p) => {
       const clocks = presenceClocks.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
