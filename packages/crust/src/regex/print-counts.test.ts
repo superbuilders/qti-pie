@@ -84,8 +84,8 @@ const kills: readonly Kill[] = [
   },
   {
     file: "packages/crust/src/regex/print.ts",
-    original: '  anchors: { start: "\\\\A", end: "\\\\Z" },\n  mostCount: areMaxRepeat,',
-    replacement: '  anchors: { start: "\\\\A", end: "\\\\Z" },\n  mostCount: "unbounded",',
+    original: "  intervals: printableIntervals,\n  mostCount: areMaxRepeat,",
+    replacement: '  intervals: printableIntervals,\n  mostCount: "unbounded",',
     why: "The ARE prints a count past 255 in braces, which PostgreSQL's regex compiler refuses.",
   },
   {
