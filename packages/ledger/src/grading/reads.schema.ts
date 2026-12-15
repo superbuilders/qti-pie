@@ -1618,13 +1618,12 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
 
   const built = g
     .query(queryName, servedLayer(source))
-    .params({ ...openParams({ sittings: source.sittings }), item: QtiIdentifier })
-    .rule((r, p) => {
+    .over([responseTarget], { item: QtiIdentifier })
+    .rule((r, p, [target]) => {
       const { bindings, child, mapping } = learnerOf(
         delivery,
         (m) => r.vars({ answerLearner: m }).answerLearner,
       );
-      const target = rowsAt(responseTarget, p);
       const { stage, package: pkg, path } = r.vars({ answered: target }).answered;
       const {
         package: testPackage,

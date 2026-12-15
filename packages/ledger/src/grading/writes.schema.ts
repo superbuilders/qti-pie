@@ -875,7 +875,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    */
   const closed = g
     .query("closed", delivery.layer)
-    .over([closedSave], { closedDefaults: g.relationParam(defaultedHeading) })
+    .over([closedSave, closedDefault], {})
     .rule((r, _p, [saved]) => {
       const { stage, package: pkg, path, saved: at } = r.vars({ closedOnSave: saved }).closedOnSave;
 
@@ -883,12 +883,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
         .atom(saved, { package: pkg, path, saved: at, stage })
         .project({ package: pkg, path, stage });
     })
-    .rule((r, p) => {
-      const defaulted = closedDefault.bind({
-        closedDefaults: p.closedDefaults,
-        parts: p.parts,
-        sittings: p.sittings,
-      });
+    .rule((r, _p, [, defaulted]) => {
       const {
         stage,
         package: pkg,
@@ -1519,7 +1514,10 @@ export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
    */
   const entries = g
     .query("entries", delivery.layer)
-    .over([programs.firstEntries], { next: g.relationParam({ item: QtiIdentifier }) })
+    .over([programs.firstEntries], {
+      next: g.relationParam({ item: QtiIdentifier }),
+      sittings: g.relationParam(sittingHeading),
+    })
     .rule((r, _p, [firsts]) => {
       const { package: pkg, path, stage } = r.vars({ catFirstEntry: firsts }).catFirstEntry;
 

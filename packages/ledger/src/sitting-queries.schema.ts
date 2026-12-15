@@ -250,11 +250,6 @@ type DeliveryRule = Parameters<g.RuleBody<DeliveryNames, g.NoParams, object>>[0]
 export type SittingsOf<P extends g.ParamSpecs> = (p: ReadParams<P>) => SittingRows;
 
 /**
- * Where a read of a close's parts come from, in either form ({@link SittingsOf}).
- */
-type PartsOf<P extends g.ParamSpecs> = (p: ReadParams<P>) => PartRows;
-
-/**
  * The layer a served read over `source` is declared at, as the delivery level's layer types it:
  * its rules read delivery's relations, the learner's binding and the source's queries, each of
  * which that layer reaches (grizzle's describe checks the reach); a grizzle query names no layer
@@ -636,26 +631,17 @@ type AttemptedSinceRows = RowsOf<ReturnType<typeof attemptedSinceParamsOf>>;
  * last submission, the other. A member under QTI's default `max-attempts`, 1, is closed by its one
  * attempt (Table 7.19.1, §2.2.1); an unlimited member's next attempt begins when its last ends.
  *
- * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param sittingsOf - Where its sittings come from.
- * @param savesOf - Where its sittings' latest saves come from.
- * @param attemptedSinceOf - Where its sittings' attempts since their latest saves come from.
- * @returns The read.
+ * @returns The read's two rules, each given the rule and its sittings: the one of a member with no
+ *   attempt, and the one of an unlimited member saved since its last attempt, given its sittings'
+ *   latest saves and attempts since them too.
  */
-const inProgressRules = <P extends g.ParamSpecs>(
-  start: ReadStart<P>,
-  delivery: DeliveryLevel,
-  sittingsOf: SittingsOf<P>,
-  savesOf: (p: ReadParams<P>) => SavesRows,
-  attemptedSinceOf: (p: ReadParams<P>) => AttemptedSinceRows,
-) => {
+const inProgressRules = (delivery: DeliveryLevel) => {
   const { ItemSession, ResponseSnapshot, TestMember, TestSession, UnlimitedMember } = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
-  return start
-    .rule((r, p) => {
-      const sittings = sittingsOf(p);
+  return {
+    unattempted: (r: DeliveryRule, sittings: SittingRows) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage } = r.vars({ unattemptedSitting: sittings }).unattemptedSitting;
       const { package: pkg, path } = r.vars({ unattempted: ItemSession }).unattempted;
@@ -666,11 +652,13 @@ const inProgressRules = <P extends g.ParamSpecs>(
         .atom(ItemSession, { child, package: pkg, path, stage })
         .select(r.antijoin(ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
         .project({ package: pkg, path, stage });
-    })
-    .rule((r, p) => {
-      const sittings = sittingsOf(p);
-      const savesAt = savesOf(p);
-      const attemptedSinceAt = attemptedSinceOf(p);
+    },
+    resaved: (
+      r: DeliveryRule,
+      sittings: SittingRows,
+      savesAt: SavesRows,
+      attemptedSinceAt: AttemptedSinceRows,
+    ) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage } = r.vars({ resavedSitting: sittings }).resavedSitting;
       const { package: pkg, path: test } = r.vars({ resavedTest: TestSession }).resavedTest;
@@ -685,7 +673,8 @@ const inProgressRules = <P extends g.ParamSpecs>(
         .atom(savesAt, { package: itemPackage, path: document, stage })
         .select(r.antijoin(attemptedSinceAt, { package: itemPackage, path: document, stage }))
         .project({ package: itemPackage, path: document, stage });
-    });
+    },
+  } as const;
 };
 
 /**
@@ -712,13 +701,19 @@ export const inProgressOf = <N extends string, S extends g.AnyQueryProgram>(
     .query(`${queryName}AttemptedSince`, servedLayer(source))
     .params({ ...source.sittings.params })
     .rule((r, p) => attemptedSinceAt(r, savesOf(p)));
-  const query = inProgressRules(
-    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
-    delivery,
-    (p) => sittingRowsAt(source.sittings, p),
-    savesOf,
-    (p) => rowsAt(attemptedSince, p) as AttemptedSinceRows,
-  );
+  const rules = inProgressRules(delivery);
+  const query = g
+    .query(queryName, servedLayer(source))
+    .params({ ...source.sittings.params })
+    .rule((r, p) => rules.unattempted(r, sittingRowsAt(source.sittings, p)))
+    .rule((r, p) =>
+      rules.resaved(
+        r,
+        sittingRowsAt(source.sittings, p),
+        savesOf(p),
+        rowsAt(attemptedSince, p) as AttemptedSinceRows,
+      ),
+    );
 
   return declaring(query, [query, attemptedSince, saves]);
 };
@@ -765,13 +760,12 @@ const inProgressParamsOf = (
   saves: ReturnType<typeof latestSavesParamsOf>,
 ) => {
   const attemptedSince = attemptedSinceParamsOf(`${queryName}AttemptedSince`, delivery, saves);
-  const query = inProgressRules(
-    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-    delivery,
-    (p) => p.sittings,
-    (p) => saves.bind({ sittings: p.sittings }),
-    (p) => attemptedSince.bind({ sittings: p.sittings }),
-  );
+  const rules = inProgressRules(delivery);
+  const query = g
+    .query(queryName, delivery.layer)
+    .over([saves, attemptedSince], { sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => rules.unattempted(r, p.sittings))
+    .rule((r, p, [savesAt, attemptedSinceAt]) => rules.resaved(r, p.sittings, savesAt, attemptedSinceAt));
 
   return declaring(query, [query, attemptedSince, saves]);
 };
@@ -802,31 +796,18 @@ type InProgressRows = RowsOf<ReturnType<typeof inProgressParamsOf>>;
  * A presentation after its part's end is refused ("Ended part never presented"), so every
  * presentation a close reads was made while its part was open.
  *
- * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param sittingsOf - Where its sittings come from.
- * @param partsOf - Where the parts whose ends it reads come from.
- * @param inProgressRowsOf - Where its sittings' item sessions in progress come from.
- * @param shownOf - Where its sittings' members on screen come from.
- * @returns The read.
+ * @returns The read's two rules, each given the rule, its sittings, the parts whose ends it reads
+ *   and its sittings' item sessions in progress: the one of a part whose every presented member
+ *   its end submits, and the one of a linear part's member on screen, given those members too.
  */
-const closingRules = <P extends g.ParamSpecs>(
-  start: ReadStart<P>,
-  delivery: DeliveryLevel,
-  sittingsOf: SittingsOf<P>,
-  partsOf: PartsOf<P>,
-  inProgressRowsOf: (p: ReadParams<P>) => InProgressRows,
-  shownOf: (p: ReadParams<P>) => ShownRows,
-) => {
+const closingRules = (delivery: DeliveryLevel) => {
   const { TestMember, TestPresented, TestSession } = delivery.relations;
   const parts = testPartsOf(delivery);
   const pin = learnerPinOf(delivery.learner);
 
-  return start
-    .rule((r, p) => {
-      const sittings = sittingsOf(p);
-      const ending = partsOf(p);
-      const inProgressAt = inProgressRowsOf(p);
+  return {
+    presented: (r: DeliveryRule, sittings: SittingRows, ending: PartRows, inProgressAt: InProgressRows) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ presentedPart: ending }).presentedPart;
       const { package: pkg, path: test } = r.vars({ presentedTest: TestSession }).presentedTest;
@@ -842,12 +823,14 @@ const closingRules = <P extends g.ParamSpecs>(
         .atom(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
         .atom(inProgressAt, { package: itemPackage, path: item, stage })
         .project({ package: itemPackage, path: item, stage });
-    })
-    .rule((r, p) => {
-      const sittings = sittingsOf(p);
-      const ending = partsOf(p);
-      const shownAt = shownOf(p);
-      const inProgressAt = inProgressRowsOf(p);
+    },
+    linear: (
+      r: DeliveryRule,
+      sittings: SittingRows,
+      ending: PartRows,
+      inProgressAt: InProgressRows,
+      shownAt: ShownRows,
+    ) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ linearPart: ending }).linearPart;
       const { package: pkg, path: test } = r.vars({ linearTest: TestSession }).linearTest;
@@ -863,7 +846,8 @@ const closingRules = <P extends g.ParamSpecs>(
         .atom(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
         .atom(inProgressAt, { package: itemPackage, path: item, stage })
         .project({ package: itemPackage, path: item, stage });
-    });
+    },
+  } as const;
 };
 
 /**
@@ -888,14 +872,27 @@ export const closingOf = <N extends string, S extends g.AnyQueryProgram, Q exten
 ) => {
   const inProgress = inProgressOf(`${queryName}InProgress`, delivery, source, saves);
   const shown = shownMemberOf(`${queryName}Shown`, delivery, source);
-  const query = closingRules(
-    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params, ...source.parts.params }),
-    delivery,
-    (p) => sittingRowsAt(source.sittings, p),
-    (p) => partRowsAt(source.parts, p),
-    (p) => rowsAt(inProgress, p) as InProgressRows,
-    (p) => rowsAt(shown, p) as ShownRows,
-  );
+  const rules = closingRules(delivery);
+  const query = g
+    .query(queryName, servedLayer(source))
+    .params({ ...source.sittings.params, ...source.parts.params })
+    .rule((r, p) =>
+      rules.presented(
+        r,
+        sittingRowsAt(source.sittings, p),
+        partRowsAt(source.parts, p),
+        rowsAt(inProgress, p) as InProgressRows,
+      ),
+    )
+    .rule((r, p) =>
+      rules.linear(
+        r,
+        sittingRowsAt(source.sittings, p),
+        partRowsAt(source.parts, p),
+        rowsAt(inProgress, p) as InProgressRows,
+        rowsAt(shown, p) as ShownRows,
+      ),
+    );
 
   return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
 };
@@ -920,16 +917,15 @@ export const closingParamsOf = (
 ) => {
   const inProgress = inProgressParamsOf(`${queryName}InProgress`, delivery, saves);
   const shown = shownMemberParamsOf(`${queryName}Shown`, delivery);
-  const query = closingRules(
-    g
-      .query(queryName, delivery.layer)
-      .params({ parts: g.relationParam(partHeading), sittings: g.relationParam(sittingHeading) }),
-    delivery,
-    (p) => p.sittings,
-    (p) => p.parts,
-    (p) => inProgress.bind({ sittings: p.sittings }),
-    (p) => shown.bind({ sittings: p.sittings }),
-  );
+  const rules = closingRules(delivery);
+  const query = g
+    .query(queryName, delivery.layer)
+    .over([inProgress, shown], {
+      parts: g.relationParam(partHeading),
+      sittings: g.relationParam(sittingHeading),
+    })
+    .rule((r, p, [inProgressAt]) => rules.presented(r, p.sittings, p.parts, inProgressAt))
+    .rule((r, p, [inProgressAt, shownAt]) => rules.linear(r, p.sittings, p.parts, inProgressAt, shownAt));
 
   return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
 };

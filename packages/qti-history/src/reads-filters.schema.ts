@@ -1358,7 +1358,7 @@ const anyHoldsParams = { kind: DocumentRoot.one, ...alternativeParams } as const
  */
 export const anyHolds = g
   .query("anyHolds", qti)
-  .params(anyHoldsParams)
+  .over([textHeld, metaHeld, sourceHeld], anyHoldsParams)
   .rule((r, p) => {
     const holds = textHolds.bind({ clauses: p.textAny, kind: p.kind });
     const { m } = r.vars({ m: holds });
@@ -1492,18 +1492,15 @@ export const anyHolds = g
       )
       .project({ identifier: e.identifier });
   })
-  .rule((r, p) => {
-    const held = textHeld.bind({ kind: p.kind, matchAny: p.matchAny });
+  .rule((r, _p, [held]) => {
     const { m } = r.vars({ m: held });
     return r.atom(held, { identifier: m.identifier }).project({ identifier: m.identifier });
   })
-  .rule((r, p) => {
-    const held = metaHeld.bind({ kind: p.kind, metaMatchAny: p.metaMatchAny });
+  .rule((r, _p, [, held]) => {
     const { m } = r.vars({ m: held });
     return r.atom(held, { identifier: m.identifier }).project({ identifier: m.identifier });
   })
-  .rule((r, p) => {
-    const held = sourceHeld.bind({ kind: p.kind, rawXmlAny: p.rawXmlAny });
+  .rule((r, _p, [, , held]) => {
     const { m } = r.vars({ m: held });
     return r.atom(held, { identifier: m.identifier }).project({ identifier: m.identifier });
   });
