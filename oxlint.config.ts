@@ -1102,6 +1102,15 @@ export default defineConfig(
         rules: active({ "typescript/no-unnecessary-type-parameters": "off" }),
       },
       {
+        files: ["packages/processing/src/grade-key.test.ts"],
+        /**
+         * The suite's negatives spread a minted grade with its score or its outcomes replaced, the
+         * forgery whose type error is the property under test: the rule's prototype a spread drops
+         * is the grade's key the compiler must find missing (lane GR, 2026-12-14).
+         */
+        rules: active({ "typescript/no-misused-spread": "off" }),
+      },
+      {
         files: ["packages/qti/src/grammar/stored.ts"],
         /**
          * The stored composition's decoder states the data it decodes at the composition's type

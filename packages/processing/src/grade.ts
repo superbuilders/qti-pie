@@ -47,18 +47,44 @@ import { nullOf, single, textValue } from "#processing/value.ts";
 import type { Digest, Value } from "#processing/value.ts";
 
 /**
- * The grade's key: a symbol this module holds and never exports. The package's `exports` map lists
- * only its index, which exports the type and {@link proofOf} alone, so no code outside this module
- * can make a `Graded` value: not by a literal (the key cannot be named), not by a cast (casts are
- * banned) and not through `any` (banned too). The ledger's write of a grade takes a `Graded` value,
- * so nothing but an entry's result can be written as one.
+ * The key a grade's proof is held under: a symbol this module holds and never exports.
  */
 const graded: unique symbol = Symbol("graded");
 
 /**
+ * A grade an entry minted: its result's fields, each an own property (an entry's result spread
+ * into it), its proof under {@link graded}, and a private key only this class states. The class
+ * is never exported, and this module is no entry of the package's `exports` map (its index
+ * exports the type and {@link proofOf} alone), so no code outside this module can make a `Graded`
+ * value: not by a literal (the private key cannot be stated), not by a cast (casts are banned),
+ * not through `any` (banned too), and not by spreading a grade with a field replaced
+ * (`{ ...grade, result }`): a spread copies the symbol-keyed proof but no private member. The
+ * ledger's write of a grade takes a `Graded` value, so nothing but an entry's result can be
+ * written as one.
+ *
+ * A grade's own properties, their order and their values are those of the literal
+ * `{ ...result, [graded]: proof }`; it differs from that literal only by its prototype, which no
+ * reader consults (none compares grades by prototype, serializes or clones one).
+ */
+class GradeKey {
+  /**
+   * The key: no value at run time, a member no other declaration states.
+   */
+  declare private readonly minted: true;
+  readonly [graded]: GradeProof;
+
+  /**
+   * @param proof - What the grade was computed from.
+   */
+  constructor(proof: GradeProof) {
+    this[graded] = proof;
+  }
+}
+
+/**
  * A result an entry computed, carrying the proof of what it was computed from.
  */
-export type Graded<T extends object> = T & { readonly [graded]: GradeProof };
+export type Graded<T extends object> = T & GradeKey;
 
 /**
  * Mint a grade. Only this module's entries call it.
@@ -67,10 +93,8 @@ export type Graded<T extends object> = T & { readonly [graded]: GradeProof };
  * @param proof - What it was computed from.
  * @returns The grade.
  */
-const mint = <T extends object>(result: T, proof: GradeProof): Graded<T> => ({
-  ...result,
-  [graded]: proof,
-});
+const mint = <T extends object>(result: T, proof: GradeProof): Graded<T> =>
+  Object.assign(new GradeKey(proof), result);
 
 /**
  * Read a grade's proof.
