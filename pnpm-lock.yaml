@@ -505,6 +505,9 @@ importers:
       '@bjornpagen/devtools':
         specifier: workspace:*
         version: link:../../vendor/toolchain/packages/devtools
+      '@bjornpagen/grizzle-schema':
+        specifier: workspace:*
+        version: link:../../vendor/grizzle/packages/schema
       '@bjornpagen/testing':
         specifier: workspace:*
         version: link:../../vendor/toolchain/packages/testing
