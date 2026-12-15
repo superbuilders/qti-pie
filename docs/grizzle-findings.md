@@ -4981,3 +4981,45 @@ probe at loops 1,000, rows 1, correlated to the walked key through its `VersionD
 sources read where 50 suffice. Fix sought: an existence test over a union of rules reads its arms in rule
 order as `UNION ALL` and stops at the first row. Workaround: none. At `a0047237` the count reads at most the range's 51 sources, a live assertion of
 `raw-xml.db.test.ts`.
+
+## `g.withComputed` over a heading holding a refinement type parameter is refused, and its relation's rows lose their attributes, so a level generic over its learner cannot type a computed relation's learner column (grizzle defect; at next `c34f4be5`, Desc v39, lane V39 under LEDGER-NEXT, 2026-12-15)
+
+c34f4be5 made a rule over a column of a refinement type parameter type (MustBind and MayRead match a slot by its
+variable; grizzle's `test/unit/schema/generic-refinement.types.ts`), so a level factory generic over its learner can
+type its plain relations' learner columns by the learner itself. A relation whose heading is built by `g.withComputed`
+cannot: `withComputed`'s stored heading is typed `Stored & StoredOnly<Stored>` (`packages/schema/src/index.ts:738`,
+`:763`–`:769`), and `StoredOnly` maps each attribute through `H[K] extends { readonly writeKind: "computed" } ? never :
+H[K]`, which a type parameter defers, so `{ child: Learner }` is not assignable to it (TS2322); the computed record `C`
+then infers as its constraint, the result is `Stored & ComputedHeading<Readonly<Record<string, …>>>`, an index
+signature, and every rule over the relation reads `child`, `n`, … from it (TS4111, `Var | undefined`). Keying
+`StoredOnly` by an `as` clause instead of mapping values does not lift it (tried at the pin, reverted).
+
+Reproduction, nothing of this repository (`~/.cache/qti-pie/V39/repro/`, grizzle-schema linked at `c34f4be5`, tsc with
+qti-pie's root compiler options): `generic-computed.types.ts`, a factory `<const Learner extends g.Refinement<string,
+g.Scalar, never>>(learner: Learner)` declaring `g.relation("Window", g.withComputed({ child: learner, n: g.natural },
+(r) => ({ next: g.computed(g.natural, g.add(r.n, g.natural.of(1n))) })), (r) => [r.child, r.n])` and one query reading
+it, gives 8 errors; the controls `generic-plain.types.ts` (a plain relation, one under a lock group, a mutable one),
+`generic-derived.types.ts` and `generic-derived-term.types.ts` (a derived relation over the plain one, with an inferred
+head term, and a query bound as a rule's source) give none.
+
+What it blocks here: typing every learner column of the ledger by `learner.type` (`#ledger/ledger.schema.ts`
+ledgerOf's `learnerField` is still the widened `LearnerType`). With it typed so, ledger's typecheck goes from 144 to
+over 1,000 distinct errors (2,100 lines), led by sittings.schema.ts's Presence and PartStretch and every rule of
+delivery.schema.ts, sitting-programs.schema.ts and part-clock.schema.ts reading them. Workaround: none taken; the
+columns stay at `LearnerType`, so a rule binding a ledger learner column to a variable of another learner refinement is
+no tsc error yet (a planted `@ts-expect-error` of it is reported unused, TS2578), and the grader's name check
+(`#ledger/grader-access.schema.ts` refuseMistyped, LearnerColumnsTyped) stays.
+
+## The compile engine answers an internal compiler error for the full chain's `ClockReach`, a refusal raised outside the node that refused it (grizzle defect; at next `c34f4be5`'s engine, built by pkgbuild-lead.sh, lane V39 under LEDGER-NEXT, 2026-12-15)
+
+With the full chain describing (no GZ0108 at c34f4be5) and its two GZ0111 law names renamed in a scratch copy
+(`OperatorLevel__evaluated_in_LevelBound__evaluated` and `LevelDue__evaluated_in_OperatorLevel__evaluated`, qti-pie's
+own, `#ledger/operands.schema.ts:317`, `:321`), `generate` answers, for the probe's full chain and for the candidate
+harness's `cand` installation alike:
+
+    {"kind":"ice","message":"internal compiler error: Compile.Pipeline: a refusal outside the node that refused in the node $.schemas[8].relations[1].definition.body.arms[0].atoms[0].source.body.arms[0].atoms[2].source.body.arms[0].atoms[2].source.body.arms[0].projection[0].value.arg, which no producer makes"}
+
+`schemas[8].relations[1]` is `probe_delivery.ClockReach`, its source the query `ClockReachRules`
+(`#ledger/delivery.schema.ts`), whose first rule binds `partStarts.bind({})`, itself over bound queries. Not yet
+reduced: the refusal the pipeline could not place is likely one of the computed range bounds the ledger-only compile
+refuses GZ0090 (PENDING(EMPTY-ENUMS g.boundedRange)), met inside a nested bound query. Workaround: none.
