@@ -1054,12 +1054,12 @@ export const registryOf = <const Root extends string>(
 
   return {
     ...level,
+    declarations,
     /**
      * The roster's enumerations, by name: types, not relations, so no layer lists them, and a
      * level built on the registry reads them here (`catRegistrationsOf` reads `CatEngine`).
      */
     enumerations: { CatEngine, CatEngineHref, ContractName, GraderVersion, OperatorClass },
-    declarations,
   };
 };
 

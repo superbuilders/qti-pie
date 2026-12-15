@@ -30,7 +30,7 @@ export interface TextBounds {
  * frozen.
  */
 export const textBounds = (length: number, bytes: number): TextBounds =>
-  Object.freeze({ length, bytes });
+  Object.freeze({ bytes, length });
 
 export interface DfaLimits {
   /**
@@ -197,8 +197,8 @@ const determinize = (nfa: Nfa, limits: DfaLimits): Construction => {
   }
   const accept = members.map((subset) => subsets.acceptsAtEnd(subset));
   return {
+    dfa: { accept, alphabet, next },
     kind: "built",
-    dfa: { next, accept, alphabet },
     spent: { states: members.length, work },
   };
 };
@@ -596,7 +596,7 @@ export const minimalDfa = (nfa: Nfa, limits: DfaLimits): DfaOutcome => {
       const spent = { states, work: work + canonicalWork(construction.dfa) };
       return spent.work > limits.maxWork
         ? { kind: "bounded", limit: "maxWork", spent }
-        : { kind: "minimal", dfa: canonicalize(construction.dfa), spent };
+        : { dfa: canonicalize(construction.dfa), kind: "minimal", spent };
     }
     case "bounded":
       return construction;
@@ -651,7 +651,7 @@ type ProductState =
  */
 const intersect = (a: CanonicalDfa, b: CanonicalDfa, limits: DfaLimits): IntersectionOutcome => {
   if (a.states.length === 0 || b.states.length === 0) {
-    return { kind: "minimal", dfa: { states: [] } };
+    return { dfa: { states: [] }, kind: "minimal" };
   }
   const sets = [...a.states, ...b.states].flatMap((state) => state.edges.map((edge) => edge.set));
   let work = partitionWork(sets, domain);
@@ -665,7 +665,7 @@ const intersect = (a: CanonicalDfa, b: CanonicalDfa, limits: DfaLimits): Interse
     alphabet,
     a.states.reduce((n, state) => n + state.edges.length, 0),
   );
-  const states: Array<ProductState> = [{ kind: "pair", a: 0, b: 0 }, { kind: "dead" }];
+  const states: Array<ProductState> = [{ a: 0, b: 0, kind: "pair" }, { kind: "dead" }];
   const dead = 1;
   const ids = new Map<number, number>([[0, 0]]);
   const intern = (x: number, y: number): number | undefined => {
@@ -678,7 +678,7 @@ const intersect = (a: CanonicalDfa, b: CanonicalDfa, limits: DfaLimits): Interse
       return undefined;
     }
     ids.set(key, states.length);
-    states.push({ kind: "pair", a: x, b: y });
+    states.push({ a: x, b: y, kind: "pair" });
     return states.length - 1;
   };
   const next: Array<Int32Array> = [];
@@ -705,10 +705,10 @@ const intersect = (a: CanonicalDfa, b: CanonicalDfa, limits: DfaLimits): Interse
     (state) =>
       state.kind === "pair" && entry(a.states, state.a).accept && entry(b.states, state.b).accept,
   );
-  const product: RawDfa = { next, accept, alphabet };
+  const product: RawDfa = { accept, alphabet, next };
   return work + canonicalWork(product) > limits.maxWork
     ? { kind: "bounded" }
-    : { kind: "minimal", dfa: canonicalize(product) };
+    : { dfa: canonicalize(product), kind: "minimal" };
 };
 
 /**
@@ -733,7 +733,7 @@ export const intersectionDfa = (
   limits: DfaLimits,
 ): IntersectionOutcome => {
   const [first, ...rest] = dfas;
-  let product: IntersectionOutcome = { kind: "minimal", dfa: first };
+  let product: IntersectionOutcome = { dfa: first, kind: "minimal" };
   for (const dfa of rest) {
     if (product.kind === "bounded") {
       return product;
@@ -824,7 +824,7 @@ export const membersWithin = (
       out.push(codePointsText(prefix));
       weight += each + bytes;
     }
-    path.push({ steps: stepsOf(state), bytes });
+    path.push({ bytes, steps: stepsOf(state) });
   };
   if (!fits(0)) {
     return undefined;
@@ -1065,7 +1065,7 @@ export const longestWithin = (
 ): WithinOutcome => {
   const most = longest(dfa);
   if (most !== undefined && most.bytes >= 0 && most.bytes <= octets) {
-    return { kind: "within", bytes: most.bytes };
+    return { bytes: most.bytes, kind: "within" };
   }
   const out = dfa.states.map((state) =>
     [
@@ -1095,7 +1095,7 @@ export const longestWithin = (
     const key = places.join(",");
     const first = reached.get(key);
     if (first !== undefined) {
-      return { kind: "within", bytes: mostWithin(member, first, octets) };
+      return { bytes: mostWithin(member, first, octets), kind: "within" };
     }
     if (reached.size >= limits.maxStates) {
       return bounded("maxStates");
@@ -1103,7 +1103,7 @@ export const longestWithin = (
     reached.set(key, k);
     member.push(places.some((word, index) => (word & entry(accepting, index)) !== 0));
     if (k === octets) {
-      return { kind: "within", bytes: mostWithin(member, member.length, octets) };
+      return { bytes: mostWithin(member, member.length, octets), kind: "within" };
     }
     const next = pastByte(places, out);
     work += placeCount(places) + placeCount(next);

@@ -102,10 +102,10 @@ const setsOf = (
   };
   const setEdges = nfa.edges.map((edges) =>
     edges.flatMap((e, edge): ReadonlyArray<SetEdge> =>
-      e.kind === "set" ? [{ set: positionOf(e.set), edge }] : [],
+      e.kind === "set" ? [{ edge, set: positionOf(e.set) }] : [],
     ),
   );
-  return { sets, setEdges };
+  return { setEdges, sets };
 };
 
 /**
@@ -153,7 +153,7 @@ interface CounterTrie {
 /**
  * A trie node no configuration's path has numbered yet, with no children.
  */
-const trieNode = (): CounterTrie => ({ number: -1, next: new Map() });
+const trieNode = (): CounterTrie => ({ next: new Map(), number: -1 });
 
 /**
  * The child of `node` at `key`, made where it is new.
@@ -576,14 +576,14 @@ export class SearchSubsets {
    */
   #begin(): Begun {
     const start = this.#configs.plain(this.nfa.start);
-    const initial = this.#configs.closure([start], { atStart: true, atEnd: false });
+    const initial = this.#configs.closure([start], { atEnd: false, atStart: true });
     const restartConfigs = this.#configs.pruned(
-      this.#configs.closure([start], { atStart: false, atEnd: false }),
+      this.#configs.closure([start], { atEnd: false, atStart: false }),
     );
     return {
       initial: { to: this.#settle(this.#configs.pruned(initial), true), work: initial.length },
-      restartConfigs,
       restart: this.#settle(restartConfigs, false),
+      restartConfigs,
     };
   }
 
@@ -600,7 +600,7 @@ export class SearchSubsets {
   #settle(configs: ReadonlyArray<Config>, initial: boolean): Subset {
     return configs.some((c) => this.#configs.state(c) === this.nfa.accept)
       ? done
-      : { kind: "set", configs, initial };
+      : { configs, initial, kind: "set" };
   }
 
   /**
@@ -642,7 +642,7 @@ export class SearchSubsets {
     const { atomCount, setAtoms, setEdges } = this.alphabet;
     const stepOf = new Int32Array(atomCount);
     if (from.kind === "done") {
-      return { steps: [sinkStep], stepOf };
+      return { stepOf, steps: [sinkStep] };
     }
     /**
      * The atoms by the set edges that hold them, refined one edge at a time (partition.ts
@@ -701,7 +701,7 @@ export class SearchSubsets {
         steps.push(this.#reach(from.configs, targets.toReversed()));
       }
     }
-    return { steps, stepOf };
+    return { stepOf, steps };
   }
 
   /**
@@ -715,8 +715,8 @@ export class SearchSubsets {
       return { to: restart, work: from.length + restartConfigs.length };
     }
     const reached = this.#configs.closure([this.#configs.plain(this.nfa.start), ...targets], {
-      atStart: false,
       atEnd: false,
+      atStart: false,
     });
     return {
       to: this.#settle(this.#configs.pruned(reached), false),
@@ -732,7 +732,7 @@ export class SearchSubsets {
     return (
       subset.kind === "done" ||
       this.#configs
-        .closure(subset.configs, { atStart: subset.initial, atEnd: true })
+        .closure(subset.configs, { atEnd: true, atStart: subset.initial })
         .some((c) => this.#configs.state(c) === this.nfa.accept)
     );
   }
@@ -752,9 +752,9 @@ export class SearchSubsets {
     return kept.kind === "done"
       ? done
       : {
-          kind: "set",
           configs: carried.map(([state, counters]) => this.#configs.number(state, counters)),
           initial: kept.initial,
+          kind: "set",
         };
   }
 }

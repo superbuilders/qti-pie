@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { levelOver, rootLevel } from "#qti/level.schema.ts";
 
 const Doc = gSchema.relation("Doc", { path: gSchema.natural, title: gSchema.natural }, (r) => [r.path]);
-const Note = gSchema.relation("Note", { path: gSchema.natural, n: gSchema.natural }, (r) => [r.path, r.n]);
+const Note = gSchema.relation("Note", { n: gSchema.natural, path: gSchema.natural }, (r) => [r.path, r.n]);
 const Root = rootLevel("probe_root", [Doc], []);
 const Over = levelOver("probe_over", [Root], [Note], []);
 
@@ -28,7 +28,7 @@ const cases = () => {
   const query = gSchema.query("probe", Over.layer).rule((r) => {
     const { path } = r.vars({ doc: Over.relations.Doc }).doc;
     // @ts-expect-error an attribute the relation's heading does not have: Doc has path and title, not n
-    return r.atom(Over.relations.Doc, { path, n: path }).project({ path });
+    return r.atom(Over.relations.Doc, { n: path, path }).project({ path });
   });
 
   return [doc, base, own, foreign, missing, wrongHeading, query];

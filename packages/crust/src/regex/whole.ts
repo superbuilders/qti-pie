@@ -307,7 +307,7 @@ class Construction {
     const values = [...terms];
     for (const op of counts) {
       if (op.kind === "enter") {
-        values.push({ rel: false, n: 0, flag: 0 });
+        values.push({ flag: 0, n: 0, rel: false });
         continue;
       }
       const repeat = entry(this.nfa.repeats, op.repeat);
@@ -321,19 +321,19 @@ class Construction {
           }
           break;
         case "consumed":
-          values[at] = { rel: term.rel, n: term.n, flag: 1 };
+          values[at] = { flag: 1, n: term.n, rel: term.rel };
           break;
         case "counted":
           if (repeat.consuming && term.flag === 0) {
             return undefined;
           }
-          values[at] = { rel: term.rel, n: term.n + 1, flag: 0 };
+          values[at] = { flag: 0, n: term.n + 1, rel: term.rel };
           break;
         case "loop":
           if (iterations !== repeat.copies) {
             return undefined;
           }
-          values[at] = { rel: term.rel, n: term.n - 1, flag: 0 };
+          values[at] = { flag: 0, n: term.n - 1, rel: term.rel };
           break;
         case "leave":
           if (iterations < repeat.least) {
@@ -459,11 +459,11 @@ class Construction {
     }
     const moves: Array<Move> = [];
     for (const [repeat, n] of relative) {
-      moves.push({ repeat, kind: "add", n });
+      moves.push({ kind: "add", n, repeat });
     }
     for (const [repeat, n] of absolute) {
       if (!relative.has(repeat)) {
-        moves.push({ repeat, kind: "set", n });
+        moves.push({ kind: "set", n, repeat });
       }
     }
     moves.sort((a, b) => a.repeat - b.repeat);
@@ -476,7 +476,7 @@ class Construction {
           const move = by.get(this.#repeatAt(state, d));
           return move === undefined || (!t.rel && move.kind === "add")
             ? t
-            : { rel: true, n: t.n - move.n, flag: t.flag };
+            : { flag: t.flag, n: t.n - move.n, rel: true };
         }),
       });
     });
@@ -523,13 +523,13 @@ class Construction {
     );
     this.charge(classLows.reduce((n, lows) => n * lows.length, 1));
     const abstract: Abstract = {
-      id: this.abstracts.length,
-      configs: [...sorted],
-      initial,
-      done,
-      registers,
       classLows,
+      configs: [...sorted],
+      done,
+      id: this.abstracts.length,
+      initial,
       nodes: new Map(),
+      registers,
     };
     this.abstracts.push(abstract);
     this.#abstractNumbers.set(key, abstract.id);
@@ -571,7 +571,7 @@ class Construction {
       return known;
     }
     this.#cellNumbers.set(key, this.cells.length);
-    this.cells.push({ to: to.id, moves });
+    this.cells.push({ moves, to: to.id });
     return this.cells.length - 1;
   }
 
@@ -610,7 +610,7 @@ class Construction {
     const groups = new Map<string, { targets: ReadonlyArray<number>; atoms: Array<number> }>();
     for (const [atom, targets] of perAtom.entries()) {
       const key = targets.join(",");
-      const group = groups.get(key) ?? { targets, atoms: [] };
+      const group = groups.get(key) ?? { atoms: [], targets };
       group.atoms.push(atom);
       groups.set(key, group);
     }

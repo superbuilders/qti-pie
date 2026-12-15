@@ -28,7 +28,7 @@ export interface Err<E> {
 
 export const ok = <A>(value: A): Ok<A> => ({ ok: true, value });
 
-export const err = <E>(error: E): Err<E> => ({ ok: false, error });
+export const err = <E>(error: E): Err<E> => ({ error, ok: false });
 
 /**
  * Whether `r` refused, narrowing it to its refusal or else to its success under a configuration

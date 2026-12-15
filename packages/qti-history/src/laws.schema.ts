@@ -293,115 +293,48 @@ export const documentLaws = {
  * constraints, named as the importer of the v1 level names them.
  */
 export const lawStatements = {
-  "Sent of a version": [
-    gSchema.inclusion(
-      "in_VersionDocument_1",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(VersionSent, (r) => [r.kind, r.identifier, r.number]),
+  "Above the floor": [
+    gSchema.tupleConstraint("RevisionFloor_Floor_of_the_store", gSchema.hidden, RevisionFloor, (r) =>
+      gSchema.and(gSchema.eq(r.source, ChangeSource.value.store), gSchema.lt(r.floor, 9223372036854775807n)),
     ),
     gSchema.inclusion(
-      "in_VersionSent_2",
+      "in_DocumentChange_21",
       gSchema.hidden,
-      gSchema.on(VersionSent, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(
+        gSchema.select(DocumentChange, (r) => gSchema.eq(r.source, ChangeSource.value.store)),
+        (r) => [r.source, r.floor],
+      ),
+      gSchema.on(RevisionFloor, (r) => [r.source, r.floor]),
+    ),
+    gSchema.tupleConstraint("DocumentChange_Loaded_at_no_floor", gSchema.hidden, DocumentChange, (r) =>
+      gSchema.or(gSchema.eq(r.source, ChangeSource.value.store), gSchema.eq(r.floor, 0n)),
+    ),
+    gSchema.tupleConstraint("ChangeRevision_Revision_above_its_floor", gSchema.hidden, ChangeRevision, (r) =>
+      gSchema.or(gSchema.eq(r.source, ChangeSource.value.timeback), gSchema.gt(r.revision, r.floor)),
     ),
   ],
-  "Facts of a list": [
+  "Bundle once": [
     gSchema.inclusion(
-      "in_VersionDocument_3",
+      "in_VersionDocument_46",
       gSchema.hidden,
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-      gSchema.on(VersionItemType, (r) => [r.kind, r.identifier, r.number]),
-    ),
-    gSchema.inclusion(
-      "in_VersionItemType_4",
-      gSchema.hidden,
-      gSchema.on(VersionItemType, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_5",
-      gSchema.hidden,
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.test)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-      gSchema.on(VersionItemCount, (r) => [r.kind, r.identifier, r.number]),
-    ),
-    gSchema.inclusion(
-      "in_VersionItemCount_6",
-      gSchema.hidden,
-      gSchema.on(VersionItemCount, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.test)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_VersionTestMode_7",
-      gSchema.hidden,
-      gSchema.on(VersionTestMode, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.test)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_VersionPrompt_8",
-      gSchema.hidden,
-      gSchema.on(VersionPrompt, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-    ),
-    gSchema.tupleConstraint("MetadataFacet_Facet_of_a_test", gSchema.hidden, MetadataFacet, (r) =>
-      gSchema.eq(r.kind, DocumentRoot.value.test),
-    ),
-    gSchema.inclusion(
-      "in_MetadataFacet_10",
-      gSchema.hidden,
-      gSchema.on(MetadataFacet, (r) => [r.kind, r.identifier, r.seq]),
-      gSchema.on(
-        gSchema.select(DocumentChange, (r) => gSchema.eq(r.metadataSeq, r.seq)),
-        (r) => [r.kind, r.identifier, r.seq],
-      ),
+      gSchema.on(VersionDocument, (r) => [r.package]),
+      gSchema.on(Package, (r) => [r.package]),
     ),
   ],
-  "Listing of a version": [
-    gSchema.inclusion(
-      "in_VersionListing_11",
-      gSchema.hidden,
-      gSchema.on(VersionListing, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_12",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(VersionListing, (r) => [r.kind, r.identifier, r.number]),
-    ),
-  ],
-  "Document key": [
-    gSchema.key(
-      "key_DocumentKey_13",
-      gSchema.hidden,
-      gSchema.on(DocumentKey, (r) => [r.kind, r.name]),
-    ),
-  ],
-  "Current change": [
-    gSchema.inclusion(
-      "in_DocumentKey_14",
-      gSchema.hidden,
-      gSchema.on(DocumentKey, (r) => [r.kind, r.identifier]),
-      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier]),
+  "Change step": [
+    gSchema.tupleConstraint("DocumentChange_First_change_creates", gSchema.hidden, DocumentChange, (r) =>
+      gSchema.or(
+        gSchema.gt(r.seq, 0n),
+        gSchema.and(
+          gSchema.eq(r.metadataSeq, 0n),
+          gSchema.eq(r.ownerSeq, 0n),
+          gSchema.eq(r.toolsSeq, 0n),
+          gSchema.or(
+            gSchema.eq(r.source, ChangeSource.value.timeback),
+            gSchema.and(gSchema.eq(r.standing, Standing.value.live), gSchema.eq(r.createdAt, r.updatedAt)),
+          ),
+        ),
+      ),
     ),
   ],
   "Changes gapless": [
@@ -423,41 +356,126 @@ export const lawStatements = {
       gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.seq]),
     ),
   ],
-  "Repaired at the store's revision": [
-    gSchema.inclusion(
-      "in_RepairedRevision_18",
+  "Choice rename": [
+    gSchema.key(
+      "key_ChoiceRename_65",
       gSchema.hidden,
-      gSchema.on(RepairedRevision, (r) => [r.kind, r.identifier, r.seq]),
-      gSchema.on(ChangeRevision, (r) => [r.kind, r.identifier, r.seq]),
+      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.place]),
     ),
     gSchema.inclusion(
-      "in_RepairedRevision_19",
+      "in_ChoiceRename_66",
       gSchema.hidden,
-      gSchema.on(RepairedRevision, (r) => [r.kind, r.identifier, r.seq]),
+      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.place)]),
+      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.place]),
+    ),
+    gSchema.tupleConstraint("ChoiceRename_Rename_place_within", gSchema.hidden, ChoiceRename, (r) =>
+      gSchema.lt(r.place, r.renames),
+    ),
+    gSchema.inclusion(
+      "in_ChoiceRename_68",
+      gSchema.hidden,
+      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.renames]),
+      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, r.renames]),
+    ),
+    gSchema.inclusion(
+      "in_VersionDocument_69",
+      gSchema.hidden,
+      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.renames)]),
+      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.place]),
+    ),
+    gSchema.inclusion(
+      "in_ChoiceRename_70",
+      gSchema.hidden,
+      gSchema.on(ChoiceRename, (r) => [r.kind, r.identifier, r.number]),
       gSchema.on(
-        gSchema.select(DocumentChange, (r) => gSchema.eq(r.source, ChangeSource.value.timeback)),
-        (r) => [r.kind, r.identifier, r.seq],
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
+        (r) => [r.kind, r.identifier, r.number],
       ),
+    ),
+    gSchema.key(
+      "key_ChoiceRename_71",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(ChoiceRename, (r) => gSchema.eq(r.forward, true)),
+        (r) => [r.kind, r.identifier, r.number, r.response, r.set, r.old],
+      ),
+    ),
+    gSchema.tupleConstraint("ChoiceRename_Choice_rename_renames", gSchema.hidden, ChoiceRename, (r) =>
+      gSchema.ne(r.old, r.fresh),
+    ),
+    gSchema.tupleConstraint("ChoiceRename_Two_set_rename_is_a_pair", gSchema.hidden, ChoiceRename, (r) =>
+      gSchema.or(gSchema.eq(r.set, ChoiceSet.value.only), gSchema.eq(r.shape, ChoiceShape.value.pair)),
+    ),
+    gSchema.inclusion(
+      "in_ChoiceRename_74",
+      gSchema.hidden,
+      gSchema.on(ChoiceRename, (r) => [r.kind, r.identifier, r.number, r.response, r.shape]),
+      gSchema.on(ResponseShape, (r) => [r.kind, r.identifier, r.number, r.response, r.shape]),
     ),
   ],
-  "Above the floor": [
-    gSchema.tupleConstraint("RevisionFloor_Floor_of_the_store", gSchema.hidden, RevisionFloor, (r) =>
-      gSchema.and(gSchema.eq(r.source, ChangeSource.value.store), gSchema.lt(r.floor, 9223372036854775807n)),
+  "Content JSON": [
+    gSchema.inclusion(
+      "in_VersionJson_123",
+      gSchema.hidden,
+      gSchema.on(VersionJson, (r) => [r.contentDigest]),
+      gSchema.on(ContentJson, (r) => [r.contentDigest]),
     ),
     gSchema.inclusion(
-      "in_DocumentChange_21",
+      "in_VersionJson_124",
+      gSchema.hidden,
+      gSchema.on(VersionJson, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+    ),
+    gSchema.tupleConstraint("ContentJson_Content_json_one_source_slot", gSchema.hidden, ContentJson, (r) =>
+      gSchema.le(r.xmlSlots, 1n),
+    ),
+    gSchema.inclusion(
+      "in_ContentJson_126",
       gSchema.hidden,
       gSchema.on(
-        gSchema.select(DocumentChange, (r) => gSchema.eq(r.source, ChangeSource.value.store)),
-        (r) => [r.source, r.floor],
+        gSchema.select(ContentJson, (r) => gSchema.eq(r.xmlSlots, 1n)),
+        (r) => [r.contentDigest],
       ),
-      gSchema.on(RevisionFloor, (r) => [r.source, r.floor]),
+      gSchema.on(ContentRawXml, (r) => [r.contentDigest]),
     ),
-    gSchema.tupleConstraint("DocumentChange_Loaded_at_no_floor", gSchema.hidden, DocumentChange, (r) =>
-      gSchema.or(gSchema.eq(r.source, ChangeSource.value.store), gSchema.eq(r.floor, 0n)),
+    gSchema.inclusion(
+      "in_ContentRawXml_127",
+      gSchema.hidden,
+      gSchema.on(ContentRawXml, (r) => [r.contentDigest]),
+      gSchema.on(
+        gSchema.select(ContentJson, (r) => gSchema.eq(r.xmlSlots, 1n)),
+        (r) => [r.contentDigest],
+      ),
     ),
-    gSchema.tupleConstraint("ChangeRevision_Revision_above_its_floor", gSchema.hidden, ChangeRevision, (r) =>
-      gSchema.or(gSchema.eq(r.source, ChangeSource.value.timeback), gSchema.gt(r.revision, r.floor)),
+    gSchema.inclusion(
+      "in_ContentRawXml_135",
+      gSchema.hidden,
+      gSchema.on(ContentRawXml, (r) => [r.contentDigest, r.place]),
+      gSchema.on(
+        gSchema.select(JsonSlot, (r) => gSchema.eq(r.fill, SlotFill.value.xml)),
+        (r) => [r.contentDigest, r.place],
+      ),
+    ),
+    gSchema.inclusion(
+      "in_JsonSlot_136",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(JsonSlot, (r) => gSchema.eq(r.fill, SlotFill.value.xml)),
+        (r) => [r.contentDigest, r.place],
+      ),
+      gSchema.on(ContentRawXml, (r) => [r.contentDigest, r.place]),
+    ),
+    gSchema.tupleConstraint("JsonSlot_Json_xml_slot_is_a_value", gSchema.hidden, JsonSlot, (r) =>
+      gSchema.and(
+        gSchema.or(
+          gSchema.ne(r.fill, SlotFill.value.xml),
+          gSchema.and(
+            gSchema.eq(r.encoding, SlotEncoding.value.jsonValue),
+            gSchema.eq(r.to, gSchema.add(r.from, sourceXmlSlotOctets)),
+          ),
+        ),
+        gSchema.or(gSchema.eq(r.fill, SlotFill.value.xml), gSchema.eq(r.encoding, SlotEncoding.value.jsonString)),
+      ),
     ),
   ],
   "Created after the load": [
@@ -496,68 +514,41 @@ export const lawStatements = {
       gSchema.on(RevisionFloor, (r) => [r.feedbackOrdinal]),
     ),
   ],
-  "No PUT of a missing key": [
-    gSchema.tupleConstraint("PutAttempt_No_put_of_a_missing_key", gSchema.hidden, PutAttempt, (r) =>
-      gSchema.ne(r.outcome, PutOutcome.value.missing),
-    ),
-  ],
-  "No PUT the caller may not make": [
-    gSchema.tupleConstraint("PutAttempt_No_put_the_caller_may_not_make", gSchema.hidden, PutAttempt, (r) =>
-      gSchema.ne(r.outcome, PutOutcome.value.forbidden),
-    ),
-  ],
-  "No PUT at another revision": [
-    gSchema.tupleConstraint("PutAttempt_No_put_at_another_revision", gSchema.hidden, PutAttempt, (r) =>
-      gSchema.ne(r.outcome, PutOutcome.value.mismatch),
-    ),
-  ],
-  "Revision of a change": [
+  "Current change": [
     gSchema.inclusion(
-      "in_ChangeRevision_30",
+      "in_DocumentKey_14",
       gSchema.hidden,
-      gSchema.on(ChangeRevision, (r) => [r.kind, r.identifier, r.seq, r.floor, r.source]),
-      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.seq, r.floor, r.source]),
+      gSchema.on(DocumentKey, (r) => [r.kind, r.identifier]),
+      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier]),
+    ),
+  ],
+  "Current version kept": [
+    gSchema.inclusion(
+      "in_DocumentChange_36",
+      gSchema.hidden,
+      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.version]),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+    ),
+  ],
+  "Document key": [
+    gSchema.key(
+      "key_DocumentKey_13",
+      gSchema.hidden,
+      gSchema.on(DocumentKey, (r) => [r.kind, r.name]),
+    ),
+  ],
+  "Document of its kind": [
+    gSchema.inclusion(
+      "in_VersionDocument_44",
+      gSchema.hidden,
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.name]),
+      gSchema.on(DocumentKey, (r) => [r.kind, r.identifier, r.name]),
     ),
     gSchema.inclusion(
-      "in_DocumentChange_31",
+      "in_VersionDocument_45",
       gSchema.hidden,
-      gSchema.on(
-        gSchema.select(DocumentChange, (r) => gSchema.eq(r.source, ChangeSource.value.store)),
-        (r) => [r.kind, r.identifier, r.seq],
-      ),
-      gSchema.on(ChangeRevision, (r) => [r.kind, r.identifier, r.seq]),
-    ),
-  ],
-  "Times in milliseconds": [
-    gSchema.tupleConstraint(
-      "DocumentChange_Change_times_in_milliseconds",
-      gSchema.hidden,
-      DocumentChange,
-      (r) => gSchema.and(gSchema.eq(gSchema.mod(r.createdAt, 1000n), 0n), gSchema.eq(gSchema.mod(r.updatedAt, 1000n), 0n)),
-    ),
-  ],
-  Times: [
-    gSchema.tupleConstraint("DocumentChange_Created_before_updated", gSchema.hidden, DocumentChange, (r) =>
-      gSchema.or(
-        gSchema.eq(r.source, ChangeSource.value.timeback),
-        gSchema.le(gSchema.cast(gSchema.int8, r.createdAt), gSchema.cast(gSchema.int8, r.updatedAt)),
-      ),
-    ),
-  ],
-  "Change step": [
-    gSchema.tupleConstraint("DocumentChange_First_change_creates", gSchema.hidden, DocumentChange, (r) =>
-      gSchema.or(
-        gSchema.gt(r.seq, 0n),
-        gSchema.and(
-          gSchema.eq(r.metadataSeq, 0n),
-          gSchema.eq(r.ownerSeq, 0n),
-          gSchema.eq(r.toolsSeq, 0n),
-          gSchema.or(
-            gSchema.eq(r.source, ChangeSource.value.timeback),
-            gSchema.and(gSchema.eq(r.standing, Standing.value.live), gSchema.eq(r.createdAt, r.updatedAt)),
-          ),
-        ),
-      ),
+      gSchema.on(VersionDocument, (r) => [r.package, r.path, r.kind, r.name, r.digest, r.extractor]),
+      gSchema.on(Document, (r) => [r.package, r.path, r.root, r.identifier, r.digest, r.extractor]),
     ),
   ],
   "Fact of a change": [
@@ -684,211 +675,125 @@ export const lawStatements = {
       gSchema.on(MetadataString, (r) => [r.identifier, r.kind, r.seq, r.place]),
     ),
   ],
-  "Current version kept": [
+  "Facts of a list": [
     gSchema.inclusion(
-      "in_DocumentChange_36",
-      gSchema.hidden,
-      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.version]),
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
-    ),
-  ],
-  "Versions gapless": [
-    gSchema.inclusion(
-      "in_DocumentVersion_37",
-      gSchema.hidden,
-      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier]),
-      gSchema.on(DocumentKey, (r) => [r.kind, r.identifier]),
-    ),
-    gSchema.inclusion(
-      "in_DocumentVersion_38",
-      gSchema.hidden,
-      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, gSchema.pred(r.number)]),
-      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, r.number]),
-    ),
-  ],
-  "Version of a change": [
-    gSchema.inclusion(
-      "in_DocumentVersion_39",
-      gSchema.hidden,
-      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, r.seq]),
-      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.seq]),
-    ),
-  ],
-  "Version kind": [
-    gSchema.inclusion(
-      "in_DocumentVersion_40",
-      gSchema.hidden,
-      gSchema.on(
-        gSchema.select(DocumentVersion, (r) => gSchema.eq(r.content, VersionContent.value.kept)),
-        (r) => [r.kind, r.identifier, r.number, r.seq],
-      ),
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number, r.seq]),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_41",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number, r.seq]),
-      gSchema.on(
-        gSchema.select(DocumentVersion, (r) => gSchema.eq(r.content, VersionContent.value.kept)),
-        (r) => [r.kind, r.identifier, r.number, r.seq],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_VersionInteraction_42",
-      gSchema.hidden,
-      gSchema.on(VersionInteraction, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_43",
+      "in_VersionDocument_3",
       gSchema.hidden,
       gSchema.on(
         gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
         (r) => [r.kind, r.identifier, r.number],
       ),
-      gSchema.on(VersionInteraction, (r) => [r.kind, r.identifier, r.number]),
-    ),
-  ],
-  "Document of its kind": [
-    gSchema.inclusion(
-      "in_VersionDocument_44",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.name]),
-      gSchema.on(DocumentKey, (r) => [r.kind, r.identifier, r.name]),
+      gSchema.on(VersionItemType, (r) => [r.kind, r.identifier, r.number]),
     ),
     gSchema.inclusion(
-      "in_VersionDocument_45",
+      "in_VersionItemType_4",
       gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.package, r.path, r.kind, r.name, r.digest, r.extractor]),
-      gSchema.on(Document, (r) => [r.package, r.path, r.root, r.identifier, r.digest, r.extractor]),
-    ),
-  ],
-  "Bundle once": [
-    gSchema.inclusion(
-      "in_VersionDocument_46",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.package]),
-      gSchema.on(Package, (r) => [r.package]),
-    ),
-  ],
-  "Choice rename": [
-    gSchema.key(
-      "key_ChoiceRename_65",
-      gSchema.hidden,
-      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.inclusion(
-      "in_ChoiceRename_66",
-      gSchema.hidden,
-      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.place)]),
-      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.tupleConstraint("ChoiceRename_Rename_place_within", gSchema.hidden, ChoiceRename, (r) =>
-      gSchema.lt(r.place, r.renames),
-    ),
-    gSchema.inclusion(
-      "in_ChoiceRename_68",
-      gSchema.hidden,
-      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.renames]),
-      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, r.renames]),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_69",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.renames)]),
-      gSchema.on(ChoiceRename, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.inclusion(
-      "in_ChoiceRename_70",
-      gSchema.hidden,
-      gSchema.on(ChoiceRename, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionItemType, (r) => [r.kind, r.identifier, r.number]),
       gSchema.on(
         gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
         (r) => [r.kind, r.identifier, r.number],
       ),
     ),
-    gSchema.key(
-      "key_ChoiceRename_71",
+    gSchema.inclusion(
+      "in_VersionDocument_5",
       gSchema.hidden,
       gSchema.on(
-        gSchema.select(ChoiceRename, (r) => gSchema.eq(r.forward, true)),
-        (r) => [r.kind, r.identifier, r.number, r.response, r.set, r.old],
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.test)),
+        (r) => [r.kind, r.identifier, r.number],
+      ),
+      gSchema.on(VersionItemCount, (r) => [r.kind, r.identifier, r.number]),
+    ),
+    gSchema.inclusion(
+      "in_VersionItemCount_6",
+      gSchema.hidden,
+      gSchema.on(VersionItemCount, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.test)),
+        (r) => [r.kind, r.identifier, r.number],
       ),
     ),
-    gSchema.tupleConstraint("ChoiceRename_Choice_rename_renames", gSchema.hidden, ChoiceRename, (r) =>
-      gSchema.ne(r.old, r.fresh),
-    ),
-    gSchema.tupleConstraint("ChoiceRename_Two_set_rename_is_a_pair", gSchema.hidden, ChoiceRename, (r) =>
-      gSchema.or(gSchema.eq(r.set, ChoiceSet.value.only), gSchema.eq(r.shape, ChoiceShape.value.pair)),
+    gSchema.inclusion(
+      "in_VersionTestMode_7",
+      gSchema.hidden,
+      gSchema.on(VersionTestMode, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.test)),
+        (r) => [r.kind, r.identifier, r.number],
+      ),
     ),
     gSchema.inclusion(
-      "in_ChoiceRename_74",
+      "in_VersionPrompt_8",
       gSchema.hidden,
-      gSchema.on(ChoiceRename, (r) => [r.kind, r.identifier, r.number, r.response, r.shape]),
-      gSchema.on(ResponseShape, (r) => [r.kind, r.identifier, r.number, r.response, r.shape]),
-    ),
-  ],
-  "Response rename": [
-    gSchema.key(
-      "key_ResponseRename_75",
-      gSchema.hidden,
-      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.inclusion(
-      "in_ResponseRename_76",
-      gSchema.hidden,
-      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.place)]),
-      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.tupleConstraint(
-      "ResponseRename_Response_rename_place_within",
-      gSchema.hidden,
-      ResponseRename,
-      (r) => gSchema.lt(r.place, r.renamedResponses),
-    ),
-    gSchema.inclusion(
-      "in_ResponseRename_78",
-      gSchema.hidden,
-      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.renamedResponses]),
-      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, r.renamedResponses]),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_79",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.renamedResponses)]),
-      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.inclusion(
-      "in_ResponseRename_80",
-      gSchema.hidden,
-      gSchema.on(ResponseRename, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionPrompt, (r) => [r.kind, r.identifier, r.number]),
       gSchema.on(
         gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
         (r) => [r.kind, r.identifier, r.number],
       ),
     ),
-    gSchema.key(
-      "key_ResponseRename_81",
-      gSchema.hidden,
-      gSchema.on(ResponseRename, (r) => [r.kind, r.identifier, r.number, r.old, r.copy]),
-    ),
-    gSchema.tupleConstraint("ResponseRename_Response_rename_renames", gSchema.hidden, ResponseRename, (r) =>
-      gSchema.ne(r.old, r.fresh),
-    ),
-    gSchema.tupleConstraint("ResponseRename_Response_rename_one_target", gSchema.hidden, ResponseRename, (r) =>
-      gSchema.or(gSchema.ne(r.renameKind, ResponseRenameKind.value.renamed), gSchema.eq(r.copy, 0n)),
+    gSchema.tupleConstraint("MetadataFacet_Facet_of_a_test", gSchema.hidden, MetadataFacet, (r) =>
+      gSchema.eq(r.kind, DocumentRoot.value.test),
     ),
     gSchema.inclusion(
-      "in_ResponseRename_84",
+      "in_MetadataFacet_10",
+      gSchema.hidden,
+      gSchema.on(MetadataFacet, (r) => [r.kind, r.identifier, r.seq]),
+      gSchema.on(
+        gSchema.select(DocumentChange, (r) => gSchema.eq(r.metadataSeq, r.seq)),
+        (r) => [r.kind, r.identifier, r.seq],
+      ),
+    ),
+  ],
+  "Feedback of a question": [
+    gSchema.key(
+      "key_FeedbackQuestion_180",
+      gSchema.hidden,
+      gSchema.on(FeedbackQuestion, (r) => [r.identifier, r.ordinal]),
+    ),
+    gSchema.inclusion(
+      "in_FeedbackQuestion_181",
+      gSchema.hidden,
+      gSchema.on(FeedbackQuestion, (r) => [r.identifier, r.ordinal, r.type]),
+      gSchema.on(
+        gSchema.select(Feedback, (r) => gSchema.eq(r.hasQuestion, true)),
+        (r) => [r.identifier, r.ordinal, r.type],
+      ),
+    ),
+    gSchema.inclusion(
+      "in_Feedback_182",
       gSchema.hidden,
       gSchema.on(
-        gSchema.select(ResponseRename, (r) => gSchema.gt(r.copy, 0n)),
-        (r) => [r.kind, r.identifier, r.number, r.old, r.renameKind],
+        gSchema.select(Feedback, (r) => gSchema.eq(r.hasQuestion, true)),
+        (r) => [r.identifier, r.ordinal],
       ),
-      gSchema.on(
-        gSchema.select(ResponseRename, (r) => gSchema.eq(r.copy, 0n)),
-        (r) => [r.kind, r.identifier, r.number, r.old, r.renameKind],
-      ),
+      gSchema.on(FeedbackQuestion, (r) => [r.identifier, r.ordinal]),
+    ),
+  ],
+  "Feedback text": [
+    gSchema.inclusion(
+      "in_Feedback_179",
+      gSchema.hidden,
+      gSchema.on(Feedback, (r) => [r.textDigest]),
+      gSchema.on(FeedbackText, (r) => [r.digest]),
+    ),
+  ],
+  "Feedback withdrawn": [
+    gSchema.inclusion(
+      "in_FeedbackWithdrawn_183",
+      gSchema.hidden,
+      gSchema.on(FeedbackWithdrawn, (r) => [r.identifier, r.ordinal]),
+      gSchema.on(Feedback, (r) => [r.identifier, r.ordinal]),
+    ),
+    gSchema.inclusion(
+      "in_FeedbackQuestionWithdrawn_184",
+      gSchema.hidden,
+      gSchema.on(FeedbackQuestionWithdrawn, (r) => [r.questionId, r.identifier, r.ordinal]),
+      gSchema.on(FeedbackQuestion, (r) => [r.questionId, r.identifier, r.ordinal]),
+    ),
+    gSchema.inclusion(
+      "in_FeedbackQuestionWithdrawn_185",
+      gSchema.hidden,
+      gSchema.on(FeedbackQuestionWithdrawn, (r) => [r.identifier, r.ordinal]),
+      gSchema.on(FeedbackWithdrawn, (r) => [r.identifier, r.ordinal]),
     ),
   ],
   "Gap rename": [
@@ -911,97 +816,38 @@ export const lawStatements = {
       gSchema.or(gSchema.gt(r.place, 0n), gSchema.eq(r.copy, r.gap)),
     ),
   ],
-  "Response shift": [
+  "Listing of a version": [
     gSchema.inclusion(
-      "in_ResponseValueShift_88",
+      "in_VersionListing_11",
       gSchema.hidden,
-      gSchema.on(ResponseValueShift, (r) => [r.kind, r.identifier, r.number]),
-      gSchema.on(
-        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
-        (r) => [r.kind, r.identifier, r.number],
-      ),
-    ),
-    gSchema.tupleConstraint(
-      "ResponseValueShift_Response_shift_moves",
-      gSchema.hidden,
-      ResponseValueShift,
-      (r) => gSchema.ne(r.offset, 0n),
-    ),
-  ],
-  "Repair of a version": [
-    gSchema.key(
-      "key_VersionRepair_90",
-      gSchema.hidden,
-      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.inclusion(
-      "in_VersionRepair_91",
-      gSchema.hidden,
-      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.place)]),
-      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-    gSchema.tupleConstraint("VersionRepair_Repair_place_within", gSchema.hidden, VersionRepair, (r) =>
-      gSchema.lt(r.place, r.repairs),
-    ),
-    gSchema.inclusion(
-      "in_VersionRepair_93",
-      gSchema.hidden,
-      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.repairs]),
-      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, r.repairs]),
-    ),
-    gSchema.inclusion(
-      "in_VersionDocument_94",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.repairs)]),
-      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
-    ),
-  ],
-  "Reference target": [
-    gSchema.inclusion(
-      "in_ReferenceTarget_95",
-      gSchema.hidden,
-      gSchema.on(ReferenceTarget, (r) => [r.package, r.path, r.start, r.name, r.refKind, r.scope]),
-      gSchema.on(DocumentReference, (r) => [r.package, r.path, r.start, r.name, r.kind, r.scope]),
-    ),
-    gSchema.inclusion(
-      "in_ReferenceTarget_96",
-      gSchema.hidden,
-      gSchema.on(ReferenceTarget, (r) => [r.refKind, r.kind]),
-      gSchema.on(RefKindRoot, (r) => [r.kind, r.root]),
-    ),
-    gSchema.inclusion(
-      "in_ReferenceTarget_97",
-      gSchema.hidden,
-      gSchema.on(ReferenceTarget, (r) => [r.package]),
-      gSchema.on(Package, (r) => [r.package]),
-    ),
-  ],
-  "Raw XML kept": [
-    gSchema.inclusion(
-      "VersionRawXml_in_RawXmlBytes",
-      gSchema.hidden,
-      gSchema.on(VersionRawXml, (r) => [r.rawXmlDigest]),
-      gSchema.on(RawXmlBytes, (r) => [r.rawXmlDigest]),
-    ),
-    gSchema.inclusion(
-      "in_VersionRawXml_102",
-      gSchema.hidden,
-      gSchema.on(VersionRawXml, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionListing, (r) => [r.kind, r.identifier, r.number]),
       gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
     ),
-  ],
-  "Title kept": [
     gSchema.inclusion(
-      "in_VersionDocument_103",
+      "in_VersionDocument_12",
       gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.titleDigest]),
-      gSchema.on(TitleBytes, (r) => [r.titleDigest]),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionListing, (r) => [r.kind, r.identifier, r.number]),
+    ),
+  ],
+  "Media absent": [
+    gSchema.inclusion(
+      "in_MediaAbsent_113",
+      gSchema.hidden,
+      gSchema.on(MediaAbsent, (r) => [r.urlDigest]),
+      gSchema.on(
+        gSchema.select(MediaAddress, (r) => gSchema.eq(r.verdict, MediaVerdict.value.absent)),
+        (r) => [r.urlDigest],
+      ),
     ),
     gSchema.inclusion(
-      "in_VersionDocument_104",
+      "in_MediaAddress_114",
       gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.rootTitleDigest]),
-      gSchema.on(TitleBytes, (r) => [r.titleDigest]),
+      gSchema.on(
+        gSchema.select(MediaAddress, (r) => gSchema.eq(r.verdict, MediaVerdict.value.absent)),
+        (r) => [r.urlDigest],
+      ),
+      gSchema.on(MediaAbsent, (r) => [r.urlDigest]),
     ),
   ],
   "Media address": [
@@ -1035,42 +881,6 @@ export const lawStatements = {
       "key_MediaContentName_111",
       gSchema.hidden,
       gSchema.on(MediaContentName, (r) => [r.contentName, r.urlDigest]),
-    ),
-  ],
-  "Module path": [
-    gSchema.inclusion(
-      "in_ModulePath_112",
-      gSchema.hidden,
-      gSchema.on(ModulePath, (r) => [r.configDigest]),
-      gSchema.on(MediaFile, (r) => [r.mediaDigest]),
-    ),
-  ],
-  "Media absent": [
-    gSchema.inclusion(
-      "in_MediaAbsent_113",
-      gSchema.hidden,
-      gSchema.on(MediaAbsent, (r) => [r.urlDigest]),
-      gSchema.on(
-        gSchema.select(MediaAddress, (r) => gSchema.eq(r.verdict, MediaVerdict.value.absent)),
-        (r) => [r.urlDigest],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_MediaAddress_114",
-      gSchema.hidden,
-      gSchema.on(
-        gSchema.select(MediaAddress, (r) => gSchema.eq(r.verdict, MediaVerdict.value.absent)),
-        (r) => [r.urlDigest],
-      ),
-      gSchema.on(MediaAbsent, (r) => [r.urlDigest]),
-    ),
-  ],
-  "Source kept": [
-    gSchema.inclusion(
-      "VersionDocument_in_SourceBytes",
-      gSchema.hidden,
-      gSchema.on(VersionDocument, (r) => [r.source]),
-      gSchema.on(SourceBytes, (r) => [r.source]),
     ),
   ],
   "Media slot": [
@@ -1141,126 +951,247 @@ export const lawStatements = {
       gSchema.on(BodySlot, (r) => [r.bodyDigest, r.place]),
     ),
   ],
-  "Content JSON": [
+  "Module path": [
     gSchema.inclusion(
-      "in_VersionJson_123",
+      "in_ModulePath_112",
       gSchema.hidden,
-      gSchema.on(VersionJson, (r) => [r.contentDigest]),
-      gSchema.on(ContentJson, (r) => [r.contentDigest]),
+      gSchema.on(ModulePath, (r) => [r.configDigest]),
+      gSchema.on(MediaFile, (r) => [r.mediaDigest]),
+    ),
+  ],
+  "No PUT at another revision": [
+    gSchema.tupleConstraint("PutAttempt_No_put_at_another_revision", gSchema.hidden, PutAttempt, (r) =>
+      gSchema.ne(r.outcome, PutOutcome.value.mismatch),
+    ),
+  ],
+  "No PUT of a missing key": [
+    gSchema.tupleConstraint("PutAttempt_No_put_of_a_missing_key", gSchema.hidden, PutAttempt, (r) =>
+      gSchema.ne(r.outcome, PutOutcome.value.missing),
+    ),
+  ],
+  "No PUT the caller may not make": [
+    gSchema.tupleConstraint("PutAttempt_No_put_the_caller_may_not_make", gSchema.hidden, PutAttempt, (r) =>
+      gSchema.ne(r.outcome, PutOutcome.value.forbidden),
+    ),
+  ],
+  "Raw XML kept": [
+    gSchema.inclusion(
+      "VersionRawXml_in_RawXmlBytes",
+      gSchema.hidden,
+      gSchema.on(VersionRawXml, (r) => [r.rawXmlDigest]),
+      gSchema.on(RawXmlBytes, (r) => [r.rawXmlDigest]),
     ),
     gSchema.inclusion(
-      "in_VersionJson_124",
+      "in_VersionRawXml_102",
       gSchema.hidden,
-      gSchema.on(VersionJson, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionRawXml, (r) => [r.kind, r.identifier, r.number]),
       gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
     ),
-    gSchema.tupleConstraint("ContentJson_Content_json_one_source_slot", gSchema.hidden, ContentJson, (r) =>
-      gSchema.le(r.xmlSlots, 1n),
+  ],
+  "Reference target": [
+    gSchema.inclusion(
+      "in_ReferenceTarget_95",
+      gSchema.hidden,
+      gSchema.on(ReferenceTarget, (r) => [r.package, r.path, r.start, r.name, r.refKind, r.scope]),
+      gSchema.on(DocumentReference, (r) => [r.package, r.path, r.start, r.name, r.kind, r.scope]),
     ),
     gSchema.inclusion(
-      "in_ContentJson_126",
+      "in_ReferenceTarget_96",
       gSchema.hidden,
-      gSchema.on(
-        gSchema.select(ContentJson, (r) => gSchema.eq(r.xmlSlots, 1n)),
-        (r) => [r.contentDigest],
-      ),
-      gSchema.on(ContentRawXml, (r) => [r.contentDigest]),
+      gSchema.on(ReferenceTarget, (r) => [r.refKind, r.kind]),
+      gSchema.on(RefKindRoot, (r) => [r.kind, r.root]),
     ),
     gSchema.inclusion(
-      "in_ContentRawXml_127",
+      "in_ReferenceTarget_97",
       gSchema.hidden,
-      gSchema.on(ContentRawXml, (r) => [r.contentDigest]),
-      gSchema.on(
-        gSchema.select(ContentJson, (r) => gSchema.eq(r.xmlSlots, 1n)),
-        (r) => [r.contentDigest],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_ContentRawXml_135",
-      gSchema.hidden,
-      gSchema.on(ContentRawXml, (r) => [r.contentDigest, r.place]),
-      gSchema.on(
-        gSchema.select(JsonSlot, (r) => gSchema.eq(r.fill, SlotFill.value.xml)),
-        (r) => [r.contentDigest, r.place],
-      ),
-    ),
-    gSchema.inclusion(
-      "in_JsonSlot_136",
-      gSchema.hidden,
-      gSchema.on(
-        gSchema.select(JsonSlot, (r) => gSchema.eq(r.fill, SlotFill.value.xml)),
-        (r) => [r.contentDigest, r.place],
-      ),
-      gSchema.on(ContentRawXml, (r) => [r.contentDigest, r.place]),
-    ),
-    gSchema.tupleConstraint("JsonSlot_Json_xml_slot_is_a_value", gSchema.hidden, JsonSlot, (r) =>
-      gSchema.and(
-        gSchema.or(
-          gSchema.ne(r.fill, SlotFill.value.xml),
-          gSchema.and(
-            gSchema.eq(r.encoding, SlotEncoding.value.jsonValue),
-            gSchema.eq(r.to, gSchema.add(r.from, sourceXmlSlotOctets)),
-          ),
-        ),
-        gSchema.or(gSchema.eq(r.fill, SlotFill.value.xml), gSchema.eq(r.encoding, SlotEncoding.value.jsonString)),
-      ),
+      gSchema.on(ReferenceTarget, (r) => [r.package]),
+      gSchema.on(Package, (r) => [r.package]),
     ),
   ],
-  "Text slot": [
+  "Repair of a version": [
     gSchema.key(
-      "key_JsonSlot_128",
+      "key_VersionRepair_90",
       gSchema.hidden,
-      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place, r.to]),
+      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
     ),
     gSchema.inclusion(
-      "in_JsonSlot_129",
+      "in_VersionRepair_91",
       gSchema.hidden,
-      gSchema.on(JsonSlot, (r) => [r.contentDigest, gSchema.pred(r.place), r.after]),
-      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place, r.to]),
+      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.place)]),
+      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
     ),
-    gSchema.tupleConstraint("JsonSlot_Json_slot_within", gSchema.hidden, JsonSlot, (r) =>
-      gSchema.and(
-        gSchema.le(r.after, r.from),
-        gSchema.lt(r.from, r.to),
-        gSchema.le(r.to, r.octets),
-        gSchema.lt(r.place, r.slots),
-        gSchema.or(gSchema.gt(r.place, 0n), gSchema.eq(r.after, 0n)),
-      ),
+    gSchema.tupleConstraint("VersionRepair_Repair_place_within", gSchema.hidden, VersionRepair, (r) =>
+      gSchema.lt(r.place, r.repairs),
     ),
     gSchema.inclusion(
-      "in_JsonSlot_131",
+      "in_VersionRepair_93",
       gSchema.hidden,
-      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.octets, r.slots]),
-      gSchema.on(ContentJson, (r) => [r.contentDigest, r.octets, r.slots]),
+      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.repairs]),
+      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, r.repairs]),
     ),
     gSchema.inclusion(
-      "in_ContentJson_132",
+      "in_VersionDocument_94",
       gSchema.hidden,
-      gSchema.on(ContentJson, (r) => [r.contentDigest, gSchema.pred(r.slots)]),
-      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place]),
-    ),
-    gSchema.inclusion(
-      "in_JsonSlotMedia_133",
-      gSchema.hidden,
-      gSchema.on(JsonSlotMedia, (r) => [r.contentDigest, r.place, r.fill]),
-      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place, r.fill]),
-    ),
-    gSchema.inclusion(
-      "in_JsonSlot_134",
-      gSchema.hidden,
-      gSchema.on(
-        gSchema.select(JsonSlot, (r) => gSchema.eq(r.fill, SlotFill.value.media)),
-        (r) => [r.contentDigest, r.place],
-      ),
-      gSchema.on(JsonSlotMedia, (r) => [r.contentDigest, r.place]),
+      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.repairs)]),
+      gSchema.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
     ),
   ],
-  "Version body": [
+  "Repaired at the store's revision": [
     gSchema.inclusion(
-      "in_VersionJson_143",
+      "in_RepairedRevision_18",
       gSchema.hidden,
-      gSchema.on(VersionJson, (r) => [r.bodyDigest]),
-      gSchema.on(BodyContent, (r) => [r.bodyDigest]),
+      gSchema.on(RepairedRevision, (r) => [r.kind, r.identifier, r.seq]),
+      gSchema.on(ChangeRevision, (r) => [r.kind, r.identifier, r.seq]),
+    ),
+    gSchema.inclusion(
+      "in_RepairedRevision_19",
+      gSchema.hidden,
+      gSchema.on(RepairedRevision, (r) => [r.kind, r.identifier, r.seq]),
+      gSchema.on(
+        gSchema.select(DocumentChange, (r) => gSchema.eq(r.source, ChangeSource.value.timeback)),
+        (r) => [r.kind, r.identifier, r.seq],
+      ),
+    ),
+  ],
+  "Response rename": [
+    gSchema.key(
+      "key_ResponseRename_75",
+      gSchema.hidden,
+      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.place]),
+    ),
+    gSchema.inclusion(
+      "in_ResponseRename_76",
+      gSchema.hidden,
+      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.place)]),
+      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.place]),
+    ),
+    gSchema.tupleConstraint(
+      "ResponseRename_Response_rename_place_within",
+      gSchema.hidden,
+      ResponseRename,
+      (r) => gSchema.lt(r.place, r.renamedResponses),
+    ),
+    gSchema.inclusion(
+      "in_ResponseRename_78",
+      gSchema.hidden,
+      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.renamedResponses]),
+      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, r.renamedResponses]),
+    ),
+    gSchema.inclusion(
+      "in_VersionDocument_79",
+      gSchema.hidden,
+      gSchema.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, gSchema.pred(r.renamedResponses)]),
+      gSchema.on(ResponseRename, (r) => [r.identifier, r.kind, r.number, r.place]),
+    ),
+    gSchema.inclusion(
+      "in_ResponseRename_80",
+      gSchema.hidden,
+      gSchema.on(ResponseRename, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
+        (r) => [r.kind, r.identifier, r.number],
+      ),
+    ),
+    gSchema.key(
+      "key_ResponseRename_81",
+      gSchema.hidden,
+      gSchema.on(ResponseRename, (r) => [r.kind, r.identifier, r.number, r.old, r.copy]),
+    ),
+    gSchema.tupleConstraint("ResponseRename_Response_rename_renames", gSchema.hidden, ResponseRename, (r) =>
+      gSchema.ne(r.old, r.fresh),
+    ),
+    gSchema.tupleConstraint("ResponseRename_Response_rename_one_target", gSchema.hidden, ResponseRename, (r) =>
+      gSchema.or(gSchema.ne(r.renameKind, ResponseRenameKind.value.renamed), gSchema.eq(r.copy, 0n)),
+    ),
+    gSchema.inclusion(
+      "in_ResponseRename_84",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(ResponseRename, (r) => gSchema.gt(r.copy, 0n)),
+        (r) => [r.kind, r.identifier, r.number, r.old, r.renameKind],
+      ),
+      gSchema.on(
+        gSchema.select(ResponseRename, (r) => gSchema.eq(r.copy, 0n)),
+        (r) => [r.kind, r.identifier, r.number, r.old, r.renameKind],
+      ),
+    ),
+  ],
+  "Response shift": [
+    gSchema.inclusion(
+      "in_ResponseValueShift_88",
+      gSchema.hidden,
+      gSchema.on(ResponseValueShift, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
+        (r) => [r.kind, r.identifier, r.number],
+      ),
+    ),
+    gSchema.tupleConstraint(
+      "ResponseValueShift_Response_shift_moves",
+      gSchema.hidden,
+      ResponseValueShift,
+      (r) => gSchema.ne(r.offset, 0n),
+    ),
+  ],
+  "Revision of a change": [
+    gSchema.inclusion(
+      "in_ChangeRevision_30",
+      gSchema.hidden,
+      gSchema.on(ChangeRevision, (r) => [r.kind, r.identifier, r.seq, r.floor, r.source]),
+      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.seq, r.floor, r.source]),
+    ),
+    gSchema.inclusion(
+      "in_DocumentChange_31",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(DocumentChange, (r) => gSchema.eq(r.source, ChangeSource.value.store)),
+        (r) => [r.kind, r.identifier, r.seq],
+      ),
+      gSchema.on(ChangeRevision, (r) => [r.kind, r.identifier, r.seq]),
+    ),
+  ],
+  "Sent of a version": [
+    gSchema.inclusion(
+      "in_VersionDocument_1",
+      gSchema.hidden,
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionSent, (r) => [r.kind, r.identifier, r.number]),
+    ),
+    gSchema.inclusion(
+      "in_VersionSent_2",
+      gSchema.hidden,
+      gSchema.on(VersionSent, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+    ),
+  ],
+  "Source kept": [
+    gSchema.inclusion(
+      "VersionDocument_in_SourceBytes",
+      gSchema.hidden,
+      gSchema.on(VersionDocument, (r) => [r.source]),
+      gSchema.on(SourceBytes, (r) => [r.source]),
+    ),
+  ],
+  "Test item ref": [
+    gSchema.key(
+      "key_ReferenceTarget_171",
+      gSchema.hidden,
+      gSchema.on(ReferenceTarget, (r) => [r.package, r.path, r.start, r.name, r.kind, r.identifier]),
+    ),
+    gSchema.inclusion(
+      "in_StructureItemRef_172",
+      gSchema.hidden,
+      gSchema.on(StructureItemRef, (r) => [r.package, r.path, r.start, r.name, r.kind, r.identifier]),
+      gSchema.on(ReferenceTarget, (r) => [r.package, r.path, r.start, r.name, r.kind, r.identifier]),
+    ),
+    gSchema.inclusion(
+      "in_ReferenceTarget_173",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(ReferenceTarget, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
+        (r) => [r.package, r.path, r.start, r.name, r.identifier],
+      ),
+      gSchema.on(StructureItemRef, (r) => [r.package, r.path, r.start, r.name, r.identifier]),
     ),
   ],
   "Test structure": [
@@ -1463,79 +1394,148 @@ export const lawStatements = {
       gSchema.on(StructureOutcome, (r) => [r.package, r.path, r.place]),
     ),
   ],
-  "Test item ref": [
+  "Text slot": [
     gSchema.key(
-      "key_ReferenceTarget_171",
+      "key_JsonSlot_128",
       gSchema.hidden,
-      gSchema.on(ReferenceTarget, (r) => [r.package, r.path, r.start, r.name, r.kind, r.identifier]),
+      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place, r.to]),
     ),
     gSchema.inclusion(
-      "in_StructureItemRef_172",
+      "in_JsonSlot_129",
       gSchema.hidden,
-      gSchema.on(StructureItemRef, (r) => [r.package, r.path, r.start, r.name, r.kind, r.identifier]),
-      gSchema.on(ReferenceTarget, (r) => [r.package, r.path, r.start, r.name, r.kind, r.identifier]),
+      gSchema.on(JsonSlot, (r) => [r.contentDigest, gSchema.pred(r.place), r.after]),
+      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place, r.to]),
     ),
-    gSchema.inclusion(
-      "in_ReferenceTarget_173",
-      gSchema.hidden,
-      gSchema.on(
-        gSchema.select(ReferenceTarget, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
-        (r) => [r.package, r.path, r.start, r.name, r.identifier],
-      ),
-      gSchema.on(StructureItemRef, (r) => [r.package, r.path, r.start, r.name, r.identifier]),
-    ),
-  ],
-  "Feedback text": [
-    gSchema.inclusion(
-      "in_Feedback_179",
-      gSchema.hidden,
-      gSchema.on(Feedback, (r) => [r.textDigest]),
-      gSchema.on(FeedbackText, (r) => [r.digest]),
-    ),
-  ],
-  "Feedback of a question": [
-    gSchema.key(
-      "key_FeedbackQuestion_180",
-      gSchema.hidden,
-      gSchema.on(FeedbackQuestion, (r) => [r.identifier, r.ordinal]),
-    ),
-    gSchema.inclusion(
-      "in_FeedbackQuestion_181",
-      gSchema.hidden,
-      gSchema.on(FeedbackQuestion, (r) => [r.identifier, r.ordinal, r.type]),
-      gSchema.on(
-        gSchema.select(Feedback, (r) => gSchema.eq(r.hasQuestion, true)),
-        (r) => [r.identifier, r.ordinal, r.type],
+    gSchema.tupleConstraint("JsonSlot_Json_slot_within", gSchema.hidden, JsonSlot, (r) =>
+      gSchema.and(
+        gSchema.le(r.after, r.from),
+        gSchema.lt(r.from, r.to),
+        gSchema.le(r.to, r.octets),
+        gSchema.lt(r.place, r.slots),
+        gSchema.or(gSchema.gt(r.place, 0n), gSchema.eq(r.after, 0n)),
       ),
     ),
     gSchema.inclusion(
-      "in_Feedback_182",
+      "in_JsonSlot_131",
+      gSchema.hidden,
+      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.octets, r.slots]),
+      gSchema.on(ContentJson, (r) => [r.contentDigest, r.octets, r.slots]),
+    ),
+    gSchema.inclusion(
+      "in_ContentJson_132",
+      gSchema.hidden,
+      gSchema.on(ContentJson, (r) => [r.contentDigest, gSchema.pred(r.slots)]),
+      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place]),
+    ),
+    gSchema.inclusion(
+      "in_JsonSlotMedia_133",
+      gSchema.hidden,
+      gSchema.on(JsonSlotMedia, (r) => [r.contentDigest, r.place, r.fill]),
+      gSchema.on(JsonSlot, (r) => [r.contentDigest, r.place, r.fill]),
+    ),
+    gSchema.inclusion(
+      "in_JsonSlot_134",
       gSchema.hidden,
       gSchema.on(
-        gSchema.select(Feedback, (r) => gSchema.eq(r.hasQuestion, true)),
-        (r) => [r.identifier, r.ordinal],
+        gSchema.select(JsonSlot, (r) => gSchema.eq(r.fill, SlotFill.value.media)),
+        (r) => [r.contentDigest, r.place],
       ),
-      gSchema.on(FeedbackQuestion, (r) => [r.identifier, r.ordinal]),
+      gSchema.on(JsonSlotMedia, (r) => [r.contentDigest, r.place]),
     ),
   ],
-  "Feedback withdrawn": [
-    gSchema.inclusion(
-      "in_FeedbackWithdrawn_183",
+  Times: [
+    gSchema.tupleConstraint("DocumentChange_Created_before_updated", gSchema.hidden, DocumentChange, (r) =>
+      gSchema.or(
+        gSchema.eq(r.source, ChangeSource.value.timeback),
+        gSchema.le(gSchema.cast(gSchema.int8, r.createdAt), gSchema.cast(gSchema.int8, r.updatedAt)),
+      ),
+    ),
+  ],
+  "Times in milliseconds": [
+    gSchema.tupleConstraint(
+      "DocumentChange_Change_times_in_milliseconds",
       gSchema.hidden,
-      gSchema.on(FeedbackWithdrawn, (r) => [r.identifier, r.ordinal]),
-      gSchema.on(Feedback, (r) => [r.identifier, r.ordinal]),
+      DocumentChange,
+      (r) => gSchema.and(gSchema.eq(gSchema.mod(r.createdAt, 1000n), 0n), gSchema.eq(gSchema.mod(r.updatedAt, 1000n), 0n)),
+    ),
+  ],
+  "Title kept": [
+    gSchema.inclusion(
+      "in_VersionDocument_103",
+      gSchema.hidden,
+      gSchema.on(VersionDocument, (r) => [r.titleDigest]),
+      gSchema.on(TitleBytes, (r) => [r.titleDigest]),
     ),
     gSchema.inclusion(
-      "in_FeedbackQuestionWithdrawn_184",
+      "in_VersionDocument_104",
       gSchema.hidden,
-      gSchema.on(FeedbackQuestionWithdrawn, (r) => [r.questionId, r.identifier, r.ordinal]),
-      gSchema.on(FeedbackQuestion, (r) => [r.questionId, r.identifier, r.ordinal]),
+      gSchema.on(VersionDocument, (r) => [r.rootTitleDigest]),
+      gSchema.on(TitleBytes, (r) => [r.titleDigest]),
+    ),
+  ],
+  "Version body": [
+    gSchema.inclusion(
+      "in_VersionJson_143",
+      gSchema.hidden,
+      gSchema.on(VersionJson, (r) => [r.bodyDigest]),
+      gSchema.on(BodyContent, (r) => [r.bodyDigest]),
+    ),
+  ],
+  "Version kind": [
+    gSchema.inclusion(
+      "in_DocumentVersion_40",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(DocumentVersion, (r) => gSchema.eq(r.content, VersionContent.value.kept)),
+        (r) => [r.kind, r.identifier, r.number, r.seq],
+      ),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number, r.seq]),
     ),
     gSchema.inclusion(
-      "in_FeedbackQuestionWithdrawn_185",
+      "in_VersionDocument_41",
       gSchema.hidden,
-      gSchema.on(FeedbackQuestionWithdrawn, (r) => [r.identifier, r.ordinal]),
-      gSchema.on(FeedbackWithdrawn, (r) => [r.identifier, r.ordinal]),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number, r.seq]),
+      gSchema.on(
+        gSchema.select(DocumentVersion, (r) => gSchema.eq(r.content, VersionContent.value.kept)),
+        (r) => [r.kind, r.identifier, r.number, r.seq],
+      ),
+    ),
+    gSchema.inclusion(
+      "in_VersionInteraction_42",
+      gSchema.hidden,
+      gSchema.on(VersionInteraction, (r) => [r.kind, r.identifier, r.number]),
+      gSchema.on(VersionDocument, (r) => [r.kind, r.identifier, r.number]),
+    ),
+    gSchema.inclusion(
+      "in_VersionDocument_43",
+      gSchema.hidden,
+      gSchema.on(
+        gSchema.select(VersionDocument, (r) => gSchema.eq(r.kind, DocumentRoot.value.item)),
+        (r) => [r.kind, r.identifier, r.number],
+      ),
+      gSchema.on(VersionInteraction, (r) => [r.kind, r.identifier, r.number]),
+    ),
+  ],
+  "Version of a change": [
+    gSchema.inclusion(
+      "in_DocumentVersion_39",
+      gSchema.hidden,
+      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, r.seq]),
+      gSchema.on(DocumentChange, (r) => [r.kind, r.identifier, r.seq]),
+    ),
+  ],
+  "Versions gapless": [
+    gSchema.inclusion(
+      "in_DocumentVersion_37",
+      gSchema.hidden,
+      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier]),
+      gSchema.on(DocumentKey, (r) => [r.kind, r.identifier]),
+    ),
+    gSchema.inclusion(
+      "in_DocumentVersion_38",
+      gSchema.hidden,
+      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, gSchema.pred(r.number)]),
+      gSchema.on(DocumentVersion, (r) => [r.kind, r.identifier, r.number]),
     ),
   ],
 } satisfies { readonly [L in keyof typeof documentLaws]?: ReadonlyArray<gSchema.Constraint> };

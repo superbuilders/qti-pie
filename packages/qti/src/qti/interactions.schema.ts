@@ -80,10 +80,10 @@ export const UncountingEndAttempt = gSchema.relation(
  * The relations of this module, by name.
  */
 export const interactionRelations = {
+  Choice,
   Interaction,
   InteractionExpectedLength,
   InteractionExpectedLines,
-  Choice,
   UncountingEndAttempt,
 } as const;
 

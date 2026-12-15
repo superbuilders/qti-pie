@@ -156,8 +156,8 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
   } as const;
 
   return {
-    relations: [ScoredItem, ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
     laws: Object.values(lawsByName).flat(),
+    relations: [ScoredItem, ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
   };
 };
 

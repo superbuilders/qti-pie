@@ -76,32 +76,32 @@ const edgesOf = (node: LiveNode, side: "start" | "end"): Edge =>
   folded(new Map<RegexNode, Edge>(), node, (n, of): Edge => {
     switch (n.kind) {
       case "set":
-        return { set: n.set, empty: false };
+        return { empty: false, set: n.set };
       case "seq": {
         const reached: Array<CharSet> = [];
         for (const item of side === "start" ? n.items : n.items.toReversed()) {
           const edge = of(item);
           reached.push(edge.set);
           if (!edge.empty) {
-            return { set: union(reached), empty: false };
+            return { empty: false, set: union(reached) };
           }
         }
-        return { set: union(reached), empty: true };
+        return { empty: true, set: union(reached) };
       }
       case "alt": {
         const arms = n.arms.map(of);
-        return { set: union(arms.map((a) => a.set)), empty: arms.some((a) => a.empty) };
+        return { empty: arms.some((a) => a.empty), set: union(arms.map((a) => a.set)) };
       }
       case "look":
         return lookOutsideCall();
       case "repeat": {
         const body = of(n.body);
-        return { set: body.set, empty: n.min === 0 || body.empty };
+        return { empty: n.min === 0 || body.empty, set: body.set };
       }
       case "empty":
       case "start":
       case "end":
-        return { set: [], empty: true };
+        return { empty: true, set: [] };
     }
   });
 
@@ -115,7 +115,7 @@ export const edgeOf = (node: LiveNode, side: "start" | "end"): Edge => {
   const edge = edgesOf(node, side);
   return anchoredAt(node, "start") && anchoredAt(node, "end")
     ? edge
-    : { set: domain, empty: edge.empty };
+    : { empty: edge.empty, set: domain };
 };
 
 /**
@@ -124,8 +124,8 @@ export const edgeOf = (node: LiveNode, side: "start" | "end"): Edge => {
  * a computed text type states its language by, so no such pattern is written by hand.
  */
 export const anchoredSource = (node: RegexNode): PatternSource => ({
-  source: printSource(seq([start, node, end]), (s) => s),
   flags: sourceFlags,
+  source: printSource(seq([start, node, end]), (s) => s),
 });
 
 /**

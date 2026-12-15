@@ -500,7 +500,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const memberTarget = gSchema
     .query("memberTarget", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), item: ItemRef })
+    .params({ item: ItemRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const open = openVisit.bind({ sittings });
@@ -1224,7 +1224,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const namedEntries = gSchema
     .query("namedEntries", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), item: ItemRef })
+    .params({ item: ItemRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -1252,7 +1252,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const startingSitting = gSchema
     .query("startingSitting", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), entries: gSchema.relationParam(entryHeading) })
+    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const entries = p.entries;
@@ -1281,7 +1281,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const resumingSitting = gSchema
     .query("resumingSitting", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), entries: gSchema.relationParam(entryHeading) })
+    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const closed = closedSitting.bind({ sittings: p.sittings });
@@ -2092,7 +2092,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const endingParts = gSchema
     .query("endingParts", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), part: PartRef })
+    .params({ part: PartRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const open = openVisit.bind({ sittings: p.sittings });
@@ -2170,12 +2170,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const snapshotValues = gSchema
     .transition(delivery.layer)
     .params({
-      item: ItemRef,
-      sittings: gSchema.relationParam(sittingHeading),
-      singles: gSchema.relationParam({
-        value: f.SnapshotSingle.heading.value,
-        variable: f.SnapshotSingle.heading.variable,
+      fields: gSchema.relationParam({
+        field: f.SnapshotRecord.heading.field,
+        value: f.SnapshotRecord.heading.value,
+        variable: f.SnapshotRecord.heading.variable,
       }),
+      item: ItemRef,
       multiples: gSchema.relationParam({
         count: f.SnapshotMultiple.heading.count,
         value: f.SnapshotMultiple.heading.value,
@@ -2186,11 +2186,11 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         value: f.SnapshotOrdered.heading.value,
         variable: f.SnapshotOrdered.heading.variable,
       }),
-      fields: gSchema.relationParam({
-        field: f.SnapshotRecord.heading.field,
-        value: f.SnapshotRecord.heading.value,
-        variable: f.SnapshotRecord.heading.variable,
+      singles: gSchema.relationParam({
+        value: f.SnapshotSingle.heading.value,
+        variable: f.SnapshotSingle.heading.variable,
       }),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u, p) => [
       u.insert(f.SnapshotSingle, (r, p) => {

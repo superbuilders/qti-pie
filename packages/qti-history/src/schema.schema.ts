@@ -372,7 +372,7 @@ export const RenamedResponse = gSchema.derivedRelationKeyed(
 export const StructuredTestPart = gSchema.derivedRelationKeyed(
   "StructuredTestPart",
   (r) => {
-    const { s, p } = r.vars({ s: TestStructure, p: TestPart });
+    const { s, p } = r.vars({ p: TestPart, s: TestStructure });
     return r
       .atom(TestStructure, { package: s.package, path: s.path })
       .atom(TestPart, { ordinal: p.ordinal, package: s.package, path: s.path, start: p.start })
@@ -390,7 +390,7 @@ export const StructuredTestPart = gSchema.derivedRelationKeyed(
 export const StructuredTestSection = gSchema.derivedRelationKeyed(
   "StructuredTestSection",
   (r) => {
-    const { s, c } = r.vars({ s: TestStructure, c: Section });
+    const { s, c } = r.vars({ c: Section, s: TestStructure });
     return r
       .atom(TestStructure, { package: s.package, path: s.path })
       .atom(Section, { package: s.package, path: s.path, start: c.start })
@@ -538,7 +538,7 @@ export const LiveEntry = gSchema.derivedRelationKeyed(
 export const ChangeStep = gSchema.derivedRelationKeyed(
   "ChangeStep",
   (r) => {
-    const { c, b } = r.vars({ c: DocumentChange, b: DocumentChange });
+    const { c, b } = r.vars({ b: DocumentChange, c: DocumentChange });
     return r
       .atom(DocumentChange, {
         createdAt: c.createdAt,
@@ -636,7 +636,7 @@ export const ChangeStep = gSchema.derivedRelationKeyed(
 export const VersionAdded = gSchema.derivedRelationKeyed(
   "VersionAdded",
   (r) => {
-    const { v, c } = r.vars({ v: DocumentVersion, c: DocumentChange });
+    const { v, c } = r.vars({ c: DocumentChange, v: DocumentVersion });
     return r
       .atom(DocumentVersion, {
         identifier: v.identifier,
@@ -668,7 +668,7 @@ export const VersionAdded = gSchema.derivedRelationKeyed(
 export const VersionAfter = gSchema.derivedRelationKeyed(
   "VersionAfter",
   (r) => {
-    const { v, b } = r.vars({ v: DocumentVersion, b: DocumentChange });
+    const { v, b } = r.vars({ b: DocumentChange, v: DocumentVersion });
     return r
       .atom(DocumentVersion, {
         identifier: v.identifier,

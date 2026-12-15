@@ -535,11 +535,11 @@ const textReplyOf = (kind: "item" | "stimulus") => (q: ReplyReadOf) =>
     .rule((r, p) => textReplyOfKey(kind, p.identifier)(r))
     .nest(
       {
-        sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
-        jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
-        jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
         bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
+        jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
+        jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
         metadata: (child, row) => child.rule(metadataOf(row)),
+        sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
       },
       gSchema.many,
     );
@@ -564,24 +564,24 @@ export const testReplyRow = (q: ReplyReadOf) =>
     .rule((r, p) => testReplyOfKey(p.identifier)(r))
     .nest(
       {
-        sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
-        jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
-        jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
-        bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
-        metadata: (child, row) => child.rule(metadataOf(row)),
-        tools: (child, row) => child.rule(toolsOf(row)),
         attributes: (child, row) =>
           child.rule(structureAttributesOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
-        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
-        sections: (child, row) =>
-          child.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+        bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
         itemRefs: (child, row) => child.rule(structureRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+        jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
+        jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
+        metadata: (child, row) => child.rule(metadataOf(row)),
         nestedRefs: (child, row) =>
           child.rule(structureNestedRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
-        rules: (child, row) =>
-          child.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
         outcomes: (child, row) =>
           child.rule(structureOutcomesOf(row)).orderBy((h) => [gSchema.asc(h.place)]),
+        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
+        rules: (child, row) =>
+          child.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
+        sections: (child, row) =>
+          child.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+        sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
+        tools: (child, row) => child.rule(toolsOf(row)),
       },
       gSchema.many,
     );

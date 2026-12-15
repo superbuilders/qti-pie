@@ -221,7 +221,7 @@ export const catRegistrationRecordOf = (delivery: DeliveryLevel) => {
 export const catSectionFilesOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Package, Document } = level.relations;
 
-  return gSchema.query("catSectionFiles", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
+  return gSchema.query("catSectionFiles", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
     const { role, section, target } = r.vars({ file: AdaptiveRefTarget }).file;
 
     return r
@@ -246,7 +246,7 @@ export const catSectionFilesOf = (level: DeliveryLevel) => {
 export const catSectionMediaOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Document, Media, Package } = level.relations;
 
-  return gSchema.query("catSectionMedia", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
+  return gSchema.query("catSectionMedia", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
     const { role, section, target } = r.vars({ mediaFile: AdaptiveRefTarget }).mediaFile;
     const { mediaDigest } = r.vars({ media: Media }).media;
 
@@ -274,7 +274,7 @@ export const catSectionMediaOf = (level: DeliveryLevel) => {
 export const catSectionEnginesOf = (level: DeliveryLevel) => {
   const { CatSectionEngine, Document, Package } = level.relations;
 
-  return gSchema.query("catSectionEngines", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
+  return gSchema.query("catSectionEngines", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
     const { engine, section } = r.vars({ sectionEngine: CatSectionEngine }).sectionEngine;
 
     return r

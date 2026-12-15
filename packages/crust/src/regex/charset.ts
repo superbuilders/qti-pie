@@ -265,10 +265,10 @@ export const utf8Width = (cp: number): 1 | 2 | 3 | 4 =>
  */
 export const utf8Classes: ReadonlyArray<{ readonly width: 1 | 2 | 3 | 4; readonly set: CharSet }> =
   Object.freeze([
-    Object.freeze({ width: 1, set: charSet([[0x0, 0x7f]]) }),
-    Object.freeze({ width: 2, set: charSet([[0x80, 0x7ff]]) }),
-    Object.freeze({ width: 3, set: charSet([[0x800, 0xffff]]) }),
-    Object.freeze({ width: 4, set: charSet([[0x10000, maxScalar]]) }),
+    Object.freeze({ set: charSet([[0x0, 0x7f]]), width: 1 }),
+    Object.freeze({ set: charSet([[0x80, 0x7ff]]), width: 2 }),
+    Object.freeze({ set: charSet([[0x800, 0xffff]]), width: 3 }),
+    Object.freeze({ set: charSet([[0x10000, maxScalar]]), width: 4 }),
   ]);
 
 /**

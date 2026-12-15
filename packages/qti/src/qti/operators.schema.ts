@@ -96,8 +96,8 @@ export const operatorRelations = {
   CustomOperatorCall,
   CustomOperatorDefinition,
   CustomOperatorOperand,
-  OperandVariable,
   OperandLiteral,
+  OperandVariable,
 } as const;
 
 /**
