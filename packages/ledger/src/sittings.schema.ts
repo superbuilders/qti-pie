@@ -43,6 +43,19 @@ export const asMicros = <V extends string>(micros: NumericTerm<V>) =>
   g.cond(g.between(micros, -microsReach, microsReach), g.cast(Micros, g.cast(g.numericOf(20, 0), (micros))), Micros.of(g.Decimal.ofInteger(0n)));
 
 /**
+ * The natural before `n`, or zero where `n` is zero: a window's or a part's prior ordinal. The cast of `n − 1` to a
+ * natural is guarded by `n ≥ 1`, a comparison of the column with a literal, which is what grizzle's range guard
+ * narrows a column's interval by within a `cond`'s arm (README, "A partial operation is guarded"; GZ0520 proves no
+ * `greatest`, and no bound stated of a computed operand), so the cast is total there and the zero arm stands where `n`
+ * is zero and nowhere else.
+ *
+ * @param n - A natural, a column of the row.
+ * @returns `max(n − 1, 0)`, a natural.
+ */
+export const priorOrdinal = <V extends string>(n: g.Expr<g.Prim<"natural">, V>) =>
+  g.cond(g.ge(n, 1n), g.cast(g.natural, g.sub(n, 1n)), g.natural.of(0n));
+
+/**
  * The top of the database's clock as a presence window holds it, in microseconds since the Unix
  * epoch: 10000-01-01T00:00:00Z, the first microsecond past the last date grizzle holds, so every
  * microsecond of a window falls in a calendar day, which PresentTime credits it to as a `date`. A
@@ -336,7 +349,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         from: g.computed(Moment, g.lower(r.during)),
         prior: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.n, 1n)), g.int8.of(0n))),
+          priorOrdinal(r.n),
         ),
       })), (r) => [r.child, r.stage, r.n]),
   );
@@ -360,10 +373,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
       }, (r) => ({
         prior: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(
-              g.cast(g.int8, g.sub(r.n, 1n)),
-              g.int8.of(0n),
-            )),
+          priorOrdinal(r.n),
         ),
       })), (r) => [r.child, r.stage, r.part]),
   );
@@ -381,11 +391,11 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         from: g.computed(Moment, g.lower(r.during)),
         prior: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.n, 1n)), g.int8.of(0n))),
+          priorOrdinal(r.n),
         ),
         priorWindow: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.window, 1n)), g.int8.of(0n))),
+          priorOrdinal(r.window),
         ),
         reached: g.computed(
           Micros,
