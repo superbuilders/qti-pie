@@ -587,9 +587,10 @@ export const testReplyRow = (q: ReplyReadOf) =>
     );
 
 /**
- * A key's reply as a write reads it back after its changes.
+ * A key's reply as a write reads it back after its changes: an item's or a stimulus's, one type
+ * ({@link itemReplyRow}, {@link stimulusReplyRow}), or a test's ({@link testReplyRow}).
  */
-export type ReplyBody = typeof itemReplyRow | typeof stimulusReplyRow | typeof testReplyRow;
+export type ReplyBody = ReturnType<typeof textReplyOf> | typeof testReplyRow;
 
 /**
  * {@link versionSentFacts}, and the key's reply read back after the call's changes.

@@ -98,8 +98,6 @@ const qti = TimebackLists.layer;
  */
 const DocumentIdentifier = DocumentKey.heading.identifier;
 
-// ---------------------------------------------------------------------------------------------------------------
-// The key a create places, and the facts every change states
 
 /**
  * A created row's ordinal, its place in TimeBack's insert order, with the floor it was created
@@ -418,8 +416,6 @@ export const loadWrite = gSchema.updateProgram(
   () => [],
 );
 
-// ---------------------------------------------------------------------------------------------------------------
-// Media, the floor and the raw pass
 
 /**
  * The loader's statement of MEDIA-CRAWL's verdicts, before any document: {@link mediaVerdictFacts}
@@ -472,8 +468,6 @@ export const floorWrite = gSchema.updateProgram(
  */
 export const loadRawXml = gSchema.updateProgram("loadRawXml", qti, gSchema.call, rawXmlFacts, [], [], () => []);
 
-// ---------------------------------------------------------------------------------------------------------------
-// The bulk metadata write
 
 /**
  * `POST /api/assessment-items/metadata`: one change of each of many live items, atomically, each
@@ -565,8 +559,6 @@ export const itemsMetadataWrite = gSchema.updateProgram(
   () => [],
 );
 
-// ---------------------------------------------------------------------------------------------------------------
-// Publishes: pantry's package with a change and its facts
 
 /**
  * The facts a publish states beside pantry's package: the key each of its external references
@@ -763,8 +755,6 @@ export const loadTestPublished = gSchema.updateProgram(
   () => [],
 );
 
-// ---------------------------------------------------------------------------------------------------------------
-// The reads only the writer and the loader hold
 
 /**
  * The one revision floor, which every live write's revision is computed above. Absent until the
@@ -998,13 +988,11 @@ export const versionDigestsOf = gSchema
       .project({ digest: d.digest, identifier: k.identifier, kind: k.kind, number: k.number });
   });
 
-// ---------------------------------------------------------------------------------------------------------------
-// The workloads, v1's member order
 
 /**
  * The writer's reads: every read a write decides by, the current reply of a key among them
  * (`itemReplyOf`, `stimulusReplyOf` and `testReplyOf`, the XML a section edit or a partial update
- * starts from).
+ * starts from). Its members, as every workload's below, stand in v1's member order.
  */
 export const writerReads = [
   choiceRenamesOf,

@@ -20,8 +20,10 @@ import { Duration, Effect, FileSystem, Result, Schema } from "effect";
 import type { TimebackFeedbackRow } from "#qti-history/feedback.ts";
 import { feedbackFactsOf } from "#qti-history/feedback.ts";
 import { timebackLoaderSla } from "#qti-history/logins.schema.ts";
-// PENDING(generate): the generated pairs beside logins.schema.ts and writes-feedback.schema.ts,
-// which `grizzle generate` writes; until then these two imports do not resolve.
+/**
+ * PENDING(generate): the generated pairs beside logins.schema.ts and writes-feedback.schema.ts,
+ * which `grizzle generate` writes; until then this import and the next do not resolve.
+ */
 import { loader_app } from "#qti-history/logins.schema.g.js";
 import { feedbackLoad } from "#qti-history/writes-feedback.schema.g.js";
 
