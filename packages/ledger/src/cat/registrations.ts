@@ -80,7 +80,6 @@ import type { CatJson } from "#ledger/cat/json.ts";
 import { checkEndSection, checkGetSection, draftCreateSection } from "#ledger/cat/validate.ts";
 import type { CheckedIncident } from "#ledger/cat/validate.ts";
 import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts";
-import type { CallerRowsOf } from "@qti-pie/qti/level.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
 import { catLuid } from "#ledger/cat/registrations.schema.ts"
@@ -118,7 +117,7 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  readonly [K in CatRegistrationName]: ReadonlyArray<CallerRowsOf<LedgerLevel<string, AnyLearnerBinding>>[K]>;
+  readonly [K in CatRegistrationName]: ReadonlyArray<g.CallerRows<LedgerLevel<string, AnyLearnerBinding>>[K]>;
 };
 
 /**
@@ -128,7 +127,7 @@ export type CatRegistrationRows = {
  * facts at the call, its parameters the plan's facts (`plan.facts`) by relation. An application may
  * compose it into a write of its own (metis's publish), so a registration commits with what made it.
  * Each relation's rows are a relation parameter of its name, of the attributes its caller writes
- * (`g.tuplesOf`), every instant left out.
+ * (`g.tuplesOfEach`), every instant left out.
  *
  * @param delivery - The delivery level.
  * @returns The transition, one stratum of the sixteen inserts.
@@ -153,44 +152,32 @@ export const catRegistrationRecordOf = (delivery: DeliveryLevel) => {
     CatSectionRequestUsagedata,
   } = delivery.relations;
 
+  /**
+   * The sixteen relations a registration writes, each from its own relation parameter.
+   */
+  const written = [
+    CatSection,
+    CatSectionEnd,
+    CatSectionIncident,
+    CatSectionIncidentDescription,
+    CatSectionIncidentInvalid,
+    CatSectionIncidentMinor,
+    CatSectionIncidentStatus,
+    CatSectionMoment,
+    CatSectionRead,
+    CatSectionReadItem,
+    CatSectionReadMetadata,
+    CatSectionReadSection,
+    CatSectionReadUsagedata,
+    CatSectionRequest,
+    CatSectionRequestMetadata,
+    CatSectionRequestUsagedata,
+  ] as const;
+
   return g
     .transition(delivery.layer)
-    .params({
-      CatSection: g.tuplesOf(CatSection),
-      CatSectionEnd: g.tuplesOf(CatSectionEnd),
-      CatSectionIncident: g.tuplesOf(CatSectionIncident),
-      CatSectionIncidentDescription: g.tuplesOf(CatSectionIncidentDescription),
-      CatSectionIncidentInvalid: g.tuplesOf(CatSectionIncidentInvalid),
-      CatSectionIncidentMinor: g.tuplesOf(CatSectionIncidentMinor),
-      CatSectionIncidentStatus: g.tuplesOf(CatSectionIncidentStatus),
-      CatSectionMoment: g.tuplesOf(CatSectionMoment),
-      CatSectionRead: g.tuplesOf(CatSectionRead),
-      CatSectionReadItem: g.tuplesOf(CatSectionReadItem),
-      CatSectionReadMetadata: g.tuplesOf(CatSectionReadMetadata),
-      CatSectionReadSection: g.tuplesOf(CatSectionReadSection),
-      CatSectionReadUsagedata: g.tuplesOf(CatSectionReadUsagedata),
-      CatSectionRequest: g.tuplesOf(CatSectionRequest),
-      CatSectionRequestMetadata: g.tuplesOf(CatSectionRequestMetadata),
-      CatSectionRequestUsagedata: g.tuplesOf(CatSectionRequestUsagedata),
-    })
-    .changes((u, p) => [
-      u.insert(CatSection, p.CatSection),
-      u.insert(CatSectionEnd, p.CatSectionEnd),
-      u.insert(CatSectionIncident, p.CatSectionIncident),
-      u.insert(CatSectionIncidentDescription, p.CatSectionIncidentDescription),
-      u.insert(CatSectionIncidentInvalid, p.CatSectionIncidentInvalid),
-      u.insert(CatSectionIncidentMinor, p.CatSectionIncidentMinor),
-      u.insert(CatSectionIncidentStatus, p.CatSectionIncidentStatus),
-      u.insert(CatSectionMoment, p.CatSectionMoment),
-      u.insert(CatSectionRead, p.CatSectionRead),
-      u.insert(CatSectionReadItem, p.CatSectionReadItem),
-      u.insert(CatSectionReadMetadata, p.CatSectionReadMetadata),
-      u.insert(CatSectionReadSection, p.CatSectionReadSection),
-      u.insert(CatSectionReadUsagedata, p.CatSectionReadUsagedata),
-      u.insert(CatSectionRequest, p.CatSectionRequest),
-      u.insert(CatSectionRequestMetadata, p.CatSectionRequestMetadata),
-      u.insert(CatSectionRequestUsagedata, p.CatSectionRequestUsagedata),
-    ]);
+    .params(g.tuplesOfEach(written))
+    .changes((u, p) => [...u.insertEach(written, p)]);
 };
 
 /**
