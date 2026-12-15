@@ -286,3 +286,29 @@ describe("every driver requires the read-back that proves its write", () => {
     assert.isFunction(built);
   });
 });
+
+describe("an end whose read found nothing to end", () => {
+  /**
+   * Programs no end that ends nothing reads: each call dies, so a test that reaches one fails.
+   */
+  const unread: Programs<never, never> = {
+    accepted: () => Effect.die("an end that ends nothing read a program"),
+    item: () => Effect.die("an end that ends nothing read a program"),
+    test: () => Effect.die("an end that ends nothing read a program"),
+  };
+  const unwritten = () => Effect.die("an end that ends nothing wrote");
+
+  it.effect("is closed at its read and never writes, though the sitting reopened since", () =>
+    Effect.gen(function* absentRead() {
+      const ended = yield* endPartGraded(
+        {
+          read: Effect.succeed<Found<SubmitRows>>({ kind: "absent" }),
+          write: (params) =>
+            Effect.flatMap(unwritten(), () => Effect.succeed({ ended: [], params })),
+        },
+        unread,
+      );
+      assert.deepStrictEqual(ended, closed);
+    }),
+  );
+});

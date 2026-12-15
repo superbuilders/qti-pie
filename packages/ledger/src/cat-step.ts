@@ -118,10 +118,11 @@ import { catValuesOf, itemResultOf, testResultOf } from "#ledger/cat-report.ts";
 import type { AnsweredItem, ReportedItem, SkippedItem } from "#ledger/cat-report.ts";
 import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
-import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
+import { endGradesOf, endGradesWith, endsNothing } from "#ledger/grading/end.ts";
 import type { EndClosed, EndParams, OwnMember, PartsEnded } from "#ledger/grading/end.ts";
 import type { SumValueOf } from "#ledger/scalars.ts";
 import {
+  closed as closedArm,
   committedOf,
   endsCommittedOf,
   gradedWrite,
@@ -2363,7 +2364,8 @@ export const catEndStep = <E, R>(env: CatEnv<E, R>, rows: CatRows, partEnd: CatE
  */
 type EndBuilt =
   | { readonly _tag: "end"; readonly params: EndParams }
-  | { readonly _tag: "cat"; readonly params: EndParams & CatParams };
+  | { readonly _tag: "cat"; readonly params: EndParams & CatParams }
+  | Closed;
 
 /**
  * A part's end, graded in TypeScript and written in one statement: its end read and its CAT read,
@@ -2409,15 +2411,17 @@ export const catEndPart = <Outcome extends PartsEnded, E, W extends WriteFailure
     {
       read: Effect.all({ cat: call.cat, end: call.read }),
       write: (built) =>
-        Effect.flatMap(
-          built._tag === "cat" ? call.catWrite(built.params) : call.write(built.params),
-          (outcome) => endsCommittedOf(outcome, outcome.ended),
-        ),
+        built._tag === "closed"
+          ? Effect.succeed(built)
+          : Effect.flatMap(
+              built._tag === "cat" ? call.catWrite(built.params) : call.write(built.params),
+              (outcome) => endsCommittedOf(outcome, outcome.ended),
+            ),
     },
     ({ cat, end }) =>
       Effect.gen(function* catEnding() {
-        if (end.kind === "absent") {
-          return { _tag: "end", params: noEnd } as const;
+        if (endsNothing(end)) {
+          return closedArm;
         }
 
         const graded = yield* endGradesOf(end.rows, env.programs);

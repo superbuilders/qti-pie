@@ -35,12 +35,13 @@ import { Effect, Option, Schema } from "effect";
 import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
 import {
+  closed,
   committedOf,
   endsCommittedOf,
   gradedWrite,
   type WriteFailure,
 } from "#ledger/grading/shell.ts";
-import type { Found } from "#ledger/grading/shell.ts";
+import type { Closed, Committed, Found } from "#ledger/grading/shell.ts";
 import {
   builtInStatus,
   sittingInputOf,
@@ -582,6 +583,19 @@ const movedGraded = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   );
 
 /**
+ * Whether an end's read found nothing to end: no open candidate session of the sitting (`absent`),
+ * or no unended part through the one it names (`ending` empty). Such an end is closed at its read
+ * and never writes: its grade graded no part, so a write the state reopened under (a concurrent
+ * entry resuming the sitting) would end parts no grade read and be refused raw by "Ended on a
+ * read", where the end is closed (lane LA2's Neon review, 2026-12-15).
+ *
+ * @param found - The end's read.
+ * @returns Whether it ends nothing.
+ */
+export const endsNothing = (found: Found<SubmitRows>): found is { readonly kind: "absent" } =>
+  found.kind === "absent" || found.rows.ending.length === 0;
+
+/**
  * An end through a part, graded in TypeScript: the application's end read
  * (`#ledger/grading/reads.schema.ts` endInputsOf), the pure grades of the parts it ends
  * ({@link endParamsOf}), and the application's graded end write
@@ -599,7 +613,8 @@ const movedGraded = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
  *
  * @param call - The application's read and write.
  * @param call.read - Its end read, served clocked, its one row `found`, or `absent` where the
- *   sitting has no open candidate session.
+ *   sitting has no open candidate session; a read that ends nothing ({@link endsNothing}) is
+ *   closed and writes nothing.
  * @param call.write - Its write, given the grades' parameters, answering at least `ended`.
  * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
  * @returns The committed end, every part it ended beside the write's outcome; or the closed arm,
@@ -612,13 +627,26 @@ export const endPartGraded = <Outcome extends PartsEnded, E, W extends WriteFail
   },
   programs: Programs<E, PR>,
 ) =>
-  movedGraded(
+  gradedWrite<
+    Found<SubmitRows>,
+    EndParams | Closed,
+    Committed<readonly [Outcome["ended"][number], ...Outcome["ended"][number][]], Outcome> | Closed,
+    E,
+    W,
+    RR,
+    WR,
+    PR
+  >(
     {
       read: call.read,
       write: (params) =>
-        Effect.flatMap(call.write(params), (outcome) => endsCommittedOf(outcome, outcome.ended)),
+        "_tag" in params
+          ? Effect.succeed(params)
+          : Effect.flatMap(call.write(params), (outcome) =>
+              endsCommittedOf(outcome, outcome.ended),
+            ),
     },
-    programs,
+    (found) => (endsNothing(found) ? Effect.succeed(closed) : endParamsOf(found.rows, programs)),
   );
 
 /**
