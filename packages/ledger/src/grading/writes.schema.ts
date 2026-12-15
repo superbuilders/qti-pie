@@ -590,7 +590,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .atom(attempt, { at, package: pkg, path: item, stage })
           .atom(graded, { package: pkg, path: item, prior: read })
           .atom(f.ProcessedAttempt, { at: prior, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(prior), read))
+          .select(g.eq(prior, read))
           .project({ at, child, package: pkg, path: item, prior, stage });
       }),
       u.insert(f.GradedFirst, (r, q) => {
@@ -908,7 +908,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
         .atom(closingAt, { package: pkg, path, stage })
         .atom(graded, { package: pkg, path, saved: read })
         .atom(f.ResponseSnapshot, { at: saved, child, kind: "save", package: pkg, path, stage })
-        .select(g.eq(g.epochMicros(saved), read))
+        .select(g.eq(saved, read))
         .project({ package: pkg, path, saved, stage });
     });
 
@@ -1005,7 +1005,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ends, { part, stage })
           .atom(pending, { at: read, package: pkg, part, path: item })
           .atom(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(at), read))
+          .select(g.eq(at, read))
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndRead, (r, p) => {
@@ -1247,7 +1247,7 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ending, { package: pkg, part, stage })
           .atom(pending, { at: read, package: pkg, part, path: item })
           .atom(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(at), read))
+          .select(g.eq(at, read))
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndPending, (r, p) => {
@@ -1475,14 +1475,14 @@ export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
 );
 
 /**
- * The strata of an answer or a skip in an individual part through its grades: the attempt, its
- * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over the
- * call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
- * response the values in force hide holding none), which ends every part a move into a later part
- * leaves, a skip's default submission, and, after it, what each of those ends submits and the grade
- * of every attempt the write inserted, the answer's among them ({@link closeOf}), and the answer's
- * sign of presence (`#ledger/sitting-programs.schema.ts` presenceAt, at the database's clock, the
- * transaction's instant).
+ * The strata of an answer or a skip in an individual part through its grades: the attempt and the
+ * move (`#ledger/sitting-programs.schema.ts` answerAttempt, over the call's `sittings`, `item`,
+ * `given` and `next`), which ends every part a move into a later part leaves, and a skip's default
+ * submission, with what each of those ends submits ({@link closeOf}); one stratum after, the
+ * attempt's values at the exact key of the attempt the first added (`#ledger/sitting-programs.schema.ts`
+ * snapshotValues, the value lists, the responses the grade graded, a response the values in force
+ * hide holding none) and the answer's sign of presence (`#ledger/sitting-programs.schema.ts`
+ * presenceAt); then the grade of every attempt the write inserted, the answer's among them.
  *
  * @param delivery - The Delivery level.
  * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
@@ -1524,11 +1524,11 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, stage });
       }),
     ]);
-  const answer = g.parallel(answerAttempt, snapshotValues, defaults);
+  const answer = g.parallel(answerAttempt, defaults);
 
   const built = g.sequential(
     g.parallel(answer, closeOf(delivery)),
-    presenceAt,
+    g.parallel(snapshotValues, presenceAt),
     gradesOf(delivery).grades,
   );
 
@@ -1708,10 +1708,10 @@ export const evaluationGradedOf = perLevel((delivery: DeliveryLevel) => {
  * An answer or a skip of an item stage's item, graded, over a Delivery level: the attempt of the
  * item session of the call's `package` and `path` in one of the call's `sittings` that is an item
  * stage (`ItemStage`) and takes another attempt (`ItemSessionOpen`, under the stage's
- * `StageControl`), its values (the call's `singles`, `multiples`, `ordereds` and `fields`, the
- * responses the grade graded), its default submission where the grade graded its defaults
- * (`submittedDefaults`), and, one stratum after it, its grade ({@link gradesOf}, the sitting
- * writes' one). An item stage is no test's sitting: it ends no part and runs no test outcome
+ * `StageControl`), its default submission where the grade graded its defaults
+ * (`submittedDefaults`), and, one stratum after it, its values at the exact key of the attempt it
+ * added (the call's `singles`, `multiples`, `ordereds` and `fields`, the responses the grade
+ * graded) beside its grade ({@link gradesOf}, the sitting writes' one). An item stage is no test's sitting: it ends no part and runs no test outcome
  * processing, so nothing settles it. A session that takes no other attempt writes nothing. The
  * grade admitted the answer: a refused one is never written.
  *
@@ -1748,27 +1748,8 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   const answer = g
     .transition(delivery.layer)
     .params({
-      fields: g.relationParam({
-        field: f.SnapshotRecord.heading.field,
-        value: f.SnapshotRecord.heading.value,
-        variable: f.SnapshotRecord.heading.variable,
-      }),
-      multiples: g.relationParam({
-        count: f.SnapshotMultiple.heading.count,
-        value: f.SnapshotMultiple.heading.value,
-        variable: f.SnapshotMultiple.heading.variable,
-      }),
-      ordereds: g.relationParam({
-        place: f.SnapshotOrdered.heading.place,
-        value: f.SnapshotOrdered.heading.value,
-        variable: f.SnapshotOrdered.heading.variable,
-      }),
       package: f.ItemStage.heading.package,
       path: f.ItemStage.heading.path,
-      singles: g.relationParam({
-        value: f.SnapshotSingle.heading.value,
-        variable: f.SnapshotSingle.heading.variable,
-      }),
       sittings: g.relationParam(sittingHeading),
       submittedDefaults: g.relationParam({
         package: f.ResponseSnapshot.heading.package,
@@ -1788,62 +1769,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .atom(pin.mapping, bindings)
           .atom(session, { package: pkg, path, stage })
           .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
-      }),
-      u.insert(f.SnapshotSingle, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
-        const given = p.singles;
-        const { value, variable } = r.vars({ given: given }).given;
-
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(session, { package: pkg, path, stage })
-          .atom(given, { value, variable })
-          .project({ child, package: pkg, path, stage, value, variable });
-      }),
-      u.insert(f.SnapshotMultiple, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
-        const given = p.multiples;
-        const { count, value, variable } = r.vars({ given: given }).given;
-
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(session, { package: pkg, path, stage })
-          .atom(given, { count, value, variable })
-          .project({ child, count, package: pkg, path, stage, value, variable });
-      }),
-      u.insert(f.SnapshotOrdered, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
-        const given = p.ordereds;
-        const { place, value, variable } = r.vars({ given: given }).given;
-
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(session, { package: pkg, path, stage })
-          .atom(given, { place, value, variable })
-          .project({ child, package: pkg, path, place, stage, value, variable });
-      }),
-      u.insert(f.SnapshotRecord, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
-        const given = p.fields;
-        const { field, value, variable } = r.vars({ given: given }).given;
-
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(session, { package: pkg, path, stage })
-          .atom(given, { field, value, variable })
-          .project({ child, field, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.DefaultSubmission, (r, p) => {
         const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
@@ -1877,7 +1802,118 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
       ),
     ]);
 
-  const built = g.sequential(answer, gradesOf(delivery).grades);
+  /**
+   * The attempt's values, one stratum after it: each cardinality's rows from its list (the responses
+   * the grade graded) at the exact key of the attempt the call added for the session of the call's
+   * `package` and `path` in one of its `sittings` (`g.added`), so an attempt the session's gate
+   * refused has none. "Value in its header" holds each to its attempt.
+   */
+  const values = g
+    .transition(delivery.layer)
+    .params({
+      fields: g.relationParam({
+        field: f.SnapshotRecord.heading.field,
+        value: f.SnapshotRecord.heading.value,
+        variable: f.SnapshotRecord.heading.variable,
+      }),
+      multiples: g.relationParam({
+        count: f.SnapshotMultiple.heading.count,
+        value: f.SnapshotMultiple.heading.value,
+        variable: f.SnapshotMultiple.heading.variable,
+      }),
+      ordereds: g.relationParam({
+        place: f.SnapshotOrdered.heading.place,
+        value: f.SnapshotOrdered.heading.value,
+        variable: f.SnapshotOrdered.heading.variable,
+      }),
+      package: f.ItemStage.heading.package,
+      path: f.ItemStage.heading.path,
+      singles: g.relationParam({
+        value: f.SnapshotSingle.heading.value,
+        variable: f.SnapshotSingle.heading.variable,
+      }),
+      sittings: g.relationParam(sittingHeading),
+    })
+    .changes((u) => [
+      u.insert(f.SnapshotSingle, (r, p) => {
+        const { stage } = r.vars({ valuedSitting: p.sittings }).valuedSitting;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
+        const given = p.singles;
+        const { value, variable } = r.vars({ given: given }).given;
+
+        return r
+          .atom(p.sittings, { stage })
+          .atom(g.added(f.ResponseSnapshot), {
+            at,
+            child,
+            kind: SnapshotKind.value.attempt,
+            package: p.package,
+            path: p.path,
+            stage,
+          })
+          .atom(given, { value, variable })
+          .project({ at, child, package: p.package, path: p.path, stage, value, variable });
+      }),
+      u.insert(f.SnapshotMultiple, (r, p) => {
+        const { stage } = r.vars({ valuedSitting: p.sittings }).valuedSitting;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
+        const given = p.multiples;
+        const { count, value, variable } = r.vars({ given: given }).given;
+
+        return r
+          .atom(p.sittings, { stage })
+          .atom(g.added(f.ResponseSnapshot), {
+            at,
+            child,
+            kind: SnapshotKind.value.attempt,
+            package: p.package,
+            path: p.path,
+            stage,
+          })
+          .atom(given, { count, value, variable })
+          .project({ at, child, count, package: p.package, path: p.path, stage, value, variable });
+      }),
+      u.insert(f.SnapshotOrdered, (r, p) => {
+        const { stage } = r.vars({ valuedSitting: p.sittings }).valuedSitting;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
+        const given = p.ordereds;
+        const { place, value, variable } = r.vars({ given: given }).given;
+
+        return r
+          .atom(p.sittings, { stage })
+          .atom(g.added(f.ResponseSnapshot), {
+            at,
+            child,
+            kind: SnapshotKind.value.attempt,
+            package: p.package,
+            path: p.path,
+            stage,
+          })
+          .atom(given, { place, value, variable })
+          .project({ at, child, package: p.package, path: p.path, place, stage, value, variable });
+      }),
+      u.insert(f.SnapshotRecord, (r, p) => {
+        const { stage } = r.vars({ valuedSitting: p.sittings }).valuedSitting;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
+        const given = p.fields;
+        const { field, value, variable } = r.vars({ given: given }).given;
+
+        return r
+          .atom(p.sittings, { stage })
+          .atom(g.added(f.ResponseSnapshot), {
+            at,
+            child,
+            kind: SnapshotKind.value.attempt,
+            package: p.package,
+            path: p.path,
+            stage,
+          })
+          .atom(given, { field, value, variable })
+          .project({ at, child, field, package: p.package, path: p.path, stage, value, variable });
+      }),
+    ]);
+
+  const built = g.sequential(answer, g.parallel(values, gradesOf(delivery).grades));
 
   return declaring(built, [target, gradesOf(delivery)]);
 });
