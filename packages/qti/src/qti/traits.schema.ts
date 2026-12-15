@@ -1,9 +1,18 @@
-import * as g from "@bjornpagen/grizzle/schema"
+/**
+ * The traits of the items a test's members name (design.md §(a), `ItemRefTrait`): what each item
+ * is, read off its own facts, and the two laws that hold a test's stated traits equal to them.
+ * A test's publish states each member's traits at the test's own package, the item's package
+ * sealed, so delivery's cross-document rules read the test's package alone; these laws hold that
+ * statement sound ("Trait of its item") and complete ("Every trait stated"), whichever package
+ * holds the item.
+ *
+ * @module
+ */
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { DeclarationName, ItemMode, TypedDeclarationName } from "#qti/qti/declarations.schema.ts"
 import { Interaction } from "#qti/qti/interactions.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
-import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
 import { ItemTraitKind } from "#qti/qti/rosters.schema.ts"
 import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts"
 
@@ -11,7 +20,7 @@ import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts"
  * Each stated trait of a test member, beside the item the member names: the side "Trait of its
  * item" holds to {@link ItemTrait}.
  */
-export const ItemRefTraitItem = g.derivedRelation(
+export const ItemRefTraitItem = gSchema.derivedRelation(
   "ItemRefTraitItem",
   (r) => {
     const { package: pkg, path, start, trait } = r.vars({ stated: ItemRefTrait }).stated;
@@ -31,16 +40,15 @@ export const ItemRefTraitItem = g.derivedRelation(
  * type `float`; `ItemTrait`, each trait of an item document, one rule per trait; and `ItemRefItemTrait`,
  * each trait of the item a test member names.
  *
- * @param stored - The stored level the traits are read over.
  * @returns The traits level's relations, in its order, and its laws.
  */
-export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>) => {
+export const traitsOf = () => {
   /**
    * The item documents that declare `SCORE` an outcome of cardinality `single` and base type `float`
    * (reading `cat-score-declared`, CAT 1.0 IG §4.3.1: "The SCORE outcome variable must be declared
    * in the item"). An item that declares none is `unscored`.
    */
-  const ScoredItem = g.derivedRelationKeyed("ScoredItem", (r) => {
+  const ScoredItem = gSchema.derivedRelationKeyed("ScoredItem", (r) => {
     const { package: pkg, path, start } = r.vars({ score: DeclarationName }).score;
 
     return r
@@ -62,7 +70,7 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
    * interaction, `fileDeclaration` where it declares a variable of base type `file`, and `unscored`
    * where it declares no `SCORE` ({@link ScoredItem}).
    */
-  const ItemTrait = g
+  const ItemTrait = gSchema
     .derivedRelationKeyed(
       "ItemTrait",
       (r) => {
@@ -123,7 +131,7 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
    * to `ItemRefTrait`. It reads the item's package, sealed at its founding, at the key the member's
    * containment into `Document` names.
    */
-  const ItemRefItemTrait = g.derivedRelation(
+  const ItemRefItemTrait = gSchema.derivedRelation(
     "ItemRefItemTrait",
     (r) => {
       const { document, itemPackage, package: pkg, path, start } = r.vars({ member: TestMember }).member;
@@ -142,22 +150,22 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
    */
   const lawsByName = {
     "Every trait stated": declared("Every trait stated", [
-      g.inclusion(
-        "ItemRefItemTrait_package_path_start_trait_in_ItemRefTrait", g.hidden, g.on(ItemRefItemTrait, (x) => [x.package, x.path, x.start, x.trait]),
-        g.on(ItemRefTrait, (x) => [x.package, x.path, x.start, x.trait]),
+      gSchema.inclusion(
+        "ItemRefItemTrait_package_path_start_trait_in_ItemRefTrait", gSchema.hidden, gSchema.on(ItemRefItemTrait, (x) => [x.package, x.path, x.start, x.trait]),
+        gSchema.on(ItemRefTrait, (x) => [x.package, x.path, x.start, x.trait]),
       ),
     ]),
     "Trait of its item": declared("Trait of its item", [
-      g.inclusion(
-        "ItemRefTraitItem_itemPackage_document_trait_in_ItemTrait", g.hidden, g.on(ItemRefTraitItem, (x) => [x.itemPackage, x.document, x.trait]),
-        g.on(ItemTrait, (x) => [x.package, x.path, x.trait]),
+      gSchema.inclusion(
+        "ItemRefTraitItem_itemPackage_document_trait_in_ItemTrait", gSchema.hidden, gSchema.on(ItemRefTraitItem, (x) => [x.itemPackage, x.document, x.trait]),
+        gSchema.on(ItemTrait, (x) => [x.package, x.path, x.trait]),
       ),
     ]),
   } as const;
 
   return {
-    relations: [ScoredItem, ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
     laws: Object.values(lawsByName).flat(),
+    relations: [ScoredItem, ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
   };
 };
 

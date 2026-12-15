@@ -1,9 +1,9 @@
 /**
  * A sitting's pending grades completed in TypeScript once replies to their demands are recorded
- * (D7, D8): the completion read (`#ledger/grading/reads.ts` evaluationInputsOf), the rebuild of
+ * (D7, D8): the completion read (`#ledger/grading/reads.schema.ts` evaluationInputsOf), the rebuild of
  * each grade's input as of the read its pending grade was computed from ("Graded on a read",
  * "Ended on a read"), the grade again with the replies in, and the parameters of the graded
- * evaluation write (`#ledger/grading/writes.ts` evaluationGradedOf), built from the grades alone.
+ * evaluation write (`#ledger/grading/writes.schema.ts` evaluationGradedOf), built from the grades alone.
  *
  * - **An ended sitting** (its last part's end, `SittingEnd`): its end's grade rebuilt whole, as of
  *   that end's `EndRead` (the members its end closed, those it read as pending, those an earlier
@@ -23,11 +23,10 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { cellOf, feedbackOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
-import type { SittingKeyValue } from "#ledger/keys.ts";
 import { gradeAnswer, gradePart, gradeSitting, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -86,7 +85,7 @@ export interface CompletionRows extends Pick<
       readonly at: bigint;
       readonly completionStatus: string;
       readonly count: { readonly count: bigint };
-      readonly package: g.Sha256;
+      readonly package: gSchema.Sha256;
       readonly path: string;
     })[];
   readonly endDurations: readonly (ItemOf & { readonly micros: bigint })[];
@@ -107,7 +106,7 @@ export interface CompletionRows extends Pick<
 export interface Reply {
   readonly at: bigint;
   readonly operator: bigint;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   readonly reply: RubricReply;
 }
@@ -120,7 +119,7 @@ export interface Reply {
 export interface Decline {
   readonly at: bigint;
   readonly operator: bigint;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
 }
 
@@ -140,7 +139,7 @@ export interface CompletionParams extends Pick<
   | "reads"
   | "unscored"
 > {
-  readonly run: readonly { readonly stage: SittingKeyValue }[];
+  readonly run: readonly { readonly stage: bigint }[];
   readonly runFields: CellRows["fields"];
   readonly runMultiples: CellRows["multiples"];
   readonly runOrdereds: CellRows["ordereds"];
@@ -272,7 +271,7 @@ const sameDigest = (scope: string, digest: { readonly sha256: string }, stored: 
 const completionParamsOf = Effect.fnUntraced(function* completionParamsOf(
   attempts: readonly GradedAttempt[],
   run: Option.Option<{
-    readonly stage: SittingKeyValue;
+    readonly stage: bigint;
     readonly test: ReadonlyMap<string, Value>;
   }>,
 ) {

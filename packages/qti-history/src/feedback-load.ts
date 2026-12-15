@@ -15,13 +15,15 @@
  */
 import { gunzipSync } from "node:zlib";
 import { regex } from "arkregex";
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Duration, Effect, FileSystem, Result, Schema } from "effect";
 import type { TimebackFeedbackRow } from "#qti-history/feedback.ts";
 import { feedbackFactsOf } from "#qti-history/feedback.ts";
 import { timebackLoaderSla } from "#qti-history/logins.schema.ts";
-// PENDING(generate): the generated pairs beside logins.schema.ts and writes-feedback.schema.ts,
-// which `grizzle generate` writes; until then these two imports do not resolve.
+/**
+ * PENDING(generate): the generated pairs beside logins.schema.ts and writes-feedback.schema.ts,
+ * which `grizzle generate` writes; until then this import and the next do not resolve.
+ */
 import { loader_app } from "#qti-history/logins.schema.g.js";
 import { feedbackLoad } from "#qti-history/writes-feedback.schema.g.js";
 
@@ -175,7 +177,7 @@ export interface FeedbackLoaded {
 export const loadFeedback = (files: ReadonlyArray<string>) =>
   Effect.gen(function* loadFeedbackShards() {
     const fs = yield* FileSystem.FileSystem;
-    const loader = R.principal(loader_app.roles.loader, {});
+    const loader = gRun.principal(loader_app.roles.loader, {});
     let rows = 0;
     let calls = 0;
     let feedbackOrdinal = 0n;
@@ -184,8 +186,8 @@ export const loadFeedback = (files: ReadonlyArray<string>) =>
       if (shard.length === 0) {
         continue;
       }
-      yield* R.write(feedbackLoad, feedbackFactsOf(shard), loader).pipe(
-        R.Deadline.within(Duration.millis(timebackLoaderSla)),
+      yield* gRun.write(feedbackLoad, feedbackFactsOf(shard), loader).pipe(
+        gRun.Deadline.within(Duration.millis(timebackLoaderSla)),
       );
       rows += shard.length;
       calls += 1;

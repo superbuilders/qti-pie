@@ -287,8 +287,8 @@ const earliest = (cursors: ReadonlyArray<Cursor>, end: number): number =>
  */
 export const replaced = (text: string): string => {
   const cursors = replacedCharacters.map((character): Cursor => ({
-    character,
     at: nextOf(text, character, 0),
+    character,
   }));
   let out = "";
   let from = 0;

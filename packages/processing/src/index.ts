@@ -44,10 +44,10 @@ export type { CriterionLevel, GraderCheck } from "#processing/operator.ts";
 export {
   alphaDefinitionPrefix,
   asked,
-  graderChecks,
   inlineOperator,
   recordedOperator,
 } from "#processing/operator.ts";
+export { graderChecks } from "#processing/operator.schema.ts";
 
 export type {
   Cap,
@@ -69,14 +69,16 @@ export {
   responsePlaceholder,
   rubricBlockMismatch,
   rubricBodyOf,
-  rubricBodySource,
   rubricBlockMisfit,
-  rubricForms,
   rubricKey,
   rubricMisfit,
   rubricsOf,
   scoreOf,
 } from "#processing/rubric.ts";
+export {
+  rubricBodySource,
+  rubricForms,
+} from "#processing/rubric.schema.ts";
 
 export type { Definition } from "#processing/registry.ts";
 

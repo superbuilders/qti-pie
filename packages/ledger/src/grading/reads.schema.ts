@@ -19,9 +19,9 @@
  *   `cat-selected-presented`), so its grade reads nothing of them;
  * - `parts`: its test's parts, each by its identifier and place;
  * - `ending`: the parts the end or the move would end now, each unended, by place;
- * - `closing`: the members their ends would submit now (`#ledger/sitting-queries.ts` closingOf, the
+ * - `closing`: the members their ends would submit now (`#ledger/sitting-queries.schema.ts` closingOf, the
  *   close rule the write holds its attempts to), by item document;
- * - `saves`: each item session's latest save with its values (`#ledger/saved-rows.ts`);
+ * - `saves`: each item session's latest save with its values (`#ledger/saved-rows.schema.ts`);
  * - `attempts`: each item session's latest attempt as it stands, processed or not, with its values
  *   (`#ledger/attempt-rows.ts`) and the save it submitted or its default submission: a member's
  *   prior, and a carried member's outcomes and responses;
@@ -40,7 +40,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { attemptRowsOf, processingOf } from "#ledger/attempt-rows.schema.ts";
 import { learnerPinOf, PriorGrade, Submission } from "#ledger/ledger.schema.ts";
@@ -197,7 +197,7 @@ export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r
           .atom(CatTestOutcomeLatest, { child, o, s, section, stage, target })
-          .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+          .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
           .project({ child, o, s, section, stage, target });
       })
       .nest(
@@ -219,7 +219,7 @@ export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
                 .project({ v, value });
             }),
         },
-        g.many,
+        gSchema.many,
       )
       .nest(
         {
@@ -240,7 +240,7 @@ export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
                 .project({ field, v });
             }),
         },
-        g.many,
+        gSchema.many,
       );
 
   /**
@@ -264,7 +264,7 @@ export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r
           .atom(CatItemOutcomeLatest, { child, o, package: pkg, path, s, section, stage, target })
-          .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+          .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
           .project({ child, o, package: pkg, path, s, section, stage, target });
       })
       .nest(
@@ -286,7 +286,7 @@ export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
                 .project({ v, value });
             }),
         },
-        g.many,
+        gSchema.many,
       )
       .nest(
         {
@@ -307,7 +307,7 @@ export const sittingReadsOf = perLevel((delivery: DeliveryLevel) => {
                 .project({ field, v });
             }),
         },
-        g.many,
+        gSchema.many,
       );
 
   const built = {
@@ -363,7 +363,7 @@ const submissionOf = perLevel((delivery: DeliveryLevel) => {
     SubmittedSave,
   } = delivery.relations;
 
-  const state = g
+  const state = gSchema
     .query("submissionState", delivery.layer)
     .rule((r) => {
       const {
@@ -409,7 +409,7 @@ const submissionOf = perLevel((delivery: DeliveryLevel) => {
       return r
         .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(SubmittedSave, { at, child, package: pkg, path, stage }),
             r.antijoin(DefaultSubmission, { at, child, package: pkg, path, stage }),
           ),
@@ -490,7 +490,7 @@ const priorOf = perLevel((delivery: DeliveryLevel) => {
     SnapshotSingle,
   } = delivery.relations;
 
-  const state = g
+  const state = gSchema
     .query("priorState", delivery.layer)
     .rule((r) => {
       const {
@@ -628,7 +628,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
 
   const built = (c: DeliveryRead, sitting: SittingTerms) =>
     c
-      .rule((r, p) => {
+      .rule((r) => {
         const {
           at,
           child,
@@ -668,9 +668,9 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
           })
           .atom(priors.state.bind({}), { at, child, package: pkg, path, stage, state: prior })
           .select(
-            g.and(
-              g.eq(child, sitting.child),
-              g.eq(stage, sitting.stage),
+            gSchema.and(
+              gSchema.eq(child, sitting.child),
+              gSchema.eq(stage, sitting.stage),
               r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
             ),
           )
@@ -688,7 +688,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             submission: submitted,
           });
       })
-      .rule((r, p) => {
+      .rule((r) => {
         const { at, child, stage, part } = r.vars({ ending: PartEnd }).ending;
         const { package: pkg, path } = r.vars({ endAttempt: ResponseSnapshot }).endAttempt;
         const { package: testPackage, path: test } = r.vars({ endTest: TestSession }).endTest;
@@ -731,7 +731,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             state: submitted,
           })
           .atom(priors.state.bind({}), { at, child, package: pkg, path, stage, state: prior })
-          .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+          .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
           .project({
             at,
             child,
@@ -746,7 +746,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             submission: submitted,
           });
       })
-      .rule((r, p) => {
+      .rule((r) => {
         const {
           at,
           child,
@@ -788,7 +788,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
             state: submitted,
           })
           .atom(priors.state.bind({}), { at, child, package: pkg, path, stage, state: prior })
-          .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+          .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
           .project({
             at,
             child,
@@ -805,8 +805,9 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .nest(
         {
-          ends: (c, pending) =>
-            c.rule((r, p) => {
+          demands: attempt.demands,
+          ends: (nested, pending) =>
+            nested.rule((r) => {
               const { part } = r.vars({ ownEnd: PartEnd }).ownEnd;
               const { package: testPackage, path: test } = r.vars({ ownTest: TestSession }).ownTest;
 
@@ -832,8 +833,10 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ part });
             }),
-          pendingIn: (c, pending) =>
-            c.rule((r, p) => {
+          multiple: attempt.multiple,
+          ordered: attempt.ordered,
+          pendingIn: (nested, pending) =>
+            nested.rule((r) => {
               const { part } = r.vars({ pendingEnd: EndPending }).pendingEnd;
 
               return r
@@ -847,26 +850,23 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ part });
             }),
-          demands: attempt.demands,
-          priorSingle: priors.values.single,
           priorMultiple: priors.values.multiple,
           priorOrdered: priors.values.ordered,
           priorRecord: priors.values.record,
-          savedSingle: submission.saved.single,
+          priorSingle: priors.values.single,
+          record: attempt.record,
           savedMultiple: submission.saved.multiple,
           savedOrdered: submission.saved.ordered,
           savedRecord: submission.saved.record,
+          savedSingle: submission.saved.single,
           single: attempt.single,
-          multiple: attempt.multiple,
-          ordered: attempt.ordered,
-          record: attempt.record,
         },
-        g.many,
+        gSchema.many,
       )
       .nest(
         {
-          count: (c, pending) =>
-            c.rule((r, p) => {
+          count: (nested, pending) =>
+            nested.rule((r) => {
               const { at } = r.vars({ countedBefore: CountedAttempt }).countedBefore;
 
               return r
@@ -877,16 +877,31 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                   path: pending.path,
                   stage: pending.stage,
                 })
-                .select(g.lt(at, pending.at))
+                .select(gSchema.lt(at, pending.at))
                 .project({ count: r.count() });
             }),
         },
-        g.one,
+        gSchema.one,
       )
       .nest(
         {
-          evaluations: (c, pending) =>
-            c.rule((r, p) => {
+          declines: (nested, pending) =>
+            nested.rule((r) => {
+              const { operator } = r.vars({ pendingDecline: OperatorDecline }).pendingDecline;
+
+              return r
+                .atom(OperatorDecline, {
+                  at: pending.at,
+                  child: pending.child,
+                  operator,
+                  package: pending.package,
+                  path: pending.path,
+                  stage: pending.stage,
+                })
+                .project({ operator });
+            }),
+          evaluations: (nested, pending) =>
+            nested.rule((r) => {
               const { evaluated, operator, reply } = r.vars({
                 pendingReply: OperatorEvaluation,
               }).pendingReply;
@@ -904,8 +919,27 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ evaluated, operator, reply });
             }),
-          levels: (c, pending) =>
-            c.rule((r, p) => {
+          feedbacks: (nested, pending) =>
+            nested.rule((r) => {
+              const { evaluated, feedback, operator } = r.vars({
+                pendingFeedback: OperatorFeedback,
+              }).pendingFeedback;
+
+              return r
+                .atom(OperatorFeedback, {
+                  at: pending.at,
+                  child: pending.child,
+                  evaluated,
+                  feedback,
+                  operator,
+                  package: pending.package,
+                  path: pending.path,
+                  stage: pending.stage,
+                })
+                .project({ evaluated, feedback, operator });
+            }),
+          levels: (nested, pending) =>
+            nested.rule((r) => {
               const { criterion, evaluated, level, operator } = r.vars({
                 pendingLevel: OperatorLevel,
               }).pendingLevel;
@@ -924,42 +958,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ criterion, evaluated, level, operator });
             }),
-          declines: (c, pending) =>
-            c.rule((r, p) => {
-              const { operator } = r.vars({ pendingDecline: OperatorDecline }).pendingDecline;
-
-              return r
-                .atom(OperatorDecline, {
-                  at: pending.at,
-                  child: pending.child,
-                  operator,
-                  package: pending.package,
-                  path: pending.path,
-                  stage: pending.stage,
-                })
-                .project({ operator });
-            }),
-          feedbacks: (c, pending) =>
-            c.rule((r, p) => {
-              const { evaluated, feedback, operator } = r.vars({
-                pendingFeedback: OperatorFeedback,
-              }).pendingFeedback;
-
-              return r
-                .atom(OperatorFeedback, {
-                  at: pending.at,
-                  child: pending.child,
-                  evaluated,
-                  feedback,
-                  operator,
-                  package: pending.package,
-                  path: pending.path,
-                  stage: pending.stage,
-                })
-                .project({ evaluated, feedback, operator });
-            }),
         },
-        g.many,
+        gSchema.many,
       );
 
   return declaring(built, [attemptRowsOf(delivery), processing, submission, priors]);
@@ -970,7 +970,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
  * `#ledger/sitting-queries.schema.ts` closeReadsOf): the members, the save, attempt, count,
  * duration, context and pending rows of the sitting its row carries, which the CAT read attaches
  * too, for the run of the test's outcome processing a submission's report carries
- * (`#ledger/cat-reads.ts`), each member's latest attempt with where its processing stands and what
+ * (`#ledger/cat-reads.schema.ts`), each member's latest attempt with where its processing stands and what
  * it submitted in its head (`processing`, `submission`) and its own and its submitted save's values
  * attached.
  *
@@ -997,7 +997,7 @@ export const endReadsOf = perLevel((delivery: DeliveryLevel) => {
   const built = {
     attempts: (c: DeliveryRead, sitting: SittingTerms) =>
       c
-        .rule((r, p) => {
+        .rule((r) => {
           const {
             at,
             child,
@@ -1023,7 +1023,7 @@ export const endReadsOf = perLevel((delivery: DeliveryLevel) => {
               stage,
               state: submitted,
             })
-            .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+            .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
             .project({
               at,
               child,
@@ -1036,16 +1036,16 @@ export const endReadsOf = perLevel((delivery: DeliveryLevel) => {
         })
         .nest(
           {
-            single: attempt.single,
             multiple: attempt.multiple,
             ordered: attempt.ordered,
             record: attempt.record,
-            savedSingle: submission.saved.single,
             savedMultiple: submission.saved.multiple,
             savedOrdered: submission.saved.ordered,
             savedRecord: submission.saved.record,
+            savedSingle: submission.saved.single,
+            single: attempt.single,
           },
-          g.many,
+          gSchema.many,
         ),
     contextsOf,
     countsOf,
@@ -1086,7 +1086,7 @@ type SourceParams<Source> = (Source extends { readonly sittings: infer S } ? Par
  * own. Its rules are typed over its own alone ({@link openParams}), and its source's are bound by
  * name (`#ledger/sittings-query.schema.ts` rowsAt).
  */
-type Over<Source, R extends g.AnyQueryProgram> = Omit<R, "params"> & {
+type Over<Source, R extends gSchema.AnyQueryProgram> = Omit<R, "params"> & {
   readonly params: {
     readonly [K in keyof (SourceParams<Source> & R["params"])]: (SourceParams<Source> &
       R["params"])[K];
@@ -1103,9 +1103,9 @@ type Over<Source, R extends g.AnyQueryProgram> = Omit<R, "params"> & {
  * @returns The source's parameter declarations, typed as none.
  */
 const openParams = (source: {
-  readonly parts?: g.AnyQueryProgram;
-  readonly sittings: g.AnyQueryProgram;
-}): g.NoParams => ({ ...source.sittings.params, ...source.parts?.params });
+  readonly parts?: gSchema.AnyQueryProgram;
+  readonly sittings: gSchema.AnyQueryProgram;
+}): gSchema.NoParams => ({ ...source.sittings.params, ...source.parts?.params });
 
 /**
  * The learner of a read's rule, the session's own: the binding's mapping read at the session's
@@ -1130,7 +1130,7 @@ const learnerOf = (
  * The parts an end through the part `through` names (its `qti-test-part` identifier) would end in a
  * sitting of the source's, by their places: each of the source's parts (its parts query, of the
  * session's learner's sittings) of the sitting's test up to and including that one that has not
- * ended (`#ledger/sitting-programs.ts` endPart's).
+ * ended (`#ledger/sitting-programs.schema.ts` endPart's).
  *
  * @param queryName - The query's name.
  * @param delivery - The Delivery level.
@@ -1140,8 +1140,8 @@ const learnerOf = (
  */
 export const partsThroughOf = <
   N extends string,
-  S extends g.AnyQueryProgram,
-  P extends g.AnyQueryProgram,
+  S extends gSchema.AnyQueryProgram,
+  P extends gSchema.AnyQueryProgram,
 >(
   queryName: string,
   delivery: DeliveryLevel,
@@ -1153,7 +1153,7 @@ export const partsThroughOf = <
     () => {
       const { PartEnd, TestPart, TestSession } = delivery.relations;
 
-      const built = g
+      const built = gSchema
         .query(queryName, servedLayer(source))
         .params({ ...openParams(source), through: QtiIdentifier })
         .rule((r, p) => {
@@ -1175,7 +1175,7 @@ export const partsThroughOf = <
             .atom(TestSession, { child, package: pkg, path: test, stage })
             .atom(TestPart, { package: pkg, part: p.through, path: test, start: through })
             .atom(TestPart, { package: pkg, path: test, start: part })
-            .select(g.and(g.le(part, through), r.antijoin(PartEnd, { child, part, stage })))
+            .select(gSchema.and(gSchema.le(part, through), r.antijoin(PartEnd, { child, part, stage })))
             .project({ part, stage });
         });
 
@@ -1186,7 +1186,7 @@ export const partsThroughOf = <
 /**
  * The parts a move to the member whose item ref `next` names would end in a sitting of the
  * source's, by their places: each of the source's parts of the sitting's test before that member's
- * part that has not ended (`#ledger/sitting-programs.ts` crossedParts): the crossing, computed from
+ * part that has not ended (`#ledger/sitting-programs.schema.ts` crossedParts): the crossing, computed from
  * the read's own `next`, so the source's parts query names no member.
  *
  * @param queryName - The query's name.
@@ -1197,8 +1197,8 @@ export const partsThroughOf = <
  */
 export const partsBeforeOf = <
   N extends string,
-  S extends g.AnyQueryProgram,
-  P extends g.AnyQueryProgram,
+  S extends gSchema.AnyQueryProgram,
+  P extends gSchema.AnyQueryProgram,
 >(
   queryName: string,
   delivery: DeliveryLevel,
@@ -1207,7 +1207,7 @@ export const partsBeforeOf = <
   onceFor([partsBeforeOf, delivery, source.layer, source.sittings, source.parts], queryName, () => {
     const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
 
-    const built = g
+    const built = gSchema
       .query(queryName, servedLayer(source))
       .params({ ...openParams(source), next: QtiIdentifier })
       .rule((r, p) => {
@@ -1229,7 +1229,7 @@ export const partsBeforeOf = <
           .atom(TestSession, { child, package: pkg, path: test, stage })
           .atom(TestMember, { item: p.next, package: pkg, part: to, path: test })
           .atom(TestPart, { package: pkg, path: test, start: part })
-          .select(g.and(g.lt(part, to), r.antijoin(PartEnd, { child, part, stage })))
+          .select(gSchema.and(gSchema.lt(part, to), r.antijoin(PartEnd, { child, part, stage })))
           .project({ part, stage });
       });
 
@@ -1238,7 +1238,7 @@ export const partsBeforeOf = <
 
 /**
  * Whether a move to the member whose item ref the call's `item` names ends a part in a sitting of
- * the source's: the parts it would end (`#ledger/sitting-programs.ts` crossedParts,
+ * the source's: the parts it would end (`#ledger/sitting-programs.schema.ts` crossedParts,
  * {@link partsBeforeOf}), by place, read first, so a move that ends none reads nothing more (its
  * graded write is the move alone): one key probe of the sitting's test and of the member's item
  * ref, and one of each earlier part's end.
@@ -1251,8 +1251,8 @@ export const partsBeforeOf = <
  */
 export const moveEndingOf = <
   N extends string,
-  S extends g.AnyQueryProgram,
-  P extends g.AnyQueryProgram,
+  S extends gSchema.AnyQueryProgram,
+  P extends gSchema.AnyQueryProgram,
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
@@ -1263,7 +1263,7 @@ export const moveEndingOf = <
     () => {
       const before = partsBeforeOf("before", delivery, source);
 
-      const built = g
+      const built = gSchema
         .query("moveEnding", servedLayer(source))
         .params({ ...openParams(source), item: QtiIdentifier })
         .rule((r, p) => {
@@ -1281,7 +1281,7 @@ export const moveEndingOf = <
  * Whether an answer or a skip of the member whose item ref the call's `item` names, moving on to
  * the member `next` names, ends a part in a sitting of the source's: the parts the move would end,
  * by place ({@link moveEndingOf}), where the member answered is of an individual part, as the
- * answer's move ends them (`#ledger/sitting-programs.ts` answerAttempt); none where it is of a
+ * answer's move ends them (`#ledger/sitting-programs.schema.ts` answerAttempt); none where it is of a
  * simultaneous part, whose answer is no submission and whose move ends no part (Table 5.159.5,
  * "Submitted together" refusing its attempt alone).
  *
@@ -1292,8 +1292,8 @@ export const moveEndingOf = <
  */
 export const answerEndingOf = <
   N extends string,
-  S extends g.AnyQueryProgram,
-  P extends g.AnyQueryProgram,
+  S extends gSchema.AnyQueryProgram,
+  P extends gSchema.AnyQueryProgram,
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
@@ -1305,9 +1305,9 @@ export const answerEndingOf = <
       const { TestMember, TestPart, TestSession } = delivery.relations;
       const before = partsBeforeOf("before", delivery, source);
 
-      const built = g
+      const built = gSchema
         .query("answerEnding", servedLayer(source))
-        .params({ ...openParams(source), next: QtiIdentifier, item: QtiIdentifier })
+        .params({ ...openParams(source), item: QtiIdentifier, next: QtiIdentifier })
         .rule((r, p) => {
           const { bindings, child, mapping } = learnerOf(
             delivery,
@@ -1339,7 +1339,7 @@ export const answerEndingOf = <
 /**
  * An end's read over a Delivery level: a sitting of the source's as the grade of an end through the
  * part the call's `part` names reads it, its `ending` the parts that end would end
- * (`#ledger/sitting-programs.ts` endPart, {@link partsThroughOf}) and its `closing` the members
+ * (`#ledger/sitting-programs.schema.ts` endPart, {@link partsThroughOf}) and its `closing` the members
  * their ends would submit: the close of the source's parts (`#ledger/sitting-queries.schema.ts`
  * closeReadsOf, its served form) restricted to the members of the parts this end ends. The close
  * rule judges each part alone (each of its rules a member of one part), so those are the members
@@ -1356,8 +1356,8 @@ export const answerEndingOf = <
  */
 export const endInputsOf = <
   N extends string,
-  S extends g.AnyQueryProgram,
-  P extends g.AnyQueryProgram,
+  S extends gSchema.AnyQueryProgram,
+  P extends gSchema.AnyQueryProgram,
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
@@ -1368,7 +1368,7 @@ export const endInputsOf = <
     const through = partsThroughOf("through", delivery, source);
     const { closing } = closeReadsOf(delivery, source);
 
-    const built = g
+    const built = gSchema
       .query("endInputs", servedLayer(source))
       .params({ ...openParams(source), part: QtiIdentifier })
       .rule((r, p) => {
@@ -1389,7 +1389,7 @@ export const endInputsOf = <
           .project({
             child,
             package: pkg,
-            readAt: g.epochMicros(g.transactionTimestamp),
+            readAt: gSchema.epochMicros(gSchema.transactionTimestamp),
             seed,
             stage,
             started,
@@ -1399,16 +1399,7 @@ export const endInputsOf = <
       })
       .nest(
         {
-          members: reads.membersOf,
-          unselected: reads.unselectedOf,
-          parts: reads.partsOf,
-          ending: (c, sitting) =>
-            c.rule((r, p) => {
-              const ending = rowsAt(through, { ...p, through: sitting.through });
-              const { part } = r.vars({ ending }).ending;
-
-              return r.atom(ending, { part, stage: sitting.stage }).project({ part });
-            }),
+          attempts: reads.attempts,
           closing: (c, sitting) =>
             c.rule((r, p) => {
               const now = rowsAt(closing, p);
@@ -1428,16 +1419,25 @@ export const endInputsOf = <
                 })
                 .project({ package: pkg, path });
             }),
-          saves: reads.saved,
-          attempts: reads.attempts,
+          contexts: reads.contextsOf,
           counts: reads.countsOf,
           durations: reads.durationsOf,
-          contexts: reads.contextsOf,
-          fedTest: reads.fedTestOf,
+          ending: (c, sitting) =>
+            c.rule((r, p) => {
+              const ending = rowsAt(through, { ...p, through: sitting.through });
+              const { part } = r.vars({ ending }).ending;
+
+              return r.atom(ending, { part, stage: sitting.stage }).project({ part });
+            }),
           fedItems: reads.fedItemsOf,
+          fedTest: reads.fedTestOf,
+          members: reads.membersOf,
+          parts: reads.partsOf,
           pending: reads.pending,
+          saves: reads.saved,
+          unselected: reads.unselectedOf,
         },
-        g.many,
+        gSchema.many,
       );
 
     return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [
@@ -1451,7 +1451,7 @@ export const endInputsOf = <
 /**
  * A move's read over a Delivery level: a sitting of the source's as the grade of a move to the
  * member whose item ref the call's `item` names reads it, its `ending` the parts the move would
- * end, every unended part before the member's (`#ledger/sitting-programs.ts` crossedParts,
+ * end, every unended part before the member's (`#ledger/sitting-programs.schema.ts` crossedParts,
  * {@link partsBeforeOf}), and its `closing` the members their ends would submit: a presentation's
  * (`presentGraded`), and an answer's or a skip's with its `next` (`#ledger/grading/answer.ts`). Its
  * learner is the session's, and its `readAt` the database's clock at the read ({@link
@@ -1464,8 +1464,8 @@ export const endInputsOf = <
  */
 export const moveInputsOf = <
   N extends string,
-  S extends g.AnyQueryProgram,
-  P extends g.AnyQueryProgram,
+  S extends gSchema.AnyQueryProgram,
+  P extends gSchema.AnyQueryProgram,
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
@@ -1479,7 +1479,7 @@ export const moveInputsOf = <
       const before = partsBeforeOf("before", delivery, source);
       const { closing } = closeReadsOf(delivery, source);
 
-      const built = g
+      const built = gSchema
         .query("moveInputs", servedLayer(source))
         .params({ ...openParams(source), item: QtiIdentifier })
         .rule((r, p) => {
@@ -1501,7 +1501,7 @@ export const moveInputsOf = <
               child,
               next: p.item,
               package: pkg,
-              readAt: g.epochMicros(g.transactionTimestamp),
+              readAt: gSchema.epochMicros(gSchema.transactionTimestamp),
               seed,
               stage,
               started,
@@ -1510,16 +1510,7 @@ export const moveInputsOf = <
         })
         .nest(
           {
-            members: reads.membersOf,
-            unselected: reads.unselectedOf,
-            parts: reads.partsOf,
-            ending: (c, sitting) =>
-              c.rule((r, p) => {
-                const ending = rowsAt(before, { ...p, next: sitting.next });
-                const { part } = r.vars({ ending }).ending;
-
-                return r.atom(ending, { part, stage: sitting.stage }).project({ part });
-              }),
+            attempts: reads.attempts,
             closing: (c, sitting) =>
               c.rule((r, p) => {
                 const now = rowsAt(closing, p);
@@ -1539,16 +1530,25 @@ export const moveInputsOf = <
                   })
                   .project({ package: pkg, path });
               }),
-            saves: reads.saved,
-            attempts: reads.attempts,
+            contexts: reads.contextsOf,
             counts: reads.countsOf,
             durations: reads.durationsOf,
-            contexts: reads.contextsOf,
-            fedTest: reads.fedTestOf,
+            ending: (c, sitting) =>
+              c.rule((r, p) => {
+                const ending = rowsAt(before, { ...p, next: sitting.next });
+                const { part } = r.vars({ ending }).ending;
+
+                return r.atom(ending, { part, stage: sitting.stage }).project({ part });
+              }),
             fedItems: reads.fedItemsOf,
+            fedTest: reads.fedTestOf,
+            members: reads.membersOf,
+            parts: reads.partsOf,
             pending: reads.pending,
+            saves: reads.saved,
+            unselected: reads.unselectedOf,
           },
-          g.many,
+          gSchema.many,
         );
 
       return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [
@@ -1626,7 +1626,7 @@ const sessionReadsOf = perLevel((delivery: DeliveryLevel) => {
  * @returns The read, served at the source's layer, over the sittings query's parameters and the
  *   call's `item`. It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
+export const answerInputsOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: Parameters<typeof responseTargetOf<N, S>>[1],
@@ -1638,7 +1638,7 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
     const responseTarget = responseTargetOf(delivery, source);
     const { contextsOf, membersOf } = sittingReadsOf(delivery);
 
-    const built = g
+    const built = gSchema
       .query(queryName, servedLayer(source))
       .params({ ...openParams({ sittings: source.sittings }), item: QtiIdentifier })
       .rule((r, p) => {
@@ -1667,13 +1667,13 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
             path: test,
             start,
           })
-          .select(g.eq(item, p.item))
+          .select(gSchema.eq(item, p.item))
           .project({
             child,
             item,
             package: pkg,
             path,
-            readAt: g.epochMicros(g.transactionTimestamp),
+            readAt: gSchema.epochMicros(gSchema.transactionTimestamp),
             seed,
             stage,
             start,
@@ -1681,9 +1681,9 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
             testPackage,
           });
       })
-      .nest({ members: membersOf, attempts: attempts.session }, g.many)
-      .nest({ count: session.countOf }, g.one)
-      .nest({ duration: session.durationOf, contexts: contextsOf }, g.many);
+      .nest({ attempts: attempts.session, members: membersOf }, gSchema.many)
+      .nest({ count: session.countOf }, gSchema.one)
+      .nest({ contexts: contextsOf, duration: session.durationOf }, gSchema.many);
 
     return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
       built,
@@ -1699,7 +1699,7 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
  * `path` in a sitting of the source's (an item stage's key, the session's learner's), that is an
  * item stage (`ItemStage`) and takes another attempt (`ItemSessionOpen`, under the stage's
  * `StageControl`), so a session that takes no other attempt reads no row and its answer writes
- * nothing (`#ledger/grading/writes.ts` itemAnswerGradedOf). Its row: the stage's key, the item's
+ * nothing (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf). Its row: the stage's key, the item's
  * package and document, the stage's decision seed and the read's instant, the database's clock at
  * the read (H13). Attached to it, as the sitting answer read attaches them ({@link
  * answerInputsOf}): the session's `attempts` (its latest attempt, at most one row), its `count` and
@@ -1711,7 +1711,7 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
  * @returns The read, served at the source's layer, over the sittings query's parameters and the
  *   call's `package` and `path`. It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const itemAnswerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
+export const itemAnswerInputsOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) =>
@@ -1721,7 +1721,7 @@ export const itemAnswerInputsOf = <N extends string, S extends g.AnyQueryProgram
     const session = sessionReadsOf(delivery);
     const { contextsOf } = sittingReadsOf(delivery);
 
-    const built = g
+    const built = gSchema
       .query("itemAnswerInputs", servedLayer(source))
       .params({
         ...openParams({ sittings: source.sittings }),
@@ -1748,14 +1748,14 @@ export const itemAnswerInputsOf = <N extends string, S extends g.AnyQueryProgram
             child,
             package: pkg,
             path,
-            readAt: g.epochMicros(g.transactionTimestamp),
+            readAt: gSchema.epochMicros(gSchema.transactionTimestamp),
             seed,
             stage,
           });
       })
-      .nest({ attempts: attempts.session }, g.many)
-      .nest({ count: session.countOf }, g.one)
-      .nest({ duration: session.durationOf, contexts: contextsOf }, g.many);
+      .nest({ attempts: attempts.session }, gSchema.many)
+      .nest({ count: session.countOf }, gSchema.one)
+      .nest({ contexts: contextsOf, duration: session.durationOf }, gSchema.many);
 
     return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
       built,
@@ -1784,7 +1784,7 @@ export const itemAnswerInputsOf = <N extends string, S extends g.AnyQueryProgram
  * @returns The read, served at the source's layer, over the sittings query's parameters.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram>(
+export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) =>
@@ -1804,7 +1804,7 @@ export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram
     const { contextsOf, fedItemsOf, fedTestOf, membersOf, partsOf, unselectedOf } =
       sittingReadsOf(delivery);
 
-    const built = g
+    const built = gSchema
       .query("evaluationInputs", servedLayer(source))
       .params(openParams({ sittings: source.sittings }))
       .rule((r, p) => {
@@ -1830,50 +1830,9 @@ export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram
       })
       .nest(
         {
-          members: membersOf,
-          unselected: unselectedOf,
-          parts: partsOf,
-          contexts: contextsOf,
-          fedTest: fedTestOf,
-          fedItems: fedItemsOf,
-          pending: pendingRowsOf(delivery),
-          ends: (c, sitting) =>
-            c.rule((r, p) => {
-              const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
-              const { at } = r.vars({ readEnd: PartEnd }).readEnd;
-
-              return r
-                .atom(EndRead, {
-                  child: sitting.child,
-                  inputDigest,
-                  part,
-                  readAt,
-                  stage: sitting.stage,
-                })
-                .atom(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
-                .project({ at, inputDigest, part, readAt });
-            }),
-          endDurations: (c, sitting) =>
-            c.rule((r, p) => {
-              const {
-                micros,
-                package: pkg,
-                path,
-              } = r.vars({ endDuration: EndDuration }).endDuration;
-
-              return r
-                .atom(EndDuration, {
-                  child: sitting.child,
-                  micros,
-                  package: pkg,
-                  path,
-                  stage: sitting.stage,
-                })
-                .project({ micros, package: pkg, path });
-            }),
           carried: (c, sitting) =>
             c
-              .rule((r, p) => {
+              .rule((r) => {
                 const {
                   at,
                   child,
@@ -1906,7 +1865,7 @@ export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram
                     stage,
                     state: submitted,
                   })
-                  .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+                  .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
                   .project({
                     at,
                     child,
@@ -1919,21 +1878,21 @@ export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram
               })
               .nest(
                 {
-                  savedSingle: submission.saved.single,
-                  savedMultiple: submission.saved.multiple,
-                  savedOrdered: submission.saved.ordered,
-                  savedRecord: submission.saved.record,
-                  single: attempt.single,
                   multiple: attempt.multiple,
                   ordered: attempt.ordered,
                   record: attempt.record,
+                  savedMultiple: submission.saved.multiple,
+                  savedOrdered: submission.saved.ordered,
+                  savedRecord: submission.saved.record,
+                  savedSingle: submission.saved.single,
+                  single: attempt.single,
                 },
-                g.many,
+                gSchema.many,
               )
               .nest(
                 {
-                  count: (c, carried) =>
-                    c.rule((r, p) => {
+                  count: (nested, carried) =>
+                    nested.rule((r) => {
                       const { at } = r.vars({ countedCarried: CountedAttempt }).countedCarried;
 
                       return r
@@ -1944,14 +1903,55 @@ export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram
                           path: carried.path,
                           stage: carried.stage,
                         })
-                        .select(g.le(at, carried.at))
+                        .select(gSchema.le(at, carried.at))
                         .project({ count: r.count() });
                     }),
                 },
-                g.one,
+                gSchema.one,
               ),
+          contexts: contextsOf,
+          endDurations: (c, sitting) =>
+            c.rule((r) => {
+              const {
+                micros,
+                package: pkg,
+                path,
+              } = r.vars({ endDuration: EndDuration }).endDuration;
+
+              return r
+                .atom(EndDuration, {
+                  child: sitting.child,
+                  micros,
+                  package: pkg,
+                  path,
+                  stage: sitting.stage,
+                })
+                .project({ micros, package: pkg, path });
+            }),
+          ends: (c, sitting) =>
+            c.rule((r) => {
+              const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
+              const { at } = r.vars({ readEnd: PartEnd }).readEnd;
+
+              return r
+                .atom(EndRead, {
+                  child: sitting.child,
+                  inputDigest,
+                  part,
+                  readAt,
+                  stage: sitting.stage,
+                })
+                .atom(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
+                .project({ at, inputDigest, part, readAt });
+            }),
+          fedItems: fedItemsOf,
+          fedTest: fedTestOf,
+          members: membersOf,
+          parts: partsOf,
+          pending: pendingRowsOf(delivery),
+          unselected: unselectedOf,
         },
-        g.many,
+        gSchema.many,
       );
 
     return declaring(built as Over<SittingsSource<N, S>, typeof built>, [

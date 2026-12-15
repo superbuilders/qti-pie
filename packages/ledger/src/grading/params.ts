@@ -1,5 +1,5 @@
 /**
- * The rows a TypeScript grade writes of each attempt it graded (`#ledger/grading/writes.ts`
+ * The rows a TypeScript grade writes of each attempt it graded (`#ledger/grading/writes.schema.ts`
  * gradesOf), built from the grade alone ({@link gradeParamsOf}), the one function that turns a
  * member's result into rows, so no other value reaches the write (G5 §4): its processing or its
  * demands, the processed attempt it followed (L4), the read it was computed from (D4), its credit,
@@ -9,9 +9,9 @@
  */
 import type { ItemResult, MemberGrade } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Effect, Schema } from "effect";
-import { CompletionStatus } from "#ledger/ledger.ts";
+import { CompletionStatus } from "#ledger/ledger.schema.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { builtInStatus } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
@@ -77,7 +77,7 @@ export interface GradeParams {
   readonly unscored: readonly AtItem<object>[];
   readonly reads: readonly AtItem<{
     readonly duration: bigint;
-    readonly inputDigest: Sha256;
+    readonly inputDigest: gRun.Sha256;
     readonly readAt: bigint;
   }>[];
 }
@@ -95,8 +95,8 @@ export interface GradedAttempt {
   /**
    * The digest of the grade's whole input (its proof's `inputDigest`).
    */
-  readonly inputDigest: Sha256;
-  readonly package: Sha256;
+  readonly inputDigest: gRun.Sha256;
+  readonly package: gRun.Sha256;
   readonly path: string;
   readonly prior: MemberGrade["prior"];
   /**
@@ -112,8 +112,8 @@ export interface GradedAttempt {
  * @param digest - The digest.
  * @returns Its bytes, or the mismatch, a defect.
  */
-export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<Sha256> => {
-  const read = Sha256.fromHex(digest.sha256);
+export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<gRun.Sha256> => {
+  const read = gRun.Sha256.fromHex(digest.sha256);
 
   return read.tag === "Read"
     ? Effect.succeed(read.value)

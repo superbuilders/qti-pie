@@ -206,7 +206,7 @@ never stopped by an engine.
 
 ## The sitting's results
 
-A sitting's results are the ledger's derivation (`packages/ledger/src/results.ts`: each attempt's status, the final
+A sitting's results are the ledger's derivation (`packages/ledger/src/results.schema.ts`: each attempt's status, the final
 sittings, the outcome processing run in force); qti-pie writes no Results Reporting document today. They **amend**
 so, and any results report qti-pie writes from them states them so (reading `cat-results-reporting`):
 

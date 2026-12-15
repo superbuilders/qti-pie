@@ -1,4 +1,51 @@
-import * as g from "@bjornpagen/grizzle/schema"
+/**
+ * Which items this deployment serves for credit: the delivery level's verdict, where what the
+ * evaluator compiled meets what the registry admits and what the package holds. `Servable` is
+ * stored (grizzle stores it, since its definition reads the item's own package's rows and closed
+ * facts alone, unit-local in the sealed Package unit, and writes its rows at the COMMIT of the
+ * write that founds the package), and pantry admits every valid item: an item outside the verdict
+ * is stored as written and never served, which the law "Served for credit" holds (every item
+ * session is of a servable item).
+ *
+ * QTI 3.0 Conformance and Certification §3: "All QTI 3.0 certified applications must be able to
+ * operate without failure when features beyond the minimum required features are included in the
+ * content ... While certified applications don't need to support, or even store the 'extra'
+ * features/data, the applications must be able to ignore or remove the unsupported data"; §4.4:
+ * "Applications that do not support specific features can leave the exchangeable materials
+ * unaltered, but not implement the unsupported features". So an item the evaluator does not run
+ * whole is never served for credit: neither refused at admission (pantry refuses only what its
+ * strict subset names, a PCI whose modules are not files of its package among them: rules
+ * `pci-entry-module`, `pci-module-location` and `pci-configuration-location`) nor scored with a
+ * part of it left out, which would report outcomes the item's rules never compute (SPEC-AUDIT
+ * SV-APP-05).
+ *
+ * An item is {@link servableOf}'s `Servable` where its compile's verdict, stored at its publication
+ * (`CompileVerdict`, `#ledger/publication.ts`), is `compiled`: `@qti-pie/processing`'s
+ * `compileItem` gave its program, the one the grade runs, and refused none of it; and where its
+ * document holds no row of:
+ *
+ * - `UnpackagedStimulus`: a stimulus ref whose href names no stimulus of the item's package;
+ * - `ExternallyScored`: an outcome declared `external-scored` `human`, whose score no scorer records
+ *   here (D9). An `externalMachine` one bars no item here: its score is an adaptive section's
+ *   engine's (CAT 1.0 IG §4.3.2; reading `cat-engine-value-in-force`), and whether an engine scores
+ *   it is a fact of a session, its place in its sitting, never of the item, which tests of any
+ *   package may pool. "Scored by its engine" holds every session of such an item to its sitting's
+ *   place of a pool item (`EngineScoredSession` into `PoolPlace`), so a take of it alone, or as a
+ *   static member, is refused there, and the sessions served for credit are exactly those an
+ *   item-level exception for pool items served;
+ * - The registry's `OutsideProfile`: an element outside this deployment's profile, among them every
+ *   custom operator no registered class defines. A portable custom interaction is none: its package
+ *   holds its module, or pantry refuses it at admission.
+ *
+ * One verdict decides what runs: the compile's, never a second statement of it here. An item with
+ * no verdict (a package published without its verdicts, which "Compiled at publication" refuses) is
+ * none of `Servable`'s.
+ *
+ * A test's own `external-scored` declarations bar nothing here: no clause of the delivery level
+ * reads them, so a test holding an adaptive section, whose engine scores the test outcomes it
+ * feeds, needs no amendment.
+ */
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
@@ -18,7 +65,7 @@ type TestLaws = ReturnType<typeof testLawsOf>;
  *
  * @param ledger - The ledger level the delivery level extends.
  * @param poolPlace - Each sitting's place of a pool item of its test, by its item session
- *   (`#ledger/test-laws.ts` PoolPlace): the sessions an adaptive section's engine scores.
+ *   (`#ledger/test-laws.schema.ts` PoolPlace): the sessions an adaptive section's engine scores.
  * @returns The relations and laws the delivery level spreads, and the queries `servableItems` and
  *   `unservableItems`, and every query built here (`declarations`).
  */
@@ -39,7 +86,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * `whiteSpace` preserve, so a valid value is one of them exactly), pantry's
    * `OutcomeExternalScored`.
    */
-  const externallyScored = g.query("externallyScored", ledger.layer).rule((r) => {
+  const externallyScored = gSchema.query("externallyScored", ledger.layer).rule((r) => {
     const { package: pkg, path, start, scoredBy } = r.vars({ declaration: OutcomeExternalScored }).declaration;
 
     return r
@@ -51,7 +98,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * Every item document, by itself: what an item's own document holds is the item's. pantry
    * refuses an `xi:include` at admission (rule `xi-include`), so an item is one document.
    */
-  const itemDocuments = g.query("itemDocuments", ledger.layer).rule((r) => {
+  const itemDocuments = gSchema.query("itemDocuments", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ item: Document }).item;
 
     return r.atom(Document, { package: pkg, path, root: "item" }).project({ package: pkg, path });
@@ -72,7 +119,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * an external reference is stored as written and never fetched), and the delivery would present
    * it without its passage, so it is not served (IMPL-STIMULUS's clause, SPEC-AUDIT J1).
    */
-  const unpackagedStimuli = g.query("unpackagedStimuli", ledger.layer).rule((r) => {
+  const unpackagedStimuli = gSchema.query("unpackagedStimuli", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
     const { scope, start } = r.vars({ href: DocumentReference }).href;
 
@@ -86,7 +133,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
         scope,
         start,
       })
-      .select(g.ne(scope, ReferenceScope.value.entry))
+      .select(gSchema.ne(scope, ReferenceScope.value.entry))
       .project({ package: pkg, path, start });
   });
 
@@ -96,7 +143,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * "This identifies whether or not the value for this outcome is produced by human or by machine
    * scoring".
    */
-  const itemExternallyScored = g.query("itemExternallyScored", ledger.layer).rule((r) => {
+  const itemExternallyScored = gSchema.query("itemExternallyScored", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ document: itemDocuments.bind({}) }).document;
     const { scoredBy, start } = r.vars({ outcome: externallyScored.bind({}) }).outcome;
     const { identifier } = r.vars({ declaration: DeclarationName }).declaration;
@@ -125,7 +172,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * another section's member, each refused naming that law. The sessions served for credit are the
    * same as when the item stood barred but for a pool item: a pool place's alone.
    */
-  const externallyScoredOutcomes = g.query("externallyScoredOutcomes", ledger.layer).rule((r) => {
+  const externallyScoredOutcomes = gSchema.query("externallyScoredOutcomes", ledger.layer).rule((r) => {
     const { identifier, package: pkg, path } = r.vars({ human: itemExternallyScored.bind({}) }).human;
 
     return r
@@ -138,7 +185,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * that is {@link unpackagedStimuli}', {@link externallyScoredOutcomes}' or the registry's
    * `OutsideProfile`'s.
    */
-  const unservableItems = g
+  const unservableItems = gSchema
     .query("unservableItems", ledger.layer)
     .rule((r) => {
       const { package: pkg, path } = r.vars({ stimulus: unpackagedStimuli.bind({}) }).stimulus;
@@ -163,7 +210,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * The items served for credit, by their document: every item document the compile's verdict
    * says compiled, of no {@link unservableItems} row.
    */
-  const servableItems = g.query("servableItems", ledger.layer).rule((r) => {
+  const servableItems = gSchema.query("servableItems", ledger.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ item: itemDocuments.bind({}) }).item;
 
     return r
@@ -177,7 +224,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * Each stimulus ref that names no stimulus of its item's package ({@link unpackagedStimuli}), by
    * its place.
    */
-  const UnpackagedStimulus = g.derivedRelation(
+  const UnpackagedStimulus = gSchema.derivedRelation(
     "UnpackagedStimulus",
     (r) => {
       const { package: pkg, path, start } = r.vars({ stimulus: unpackagedStimuli.bind({}) }).stimulus;
@@ -192,7 +239,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * Each external-scored outcome that bars its item ({@link externallyScoredOutcomes}), by its
    * declaration's name.
    */
-  const ExternallyScored = g.derivedRelation(
+  const ExternallyScored = gSchema.derivedRelation(
     "ExternallyScored",
     (r) => {
       const { identifier, package: pkg, path } = r.vars({ outcome: externallyScoredOutcomes.bind({}) }).outcome;
@@ -207,7 +254,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    * The items served for credit ({@link servableItems}), by their document: what the delivery
    * serves and grades.
    */
-  const Servable = g.derivedRelation("Servable", (r) => { const source = servableItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
+  const Servable = gSchema.derivedRelation("Servable", (r) => { const source = servableItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
 
   /**
    * Served for credit: every item session is of an item served for credit, so an item outside the
@@ -218,14 +265,14 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    */
   const servedForCredit = named(
     "Served for credit",
-    g.inclusion("ItemSession_package_path_in_Servable_package_path", g.hidden, g.on(ItemSession, (x) => [x.package, x.path]), g.on(Servable, (x) => [x.package, x.path])),
+    gSchema.inclusion("ItemSession_package_path_in_Servable_package_path", gSchema.hidden, gSchema.on(ItemSession, (x) => [x.package, x.path]), gSchema.on(Servable, (x) => [x.package, x.path])),
   );
 
   /**
    * Each item session of an item that declares an `externalMachine` outcome
    * ({@link itemExternallyScored}), by the session: what only its pool's engine scores.
    */
-  const EngineScoredSession = g.derivedRelation(
+  const EngineScoredSession = gSchema.derivedRelation(
     "EngineScoredSession",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ engineScored: ItemSession }).engineScored;
@@ -239,7 +286,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
 
   /**
    * Scored by its engine: every session of an item that declares an `externalMachine` outcome is
-   * its sitting's place of a pool item of its test (`PoolPlace`, `#ledger/test-laws.ts`), the one
+   * its sitting's place of a pool item of its test (`PoolPlace`, `#ledger/test-laws.schema.ts`), the one
    * session the pool's engine scores. It is the one bar on such an item: `Servable` holds it
    * whatever pools it ({@link externallyScoredOutcomes}), so this law alone keeps it from every
    * session no engine scores: a take of it alone, or a sitting whose test holds it outside an
@@ -248,9 +295,9 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
    */
   const scoredByItsEngine = named(
     "Scored by its engine",
-    g.inclusion(
-      "EngineScoredSession_child_stage_package_path_in_poolPlace", g.hidden, g.on(EngineScoredSession, (x) => [x.child, x.stage, x.package, x.path]),
-      g.on(poolPlace, (x) => [x.child, x.stage, x.package, x.path]),
+    gSchema.inclusion(
+      "EngineScoredSession_child_stage_package_path_in_poolPlace", gSchema.hidden, gSchema.on(EngineScoredSession, (x) => [x.child, x.stage, x.package, x.path]),
+      gSchema.on(poolPlace, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
 

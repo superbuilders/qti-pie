@@ -53,7 +53,7 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 
 import { rubricMisfit, rubricsOf } from "@qti-pie/processing"
 import type {
@@ -107,9 +107,7 @@ import { Array as Arr, Effect, Schema } from "effect";
 /**
  * The rubric versions' level, the level the registry is built over.
  */
-import { CombineKind, RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied } from "#ledger/rubrics.schema.ts"
-export * from "#ledger/rubrics.schema.ts"
-
+import { CombineKind } from "#ledger/rubrics.schema.ts"
 /**
  * The relations a publication writes of the rubric versions it carries, by name and by the mode a
  * role writes each by, each closed, so the publisher's insert list names them.
@@ -191,8 +189,8 @@ export type PublishedContent = Omit<PublishedRubric, "family" | "version">;
  * @param rubric - The content.
  * @returns The digest.
  */
-export const rubricDigestOf = (rubric: PublishedContent): Sha256 =>
-  Sha256.ofBytes(new TextEncoder().encode(canonicalOf(rubric)));
+export const rubricDigestOf = (rubric: PublishedContent): gRun.Sha256 =>
+  gRun.Sha256.ofBytes(new TextEncoder().encode(canonicalOf(rubric)));
 
 /**
  * The rows a publication inserts of the rubric versions it carries, each held to processing's fit
@@ -203,7 +201,7 @@ export const rubricDigestOf = (rubric: PublishedContent): Sha256 =>
  * @returns The rows, by relation; {@link RubricMisfit} for a version whose parts do not fit.
  */
 export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
-  function* publishedRubricRowsOf(pkg: Sha256, rubrics: readonly PublishedRubric[]) {
+  function* publishedRubricRowsOf(pkg: gRun.Sha256, rubrics: readonly PublishedRubric[]) {
     for (const rubric of rubrics) {
       const reason = rubricMisfit(rubric);
       if (reason !== undefined) {

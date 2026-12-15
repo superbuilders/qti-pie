@@ -3,7 +3,7 @@
  * writes, the bulk metadata call and the loader, QTI-service's M1): its value exactly as its writer
  * sent it, as one canonical text, `DocumentMetadata.value` ({@link metadataTextOf}), and each
  * string a list filter finds in it, in Unicode Normalization Form C, `MetadataString`'s rows, by
- * the walk `#qti-history/schema.ts`'s `MetadataString` states. The value is never normalized: a
+ * the walk `#qti-history/schema.schema.ts`'s `MetadataString` states. The value is never normalized: a
  * string or member name sent in no NFC is spelled in the text with escapes, so the text is in NFC,
  * as every stored text must be, and reads back as the very value sent, both of two member names one
  * NFC apart among it (fate metadata-nfc-at-write, `docs/spec-readings.md`). A value Timeback cannot
@@ -11,11 +11,11 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { Result, Schema } from "effect";
 import { nfcTextMaxBytes, regexTextMaxBytes } from "#qti-history/bounds.schema.ts";
 import { metadataFacetsOf } from "#qti-history/list-facts.ts";
-import type { DocumentMetadata, MetadataFacet, MetadataString } from "#qti-history/schema.ts";
+import type { DocumentMetadata, MetadataFacet, MetadataString } from "#qti-history/relations.schema.ts";
 
 /**
  * A JSON value (RFC 8259), as a document's `metadata` holds one: a scalar, an array, an object or
@@ -195,7 +195,7 @@ const asciiTokenOf = (token: string): string => {
  */
 const stringTokenOf = (text: string): `"${string}` => {
   const token = JSON.stringify(text);
-  // `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling keeps.
+  /** `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling keeps. */
   const rest = (isNfc(token) ? token : asciiTokenOf(token)).slice(1);
 
   return `"${rest}`;
@@ -205,7 +205,7 @@ const stringTokenOf = (text: string): `"${string}` => {
  * A stored metadata text as the schema types it (`MetadataJson`): a text that leads with a JSON
  * value's first character.
  */
-export type MetadataText = g.CallerRow<typeof DocumentMetadata>["value"];
+export type MetadataText = gSchema.CallerRow<typeof DocumentMetadata>["value"];
 
 /**
  * A metadata value's stored text: the value exactly as its writer sent it, one spelling of it, in
@@ -225,7 +225,8 @@ export type MetadataText = g.CallerRow<typeof DocumentMetadata>["value"];
  * (`1e309`, which `JSON.parse` reads as `Infinity`) is written `null`, as the old service's reply
  * wrote it: its driver read `jsonb` with `JSON.parse`, and `JSON.stringify` writes a non-finite
  * number as `null`, so a caller never saw another value (Neon, TIMEBACK-STRUCT r3 d3c); `-0` is
- * written `0`, as PostgreSQL's `numeric` held it.
+ * written `0`, as PostgreSQL's `numeric` held it. A finite number's token is `JSON.stringify`'s,
+ * which is its `toString` (ECMAScript's Number::toString).
  *
  * @param value - The value as sent.
  * @returns Its stored text.
@@ -242,8 +243,6 @@ export const metadataTextOf = (value: MetadataValue): MetadataText => {
     return value ? "true" : "false";
   }
   if (typeof value === "number") {
-    // A finite number's token is `JSON.stringify`'s, which is its `toString` (ECMAScript's
-    // Number::toString); a non-finite one is `null`, as `JSON.stringify` writes it.
     return Number.isFinite(value) ? `${value}` : "null";
   }
   if (isList(value)) {
@@ -362,9 +361,9 @@ export interface MetadataChange {
  * and seq, as a ChangeSet inserts them.
  */
 export interface MetadataFacts {
-  readonly DocumentMetadata: readonly g.CallerRow<typeof DocumentMetadata>[];
-  readonly MetadataFacet: readonly g.CallerRow<typeof MetadataFacet>[];
-  readonly MetadataString: readonly g.CallerRow<typeof MetadataString>[];
+  readonly DocumentMetadata: readonly gSchema.CallerRow<typeof DocumentMetadata>[];
+  readonly MetadataFacet: readonly gSchema.CallerRow<typeof MetadataFacet>[];
+  readonly MetadataString: readonly gSchema.CallerRow<typeof MetadataString>[];
 }
 
 /**

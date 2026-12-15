@@ -23,7 +23,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { Level } from "#qti/level.schema.ts";
 import { EntryPath, PackageName } from "#qti/qti/limits.schema.ts";
 import {
@@ -40,7 +40,7 @@ import type { AtopQti, ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.sch
  * A relation a publish inserts: an insert-only relation of `Qti`, of any heading, so a publish over
  * a level above `Qti` inserts it under the level's own relation names.
  */
-type Written = g.Relation<keyof QtiRelations & string, g.Heading, "insertOnly">;
+type Written = gSchema.Relation<keyof QtiRelations, gSchema.Heading, "insertOnly">;
 
 /**
  * A package's name, its stored texts, its documents and media, which every write inserts.
@@ -151,8 +151,8 @@ export const qtiWrittenRelations = (q: QtiRelations) =>
  * @param q - `Qti`'s relations.
  * @returns The policies, one per relation.
  */
-export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
-  qtiWrittenRelations(q).map((relation: Written) => g.policy(relation, g.allTuples));
+export const publishPoliciesOf = (q: QtiRelations): readonly gSchema.Policy[] =>
+  qtiWrittenRelations(q).map((relation: Written) => gSchema.policy(relation, gSchema.allTuples));
 
 /**
  * A publish's parameters: one relation parameter for each relation it inserts, under the
@@ -160,8 +160,8 @@ export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
  * publishes composed by `g.parallel` meet at their parameters by name and type.
  */
 type PublishParams<Rs extends ReadonlyArray<Written>> = {
-  readonly [R in Rs[number] as R["name"]]: R extends g.Relation<string, infer H, "insertOnly">
-    ? ReturnType<typeof g.tuplesOf<H>>
+  readonly [R in Rs[number] as R["name"]]: R extends gSchema.Relation<string, infer H, "insertOnly">
+    ? ReturnType<typeof gSchema.tuplesOf<H>>
     : never;
 };
 
@@ -174,10 +174,12 @@ type PublishParams<Rs extends ReadonlyArray<Written>> = {
 const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
   relations: Rs,
 ): PublishParams<Rs> => {
-  // Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
-  // tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
+  /**
+   * Object.fromEntries types its result as an index signature; each entry is its relation's own name and its
+   * tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
+   */
   const params = Object.fromEntries(
-    relations.map((relation) => [relation.name, g.tuplesOf(relation)]),
+    relations.map((relation) => [relation.name, gSchema.tuplesOf(relation)]),
   ) as PublishParams<Rs>;
 
   return params;
@@ -193,6 +195,10 @@ const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
  * every fact, and the laws hold them. It reads back `founded`, the packages whose `Package` row the
  * call added, so a caller tells each package of a batch accepted from unchanged.
  *
+ * Each insert reads its relation's own parameter (PublishParams keys each by its relation's name)
+ * by the relation's name; the parameters are read as a record indexed by name, since `Rs` is
+ * generic there.
+ *
  * @param level - `Qti`, or a level above it.
  * @param relations - The relations it inserts.
  * @returns The transition.
@@ -203,23 +209,21 @@ const publishOf = <Qs extends QtiRelations, const Rs extends ReadonlyArray<Writt
 ) => {
   const { Package: added } = level.relations;
 
-  return g
+  return gSchema
     .transition(level.layer)
     .params(publishParamsOf(relations))
     .changes((u, p) => [
       ...relations.map((relation) =>
-        // Each parameter is its relation's own (PublishParams keys each by its relation's name), so the
-        // relation's name reads its rows; the record is indexed by name since Rs is generic here.
         u.insert(
           relation,
-          (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!,
+          (p as Readonly<Record<string, gSchema.RelationParam<gSchema.Heading>>>)[relation.name]!,
         ),
       ),
       u.readBack("founded", (q) =>
         q.rule((r) => {
-          const { package: pkg } = r.vars({ founded: g.added(added) }).founded;
+          const { package: pkg } = r.vars({ founded: gSchema.added(added) }).founded;
 
-          return r.atom(g.added(added), { package: pkg }).project({ package: pkg });
+          return r.atom(gSchema.added(added), { package: pkg }).project({ package: pkg });
         }),
       ),
     ]);
@@ -280,37 +284,37 @@ export const insertPackageOf = <Qs extends QtiRelations>(level: Level<Qs>) =>
  * @returns The programs.
  */
 export const publishesOf = <Qs extends QtiRelations>(level: Level<Qs>) => ({
-  insertItemWrite: g.updateProgram(
+  insertItemWrite: gSchema.updateProgram(
     "insertItemWrite",
     level.layer,
-    g.call,
+    gSchema.call,
     insertItemOf(level),
     [],
     [],
     () => [],
   ),
-  insertPackageWrite: g.updateProgram(
+  insertPackageWrite: gSchema.updateProgram(
     "insertPackageWrite",
     level.layer,
-    g.call,
+    gSchema.call,
     insertPackageOf(level),
     [],
     [],
     () => [],
   ),
-  insertStimulusWrite: g.updateProgram(
+  insertStimulusWrite: gSchema.updateProgram(
     "insertStimulusWrite",
     level.layer,
-    g.call,
+    gSchema.call,
     insertStimulusOf(level),
     [],
     [],
     () => [],
   ),
-  insertTestWrite: g.updateProgram(
+  insertTestWrite: gSchema.updateProgram(
     "insertTestWrite",
     level.layer,
-    g.call,
+    gSchema.call,
     insertTestOf(level),
     [],
     [],
@@ -328,9 +332,9 @@ export const publishesOf = <Qs extends QtiRelations>(level: Level<Qs>) => ({
  * @returns The query.
  */
 export const storedContentOf = <L extends AtopQti>(level: L) =>
-  g
+  gSchema
     .query("storedContentOf", level.layer)
-    .params({ digests: g.relationParam({ digest: g.sha256 }) })
+    .params({ digests: gSchema.relationParam({ digest: gSchema.sha256 }) })
     .rule((r, p) => {
       const { digest } = r.vars({ asked: p.digests }).asked;
 
@@ -346,7 +350,7 @@ export const storedContentOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const authorDocumentTextOf = <L extends AtopQti>(level: L) =>
-  g
+  gSchema
     .query("documentTextOf", level.layer)
     .params({ package: PackageName, path: EntryPath })
     .rule((r, p) => {
@@ -368,7 +372,7 @@ export const authorDocumentTextOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const filesOf = <L extends AtopQti>(level: L) =>
-  g
+  gSchema
     .query("filesOf", level.layer)
     .params({ package: PackageName, path: EntryPath })
     .rule((r, p) => {
@@ -389,7 +393,7 @@ export const filesOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const documentsOf = <L extends AtopQti>(level: L) =>
-  g
+  gSchema
     .query("documentsOf", level.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -407,7 +411,7 @@ export const documentsOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const mediaOf = <L extends AtopQti>(level: L) =>
-  g
+  gSchema
     .query("mediaOf", level.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -425,7 +429,7 @@ export const mediaOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const manifestOf = <L extends AtopQti>(level: L) =>
-  g
+  gSchema
     .query("manifestOf", level.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -518,7 +522,7 @@ export const uploaderAppOf = <Qs extends QtiRelations>(
 ) => {
   const publishes = publishesOf(level);
   const reads = { itemTraitsOf: qti.itemTraitsOf, storedContentOf: storedContentOf(level) };
-  const uploader = g.principal(
+  const uploader = gSchema.principal(
     "uploader",
     level.layer,
     [],
@@ -540,7 +544,7 @@ export const uploaderAppOf = <Qs extends QtiRelations>(
     ...publishes,
     ...reads,
     uploader,
-    uploaderApp: g.loginRole(
+    uploaderApp: gSchema.loginRole(
       "uploader_app",
       level.layer,
       [uploader],
@@ -592,7 +596,7 @@ export const authorSla = 116;
  */
 export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
   const reads = authorReadsOf(level);
-  const author = g.principal(
+  const author = gSchema.principal(
     "author",
     level.layer,
     [],
@@ -608,12 +612,12 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
     [],
     [],
     [
-      g.policy(Content, g.allTuples),
-      g.policy(Document, g.allTuples),
-      g.policy(Media, g.allTuples),
-      g.policy(MediaReference, g.allTuples),
-      g.policy(Package, g.allTuples),
-      g.policy(PackageManifest, g.allTuples),
+      gSchema.policy(Content, gSchema.allTuples),
+      gSchema.policy(Document, gSchema.allTuples),
+      gSchema.policy(Media, gSchema.allTuples),
+      gSchema.policy(MediaReference, gSchema.allTuples),
+      gSchema.policy(Package, gSchema.allTuples),
+      gSchema.policy(PackageManifest, gSchema.allTuples),
     ],
     [],
     [],
@@ -622,7 +626,7 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
   return {
     ...reads,
     author,
-    authorApp: g.loginRole("author_app", level.layer, [author], limit.connections, authorSla),
+    authorApp: gSchema.loginRole("author_app", level.layer, [author], limit.connections, authorSla),
   };
 };
 

@@ -3,12 +3,6 @@ import type { RefusalCode } from "@qti-pie/processing";
 import type { SumValueOf } from "#ledger/scalars.ts";
 import type { CompileOutcome } from "#ledger/ledger.schema.ts"
 import type { AttemptProcessing, PriorGrade, Submission } from "#ledger/ledger.schema.ts"
-export * from "#ledger/ledger.schema.ts"
-
-
-
-
-
 /**
  * An {@link AttemptProcessing} as a read gives it: `{ tag: "pending" }` or `{ tag: "processed",
  * completionStatus }`.
@@ -44,7 +38,7 @@ export const compiledOutcomeOf = (
  * The relations of a learner's item sessions, by name and by the mode a role writes each by: an
  * item stage (`ItemStage`) and the control its decision states beside it (`StageControl`), each
  * closed, so a role's insert list names it. An item session and its seed are derived, never
- * written; a snapshot and an attempt are a graded write's alone (`#ledger/grading/writes.ts`
+ * written; a snapshot and an attempt are a graded write's alone (`#ledger/grading/writes.schema.ts`
  * gradeWrites), so no attempt is stored ungraded.
  */
 export const sessionWrites = {

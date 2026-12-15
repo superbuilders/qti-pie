@@ -34,8 +34,7 @@ export type TextChunks = ReadonlyArray<WellFormedText> & { readonly [chunksBrand
 /**
  * Chunks made by a writer or a cut (see the header). Unchecked: their making is the proof.
  */
-const minted: (chunks: ReadonlyArray<WellFormedText>) => asserts chunks is TextChunks = () =>
-  undefined;
+const minted: (chunks: ReadonlyArray<WellFormedText>) => asserts chunks is TextChunks = () => {};
 
 /**
  * How many UTF-16 code units a chunk holds at most: Node's default high-water mark of a byte
@@ -189,11 +188,11 @@ const lastEnding = (pieces: ReadonlyArray<string>, seam: "\n\n" | "\n"): PieceCu
     const piece = defined(pieces[i], "a piece of a part");
     const at = piece.lastIndexOf(seam);
     if (at >= 0) {
-      return { piece: i, at: at + seam.length };
+      return { at: at + seam.length, piece: i };
     }
     const before = pieces[i - 1];
     if (seam === "\n\n" && before?.endsWith("\n") === true && piece.startsWith("\n")) {
-      return { piece: i, at: 1 };
+      return { at: 1, piece: i };
     }
   }
   return undefined;
@@ -336,10 +335,10 @@ export class ByteMatch {
    */
   end(): BytesParting {
     if (this.#parted) {
-      return { kind: "differ", at: this.#matched };
+      return { at: this.#matched, kind: "differ" };
     }
     const spent = this.#in === this.#block.length && !this.#advance();
-    return spent ? { kind: "same" } : { kind: "differ", at: this.#matched };
+    return spent ? { kind: "same" } : { at: this.#matched, kind: "differ" };
   }
 
   /**
@@ -791,7 +790,7 @@ const readValue = (cursor: JsonCursor): unknown => {
         cursor.advance();
         value = {};
       } else {
-        frames.push({ kind: "object", members: [], key: memberKey(cursor) });
+        frames.push({ key: memberKey(cursor), kind: "object", members: [] });
         continue;
       }
     } else if (unit === 0x5b) {
@@ -801,7 +800,7 @@ const readValue = (cursor: JsonCursor): unknown => {
         cursor.advance();
         value = [];
       } else {
-        frames.push({ kind: "array", items: [] });
+        frames.push({ items: [], kind: "array" });
         continue;
       }
     } else if (unit === 0x22) {

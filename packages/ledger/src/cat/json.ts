@@ -28,15 +28,17 @@ import { Array as Arr, Predicate, Result } from "effect";
 import {
   baseTypeTerms,
   cardinalityTerms,
-  codeMajorTerms,
-  codeMinorTerms,
   feedbackTypeTerms,
   interactionTypeTerms,
   scoringModeTerms,
   sessionStatusTerms,
-  severityTerms,
   viewTerms,
 } from "#ledger/cat/seam.ts";
+import {
+  codeMajorTerms,
+  codeMinorTerms,
+  severityTerms,
+} from "#ledger/cat/seam.schema.ts";
 import type {
   AssessmentResult,
   CatInvalidRuleTerm,

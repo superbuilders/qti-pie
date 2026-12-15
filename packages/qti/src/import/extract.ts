@@ -17,8 +17,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import * as g from "@bjornpagen/grizzle/schema"
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { createHash } from "node:crypto";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
@@ -33,7 +32,7 @@ import { processingFactsOf } from "#qti/import/extract-processing.ts";
 import { fileReferencesOf } from "#qti/import/references.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmElement } from "#qti/model/xdm.ts";
-import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.ts";
+import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.schema.ts";
 import type { CallerRowsOf } from "#qti/level.schema.ts";
 import type { QtiLevel } from "#qti/qti/schema.schema.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
@@ -148,8 +147,8 @@ const choiceKinds: ReadonlySet<string> = new Set([
  * @returns The digest.
  * @throws A defect where the hex is none, which Node's hash never writes.
  */
-const digestOfHex = (hex: string): Sha256 => {
-  const read = Sha256.fromHex(hex);
+const digestOfHex = (hex: string): gRun.Sha256 => {
+  const read = gRun.Sha256.fromHex(hex);
   if (read.tag === "Refused") {
     throw new Error(`Node's SHA-256 wrote ${hex}, which is no digest's hex: ${read.fault}`);
   }
@@ -164,7 +163,7 @@ const digestOfHex = (hex: string): Sha256 => {
  * @param bytes - The bytes.
  * @returns Their digest.
  */
-export const sha256Of = (bytes: Uint8Array): Sha256 =>
+export const sha256Of = (bytes: Uint8Array): gRun.Sha256 =>
   digestOfHex(createHash("sha256").update(bytes).digest("hex"));
 
 /**
@@ -174,7 +173,7 @@ export const sha256Of = (bytes: Uint8Array): Sha256 =>
  * @param text - The text.
  * @returns Its digest.
  */
-export const textDigestOf = (text: string): Sha256 =>
+export const textDigestOf = (text: string): gRun.Sha256 =>
   digestOfHex(createHash("sha256").update(text, "utf8").digest("hex"));
 
 /**
@@ -189,8 +188,8 @@ export const textDigestOf = (text: string): Sha256 =>
  * @returns The digest.
  */
 export const packageDigestOf = (
-  entries: readonly { readonly digest: Sha256; readonly path: string }[],
-): Sha256 =>
+  entries: readonly { readonly digest: gRun.Sha256; readonly path: string }[],
+): gRun.Sha256 =>
   textDigestOf(
     entries
       .map(({ digest, path }) => [path, digest.toHex()] as const)
@@ -275,7 +274,7 @@ interface ItemFacts {
  */
 const declarationFactsOf = (
   visited: readonly Visited[],
-  pkg: Sha256,
+  pkg: gRun.Sha256,
   path: string,
 ): DeclarationFacts => {
   const facts: DeclarationFacts = {
@@ -320,7 +319,7 @@ const declarationFactsOf = (
 
     const outcome = { ...at, declarationKind: "outcome" as const };
     Option.map(valueOf(element, "normal-maximum"), (value) =>
-      facts.NormalMaximum.push({ ...outcome, value: Number(value) }),
+      facts.NormalMaximum.push({ ...outcome, value: String(Number(value)) }),
     );
     Option.map(
       Option.flatMap(valueOf(element, "external-scored"), (value) =>
@@ -370,7 +369,7 @@ const playingKinds: ReadonlySet<string> = new Set(["audio", "video"]);
 const itemFactsOf = (
   document: AdmittedDocument,
   visited: readonly Visited[],
-  pkg: Sha256,
+  pkg: gRun.Sha256,
 ): ItemFacts => {
   const { path } = document;
   const facts: ItemFacts = {
@@ -493,7 +492,7 @@ const referenceKinds: ReadonlyMap<string, RowOf<"DocumentReference">["kind"]> = 
  */
 const referenceFactsOf = (
   document: AdmittedDocument,
-  pkg: Sha256,
+  pkg: gRun.Sha256,
   stored: ReadonlyMap<string, AdmittedDocument["root"]>,
   media: ReadonlyMap<string, MediaEntry>,
 ): DocumentReferenceFacts => {
@@ -562,7 +561,7 @@ const referenceFactsOf = (
 const digitalMaterialsOf = (
   document: AdmittedDocument,
   visited: readonly Visited[],
-  pkg: Sha256,
+  pkg: gRun.Sha256,
 ): RowOf<"DigitalMaterial">[] => {
   const hrefs = new Map(
     fileReferencesOf(document).flatMap((reference) =>
@@ -696,7 +695,7 @@ type ItemPackageRelation = "AdaptivePoolItem" | "ForeignPrefixedRead" | "TestMem
 /**
  * The fields of a row that hold a SHA-256.
  */
-type DigestFieldsOf<R> = { [F in keyof R]-?: R[F] extends Sha256 ? F : never }[keyof R];
+type DigestFieldsOf<R> = { [F in keyof R]-?: R[F] extends gRun.Sha256 ? F : never }[keyof R];
 
 /**
  * Each digest field of a written relation that is a content digest, never a package's name.
@@ -731,7 +730,7 @@ const appendRenamed = <K extends Exclude<WrittenRelation, ItemPackageRelation>>(
   into: InsertBuilt,
   from: Pick<Insert, K>,
   relation: [UnclassifiedDigestField] extends [never] ? K : never,
-  name: Sha256,
+  name: gRun.Sha256,
 ): void => {
   const rows = into[relation];
   for (const row of from[relation]) {
@@ -770,14 +769,14 @@ const namesItemPackage = (relation: WrittenRelation): relation is ItemPackageRel
 export const insertNamed = (
   insert: Insert,
   foreign: readonly ForeignItemRef[],
-  name: Sha256,
+  name: gRun.Sha256,
 ): Insert => {
   const foreignAt = new Set(foreign.map(({ path, start }) => `${path}\u0000${String(start)}`));
   const itemPackageOf = (row: {
-    readonly itemPackage: Sha256;
+    readonly itemPackage: gRun.Sha256;
     readonly path: string;
     readonly start: bigint;
-  }): Sha256 => (foreignAt.has(`${row.path}\u0000${String(row.start)}`) ? row.itemPackage : name);
+  }): gRun.Sha256 => (foreignAt.has(`${row.path}\u0000${String(row.start)}`) ? row.itemPackage : name);
   const into = emptyInsert();
   for (const relation of writtenRelations) {
     if (!namesItemPackage(relation)) {
@@ -899,7 +898,7 @@ const unscoredOf = (facts: DeclarationFacts): boolean =>
  * `#qti/import/program.ts`).
  */
 export interface ForeignItemRef {
-  readonly itemPackage: Sha256;
+  readonly itemPackage: gRun.Sha256;
   readonly itemPath: string;
   readonly path: string;
   readonly start: bigint;
@@ -916,7 +915,7 @@ export interface ForeignItemRef {
  */
 const storedEntriesOf = (
   pkg: QtiPackage,
-): readonly { readonly digest: Sha256; readonly path: string }[] => [
+): readonly { readonly digest: gRun.Sha256; readonly path: string }[] => [
   ...pkg.documents.map(({ path, text }) => ({ digest: textDigestOf(text), path })),
   ...pkg.media.map(({ digest, path }) => ({ digest, path })),
   ...(pkg.documents.length === 1
@@ -933,7 +932,7 @@ const storedEntriesOf = (
  * @param pkg - The package, as admission kept it.
  * @returns Its name.
  */
-export const packageNameOf = (pkg: QtiPackage): Sha256 => packageDigestOf(storedEntriesOf(pkg));
+export const packageNameOf = (pkg: QtiPackage): gRun.Sha256 => packageDigestOf(storedEntriesOf(pkg));
 
 /**
  * Extract every row a package is stored as under its name: each stored text, sorted by digest so
@@ -947,7 +946,7 @@ export const packageNameOf = (pkg: QtiPackage): Sha256 => packageDigestOf(stored
  */
 export const factsOf = (
   pkg: QtiPackage,
-  name: Sha256,
+  name: gRun.Sha256,
 ): { readonly foreign: readonly ForeignItemRef[]; readonly insert: Insert } => {
   const insert = emptyInsert();
   const foreign: ForeignItemRef[] = [];

@@ -9,7 +9,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { customOperators as processingOperators } from "@qti-pie/processing";
-import { customOperators } from "#ledger/registry/operators.ts";
+import { customOperators } from "#ledger/registry/operators.schema.ts";
 
 describe("the ledger's operator roster", () => {
   it("states each operator as processing's registry defines it", () => {

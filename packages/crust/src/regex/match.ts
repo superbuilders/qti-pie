@@ -124,7 +124,7 @@ export class Matcher {
    * whatever the texts it read (sizedStates).
    */
   get held(): { readonly states: number; readonly configurations: number } {
-    return { states: this.#states.length, configurations: this.#subsets.configurations };
+    return { configurations: this.#subsets.configurations, states: this.#states.length };
   }
 
   /**
@@ -206,9 +206,9 @@ export class Matcher {
     const number = this.#states.length;
     slot.number = number;
     this.#states.push({
-      subset,
       accepts: this.#subsets.acceptsAtEnd(subset),
       next: new Int32Array(this.#subsets.alphabet.atomCount).fill(-1),
+      subset,
     });
     return number;
   }

@@ -33,7 +33,6 @@ import { endParamsOf } from "#ledger/grading/end.ts";
 import { digestOf, programCache } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { SubmitRows } from "#ledger/grading/sitting-input.ts";
-import { toSittingKey } from "#ledger/keys.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 
 /**
@@ -204,7 +203,7 @@ const rowsOfCase = (each: Case) =>
       readAt: 9n,
       saves,
       seed: "seed",
-      stage: toSittingKey(1n),
+      stage: 1n,
       started: 1n,
       test: "test.xml",
       unselected: [],

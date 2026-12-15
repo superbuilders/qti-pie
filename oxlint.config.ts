@@ -382,7 +382,7 @@ const entryRefusesRendering: RestrictedImports = {
 /**
  * What a module a page loads may load beside its place's lists: from `effect` only what costs a
  * page little, no Schema, no Effect runtime, no Brand, and nothing but effect, arkregex, plate's
- * own modules, crust's re-exports of grizzle-text, processing's value model and its lexical forms,
+ * own modules, crust's regex and text entries and its XML name module, processing's value model and its lexical forms,
  * and the packages its place names as its own. A type-only import loads nothing.
  *
  * @param own The packages beyond those the module may load, each by its specifier: the page's
@@ -408,6 +408,7 @@ const pageLoads = (own: ReadonlyArray<string>): RestrictedImports => ({
         "!arkregex",
         "!#plate/**",
         "!@qti-pie/crust/regex.ts",
+        "!@qti-pie/crust/regex/xml.ts",
         "!@qti-pie/crust/text.ts",
         "!@qti-pie/processing/lexical.ts",
         "!@qti-pie/processing/value.ts",
@@ -417,7 +418,7 @@ const pageLoads = (own: ReadonlyArray<string>): RestrictedImports => ({
         "effect",
         "arkregex (the one form of a regular expression, a typed new RegExp)",
         "plate's own modules",
-        "crust's re-exports of grizzle-text",
+        "crust's regex and text entries and its XML names (@qti-pie/crust/regex/xml.ts)",
         "@qti-pie/processing's value model and its lexical forms",
         ...own,
       ].join(", ")}.`,
@@ -848,6 +849,13 @@ export default defineConfig(
   lintConfig({
     ceremony: [],
     environment: { library: [], readers: [] },
+    /**
+     * What lint never reads: the vendored submodules, build output, the agents' folders, kept migrations, plate's
+     * fixtures and the generated scripts; and the modules waiting on a decision, as `tools/install-gate.test.ts` lists
+     * them: `packages/checks/**`, grizzle v1's runtime, PENDING(Bjorn: checks keep/retire disposition), and plan-budget's
+     * `served.ts` and `calls.ts`, PENDING(plan-budget rewrite on qti's Next generated modules, Wed 16 Dec 18:00Z).
+     * `lint-config-paths.test.ts` fails on a listed path the tree no longer holds, so the list holds only what waits.
+     */
     ignorePatterns: [
       "vendor/**",
       "dist/**",
@@ -857,6 +865,9 @@ export default defineConfig(
       "packages/plate/fixtures/**",
       "packages/plate/src/alpha/pci-modules/*.js",
       "packages/processing/src/alpha/timeback-codemod.js",
+      "packages/checks/**",
+      "packages/plan-budget/src/calls.ts",
+      "packages/plan-budget/src/served.ts",
     ],
     overrides: [
       {
@@ -1081,16 +1092,6 @@ export default defineConfig(
         rules: active({ "jsx-a11y/media-has-caption": "off" }),
       },
       {
-        files: ["packages/qti/src/test/oracle-complete/row-edits-nodes.ts"],
-        /**
-         * The oracle's N4 edit plants a node row whose parent kind is outside the NodeKind roster,
-         * which the row's type excludes and N4 refuses: its suite judges folded rows on the host,
-         * with no database write to plant the row through, so the stray kind is asserted to the
-         * row's type, the one way to keep the law under test (edullm-bd, 2026-11-28).
-         */
-        rules: active({ "typescript/consistent-type-assertions": "off" }),
-      },
-      {
         files: ["packages/afa-pnp/src/model.ts"],
         /**
          * `profileStating` takes the features a host states as the keys of one object, typed by a
@@ -1100,16 +1101,6 @@ export default defineConfig(
          * Bjorn's ban on optionals forbids (lane AFA-STATED, 2026-12-09).
          */
         rules: active({ "typescript/no-unnecessary-type-parameters": "off" }),
-      },
-      {
-        files: ["packages/qti/src/grammar/stored.ts"],
-        /**
-         * The stored composition's decoder states the data it decodes at the composition's type
-         * unchecked: the text is the generator's own output of `composeFacts(vocabularies)`, which
-         * `production.test.ts` holds byte for byte, and checking every row's type again at load
-         * would spend the load the stored text saves (lane PANTRY-LOAD, 2026-12-09).
-         */
-        rules: active({ "typescript/consistent-type-assertions": "off" }),
       },
     ],
     ownPlugins: [ownPlugin({ names: {}, plugin: workspace, specifier: "./tools/lint-plugin.ts" })],

@@ -322,11 +322,11 @@ class Parser {
    */
   readonly #negatedStops: CharSet;
   /**
-   * The set a pattern character outside a bracket expression reads (Reading `literal`).
+   * The set a pattern character outside a bracket expression reads.
    */
   readonly #literalSet: (c: number) => CharSet;
   /**
-   * The set a bracket expression's characters and ranges read (Reading `bracket`).
+   * The set a bracket expression's characters and ranges read.
    */
   readonly #bracketSet: (set: CharSet) => CharSet;
   /**
@@ -408,7 +408,7 @@ class Parser {
     construct: string,
     message: string,
   ): Failure {
-    return new Failure({ diagnostic: { reason, offset, construct, message } });
+    return new Failure({ diagnostic: { construct, message, offset, reason } });
   }
 
   #malformed(offset: number, construct: string, message: string): Failure {
@@ -422,8 +422,8 @@ class Parser {
   #unsupported(offset: number, construct: string, message: string): void {
     if (this.#deferred.kind === "none") {
       this.#deferred = {
-        kind: "met",
         failure: this.#fail("UnsupportedOperation", offset, construct, message),
+        kind: "met",
       };
     }
   }
@@ -461,7 +461,7 @@ class Parser {
       } else {
         const atom = this.#atom(c, open);
         if (atom.kind === "group") {
-          open = this.#open({ kind: "group", at: atom.at, closes: atom.closes, outer: open });
+          open = this.#open({ at: atom.at, closes: atom.closes, kind: "group", outer: open });
         } else {
           open.terms.push(this.#term(atom));
         }
@@ -498,7 +498,7 @@ class Parser {
    */
   #open(of: Disjunction["of"]): Disjunction {
     this.#disjunctions += 1;
-    return { of, id: this.#disjunctions, arms: [], terms: [] };
+    return { arms: [], id: this.#disjunctions, of, terms: [] };
   }
 
   /**
@@ -564,15 +564,15 @@ class Parser {
   #quantifier(): { readonly min: number; readonly max: number | "unbounded" } | undefined {
     if (this.#is("*", 0)) {
       this.#pos += 1;
-      return { min: 0, max: "unbounded" };
+      return { max: "unbounded", min: 0 };
     }
     if (this.#is("+", 0)) {
       this.#pos += 1;
-      return { min: 1, max: "unbounded" };
+      return { max: "unbounded", min: 1 };
     }
     if (this.#is("?", 0)) {
       this.#pos += 1;
-      return { min: 0, max: 1 };
+      return { max: 1, min: 0 };
     }
     return this.#is("{", 0) ? this.#braces() : undefined;
   }
@@ -623,7 +623,7 @@ class Parser {
     this.#pos += 1;
     this.#withinAreCount(at, min);
     if (upper === undefined) {
-      return { min: countOf(min), max: "unbounded" };
+      return { max: "unbounded", min: countOf(min) };
     }
     if (numeralBelow(upper, min)) {
       throw this.#malformed(
@@ -633,7 +633,7 @@ class Parser {
       );
     }
     this.#withinAreCount(at, upper);
-    return { min: countOf(min), max: countOf(upper) };
+    return { max: countOf(upper), min: countOf(min) };
   }
 
   /**
@@ -746,11 +746,11 @@ class Parser {
     this.#pos += 1;
     if (!this.#is("?", 0)) {
       this.#captures += 1;
-      return { kind: "group", at, closes: "node" };
+      return { at, closes: "node", kind: "group" };
     }
     if (this.#is(":", 1)) {
       this.#pos += 2;
-      return { kind: "group", at, closes: "node" };
+      return { at, closes: "node", kind: "group" };
     }
     if (this.#is("=", 1) || this.#is("!", 1)) {
       const sense = this.#is("=", 1) ? "holds" : "lacks";
@@ -759,10 +759,10 @@ class Parser {
       }
       this.#pos += 2;
       return {
-        kind: "group",
         at,
         closes:
-          this.#grammar.kind === "call" ? { kind: "look", direction: "ahead", sense } : "assertion",
+          this.#grammar.kind === "call" ? { direction: "ahead", kind: "look", sense } : "assertion",
+        kind: "group",
       };
     }
     if (this.#is("<", 1) && (this.#is("=", 2) || this.#is("!", 2))) {
@@ -772,12 +772,12 @@ class Parser {
       }
       this.#pos += 3;
       return {
-        kind: "group",
         at,
         closes:
           this.#grammar.kind === "call"
-            ? { kind: "look", direction: "behind", sense }
+            ? { direction: "behind", kind: "look", sense }
             : "assertion",
+        kind: "group",
       };
     }
     if (this.#is("<", 1)) {
@@ -798,10 +798,10 @@ class Parser {
       }
       this.#named.push({ name, path });
       this.#captures += 1;
-      return { kind: "group", at, closes: "node" };
+      return { at, closes: "node", kind: "group" };
     }
     this.#modifiers(at);
-    return { kind: "group", at, closes: "node" };
+    return { at, closes: "node", kind: "group" };
   }
 
   /**
@@ -1177,7 +1177,7 @@ class Parser {
         value = Math.min(value * radix + d, 0x110000);
         count += 1;
       }
-      return { value, count };
+      return { count, value };
     };
     const exactly = (n: number): number => {
       const read = digits(2, 16, n);
@@ -1370,7 +1370,7 @@ class Parser {
     }
     if (c !== cp("\\")) {
       this.#pos += 1;
-      return { kind: "char", cp: this.#literal(c, at, this.#text(at, at + 1)) };
+      return { cp: this.#literal(c, at, this.#text(at, at + 1)), kind: "char" };
     }
     const next = this.#peek(1);
     if (next === undefined) {
@@ -1392,7 +1392,7 @@ class Parser {
     if (name === "k" || name === "B") {
       throw this.#malformed(at, `\\${name}`, "invalid class escape in Unicode mode");
     }
-    return { kind: "char", cp: this.#characterEscape(at, next, true) };
+    return { cp: this.#characterEscape(at, next, true), kind: "char" };
   }
 }
 
@@ -1447,7 +1447,7 @@ class Parser {
 export const parsePattern = (
   source: string,
   flags: MatchFlags,
-): Result.Result<Ir.RegexNode, RegexDiagnostic> => parsedUnder(source, { kind: "stored", flags });
+): Result.Result<Ir.RegexNode, RegexDiagnostic> => parsedUnder(source, { flags, kind: "stored" });
 
 /**
  * Which grammar a pattern is read under: a stored pattern's (str.regex, Text.pattern), the fragment
@@ -1471,7 +1471,7 @@ export type Grammar =
 export const parseCallPattern = (
   source: string,
   flags: MatchFlags,
-): Result.Result<Ir.RegexNode, RegexDiagnostic> => parsedUnder(source, { kind: "call", flags });
+): Result.Result<Ir.RegexNode, RegexDiagnostic> => parsedUnder(source, { flags, kind: "call" });
 
 const parsedUnder = (
   source: string,

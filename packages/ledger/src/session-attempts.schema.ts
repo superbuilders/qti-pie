@@ -1,4 +1,26 @@
-import * as g from "@bjornpagen/grizzle/schema"
+/**
+ * An item session's attempts as QTI counts them, derived and never written, at the Delivery level
+ * over the ledger: which attempts the built-in `numAttempts` counts, and which adaptive item
+ * sessions are complete. Whether a session takes another attempt reads these two, under the control
+ * it is delivered under (`#ledger/session-control.schema.ts`).
+ *
+ * - **CountedAttempt**: each attempt `numAttempts` counts. "All Delivery Engines must maintain the
+ *   value of numAttempts. This is a single integer that records the number of attempts at each item
+ *   the candidate has taken. The value defaults to '0' initially and then increases by '1' at the
+ *   start of each attempt" (§2.2.2.1, info:4702), but for an attempt the candidate ended through an
+ *   End Attempt whose `count-attempt` is false: the attribute "Defines the number of attempts that
+ *   a user can make using the 'endAttemptInteraction' mechanism (this can be used to limit the
+ *   number of hints, etc.)" (Table 5.45.3), a boolean (spec readings `count-attempt-boolean` and
+ *   `end-attempt-count`: false leaves `numAttempts` unchanged for the attempt ended through that
+ *   button), and "If the candidate invokes response processing using an endAttemptInteraction then
+ *   the associated response variable is set to 'true'" (Table 5.45), so the attempt's value of that
+ *   response is `true` exactly when the candidate ended it there.
+ * - **CompletedSession**: each item session of an adaptive item one of whose attempts' response
+ *   processing set the built-in `completionStatus` to `completed`: "For adaptive items, the value
+ *   of max-attempts is ignored as the number of attempts is limited by the value of the
+ *   completion-status built-in outcome variable" (Table 7.19.1).
+ */
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { QtiValue } from "#ledger/scalars.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
@@ -20,7 +42,7 @@ import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { Interaction, UncountingEndAttempt } = ledger.relations;
 
-  return g.query(queryName, ledger.layer).rule((r) => {
+  return gSchema.query(queryName, ledger.layer).rule((r) => {
     const { package: pkg, path, start, responseIdentifier } = r.vars({ endAttempt: Interaction }).endAttempt;
 
     return r
@@ -44,7 +66,7 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
   const uncountingQuery = uncountingResponsesOf(`${queryName}Uncounting`, ledger);
   const uncountingResponses = uncountingQuery.bind({});
 
-  const uncountedAttempts = g.query(`${queryName}Uncounted`, ledger.layer).rule((r) => {
+  const uncountedAttempts = gSchema.query(`${queryName}Uncounted`, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ uncounted: ResponseSnapshot }).uncounted;
     const { identifier } = r.vars({ uncounting: uncountingResponses }).uncounting;
 
@@ -57,13 +79,13 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
         package: pkg,
         path,
         stage,
-        value: QtiValue.make.boolean({ value: g.bool.of(true) }),
+        value: QtiValue.make.boolean({ value: gSchema.bool.of(true) }),
         variable: identifier,
       })
       .project({ at, child, package: pkg, path, stage });
   });
 
-  const query = g.query(queryName, ledger.layer).rule((r) => {
+  const query = gSchema.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ counted: ResponseSnapshot }).counted;
 
     return r
@@ -87,7 +109,7 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
 export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
-  return g.query(queryName, ledger.layer).rule((r) => {
+  return gSchema.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ completing: ProcessedAttempt }).completing;
 
     return r
@@ -110,7 +132,7 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
    * that counts none.
    */
   const countedAttempts = countedAttemptsOf("countedAttempts", ledger);
-  const CountedAttempt = g.derivedRelation("CountedAttempt", (r) => {
+  const CountedAttempt = gSchema.derivedRelation("CountedAttempt", (r) => {
     const source = countedAttempts.query.bind({});
     const { row } = r.vars({ row: source });
 
@@ -124,7 +146,7 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
    * `completionStatus` to `completed` (the ledger's `ProcessedAttempt`).
    */
   const completedSessions = completedSessionsOf("completedSessions", ledger);
-  const CompletedSession = g.derivedRelation("CompletedSession", (r) => {
+  const CompletedSession = gSchema.derivedRelation("CompletedSession", (r) => {
     const source = completedSessions.bind({});
     const { row } = r.vars({ row: source });
 

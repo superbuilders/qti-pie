@@ -21,7 +21,8 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
+import { Schema } from "effect";
 import type { LearnerBinding, LearnerType } from "#ledger/ledger.schema.ts";
 
 /**
@@ -82,9 +83,9 @@ export type LearnerColumnsTyped<Rs, L extends LearnerType> = {
 export interface GraderAccessInput<
   L extends LearnerType,
   Rs,
-  C extends g.Heading,
+  C extends gSchema.Heading,
   K extends keyof C & string,
-  H extends g.Heading,
+  H extends gSchema.Heading,
 > {
   /**
    * The application's top level: its layer, every relation it admits by name, held to its learner type
@@ -92,16 +93,16 @@ export interface GraderAccessInput<
    * grader's scope is.
    */
   readonly level: {
-    readonly layer: g.Layer<string>;
+    readonly layer: gSchema.Layer<string>;
     readonly relations: Rs & LearnerColumnsTyped<Rs, L>;
     readonly learner: LearnerBinding<L, C, K, H>;
   };
   /** The application's content layers, reached at every row; grizzle refuses one holding a learner's column. */
-  readonly opens: ReadonlyArray<g.Layer<string>>;
+  readonly opens: ReadonlyArray<gSchema.Layer<string>>;
   /** The queries and relations the grader reads. */
-  readonly reads: ReadonlyArray<g.AnyProgram | g.Relation<string, g.Heading, g.Mode>>;
+  readonly reads: ReadonlyArray<gSchema.AnyProgram | gSchema.Relation<string, gSchema.Heading, gSchema.Mode>>;
   /** The update programs the grader calls. */
-  readonly updates: ReadonlyArray<g.AnyProgram>;
+  readonly updates: ReadonlyArray<gSchema.AnyProgram>;
   /** The login's most connections. */
   readonly connections: number;
   /** The login's calls' deadline, in milliseconds. */
@@ -112,8 +113,8 @@ export interface GraderAccessInput<
  * The grader's access: its principal and the login role serving it.
  */
 export interface GraderAccess {
-  readonly principal: g.Principal;
-  readonly login: g.LoginRole;
+  readonly principal: gSchema.Principal;
+  readonly login: gSchema.LoginRole;
 }
 
 /**
@@ -129,16 +130,21 @@ const sameTag = (a: unknown, b: unknown): boolean =>
     : a === b;
 
 /**
- * The error a build refuses a column with.
- *
- * @param relation - The relation's name.
- * @param column - The column's name.
- * @param why - What is wrong with it.
- * @param fix - The repair.
- * @returns The error.
+ * A level's relation holds a column named as a learner's (`child`, `person` or `learner`) that is not of the level's
+ * learner type: the grader's scope binds the learner by type, so it could not scope that column.
  */
-const refusal = (relation: string, column: string, why: string, fix: string): Error =>
-  new Error(`The grader's access refuses ${relation}.${column}: ${why}. ${fix}`);
+export class GraderColumnRefused extends Schema.TaggedError<GraderColumnRefused>()("GraderColumnRefused", {
+  column: Schema.String,
+  learner: Schema.String,
+  relation: Schema.String,
+}) {
+  /**
+   * The relation and column refused, why, and the repair.
+   */
+  override get message(): string {
+    return `The grader's access refuses ${this.relation}.${this.column}: a column named as a learner's that is not of the learner type ${this.learner}, so the grader's scope, which binds by type, could not scope it. Type it ${this.learner}, or rename it.`;
+  }
+}
 
 /**
  * Refuses a level whose record holds a relation with a column named as a learner's of another type: what tsc refuses
@@ -146,24 +152,21 @@ const refusal = (relation: string, column: string, why: string, fix: string): Er
  *
  * @param relations - The level's record.
  * @param learner - The learner type.
- * @throws Error A relation holds a column named `child`, `person` or `learner` not of the learner type.
+ * @throws GraderColumnRefused A relation holds a column named `child`, `person` or `learner` not of the learner type.
  */
 const refuseMistyped = (relations: object, learner: LearnerType): void => {
-  for (const value of Object.values(relations)) {
+  const values: ReadonlyArray<unknown> = Object.values(relations);
+  for (const value of values) {
     if (typeof value !== "object" || value === null || !("heading" in value) || !("name" in value)) {
       continue;
     }
     const heading: object = typeof value.heading === "object" && value.heading !== null ? value.heading : {};
-    for (const [column, field] of Object.entries(heading)) {
+    const fields: ReadonlyArray<readonly [string, unknown]> = Object.entries(heading);
+    for (const [column, field] of fields) {
       const named = learnerNames.some((name) => name === column);
       const ty: unknown = typeof field === "object" && field !== null && "ty" in field ? field.ty : undefined;
       if (named && !sameTag(ty, learner.ty)) {
-        throw refusal(
-          String(value.name),
-          column,
-          `a column named as a learner's that is not of the learner type ${learner.name}, so the grader's scope, which binds by type, could not scope it`,
-          `Type it ${learner.name}, or rename it`,
-        );
+        throw new GraderColumnRefused({ column, learner: learner.name, relation: String(value.name) });
       }
     }
   }
@@ -178,24 +181,26 @@ const refuseMistyped = (relations: object, learner: LearnerType): void => {
  * @param input - The level with its learner binding, the layers it opens, the programs, and the login's connections and
  *   deadline.
  * @returns The principal and the login role.
- * @throws Error A relation holds a column named `child`, `person` or `learner` not of the level's learner type, where
+ * @throws GraderColumnRefused A relation holds a column named `child`, `person` or `learner` not of the level's learner type, where
  *   the types did not already refuse it.
  */
 export const graderAccessOf = <
   const L extends LearnerType,
   Rs extends object,
-  C extends g.Heading,
+  C extends gSchema.Heading,
   const K extends keyof C & string,
-  H extends g.Heading,
+  H extends gSchema.Heading,
 >(
   input: GraderAccessInput<L, Rs, C, K, H>,
 ): GraderAccess => {
   const { level, opens, reads, updates, connections, slaMillis } = input;
   const { learner } = level;
   refuseMistyped(level.relations, learner.type);
-  const scope = g.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, learner.columns);
-  const principal = g.principal("grader", level.layer, [learner.claims], reads, updates, [], [], [], [scope], opens);
-  const login = g.loginRole("grader_app", level.layer, [principal], connections, slaMillis);
+  const scope = gSchema.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, (row) =>
+    learner.columns(row),
+  );
+  const principal = gSchema.principal("grader", level.layer, [learner.claims], reads, updates, [], [], [], [scope], opens);
+  const login = gSchema.loginRole("grader_app", level.layer, [principal], connections, slaMillis);
 
   return { login, principal };
 };

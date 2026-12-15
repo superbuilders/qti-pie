@@ -1,11 +1,11 @@
 /**
  * A sitting's part ends graded in TypeScript (the graded PartEnd): the parameters of the end strata
- * of a graded write (`#ledger/grading/writes.ts` closeOf), built from the grades alone
+ * of a graded write (`#ledger/grading/writes.schema.ts` closeOf), built from the grades alone
  * ({@link endParamsOf}), the one function that turns the pure grades of the parts an end ends into
  * rows, so no other value reaches the write (G5 §4).
  *
  * An end ends every unended part through the part it names, or, a move into a later part, every
- * unended part before the member it moves to, all at one instant (`#ledger/sitting-programs.ts`
+ * unended part before the member it moves to, all at one instant (`#ledger/sitting-programs.schema.ts`
  * endPart, crossedParts). Each part it ends but the test's last is graded on its own
  * (`@qti-pie/processing` gradePart: the members its end closes, each an item ref of the part, and
  * its members whose answer is pending, with no test outcome processing, §5.159.5); where it ends
@@ -18,8 +18,7 @@
  *
  * @module
  */
-import type { SittingKeyValue } from "#ledger/keys.ts";
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { gradePart, gradeSitting, proofOf } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -65,11 +64,11 @@ export interface EndParams extends GradeParams {
     readonly part: bigint;
   })[];
   readonly endReads: readonly {
-    readonly inputDigest: g.Sha256;
+    readonly inputDigest: gSchema.Sha256;
     readonly part: bigint;
     readonly readAt: bigint;
   }[];
-  readonly run: readonly { readonly stage: SittingKeyValue }[];
+  readonly run: readonly { readonly stage: bigint }[];
   readonly runFields: CellRows["fields"];
   readonly runMultiples: CellRows["multiples"];
   readonly runOrdereds: CellRows["ordereds"];
@@ -87,7 +86,7 @@ export interface EndClosed {
   readonly duration: bigint;
   readonly identifier: string;
   readonly item: CompiledItem;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
@@ -345,7 +344,7 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
     });
   const gradedOf = Effect.fnUntraced(function* gradedOf(
     members: readonly MemberGrade[],
-    inputDigest: g.Sha256,
+    inputDigest: gSchema.Sha256,
     at: bigint,
   ) {
     for (const member of members) {
@@ -481,7 +480,7 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
  * The grades of an end's read: the end strata's parameters ({@link endParamsOf}) and each member
  * the end closes as its grade left it ({@link EndClosed}).
  *
- * @param rows - The end's read's row (`#ledger/grading/reads.ts` endInputsOf, moveInputsOf).
+ * @param rows - The end's read's row (`#ledger/grading/reads.schema.ts` endInputsOf, moveInputsOf).
  * @param programs - The compiled programs.
  * @returns The parameters and the closed members; an end that ends no part, {@link noEnd} and
  * none.
@@ -493,7 +492,7 @@ export const endGradesOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
  * The end strata's parameters from an end's read: each part it ends graded, its own or, the last,
  * the sitting's ({@link endParamsOf} module note).
  *
- * @param rows - The end's read's row (`#ledger/grading/reads.ts` endInputsOf, moveInputsOf).
+ * @param rows - The end's read's row (`#ledger/grading/reads.schema.ts` endInputsOf, moveInputsOf).
  * @param programs - The compiled programs.
  * @returns The parameters; an end that ends no part, {@link noEnd}.
  */
@@ -505,14 +504,14 @@ export const endParamsOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
  * of the parts it ends ({@link endParamsOf}), none where it ends none, and the application's graded
  * write, built from the grades alone, once, a state that moved under the grade answered as stale
  * (`#ledger/grading/shell.ts`): an end through a part (its read `endInputsOf`, its write
- * `#ledger/grading/writes.ts` endPartGradedOf), or a presentation, which ends every part it leaves
+ * `#ledger/grading/writes.schema.ts` endPartGradedOf), or a presentation, which ends every part it leaves
  * (its read `moveInputsOf`, its write presentGradedOf). The end submits every member it closes
  * without validation (QTI 3.0.1 §4.6: validate-responses governs an individual part's per-item
  * submission alone), and a stored value passed tier (a) at its save (`#ledger/grading/save.ts`),
  * so an end is never refused: its grades have no refused arm.
  *
  * @param call - The application's read and write.
- * @param call.read - Its end or move read (`#ledger/grading/reads.ts`), served clocked, its one row
+ * @param call.read - Its end or move read (`#ledger/grading/reads.schema.ts`), served clocked, its one row
  *   `found`, or `absent` where a move ends no part (`moveEndingOf` read first), whose write is
  *   then the move alone.
  * @param call.write - Its write, given the grades' parameters.

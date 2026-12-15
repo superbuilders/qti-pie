@@ -10,14 +10,13 @@
  *   (grizzle's docs/generated-module.md, "Refusal"), and its law is named by the name after the
  *   schema: a row of the law table ({@link lawTable}), with its rule and its spec source, where the
  *   table holds that name, and the name alone where it does not. Naming a refusal builds no schema:
- *   the import loads no schema module, so `lawOfConstraint` of `#qti/qti/law-entries.ts`, which
- *   only a schema module's evaluation fills, is not read here.
+ *   the import loads no schema module.
  * - **A refusal is what the database said.** The refusal carries the constraint, its law, the rule of
  *   it the table gives, and the rows grizzle names; it judges nothing and reads no row.
  *
  * @module
  */
-import type * as R from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import { writeJson } from "@bjornpagen/grizzle-text/json";
 import { Array as Arr } from "effect";
 import type { RefusalWitness, RefusedLaw } from "#qti/package/refusal-origin.ts";
@@ -77,7 +76,7 @@ export const refusedLawOf = (constraint: string): typeof RefusedLaw.Type => {
  * @param violating - The refusal's `violating`.
  * @returns The witness.
  */
-const witnessOf = (violating: R.ViolatingRows<unknown>): typeof RefusalWitness.Type =>
+const witnessOf = (violating: gRun.ViolatingRows<unknown>): typeof RefusalWitness.Type =>
   violating.tag === "Confirmed"
     ? { _tag: "Confirmed", rows: Arr.map(violating.rows, ({ json }) => writeJson(json)) }
     : { _tag: "ConcurrentChange" };
@@ -117,7 +116,7 @@ const detailOf = (
  * @param error - Grizzle's refusal.
  * @returns The refusal.
  */
-export const refusalOf = (error: R.Refused | R.DomainRefused): ImportRefused => {
+export const refusalOf = (error: gRun.Refused | gRun.DomainRefused): ImportRefused => {
   if (error._tag === "DomainRefused") {
     return new ImportRefused({
       detail: `the database refused a value outside its column's domain ${error.schema}.${error.domain} (past its byte bound, or matching none of its patterns). Change the document so the value fits its column`,

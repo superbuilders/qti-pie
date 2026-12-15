@@ -64,7 +64,7 @@ export type Spelling = (typeof spellings)[number];
  * references may (`variable-declared`); or a declaration of one of the listed declaration kinds,
  * or a built-in of its root that stands as one of those kinds, as an item's content references may
  * (`feedback-ref`, `template-ref`, `printed-variable-ref`; `namesAllowedBuiltIn` of
- * `#qti/qti/interactions.ts`: `qti-context-variable` names `QTI_CONTEXT`, a context
+ * `#qti/qti/interactions.schema.ts`: `qti-context-variable` names `QTI_CONTEXT`, a context
  * declaration's built-in).
  */
 export type Names =

@@ -14,7 +14,7 @@ import { packageNameOf } from "#qti/import/extract.ts";
 import { admitPackage } from "#qti/import/program.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
 import type { QtiPackage } from "#qti/import/admit.ts";
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { importAdmittedThrough, importPackagesThrough } from "#qti/import/package.ts";
 import type { ImportCalls } from "#qti/import/package.ts";
 import { memoryMediaStore } from "#qti/package/media.ts";
@@ -28,7 +28,7 @@ const bound = 3;
 /**
  * The refusal grizzle makes of a call past its transaction's share, before anything is sent.
  */
-const tooLarge = new R.OverShare({ share: bound, taking: bound + 1 });
+const tooLarge = new gRun.OverShare({ share: bound, taking: bound + 1 });
 
 /**
  * Stand-in calls: each write refuses a call of more than {@link bound} texts as grizzle refuses a

@@ -52,23 +52,25 @@ import {
   tokens,
 } from "@qti-pie/crust/text.ts";
 import { utf8Length } from "@bjornpagen/grizzle-text/utf8";
-import { identifierBytes } from "@qti-pie/qti/qti/limits.ts";
+import { identifierBytes } from "@qti-pie/qti/qti/limits.schema.ts";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import { Array as Arr, Predicate } from "effect";
 
 import {
   baseTypeTerms,
   cardinalityTerms,
-  catInvalidRuleTerms,
-  codeMajorTerms,
-  codeMinorTerms,
   feedbackTypeTerms,
   interactionTypeTerms,
   scoringModeTerms,
   sessionStatusTerms,
-  severityTerms,
   viewTerms,
 } from "#ledger/cat/seam.ts";
+import {
+  catInvalidRuleTerms,
+  codeMajorTerms,
+  codeMinorTerms,
+  severityTerms,
+} from "#ledger/cat/seam.schema.ts";
 import type {
   AssessmentResult,
   BaseTypeTerm,

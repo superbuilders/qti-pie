@@ -133,7 +133,8 @@ import type { HeldFile } from "#qti/package/read.ts";
 import { builtinDomainOf } from "#qti/vocab/derive/domains.ts";
 import { attributeDeclarations } from "#qti/vocab/inventory/attributes.ts";
 import type { Domain, WhiteSpace } from "#qti/vocab/inventory/types.ts";
-import { entryPathBytes, identifierBytes, utf8Length } from "#qti/qti/limits.ts";
+import { entryPathBytes, identifierBytes } from "#qti/qti/limits.schema.ts";
+import { utf8Length } from "#qti/qti/limits.ts";
 import {
   admittedOf as admittedChildrenOf,
   arityOf,

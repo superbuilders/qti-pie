@@ -158,7 +158,7 @@ what was presented (reading `cat-engine-failure`, [qti-bridge.md](qti-bridge.md)
 section the same write ends the test ("Test ends with its last section").
 
 A session's write records no registration's row: a `createSession` answered `unknownobject` ends the session, and the
-registration it names is the application's to retire after the write (`#ledger/cat-reads.ts` catUnknownSectionsOf
+registration it names is the application's to retire after the write (`#ledger/cat-reads.schema.ts` catUnknownSectionsOf
 reads every such section not yet ended), whose `endSection` the engine answers `unknownobject` too, ending the
 registration `unknown` (ruling B8): the registration's writes are its own, at its section's clock.
 

@@ -1,4 +1,38 @@
-import * as g from "@bjornpagen/grizzle/schema"
+/**
+ * What a recorded application's request is made of, per attempt, derived and never stored, at the
+ * Delivery level over the ledger: the operands a registered evaluator sends (`rubric-score`'s,
+ * `#registry/operators.ts`), and the laws that hold its reply to the application's rubric version.
+ *
+ * - **ApplicationOperands** `(child, stage, package, path, at, operator, identifier) → response,
+ *   family, version, model, grader`: each recorded application whose request is made, the attempt's
+ *   demand of it (`ApplicationDemand`, what the grader's run reached with a response its operator
+ *   could not settle alone), with the response its essay operand names (`identifier`,
+ *   `ApplicationResponse`'s) and that response's text, read at the attempt's own instant, or, for
+ *   an attempt a part's end submitted from a save (`SubmittedSave`, which copies none of the save's
+ *   values), at the save's, the rubric version it grades against (`ApplicationRubric`, the grade's)
+ *   with that version's model (`RubricVersion`), the model the request is made of, and the grader
+ *   version in force for its class (`InForceGrader`). The criteria the request asks a level of are
+ *   its version's (`RubricCriterion`). The response's identifier is a column, never projected away,
+ *   so the relation keeps its root key: an application of a class with several essay operands has a
+ *   row of each, and two responses of one text are two rows, never one.
+ * - **ApplicationGiven** `(package, path, operator) → given`: its `given` operand, the sentence the
+ *   question gives, which the grader reads to judge a wrong sentence edited; a `qti-null` has no
+ *   row.
+ *
+ * NULL is no row, as everywhere in the ledger (grizzle holds no NULL), so the given sentence stands
+ * beside ApplicationOperands rather than in it. The grader is asked once an application and
+ * attempt: one reply grades it.
+ *
+ * Laws: a levels reply (an `OperatorEvaluation` of the levels kind) judges each criterion of its
+ * application's rubric version once (**Every criterion judged**, with the ledger's key of
+ * `OperatorLevel`), no other (**Level of a criterion**: every level is one `LevelBound` finds a
+ * criterion of), each within its top (**Level within its
+ * top**: "anything out of range is refused at the door", the rubric design of 2026-12-09), refused
+ * at the write. They read stored facts of the attempt and the published version, never the item's
+ * content, so no publish judges them. A Ledger law cannot state them: each reads a join of its
+ * relations, and a level states a law over a join as a rule over a query of the level above.
+ */
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
@@ -26,7 +60,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
     SubmittedSave,
   } = ledger.relations;
 
-  return g
+  return gSchema
     .query(queryName, ledger.layer)
     .rule((r) => {
       const {
@@ -40,7 +74,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
       const { class: operatorClass } = r.vars({ requestedApplication: RecordedApplication }).requestedApplication;
       const { identifier } = r.vars({ requestedResponse: ApplicationResponse }).requestedResponse;
       const { value: cell } = r.vars({ requestedSingle: SnapshotSingle }).requestedSingle;
-      // The sum's own arm read: only rows in the `string` arm match, with its fields.
+      /** The sum's own arm read: only rows in the `string` arm match, with its fields. */
       const text = QtiValue.arm(cell, "string");
       const { value: response } = r.vars({ requestedText: text }).requestedText;
       const { family, version } = r.vars({ requestedRubric: ApplicationRubric }).requestedRubric;
@@ -101,7 +135,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
       const { class: operatorClass } = r.vars({ savedApplication: RecordedApplication }).savedApplication;
       const { identifier } = r.vars({ savedResponse: ApplicationResponse }).savedResponse;
       const { value: cell } = r.vars({ savedSingle: SnapshotSingle }).savedSingle;
-      // The sum's own arm read: only rows in the `string` arm match, with its fields.
+      /** The sum's own arm read: only rows in the `string` arm match, with its fields. */
       const text = QtiValue.arm(cell, "string");
       const { value: response } = r.vars({ savedText: text }).savedText;
       const { family, version } = r.vars({ savedRubric: ApplicationRubric }).savedRubric;
@@ -171,14 +205,14 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
   } = ledger.relations;
 
   const applicationOperands = applicationOperandsOf("applicationOperands", ledger);
-  const ApplicationOperands = g.derivedRelation("ApplicationOperands", (r) => {
+  const ApplicationOperands = gSchema.derivedRelation("ApplicationOperands", (r) => {
     const source = applicationOperands.bind({});
     const { row } = r.vars({ row: source });
 
     return r.atom(source, { at: row.at, child: row.child, family: row.family, grader: row.grader, identifier: row.identifier, model: row.model, operator: row.operator, package: row.package, path: row.path, response: row.response, stage: row.stage, version: row.version }).project({ at: row.at, child: row.child, family: row.family, grader: row.grader, identifier: row.identifier, model: row.model, operator: row.operator, package: row.package, path: row.path, response: row.response, stage: row.stage, version: row.version });
   });
 
-  const ApplicationGiven = g.derivedRelation(
+  const ApplicationGiven = gSchema.derivedRelation(
     "ApplicationGiven",
     (r) => {
       const {
@@ -202,7 +236,7 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
    * Each level a levels reply judged, beside its application's rubric version and that version's
    * criterion of its name, where it has one, with the criterion's top.
    */
-  const LevelBound = g.derivedRelation(
+  const LevelBound = gSchema.derivedRelation(
     "LevelBound",
     (r) => {
       const {
@@ -261,7 +295,7 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
    * Each criterion a levels reply must judge: each criterion of its application's rubric version,
    * by the evaluation.
    */
-  const LevelDue = g.derivedRelation(
+  const LevelDue = gSchema.derivedRelation(
     "LevelDue",
     (r) => {
       const {
@@ -310,15 +344,15 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
     laws: [
       named(
         "Level within its top",
-        g.tupleConstraint("Level_within_its_top", g.hidden, LevelBound, (b) => g.le(b.level, b.top)),
+        gSchema.tupleConstraint("Level_within_its_top", gSchema.hidden, LevelBound, (b) => gSchema.le(b.level, b.top)),
       ),
       named(
         "Level of a criterion",
-        g.inclusion("OperatorLevel_evaluated_in_LevelBound_evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        gSchema.inclusion("OperatorLevel_evaluated_in_LevelBound_evaluated", gSchema.hidden, gSchema.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), gSchema.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
       ),
       named(
         "Every criterion judged",
-        g.inclusion("LevelDue_evaluated_in_OperatorLevel_evaluated", g.hidden, g.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        gSchema.inclusion("LevelDue_evaluated_in_OperatorLevel_evaluated", gSchema.hidden, gSchema.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), gSchema.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
       ),
     ],
     relations: [ApplicationOperands, ApplicationGiven, LevelBound, LevelDue],

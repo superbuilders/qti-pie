@@ -34,7 +34,7 @@ const appendixB = regex("^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\\?([^#]*))?(#(.*
 
 export const partsOf = (reference: string): Parts => {
   const m = Option.getOrThrow(Option.fromNullishOr(appendixB.exec(reference)));
-  return { scheme: m[2], authority: m[4], path: m[5], query: m[7], fragment: m[9] };
+  return { authority: m[4], fragment: m[9], path: m[5], query: m[7], scheme: m[2] };
 };
 
 /**
@@ -113,21 +113,21 @@ export const resolvedReference = (base: string, reference: string): string => {
     r.scheme !== undefined
       ? { ...r, path: removeDots(r.path) }
       : r.authority !== undefined
-        ? { ...r, scheme: b.scheme, path: removeDots(r.path) }
+        ? { ...r, path: removeDots(r.path), scheme: b.scheme }
         : r.path === ""
           ? {
-              scheme: b.scheme,
               authority: b.authority,
+              fragment: r.fragment,
               path: b.path,
               query: r.query ?? b.query,
-              fragment: r.fragment,
+              scheme: b.scheme,
             }
           : {
-              scheme: b.scheme,
               authority: b.authority,
+              fragment: r.fragment,
               path: removeDots(Str.startsWith("/")(r.path) ? r.path : mergePaths(b, r.path)),
               query: r.query,
-              fragment: r.fragment,
+              scheme: b.scheme,
             };
   return recompose(target);
 };
@@ -153,14 +153,14 @@ export const climbsOf = (base: string, reference: string): number => {
     return 0;
   }
   const segments = Str.split(Str.startsWith("/")(path) ? Str.slice(1)(path) : path, "/");
-  return Arr.reduce(segments, { depth: 0, climbs: 0 }, ({ depth, climbs }, segment) =>
+  return Arr.reduce(segments, { climbs: 0, depth: 0 }, ({ depth, climbs }, segment) =>
     segment === "."
-      ? { depth, climbs }
+      ? { climbs, depth }
       : segment === ".."
         ? depth === 0
-          ? { depth, climbs: climbs + 1 }
-          : { depth: depth - 1, climbs }
-        : { depth: depth + 1, climbs },
+          ? { climbs: climbs + 1, depth }
+          : { climbs, depth: depth - 1 }
+        : { climbs, depth: depth + 1 },
   ).climbs;
 };
 

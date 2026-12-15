@@ -142,7 +142,7 @@ const pathFault = (path: string): Result.Result<string, HttpsUriFault> => {
  * The one unchecked mint of HttpsUri, for a text parseHttpsUri has read whole: its caller, which
  * reads every rule first, is the proof.
  */
-const provedUri: (text: string) => asserts text is HttpsUri = () => undefined;
+const provedUri: (text: string) => asserts text is HttpsUri = () => {};
 
 /**
  * `text` read as a canonical https URI (see the header), or the first rule it breaks: its scheme
@@ -178,7 +178,7 @@ export const parseHttpsUri = (text: string): Result.Result<ParsedHttpsUri, Https
   }
   return Result.map(pathFault(after), (path) => {
     provedUri(text);
-    return { uri: text, origin: `${httpsPrefix}${host}`, path };
+    return { origin: `${httpsPrefix}${host}`, path, uri: text };
   });
 };
 
@@ -198,7 +198,7 @@ const isScopeCharacter = (c: string): boolean =>
  * The one unchecked mint of OAuthScope, for a text parseScope has read whole: its caller, which
  * reads every rule first, is the proof.
  */
-const provedScope: (text: string) => asserts text is OAuthScope = () => undefined;
+const provedScope: (text: string) => asserts text is OAuthScope = () => {};
 
 /**
  * `text` read as a scope a resource requires (RFC 6749 §3.3), or why it is none.
@@ -304,7 +304,7 @@ export const parseProtectedResource = (
 ): Result.Result<ProtectedResource, ProtectedResourceFault> => {
   const resource = parseHttpsUri(input.uri);
   if (Result.isErr(resource)) {
-    return Result.err({ kind: "resource", fault: resource.error });
+    return Result.err({ fault: resource.error, kind: "resource" });
   }
   const { uri, origin, path } = resource.value;
   if (path === wellKnown || path.startsWith(`${wellKnown}/`)) {
@@ -331,15 +331,15 @@ export const parseProtectedResource = (
   const metadataPath = `${metadataSuffix}${path}`;
   const metadata = parseHttpsUri(`${origin}${metadataPath}`);
   if (Result.isErr(metadata)) {
-    return Result.err({ kind: "resource", fault: metadata.error });
+    return Result.err({ fault: metadata.error, kind: "resource" });
   }
   return Result.ok({
-    uri,
-    origin,
-    path,
+    authorizationServers: servers.value,
     metadataPath,
     metadataUrl: metadata.value.uri,
-    authorizationServers: servers.value,
+    origin,
+    path,
     scopes: scopes.value,
+    uri,
   });
 };

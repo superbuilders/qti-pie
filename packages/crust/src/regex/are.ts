@@ -84,9 +84,9 @@ export const branchesOf = (node: LiveNode): ReadonlyArray<LiveNode> =>
  * group.
  */
 const atomOf = (node: LiveNode): AreAtom =>
-  node.kind === "set" ? { kind: "set", node } : { kind: "group", branches: branchesOf(node) };
+  node.kind === "set" ? { kind: "set", node } : { branches: branchesOf(node), kind: "group" };
 
-const once = (atom: AreAtom): ArePiece => ({ atom, min: 1, max: 1 });
+const once = (atom: AreAtom): ArePiece => ({ atom, max: 1, min: 1 });
 
 /**
  * The pieces a node adds to the branch it stands in: none for the empty string, its items' for a
@@ -101,28 +101,28 @@ export const piecesOf = (node: LiveNode): ReadonlyArray<ArePiece> => {
       return [once({ kind: "set", node })];
     case "start":
     case "end":
-      return [once({ kind: "anchor", anchor: node.kind })];
+      return [once({ anchor: node.kind, kind: "anchor" })];
     case "seq":
       return node.items.flatMap(piecesOf);
     case "alt": {
       const arms = node.arms.filter((arm) => arm.kind !== "empty");
       if (arms.length === node.arms.length) {
-        return [once({ kind: "group", branches: arms })];
+        return [once({ branches: arms, kind: "group" })];
       }
       const [only] = arms;
       const atom: AreAtom =
-        arms.length === 1 && only !== undefined ? atomOf(only) : { kind: "group", branches: arms };
-      return [{ atom, min: 0, max: 1 }];
+        arms.length === 1 && only !== undefined ? atomOf(only) : { branches: arms, kind: "group" };
+      return [{ atom, max: 1, min: 0 }];
     }
     case "repeat":
-      return [{ atom: atomOf(node.body), min: node.min, max: node.max }];
+      return [{ atom: atomOf(node.body), max: node.max, min: node.min }];
     case "look":
       return [
         once({
-          kind: "look",
-          direction: node.direction,
-          sense: node.sense,
           branches: branchesOf(node.body),
+          direction: node.direction,
+          kind: "look",
+          sense: node.sense,
         }),
       ];
   }

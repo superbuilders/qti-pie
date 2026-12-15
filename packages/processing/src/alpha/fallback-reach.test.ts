@@ -84,15 +84,23 @@ const closureOf = (entries: readonly string[]): ReadonlyMap<string, string> => {
 const timeBackExports: ReadonlySet<string> = new Set(["./alpha/timeback-repairs.ts"]);
 
 /**
- * The files of every export of this package but TimeBack's.
+ * The files of every export of this package but TimeBack's. A schema module's generated pair (its
+ * `.schema.g.js` key, a `types` and `default` condition) is grizzle's output of the schema module,
+ * whose own key the map lists beside it, so the pair adds no source of the package's own to the
+ * closure and is not read.
  */
 const coreEntries = (): readonly string[] => {
   const { exports } = Schema.decodeUnknownSync(
-    Schema.Struct({ exports: Schema.Record(Schema.String, Schema.String) }),
+    Schema.Struct({
+      exports: Schema.Record(
+        Schema.String,
+        Schema.Union([Schema.String, Schema.Struct({ default: Schema.String, types: Schema.String })]),
+      ),
+    }),
   )(JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8")));
 
   return Object.entries(exports).flatMap(([name, file]) =>
-    timeBackExports.has(name) ? [] : [path.join(packageRoot, file)],
+    timeBackExports.has(name) || typeof file !== "string" ? [] : [path.join(packageRoot, file)],
   );
 };
 

@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";
@@ -47,7 +47,7 @@ const textOf = (program: PackageProgram): string =>
  * @param to - The name it is re-stated under.
  * @returns Completes once asserted.
  */
-const restatesExactly = (pkg: QtiPackage, from: g.Sha256, to: g.Sha256) =>
+const restatesExactly = (pkg: QtiPackage, from: gSchema.Sha256, to: gSchema.Sha256) =>
   Effect.gen(function* restated() {
     const direct = yield* admitPackage(pkg, to);
     const renamed = programNamed(yield* admitPackage(pkg, from), to);

@@ -234,9 +234,21 @@ const reviewedPartialMembers: readonly string[] = [
  * PCI island's reader of a frame message reads its kind's reader from a map built of
  * `Object.entries`, never a font set's. The processing modules the island imports name `length`
  * of a string or an array, `values` of a container value's members and `type` of a tagged value,
- * none a DOM member.
+ * none a DOM member. The crust modules the island reaches through `isNcName`
+ * (`@qti-pie/crust/regex/xml.ts`, its character tables and text primitives) name `length` of a
+ * string or an array, `entries` of an array, `get` of a map (`Map.prototype.get`) and `repeat` of
+ * a string (`String.prototype.repeat`), none a DOM member.
  */
 const reviewedPartialReach: readonly string[] = [
+  "../../crust/src/base/invariant.ts: SourceBufferList.length",
+  "../../crust/src/base/nonempty.ts: SourceBufferList.length",
+  "../../crust/src/base/result.ts: FontFaceSet.entries",
+  "../../crust/src/regex/charset.ts: SourceBufferList.length",
+  "../../crust/src/regex/table.ts: SourceBufferList.length",
+  "../../crust/src/text.ts: CustomElementRegistry.get",
+  "../../crust/src/text.ts: FontFaceSet.entries",
+  "../../crust/src/text.ts: KeyboardEvent.repeat",
+  "../../crust/src/text.ts: SourceBufferList.length",
   "held.ts: CustomElementRegistry.get",
   "held.ts: FontFaceSet.entries",
   "held.ts: FontFaceSet.keys",

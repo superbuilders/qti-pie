@@ -252,7 +252,7 @@ export const end: LiveNode = Object.freeze({ kind: "end", profiles: just(passesE
  * The set node of a set with a member.
  */
 const liveSet = (s: CharSet): LiveNode =>
-  Object.freeze({ kind: "set", set: s, profiles: just(consumes) });
+  Object.freeze({ kind: "set", profiles: just(consumes), set: s });
 
 export const set = (s: CharSet): RegexNode => (isEmpty(s) ? never : liveSet(s));
 
@@ -278,7 +278,7 @@ export const look = (
     ? sense === "holds"
       ? never
       : empty
-    : Object.freeze({ kind: "look", direction, sense, body, profiles: just(passesNothing) });
+    : Object.freeze({ body, direction, kind: "look", profiles: just(passesNothing), sense });
 
 /**
  * The sequence of the items, flattened and normalized: a never item makes it never, and so does an
@@ -322,7 +322,7 @@ export const seq = (items: ReadonlyArray<RegexNode>): RegexNode => {
   if (flat.length === 1) {
     return only;
   }
-  return Object.freeze({ kind: "seq", items: Object.freeze(flat), profiles });
+  return Object.freeze({ items: Object.freeze(flat), kind: "seq", profiles });
 };
 
 /**
@@ -504,8 +504,8 @@ const enter = (reading: Reading, node: RegexNode, table: Map<RegexNode, Pieces>)
  * without recursing.
  */
 const compareCanonical = (a: RegexNode, b: RegexNode, table: Map<RegexNode, Pieces>): number => {
-  const x: Reading = { pending: [a], text: "", at: 0 };
-  const y: Reading = { pending: [b], text: "", at: 0 };
+  const x: Reading = { at: 0, pending: [a], text: "" };
+  const y: Reading = { at: 0, pending: [b], text: "" };
   for (;;) {
     const p = settle(x);
     const q = settle(y);
@@ -545,10 +545,10 @@ const star = (body: RegexNode): RegexNode =>
   body.kind === "never"
     ? empty
     : Object.freeze({
-        kind: "repeat",
         body,
-        min: 0,
+        kind: "repeat",
         max: "unbounded",
+        min: 0,
         profiles: repeated(body.profiles, 0, "unbounded"),
       });
 
@@ -636,7 +636,7 @@ export class RegexBuilder {
       return only;
     }
     const profiles = sorted.reduce((all, arm) => all | arm.profiles, noProfiles);
-    return Object.freeze({ kind: "alt", arms: Object.freeze(sorted), profiles });
+    return Object.freeze({ arms: Object.freeze(sorted), kind: "alt", profiles });
   }
 
   /**
@@ -723,7 +723,7 @@ export class RegexBuilder {
     const profiles = repeated(body.profiles, min, max);
     return profiles === noProfiles
       ? never
-      : Object.freeze({ kind: "repeat", body, min, max, profiles });
+      : Object.freeze({ body, kind: "repeat", max, min, profiles });
   }
 
   /**
@@ -932,29 +932,29 @@ export class RegexBuilder {
     return folded(this.#zeroPaths, node, (n, of) => {
       switch (n.kind) {
         case "empty":
-          return { plain: true, asserted: false };
+          return { asserted: false, plain: true };
         case "start":
         case "end":
         case "look":
-          return { plain: false, asserted: true };
+          return { asserted: true, plain: false };
         case "never":
         case "set":
-          return { plain: false, asserted: false };
+          return { asserted: false, plain: false };
         case "seq": {
           const paths = n.items.map((item) => of(item));
           const passable = paths.every((p) => p.plain || p.asserted);
           return {
-            plain: paths.every((p) => p.plain),
             asserted: passable && paths.some((p) => p.asserted),
+            plain: paths.every((p) => p.plain),
           };
         }
         case "alt": {
           const paths = n.arms.map((arm) => of(arm));
-          return { plain: paths.some((p) => p.plain), asserted: paths.some((p) => p.asserted) };
+          return { asserted: paths.some((p) => p.asserted), plain: paths.some((p) => p.plain) };
         }
         case "repeat": {
           const body = of(n.body);
-          return { plain: n.min === 0 || body.plain, asserted: body.asserted };
+          return { asserted: body.asserted, plain: n.min === 0 || body.plain };
         }
       }
     });

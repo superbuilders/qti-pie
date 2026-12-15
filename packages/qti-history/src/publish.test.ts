@@ -9,7 +9,8 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
@@ -52,9 +53,9 @@ const randomOf = (start: number) => {
 const addressA = "https://media.example.test/media/a.png?Expires=1&Signature=x/y";
 const addressB = 'https://media.example.test/media/é "b".png';
 const rawXml = '<qti-assessment-item identifier="i" title="Café &amp; \\ / é"/>';
-const digests: ReadonlyMap<string, g.Sha256> = new Map([
-  [addressA, g.Sha256.ofBytes(new TextEncoder().encode("a"))],
-  [addressB, g.Sha256.ofBytes(new TextEncoder().encode("b"))],
+const digests: ReadonlyMap<string, gSchema.Sha256> = new Map([
+  [addressA, gSchema.Sha256.ofBytes(new TextEncoder().encode("a"))],
+  [addressB, gSchema.Sha256.ofBytes(new TextEncoder().encode("b"))],
 ]);
 
 type Json = string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
@@ -237,7 +238,7 @@ describe("a publish's content JSON", () => {
               "a media slot holds its placeholder",
             );
             const address = [...digests].find(
-              ([, one]) => g.Sha256.toHex(one) === g.Sha256.toHex(digest),
+              ([, one]) => gSchema.Sha256.toHex(one) === gSchema.Sha256.toHex(digest),
             );
 
             return encodedValue(address?.[0] ?? "", "jsonString");
@@ -647,13 +648,13 @@ describe("a publish's PCI configuration verdicts", () => {
     { module: "exampleLikertScale", path: "modules/likert" },
     { module: "handlebars", path: "modules/lib/handlebarsv101.min" },
   ] as const;
-  const configDigest = g.Sha256.ofBytes(
+  const configDigest = gRun.Sha256.ofBytes(
     new TextEncoder().encode(
       '{"waitSeconds":10,"paths":{"exampleLikertScale":"modules/likert","exampleGraphing":"modules/graphing","handlebars":"modules/lib/handlebarsv101.min"}}',
     ),
   );
   const image = new TextEncoder().encode("https://media.example.test/a.png");
-  const imageDigest = g.Sha256.ofBytes(Uint8Array.of(0x89, 0x50, 0x4e, 0x47));
+  const imageDigest = gRun.Sha256.ofBytes(Uint8Array.of(0x89, 0x50, 0x4e, 0x47));
 
   it("states a configuration's paths as its file's module paths alone, never as a media address", () => {
     const rows = mediaVerdictRowsOf({
@@ -661,7 +662,7 @@ describe("a publish's PCI configuration verdicts", () => {
       configurations: [{ extension: "js", mediaDigest: configDigest, paths: mathsPaths }],
       files: [{ extension: "png", mediaDigest: imageDigest, url: image }],
     });
-    const hex = (digest: g.Sha256) => g.Sha256.toHex(digest);
+    const hex = (digest: gRun.Sha256) => gRun.Sha256.toHex(digest);
 
     assert.sameDeepMembers(
       rows.ModulePath.map(({ configDigest: file, module, path }) => [hex(file), module, path]),
@@ -681,12 +682,16 @@ describe("a publish's PCI configuration verdicts", () => {
     );
     const pathDigests = new Set(
       mathsPaths.flatMap(({ path }) =>
-        [path, `${path}.js`].map((text) => hex(g.Sha256.ofBytes(new TextEncoder().encode(text)))),
+        [path, `${path}.js`].map((text) => hex(gRun.Sha256.ofBytes(new TextEncoder().encode(text)))),
       ),
     );
-    for (const { urlDigest } of [...rows.MediaUrl, ...rows.MediaAbsent, ...rows.MediaContentName]) {
-      assert.isFalse(pathDigests.has(hex(urlDigest)), "no configuration path is an address's key");
-    }
+    assert.deepStrictEqual(
+      [...rows.MediaUrl, ...rows.MediaAbsent, ...rows.MediaContentName]
+        .map(({ urlDigest }) => hex(urlDigest))
+        .filter((digest) => pathDigests.has(digest)),
+      [],
+      "no configuration path is an address's key",
+    );
     assert.deepStrictEqual(
       rows.MediaUrl.map(({ mediaDigest }) => hex(mediaDigest)),
       [hex(imageDigest)],

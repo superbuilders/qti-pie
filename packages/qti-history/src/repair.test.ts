@@ -1,5 +1,5 @@
 /**
- * The repair ids Timeback stores (`RepairRule` of `#qti-history/schema.ts`) against the converter's
+ * The repair ids Timeback stores (`RepairRule` of `#qti-history/schema.schema.ts`) against the converter's
  * own record: every step id metis's QTICONVERT munge fired over TimeBack's items in census v7
  * (~/.cache/metis/QTICONVERT-scratch/lists/rules-fired-v7.txt, 2026-12-11: 87 alphatest-import
  * rules of the TimeBack profile, by their ids before any detail), qti-pie's fallbacks it names and
@@ -16,7 +16,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
-import { repairRulePattern } from "#qti-history/schema.ts";
+import { repairRulePattern } from "#qti-history/relations.schema.ts";
 
 /**
  * Each step id the converter records.

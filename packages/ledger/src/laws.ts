@@ -11,9 +11,6 @@
  */
 
 
-import { named } from "#ledger/laws.schema.ts"
-export * from "#ledger/laws.schema.ts"
-
 /**
  * QTI 3.0.1's information model, the page every QTI source names an anchor of.
  */
@@ -642,11 +639,11 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts OperatorFeedback: a replied evaluation's 'feedback, where the reply's is no empty string, which is QTI's NULL', of an evaluation whose outcome is the replied arm",
   },
-  "Reported attempt processed": {
-    source: `${catIg} §2.4 ('The results sent to the CAT engine include the values set in the Step 2 processing'), §4.3.1: every reported attempt is a ProcessedAttempt of its item at its instant (a skip's DefaultSubmission among them), committed at or before its submission's claim, of a submission of the session, its item a pool item of the session's section (spec readings cat-processed-before-submit, cat-skipped-item; src/cat-sessions.ts CatSubmissionAttempt; src/cat-session-laws.ts)`,
-  },
   "Reported at its processing": {
     source: `${catIg} §4.3.1 (a report holds every item attempted): a reported item's attempt is the processed attempt it reports, at that attempt's own instant, which the report projects from the attempt it joins (v1 cat-writes.ts reports: LatestAttempt's at, joined to ProcessedAttempt at that at), so no write stores a reported attempt at any other instant (src/cat-sessions.schema.ts CatSubmissionAttempt, src/ledger.schema.ts ProcessedAttempt)`,
+  },
+  "Reported attempt processed": {
+    source: `${catIg} §2.4 ('The results sent to the CAT engine include the values set in the Step 2 processing'), §4.3.1: every reported attempt is a ProcessedAttempt of its item at its instant (a skip's DefaultSubmission among them), committed at or before its submission's claim, of a submission of the session, its item a pool item of the session's section (spec readings cat-processed-before-submit, cat-skipped-item; src/cat-sessions.ts CatSubmissionAttempt; src/cat-session-laws.ts)`,
   },
   "Reported once": {
     source: `${catIg} §4.3.1 (a report holds every item attempted): an item's closing attempt is first reported by one submission, and reported by every later one from then on, so the first is one row an item and sitting (spec reading cat-flow; src/cat-sessions.ts CatSubmissionAttempt)`,
@@ -835,7 +832,6 @@ export const ledgerLaws = {
     source:
       "src/rubrics.ts RubricUse: a package's use of a version carries the version's digest, so a version published again with other content is refused",
   },
-
   "Value in its header": {
     source:
       "src/ledger.ts: a value's row is in the relation of its declared cardinality beside its header ('Snapshot<Single|Multiple|Ordered|Record>' and TestOutcome's alike), so a value's row has its header's",
@@ -867,14 +863,9 @@ export const ledgerLaws = {
 export type LedgerLawName = keyof typeof ledgerLaws;
 
 /**
- * A declaration `g.law` takes, which it holds to state a law of its own.
- */
-export type LawDeclaration = unknown;
-
-/**
  * A declaration `S` as `g.law` takes it, read off `g.law`'s own parameter so the declaration keeps
  * its own type through {@link named}.
  */
-export type Filed<S extends LawDeclaration> = S;
+export type Filed<S> = S;
 
 

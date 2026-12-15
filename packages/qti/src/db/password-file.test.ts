@@ -7,7 +7,6 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
@@ -111,8 +110,7 @@ describe("a login's password file at sign-in", () => {
               }
 
               assert.notStrictEqual(state, "holding", "a held password is given");
-              assert.instanceOf(result.failure, __v1_g_CredentialRefused__awaits_port(/* v1: g.CredentialRefused */));
-              const { cause } = result.failure;
+              const cause = result.failure;
 
               if (state === "absent") {
                 if (!(cause instanceof PasswordFileMissing)) {

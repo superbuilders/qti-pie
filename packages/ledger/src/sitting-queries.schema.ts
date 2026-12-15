@@ -1,6 +1,6 @@
 /**
- * The sitting queries of a part's end and its close (`#ledger/grading/writes.ts` closeOf) and
- * of the sitting programs (`#ledger/sitting-programs.ts`). A read of a close is written once, as
+ * The sitting queries of a part's end and its close (`#ledger/grading/writes.schema.ts` closeOf) and
+ * of the sitting programs (`#ledger/sitting-programs.schema.ts`). A read of a close is written once, as
  * rules over its sources, in two forms: a transition's (`…ParamsOf`), over the `sittings` (and
  * `parts`) relation parameters ({@link sittingHeading}, {@link partHeading}) a write binds to its
  * own; and a served read's (`…Of` over a `SittingsSource`), over the application's sittings (and
@@ -10,7 +10,7 @@
  * learner, its `stage`), so another learner's sitting yields nothing, and no head names a learner,
  * since every row a read sees is that learner's: a reader takes `child` from its own pin.
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
@@ -71,7 +71,7 @@ export const sittingStandingOf = perLevelNamed((queryName: string, delivery: Del
    * Each sitting's candidate session that is not suspended: its open one, or the one it ended in.
    */
   const pin = learnerPinOf(delivery.learner);
-  const unsuspended = g.query(`${queryName}Unsuspended`, delivery.layer).rule((r) => {
+  const unsuspended = gSchema.query(`${queryName}Unsuspended`, delivery.layer).rule((r) => {
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage, k } = r.vars({ unsuspendedVisit: TestVisit }).unsuspendedVisit;
 
@@ -82,9 +82,9 @@ export const sittingStandingOf = perLevelNamed((queryName: string, delivery: Del
       .project({ stage });
   });
 
-  const built = g
+  const built = gSchema
     .query(queryName, delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -119,7 +119,7 @@ export const sittingStandingOf = perLevelNamed((queryName: string, delivery: Del
         .atom(sittings, { stage })
         .atom(TestSuspension, { child, stage })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(unsuspended.bind({}), { stage }),
             r.antijoin(SittingEnd, { child, stage }),
           ),
@@ -163,7 +163,7 @@ export const sittingStandingOf = perLevelNamed((queryName: string, delivery: Del
 export const sittingOfSessionOf = perLevel((delivery: DeliveryLevel) => {
   const { ItemSession, ResponseSnapshot } = delivery.relations;
 
-  const built = g
+  const built = gSchema
     .query("sittingOfSession", delivery.layer)
     .params({
       package: ResponseSnapshot.heading.package,
@@ -183,7 +183,7 @@ export const sittingOfSessionOf = perLevel((delivery: DeliveryLevel) => {
           path: p.path,
           stage,
         })
-        .select(g.eq(stage, p.stage))
+        .select(gSchema.eq(stage, p.stage))
         .project({ stage });
     });
 
@@ -204,7 +204,7 @@ export const unendedSittingsOf = perLevel((delivery: DeliveryLevel) => {
   const { UnendedSitting } = delivery.relations;
 
   const pin = learnerPinOf(delivery.learner);
-  const built = g.query("unendedSittings", delivery.layer).rule((r) => {
+  const built = gSchema.query("unendedSittings", delivery.layer).rule((r) => {
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage, package: pkg, path } = r.vars({ unendedSitting: UnendedSitting }).unendedSitting;
 
@@ -223,35 +223,35 @@ export const unendedSittingsOf = perLevel((delivery: DeliveryLevel) => {
  * the end it grades would end, and the end's write to the parts it has just ended. Its learner is
  * the session's, pinned, never a column.
  */
-export const partHeading = { ...sittingHeading, part: g.natural } as const;
+export const partHeading = { ...sittingHeading, part: gSchema.natural } as const;
 
 /**
  * A rule's start over the delivery level's relations with the parameters `P`: what a read's rules
  * are written on in both of its forms, a served read's (`P` its sittings query's parameters, and
  * its parts query's) and a transition's (`P` its relation parameters).
  */
-export type ReadStart<P extends g.ParamSpecs> = g.QueryBody<DeliveryNames, P>;
+export type ReadStart<P extends gSchema.ParamSpecs> = gSchema.QueryBody<DeliveryNames, P>;
 
 /**
  * A rule's parameters as a read over `P` hands them to it.
  */
-export type ReadParams<P extends g.ParamSpecs> = Parameters<g.RuleBody<DeliveryNames, P, object>>[1];
+export type ReadParams<P extends gSchema.ParamSpecs> = Parameters<gSchema.RuleBody<DeliveryNames, P, object>>[1];
 
 /**
  * Where a read's sittings come from, in either form: a served read's bound sittings query
  * ({@link sittingRowsAt}), or a transition's `sittings` relation parameter.
  */
-export type SittingsOf<P extends g.ParamSpecs> = (p: ReadParams<P>) => SittingRows;
+export type SittingsOf<P extends gSchema.ParamSpecs> = (p: ReadParams<P>) => SittingRows;
 
 /**
  * Where a read of a close's parts come from, in either form ({@link SittingsOf}).
  */
-type PartsOf<P extends g.ParamSpecs> = (p: ReadParams<P>) => PartRows;
+type PartsOf<P extends gSchema.ParamSpecs> = (p: ReadParams<P>) => PartRows;
 
 /**
  * Each builder's results, by the objects it was built over and its query's name.
  */
-const built = new WeakMap<object, unknown>();
+const memo = new WeakMap<object, unknown>();
 
 /**
  * A builder's result, built once for its key: the first call builds, every later call with the
@@ -266,7 +266,7 @@ const built = new WeakMap<object, unknown>();
  * @returns The result.
  */
 export const onceFor = <R>(keys: readonly [object, ...ReadonlyArray<object>], name: string, make: () => R): R => {
-  let level: WeakMap<object, unknown> = built;
+  let level: WeakMap<object, unknown> = memo;
   for (const key of keys) {
     const next = (level.get(key) as WeakMap<object, unknown> | undefined) ?? new WeakMap<object, unknown>();
     level.set(key, next);
@@ -294,7 +294,7 @@ export const onceFor = <R>(keys: readonly [object, ...ReadonlyArray<object>], na
  * @param source - The read's source.
  * @returns The layer.
  */
-export const servedLayer = <N extends string, S extends g.AnyQueryProgram>(
+export const servedLayer = <N extends string, S extends gSchema.AnyQueryProgram>(
   source: SittingsSource<N, S>,
 ): DeliveryLevel["layer"] => source.layer as unknown as DeliveryLevel["layer"];
 
@@ -306,7 +306,7 @@ export const servedLayer = <N extends string, S extends g.AnyQueryProgram>(
  * @param sittingsOf - Where its sittings come from.
  * @returns The read.
  */
-const latestSavesRules = <P extends g.ParamSpecs>(
+const latestSavesRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   sittingsOf: SittingsOf<P>,
@@ -339,14 +339,14 @@ const latestSavesRules = <P extends g.ParamSpecs>(
  * @param source - The sittings it reads and the layer it is declared at.
  * @returns The read.
  */
-export const latestSavesOf = <N extends string, S extends g.AnyQueryProgram>(
+export const latestSavesOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) =>
   onceFor([latestSavesOf, delivery, source.layer, source.sittings], queryName, () => {
     const query = latestSavesRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+      gSchema.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
       delivery,
       (p) => sittingRowsAt(source.sittings, p),
     );
@@ -367,7 +367,7 @@ export const latestSavesOf = <N extends string, S extends g.AnyQueryProgram>(
 export const latestSavesParamsOf = (queryName: string, delivery: DeliveryLevel) =>
   onceFor([latestSavesParamsOf, delivery], queryName, () => {
     const query = latestSavesRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+      gSchema.query(queryName, delivery.layer).params({ sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => p.sittings,
     );
@@ -391,7 +391,7 @@ type SavesRows = RowsOf<ReturnType<typeof latestSavesParamsOf>>;
 export const latestSavesAtOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
 
-  const built = g
+  const built = gSchema
     .query(queryName, delivery.layer)
     .params(sittingHeading)
     .rule((r, p) => {
@@ -424,7 +424,7 @@ export const latestSavesAtOf = perLevelNamed((queryName: string, delivery: Deliv
  * @param sittingsOf - Where its sittings come from.
  * @returns The read.
  */
-const lastShownRules = <P extends g.ParamSpecs>(
+const lastShownRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   sittingsOf: SittingsOf<P>,
@@ -457,14 +457,14 @@ const lastShownRules = <P extends g.ParamSpecs>(
  * @param source - The sittings it reads and the layer it is declared at.
  * @returns The read.
  */
-export const lastShownOf = <N extends string, S extends g.AnyQueryProgram>(
+export const lastShownOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) =>
   onceFor([lastShownOf, delivery, source.layer, source.sittings], queryName, () => {
     const query = lastShownRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+      gSchema.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
       delivery,
       (p) => sittingRowsAt(source.sittings, p),
     );
@@ -484,7 +484,7 @@ export const lastShownOf = <N extends string, S extends g.AnyQueryProgram>(
 const lastShownParamsOf = (queryName: string, delivery: DeliveryLevel) =>
   onceFor([lastShownParamsOf, delivery], queryName, () => {
     const query = lastShownRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+      gSchema.query(queryName, delivery.layer).params({ sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => p.sittings,
     );
@@ -503,19 +503,19 @@ type LastShownRows = RowsOf<ReturnType<typeof lastShownParamsOf>>;
  *
  * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param lastShownOf - Where its sittings' latest presentations come from.
+ * @param lastShownRowsOf - Where its sittings' latest presentations come from.
  * @returns The read.
  */
-const shownMemberRules = <P extends g.ParamSpecs>(
+const shownMemberRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
-  lastShownOf: (p: ReadParams<P>) => LastShownRows,
+  lastShownRowsOf: (p: ReadParams<P>) => LastShownRows,
 ) => {
   const { TestPresented } = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
   return start.rule((r, p) => {
-    const lastShownAt = lastShownOf(p);
+    const lastShownAt = lastShownRowsOf(p);
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
     const { package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
@@ -539,7 +539,7 @@ const shownMemberRules = <P extends g.ParamSpecs>(
  * @param source - The sittings it reads and the layer it is declared at.
  * @returns The read.
  */
-export const shownMemberOf = <N extends string, S extends g.AnyQueryProgram>(
+export const shownMemberOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
@@ -547,7 +547,7 @@ export const shownMemberOf = <N extends string, S extends g.AnyQueryProgram>(
   onceFor([shownMemberOf, delivery, source.layer, source.sittings], queryName, () => {
     const lastShown = lastShownOf(`${queryName}LastShown`, delivery, source);
     const query = shownMemberRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+      gSchema.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
       delivery,
       (p) => rowsAt(lastShown, p) as LastShownRows,
     );
@@ -568,7 +568,7 @@ export const shownMemberParamsOf = (queryName: string, delivery: DeliveryLevel) 
   onceFor([shownMemberParamsOf, delivery], queryName, () => {
     const lastShown = lastShownParamsOf(`${queryName}LastShown`, delivery);
     const query = shownMemberRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+      gSchema.query(queryName, delivery.layer).params({ sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => lastShown.bind({ sittings: p.sittings }),
     );
@@ -593,7 +593,7 @@ const testPartsOf = perLevel((delivery: DeliveryLevel) => {
   const { TestPart } = delivery.relations;
 
   const built = {
-    linear: g.query("linear", delivery.layer).rule((r) => {
+    linear: gSchema.query("linear", delivery.layer).rule((r) => {
       const { package: pkg, path, start } = r.vars({ linearPart: TestPart }).linearPart;
 
       return r
@@ -606,7 +606,7 @@ const testPartsOf = perLevel((delivery: DeliveryLevel) => {
         })
         .project({ package: pkg, path, start });
     }),
-    presented: g
+    presented: gSchema
       .query("presented", delivery.layer)
       .rule((r) => {
         const { package: pkg, path, start } = r.vars({ nonlinearPart: TestPart }).nonlinearPart;
@@ -651,7 +651,7 @@ const testPartsOf = perLevel((delivery: DeliveryLevel) => {
  * @param savesOf - Where its sittings' latest saves come from.
  * @returns The read.
  */
-const attemptedSinceRules = <P extends g.ParamSpecs>(
+const attemptedSinceRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   savesOf: (p: ReadParams<P>) => SavesRows,
@@ -669,7 +669,7 @@ const attemptedSinceRules = <P extends g.ParamSpecs>(
       .atom(pin.mapping, bindings)
       .atom(savesAt, { at: saved, package: pkg, path, stage })
       .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-      .select(g.ge(at, saved))
+      .select(gSchema.ge(at, saved))
       .project({ package: pkg, path, stage });
   });
 };
@@ -693,7 +693,7 @@ type AttemptedSinceRows = RowsOf<ReturnType<typeof attemptedSinceParamsOf>>;
  * @param attemptedSinceOf - Where its sittings' attempts since their latest saves come from.
  * @returns The read.
  */
-const inProgressRules = <P extends g.ParamSpecs>(
+const inProgressRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   sittingsOf: SittingsOf<P>,
@@ -750,7 +750,7 @@ const inProgressRules = <P extends g.ParamSpecs>(
  * @param saves - The source's latest saves ({@link latestSavesOf}).
  * @returns The read.
  */
-export const inProgressOf = <N extends string, S extends g.AnyQueryProgram>(
+export const inProgressOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
@@ -759,12 +759,12 @@ export const inProgressOf = <N extends string, S extends g.AnyQueryProgram>(
   onceFor([inProgressOf, delivery, source.layer, source.sittings, saves], queryName, () => {
     const savesOf = (p: Readonly<Record<string, unknown>>) => rowsAt(saves, p) as SavesRows;
     const attemptedSince = attemptedSinceRules(
-      g.query(`${queryName}AttemptedSince`, servedLayer(source)).params({ ...source.sittings.params }),
+      gSchema.query(`${queryName}AttemptedSince`, servedLayer(source)).params({ ...source.sittings.params }),
       delivery,
       savesOf,
     );
     const query = inProgressRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
+      gSchema.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
       delivery,
       (p) => sittingRowsAt(source.sittings, p),
       savesOf,
@@ -792,7 +792,7 @@ const attemptedSinceParamsOf = (
 ) =>
   onceFor([attemptedSinceParamsOf, delivery, saves], queryName, () => {
     const query = attemptedSinceRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+      gSchema.query(queryName, delivery.layer).params({ sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => saves.bind({ sittings: p.sittings }),
     );
@@ -819,7 +819,7 @@ const inProgressParamsOf = (
   onceFor([inProgressParamsOf, delivery, saves], queryName, () => {
     const attemptedSince = attemptedSinceParamsOf(`${queryName}AttemptedSince`, delivery, saves);
     const query = inProgressRules(
-      g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
+      gSchema.query(queryName, delivery.layer).params({ sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => p.sittings,
       (p) => saves.bind({ sittings: p.sittings }),
@@ -859,16 +859,16 @@ type InProgressRows = RowsOf<ReturnType<typeof inProgressParamsOf>>;
  * @param delivery - The delivery level.
  * @param sittingsOf - Where its sittings come from.
  * @param partsOf - Where the parts whose ends it reads come from.
- * @param inProgressOf - Where its sittings' item sessions in progress come from.
+ * @param inProgressRowsOf - Where its sittings' item sessions in progress come from.
  * @param shownOf - Where its sittings' members on screen come from.
  * @returns The read.
  */
-const closingRules = <P extends g.ParamSpecs>(
+const closingRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   sittingsOf: SittingsOf<P>,
   partsOf: PartsOf<P>,
-  inProgressOf: (p: ReadParams<P>) => InProgressRows,
+  inProgressRowsOf: (p: ReadParams<P>) => InProgressRows,
   shownOf: (p: ReadParams<P>) => ShownRows,
 ) => {
   const { TestMember, TestPresented, TestSession } = delivery.relations;
@@ -879,7 +879,7 @@ const closingRules = <P extends g.ParamSpecs>(
     .rule((r, p) => {
       const sittings = sittingsOf(p);
       const ending = partsOf(p);
-      const inProgressAt = inProgressOf(p);
+      const inProgressAt = inProgressRowsOf(p);
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ presentedPart: ending }).presentedPart;
       const { package: pkg, path: test } = r.vars({ presentedTest: TestSession }).presentedTest;
@@ -900,7 +900,7 @@ const closingRules = <P extends g.ParamSpecs>(
       const sittings = sittingsOf(p);
       const ending = partsOf(p);
       const shownAt = shownOf(p);
-      const inProgressAt = inProgressOf(p);
+      const inProgressAt = inProgressRowsOf(p);
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ linearPart: ending }).linearPart;
       const { package: pkg, path: test } = r.vars({ linearTest: TestSession }).linearTest;
@@ -933,7 +933,7 @@ const closingRules = <P extends g.ParamSpecs>(
  * @param saves - The source's latest saves ({@link latestSavesOf}).
  * @returns The read.
  */
-export const closingOf = <N extends string, S extends g.AnyQueryProgram, Q extends g.AnyQueryProgram>(
+export const closingOf = <N extends string, S extends gSchema.AnyQueryProgram, Q extends gSchema.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, Q>,
@@ -943,7 +943,7 @@ export const closingOf = <N extends string, S extends g.AnyQueryProgram, Q exten
     const inProgress = inProgressOf(`${queryName}InProgress`, delivery, source, saves);
     const shown = shownMemberOf(`${queryName}Shown`, delivery, source);
     const query = closingRules(
-      g.query(queryName, servedLayer(source)).params({ ...source.sittings.params, ...source.parts.params }),
+      gSchema.query(queryName, servedLayer(source)).params({ ...source.sittings.params, ...source.parts.params }),
       delivery,
       (p) => sittingRowsAt(source.sittings, p),
       (p) => partRowsAt(source.parts, p),
@@ -976,9 +976,9 @@ export const closingParamsOf = (
     const inProgress = inProgressParamsOf(`${queryName}InProgress`, delivery, saves);
     const shown = shownMemberParamsOf(`${queryName}Shown`, delivery);
     const query = closingRules(
-      g
+      gSchema
         .query(queryName, delivery.layer)
-        .params({ parts: g.relationParam(partHeading), sittings: g.relationParam(sittingHeading) }),
+        .params({ parts: gSchema.relationParam(partHeading), sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => p.sittings,
       (p) => p.parts,
@@ -1001,7 +1001,7 @@ export const closingParamsOf = (
  * @param source - The sittings and parts it reads and the layer it is declared at.
  * @returns The reads.
  */
-export const closeReadsOf = <N extends string, S extends g.AnyQueryProgram, Q extends g.AnyQueryProgram>(
+export const closeReadsOf = <N extends string, S extends gSchema.AnyQueryProgram, Q extends gSchema.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, Q>,
 ) =>

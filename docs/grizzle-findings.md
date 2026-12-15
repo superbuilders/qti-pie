@@ -3201,7 +3201,7 @@ bytes), where QTI bounds none. Two documented limits of grizzle stand in the way
 ## A replace that adds an unchanged tree again costs time quadratic in the tree's size (grizzle defect, performance; at the pin `b0383a6d`, tag `qti-rebuild-20261114c2`, on trunk `53b3447b`, and unchanged at the pin `96d796b0`; lane S7, 2026-11-15)
 
 **Met.** Importing a package that is already stored, unchanged, costs several times its first import. pantry's import is
-one `replaceWrite` ChangeSet (`#qti/qti/logins.ts`): a delete of each top relation by the package's name and an
+one `replaceWrite` ChangeSet (`#qti/qti/logins.schema.ts`): a delete of each top relation by the package's name and an
 `insertAll` of its rows, in one stratum, the replace the README describes ("A replace is a delete and an insert in one
 stratum … an identical replace answers `no-change`"). englishBasicLevelV2 is 54 documents and 6,875 `Node` rows. Its
 first import cost the database backend 10.8 s of CPU, mostly disk waits. Re-importing it unchanged cost 54.7 s of CPU,
@@ -4080,14 +4080,14 @@ vendored at `64da76fa`. qti-pie met it at `69e4d879`, the pin's first target, an
 Neon round 3, ledger-core a7, asked why three of the ledger's attachments of at most one row are delivered as
 `"array"`. Triaged against grizzle's evidence at the pin:
 
-- **Our misuse, fixed here.** `sessionControlOf`'s `counted` (`packages/ledger/src/session-control.ts`) is an
+- **Our misuse, fixed here.** `sessionControlOf`'s `counted` (`packages/ledger/src/session-control.schema.ts`) is an
   aggregate grouped by the session's key, which grizzle keys by its group terms
   (`vendor/grizzle/packages/engine/src/types/evidence/evidence.ts:54`), matched by the parent's key. It was refused
   as `"option"` only because the ledger typed the parent's fields as `Term<…, unknown, unknown, …>`: an origin of
   `unknown` states nothing, and the reads-and-writes guide asks for `Term<T, unknown, InputOrigin, Sql, V>` ("grizzle
   knows each result's keys", `vendor/grizzle/docs/reads-and-writes.md:87`). Typed so, `counted` is an `"option"`.
 - **A limit, recorded here.** `sessionControlOf`'s `left` (two rules: one under `not(CountedAttempt)`, one matching
-  the session's count) and `partClockOf`'s `endedBy` (`packages/ledger/src/part-clock.ts`, three rules: an end by
+  the session's count) and `partClockOf`'s `endedBy` (`packages/ledger/src/part-clock.schema.ts`, three rules: an end by
   time, and the writer's two labels each under `not(endedByTime)`) are disjoint only through a negation. grizzle
   proves a union at most one row only "when every arm fixes every field to one value", and otherwise keys it "by each
   arm's keys joined with the field the engine keeps of those the arms fix to different literals" (`evidence.ts:52`):
@@ -4361,7 +4361,7 @@ the reach to the item's package (`MemberPlace (package, path) ⊆ Document`); ne
 Closed at the pin `86ace909` (lane ADAPTIVE-2, 2026-12-09): grizzle's U-REACH fixes count a containment stated on a
 derived relation as reach, so the ledger's `EngineScoredSession` reads `ItemSession` again, one rule, and "Scored by
 its engine" holds every session of an engine-scored item from its item session, not from the row that serves it
-(`packages/ledger/src/servable.ts`). `MemberPlace (package, path) ⊆ Document` ("Placed item of its package") stays, a
+(`packages/ledger/src/servable.schema.ts`). `MemberPlace (package, path) ⊆ Document` ("Placed item of its package") stays, a
 model fact of its own.
 
 ## An explain reaches neither a write's COMMIT nor an index's condition (grizzle limit; at the pin `64da76fa`, its first half lifted on trunk by `214cc5be`, lane LEDGER-BUDGET, 2026-12-09)
