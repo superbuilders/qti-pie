@@ -58,6 +58,7 @@ import type {
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
+import { defaultPrimaryConfiguration, defaultSecondaryConfiguration } from "@qti-pie/crust/pci.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import type { PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
@@ -97,18 +98,6 @@ interface PortableCustomModuleRef {
   readonly id: string;
   readonly primaryPath: Option.Option<string>;
 }
-
-/**
- * The schema's default for `qti-interaction-modules@primary-configuration`, read where the PCI
- * writes none, or writes no `qti-interaction-modules` at all.
- */
-const defaultPrimaryConfiguration = "modules/module_resolution.js";
-
-/**
- * The schema's default for `qti-interaction-modules@secondary-configuration`, read where the PCI
- * writes none, or writes no `qti-interaction-modules` at all.
- */
-const defaultSecondaryConfiguration = "modules/fallback_module_resolution.js";
 
 /**
  * A Portable Custom Interaction's (Q-16) `qti-interaction-modules`: its `primary-configuration` and

@@ -9,10 +9,11 @@
  * "modules/module_resolution.js"`, which writes `waitSeconds` 30; the manifest lists that file and
  * `modules/counter.js`; the package holds no secondary configuration. So, by the implementation
  * guide's rules as `#plate/pci/resolve.ts` states them, the module loads from its own
- * `primary-path` with `.js` appended (R1), and, having no fallback, holds no wait: its primary
- * waits for its script however long it takes, the configuration's 30 seconds timing nothing (R3,
- * R4, reading `pci-wait-before-fallback`), and nothing is unlisted. `items/pci.xml` names its
- * module by `module="counter"` alone, so its facts hold no listed module and no configuration.
+ * `primary-path` with `.js` assumed (implementation guide, appendix D), and, having no fallback,
+ * holds no wait: its primary waits for its script however long it takes, the configuration's 30
+ * seconds timing nothing (R3, R4, reading `pci-wait-before-fallback`), and nothing is unlisted.
+ * `items/pci.xml` names its module by `module="counter"` alone, so its facts hold no listed module
+ * and no configuration.
  *
  * @module
  */
@@ -25,17 +26,15 @@ import { array, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
-import { qtiNamespace } from "#plate/document/source.ts";
-import { assetPaths } from "#plate/model/url.ts";
 import { pciModulesIn } from "#plate/pci/modules.ts";
 import { resolvePciModules } from "#plate/pci/resolve.ts";
 import type { ModuleRoute, PciNotice } from "#plate/pci/resolve.ts";
 import type { PrimaryWait } from "#plate/pci/route.ts";
+import { locationCases, routeCases } from "@qti-pie/crust/test/pci-conformance.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { fixturesDirectory } from "#plate/test/scratch.ts";
 import { admitted } from "#plate/test/admitted.ts";
 import { acceptedItem } from "#plate/validate/verdict.ts";
-import { packagePathOf } from "#plate/test/fixtures.ts";
 
 /**
  * The fixture package's folder.
@@ -210,60 +209,57 @@ const fromRoot = (decoded: string): Option.Option<string> =>
   );
 
 /**
- * A module location routed as the reading reads it: the routed location, its files, and the
- * situations it reaches.
+ * A module location routed as the reading reads it: the file it names, and the situations it
+ * reaches.
  */
 interface ExpectedRoute {
-  readonly files: readonly string[];
   readonly routed: Option.Option<string>;
   readonly situations: readonly LocationSituation[];
 }
 
 /**
- * Where reading `pci-module-locations` routes a module location, and the file the package serves it
- * from: none for an absolute URL (R5). Otherwise the location's query (from its first `?`) and
- * fragment (from its first `#`) are kept apart, as reading `href-resolution` reads an href, and
- * `.js` goes after its path unless the file the path names already ends in `.js`, a name being
- * case-sensitive, so `a.JS` does not: the path percent-decoded as the package names its files (RFC
- * 3986 section 2.1, so `%2E` is `.`) from the package root, or, for a path that names no file of
- * the package, climbing above the root, the path as written (R1). A path whose last segment is a
- * dot segment names a folder (RFC 3986 section 5.2.4), whose file `.js` is, as the database appends
- * `.js` to the resolved path (pantry's `moduleFileOf`). The routed location writes the path as it
- * was written, its `.js` and its query and fragment after it; its file is the decoded path from the
- * package root, none when it climbs above the root (reading `href-resolution`).
+ * The file reading `pci-module-locations` says a module location names: none for an absolute URL,
+ * which names no file of the package (R5). Otherwise the location's query (from its first `?`) and
+ * fragment (from its first `#`) name no part of the file, as reading `href-resolution` reads an
+ * href; its path is percent-decoded (RFC 3986 section 2.1, so `%2E` is `.`) and its dot segments
+ * removed from the package root (section 5.2.4), none when it climbs above the root; and `.js` is
+ * appended unless the decoded file already ends in `.js`, a name being case-sensitive, so `a.JS`
+ * does not, a path whose last segment is a dot segment naming a folder whose file `.js` is.
  *
  * @param written The location as written.
- * @returns The routed location, its files and the situations it reaches.
+ * @returns The file it names and the situations it reaches.
  */
 const expectedRoute = (written: string): ExpectedRoute => {
   if (hasScheme(written)) {
-    return { files: [], routed: Option.none(), situations: ["an absolute URL"] };
+    return { routed: Option.none(), situations: ["an absolute URL"] };
   }
 
   const hash = written.indexOf("#");
   const beforeFragment = hash === -1 ? written : written.slice(0, hash);
   const mark = beforeFragment.indexOf("?");
   const writtenPath = mark === -1 ? beforeFragment : beforeFragment.slice(0, mark);
-  const after = written.slice(writtenPath.length);
   const decoded = decodeURIComponent(writtenPath);
   const lastDecoded = decoded.slice(decoded.lastIndexOf("/") + 1);
   const isFolder = lastDecoded === "." || lastDecoded === "..";
-  const named = Option.getOrElse(fromRoot(decoded), () => writtenPath);
-  const endsInJs = !isFolder && named.endsWith(".js");
-  const jsPath = endsInJs ? writtenPath : `${writtenPath}.js`;
-  const routedPath = isFolder ? `${writtenPath}/.js` : jsPath;
-  const file = fromRoot(decodeURIComponent(routedPath));
+  const folder = fromRoot(isFolder ? `${decoded}/` : decoded);
+  const named = Option.map(folder, (resolved) =>
+    isFolder
+      ? `${resolved === "" ? "" : `${resolved}/`}.js`
+      : resolved.endsWith(".js")
+        ? resolved
+        : `${resolved}.js`,
+  );
+  const endsInJs = !isFolder && Option.exists(folder, (resolved) => resolved.endsWith(".js"));
   const situations: readonly (readonly [LocationSituation, boolean])[] = [
-    [".js appended", !isFolder && !endsInJs],
+    [".js appended", !isFolder && !endsInJs && Option.isSome(named)],
     ["ending in .js", endsInJs],
-    ["a folder's .js", isFolder],
-    ["a query or a fragment", after !== ""],
-    ["climbing above the root", Option.isNone(file)],
+    ["a folder's .js", isFolder && Option.isSome(named)],
+    ["a query or a fragment", written.length > writtenPath.length],
+    ["climbing above the root", Option.isNone(named)],
   ];
 
   return {
-    files: Option.toArray(file),
-    routed: Option.some(`${routedPath}${after}`),
+    routed: named,
     situations: situations.flatMap(([situation, held]) => (held ? [situation] : [])),
   };
 };
@@ -384,16 +380,17 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
       }),
   );
 
-  it("route a module from its own locations alone, its configurations giving no location", () => {
+  it("route a module from its own locations, else its configurations' paths, and every module the paths map", () => {
     /**
-     * The package's two configurations, each case's PCI resolved against them: one PCI whose entry
-     * has a fallback alone, a module the primary configuration maps elsewhere, and a module named
-     * only in the configurations. The oracle is reading `pci-configuration-waits`
-     * (docs/spec-readings.md), written by hand: a configuration never gives a location, so `paths`
-     * routes nothing, a module named by `module` alone has no location (R4) and so no route, and a
-     * configuration that writes no `paths` is valid; and reading `pci-wait-before-fallback`: a
-     * fallback holds the primary configuration's wait, here a wait that times nothing, since the
-     * route has no primary.
+     * The package's two configurations, each case's PCI resolved against them. The oracle is the
+     * implementation guide, written by hand: "The paths object provides a collection of AMD module
+     * name to URL mappings" (§3.7.12.2); and "the primary and fallback locations to use for an
+     * individual module" a `qti-interaction-module` gives are its own (§3.7.12.4), so no
+     * configuration routes a module held at its own fallback to another file first (reading
+     * `pci-configuration-waits`). So the entry `a`, which writes a fallback alone, loads from it
+     * at once; `c`, which only the configuration names, loads from its path, every location `.js`
+     * assumed (appendix D); and a module named by `module` alone that no configuration maps has no
+     * location (R4).
      */
     const files = new Map([
       [
@@ -402,6 +399,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
       ],
       ["modules/fallback_module_resolution.js", JSON.stringify({ waitSeconds: 0 })],
     ]);
+    const read = (file: string) => Option.fromUndefinedOr(files.get(file));
     const resolution = resolvePciModules(
       {
         module: Option.some("a"),
@@ -409,30 +407,36 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
         primaryConfiguration: "modules/module_resolution.js",
         secondaryConfiguration: "modules/fallback_module_resolution.js",
       },
-      (file) => Option.fromUndefinedOr(files.get(file)),
+      read,
       () => true,
     );
 
     assert.deepStrictEqual(resolution, {
       entry: Option.some("a"),
       notices: [],
-      routes: [{ fallback: "modules/a.js", id: "a", kind: "fallback" }],
+      routes: [
+        { fallback: "modules/a.js", id: "a", kind: "fallback" },
+        { id: "c", kind: "primary", primary: "modules/c.js" },
+      ],
     });
     assert.deepStrictEqual(
       resolvePciModules(
         {
-          module: Option.some("c"),
+          module: Option.some("d"),
           modules: [],
           primaryConfiguration: "modules/module_resolution.js",
           secondaryConfiguration: "modules/fallback_module_resolution.js",
         },
-        (file) => Option.fromUndefinedOr(files.get(file)),
+        read,
         () => true,
       ),
       {
-        entry: Option.some("c"),
-        notices: [{ id: "c", kind: "pci-module-unresolved" }],
-        routes: [],
+        entry: Option.some("d"),
+        notices: [{ id: "d", kind: "pci-module-unresolved" }],
+        routes: [
+          { id: "a", kind: "primary", primary: "modules/b.js" },
+          { id: "c", kind: "primary", primary: "modules/c.js" },
+        ],
       },
     );
   });
@@ -459,7 +463,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
     );
   });
 
-  it("notice an absolute location as it is written, dropped before any .js is appended to it", () => {
+  it("notice a location naming no file of the package as it is written, an absolute one among them", () => {
     const written = [
       "https://cdn.example.com",
       "https://cdn.example.org/modules/a",
@@ -487,12 +491,12 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
         { id: "a", kind: "pci-module-remote", location },
         { id: "a", kind: "pci-module-unresolved" },
       ]),
-      "R5 names the absolute location the module writes; R1 appends .js only to a package path",
+      "R5 names the location the module writes that names no file of the package",
     );
   });
 
   it.effect(
-    `route each module location to the file reading \`pci-module-locations\` names, its query and fragment kept apart, its path decoded, over every location of the location box as a primary and as a fallback path: ${String(LOCATION_CASES)} cases`,
+    `route each module location to the file reading \`pci-module-locations\` names, its query and fragment no part of it, its path decoded, over every location of the location box as a primary and as a fallback path: ${String(LOCATION_CASES)} cases`,
     (ctx) =>
       Effect.andThen(
         boxHolds(locationCase, LOCATION_CASES),
@@ -507,7 +511,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "reading `pci-module-locations`, transcribed here: a location names its path with .js appended unless its decoded path already ends in .js (case-sensitively) or its last segment is a dot segment, which names a folder whose file .js is; its query and fragment are kept apart, as reading `href-resolution` reads an href; its path is percent-decoded (RFC 3986 section 2.1) and its dot segments removed (section 5.2.4) from the package root, a path climbing above it naming no file (reading `href-resolution`); and an absolute URL is dropped (R5)",
+                name: "reading `pci-module-locations`, transcribed here: a location names the file at its path, percent-decoded (RFC 3986 section 2.1) and its dot segments removed (section 5.2.4) from the package root, with .js appended unless that file already ends in .js (case-sensitively) or its last segment is a dot segment, which names a folder whose file .js is; its query and fragment name no part of the file, as reading `href-resolution` reads an href; a path climbing above the root names no file (reading `href-resolution`); and an absolute URL names no file of the package (R5)",
               },
               suite: "plate/pci-modules/locations",
             },
@@ -541,23 +545,74 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
                       : Option.none();
 
                 assert.deepStrictEqual(location, expected.routed, `${written} as a ${own}`);
-                assert.deepStrictEqual(
-                  Option.match(expected.routed, {
-                    onNone: () => [],
-                    onSome: (url) =>
-                      assetPaths(
-                        packagePathOf("items/a.xml"),
-                        { local: "qti-interaction-module", namespace: qtiNamespace },
-                        "primary-path",
-                        url,
-                      ),
-                  }),
-                  expected.files,
-                  `${written} as a ${own}: the file it is served from`,
-                );
               }),
           ),
         ),
       ),
   );
+
+  it("route every module location of the PCI conformance cases to the file QTI 3.0.1 says it names", () => {
+    for (const { citation, file, form, name, written } of locationCases) {
+      if (form === "module") {
+        const [route] = resolvePciModules(
+          {
+            module: Option.some("a"),
+            modules: [{ fallbackPath: Option.none(), id: "a", primaryPath: Option.some(written) }],
+            primaryConfiguration: "modules/module_resolution.js",
+            secondaryConfiguration: "modules/fallback_module_resolution.js",
+          },
+          () => Option.none(),
+          () => true,
+        ).routes;
+
+        assert.deepStrictEqual(
+          route?.kind === "primary" ? Option.some(route.primary) : Option.none(),
+          file,
+          `${name} (${citation.source}): "${citation.quote}"`,
+        );
+      }
+    }
+  });
+
+  it("route every module of the PCI conformance cases from its own paths, else its configurations'", () => {
+    for (const { citation, fallback, id, name, own, primary, ...configurations } of routeCases) {
+      const files = new Map<string, string>(
+        [
+          ["modules/module_resolution.js", configurations.primaryConfiguration] as const,
+          ["modules/fallback_module_resolution.js", configurations.secondaryConfiguration] as const,
+        ].flatMap(([file, configuration]) =>
+          Option.toArray(
+            Option.map(configuration, (held) => [file, JSON.stringify(held)] as const),
+          ),
+        ),
+      );
+      const route = resolvePciModules(
+        {
+          module: Option.some(id),
+          modules: Option.toArray(Option.map(own, (paths) => ({ ...paths, id }))),
+          primaryConfiguration: "modules/module_resolution.js",
+          secondaryConfiguration: "modules/fallback_module_resolution.js",
+        },
+        (file) => Option.fromUndefinedOr(files.get(file)),
+        () => true,
+      ).routes.find((routed) => routed.id === id);
+      const scriptOf = (location: Option.Option<string>) =>
+        Option.map(location, (written) => (written.endsWith(".js") ? written : `${written}.js`));
+
+      assert.deepStrictEqual(
+        {
+          fallback:
+            route?.kind === "fallback" || route?.kind === "primary-then-fallback"
+              ? Option.some(route.fallback)
+              : Option.none(),
+          primary:
+            route?.kind === "primary" || route?.kind === "primary-then-fallback"
+              ? Option.some(route.primary)
+              : Option.none(),
+        },
+        { fallback: scriptOf(fallback), primary: scriptOf(primary) },
+        `${name} (${citation.source}): "${citation.quote}"`,
+      );
+    }
+  });
 });
