@@ -777,7 +777,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .project({
           package: itemPackage,
           path: document,
-          rank: orderingRank.call({
+          rank: orderingRank({
             decision,
             identifier: item,
             package: pkg,
