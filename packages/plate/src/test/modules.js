@@ -33,6 +33,7 @@ import * as entry21 from "@qti-pie/plate/test/corpus";
 import * as entry22 from "@qti-pie/plate/test/records";
 import * as entry23 from "@qti-pie/plate/test/refusals";
 import * as entry24 from "@qti-pie/plate/words";
+import * as entry25 from "@qti-pie/plate/interactions/area";
 import * as client0 from "#plate/ui/associate/associate.tsx";
 import * as client1 from "#plate/ui/choice/choice.tsx";
 import * as client2 from "#plate/ui/end-attempt/end-attempt.tsx";
@@ -94,6 +95,7 @@ export const entries = Object.freeze([
   ["./test/records", Object.entries(entry22)],
   ["./test/refusals", Object.entries(entry23)],
   ["./words", Object.entries(entry24)],
+  ["./interactions/area", Object.entries(entry25)],
 ]);
 
 /**
