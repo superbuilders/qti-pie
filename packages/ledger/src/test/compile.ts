@@ -1,7 +1,7 @@
 /**
  * Compiles schema values with grizzle's compiler, as `grizzle generate` does, and answers its refusals: descOf over the
  * values, then a fresh `generate` request to the built engine, with no database. The engine is the one built at the
- * grizzle the harness pins (`QTI_PIE_GRIZZLE_ENGINE`, by default grizzle's read-only build at 5aedc70d); its request
+ * grizzle the harness pins (`QTI_PIE_GRIZZLE_ENGINE`, by default grizzle's read-only build at de552d84); its request
  * protocol is read through grizzle's own dependency on it, so no path of grizzle's tree is named here.
  *
  * @module
@@ -17,7 +17,7 @@ import { encodeInput } from "@bjornpagen/grizzle-schema/wire";
 
 /** The built grizzle-compile the cases run. */
 export const engine: string =
-  process.env["QTI_PIE_GRIZZLE_ENGINE"] ?? join(homedir(), ".cache/grizzle-reset/engines/5aedc70d/grizzle-compile");
+  process.env["QTI_PIE_GRIZZLE_ENGINE"] ?? join(homedir(), ".cache/grizzle-reset/engines/de552d84/grizzle-compile");
 
 /**
  * Where a refusal stands: the described node the engine names, by its preorder index over the described input, with that
