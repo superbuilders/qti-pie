@@ -1879,14 +1879,16 @@ const SessionVariableNameRules = gSchema
       ),
       named(
         "Decline grader",
-        gSchema.tupleConstraint("Decline_grader", gSchema.hidden, OperatorDecline, (d) =>
-          gSchema.eq(gSchema.constantAt(Grader, { version: d.grader }, (c) => c.class), d.class),
+        gSchema.inclusion(
+          "OperatorDecline_in_Grader", gSchema.hidden, gSchema.on(OperatorDecline, (x) => [x.grader, x.class]),
+          gSchema.on(Grader, (x) => [x.version, x.class]),
         ),
       ),
       named(
         "Evaluation grader",
-        gSchema.tupleConstraint("Evaluation_grader", gSchema.hidden, OperatorEvaluation, (e) =>
-          gSchema.eq(gSchema.constantAt(Grader, { version: e.grader }, (c) => c.class), e.class),
+        gSchema.inclusion(
+          "OperatorEvaluation_in_Grader", gSchema.hidden, gSchema.on(OperatorEvaluation, (x) => [x.grader, x.class]),
+          gSchema.on(Grader, (x) => [x.version, x.class]),
         ),
       ),
       named(
