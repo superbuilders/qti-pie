@@ -89,7 +89,7 @@ export interface LearnerBinding<
   /** The layer declaring `claims` and `mapping`, which the ledger stands over: a layer holding its relations. */
   readonly layer: g.Layer<string> & HoldsRelations<g.Relation<string, g.Heading, g.Mode>>;
   /** The claims the session's token carries. */
-  readonly claims: g.Claims<C>;
+  readonly claims: g.Claims<C, string>;
   /** The claim the mapping is read at. */
   readonly claimKey: K;
   /** The relation mapping a claim to the learner it acts as: a stored one, which grizzle's scope reads by its key. */
