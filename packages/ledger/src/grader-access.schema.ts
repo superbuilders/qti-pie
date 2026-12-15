@@ -172,7 +172,8 @@ const refuseMistyped = (relations: object, learner: LearnerType): void => {
 /**
  * Builds the grader's principal and its login role over an application's top level: the principal `grader`, over the
  * level's layer, holding the learner binding's claims, the application's reads and updates, no releases, no hidden
- * reads, no policy, one scope through the binding's mapping, and the content layers it opens.
+ * reads, no policy, one scope through the binding's mapping, and the content layers it opens; its login role is
+ * `grader_app`, a name apart from the principal's, as the generated module exports each by its name.
  *
  * @param input - The level with its learner binding, the layers it opens, the programs, and the login's connections and
  *   deadline.
@@ -194,7 +195,7 @@ export const graderAccessOf = <
   refuseMistyped(level.relations, learner.type);
   const scope = g.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, learner.columns);
   const principal = g.principal("grader", level.layer, [learner.claims], reads, updates, [], [], [], [scope], opens);
-  const login = g.loginRole("grader", level.layer, [principal], connections, slaMillis);
+  const login = g.loginRole("grader_app", level.layer, [principal], connections, slaMillis);
 
   return { login, principal };
 };
