@@ -5019,7 +5019,38 @@ harness's `cand` installation alike:
 
     {"kind":"ice","message":"internal compiler error: Compile.Pipeline: a refusal outside the node that refused in the node $.schemas[8].relations[1].definition.body.arms[0].atoms[0].source.body.arms[0].atoms[2].source.body.arms[0].atoms[2].source.body.arms[0].projection[0].value.arg, which no producer makes"}
 
-`schemas[8].relations[1]` is `probe_delivery.ClockReach`, its source the query `ClockReachRules`
-(`#ledger/delivery.schema.ts`), whose first rule binds `partStarts.bind({})`, itself over bound queries. Not yet
-reduced: the refusal the pipeline could not place is likely one of the computed range bounds the ledger-only compile
-refuses GZ0090 (PENDING(EMPTY-ENUMS g.boundedRange)), met inside a nested bound query. Workaround: none.
+`schemas[8].relations[1]` is `probe_delivery.ClockReach`. The path names a node through three bound atoms' `source`s
+(ClockReachRules, then partStarts, then partStops) and ends at `partStops`'s first projection: the refusal behind it
+is GZ0225 `no greatest takes (timestamp, int8)` at `partStops`' `at`, `g.greatest(at, …)` over `PartEnd.at`, a
+`g.timestamp`, and an int8, a defect of ours, fixed on main by `175833e4` (the stamped instant read as
+`g.epochMicros(at)`). tsc refused that term too (TS2345 at `#ledger/delivery.schema.ts` partStops, beside the class's
+other sites at presentPieces, ClockReachRules, StretchReach and the rest), in the ledger's typecheck that was red then.
+
+Cause (lane ICE, 2026-12-15): `compiler/ir/src/Grizzle/Check/Catalogue.idr`'s `inferredHead`, new at `c34f4be5`, which
+types a derived relation's `inferred` head attributes (called at `:3000` with `p ++ [definition]`), places its
+refusals at paths the description does not have. `:2942` places each projected term at `projection[j]` and `headTy`
+appends `value` (`:2962`) or `arg` (`:2965`) below it, omitting the `head` key every projection's term sits under
+(`Check/Program.idr:818` and `:1599` place the same term at `projection[j].head.value`); and `:2947` (`readHeading`)
+and `:2950` (`queryHeading`) unfold an atom's relation or bound query at the atom's own path (`…atoms[k].source`, which
+holds only `{kind, name}`), so `queryHeading` (`:2917`) and `relationAttributes` (`:2903`, also without `definition`)
+type that declaration's body under it rather than at `$.schemas[s].queries[q]` or `relations[r].definition`.
+`Compile/Pipeline.idr`'s `locate` (`:376`) looks every refusal's path up in the request's description and answers one
+`Missing` as `Unproduced ShapeRefusalOutside` (`:387`), which replaces the whole answer: every other refusal is lost and
+only one masked refusal surfaces per compile (with `175833e4` the full chain's next is the same ICE at
+`probe_delivery.PresentTime`, through presentPieces' `from`, `g.greatest(g.lower(during), at)`, the same class).
+
+Reproduction, nothing of this repository (`~/.cache/qti-pie/ICE/repro/`, README.txt there): `ice.schema.ts`, one base
+relation `End { at: g.timestamp, k: g.int8 }` and one derived relation projecting `next: g.cast(g.numeric,
+g.greatest(at, k))` (an `inferred` head attribute) in one schema, compiled with `compile.ts` (descOf, encodeInput, one
+fresh `generate`) on the `c34f4be5` engine from a clean grizzle checkout at `c34f4be5`, answers `{"kind":"ice","message":
+"internal compiler error: Compile.Pipeline: a refusal outside the node that refused in the node
+$.schemas[0].relations[1].definition.body.arms[0].projection[0].value.arg, which no producer makes"}`;
+`bound-query.schema.ts` (the term in a query read as a bound atom, ClockReach's shape) answers the same ICE at
+`…atoms[0].source.body.arms[0].projection[0].value.arg`; the control `stated.schema.ts` (the head attribute cast to
+int8, so stated and checked by the ordinary path) is refused GZ0225 at `…projection[0].head.value.arg`, located. Fix
+sought: inferredHead places a refusal at the node its term stands at (`head` in the path, a bound declaration's own
+node), so the compile refuses GZ0225 there; and `locate` never trades a whole answer for one unplaceable refusal.
+Workaround: none in grizzle's place; nothing in ClockReachRules' shape provokes it (any ill-typed term under an
+inferred head does), and the masked refusals are ours to fix where they stand (each site of the class reads a stamped
+instant as `g.epochMicros`; ClockReachRules' own `from`, `g.greatest(g.lower(window), start)` over partStarts' `at`, is
+one), which the ledger's typecheck lists. This finding stays open until grizzle places the refusal.
