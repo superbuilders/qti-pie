@@ -83,21 +83,24 @@ const recordOf = <const Rs extends ReadonlyArray<AnyRelation>>(relations: Rs): R
 };
 
 /**
- * A root level: `g.schema(name, relations, statements)` and the record of its relations.
+ * A root level: `g.schema(name, relations, statements)`, the record of its relations, and `declarations`, its layer, the
+ * one declaration it builds: what an instantiating module spreads into its one array of every level's declarations, so
+ * grizzle's descOf reaches the layer (a relation and every other member reaches through it).
  *
  * @param name - The layer's name.
  * @param relations - Its relations.
  * @param statements - Its statements: constraints and other members.
- * @returns The level.
+ * @returns The level, with its declarations.
  */
 export const rootLevel = <const Rs extends ReadonlyArray<AnyRelation>>(
   name: string,
   relations: Rs,
   statements: ReadonlyArray<g.Member>,
-): Level<RelationsOf<Rs>> => ({
-  layer: g.schema(name, relations, statements),
-  relations: recordOf(relations),
-});
+): Level<RelationsOf<Rs>> & { readonly declarations: ReadonlyArray<Declaration> } => {
+  const layer = g.schema(name, relations, statements);
+
+  return { declarations: [layer], layer, relations: recordOf(relations) };
+};
 
 /**
  * A level over others: `g.layer(name, bases' layers, relations, statements)` and the record of its relations and its

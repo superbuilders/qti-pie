@@ -1536,26 +1536,7 @@ const SessionVariableNameRules = g
         ),
       ), (x) => [x.package, x.path, x.identifier, x.baseType]);
 
-
-  /**
-   * The declarations the level builds that no level record carries, its base's first: every query its relations
-   * and laws read, the member controls' among them.
-   */
-  const declarations: ReadonlyArray<Declaration> = [
-    ...qti.declarations,
-    ...controls.declarations,
-    declaredVariables,
-    sessionVariables,
-    recordVariables,
-    SessionVariableNameRules,
-    lateParts,
-    candidateOutcomes,
-    scoreDeclared,
-    recordedItems,
-  ];
-
-  return {
-    ...levelOver(layerName(root, "ledger"), [qti, { layer: learner.layer, relations: {} }], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, ResponseSnapshot, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
+  const level = levelOver(layerName(root, "ledger"), [qti, { layer: learner.layer, relations: {} }], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, ResponseSnapshot, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
       learnerUnit,
       keyedDigest,
       orderingRank,
@@ -1977,7 +1958,29 @@ const SessionVariableNameRules = g
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
-    ]),
+    ]);
+
+  /**
+   * The declarations the level builds, its base's first: the application's learner layer it stands over, its own
+   * layer, and every query its relations and laws read, the member controls' among them.
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...qti.declarations,
+    learner.layer,
+    level.layer,
+    ...controls.declarations,
+    declaredVariables,
+    sessionVariables,
+    recordVariables,
+    SessionVariableNameRules,
+    lateParts,
+    candidateOutcomes,
+    scoreDeclared,
+    recordedItems,
+  ];
+
+  return {
+    ...level,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: qti.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */

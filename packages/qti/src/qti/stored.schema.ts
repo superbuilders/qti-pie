@@ -55,7 +55,8 @@ export const storedLaws: readonly g.Member[] = Object.values(storedLawsByName).f
  * transaction and never changed or removed.
  *
  * @param root - The installation's root, which names the layer.
- * @returns The level: its layer and its relations by name.
+ * @returns The level: its layer, its relations by name, and `declarations`, its own layer ({@link rootLevel}'s): what
+ *   the instantiating module exports in its one array of every level's declarations, so grizzle's descOf reaches it.
  */
 export const qtiStoredOf = <const Root extends string>(root: Root) =>
   rootLevel(layerName(root, "documents"), Object.values(storedRelations), storedLaws);

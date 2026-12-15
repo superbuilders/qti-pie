@@ -69,7 +69,8 @@ export const PieceEnd = named(
  * @param base The Ledger level, the installation's composition of qti-pie's levels below this
  *   one, carrying the application's type of a learner (`ledgerOf`'s `learner`).
  * @returns The Delivery level: its layer, and its relations by name, the levels' below it among
- *   them; and `declarations`, every query and inner layer the levels to it build that no level record carries.
+ *   them; `timedParts`, the query an application's own limits read, by name; and `declarations`, every layer and
+ *   query the levels to it build, its own among them.
  */
 export const deliveryOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
@@ -2193,14 +2194,18 @@ const SittingOrderRules = g
   ] as const;
 
   /**
-   * Every declaration the levels to this one build that no level record carries, the levels' below first: the
-   * sessions level's layer, which no module names, and every query a relation, a law or another query reads. The
-   * instantiating module exports this array once (`export const qtiPieDeclarations = delivery.declarations`), so
-   * descOf reaches each.
+   * The delivery level's own: its layer over the sessions level, and the record of its relations and its bases'.
+   */
+  const level = levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]);
+
+  /**
+   * Every declaration the levels to this one build, the levels' below first (the sessions level's layer among them,
+   * which no module names), then its own layer and every query a relation, a law or another query reads. The
+   * instantiating module spreads this array into its one array of every level's declarations, so descOf reaches each.
    */
   const declarations: ReadonlyArray<Declaration> = [
     ...ledger.declarations,
-    ledger.layer,
+    level.layer,
     ...parts.declarations,
     openPresented,
     ...sessionControls.declarations,
@@ -2243,7 +2248,9 @@ const SittingOrderRules = g
   ];
 
   return {
-    ...levelOver(layerName(root, "delivery"), [ledger], deliveryRelations, [...deliveryLaws, ...graded.laws]),
+    ...level,
+    /** The timed parts of each test and the `max-time` each is timed by, which an application's own limits read. */
+    timedParts,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
