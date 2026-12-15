@@ -5121,3 +5121,23 @@ and a bound query cannot read `g.added` (the limit above). The one form left is 
 `9a61a3e6` (`~/.cache/qti-pie/LA2/scratch/lmv.v15.ts`, `answeredPresence`, `enteredPresence`) and which duplicates
 the sign per gate. Ask: a term for the call's stamp at a lock group's key (the value `g.stamp` writes), or `g.added`
 in a bound query's let. The presence gate is held on `lane-la2-held`. OPEN.
+
+## A sign stratum's `.select(r.semijoin(g.added(R), ...))` answers GZ0920 where the same `.atom(g.added(R), ...)` generates (grizzle defect; at next `210968a6`, lane LA2, 2026-12-15)
+
+Met gating a sign of presence on the rows its move's stratum added: in a stratum after an insert into `R`, a rule's
+`.select(r.semijoin(g.added(R), { child, stage }))` answers the internal compiler error "Plan.Catalogue: the planner
+failed a read" (`compiler/plan/src/Grizzle/Plan/Catalogue.idr:584`, the planner's `Left` made an ICE), where
+`.atom(g.added(R), { child, stage })` in the same place generates. The ledger's gate is the atom
+(`#ledger/sitting-programs.schema.ts` presenceChangesOf). Reproduction, grizzle only:
+`~/.cache/qti-pie/LA2/repro/210968a6/` (README.txt; `./run.sh`: `semijoin-added` exit 70, `atom-added` exit 0). OPEN.
+
+## "Ended part never presented" (a tuple constraint over the derived PartPresentation) is GZ0090 at 210968a6, so a presentation of an ended part's member commits on the mirror (grizzle gap; at next `210968a6`, lane LA2, 2026-12-15)
+
+The law's form (`#ledger/part-ends.schema.ts`, `g.tupleConstraint("Ended_part_never_presented", ...,
+PartPresentation, (p) => g.lt(p.presented, p.ended))`) answers GZ0090 "planning a commit-time probe of a derived
+relation whose arrivals no one match region holds", the gap lane LA met for "Ended part never saved" above. On lane
+LA2's stamped mirror without the law, a presentation read before a concurrent end of its member's (non-last) part
+commits after it (`~/.cache/qti-pie/LA2/evidence/exercise-mirror-210968a6-1.log`, case `gap2`:
+`{"_tag":"committed",...}` with `TestMoment+1 TestPresented+1 PresenceSign+1`), the state the law exists to refuse;
+with the law once it plans, the same call is refused raw by it, where `closed` is wanted (lane LA2's known gap 2).
+Reproduction: `~/.cache/qti-pie/LA2/repro/210968a6/` (`ended-law`, LMV_ENDED_LAW=1 exit 1, =0 exit 0). OPEN.
