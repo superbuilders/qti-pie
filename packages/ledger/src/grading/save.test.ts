@@ -24,7 +24,6 @@ import type { AnswerRows } from "#ledger/grading/answer.ts";
 import { digestOf, programCache } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import { saveParamsOf } from "#ledger/grading/save.ts";
-import { toSittingKey } from "#ledger/keys.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 
 /**
@@ -108,7 +107,7 @@ const rows: AnswerRows = {
   path: "choice.xml",
   readAt: 1n,
   seed: "seed",
-  stage: toSittingKey(1n),
+  stage: 1n,
   test: "test.xml",
   testPackage: STAND_IN,
 };
