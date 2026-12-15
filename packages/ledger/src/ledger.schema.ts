@@ -999,26 +999,53 @@ const SessionVariableNameRules = g
   const RecordedItem = g.derivedRelation("RecordedItem", (r) => { const source = recordedItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
 
   /**
-   * A response snapshot: the response and outcome values an item session held at an instant.
-   *
-   * PENDING(grizzle: transaction time is now(), lane LA's findings of 2026-12-15 in docs/grizzle-findings.md): its
-   * instant is `g.transactionTime`, which grizzle 9a61a3e6 writes as PostgreSQL's `now()`, the instant the writing
-   * transaction began, before the write takes the child's lock (`learnerUnit`): Check/Program.idr:142 fills it
-   * `FilledNow`, Plan/Catalogue.idr:1064 and :1178 write it as the transaction time, Lower/Program.idr:348 spells it
-   * `now()`. So it is not strictly increasing per child: two serialized writes of one child can stamp one microsecond,
-   * or the later the earlier instant, and "Snapshot instant" ("greater than every instant of its session") is not
-   * held by construction. The per-child clock that holds it (lane-la-stamp-held) meets grizzle defects and gaps at
-   * this pin, recorded there.
+   * A child's snapshot clock: the instant of the child's latest response snapshot, the head every
+   * snapshot write of the child reads under the child's lock (`learnerUnit`) and advances
+   * (`#ledger/snapshot-stamp.schema.ts`), so a child's snapshot instants increase in the order
+   * their writes commit ("Snapshot instant").
+   */
+  const SnapshotClock = named(
+    "Snapshot instant",
+    g.mutable(learnerUnit, "SnapshotClock", { at: g.timestamp, child: learnerField }, (r) => [r.child]),
+  );
+
+  /**
+   * A response snapshot: the response and outcome values an item session held at an instant. Its
+   * instant is its clock: the write that adds it stamps it `greatest(transaction_timestamp(), the
+   * child's clock + 1 ms)` under the child's lock (`#ledger/snapshot-stamp.schema.ts`
+   * snapshotStampOf), never `transactionTime`, which is PostgreSQL's now(), the instant the
+   * writing transaction began, before it took the child's lock (grizzle 9a61a3e6:
+   * compiler/ir/src/Grizzle/Check/Program.idr:142 fills a transactionTime `FilledNow`,
+   * compiler/plan/src/Grizzle/Plan/Catalogue.idr:1064 and :1178 write it as the transaction time,
+   * compiler/lower/src/Grizzle/Lower/Program.idr:348 spells that `now()`, Sql/Ast.idr:426), so two
+   * serialized writes of one child could stamp one microsecond, or the later the earlier
+   * instant. Since every stamp exceeds the clock, which holds every committed snapshot's instant
+   * of the child ("Snapshot instant": each at most its child's clock), each instant is greater
+   * than every instant of the child before it, so greater than every instant of its session.
    */
   const ResponseSnapshot = named(
     "Snapshot instant",
     g.relationUnder(
       learnerUnit,
       "ResponseSnapshot",
-      { ...snapshotFields, at: g.transactionTime, kind: SnapshotKind.one },
+      { ...snapshotFields, kind: SnapshotKind.one },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
+  /**
+   * Each response snapshot whose instant passes its child's clock: none, since every snapshot
+   * write advances the clock to the instant it stamped ("Snapshot instant").
+   */
+  const SnapshotPastClock = g.derivedRelation("SnapshotPastClock", (r) => {
+    const { at, child } = r.vars({ pastSnapshot: ResponseSnapshot }).pastSnapshot;
+    const { at: clock } = r.vars({ pastClock: SnapshotClock }).pastClock;
+
+    return r
+      .atom(ResponseSnapshot, { at, child })
+      .atom(SnapshotClock, { at: clock, child })
+      .select(g.gt(at, clock))
+      .project({ at, child, clock });
+  });
   /**
    * A snapshot's key over the snapshots of one kind: an attempt's (`attempt`), which every fact of
    * an attempt is contained in, or a save's.
@@ -1561,7 +1588,7 @@ const SessionVariableNameRules = g
         ),
       ), (x) => [x.package, x.path, x.identifier, x.baseType]);
 
-  const level = levelOver(layerName(root, "ledger"), [qti, { layer: learner.layer, relations: {} }], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, ResponseSnapshot, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
+  const level = levelOver(layerName(root, "ledger"), [qti, { layer: learner.layer, relations: {} }], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, SnapshotClock, ResponseSnapshot, SnapshotPastClock, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
       learnerUnit,
       named(
         "Compiled at publication",
@@ -1602,6 +1629,17 @@ const SessionVariableNameRules = g
       named(
         "Attempt of an item's mode",
         g.inclusion("ProcessedAttempt_package_path_in_ItemMode_package_path", g.hidden, g.on(ProcessedAttempt, (x) => [x.package, x.path]), g.on(ItemMode, (x) => [x.package, x.path])),
+      ),
+      named(
+        "Snapshot instant",
+        g.inclusion(
+          "ResponseSnapshot_child_in_SnapshotClock", g.hidden, g.on(ResponseSnapshot, (x) => [x.child]),
+          g.on(SnapshotClock, (x) => [x.child]),
+        ),
+      ),
+      named(
+        "Snapshot instant",
+        g.tupleConstraint("Snapshot_within_clock", g.hidden, SnapshotPastClock, (s) => g.le(s.at, s.clock)),
       ),
       named(
         "Given snapshot",

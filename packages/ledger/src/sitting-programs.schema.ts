@@ -129,6 +129,7 @@ import { presenceGraceMicros } from "#ledger/delivery.schema.ts";
 import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import { SnapshotKind } from "#ledger/ledger.schema.ts";
+import { snapshotClockOf, snapshotStampOf } from "#ledger/snapshot-stamp.schema.ts";
 import {
   onceFor,
   type ReadParams,
@@ -463,6 +464,7 @@ export const responseTargetOf = <N extends string, S extends g.AnyQueryProgram>(
  */
 export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
+  const stamp = snapshotStampOf(delivery);
   const ItemRef = QtiIdentifier;
 
   /**
@@ -2346,15 +2348,18 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           sittings: p.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ snapshotSingleStamp: stamped }).snapshotSingleStamp;
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.singles;
         const { value, variable } = r.vars({ given: given }).given;
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
           .atom(given, { value, variable })
-          .project({ child, package: pkg, path, stage, value, variable });
+          .project({ at: stampAt, child, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotMultiple, (r, p) => {
         const response = responseTarget.bind({
@@ -2362,15 +2367,18 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           sittings: p.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ snapshotMultipleStamp: stamped }).snapshotMultipleStamp;
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.multiples;
         const { count, value, variable } = r.vars({ given: given }).given;
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
           .atom(given, { count, value, variable })
-          .project({ child, count, package: pkg, path, stage, value, variable });
+          .project({ at: stampAt, child, count, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotOrdered, (r, p) => {
         const response = responseTarget.bind({
@@ -2378,15 +2386,18 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           sittings: p.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ snapshotOrderedStamp: stamped }).snapshotOrderedStamp;
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.ordereds;
         const { place, value, variable } = r.vars({ given: given }).given;
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
           .atom(given, { place, value, variable })
-          .project({ child, package: pkg, path, place, stage, value, variable });
+          .project({ at: stampAt, child, package: pkg, path, place, stage, value, variable });
       }),
       u.insert(f.SnapshotRecord, (r, p) => {
         const response = responseTarget.bind({
@@ -2394,15 +2405,18 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           sittings: p.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ snapshotRecordStamp: stamped }).snapshotRecordStamp;
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.fields;
         const { field, value, variable } = r.vars({ given: given }).given;
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
           .atom(given, { field, value, variable })
-          .project({ child, field, package: pkg, path, stage, value, variable });
+          .project({ at: stampAt, child, field, package: pkg, path, stage, value, variable });
       }),
     ]);
 
@@ -2448,12 +2462,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     u.insert(f.SnapshotGiven, (r, p) => {
       const response = responseTarget.bind({ item: p.item, sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const stamped = stamp.bind({});
+      const { at: stampAt } = r.vars({ snapshotGivenStamp: stamped }).snapshotGivenStamp;
       const { package: pkg, path, stage } = r.vars({ given: response }).given;
 
       return r
         .atom(pin.mapping, bindings)
+        .atom(stamped, { at: stampAt, child })
         .atom(response, { package: pkg, path, stage })
-        .project({ child, given: p.given, package: pkg, path, stage });
+        .project({ at: stampAt, child, given: p.given, package: pkg, path, stage });
     }),
   ];
 
@@ -2474,17 +2491,22 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       u.insert(f.ResponseSnapshot, (r, q) => {
         const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ responseSnapshotStamp: stamped }).responseSnapshotStamp;
         const { package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
-          .project({ child, kind: SnapshotKind.value.save, package: pkg, path, stage });
+          .project({ at: stampAt, child, kind: SnapshotKind.value.save, package: pkg, path, stage });
       }),
       ...givenOf(u, p),
       u.insert(f.SavedOn, (r, q) => {
         const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ savedOnStamp: stamped }).savedOnStamp;
         const {
           package: pkg,
           path,
@@ -2495,6 +2517,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
           .atom(q.savedOn, { prior: read })
           .atom(f.ResponseSnapshot, {
@@ -2506,11 +2529,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           })
           .select(g.eq(g.epochMicros(prior), read))
-          .project({ child, package: pkg, path, prior, stage });
+          .project({ at: stampAt, child, package: pkg, path, prior, stage });
       }),
       u.insert(f.SavedFirst, (r, q) => {
         const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ savedFirstStamp: stamped }).savedFirstStamp;
         const {
           package: pkg,
           path,
@@ -2519,9 +2544,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
           .atom(q.savedFirst, { first: true })
-          .project({ child, package: pkg, path, stage });
+          .project({ at: stampAt, child, package: pkg, path, stage });
       }),
       u.readBack("snapshot", snapshotBack),
       u.readBack("standing", standingBack),
@@ -2563,12 +2589,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       u.insert(f.ResponseSnapshot, (r, q) => {
         const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const stamped = stamp.bind({});
+        const { at: stampAt } = r.vars({ responseSnapshotStamp: stamped }).responseSnapshotStamp;
         const { package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
 
         return r
           .atom(pin.mapping, bindings)
+          .atom(stamped, { at: stampAt, child })
           .atom(response, { package: pkg, path, stage })
-          .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
+          .project({ at: stampAt, child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
       }),
       ...givenOf(u, p),
       u.insert(f.TestMoment, (r, q) => {
@@ -2686,7 +2715,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     presenceAt,
     presenceClocks,
     presentItem: g.sequential(presentItem, presenceAt),
-    saveTestItem: g.sequential(saveTestItem, presenceAt),
+    saveTestItem: g.sequential(saveTestItem, g.parallel(presenceAt, snapshotClockOf(delivery))),
     showTest: g.sequential(showing, presenceAt),
     signWindows,
     snapshotValues,
@@ -2727,5 +2756,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     presenceClocks,
     presenceStretches,
     endingParts,
+    stamp,
+    snapshotClockOf(delivery),
   ]);
 });
