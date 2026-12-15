@@ -2,16 +2,16 @@
  * The importer's front door: packages admission kept (`#qti/import/admit.ts`) in, each stored
  * under the name its caller gave it, or one named refusal.
  *
- * Each package is built into its rows once (`admitPackage` of `#qti/import/program.ts`); its
- * media files' bytes are already in the content-addressed store (`MediaStore` of
+ * Each package is built into its rows once (`admitPackage` of `#qti/import/program.ts`); its media
+ * files' bytes are already in the content-addressed store (`MediaStore` of
  * `#qti/package/media.ts`), put there by its caller before admission took each by its digest
- * (`heldEntriesOf` of `#qti/import/admit.ts`), so no stored row names bytes the store lacks;
- * then the rows of the whole batch are written by one call of the
- * uploader login's narrowest write that holds every relation they fill (`#qti/qti/logins.schema.ts`): a
- * batch of stimuli by `insertStimulusWrite`, of items and stimuli by `insertItemWrite`, of tests
- * alone by `insertTestWrite`, any other by `insertPackageWrite`, so an item's publish never names a
- * test relation (design T, "Writes"). Every row states its own package, so one call founds the
- * batch, one transaction.
+ * (`heldEntriesOf` of `#qti/import/admit.ts`), so no stored row names bytes the store lacks; then
+ * the rows of the whole batch are written by one call of the uploader login's narrowest write that
+ * holds every relation they fill (`#qti/qti/logins.schema.ts`): a batch of stimuli by
+ * `insertStimulusWrite`, of items and stimuli by `insertItemWrite`, of tests alone by
+ * `insertTestWrite`, any other by `insertPackageWrite`, so an item's publish never names a test
+ * relation (design T, "Writes"). Every row states its own package, so one call founds the batch,
+ * one transaction.
  *
  * The write only inserts, and every row is keyed by its package's name, so a package under a new
  * name is inserted whole, the same package again under its name is grizzle's `unchanged`, and
@@ -222,8 +222,8 @@ export const importCallsOf = <P = QtiPackage>(workload: ImportWorkload): ImportC
 
 /**
  * The packages a refusal's rows key, by their names' hex: each confirmed row's `package`, which a
- * key's JSON writes as base64, as grizzle's JSON writes every digest (`R.json`); none for a domain's
- * refusal, which names no row, or a refusal a concurrent change left with none.
+ * key's JSON writes as base64, as grizzle's JSON writes every digest (`R.json`); none for a
+ * domain's refusal, which names no row, or a refusal a concurrent change left with none.
  *
  * @param error - The refusal.
  * @returns The packages' names' hex.

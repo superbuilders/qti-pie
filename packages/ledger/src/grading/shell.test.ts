@@ -1,9 +1,9 @@
 /**
  * The graded write's stale arm (`#ledger/grading/shell.ts` gradedWrite): a write refused by a
  * constraint `#ledger/stale.ts` names stale answers `Stale`, naming it; every other failure of the
- * write, a refusal by any other constraint among them, passes as it is; and a failure of the read is
- * the caller's, passing as it is: no grade was made on it, so nothing read is stale. Each case runs
- * the shell once, so a retry would show as a second write.
+ * write, a refusal by any other constraint among them, passes as it is; and a failure of the read
+ * is the caller's, passing as it is: no grade was made on it, so nothing read is stale. Each case
+ * runs the shell once, so a retry would show as a second write.
  *
  * @module
  */

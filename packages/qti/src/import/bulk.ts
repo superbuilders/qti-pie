@@ -9,8 +9,8 @@
  *   before the next starts, since a test's `qti-package:` members name items stored before it.
  * - **Statistics.** Refreshed by the caller's refresh ({@link Refreshes}), early in each phase, once
  *   its writers have committed the caller's number of packages, and again once every writer of the
- *   phase has joined. grizzle Next has no `vacuumAnalyze` (its deploy verbs are its command line's),
- *   so the refresh is the caller's, as the installation's owner.
+ *   phase has joined. grizzle Next has no `vacuumAnalyze` (its deploy verbs are its command
+ *   line's), so the refresh is the caller's, as the installation's owner.
  * - **Names.** Every package is stored under the name its content gives it, and a refusal names a
  *   document by its caller's label (`Loaded.label`), so a load re-run after a crash names each
  *   document as before, and each package it stored already is `unchanged`.

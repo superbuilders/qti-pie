@@ -352,10 +352,7 @@ const scratchFolders = Effect.gen(function* scratchFolders() {
   yield* fs.writeFileString(`${scratch.blank}/${loginRole}.password`, "  \n");
   yield* fs.writeFileString(scratch.caFile, namedCa);
   yield* fs.makeDirectory(scratch.secrets, { recursive: true });
-  yield* fs.writeFileString(
-    `${scratch.secrets}/${loginRole}.password`,
-    `  ${secretsPassword}  \n`,
-  );
+  yield* fs.writeFileString(`${scratch.secrets}/${loginRole}.password`, `  ${secretsPassword}  \n`);
 
   return scratch;
 });

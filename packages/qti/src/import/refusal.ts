@@ -1,10 +1,10 @@
 /**
  * How a refusal by the database names its law. A package is refused before any row exists, by the
- * reader, the ZIP container, the codec or admission's markup judge, which `#qti/import/rules.ts` and
- * `#qti/import/admit.ts` name with no schema; or by the database, PostgreSQL, the one judge of every
- * law and every column's domain over the rows a write states, whose refusal grizzle reports as a
- * typed error ({@link refusalOf}): `R.Refused`, the one constraint that refused the write and the
- * rows it names, or `R.DomainRefused`, the domain that refused a value.
+ * reader, the ZIP container, the codec or admission's markup judge, which `#qti/import/rules.ts`
+ * and `#qti/import/admit.ts` name with no schema; or by the database, PostgreSQL, the one judge of
+ * every law and every column's domain over the rows a write states, whose refusal grizzle reports
+ * as a typed error ({@link refusalOf}): `R.Refused`, the one constraint that refused the write and
+ * the rows it names, or `R.DomainRefused`, the domain that refused a value.
  *
  * - **Laws by name.** A constraint's id is `constraint <schema>.<name>` or `key <schema>.<Relation>`
  *   (grizzle's docs/generated-module.md, "Refusal"), and its law is named by the name after the
@@ -12,8 +12,8 @@
  *   table holds that name, and the name alone where it does not. Naming a refusal builds no schema:
  *   the import loads no schema module, so `lawOfConstraint` of `#qti/qti/law-entries.ts`, which
  *   only a schema module's evaluation fills, is not read here.
- * - **A refusal is what the database said.** The refusal carries the constraint, its law, the rule
- *   of it the table gives, and the rows grizzle names; it judges nothing and reads no row.
+ * - **A refusal is what the database said.** The refusal carries the constraint, its law, the rule of
+ *   it the table gives, and the rows grizzle names; it judges nothing and reads no row.
  *
  * @module
  */
@@ -114,7 +114,7 @@ const detailOf = (
  * gives that law, and the rows it names; `R.DomainRefused`, the domain that refused a value. It
  * judges nothing and reads no row.
  *
- * @param error - grizzle's refusal.
+ * @param error - Grizzle's refusal.
  * @returns The refusal.
  */
 export const refusalOf = (error: R.Refused | R.DomainRefused): ImportRefused => {

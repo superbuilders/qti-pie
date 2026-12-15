@@ -14,12 +14,7 @@ import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import * as R from "@bjornpagen/grizzle/run";
 import { Array as Arr, Effect, Exit, Option } from "effect";
-import {
-  BatchPastBound,
-  bulkLoad,
-  contentBytesOf,
-  PhaseRefused,
-} from "#qti/import/bulk.ts";
+import { BatchPastBound, bulkLoad, contentBytesOf, PhaseRefused } from "#qti/import/bulk.ts";
 import type { CallLimits, LoadPhases } from "#qti/import/bulk.ts";
 import { admitHeldEntries } from "#qti/import/admit.ts";
 import { packageNameOf } from "#qti/import/extract.ts";
@@ -227,7 +222,10 @@ describe("import/bulk.ts", () => {
                   failing === "f0000001"
                     ? serverFailed
                     : new R.InputRefused({
-                        fault: { fault: `${failing} holds no value of its type`, path: ["Package"] },
+                        fault: {
+                          fault: `${failing} holds no value of its type`,
+                          path: ["Package"],
+                        },
                       }),
                 )
               : writes.write(insert, batch),

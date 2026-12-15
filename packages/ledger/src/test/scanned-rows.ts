@@ -2,10 +2,10 @@
  * The counted work of a read, as grizzle gives it.
  *
  * - A read's rows: its statement run under EXPLAIN ANALYZE (grizzle's `R.explain`, an
- *   `ExecutedPlan`), and of it the rows every scan of a relation
- *   reads, over all its loops: those it returns and those its filter or its index's recheck drops,
- *   a keyed probe's one row among them ({@link scannedRows}). Rows, not pages: a probe's pages grow
- *   with its index's depth, the bound's own log factor, where its rows do not.
+ *   `ExecutedPlan`), and of it the rows every scan of a relation reads, over all its loops: those
+ *   it returns and those its filter or its index's recheck drops, a keyed probe's one row among
+ *   them ({@link scannedRows}). Rows, not pages: a probe's pages grow with its index's depth, the
+ *   bound's own log factor, where its rows do not.
  *
  * @module
  */
@@ -13,9 +13,9 @@ import type * as R from "@bjornpagen/grizzle/run";
 import { Effect } from "effect";
 
 /**
- * The node types that scan a relation or an index, as PostgreSQL 19's EXPLAIN names them: each reads
- * stored rows (or index entries) itself. Every other node (a join, a sort, an aggregate, a function's
- * or a set of values' scan, a bitmap's AND or OR) reads only what its children give it.
+ * The node types that scan a relation or an index, as PostgreSQL 19's EXPLAIN names them: each
+ * reads stored rows (or index entries) itself. Every other node (a join, a sort, an aggregate, a
+ * function's or a set of values' scan, a bitmap's AND or OR) reads only what its children give it.
  *
  * @see https://www.postgresql.org/docs/current/using-explain.html
  */
@@ -61,7 +61,7 @@ export const scannedRows = (node: R.PlanNode): number =>
 /**
  * The rows a read's scans read ({@link scannedRows}), over the one statement its explain ran.
  *
- * @param explained - grizzle's `R.explain` of the call.
+ * @param explained - Grizzle's `R.explain` of the call.
  * @returns The rows its scans read.
  */
 export const scannedRowsOf = <E, Rq>(explained: Effect.Effect<R.ExecutedPlan, E, Rq>) =>
