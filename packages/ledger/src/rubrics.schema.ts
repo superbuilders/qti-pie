@@ -131,14 +131,11 @@ export const versionsOf = (kind: keyof typeof CombineKind.value) =>
  *
  * @param root - The installation's root, which names its layer (`layerName(root, "rubrics")`, from the one suffix table).
  * @param qti - The QTI levels it stands over.
- * @returns The level.
+ * @returns The level, with `declarations`: its base's, then its own layer, what the instantiating module exports in its
+ *   one array of every level's declarations, so grizzle's descOf reaches each.
  */
 export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<Root>) => {
-  /** The declarations the level builds that no level record carries: none. */
-  const declarations: ReadonlyArray<Declaration> = [];
-
-  return {
-  ...levelOver(layerName(root, "rubrics"), [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
+  const level = levelOver(layerName(root, "rubrics"), [qti], [RubricVersion, RubricCriterion, RubricWeight, RubricAllAny, RubricRole, RubricKOfN, RubricCap, RubricUse, RubricApplied], [
     named(
       "Rubric version from 1",
       g.tupleConstraint("Rubric_version_from_1", g.hidden, RubricVersion, (v) => g.ge(v.version, 1n)),
@@ -232,9 +229,11 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
         g.on(RubricVersion, (x) => [x.family, x.version, x.digest]),
       ),
     ),
-  ]),
-  declarations,
-  };
+  ]);
+  /** The declarations the level builds, its base's first: its own layer. */
+  const declarations: ReadonlyArray<Declaration> = [...qti.declarations, level.layer];
+
+  return { ...level, declarations };
 };
 
 

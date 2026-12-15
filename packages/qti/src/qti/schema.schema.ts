@@ -1,5 +1,5 @@
 import type * as g from "@bjornpagen/grizzle/schema"
-import { layerName, levelOver } from "#qti/level.schema.ts"
+import { type Declaration, layerName, levelOver } from "#qti/level.schema.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
 import { traitsOf } from "#qti/qti/traits.schema.ts"
 
@@ -10,17 +10,22 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
  *
  * @param root - The installation's root, which names the layer.
  * @param base - The stored level under the same root ({@link qtiStoredOf}).
- * @returns The level: its layer, its relations by name, and `queries`, the trait queries its derived
- *   relations read, which the instantiating module exports by name (`export const { itemTraits,
- *   scoredItems } = Qti.queries`).
+ * @returns The level: its layer, its relations by name, `queries`, the trait queries its derived
+ *   relations read, by name, and `declarations`, its base's first, then its own layer and those queries: what the
+ *   instantiating module exports in its one array of every level's declarations, so grizzle's descOf reaches each.
  */
 export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLevel<Root>) => {
   const traits = traitsOf(base);
+  const level = levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws);
+  /** The declarations the level builds, its base's first: its own layer and the trait queries. */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...base.declarations,
+    level.layer,
+    traits.queries.itemTraits,
+    traits.queries.scoredItems,
+  ];
 
-  return {
-    ...levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws),
-    queries: traits.queries,
-  };
+  return { ...level, queries: traits.queries, declarations };
 };
 
 /**
