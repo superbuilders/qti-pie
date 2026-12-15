@@ -455,7 +455,13 @@ describe("import/admit.ts, media by digest", () => {
         const digest = digestOf(new TextEncoder().encode("bytes no caller gave"));
         const pkg = yield* admitEntries([
           ...held,
-          { digest, kind: "media", path: PackagePath.make("a.png"), root: Option.none() },
+          {
+            configuration: Option.none(),
+            digest,
+            kind: "media",
+            path: PackagePath.make("a.png"),
+            root: Option.none(),
+          },
         ]);
         assert.deepStrictEqual(
           pkg.media.map((entry) => entry.digest.toHex()),

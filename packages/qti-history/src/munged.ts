@@ -77,10 +77,14 @@ export interface MungedGapRename {
 
 /**
  * A media file the converted text names: its package entry path, the digest of its bytes (the
- * bucket's key, `media/<sha256>`), and the bytes to put where the source held them inline (a data:
- * URI), which the caller puts before the write; a file the bucket already holds has none.
+ * bucket's key, `media/<sha256>`), the bytes to put where the source held them inline (a data:
+ * URI), which the caller puts before the write, a file the bucket already holds having none; and
+ * its text where it is a PCI module configuration the converted text's PCIs read, none for any
+ * other file, which admission reads the configuration's `paths` from (`MediaFile.configuration`
+ * of `@qti-pie/qti/package/read.ts`), so a module they locate is judged at the publish.
  */
 export interface MungedMedia {
+  readonly configuration: Option.Option<string>;
   readonly digest: g.Sha256;
   readonly path: string;
   readonly put: Option.Option<Uint8Array>;

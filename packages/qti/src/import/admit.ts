@@ -19,7 +19,7 @@
  */
 import { availableParallelism } from "node:os";
 import { regex } from "arkregex";
-import { Array as Arr, Effect, Option } from "effect";
+import { Array as Arr, Effect, Option, Result } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -40,10 +40,13 @@ import { baseIn, documentBase, entryPathOf, hrefTextOf, resolveIn } from "@qti-p
 import type { HrefBase } from "@qti-pie/crust/href.ts";
 import {
   configurationFileOf,
+  configurationOf,
   defaultPrimaryConfiguration,
   defaultSecondaryConfiguration,
   moduleFileOf,
+  moduleLocationsOf,
 } from "@qti-pie/crust/pci.ts";
+import type { PciConfiguration } from "@qti-pie/crust/pci.ts";
 import { htmlEntitiesRewritten } from "#qti/import/entities.ts";
 import { codecRefusalOf, containerRefusalOf, ImportRefused, ruleOrder } from "#qti/import/rules.ts";
 import type { Rule } from "#qti/import/rules.ts";
@@ -1338,19 +1341,20 @@ const rubricNodeOf = (
  *   namespace with no include is admitted.
  * - `digital-material-mime-type`: a `qti-digital-material` with no `mime-type` (0 refusals among
  *   TimeBack's items and the fixtures).
- * - PCI modules (`module-held.ts` of the ledger at c94de380, its six relations become three refusals;
- *   reading `pci-module-locations`): in an item, a `qti-portable-custom-interaction` that names its
- *   entry `module` lists it, a `qti-interaction-module` of its own modules child whose `id` is that
- *   name (`pci-entry-module`); one that names none, as the XSD's optional `module` allows, loads
- *   every module it lists, as plate's frame does with no entry
- *   (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists that writes a location is
- *   located in the package, its `primary-path` or `fallback-path` naming a file of the package the
- *   media policy serves (`moduleFileOf` of `@qti-pie/crust/pci.ts`, the one resolution plate's
- *   frame host routes by), never by an address outside it, an `https` one among them, since every
- *   executable comes from the package (`pci-module-location`); one that writes none, as the XSD's
- *   optional paths allow, is located by its id through its configurations' `paths` (the
- *   implementation guide, §3.7.12.2 to §3.7.12.4), which plate's frame host reads; and each
- *   configuration its modules child writes names such a file (`pci-configuration-location`).
+ * - PCI modules (reading `pci-module-locations`), each judged by the one resolution plate's frame
+ *   host routes by (`@qti-pie/crust/pci.ts`), so a module is judged where it is admitted, never
+ *   first where it is played: in an item, a `qti-portable-custom-interaction`'s configurations,
+ *   each it writes or, absent, the guide's default (§3.7.12.1, §3.7.12.3), are read from the
+ *   package (`MediaFile.configuration`); one it writes names a file of the package the player
+ *   serves, and one the package holds is a module configuration (`pci-configuration-location`). Its
+ *   entry `module` is a module it lists or a configuration's `paths` maps, "the name of an AMD
+ *   module defined in the module resolution configuration" (§3.7.12.4) (`pci-entry-module`). Each
+ *   module it names, lists or its configurations map has a location (`moduleLocationsOf`: its own
+ *   `primary-path` and `fallback-path` where it writes either, else its configurations' `paths`),
+ *   and one of its locations names a file of the package the media policy serves (`moduleFileOf`),
+ *   never an address outside it, an `https` one among them, since every executable comes from the
+ *   package (`pci-module-location`). A PCI that names no entry loads every module it lists, as
+ *   plate's frame does (`#plate/ui/portable-custom/frame-boot.ts`).
  * - `rubric-text-block`: a `qti-rubric-block` whose `use` is a rubric text's (`ext:criteria`,
  *   `ext:grading-prompt`) that shows more than its text or stands elsewhere than directly in an
  *   item's `qti-item-body` (`@qti-pie/processing`'s `rubricBlockMisfit`, the one law, which the
@@ -1417,51 +1421,93 @@ const strictSubset = (
           child._tag === "element" && child.kind === "qti-interaction-module",
       );
       const entry = Option.map(attributeValueOf(element, "module"), collapsed);
+      const configurationsRead = (
+        [
+          ["primary-configuration", defaultPrimaryConfiguration],
+          ["secondary-configuration", defaultSecondaryConfiguration],
+        ] as const
+      ).map(([name, fallback]) => {
+        const written = Option.flatMap(Option.fromUndefinedOr(modules), (held) =>
+          attributeValueOf(held, name),
+        );
+        const value = Option.getOrElse(written, () => fallback);
+        const file = Option.flatMap(entryPathOf(configurationFileOf(value)), (target) =>
+          Option.fromUndefinedOr(byPath.get(target)),
+        );
+        if (Option.isSome(written) && !located("package", value) && !configurationLocated(value)) {
+          refusals.push(
+            ruled(
+              document.path,
+              "pci-configuration-location",
+              `${path}'s ${name} ${value} names no file of the package the player serves. Put the configuration in the package as a file the player serves, or remove it`,
+            ),
+          );
+        }
+
+        const configuration = Option.flatMap(file, (held) =>
+          held.kind === "media" ? held.configuration : Option.none(),
+        );
+        if (Option.isSome(file) && Option.isNone(configuration)) {
+          refusals.push(
+            ruled(
+              document.path,
+              "pci-configuration-location",
+              `${path}'s ${name} ${value} is no module configuration: a JSON object whose waitSeconds, where written, is a number of at least 0 and whose paths, where written, map each module name to its location (implementation guide §3.7.12.2). Write it so, or remove it`,
+            ),
+          );
+        }
+
+        return configuration;
+      });
+      const [primary = Option.none(), secondary = Option.none()] = configurationsRead;
+      const ownOf = (held: XdmElement<Composed>) => ({
+        fallbackPath: attributeValueOf(held, "fallback-path"),
+        primaryPath: attributeValueOf(held, "primary-path"),
+      });
+      const listedIds = listed.map((held) =>
+        collapsed(Option.getOrElse(attributeValueOf(held, "id"), () => "")),
+      );
+      const configuredIds = [primary, secondary].flatMap((configuration) =>
+        Option.match(configuration, {
+          onNone: () => [],
+          onSome: ({ paths }) => Object.keys(paths ?? {}),
+        }),
+      );
       if (
         Option.isSome(entry) &&
-        !listed.some((held) =>
-          Option.exists(attributeValueOf(held, "id"), (id) => collapsed(id) === entry.value),
-        )
+        !listedIds.includes(entry.value) &&
+        !configuredIds.includes(entry.value)
       ) {
         refusals.push(
           ruled(
             document.path,
             "pci-entry-module",
-            `${path} names module ${entry.value}, which none of its qti-interaction-module ids is. Name a module it lists, or remove the module attribute`,
+            `${path} names module ${entry.value}, which none of its qti-interaction-module ids is and no configuration's paths map. Name a module it lists or its configuration maps, or remove the module attribute`,
           ),
         );
       }
 
-      for (const listedModule of listed) {
-        const locations = ["primary-path", "fallback-path"].flatMap((name) =>
-          Option.toArray(attributeValueOf(listedModule, name)),
+      for (const id of new Set([...Option.toArray(entry), ...listedIds, ...configuredIds])) {
+        const own = Option.map(
+          Option.fromUndefinedOr(listed.find((_, at) => listedIds[at] === id)),
+          ownOf,
         );
-        if (locations.length > 0 && !locations.some((value) => located("module", value))) {
+        const locations = moduleLocationsOf(id, own, primary, secondary);
+        const written = [
+          ...Option.toArray(locations.primary),
+          ...Option.toArray(locations.fallback),
+        ];
+        if (!written.some((value) => located("module", value))) {
           refusals.push(
             ruled(
               document.path,
               "pci-module-location",
-              `${path}'s module ${Option.getOrElse(attributeValueOf(listedModule, "id"), () => "")} has no location in the package whose file the player serves. Put the module's .js file in the package and name it by primary-path or fallback-path, a module hosted in the media store by its package path media/<sha256>.js`,
+              written.length === 0
+                ? `${path}'s module ${id} has no location: neither its qti-interaction-module nor its configurations' paths name one. Name its .js file in the package by primary-path or fallback-path, or map it in a configuration's paths`
+                : `${path}'s module ${id} has no location in the package whose file the player serves. Put the module's .js file in the package and name it by primary-path, fallback-path or a configuration's paths, a module hosted in the media store by its package path media/<sha256>.js`,
             ),
           );
         }
-      }
-
-      for (const name of ["primary-configuration", "secondary-configuration"]) {
-        Option.map(
-          Option.flatMap(Option.fromUndefinedOr(modules), (held) => attributeValueOf(held, name)),
-          (value) => {
-            if (!located("package", value) && !configurationLocated(value)) {
-              refusals.push(
-                ruled(
-                  document.path,
-                  "pci-configuration-location",
-                  `${path}'s ${name} ${value} names no file of the package the player serves. Put the configuration in the package as a file the player serves, or remove it`,
-                ),
-              );
-            }
-          },
-        );
       }
     }
   });
@@ -1698,11 +1744,30 @@ const documentPathsOf = (manifest: CanonicalDocument): ReadonlySet<string> =>
   );
 
 /**
+ * The extensions a PCI module configuration is written with: the guide's own `.js` (§3.7.12.1,
+ * "module_resolution.js", a JSON document despite its name) and `.json`.
+ */
+const configurationExtensions: ReadonlySet<string> = new Set(["js", "json"]);
+
+/**
+ * Read an entry as a PCI module configuration (`configurationOf` of `@qti-pie/crust/pci.ts`), where
+ * its extension is a configuration's and its bytes are UTF-8: a module file, no JSON object, reads
+ * as none.
+ *
+ * @param entry - The entry, with its bytes.
+ * @returns The configuration, none for any other file.
+ */
+const configurationEntryOf = (entry: HeldFile): Option.Option<PciConfiguration> =>
+  configurationExtensions.has(extensionOf(entry.path))
+    ? Option.flatMap(Result.getSuccess(Result.try(() => utf8.decode(entry.bytes))), configurationOf)
+    : Option.none();
+
+/**
  * A package's entries as admission takes them, from entries held whole ({@link HeldFile}, as
  * `readEntries` reads a directory or a ZIP): the manifest and each document its item, stimulus and
  * test resources name kept whole, and every other entry's bytes put in the media store, which
  * returns their digest, each a media entry (`MediaFile` of `#qti/package/read.ts`) with its XML
- * root where it is XML. The one way a holder of bytes (the command line, a test) gives admission a
+ * root where it is XML and its PCI module configuration where it is one. The one way a holder of bytes (the command line, a test) gives admission a
  * package: admission itself takes no media bytes.
  *
  * @param held - The package's entries, with their bytes.
@@ -1731,7 +1796,13 @@ export const heldEntriesOf = Effect.fn("import.heldEntriesOf")(function* heldEnt
                   )
                 : Effect.succeed(Option.none<string>()),
             ]),
-            ([digest, root]): PackageFile => ({ digest, kind: "media", path: entry.path, root }),
+            ([digest, root]): PackageFile => ({
+              configuration: configurationEntryOf(entry),
+              digest,
+              kind: "media",
+              path: entry.path,
+              root,
+            }),
           ),
     { concurrency: availableParallelism() },
   );

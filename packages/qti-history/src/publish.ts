@@ -22,6 +22,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle/schema";
+import { configurationOf } from "@qti-pie/crust/pci.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
@@ -931,6 +932,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     },
     { bytes: utf8(munged.text), kind: "file", path: PackagePath.make(path) },
     ...munged.media.map((file): PackageFile => ({
+      configuration: Option.flatMap(file.configuration, configurationOf),
       digest: file.digest,
       kind: "media",
       path: PackagePath.make(file.path),

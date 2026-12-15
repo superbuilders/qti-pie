@@ -40,6 +40,13 @@ const pciOf = (attributes: string, modules: string, markup: string): string =>
   `<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:demo" module="entry"><qti-interaction-modules${attributes}>${modules}</qti-interaction-modules>${markup}</qti-portable-custom-interaction>`;
 
 /**
+ * A PCI that lists no module, writing no `qti-interaction-modules` (whose XSD content model needs
+ * at least one module), its entry `entry` and its markup present: its modules are its
+ * configurations' alone.
+ */
+const unlistedPci = `<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:demo" module="entry">${presentMarkup}</qti-portable-custom-interaction>`;
+
+/**
  * A package's held entries: its manifest, listing every file, its item, and its files.
  *
  * @param pkg - The package.
@@ -250,5 +257,72 @@ export const pciAdmissionCases: readonly AdmissionCase[] = [
     },
     rules: ["child-set"],
     source: "ASI XSD, PortableCustomInteraction.Type: qti-interaction-markup minOccurs 1",
+  },
+  {
+    name: "a listed module with no location, which no configuration maps, has no location and is refused",
+    pkg: {
+      files: {},
+      itemPath: "item.xml",
+      pci: pciOf("", '<qti-interaction-module id="entry"/>', presentMarkup),
+    },
+    rules: ["pci-module-location"],
+    source: "guide §3.7.12.4: the module MUST be one the module resolution configuration defines",
+  },
+  {
+    name: "an entry its default configuration maps, listed nowhere, is admitted",
+    pkg: {
+      files: {
+        "modules/entry.js": moduleText,
+        "modules/module_resolution.js": '{ "paths": { "entry": "modules/entry" } }',
+      },
+      itemPath: "item.xml",
+      pci: unlistedPci,
+    },
+    rules: [],
+    source: "guide §3.7.12.1, §3.7.12.4",
+  },
+  {
+    name: "an AMD dependency the configuration maps to a file the package lacks is refused",
+    pkg: {
+      files: {
+        "modules/entry.js": moduleText,
+        "modules/module_resolution.js":
+          '{ "paths": { "entry": "modules/entry", "lwai-shared-pci-chunks": "modules/lwai-shared-pci-chunks" } }',
+      },
+      itemPath: "item.xml",
+      pci: unlistedPci,
+    },
+    rules: ["pci-module-location"],
+    source: "guide §3.7.12.2: a relative location is a QTI content package relative path",
+  },
+  {
+    name: "a configuration's https path is refused: no module loads from outside the package",
+    pkg: {
+      files: {
+        "modules/module_resolution.js":
+          '{ "paths": { "entry": "https://pci.example.org/modules/entry" } }',
+      },
+      itemPath: "item.xml",
+      pci: unlistedPci,
+    },
+    rules: ["pci-module-location"],
+    source: 'guide §3.7.12.2 ("MAY apply security rules"); Bjorn\'s ruling of 2026-12-15',
+  },
+  {
+    name: "a written configuration that is no JSON configuration is refused",
+    pkg: {
+      files: {
+        "modules/config.json": "define({ paths: {} });",
+        "modules/entry.js": moduleText,
+      },
+      itemPath: "item.xml",
+      pci: pciOf(
+        ' primary-configuration="modules/config.json"',
+        '<qti-interaction-module id="entry" primary-path="modules/entry"/>',
+        presentMarkup,
+      ),
+    },
+    rules: ["pci-configuration-location"],
+    source: 'guide §3.7.12.2: "This config file is a JSON document"',
   },
 ];

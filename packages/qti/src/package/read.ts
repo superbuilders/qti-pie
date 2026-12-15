@@ -2,6 +2,7 @@ import { availableParallelism } from "node:os";
 import { Data, Effect, FileSystem, Option, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
 import type * as g from "@bjornpagen/grizzle/schema";
+import type { PciConfiguration } from "@qti-pie/crust/pci.ts";
 import { checkBudget, checkCount, packageBudget, readZip } from "#qti/package/zip.ts";
 import type { PackageTooLarge, ZipRefusal } from "#qti/package/zip.ts";
 import { parsePackagePath } from "#qti/qti/limits.ts";
@@ -96,9 +97,13 @@ export interface HeldFile {
  * signed bucket named by its digest). The digest is trusted as given: only our writer, which
  * digested the bytes as it put them, makes a `media/<sha256>` key. `root` is the entry's XML root
  * as `{namespace}local`, where its caller read one (a test's usage data, which admission judges by
- * its root), none for any other file.
+ * its root), none for any other file. `configuration` is the entry read as a PCI module
+ * configuration (`configurationOf` of `@qti-pie/crust/pci.ts`), where its caller read one, none for
+ * any other file: admission resolves a module its configurations' `paths` locate by it, as the
+ * player does, so a module is judged where it is admitted, never first where it is played.
  */
 export interface MediaFile {
+  readonly configuration: Option.Option<PciConfiguration>;
   readonly digest: g.Sha256;
   readonly kind: "media";
   readonly path: PackagePath;
