@@ -1,12 +1,12 @@
 /**
  * The writes that record what a recorded application of an attempt took (`rubric-score`'s), as a
  * builder over the delivery level (`#ledger/delivery.ts`), which an application binds over its own
- * role (edullm's evaluator login, metis's den step): `record` { child, replies, levels, feedbacks,
- * declines }, the registered `rubric-score` evaluator's facts (a worker's step that sends a request
- * and decodes the reply, spec/custom-operators.md §9 #7): the one learner the call records for,
- * `child`, stated once as a scalar parameter, so the write borrows one key of the Learner unit,
- * which is no bulk unit (grizzle F-BORROW), and four relation parameters of any number of rows,
- * each row one application of an attempt of that learner:
+ * role (edullm's evaluator login, metis's den step): `record` { replies, levels, feedbacks, declines },
+ * the registered `rubric-score` evaluator's facts (a worker's step that sends a request and decodes
+ * the reply, spec/custom-operators.md §9 #7), four relation parameters of any number of rows, each
+ * row one application of an attempt of the session's own learner. No parameter names the learner:
+ * every program here joins the learner the session's claim maps to (`#ledger/ledger.schema.ts`
+ * learnerPinOf), so the call records for that one learner and no caller can name another:
  *
  * - `replies` { package, path, stage, at, operator, grader, request, reply }: a replied evaluation
  *   and its reply (`OperatorEvaluation`, its `reply` a `GraderReply`: a levels reply, or the
@@ -63,6 +63,8 @@ export const evaluationWrites = {
  */
 export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
+  /** The session's learner, pinned: every program here reads and writes that learner's rows alone. */
+  const pin = learnerPinOf(delivery.learner);
 
   /**
    * An application of an attempt as a row names it: the attempt's key, its instant the bigint a
@@ -103,7 +105,6 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const pendingReplies = g.query("pendingReplies", delivery.layer).params({ replies: g.relationParam(replyHeading) }).rule((r, p) => {
     const replies = p.replies;
-    const pin = learnerPinOf(delivery.learner);
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const {
       at: named,
@@ -151,8 +152,9 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The call's declines whose application is pending, each at its attempt's instant and with its
    * recorded class: the one guard the evaluation header and the decline read.
    */
-  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading), child: delivery.learner.type }).rule((r, p) => {
+  const pendingDeclines = g.query("pendingDeclines", delivery.layer).params({ declines: g.relationParam(declineHeading) }).rule((r, p) => {
     const declines = p.declines;
+    const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const {
       at: named,
       grader,
@@ -167,6 +169,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
     const { class: operatorClass } = r.vars({ declinedApplication: f.RecordedApplication }).declinedApplication;
 
     return r
+      .atom(pin.mapping, bindings)
       .atom(declines, {
         at: named,
         grader,
@@ -177,12 +180,12 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
         request,
         stage,
       })
-      .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+      .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
       .select(g.eq(g.epochMicros(at), named))
       .project({
         at,
-        child: p.child,
+        child,
         class: operatorClass,
         grader,
         operator,
@@ -194,15 +197,11 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       });
   });
 
-  const record = g.transition(delivery.layer).params({ child: delivery.learner.type, replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
+  const record = g.transition(delivery.layer).params({ replies: g.relationParam(replyHeading), levels: g.relationParam(levelHeading), feedbacks: g.relationParam(feedbackHeading), declines: g.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
       (r, p) => {
-        const replied = pendingReplies.bind({
-          child: p.child,
-          replies: p.replies,
-        });
+        const replied = pendingReplies.bind({ replies: p.replies });
         const {
           at,
-          child,
           class: operatorClass,
           grader,
           operator,
@@ -212,8 +211,10 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
           request,
           stage,
         } = r.vars({ repliedEvaluation: replied }).repliedEvaluation;
+        const { bindings, child } = pin.of(r.vars({ repliedLearner: pin.mapping }).repliedLearner);
 
         return r
+          .atom(pin.mapping, bindings)
           .atom(replied, {
             at,
             child,
@@ -252,8 +253,10 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
           stage,
         } = r.vars({ level: levels }).level;
         const { at } = r.vars({ pendingLevel: f.PendingApplication }).pendingLevel;
+        const { bindings, child } = pin.of(r.vars({ levelLearner: pin.mapping }).levelLearner);
 
         return r
+          .atom(pin.mapping, bindings)
           .atom(levels, {
             at: named,
             criterion,
@@ -263,11 +266,11 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
             path,
             stage,
           })
-          .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+          .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
           .select(g.eq(g.epochMicros(at), named))
           .project({
             at,
-            child: p.child,
+            child,
             criterion,
             evaluated: g.transactionTimestamp,
             level,
@@ -289,14 +292,16 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
           stage,
         } = r.vars({ feedback: feedbacks }).feedback;
         const { at } = r.vars({ pendingFeedback: f.PendingApplication }).pendingFeedback;
+        const { bindings, child } = pin.of(r.vars({ feedbackLearner: pin.mapping }).feedbackLearner);
 
         return r
+          .atom(pin.mapping, bindings)
           .atom(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
-          .atom(f.PendingApplication, { at, child: p.child, operator, package: pkg, path, stage })
+          .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
           .select(g.eq(g.epochMicros(at), named))
           .project({
             at,
-            child: p.child,
+            child,
             evaluated: g.transactionTimestamp,
             feedback,
             operator,
@@ -307,13 +312,9 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       },
     ), u.insert(f.OperatorDecline,
       (r, p) => {
-        const declined = pendingDeclines.bind({
-          child: p.child,
-          declines: p.declines,
-        });
+        const declined = pendingDeclines.bind({ declines: p.declines });
         const {
           at,
-          child,
           class: operatorClass,
           grader,
           operator,
@@ -323,8 +324,10 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
           request,
           stage,
         } = r.vars({ declinedEvaluation: declined }).declinedEvaluation;
+        const { bindings, child } = pin.of(r.vars({ declinedLearner: pin.mapping }).declinedLearner);
 
         return r
+          .atom(pin.mapping, bindings)
           .atom(declined, {
             at,
             child,
