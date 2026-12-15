@@ -14,17 +14,13 @@ import { normalizedIn } from "#qti/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#qti/grammar/domains.ts";
 import { attributeValueOf, ownTextOf, walk } from "#qti/grammar/judge.ts";
 import { grammar } from "#qti/grammar/production.ts";
-import {
-  baseIn,
-  documentBase,
-  hrefTextOf,
-  packageItemRefOf,
-  resolveFromRoot,
-  resolveIn,
-} from "#qti/import/href.ts";
+import { baseIn, documentBase, hrefTextOf, resolveIn } from "@qti-pie/crust/href.ts";
+import { packageItemRefOf } from "#qti/import/href.ts";
+import { configurationFileOf, moduleFileOf } from "@qti-pie/crust/pci.ts";
 import { referenceAttributes } from "#qti/import/reference-attributes.ts";
 import { srcsetUrlsOf } from "#qti/import/srcset.ts";
-import type { HrefBase, HrefResolution, PackageItemResolution } from "#qti/import/href.ts";
+import type { HrefBase, HrefResolution } from "@qti-pie/crust/href.ts";
+import type { PackageItemResolution } from "#qti/import/href.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmDocument } from "#qti/model/xdm.ts";
 
@@ -189,9 +185,11 @@ export const fileReferencesOf = (document: {
       push(
         Option.some(name),
         Option.getOrElse(packaged, (): FileReference["resolution"] =>
-          form === "module" || form === "package"
-            ? resolveFromRoot(form, href)
-            : resolveIn(href, base),
+          form === "module"
+            ? moduleFileOf(href)
+            : form === "package"
+              ? configurationFileOf(href)
+              : resolveIn(href, base),
         ),
         value,
       );

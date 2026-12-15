@@ -22,8 +22,10 @@ import { booleanOf } from "#qti/grammar/domains.ts";
 import { attributeValueOf, walk } from "#qti/grammar/judge.ts";
 import { grammar } from "#qti/grammar/production.ts";
 import type { Visited } from "#qti/grammar/judge.ts";
-import { baseIn, documentBase, hrefTextOf, packageItemRefOf, resolveIn } from "#qti/import/href.ts";
-import type { HrefBase, HrefResolution, PackageItemResolution } from "#qti/import/href.ts";
+import { baseIn, documentBase, hrefTextOf, resolveIn } from "@qti-pie/crust/href.ts";
+import { packageItemRefOf } from "#qti/import/href.ts";
+import type { HrefBase, HrefResolution } from "@qti-pie/crust/href.ts";
+import type { PackageItemResolution } from "#qti/import/href.ts";
 import type { AdmittedDocument } from "#qti/import/admit.ts";
 import type {
   AdaptivePoolItem,
@@ -49,7 +51,11 @@ import type {
   Scope,
   UndeliverableTest,
 } from "#qti/qti/tests.ts";
-import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.ts";
+import {
+  navigationModeValues,
+  submissionModeValues,
+  undeliveredRuleValues,
+} from "#qti/qti/rosters.ts";
 
 /**
  * The traits a delivery of a test reads of an item its member names (pantry's old `ItemTrait`,

@@ -31,27 +31,19 @@ import { readTypedText } from "@qti-pie/processing/lexical.ts";
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";
-import {
-  attributeValueOf,
-  judgeDocument,
-  judgment,
-  ownTextOf,
-  visitedOf,
-  walk,
-} from "#qti/grammar/judge.ts";
+import { attributeValueOf, judgeDocument, judgment, ownTextOf, walk } from "#qti/grammar/judge.ts";
 import type { LawName } from "#qti/grammar/judge.ts";
 import type { Breach } from "#qti/grammar/judge.ts";
 import { breachLine, noBound, textExplained } from "#qti/grammar/explained.ts";
 import { grammar } from "#qti/grammar/production.ts";
+import { baseIn, documentBase, entryPathOf, hrefTextOf, resolveIn } from "@qti-pie/crust/href.ts";
+import type { HrefBase } from "@qti-pie/crust/href.ts";
 import {
-  baseIn,
-  documentBase,
-  entryPathOf,
-  hrefTextOf,
-  resolveFromRoot,
-  resolveIn,
-} from "#qti/import/href.ts";
-import type { HrefBase } from "#qti/import/href.ts";
+  configurationFileOf,
+  defaultPrimaryConfiguration,
+  defaultSecondaryConfiguration,
+  moduleFileOf,
+} from "@qti-pie/crust/pci.ts";
 import { htmlEntitiesRewritten } from "#qti/import/entities.ts";
 import { codecRefusalOf, containerRefusalOf, ImportRefused, ruleOrder } from "#qti/import/rules.ts";
 import type { Rule } from "#qti/import/rules.ts";
@@ -1119,31 +1111,6 @@ const mediaAttributes: ReadonlySet<string> = new Set([
 const outsideForm = regex("^(?:[A-Za-z][A-Za-z0-9+.-]*:|/)", "u");
 
 /**
- * A PCI module location as written that names its module by an absolute `https` URI: QTI 3.0.1
- * types `primary-path` and `fallback-path` `AnyURI` (§7.17.2, §7.17.3), and the implementation
- * guide says "If the location starts with a protocol (e.g. https://) then the module should be
- * fetched from that location" (§3.7.12.2), so such a module is admitted with its address as
- * written, never resolved in the package (QTI-service, 2026-12-11: learnwith.ai's modules at
- * https://pci.platform.learnwith.ai/). Any other location, `http`, `data:` and protocol-relative
- * among them, is held as before.
- */
-const httpsModuleLocation = regex("^https://[^/?#\\s]+", "iu");
-
-/**
- * The attributes of a `qti-interaction-module` that locate its module.
- */
-const moduleLocationNames: ReadonlySet<string> = new Set(["fallback-path", "primary-path"]);
-
-/**
- * Whether a module location is one {@link httpsModuleLocation} admits as written.
- *
- * @param value - The location as written.
- * @returns Whether it is an absolute `https` URI.
- */
-const isHttpsModuleLocation = (value: string): boolean =>
-  httpsModuleLocation.test(collapsed(value));
-
-/**
  * The media types the policy serves: each extension's (`extensionMediaTypes`) and each kinded
  * extension's types (`kindedMediaTypes`), the media an `object` may declare.
  */
@@ -1197,11 +1164,6 @@ const externalMediaOf = (document: AdmittedDocument): readonly Problem[] =>
       mediaAttributes.has(`${reference.kind} ${attribute}`),
     ) &&
     outsideForm.test(reference.written) &&
-    !(
-      reference.kind === "qti-interaction-module" &&
-      Option.exists(reference.name, (attribute) => moduleLocationNames.has(attribute)) &&
-      isHttpsModuleLocation(reference.written)
-    ) &&
     !isEmbeddedPage(reference)
       ? [
           ruled(
@@ -1229,41 +1191,41 @@ const configurationNames: ReadonlySet<string> = new Set([
 const configurationReference = "pci-configuration";
 
 /**
- * The module resolution file a PCI's loader reads where its `qti-interaction-modules` names no
- * `primary-configuration`: `modules/module_resolution.json` at the package's root, the base its
- * module paths resolve against (QTI 3.0.1 §5.77.1; the implementation guide's module resolution),
- * so a package's module resolution file is the PCI's configuration though no attribute names it
- * (QTI-service, 2026-12-11: learnwith.ai's 1,030 items).
- */
-const implicitConfiguration = "modules/module_resolution.json";
-
-/**
- * The entries a document's PCIs read as their implicit configuration: {@link implicitConfiguration},
- * once, where some PCI's `qti-interaction-modules` (or the PCI itself, holding none) names no
- * `primary-configuration`.
+ * The entries a document's PCIs read as their implicit configurations: the defaults of
+ * `@qti-pie/crust/pci.ts`, `modules/module_resolution.js` where some PCI's
+ * `qti-interaction-modules` (or the PCI itself, holding none) names no `primary-configuration`, and
+ * `modules/fallback_module_resolution.js` where one names no `secondary-configuration`
+ * (implementation guide §3.7.12.1, §3.7.12.3), each once.
  *
  * @param document - The stored document.
- * @returns The configuration's path, none where every PCI names its own.
+ * @returns The configurations' paths, none where every PCI names its own.
  */
 const implicitConfigurationsOf = (document: AdmittedDocument): readonly string[] => {
-  const implicit = visitedOf(document.tree).some(({ element, kind }) => {
+  const unnamed = new Set<string>();
+  walk(document.tree, ({ element, kind }) => {
     if (kind !== "qti-portable-custom-interaction") {
-      return false;
+      return;
     }
 
     const modules = element.children.find(
       (child): child is XdmElement<Composed> =>
         child._tag === "element" && child.kind === "qti-interaction-modules",
     );
-
-    return (
-      modules === undefined || Option.isNone(attributeValueOf(modules, "primary-configuration"))
-    );
+    for (const name of ["primary-configuration", "secondary-configuration"]) {
+      if (modules === undefined || Option.isNone(attributeValueOf(modules, name))) {
+        unnamed.add(name);
+      }
+    }
   });
 
-  return implicit
-    ? Option.toArray(entryPathOf(resolveFromRoot("package", hrefTextOf(implicitConfiguration))))
-    : [];
+  return (
+    [
+      ["primary-configuration", defaultPrimaryConfiguration],
+      ["secondary-configuration", defaultSecondaryConfiguration],
+    ] as const
+  ).flatMap(([name, configuration]) =>
+    unnamed.has(name) ? Option.toArray(entryPathOf(configurationFileOf(configuration))) : [],
+  );
 };
 
 /**
@@ -1382,13 +1344,13 @@ const rubricNodeOf = (
  *   name (`pci-entry-module`); one that names none, as the XSD's optional `module` allows, loads
  *   every module it lists, as plate's frame does with no entry
  *   (`#plate/ui/portable-custom/frame-boot.ts`); each module it lists that writes a location is
- *   located by an absolute `https` URI, admitted as written ({@link httpsModuleLocation}), or in
- *   the package, its `primary-path` or `fallback-path` resolved from the package's root with `.js`
- *   appended unless it ends so, whose file the media policy serves (`pci-module-location`), and one
- *   that writes none, as the XSD's optional paths allow, is resolved by its id through its
- *   configuration's paths or its base's `module_resolution.json` (the implementation guide,
- *   §3.7.12.2); and each configuration its modules child writes names such a file
- *   (`pci-configuration-location`).
+ *   located in the package, its `primary-path` or `fallback-path` naming a file of the package the
+ *   media policy serves (`moduleFileOf` of `@qti-pie/crust/pci.ts`, the one resolution plate's
+ *   frame host routes by), never by an address outside it, an `https` one among them, since every
+ *   executable comes from the package (`pci-module-location`); one that writes none, as the XSD's
+ *   optional paths allow, is located by its id through its configurations' `paths` (the
+ *   implementation guide, §3.7.12.2 to §3.7.12.4), which plate's frame host reads; and each
+ *   configuration its modules child writes names such a file (`pci-configuration-location`).
  * - `rubric-text-block`: a `qti-rubric-block` whose `use` is a rubric text's (`ext:criteria`,
  *   `ext:grading-prompt`) that shows more than its text or stands elsewhere than directly in an
  *   item's `qti-item-body` (`@qti-pie/processing`'s `rubricBlockMisfit`, the one law, which the
@@ -1404,12 +1366,12 @@ const strictSubset = (
 ): readonly Problem[] => {
   const configurationLocated = (value: string): boolean =>
     Option.exists(
-      entryPathOf(resolveFromRoot("package", hrefTextOf(value))),
+      entryPathOf(configurationFileOf(value)),
       (target) => byPath.has(target) && configurationTypes.has(extensionOf(target)),
     );
   const located = (form: "module" | "package", value: string): boolean =>
     Option.exists(
-      entryPathOf(resolveFromRoot(form, hrefTextOf(value))),
+      entryPathOf(form === "module" ? moduleFileOf(value) : configurationFileOf(value)),
       (target) => byPath.has(target) && servedByExtension(target),
     );
   const refusals: Problem[] = [];
@@ -1474,15 +1436,12 @@ const strictSubset = (
         const locations = ["primary-path", "fallback-path"].flatMap((name) =>
           Option.toArray(attributeValueOf(listedModule, name)),
         );
-        if (
-          locations.length > 0 &&
-          !locations.some((value) => isHttpsModuleLocation(value) || located("module", value))
-        ) {
+        if (locations.length > 0 && !locations.some((value) => located("module", value))) {
           refusals.push(
             ruled(
               document.path,
               "pci-module-location",
-              `${path}'s module ${Option.getOrElse(attributeValueOf(listedModule, "id"), () => "")} has no location in the package whose file the player serves, nor an https address. Put the module's .js file in the package and name it by primary-path or fallback-path, or name it by its https address`,
+              `${path}'s module ${Option.getOrElse(attributeValueOf(listedModule, "id"), () => "")} has no location in the package whose file the player serves. Put the module's .js file in the package and name it by primary-path or fallback-path, a module hosted in the media store by its package path media/<sha256>.js`,
             ),
           );
         }
