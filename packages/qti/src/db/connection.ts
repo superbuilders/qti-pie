@@ -647,7 +647,7 @@ export const clusterCredential = Effect.gen(function* clusterCredential() {
  *   first run does.
  */
 export const primedCredential = (role: string) =>
-  Effect.gen(function* primedCredential() {
+  Effect.gen(function* primedCredentialBuild() {
     const passwords = yield* loginPasswordsSetting;
 
     if (passwords._tag === "files") {
