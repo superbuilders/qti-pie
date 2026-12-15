@@ -92,6 +92,7 @@ import { catSessionOperationTerms } from "#ledger/cat/seam.schema.ts"
 import { anyText, SittingKey } from "#ledger/keys.schema.ts"
 import type { LearnerType } from "#ledger/ledger.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
+import { Instant } from "#ledger/sittings.schema.ts"
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts"
 import type { sittingTablesOf } from "#ledger/sittings.schema.ts"
@@ -275,7 +276,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSessionRequest",
-      { ...session, at: g.transactionTime(g.timestamp), n: CatSectionRequest.heading.n },
+      { ...session, at: g.stamp(Instant), n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section],
     ),
   );
@@ -337,7 +338,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSubmission",
-      { ...staged, at: g.transactionTime(g.timestamp), takenAt: g.natural },
+      { ...staged, at: g.stamp(Instant), takenAt: g.natural },
       (r) => [r.child, r.stage, r.section, r.s],
     ),
   );
@@ -361,7 +362,7 @@ export const catSessionsOf = <const Root extends string>(
       unit,
       "CatSubmissionAttempt",
       {
-        at: g.timestamp,
+        at: Instant,
         child: learner,
         package: Package.heading.package,
         path: Document.heading.path,
@@ -537,7 +538,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSessionEnd",
-      { ...session, at: g.transactionTime(g.timestamp), by: CatSessionEndBy.one, s: g.natural },
+      { ...session, at: g.stamp(Instant), by: CatSessionEndBy.one, s: g.natural },
       (r) => [r.child, r.stage, r.section],
     ),
   );
@@ -550,7 +551,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSessionCall",
-      { ...session, at: g.transactionTime(g.timestamp), n: CatSectionRequest.heading.n },
+      { ...session, at: g.stamp(Instant), n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section, r.at],
     ),
   );
@@ -561,7 +562,7 @@ export const catSessionsOf = <const Root extends string>(
       "CatSessionIncident",
       {
         ...incident,
-        at: g.transactionTime(g.timestamp),
+        at: g.stamp(Instant),
         kind: CatIncidentKind.one,
         operation: CatOperation.one,
       },

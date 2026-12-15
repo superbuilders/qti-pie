@@ -133,7 +133,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .select(g.eq(g.epochMicros(at), named))
+      .select(g.eq(at, named))
       .project({
         at,
         child,
@@ -182,7 +182,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .atom(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .select(g.eq(g.epochMicros(at), named))
+      .select(g.eq(at, named))
       .project({
         at,
         child,
@@ -267,7 +267,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           })
           .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .select(g.eq(g.epochMicros(at), named))
+          .select(g.eq(at, named))
           .project({
             at,
             child,
@@ -298,7 +298,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(pin.mapping, bindings)
           .atom(feedbacks, { at: named, feedback, operator, package: pkg, path, stage })
           .atom(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
-          .select(g.eq(g.epochMicros(at), named))
+          .select(g.eq(at, named))
           .project({
             at,
             child,

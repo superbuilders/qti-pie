@@ -551,7 +551,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .atom(attempt, { at, package: pkg, path: item, stage })
           .atom(graded, { package: pkg, path: item, prior: read })
           .atom(f.ProcessedAttempt, { at: prior, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(prior), read))
+          .select(g.eq(prior, read))
           .project({ at, child, package: pkg, path: item, prior, stage });
       }),
       u.insert(f.GradedFirst, (r, q) => {
@@ -849,7 +849,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
         .atom(closingAt, { package: pkg, path, stage })
         .atom(graded, { package: pkg, path, saved: read })
         .atom(f.ResponseSnapshot, { at: saved, child, kind: "save", package: pkg, path, stage })
-        .select(g.eq(g.epochMicros(saved), read))
+        .select(g.eq(saved, read))
         .project({ package: pkg, path, saved, stage });
     });
 
@@ -922,7 +922,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ends, { part, stage })
           .atom(pending, { at: read, package: pkg, part, path: item })
           .atom(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(at), read))
+          .select(g.eq(at, read))
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndRead, (r, p) => {
@@ -1141,7 +1141,7 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ending, { package: pkg, part, stage })
           .atom(pending, { at: read, package: pkg, part, path: item })
           .atom(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
-          .select(g.eq(g.epochMicros(at), read))
+          .select(g.eq(at, read))
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndPending, (r, p) => {
@@ -1604,6 +1604,10 @@ export const evaluationGradedOf = perLevel((delivery: DeliveryLevel) => {
  * writes' one). An item stage is no test's sitting: it ends no part and runs no test outcome
  * processing, so nothing settles it. A session that takes no other attempt writes nothing. The
  * grade admitted the answer: a refused one is never written.
+ *
+ * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2): its values project no `at`, their snapshot's
+ * instant; their form, a stratum after the attempt at the exact key of `g.added(ResponseSnapshot)`, waits on
+ * lane-la-stamp-responses (`#ledger/sitting-programs.schema.ts` snapshotValues).
  *
  * @param delivery - The Delivery level.
  * @returns The write, over those parameters and the grade's.

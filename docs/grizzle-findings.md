@@ -5061,3 +5061,22 @@ Each GZ0090, its unimplemented form named at `compiler/core/src/Grizzle/Refusal/
 ## A transaction-time column is PostgreSQL's `now()`, the instant the call's transaction began, before the call takes its lock group's key, and the lock group's own clock stamp is not reachable from the TypeScript schema (grizzle gap; at next `9a61a3e6`, lane LA, 2026-12-15)
 
 `ResponseSnapshot.at` is `g.transactionTime`: its role `AtTransactionTime` fills `FilledNow` (`compiler/ir/src/Grizzle/Check/Program.idr:142`), the insert writes it as `TransactionNow`, the term `ETransactionTime` (`compiler/plan/src/Grizzle/Plan/Catalogue.idr:1064`, `:1178`), which the program lowering spells `now()` (`compiler/lower/src/Grizzle/Lower/Program.idr:348`, `compiler/ir/src/Grizzle/Sql/Ast.idr:426`). The write function takes its lock group's advisory locks first (the generated `pg_advisory_xact_lock` loop), but `now()` was fixed when the transaction began, so two serialized writes of one child can stamp one microsecond, or the later the earlier instant: on one item session the first is refused "Graded on its predecessor" (stale), the second, equal, is refused by `ResponseSnapshot`'s key, which `#ledger/stale.ts` does not class as stale. grizzle's own clock stamp, `greatest(c, h + 1)` over a locked head per lock-group key (`compiler/ir/src/Grizzle/Check/Schema/Stamp.idr`, header), would hold the ledger's promise ("greater than every instant of its session") by construction, but `WriteKind`'s `stamp` (`packages/schema/src/value.ts:106`) has no constructor in `packages/schema/src/index.ts` (only `transactionTime`, `:692`), at the pin or on next. Issue 2 is PENDING on this gap and on the ICEs and gaps above; the true model (a per-child clock read under the lock, every snapshot and child at one stamp, its laws) is on lane-la-stamp-held. OPEN.
+
+## Rechecked at grizzle 210968a6 (Desc v42) with the child's clock on `g.stamp` (lane LA, 2026-12-15)
+
+Repro: `~/.cache/qti-pie/LA/repro3/` (grizzle only; `run.sh`, log `~/.cache/qti-pie/LA/repro3-2.log`), at `engines/210968a6`:
+- ICE 1 (one insert rule joining two bound queries): its form is gone. At this sha a query bound at its reader's
+  same-named parameters is read through `.over`, and an insert over two served queries (`.over([target, stages])`,
+  variant `two-served`) generates. CLOSED at 210968a6.
+- ICE 2 (a later stratum's insert joining `g.added(parent)` with a relation parameter, projecting the parameter's
+  columns): still GZ0920 (`added-param` exit 70; `added-const` exit 0). Fixed by grizzle f3f5e46e (N-STRATA), in
+  grizzle's cohort 2. The ledger's response values wait on it (lane-la-stamp-responses).
+- A carried stamp (a child's `at: g.stamp(...)` with its inclusion into its stamped parent) generates (`carried`).
+- The 42P01 runtime shape generates (`tried-param`); its call was not re-run on a cluster at this sha.
+- NEW, GZ0090 "planning a commit-time probe of a derived relation whose arrivals no one match region holds": a tuple
+  constraint over a derived relation joining a snapshot with its part's end (part-ends.schema.ts's `PartSnapshot`,
+  "Ended part never saved"), checked at commit by a write that adds snapshots or ends. Met on lane LA's mirror
+  (`~/.cache/qti-pie/LA/evidence/lamb.schema.ts`, `LAMB_NO_ENDED=0`); the real law meets the same form once the chain
+  reaches the planner. On the mirror, without the law, a save serialized after its part's end commits stamped after
+  the end (`~/.cache/qti-pie/LA/evidence/exercise-lamb-210968a6.log`, `D LATE snapshots`), what the law exists to refuse.
+  OPEN.
