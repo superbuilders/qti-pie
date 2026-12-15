@@ -1,0 +1,121 @@
+packages/qti/held/  —  the former pantry's own installation, its command line and its database suites, held (not deleted)
+
+WHAT IS HELD
+  Byte-identical copies, as `<path>.txt`, of the files below as they stood at qti-pie 1e9f4c6a (T1, PS-1280's deployed
+  schema) under packages/pantry/, before the package rename (pantry -> qti) rewrote any import. Plain
+  data: neither grizzle, the TypeScript program nor Vitest reads this folder.
+  - grizzle.config.ts, src/installations.ts and migrations/qti/** (26 files): pantry's own unkeyed installation
+    and its committed v1 history.
+  - src/cli.ts, src/cli/** (21 files), src/qti-export.ts, src/qti-import.ts, src/qti-roundtrip.ts,
+    src/export/package.ts, scripts/admit.ts, scripts/sla-worst.ts, scripts/plan-budget-memory.ts: the command line
+    and scripts over that installation.
+  - src/db/layer.ts, src/db/served.ts, src/db/pool.ts (+ their tests): the installation's served logins and pools.
+  - Every *.db.test.ts and *.packaging.test.ts, vitest.database.config.ts, and the test helpers reached only from
+    them: database-setup, database-workers, census (+ tests), cli, import-dir, oracle-verdict, plan-budget
+    (+ test), served.committed.test, schema-budget.test.
+
+WHY
+  - GRZ-2349 / grizzle V1 (INSTALL-KEY): installations are keyed; QTI-service ruled that key `qti` is
+    qti-history's (the former timeback). The former pantry's installation is left unkeyed.
+  - METIS-ONLY scope (Bjorn): NO DELETION. Keep it, unkeyed, until a written disposition of legacy state is
+    reviewed by Bjorn; ruling (c'): hold the whole set as non-TS data here, with this manifest.
+  - Bjorn 12-13: DB-backed suites in consumers are not kept; their laws move to grizzle.
+
+REACHABILITY (checked)
+  The set is closed: every held file is imported, or read by path, only by other held files. The roots were
+  grizzle.config.ts, every migrations/qti file and the explicit path readers. Every module kept under src/ is
+  still imported by a live file, and the package typechecks without the held set.
+
+HOW TO RESTORE
+  For each line below, copy held/<path>.txt back to <path>, rewrite `@qti-pie/pantry` / `#pantry/` imports to
+  the package's current name, restore package.json's `grizzle:check` script and `#grizzle.config.ts` import from git history (1e9f4c6a), and key the
+  installation under the grizzle in force.
+
+TRACKING
+  Disposition pending Bjorn's review of legacy state (METIS-ONLY NO DELETION). Decide: restore, archive, or delete.
+
+
+FILES (sha256 of the held bytes, path)
+  0b471669650d65435dd69208ca75dd81d95b6f26c8020e3bb3fd5806ca14a763  grizzle.config.ts
+  ea171f077ac882b986d9fe760a4775ed01d8e36a13ad8136fdafd6ec14071b0d  migrations/qti/1_init/01-setup.sql
+  9e372d4211f22f1895438d88eb35eb496af9300dd009644b7e0565457b7defdc  migrations/qti/1_init/02-structure.sql
+  87e47a8052bb800a2ed03b035fd33043e65e8bec5295215dbf0e8267bfbc7e01  migrations/qti/1_init/03-indexes.sql
+  43718d327db04095ac3ab09c46c0ed42f5b6fe8a3d74b810e8c4374a9226bd73  migrations/qti/1_init/04-validate.sql
+  17279b0e709f7e262a7f31362d5f82d900ea973ba53f2ff5debf23d265e05acb  migrations/qti/1_init/05-publish.sql
+  491cfd22d1b28563b7a6ca28cf8e6fafec30afca03266cdf82924dfd706f7cd6  migrations/qti/1_init/meta.json
+  80ec062579c27c6f3a8f136372d458bfec37095f3947417cab38de9245731c01  migrations/qti/2_f/01-setup.sql
+  9152b871dd7b181efcd6d140366523d72048f08bc7ba3d079823dab00e0231a8  migrations/qti/2_f/02-validate.sql
+  968dac5a26fdf6a16aeb1cf3dc2895c575a36c201db6db9bbd376aa485e91b5b  migrations/qti/2_f/03-publish.sql
+  a9a20a14820b0723ed385cdf128d3b80d0ba93eb33387ee2936a23336060fc75  migrations/qti/2_f/meta.json
+  020150c78c3429de5686178ee97f05dbefeeca1d6d8b9b7303149938f8d3dd08  migrations/qti/manifest.json
+  daaeebb922568a24c98e01a901f05a630953fd1d10b11c37e1cde8ae43843c5f  migrations/qti/openapi/author_app.json
+  e07bc8aad10a45e4596a1d043f7dc3977f53c0ec538e446271510ac87589c6f2  migrations/qti/openapi/uploader_app.json
+  d58d0401c01f911bc6b24a6c40e5bd36eb6c70ba43d87e0ea9b94394063f2dfb  migrations/qti/served/author_app.json.d.mts
+  319ac0d3be0fc14b160421867eb37a58f8be114e1f2805cf5c292deb6d1d4e19  migrations/qti/served/author_app.json.mjs
+  9605ba5c4b0c44cf09c00a927582caf526d5d164f8986d1c82a695f1f420b3ef  migrations/qti/served/author_app.json
+  77c4870aae25a9c3f5e36453f1244d7440b5edf589d2cc2a266d6e676fa1d967  migrations/qti/served/author_app.ts
+  020fb685b4362ff618e88579afb374ea327eb9ff40894ae47e843fd944dc67e9  migrations/qti/served/uploader_app.json.d.mts
+  7aff07bd29e28e3edf2499d6a703f47e78cbff3373bce5e798e838bb8a1401ce  migrations/qti/served/uploader_app.json.mjs
+  139e1efe3ea8f94a20e6b82959c74e3aeb0ae6ab148bcdf1a72e2a8392ce73d0  migrations/qti/served/uploader_app.json
+  70695d706760b95a3cfb4679b776070018e747de91b39100266337c76b9d5f21  migrations/qti/served/uploader_app.ts
+  83bb688c80647092cd050a947e52553ad2f03c349beda4d9474278d087c99cae  migrations/qti/snapshot.json
+  fd74561da6f31ee85553d7e1260f2075943c07838313244d8e45c67d271cd658  scripts/admit.ts
+  29d9779ebdfa9719e154349f4dc463b2eaf45deabe81b28702aee99259cf4cb8  scripts/plan-budget-memory.ts
+  3a312deaaf2b9fd55241fa3bfd79ac25b06b2f5b2006d7163449af4f8921fcc6  scripts/sla-worst.ts
+  0a16767f6f96679aa20a7eacdb435a1060936950c59b7719df6998e18d9f55a2  src/cli/args.test.ts
+  ae8a6535c84a36368d19aa17e0358005379370684efd6ccab5decc6ec3ea2f9b  src/cli/args.ts
+  9a42d02fb2ed8ab55f95c4fab59b9ff950203097c9baae89ab57e70ab9f796d2  src/cli/completions.ts
+  9fb6739d801fcf46e7b92bde32c5f04c98b99608b84f66ed6e5d74e6de6f0879  src/cli/config.ts
+  b385efc308c7120c5d8c20c75b8299c474eb76f35b2d21ea7b411144e46058b4  src/cli/engine.ts
+  43c5366647089563dedd31ea8fc6ee318d4e1b13c7ac481c8cdfd2181b7e277d  src/cli/errors.ts
+  d55c9ea26b11964ad3967f68b3282ca63a8d0368e85e79d21c1f13f52c23c6bb  src/cli/export.db.test.ts
+  930115d6090d2a59c5cc4724df7f15253e3a6a0fb1acae0e0825cb729e89ded1  src/cli/export.ts
+  2cd31a42cde8d5d7780ac7a2b5db03503918e6758fc87724cf069bb2fc4144ec  src/cli/import.ts
+  d992d5d56011a523af5f1d56ef062e4d96b6b4daeaa9f8495ab74488dbea924c  src/cli/output.db.test.ts
+  b2a9a526ff646beebdd9c84be9296d14c907495a9ef05b325f53421b5ea98d72  src/cli/output.test.ts
+  de2779e39df91825c2f164068f13fd33ef53b48ae66ad4a1040845c3b74282a4  src/cli/output.ts
+  4f7c371a2f1129fd37cf0228efb3bb13fd62f1426144bac94524be7551c6323b  src/cli/present.test.ts
+  145cf7738b7708f47dcc90f88e2011fcf446cb86ca4419d3354395d675d42f48  src/cli/present.ts
+  d8fe01a7bda0ee95c1efe4a417e3e7b8879453dcd3b75b9547cf208155a08a75  src/cli/refusal.oracle.db.test.ts
+  5fb2a0b704de65b804aac2aa6f7a348ce57f743912e7532088c2af90f2b9913a  src/cli/roundtrip.ts
+  15e3a80ac86655e8792be33d71fcb657a61a9ee2ffef6e7c27313a7fe86d9503  src/cli/run.test.ts
+  fee1224a4c1f70ae39ced3b89459df5b6dd47da814fc1daae559d07a4fc30f89  src/cli/run.ts
+  e7862e2efa9e2dc3c54906cccfed02fb2dd33bce0639fb9cdd6561fe531e8639  src/cli/schema.test.ts
+  96439d84b80582fa3de84e8d601b0a3863c5e7b66d4298269f276b42ce48df44  src/cli/schema.ts
+  a6357c1d4c0f460d4ea387fa67c138418738036b5cf2e3914c15f420db365b1a  src/cli/verbosity.ts
+  fb736284fba450d94407c01858734d227146f5132811e4c4ec48bd38b4dbb88d  src/cli.corpus.db.test.ts
+  23a01f70038cfd4e9b5ef2c9c993ffc67245ea104b8996267181594889cab47f  src/cli.ts
+  0386027404345aec6fb3ec7aca85a62bc67dc0cbb7ecf7b95b371f730367cb9c  src/db/layer.test.ts
+  f46162d060a9053157f752d2dc1484ea663e1f72a35bf8a9eef11e86371996c4  src/db/layer.ts
+  35693a9189c6d7dab2be046a8de34905d87b2fc0730fb60430718843e4c78884  src/db/pool.test.ts
+  4e6990559d0841d66bace3a38c38875097df6ac1eb26638e9eecf8058b27938e  src/db/pool.ts
+  ac4206a9bd1f2171d1a8eafc3bc2c832b0ff3c8e9cb8986972a2d949fe9735cc  src/db/reset.db.test.ts
+  52e5735b254343034a93d0b9975c604588e1881d8f8009b5aab110616146cd37  src/db/served.ts
+  49eb90c02e149edeec65a9be26af7cbeefa719ad0c29015dc0ff7bc8fa1a61bd  src/export/package.db.test.ts
+  220d0c2a4b36e224ca5842e533fdb3a9772010729fbb9d60e508237b0ff6df0f  src/export/package.ts
+  a88741e0d46f0bc41b7b36ec5592e3762ec0ca5d4bc26de03fec4d11918dc8e2  src/import/bulk.db.test.ts
+  fddb5ea1b19330544a3701da547c6c36670f4546c27957ce869ef23edd30ac10  src/import/fact-laws.db.test.ts
+  f967d45e0d446aa2d08dbf6948ff70f87a127780d4dd926b03700f81839c6724  src/import/package.db.test.ts
+  ef7dd2911cd0fe2d632786adb964d50ebd626d0a8c47f22fb4e3287ef9e5b67c  src/import/package.packaging.test.ts
+  efa0d208eabfe4622b7ad0fc1a19875624f754f00682a819440d337ab1c49216  src/installations.ts
+  b568ec36af7af7d35f8ca340bcd7db6ab65aacd2d45eac14bf5ec42ca59c0c85  src/qti/member-reads.db.test.ts
+  0f2aa2c25d97da342c798807cadfba79fb069fd241dbc65e079e075cfcf50f3e  src/qti/publish-budget.db.test.ts
+  46d7b0bc0c6cf34e9be983bb21059da88b1ba4968338d71abed52b6cd6ddf931  src/qti/schema-budget.test.ts
+  8c4c686972ff9a989328b7bd73e18ff5ca15bda712c5b0ad4c440b963917b68d  src/qti/test-parts.db.test.ts
+  5821b615015cf2951c2a1d0e83c9516f4a73ac232ad1543eae0234a7fa6115d5  src/qti-export.ts
+  6b78841300b93d1ba21cff7fca439aea607960a1386c49e5b7bcf44c72bba93b  src/qti-import.ts
+  48f2bb87c7672123eb9a69dc1675b85e780ebc3d4e7615937049ea0cde605b5c  src/qti-roundtrip.ts
+  b2b7eea448cbe620cee0c78920b71b45546b9f60bd54f6867ffebabffcbd48cf  src/test/admission.db.test.ts
+  dd74000b2c4df43491edc589619a9e850c3c577d9f915cd834eabd43dea8ae4d  src/test/census.migration.test.ts
+  9dadfd96934234afd37d104b6609fc74d43cefb61077e5380354c109d1330dba  src/test/census.test.ts
+  208e8995e21a4dc158b2935ccb650d5dd02724462a57eaf5e9b6de3e342a539b  src/test/census.ts
+  f2b2a327d53217f332bb8774a72c0af561a113ec980ee1396216126668b13af9  src/test/cli.ts
+  514830eee4f552a407057a0fa500892653e731b765939cae56ca29f6ee8ae89d  src/test/database-setup.ts
+  a7f8494ea423cf129bdbfdd3fbad51a4fbc849a3b8bdcac7071c9ba992b24b13  src/test/database-workers.ts
+  c74be5a79651709526046851610d152030f0798d4f7c5f69dc294611bd538485  src/test/file-database.db.test.ts
+  5fb9de85ea3c5aa8a704912a988162c0b95cee244cc763d55f01e5f95204efee  src/test/import-dir.ts
+  49448d8e5e58998004c2e78a6ff0049ee5f3214b6d2bf55ec20018bc1c4cf2bc  src/test/oracle-verdict.ts
+  c0b761117c1763b850bceb9ef2193e44dce9d68da98fde32f5275571a2bbf1e1  src/test/plan-budget.test.ts
+  74cc6700cb83410f1294334ab9a30da57b4c8c9d543a13d6622819d65e71cd8c  src/test/plan-budget.ts
+  e86513bd01a8fcd60468f2b2aed274f14305eb88b97453ef746dea8c31a705b9  src/test/served.committed.test.ts
+  436f8059598f6d618a815dd74ecb521e566f442661fcd44684f4046cf3147a84  vitest.database.config.ts

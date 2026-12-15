@@ -1,0 +1,30 @@
+<qti-assessment-item identifier="incept-4f55e4c9-0d41-4ed1-b087-de333508f28e" time-dependent="false" title="RI.3.10 - Match problems with their solutions" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>A pos1</qti-value>
+<qti-value>B pos2</qti-value>
+<qti-value>C pos3</qti-value>
+<qti-value>D pos4</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Read the text. Then match the solutions to their problems.</h4><p>Bits of broken rockets and old satellites circle Earth. This space debris travels faster than a bullet. Even a tiny paint chip can punch a hole in a working spacecraft. Hence, scientists look for <i>countermeasures</i> to keep astronauts safe. One problem is detecting small pieces before they crash. A radar network on the ground now tracks thousands of objects and warns crews. Another issue is new launches adding still more junk. To reduce litter, engineers design satellites that burn up completely when they fall back into the air. A final challenge is the huge debris already flying overhead. A planned robot arm will grab large metal scraps and guide them downward, where they melt. For example, China’s 2007 test smashed a satellite into thousands of shards. These shards now zip around the planet every ninety minutes. Engineers worry that one collision can make even more debris, starting a chain reaction called the Kessler event. Hence, stopping new fragments is just as important as removing old ones. Another countermeasure is covering vital parts of spacecraft with strong shields made of layered metal and fabric. The first layer stops tiny bits; deeper layers absorb the rest. Agencies also plan better rules. Rockets must carry enough fuel to steer into the ocean after their jobs are done. Working together, countries hope space will stay clear for explorers of tomorrow.</p> </div>
+<qti-gap-match-interaction max-associations="4" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="A" match-max="1">
+                    Strong shields protect vital parts.
+                </qti-gap-text>
+<qti-gap-text identifier="B" match-max="1">
+                    Ground radar tracks objects and warns crews.
+                </qti-gap-text>
+<qti-gap-text identifier="C" match-max="1">
+                    Satellites burn up after their jobs.
+                </qti-gap-text>
+<qti-gap-text identifier="D" match-max="1">
+                    A robot arm guides large scraps downward.
+                </qti-gap-text>
+<table><thead><tr><th>\"width: 50%;\"&gt;Problem</th></tr><th>\"width: 50%;\"&gt;Solution</th></thead></table></qti-gap-match-interaction><tbody><tr><td>Tiny bits can damage spacecraft.</td><td><qti-gap>\"pos1\"/&gt;</qti-gap></td></tr><tr><td>Small pieces are hard to see before they crash.</td><td><qti-gap>\"pos2\"/&gt;</qti-gap></td></tr><tr><td>New launches add more junk.</td><td><qti-gap>\"pos3\"/&gt;</qti-gap></td></tr><tr><td>Large debris already orbits overhead.</td><td><qti-gap>\"pos4\"/&gt;</qti-gap></td></tr></tbody></qti-item-body>
+</qti-assessment-item>

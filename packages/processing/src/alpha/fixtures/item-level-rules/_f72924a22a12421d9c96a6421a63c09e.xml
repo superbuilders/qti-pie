@@ -1,0 +1,42 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="_f72924a22a12421d9c96a6421a63c09e" title="Units Digit Product of Primes" adaptive="false" time-dependent="false" xml:lang="en">
+  
+  
+    <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-correct-response>
+            <qti-value>0</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+
+  
+  <qti-item-body>
+    <p>What is the units digit in the product of the first 27 prime numbers?</p>
+    <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="1"/>
+  </qti-item-body>
+
+  
+    <qti-set-outcome-value identifier="MAXSCORE">
+            <qti-base-value base-type="float">1.0</qti-base-value>
+        </qti-set-outcome-value>
+
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-match>
+                    <qti-variable identifier="RESPONSE"/>
+                    <qti-base-value base-type="identifier">0</qti-base-value>
+                </qti-match>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">1.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-if>
+
+            <qti-response-else>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">0.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-else>
+        </qti-response-condition>
+
+        <qti-set-outcome-value identifier="FEEDBACK-INLINE">
+            <qti-variable identifier="RESPONSE"/>
+        </qti-set-outcome-value>
+    </qti-assessment-item>

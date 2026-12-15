@@ -1,0 +1,141 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="_93e493f2-441e-4408-8bbc-200a552fa03c" time-dependent="false" title="Classification" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en-US">
+  
+  <qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+    <qti-correct-response>
+      <qti-value base-type="directedPair">_a13da9c7-b060-5ab8-a8e0-5585de859e93 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-value>
+      <qti-value base-type="directedPair">_1A8BB215-C9CA-4120-9B86-E820E0030055 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-value>
+      <qti-value base-type="directedPair">_69ec5915-3437-cb16-6be2-c0bdc7ec0b92 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-value>
+      <qti-value base-type="directedPair">_53000FE6-ABA1-4430-904D-D08550118915 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-value>
+      <qti-value base-type="directedPair">_DAE5D475-47D5-45BB-813A-9C22CD8581AA _c05f3ae5-f8be-3e6c-2864-1ae19f56da15</qti-value>
+      <qti-value base-type="directedPair">_2A18FBC4-72B8-4B0F-8678-7FBA230B6D51 _c05f3ae5-f8be-3e6c-2864-1ae19f56da15</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK"></qti-outcome-declaration>
+  <qti-item-body>
+    
+    <qti-match-interaction max-associations="6" response-identifier="RESPONSE" shuffle="true"><qti-prompt data-catalog-idref="tts-audio-title-0"><p><strong><span>Use the information and your knowledge of science to answer the question. <br></br></span></strong></p><p><span>The model shows the process of photosynthesis.</span></p><p><span><br></br></span></p><p><span> <img alt="Image" class="fr-fic fr-dii" src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-cbe-biology-a-g9-2/885de29e621a5b63e1a70856bc7d376f1517ab6d.png"></img></span></p><p><span><br></br></span></p><p><span>Drag <strong>each </strong>phrase into the appropriate column of the table to show what this model of photosynthesis can and cannot be used to explain.</span></p></qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="_53000FE6-ABA1-4430-904D-D08550118915" match-max="1">
+          <p><span>how carbon dioxide is split</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_1A8BB215-C9CA-4120-9B86-E820E0030055" match-max="1">
+          <p><span>how glucose is built from smaller molecules</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_DAE5D475-47D5-45BB-813A-9C22CD8581AA" match-max="1">
+          <p><span>how sugars are broken down to release energy</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_2A18FBC4-72B8-4B0F-8678-7FBA230B6D51" match-max="1">
+          <p><span>how the Sun's energy is stored within carbon dioxide molecules</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_69ec5915-3437-cb16-6be2-c0bdc7ec0b92" match-max="1">
+          <p><span>how oxygen gas is released from water molecules</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_a13da9c7-b060-5ab8-a8e0-5585de859e93" match-max="1">
+          <p><span>how energy is stored within carbohydrates</span></p>
+        </qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="_EDE5A70B-DE66-4553-B3BE-B832176C0613" match-max="6">
+          <p><span>Can Be Explained Using This Model of Photosynthesis</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_c05f3ae5-f8be-3e6c-2864-1ae19f56da15" match-max="6">
+          <p><span>Cannot Be Explained Using This Model of Photosynthesis</span></p>
+        </qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+  </qti-item-body><qti-catalog-info><qti-catalog id="tts-audio-title-0"><qti-card support="spoken"><qti-file-href mime-type="audio/mpeg">https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-cbe-biology-a-g9-2/_903d720d-17b2-4cbc-b5d0-a80c0f639c01.mp3</qti-file-href></qti-card></qti-catalog></qti-catalog-info>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-base-value base-type="float">0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="RESPONSE"></qti-variable>
+        </qti-is-null>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">0</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_a13da9c7-b060-5ab8-a8e0-5585de859e93 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.5</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_1A8BB215-C9CA-4120-9B86-E820E0030055 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.5</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_69ec5915-3437-cb16-6be2-c0bdc7ec0b92 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.5</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_53000FE6-ABA1-4430-904D-D08550118915 _EDE5A70B-DE66-4553-B3BE-B832176C0613</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.5</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_DAE5D475-47D5-45BB-813A-9C22CD8581AA _c05f3ae5-f8be-3e6c-2864-1ae19f56da15</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.5</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_2A18FBC4-72B8-4B0F-8678-7FBA230B6D51 _c05f3ae5-f8be-3e6c-2864-1ae19f56da15</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.5</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

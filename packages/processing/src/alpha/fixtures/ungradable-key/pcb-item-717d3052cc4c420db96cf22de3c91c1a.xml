@@ -1,0 +1,103 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="pcb-item-717d3052cc4c420db96cf22de3c91c1a" title="Place Value &amp; Numbers (Up to 120)_Put numbers in order - up to 20" adaptive="false" time-dependent="false"> 
+
+<!-- Response declarations --> 
+
+<qti-response-declaration identifier="RESPONSE2" cardinality="single" base-type="string"> 
+<qti-correct-response> 
+<qti-value>4</qti-value> 
+</qti-correct-response> 
+</qti-response-declaration> 
+<qti-response-declaration identifier="RESPONSE3" cardinality="single" base-type="string"> 
+<qti-correct-response> 
+<qti-value>6</qti-value> 
+</qti-correct-response> 
+</qti-response-declaration> 
+<qti-response-declaration identifier="RESPONSE4" cardinality="single" base-type="string"> 
+<qti-correct-response> 
+<qti-value>7</qti-value> 
+</qti-correct-response> 
+</qti-response-declaration> 
+
+<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"> 
+<qti-default-value> 
+<qti-value>0</qti-value> 
+</qti-default-value> 
+</qti-outcome-declaration> 
+
+<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/> 
+
+<qti-item-body> 
+Put these numbers in order from least to greatest:<br/> 
+<span style="font-size:25px; padding-left:15px;">6, 7, 4</span><br/><br/> 
+<qti-text-entry-interaction response-identifier="RESPONSE1" class="qti-input-width-5" expected-length="4"/> 
+<qti-text-entry-interaction response-identifier="RESPONSE2" class="qti-input-width-5" expected-length="4"/> 
+<qti-text-entry-interaction response-identifier="RESPONSE3" class="qti-input-width-5" expected-length="4"/><b style="font-size:1px;">,</b> 
+
+
+<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show"> 
+<qti-content-body> 
+</qti-content-body> 
+</qti-modal-feedback> 
+
+<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show"> 
+<qti-content-body> 
+<h3>Correct Answer: <span>4, 6, 7</span></h3> 
+<h3>Solution:</h3> 
+<h6>First, find the least number among the given numbers.</h6> 
+<h6>When we count up from 1, we say <b>4</b> before 6 and 7. So, <b>4</b> is the least. 
+<img src="https://timeback-media.s3.us-west-2.amazonaws.com/vaidik/M_1_Put_numbers_in_order_-_up_to_20_CCX__31_-1765802262936-0.png" style="width: auto; height: auto;"/> The numbers left are 6 and 7.</h6> 
+<h6>The least number between 6 and 7 is <b>6</b>. So, <b>6</b> comes after 4 in the order.</h6> 
+<img src="https://timeback-media.s3.us-west-2.amazonaws.com/vaidik/M_1_Put_numbers_in_order_-_up_to_20_CCX__32_-1765802262938-1.png" style="width: auto; height: auto;"/> 
+<h6>The only number left is <b>7</b>, so it goes last.</h6> 
+<img src="https://timeback-media.s3.us-west-2.amazonaws.com/vaidik/M_1_Put_numbers_in_order_-_up_to_20_CCX__33_-1765802262941-2.png" style="width: auto; height: auto;"/> So, the numbers in order from least to greatest are: <br/><strong>4, 6, 7</strong>. 
+</qti-content-body> 
+</qti-modal-feedback> 
+
+</qti-item-body> 
+
+<!-- Custom response processing: CORRECT only if all four are correct --> 
+<qti-response-processing> 
+<!-- default score 0 --> 
+<qti-set-outcome-value identifier="SCORE"> 
+<qti-base-value base-type="float">0</qti-base-value> 
+</qti-set-outcome-value> 
+
+<qti-response-condition> 
+<qti-response-if> 
+<qti-and> 
+<qti-match> 
+<qti-variable identifier="RESPONSE1"/> 
+<qti-base-value base-type="string">2</qti-base-value> 
+</qti-match> 
+<qti-match> 
+<qti-variable identifier="RESPONSE2"/> 
+<qti-base-value base-type="string">4</qti-base-value> 
+</qti-match> 
+<qti-match> 
+<qti-variable identifier="RESPONSE3"/> 
+<qti-base-value base-type="string">6</qti-base-value> 
+</qti-match> 
+<qti-match> 
+<qti-variable identifier="RESPONSE4"/> 
+<qti-base-value base-type="string">7</qti-base-value> 
+</qti-match> 
+</qti-and> 
+
+<!-- all correct --> 
+<qti-set-outcome-value identifier="SCORE"> 
+<qti-base-value base-type="float">1</qti-base-value> 
+</qti-set-outcome-value> 
+<qti-set-outcome-value identifier="FEEDBACK"> 
+<qti-base-value base-type="identifier">CORRECT</qti-base-value> 
+</qti-set-outcome-value> 
+</qti-response-if> 
+
+<qti-response-else> 
+<!-- anything else --> 
+<qti-set-outcome-value identifier="FEEDBACK"> 
+<qti-base-value base-type="identifier">INCORRECT</qti-base-value> 
+</qti-set-outcome-value> 
+</qti-response-else> 
+</qti-response-condition> 
+</qti-response-processing> 
+</qti-assessment-item>

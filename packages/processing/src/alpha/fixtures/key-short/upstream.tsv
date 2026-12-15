@@ -1,0 +1,9 @@
+item	posted	score	correct
+_113a6f52-3351-47b1-858b-fd499517f272	{"_125c4e96-cd81-a90c-23b1-ea9033b1dc96":"12"}	1	false
+_9376d4a67f324bf1a73d06ef04b69928	{"te_1":"Two wings"}	0	false
+_dead1fdc-5763-4ad8-91a6-54a8e3d7c960	{"_26d606cf-865a-593e-9745-a3d182f50605":"_f6e211f8-264d-52b0-ab62-7d9dda2a7559","_046f8f54-b317-5033-962c-0a31269a3f8f":"_6fa70c96-198e-581b-82fd-a6c66d9f9062"}	0	false
+_7e141611-2914-4fc6-a25a-35a040442313	{"R1_0ed1d8eb":"D1A","R2_0af85853":"D2A","R3_2fa31196":"D3A"}	0.9999	false
+nice_x07f574e0_21886	{"RESP_INEQ":"6p+4>=34","RESP_CHOICE":"B"}	1	false
+_item-95e07424-168a-45a5-87da-59072a3e8454-6	{"_item-95e07424-168a-45a5-87da-59072a3e8454-6_blank_0":"_item-95e07424-168a-45a5-87da-59072a3e8454-6_blank_0_choice_1","_item-95e07424-168a-45a5-87da-59072a3e8454-6_blank_1":"3","_item-95e07424-168a-45a5-87da-59072a3e8454-6_blank_2":"F=ma"}	0.9999999999999989	false
+_2e61a0ed-6ffa-463d-8992-143daff015c9	{"RESPONSE":["_answer-point-A _hotspot_1.5","_answer-point-B _hotspot_2.5","_answer-point-C _hotspot_3.5"]}	0.9999	false
+_03b668955ea64188844bd8541ae86a8e	{"RESPONSE":"B"}	0	false

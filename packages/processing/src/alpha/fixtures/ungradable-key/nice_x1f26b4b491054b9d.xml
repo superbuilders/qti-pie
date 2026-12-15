@@ -1,0 +1,56 @@
+<qti-assessment-item
+    xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd http://www.w3.org/1998/Math/MathML https://purl.imsglobal.org/spec/mathml/v3p0/schema/xsd/mathml3.xsd"
+    identifier="nice_x1f26b4b491054b9d"
+    title="Electronic transitions in spectroscopy"
+    time-dependent="false"
+    xml:lang="en-US">
+    <qti-response-declaration identifier="text_entry" cardinality="single" base-type="float">
+        <qti-correct-response>
+            <qti-value>9.15 x 10^-19</qti-value>
+        </qti-correct-response>
+    </qti-response-declaration>
+    <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+        <qti-default-value><qti-value>0</qti-value></qti-default-value>
+    </qti-outcome-declaration>
+    <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+    <qti-outcome-declaration identifier="FEEDBACK-INLINE" cardinality="multiple" base-type="identifier"/>
+    <qti-item-body>
+        <p>Butadiene, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>C</mi><mn>4</mn></msub><msub><mi>H</mi><mn>6</mn></msub></math>, absorbs strongly in the ultraviolet region of the electromagnetic spectrum.</p>
+        <p>Calculate the amount of energy, in joules, that a butadiene molecule gains when it absorbs a photon of ultraviolet radiation with a wavelength of <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>2.17</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>7</mn></mrow></msup><mtext> m</mtext></math>.</p>
+        <p>Write your answer in scientific notation using three significant figures (In the format X.XX x 10^XX).</p>
+        <p><qti-text-entry-interaction response-identifier="text_entry"/> J</p>
+        <p>AP Chemistry equations and constants</p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>E</mi><mo>=</mo><mi>h</mi><mi>ν</mi></math></p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>c</mi><mo>=</mo><mi>λ</mi><mi>ν</mi></math></p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>E</mi><mo>=</mo><mtext>energy</mtext></math></p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>ν</mi><mo>=</mo><mtext>frequency</mtext></math></p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>λ</mi><mo>=</mo><mtext>wavelength</mtext></math></p>
+        <p>Planck’s constant, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>h</mi><mo>=</mo><mn>6.626</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>34</mn></mrow></msup><mtext> J·s</mtext></math></p>
+        <p>Speed of light, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>c</mi><mo>=</mo><mn>2.998</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup><mtext> m</mtext><mo>/</mo><mtext>s</mtext></math></p>
+        <p>Avogadro’s number <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>=</mo><mn>6.022</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup><mtext> mol</mtext><mo>/</mo><msup><mtext>mol</mtext><mrow><mo>-</mo><mn>1</mn></mrow></msup></math></p>
+        <qti-feedback-block outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show">
+            <qti-content-body><p>Correct! The energy of a photon is given by <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>E</mi><mo>=</mo><mfrac><mrow><mi>h</mi><mi>c</mi></mrow><mi>λ</mi></mfrac></math>. Substituting the values gives the result below.</p>
+        <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>E</mi><mo>=</mo><mfrac><mrow><mo>(</mo><mn>6.626</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>34</mn></mrow></msup><mtext> J·s</mtext><mo>)</mo><mo>(</mo><mn>2.998</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup><mtext> m</mtext><mo>/</mo><mtext>s</mtext><mo>)</mo></mrow><mrow><mo>(</mo><mn>2.17</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>7</mn></mrow></msup><mtext> m</mtext><mo>)</mo></mrow></mfrac><mo>=</mo><mn>9.15</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>19</mn></mrow></msup><mtext> J</mtext></math></p></qti-content-body>
+        </qti-feedback-block>
+        <qti-feedback-block outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show">
+            <qti-content-body><p>Not quite. Use <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>E</mi><mo>=</mo><mfrac><mrow><mi>h</mi><mi>c</mi></mrow><mi>λ</mi></mfrac></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>h</mi><mo>=</mo><mn>6.626</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>34</mn></mrow></msup><mtext> J·s</mtext></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>c</mi><mo>=</mo><mn>2.998</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup><mtext> m</mtext><mo>/</mo><mtext>s</mtext></math>. Then substitute <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>2.17</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>-</mo><mn>7</mn></mrow></msup><mtext> m</mtext></math> for the wavelength and express your answer in scientific notation with three significant figures.</p></qti-content-body>
+        </qti-feedback-block>
+    </qti-item-body>
+    <qti-response-processing>
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-and>
+                    <qti-match><qti-variable identifier="text_entry"/><qti-correct identifier="text_entry"/></qti-match>
+                </qti-and>
+                <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>
+                <qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">CORRECT</qti-base-value></qti-set-outcome-value>
+            </qti-response-if>
+            <qti-response-else>
+                <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>
+                <qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">INCORRECT</qti-base-value></qti-set-outcome-value>
+            </qti-response-else>
+        </qti-response-condition>
+    </qti-response-processing>
+</qti-assessment-item>

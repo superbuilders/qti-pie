@@ -1,0 +1,32 @@
+<qti-rubric-block use="ext:criteria" view="scorer" id="AI_RUBRIC"><qti-content-body>Rubric:
+
+This item is worth exactly 1 point and must be scored all-or-nothing.
+Award 1 point only when the response satisfies the PASS criteria below. Award 0 points for blank, off-topic, or incomplete responses. Do not award partial credit.
+
+PASS criteria — at least 2 of 3 content elements must be present:
+
+  • Element 1 — A specific action by John Smith.
+    Acceptable: made the colonists work for food / "no work, no food";
+    organized defense or training; traded with the Powhatan;
+    led the colony; established discipline.
+
+  • Element 2 — A specific action by Pocahontas.
+    Acceptable: brought food to the colonists; helped keep peace
+    between the colony and the Powhatan; warned the colonists of
+    attacks; spoke for the colonists with her father (Powhatan).
+
+  • Element 3 — Connects at least one action to the colony's survival
+    or help (e.g., "without food they would have starved," "she kept
+    them safe," "the colony lasted because of him").
+
+Acceptable: incomplete sentences, minor spelling/grammar errors,
+informal language. Order of mention does not matter.
+
+PASS if: at least 2 of 3 elements present AND on-topic.
+FAIL if: blank, off-topic, fewer than 2 elements,
+OR confuses Smith's and Pocahontas's actions.
+
+
+Sample PASS responses:
+"John Smith made everyone work or they wouldn't get food. Pocahontas brought food to the colonists and helped them not fight the Powhatan." = PASS
+"John Smith said no work no food and Pocahontas brought corn to them. They lived because of these two." = PASS</qti-content-body></qti-rubric-block>

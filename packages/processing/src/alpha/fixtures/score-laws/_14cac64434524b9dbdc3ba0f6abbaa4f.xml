@@ -1,0 +1,86 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" adaptive="false" identifier="_14cac64434524b9dbdc3ba0f6abbaa4f" time-dependent="false" title="Exponential Model Application" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en">
+
+  <qti-response-declaration base-type="string" cardinality="single" identifier="te_1">
+    <qti-correct-response>
+      <qti-value>N=80(1.5)^w</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration base-type="string" cardinality="single" identifier="te_2">
+    <qti-correct-response>
+      <qti-value>3035768</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration base-type="string" cardinality="single" identifier="te_3">
+    <qti-correct-response>
+      <qti-value>No, because exponential growth cannot continue indefinitely for app downloads as the market will eventually saturate.</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1">
+      <qti-default-value>
+          <qti-value>0.0</qti-value>
+      </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration base-type="float" cardinality="single" identifier="MAXSCORE">
+      <qti-default-value>
+          <qti-value>3.0</qti-value>
+      </qti-default-value>
+  </qti-outcome-declaration>
+
+  <qti-item-body>
+    <p>An application developer released a new app to be downloaded. The table below gives the number of downloads for the first four weeks after the launch of the app.</p>
+    <table class="qti-align-center"><thead><tr><th class="qti-align-center qti-bordered">Number of Weeks</th><th class="qti-align-center qti-bordered">1</th><th class="qti-align-center qti-bordered">2</th><th class="qti-align-center qti-bordered">3</th><th class="qti-align-center qti-bordered">4</th></tr></thead><tbody><tr><td class="qti-align-left qti-bordered">Number of Downloads</td><td class="qti-align-center qti-bordered">120</td><td class="qti-align-center qti-bordered">180</td><td class="qti-align-center qti-bordered">270</td><td class="qti-align-center qti-bordered">405</td></tr></tbody></table>
+    <p>Write an exponential equation that models these data.</p>
+    <p><qti-text-entry-interaction expected-length="50" response-identifier="te_1"></qti-text-entry-interaction></p>
+    <p>Use this model to predict how many downloads the developer would expect in the 26th week if this trend continues. Round your answer to the nearest download.</p>
+    <p><qti-text-entry-interaction expected-length="20" response-identifier="te_2"></qti-text-entry-interaction></p>
+    <p>Would it be reasonable to use this model to predict the number of downloads past one year? Explain your reasoning.</p>
+    <p><qti-text-entry-interaction expected-length="100" response-identifier="te_3"></qti-text-entry-interaction></p>
+  </qti-item-body>
+
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="te_1"></qti-variable></qti-custom-operator>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-correct identifier="te_1"></qti-correct></qti-custom-operator>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"></qti-variable>
+            <qti-base-value base-type="float">1.0</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="te_2"></qti-variable></qti-custom-operator>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-correct identifier="te_2"></qti-correct></qti-custom-operator>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"></qti-variable>
+            <qti-base-value base-type="float">1.0</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="te_3"></qti-variable></qti-custom-operator>
+          <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-correct identifier="te_3"></qti-correct></qti-custom-operator>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"></qti-variable>
+            <qti-base-value base-type="float">1.0</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+
+</qti-assessment-item>

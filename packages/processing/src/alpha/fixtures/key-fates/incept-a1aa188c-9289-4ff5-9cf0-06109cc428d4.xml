@@ -1,0 +1,30 @@
+<qti-assessment-item identifier="incept-a1aa188c-9289-4ff5-9cf0-06109cc428d4" time-dependent="false" title="RI.3.10 - Match problems with their solutions" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>A pos1</qti-value>
+<qti-value>B pos2</qti-value>
+<qti-value>C pos3</qti-value>
+<qti-value>D pos4</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Read the text. Then match the problems to their solutions.</h4><p>As autumn leaves turned gold, the town of Pine Ridge began to get ready for winter. Last January, snow piled so high that only rooftops peeked out. Remembering that scene, the mayor acted early this year. First, she bought five hundred bright orange snow shovels and placed them in big metal bins outside the library. Neighbors can borrow a shovel anytime and return it when the work is done.</p><p>Deep snow can also trap older people inside for days. To stop that worry, the school started a plan called “Snow Buddies.” Students sign up to clear paths and driveways for anyone who hangs a blue ribbon on the porch.</p><p>Stores had trouble, too. Food trucks could not push through the tall drifts to reach homes at the edge of town. The local market fixed this by loading food onto small snow scooters and sending riders down the narrow forest roads.</p><p>Last winter, power lines fell under the weight of the storm, and crews had to dig for hours just to reach them. This season, the electric company wrapped the weakest lines in thick rubber coats so they are less likely to snap.</p><p>Because of these ideas, the people of Pine Ridge feel ready, even if the clouds drop another mountain of white.</p> </div>
+<qti-gap-match-interaction max-associations="4" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="A" match-max="1">
+                    People needed to clear deep snow.
+                </qti-gap-text>
+<qti-gap-text identifier="B" match-max="1">
+                    Older people could get trapped indoors.
+                </qti-gap-text>
+<qti-gap-text identifier="C" match-max="1">
+                    Food trucks could not reach far homes.
+                </qti-gap-text>
+<qti-gap-text identifier="D" match-max="1">
+                    Power lines fell under heavy snow.
+                </qti-gap-text>
+<table><thead><tr><th>\"width: 50%;\"&gt;Problem</th></tr><th>\"width: 50%;\"&gt;Solution</th></thead></table></qti-gap-match-interaction><tbody><tr><td><qti-gap>\"pos1\"/&gt;</qti-gap></td><td>The mayor placed five hundred shovels outside the library.</td></tr><tr><td><qti-gap>\"pos2\"/&gt;</qti-gap></td><td>Students in Snow Buddies clear driveways.</td></tr><tr><td><qti-gap>\"pos3\"/&gt;</qti-gap></td><td>The market sends food on snow scooters.</td></tr><tr><td><qti-gap>\"pos4\"/&gt;</qti-gap></td><td>The electric company wrapped the lines in thick coats.</td></tr></tbody></qti-item-body>
+</qti-assessment-item>

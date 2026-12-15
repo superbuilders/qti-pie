@@ -1,0 +1,30 @@
+<qti-assessment-item identifier="incept-8f546322-bffb-45a0-98b8-cd51d1ced28c" time-dependent="false" title="W.6.5 - Use Commas in Series, Dates, Places" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>pos2 comma</qti-value>
+<qti-value>pos3 comma</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Correct the text by inserting <strong>two</strong> commas. (Note: in this skill, serial commas are not optional.)</h4> </div>
+<qti-gap-match-interaction max-associations="2" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="comma" match-max="2">,</qti-gap-text>
+<p>My <qti-gap identifier="pos1"/> sister <qti-gap identifier="pos2"/> Emma <qti-gap identifier="pos3"/> loves <qti-gap identifier="pos4"/> solving <qti-gap identifier="pos5"/> tricky <qti-gap identifier="pos6"/> jigsaw <qti-gap identifier="pos7"/> puzzles <qti-gap identifier="pos8"/> every <qti-gap identifier="pos9"/> weekend.</p>
+</qti-gap-match-interaction>
+<qti-feedback-block identifier="CORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Nice work—your commas are in the right spots!</strong><br/><br/><strong>Why this is correct:</strong><br/>• The words <em>my sister</em> and <em>Emma</em> talk about the very same person. The name <em>Emma</em> simply adds extra information; it is called a <em>nonessential appositive</em> because the sentence still makes sense without it.<br/>• English rules say we must place a comma <em>before</em> and <em>after</em> a nonessential appositive to show it is extra information.<br/><br/><strong>Step-by-step:</strong><br/>1. Read the sentence without commas: My <qti-gap/> sister <qti-gap/> Emma <qti-gap/> loves solving tricky jigsaw puzzles every weekend.<br/>2. Spot the appositive. Emma renames sister, so that part needs commas around it.<br/>3. Add the first comma right after the word <em>sister</em>.<br/>4. Add the second comma right after the name <em>Emma</em>.<br/><br/>With the commas in place, the finished sentence is:<br/><strong>My sister, Emma, loves solving tricky jigsaw puzzles every weekend.</strong><br/>The commas neatly frame the extra name and keep the rest of the sentence flowing. </p>
+</qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block identifier="INCORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Let’s check the comma rule together.</strong><br/><br/><strong>Rule:</strong> When a name or phrase simply renames the noun right before it, that extra bit is called a <em>nonessential appositive</em>. We must place a comma <em>before</em> and <em>after</em> that extra information.<br/><br/><strong>Apply the rule to this sentence:</strong><br/>• <em>My sister</em> and <em>Emma</em> refer to the same person, so <em>Emma</em> is an appositive.<br/>• Because the name is not needed to understand who the sister is, it is nonessential and needs commas on both sides.<br/><br/>The commas go right after <em>sister</em> and right after <em>Emma</em>. Any other placement—or using only one comma—leaves the appositive either hanging open or glued too tightly to another word.<br/><br/>The correctly punctuated sentence looks like this:<br/><strong>My sister, Emma, loves solving tricky jigsaw puzzles every weekend.</strong><br/>Remember: two commas, one before and one after the nonessential appositive, neatly set it off from the rest of the sentence. </p>
+</qti-content-body>
+</qti-feedback-block>
+</qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

@@ -1,0 +1,29 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" identifier="incept-133cb16b-f869-47a8-a20d-1c2b2c123984" title="L.8.4.a - Determine Meaning or Synonym of a Word in Context — Multiple-Choice" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>choice_2</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier">
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FEEDBACK-INLINE" cardinality="single" base-type="identifier">
+  </qti-outcome-declaration>
+  <qti-item-body>
+<div>Select the word below that best matches the meaning of the highlighted word in the passage: <qti-hottext id="choice_1">disappointed</qti-hottext>, <qti-hottext id="choice_2">overjoyed</qti-hottext>, <qti-hottext id="choice_3">confused</qti-hottext>, <qti-hottext id="choice_4">calm</qti-hottext>.</div>
+    <qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">
+      <div>Maya opened the email, read the first line, and let out a squeal; she had been accepted into the summer science academy and felt <b>elated</b>. Dancing around the kitchen, she waved her phone while her little brother cheered. That night, the whole family celebrated her success.</div>
+    </qti-hottext-interaction>
+<qti-feedback-block outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show">
+  <qti-content-body>
+    <p>    <strong>You got it!</strong><br/><br/><strong>Why “overjoyed” is the right match for <em>elated</em>:</strong><br/>• First read the whole sentence: Maya “let out a squeal.” In the next sentence she is “dancing around the kitchen” while her brother cheers. Later, the family "celebrated her success." All of these actions show someone who is extremely happy.<br/>• When a word around the target one means nearly the same thing, it’s called a context clue. Here, the clue is Maya’s joyful behavior. A good near-synonym for that level of happiness is <em>overjoyed</em>.<br/>• <em>Elated</em> and <em>overjoyed</em> both mean "filled with great joy." That makes “overjoyed” the correct choice.<br/><br/><strong>Why the other choices do not fit:</strong><br/>• “disappointed” means sad about something that did not happen—Maya is clearly not sad.<br/>• “confused” means puzzled—nothing in the passage shows Maya is unsure.<br/>• “calm” describes someone relaxed and quiet—Maya is squealing and dancing, the opposite of calm.<br/><br/>So, the word that best matches <em>elated</em> in this passage is <strong>overjoyed</strong>.
+    </p>
+  </qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show">
+  <qti-content-body>
+    <p>    <strong>Let’s look at the clues together.</strong><br/><br/><strong>Step-by-step:</strong><br/>1. Notice Maya’s actions: she “let out a squeal,” she is “dancing around the kitchen,” and her family “celebrated” with pizza and laughter.<br/>2. Those actions show very strong happiness.<br/>3. A word that means extremely happy is <em>overjoyed</em>.<br/><br/><strong>Checking each choice:</strong><br/>• “overjoyed” matches the happy, excited mood—this is the correct answer.<br/>• “disappointed” means sad, which does not match the celebration.<br/>• “confused” means puzzled, and Maya knows exactly why she is happy.<br/>• “calm” means relaxed and quiet, the opposite of squealing and dancing.<br/><br/>Remember: use the way characters act or feel in the sentence to unlock the meaning of unfamiliar words. Here, <em>elated</em> means <strong>overjoyed</strong>.
+    </p>
+  </qti-content-body>
+</qti-feedback-block>
+  </qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>

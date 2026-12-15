@@ -1,0 +1,30 @@
+suites/held/  —  qti-pie's root database suite and its Vitest configuration, held (not deleted)
+
+WHAT IS HELD
+  Byte-identical copies, as `<path>.txt`, of suites/specimen-db.test.ts and suites/vitest.config.ts as they stood at
+  qti-pie 1e9f4c6a (T1), before the package rename rewrote any import. Plain data: neither the TypeScript program nor
+  Vitest reads this folder.
+
+WHY
+  - METIS-ONLY scope (Bjorn): NO DELETION; legacy state is kept until a written disposition is reviewed by Bjorn.
+  - QTI-service ruling: specimen-db is held with pantry's database suite (packages/qti/held/HELD.txt), whose run
+    setup, the former pantry's src/test/database-setup.ts, is held there.
+  - Bjorn 12-13: DB-backed suites in consumers are not kept; their laws move to grizzle.
+
+REACHABILITY (checked)
+  suites/vitest.config.ts served only specimen-db.test.ts, through the root's `test:specimen-db` script, and named
+  the held database-setup.ts as its global setup. The script and the root tsconfig's `suites` include are removed;
+  nothing else reads the folder.
+
+HOW TO RESTORE
+  Copy each held/<path>.txt back to suites/<path>, rewrite `@qti-pie/pantry` / `#pantry/` imports to the
+  package's current name, restore the `test:specimen-db` script and the tsconfig include from git history
+  (1e9f4c6a), and restore packages/qti's held run setup first.
+
+TRACKING
+  Disposition pending Bjorn's review of legacy state (METIS-ONLY NO DELETION). Decide: restore, archive, or delete.
+
+
+FILES (sha256 of the held bytes, path)
+  f97d27f3fa27b494b064a9e4d04e3bf5cdf3364a566b45b78c847e6465cbad9c  specimen-db.test.ts
+  828abf0b5785ebda00134fd5df702d6bcd464ec0317fa78c4f9bebbf7f3af24b  vitest.config.ts

@@ -1,0 +1,26 @@
+<qti-assessment-item identifier="incept-b2a15586-5632-44b2-b593-34f652914370" time-dependent="false" title="L.4.4.b - Match words with Greek and Latin roots to their meanings" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>territory pos1</qti-value>
+<qti-value>terrain pos2</qti-value>
+<qti-value>subterranean pos3</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Match the word to what it relates to.</h4> </div>
+<qti-gap-match-interaction max-associations="3" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="territory" match-max="1">
+                    territory
+                </qti-gap-text>
+<qti-gap-text identifier="terrain" match-max="1">
+                    terrain
+                </qti-gap-text>
+<qti-gap-text identifier="subterranean" match-max="1">
+                    subterranean
+                </qti-gap-text>
+<table><thead><tr><th>\"width: 80%;\"&gt;Meaning</th></tr><th>\"width: 20%;\"&gt;Word</th></thead></table></qti-gap-match-interaction><tbody><tr><td>a specific area of land</td><td><qti-gap>\"pos1\"/&gt;</qti-gap></td></tr><tr><td>the shape of the land</td><td><qti-gap>\"pos2\"/&gt;</qti-gap></td></tr><tr><td>found beneath the land</td><td><qti-gap>\"pos3\"/&gt;</qti-gap></td></tr></tbody></qti-item-body>
+</qti-assessment-item>

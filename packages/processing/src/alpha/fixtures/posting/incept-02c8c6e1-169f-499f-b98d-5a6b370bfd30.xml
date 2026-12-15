@@ -1,0 +1,31 @@
+<qti-assessment-item identifier="incept-02c8c6e1-169f-499f-b98d-5a6b370bfd30" time-dependent="false" title="L.3.2.b - Commas with the names of places" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>comma pos13</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Correct the sentence by adding any missing commas. If the sentence is already correct, don’t add any commas.</h4> </div>
+<div id="reference_text"> <p>Our/&gt; class/&gt; learned/&gt; about/&gt; mining/&gt; history/&gt; while/&gt; taking/&gt; an/&gt; underground/&gt; tour/&gt; in/&gt; Butte/&gt; Montana.</p> </div>
+<qti-gap-match-interaction max-associations="1" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="comma" match-max="1">
+                    ,
+                </qti-gap-text>
+</qti-gap-match-interaction>
+<qti-feedback-block identifier="CORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Nice work—your comma is in the right place!</strong><br/><br/><strong>Why this is correct:</strong><br/>• When we write a city and a state together, we always put <em>one</em> comma right after the city name.<br/>• In this sentence, the city is Butte and the state is Montana.<br/>• The sentence stops after the state, so we do not need a second comma.<br/><br/><strong>Finished, correct sentence:</strong><br/>Our class learned about mining history while taking an underground tour in Butte, Montana. </p>
+</qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block identifier="INCORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Let’s see where the comma should go.</strong><br/><br/><strong>The rule:</strong><br/>When a city and a state (or country) are written side by side, place one comma right after the city. If more words come after the state, put another comma after the state. If the sentence ends with the state, no second comma is needed.<br/><br/><strong>Step by step:</strong><br/>1. Find the city–state pair. Here it is <em>Butte Montana</em>.<br/>2. Put a comma after the city name: <em>Butte, Montana</em>.<br/>3. Check what comes next. The sentence ends right after <em>Montana</em>, so we do not add another comma.<br/><br/>The correct, complete sentence is:<br/>Our class learned about mining history while taking an underground tour in Butte, Montana.<br/><br/>If you left out this comma or added commas in other places, the city and state are not punctuated correctly. Remember—only one comma is needed here, right after the city. </p>
+</qti-content-body>
+</qti-feedback-block>
+</qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

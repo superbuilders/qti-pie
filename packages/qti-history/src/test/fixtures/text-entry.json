@@ -1,0 +1,1044 @@
+{
+  "identifier": "qst_TweGAXCsqQGx",
+  "title": "qst_TweGAXCsqQGx",
+  "type": "text-entry",
+  "qtiVersion": "3.0",
+  "timeDependent": false,
+  "adaptive": false,
+  "responseDeclarations": [
+    {
+      "identifier": "RESP",
+      "cardinality": "single",
+      "baseType": "integer",
+      "correctResponse": { "value": ["4"] }
+    }
+  ],
+  "outcomeDeclarations": [
+    { "identifier": "SCORE", "cardinality": "single", "baseType": "float" },
+    { "identifier": "MAXSCORE", "cardinality": "single", "baseType": "float" },
+    { "identifier": "FEEDBACK__OVERALL", "cardinality": "single", "baseType": "identifier" },
+    { "identifier": "FEEDBACK__PEDAGOGY", "cardinality": "single", "baseType": "identifier" }
+  ],
+  "responseProcessing": {
+    "templateType": "match_correct",
+    "outcomeIdentifier": "FEEDBACK__OVERALL",
+    "correctResponseIdentifier": "FB__A",
+    "incorrectResponseIdentifier": "FB__E",
+    "responseDeclarationIdentifier": "RESP"
+  },
+  "metadata": {
+    "grading": {
+      "schemaVersion": 1,
+      "inputType": "integer",
+      "formatHint": "integer_exact_value",
+      "canonicalAnswer": "4",
+      "responseUi": { "kind": "numeric" },
+      "misconceptionBranches": [
+        {
+          "tag": "used_shared_multiplier_instead_of_left_part",
+          "exemplarAnswer": "9",
+          "preamble": "You entered 9. It looks like you copied 9, the shared factor. The blank is inside the split, so it needs one part."
+        },
+        {
+          "tag": "used_whole_factor_instead_of_left_part",
+          "exemplarAnswer": "7",
+          "preamble": "You entered 7. It looks like you used 7, the whole factor being split. The blank needs one part, not the whole."
+        },
+        {
+          "tag": "used_right_part_instead_of_left_part",
+          "exemplarAnswer": "3",
+          "preamble": "You entered 3. It looks like you copied the shown part, 3. Copying that part would leave the other part missing."
+        }
+      ]
+    }
+  },
+  "rawXml": "<qti-assessment-item\n    xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\"\n    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n    xsi:schemaLocation=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd http://www.w3.org/1998/Math/MathML https://purl.imsglobal.org/spec/mathml/v3p0/schema/xsd/mathml3.xsd\"\n    identifier=\"qst_TweGAXCsqQGx\"\n    title=\"qst_TweGAXCsqQGx\"\n    time-dependent=\"false\"\n    xml:lang=\"en-US\">\n\n    <qti-response-declaration identifier=\"RESP\" cardinality=\"single\" base-type=\"integer\">\n        <qti-correct-response>\n            <qti-value>4</qti-value>\n        </qti-correct-response>\n        <qti-mapping default-value=\"0\">\n            <qti-map-entry map-key=\"4\" mapped-value=\"1\"/>\n        </qti-mapping>\n    </qti-response-declaration>\n    <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\">\n        <qti-default-value><qti-value>0</qti-value></qti-default-value>\n    </qti-outcome-declaration>\n    <qti-outcome-declaration identifier=\"MAXSCORE\" cardinality=\"single\" base-type=\"float\">\n        <qti-default-value><qti-value>1</qti-value></qti-default-value>\n    </qti-outcome-declaration>\n    <qti-outcome-declaration identifier=\"FEEDBACK__OVERALL\" cardinality=\"single\" base-type=\"identifier\"/>\n    <qti-outcome-declaration identifier=\"FEEDBACK__PEDAGOGY\" cardinality=\"single\" base-type=\"identifier\"/>\n    <qti-item-body>\n        <p>Use the distributive property of multiplication to find the missing number.</p>\n        <p><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9 times 7 equals\"><mrow><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#BF0040 !important;\">7</mn><mo>=</mo></mrow></math> (<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9\"><mrow><mn style=\"color:#007F7F !important;\">9</mn></mrow></math> <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"times\"><mo form=\"prefix\" stretchy=\"false\" lspace=\"0em\" rspace=\"0em\">×</mo></math> <qti-text-entry-interaction response-identifier=\"RESP\" expected-length=\"1\" data-input-type=\"integer\" class=\"input-integer\"/>) + (<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9 times 3\"><mrow><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#FF8000 !important;\">3</mn></mrow></math>)</p>\n        <qti-feedback-block outcome-identifier=\"FEEDBACK__OVERALL\" identifier=\"FB__A\" show-hide=\"show\">\n            <qti-content-body><div class=\"qti-feedback-preamble\" data-correctness=\"correct\" style=\"margin-bottom: 16px\">\n      <p style=\"margin: 0; font-weight: 700; color: #047857\">Correct! Fantastic work.</p>\n      <p style=\"margin: 8px 0 0 0; color: #111827\">You entered <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"4\"><mn>4</mn></math>. You found the missing part of <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"7\"><mn>7</mn></math>, so the split stays true.</p>\n    </div></qti-content-body>\n        </qti-feedback-block>\n        <qti-feedback-block outcome-identifier=\"FEEDBACK__OVERALL\" identifier=\"FB__B\" show-hide=\"show\">\n            <qti-content-body><div class=\"qti-feedback-preamble\" data-correctness=\"incorrect\" style=\"margin-bottom: 16px\">\n      <p style=\"margin: 0; font-weight: 700; color: #b91c1c\">Not quite.</p>\n      <p style=\"margin: 8px 0 0 0; color: #111827\">You entered <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9\"><mn>9</mn></math>. It looks like you copied 9, the shared factor. The blank is inside the split, so it needs one part.</p>\n    </div></qti-content-body>\n        </qti-feedback-block>\n        <qti-feedback-block outcome-identifier=\"FEEDBACK__OVERALL\" identifier=\"FB__C\" show-hide=\"show\">\n            <qti-content-body><div class=\"qti-feedback-preamble\" data-correctness=\"incorrect\" style=\"margin-bottom: 16px\">\n      <p style=\"margin: 0; font-weight: 700; color: #b91c1c\">Not quite.</p>\n      <p style=\"margin: 8px 0 0 0; color: #111827\">You entered <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"7\"><mn>7</mn></math>. It looks like you used 7, the whole factor being split. The blank needs one part, not the whole.</p>\n    </div></qti-content-body>\n        </qti-feedback-block>\n        <qti-feedback-block outcome-identifier=\"FEEDBACK__OVERALL\" identifier=\"FB__D\" show-hide=\"show\">\n            <qti-content-body><div class=\"qti-feedback-preamble\" data-correctness=\"incorrect\" style=\"margin-bottom: 16px\">\n      <p style=\"margin: 0; font-weight: 700; color: #b91c1c\">Not quite.</p>\n      <p style=\"margin: 8px 0 0 0; color: #111827\">You entered <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"3\"><mn>3</mn></math>. It looks like you copied the shown part, 3. Copying that part would leave the other part missing.</p>\n    </div></qti-content-body>\n        </qti-feedback-block>\n        <qti-feedback-block outcome-identifier=\"FEEDBACK__OVERALL\" identifier=\"FB__E\" show-hide=\"show\">\n            <qti-content-body><div class=\"qti-feedback-preamble\" data-correctness=\"incorrect\" style=\"margin-bottom: 16px\">\n      <p style=\"margin: 0; font-weight: 700; color: #b91c1c\">Not quite.</p>\n      <p style=\"margin: 8px 0 0 0; color: #111827\">Your entry did not match the split. It looks like the shared factor or one split part was put in the wrong spot.</p>\n    </div></qti-content-body>\n        </qti-feedback-block>\n        <qti-feedback-block outcome-identifier=\"FEEDBACK__PEDAGOGY\" identifier=\"SHOW_SHARED_FEEDBACK\" show-hide=\"show\">\n            <qti-content-body><ol class=\"qti-steps\" style=\"margin: 16px 0; padding: 0; list-style: none\"><li class=\"qti-step\" style=\"position: relative; margin: 16px 0; padding: 16px 16px 16px 56px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); background: #ffffff\">\n        <span class=\"qti-step-index\" style=\"position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 9999px; background: #2563eb; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; z-index: 1\">1</span>\n        <p class=\"qti-step-title\" style=\"margin: 0 0 8px 0; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; color: #111827\">Use the distributive property</p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9 times 7 equals (9 times ?) plus (9 times 3)\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#BF0040 !important;\">7</mn><mo>=</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mrow scriptlevel=\"0\" displaystyle=\"true\" style=\"padding:3pt;border:1px solid;color:#0000FF !important;\"><mo form=\"postfix\" stretchy=\"false\" lspace=\"0em\" rspace=\"0em\">?</mo></mrow><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow><mo>+</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#FF8000 !important;\">3</mn><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow></mstyle></math></p>\n        <p>The factor <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"7\"><mrow><mn style=\"color:#BF0040 !important;\">7</mn></mrow></math> is split into two parts.</p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"7 equals ? plus 3\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#BF0040 !important;\">7</mn><mo>=</mo><mrow scriptlevel=\"0\" displaystyle=\"true\" style=\"padding:3pt;border:1px solid;color:#0000FF !important;\"><mo form=\"postfix\" stretchy=\"false\" lspace=\"0em\" rspace=\"0em\">?</mo></mrow><mo>+</mo><mn style=\"color:#FF8000 !important;\">3</mn></mstyle></math></p>\n      </li><li class=\"qti-step\" style=\"position: relative; margin: 16px 0; padding: 16px 16px 16px 56px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); background: #f9fafb\">\n        <span class=\"qti-step-index\" style=\"position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 9999px; background: #2563eb; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; z-index: 1\">2</span>\n        <p class=\"qti-step-title\" style=\"margin: 0 0 8px 0; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; color: #111827\">Find the missing number</p>\n        <p><strong>Subtract the part shown:</strong></p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"7 minus 3 equals 4\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#BF0040 !important;\">7</mn><mo>−</mo><mn style=\"color:#FF8000 !important;\">3</mn><mo>=</mo><mrow scriptlevel=\"0\" displaystyle=\"true\" style=\"padding:3pt;border:1px solid;color:#0000FF !important;\"><mn>4</mn></mrow></mstyle></math></p>\n        <p><strong>Fill the box:</strong></p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9 times 7 equals (9 times 4) plus (9 times 3)\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#BF0040 !important;\">7</mn><mo>=</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mrow scriptlevel=\"0\" displaystyle=\"true\" style=\"padding:3pt;border:1px solid;color:#0000FF !important;\"><mn>4</mn></mrow><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow><mo>+</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#FF8000 !important;\">3</mn><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow></mstyle></math></p>\n      </li><li class=\"qti-step\" style=\"position: relative; margin: 16px 0; padding: 16px 16px 16px 56px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); background: #ffffff\">\n        <span class=\"qti-step-index\" style=\"position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 9999px; background: #2563eb; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; z-index: 1\">3</span>\n        <p class=\"qti-step-title\" style=\"margin: 0 0 8px 0; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; color: #111827\">Check the equation</p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9 times 7 equals (9 times 4) plus (9 times 3)\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#BF0040 !important;\">7</mn><mo>=</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mrow scriptlevel=\"0\" displaystyle=\"true\" style=\"padding:3pt;border:1px solid;color:#0000FF !important;\"><mn>4</mn></mrow><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow><mo>+</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#FF8000 !important;\">3</mn><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow></mstyle></math></p>\n        <p><strong>Left side:</strong></p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"9 times 7 equals sixty-three\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#BF0040 !important;\">7</mn><mo>=</mo><mn style=\"color:#BF0040 !important;\">63</mn></mstyle></math></p>\n        <p><strong>Right side:</strong></p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"(9 times 4) plus (9 times 3) equals thirty-six plus twenty-seven equals sixty-three\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#0000FF !important;\">4</mn><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow><mo>+</mo><mrow><mo fence=\"true\" form=\"prefix\" stretchy=\"true\">(</mo><mn style=\"color:#007F7F !important;\">9</mn><mo>×</mo><mn style=\"color:#FF8000 !important;\">3</mn><mo fence=\"true\" form=\"postfix\" stretchy=\"true\">)</mo></mrow><mo>=</mo><mn style=\"color:#0000FF !important;\">36</mn><mo>+</mo><mn style=\"color:#FF8000 !important;\">27</mn><mo>=</mo><mn style=\"color:#BF0040 !important;\">63</mn></mstyle></math></p>\n        <p><strong>Both sides are equal:</strong></p>\n        <p style=\"text-align: center\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"sixty-three equals sixty-three\"><mstyle scriptlevel=\"0\" displaystyle=\"true\"><mn style=\"color:#BF0040 !important;\">63</mn><mo>=</mo><mn style=\"color:#BF0040 !important;\">63</mn></mstyle></math></p>\n      </li></ol><div class=\"qti-solution-box\" style=\"margin-top: 15px; padding: 15px; background-color: #e6f4ea; border-radius: 8px; text-align: center; font-size: 1.1em; font-family: inherit; line-height: 1.6\">\n      The missing number is <math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\" data-speech=\"4\"><mrow><mn style=\"color:#0000FF !important;\">4</mn></mrow></math>.\n    </div></qti-content-body>\n        </qti-feedback-block>\n    </qti-item-body>\n\n    <qti-response-processing>\n        \n    <qti-response-condition>\n        <qti-response-if>\n            <qti-equal>\n                <qti-variable identifier=\"RESP\"/>\n                <qti-correct identifier=\"RESP\"/>\n            </qti-equal>\n            <qti-set-outcome-value identifier=\"FEEDBACK__OVERALL\">\n                <qti-base-value base-type=\"identifier\">FB__A</qti-base-value>\n            </qti-set-outcome-value>\n            <qti-set-outcome-value identifier=\"FEEDBACK__PEDAGOGY\">\n                <qti-base-value base-type=\"identifier\">SHOW_SHARED_FEEDBACK</qti-base-value>\n            </qti-set-outcome-value>\n        </qti-response-if>\n        <qti-response-else-if>\n            <qti-equal>\n                <qti-variable identifier=\"RESP\"/>\n                <qti-base-value base-type=\"integer\">9</qti-base-value>\n            </qti-equal>\n            <qti-set-outcome-value identifier=\"FEEDBACK__OVERALL\">\n                <qti-base-value base-type=\"identifier\">FB__B</qti-base-value>\n            </qti-set-outcome-value>\n            <qti-set-outcome-value identifier=\"FEEDBACK__PEDAGOGY\">\n                <qti-base-value base-type=\"identifier\">SHOW_SHARED_FEEDBACK</qti-base-value>\n            </qti-set-outcome-value>\n        </qti-response-else-if>\n        <qti-response-else-if>\n            <qti-equal>\n                <qti-variable identifier=\"RESP\"/>\n                <qti-base-value base-type=\"integer\">7</qti-base-value>\n            </qti-equal>\n            <qti-set-outcome-value identifier=\"FEEDBACK__OVERALL\">\n                <qti-base-value base-type=\"identifier\">FB__C</qti-base-value>\n            </qti-set-outcome-value>\n            <qti-set-outcome-value identifier=\"FEEDBACK__PEDAGOGY\">\n                <qti-base-value base-type=\"identifier\">SHOW_SHARED_FEEDBACK</qti-base-value>\n            </qti-set-outcome-value>\n        </qti-response-else-if>\n        <qti-response-else-if>\n            <qti-equal>\n                <qti-variable identifier=\"RESP\"/>\n                <qti-base-value base-type=\"integer\">3</qti-base-value>\n            </qti-equal>\n            <qti-set-outcome-value identifier=\"FEEDBACK__OVERALL\">\n                <qti-base-value base-type=\"identifier\">FB__D</qti-base-value>\n            </qti-set-outcome-value>\n            <qti-set-outcome-value identifier=\"FEEDBACK__PEDAGOGY\">\n                <qti-base-value base-type=\"identifier\">SHOW_SHARED_FEEDBACK</qti-base-value>\n            </qti-set-outcome-value>\n        </qti-response-else-if>\n        <qti-response-else>\n            <qti-set-outcome-value identifier=\"FEEDBACK__OVERALL\">\n                <qti-base-value base-type=\"identifier\">FB__E</qti-base-value>\n            </qti-set-outcome-value>\n            <qti-set-outcome-value identifier=\"FEEDBACK__PEDAGOGY\">\n                <qti-base-value base-type=\"identifier\">SHOW_SHARED_FEEDBACK</qti-base-value>\n            </qti-set-outcome-value>\n        </qti-response-else>\n    </qti-response-condition>\n\n    <qti-response-condition>\n        <qti-response-if>\n            <qti-equal>\n                            <qti-variable identifier=\"RESP\"/>\n                            <qti-correct identifier=\"RESP\"/>\n                        </qti-equal>\n            <qti-set-outcome-value identifier=\"SCORE\"><qti-base-value base-type=\"float\">1.0</qti-base-value></qti-set-outcome-value>\n        </qti-response-if>\n        <qti-response-else>\n            <qti-set-outcome-value identifier=\"SCORE\"><qti-base-value base-type=\"float\">0.0</qti-base-value></qti-set-outcome-value>\n        </qti-response-else>\n    </qti-response-condition>\n    </qti-response-processing>\n</qti-assessment-item>",
+  "content": {
+    "qti-assessment-item": {
+      "_attributes": {
+        "xmlns": "http://www.imsglobal.org/xsd/imsqtiasi_v3p0",
+        "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+        "xsi:schemaLocation": "http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd http://www.w3.org/1998/Math/MathML https://purl.imsglobal.org/spec/mathml/v3p0/schema/xsd/mathml3.xsd",
+        "identifier": "qst_TweGAXCsqQGx",
+        "title": "qst_TweGAXCsqQGx",
+        "time-dependent": "false",
+        "xml:lang": "en-US"
+      },
+      "qti-response-declaration": {
+        "_attributes": { "identifier": "RESP", "cardinality": "single", "base-type": "integer" },
+        "qti-correct-response": { "qti-value": "4" },
+        "qti-mapping": {
+          "_attributes": { "default-value": "0" },
+          "qti-map-entry": { "_attributes": { "map-key": "4", "mapped-value": "1" } }
+        }
+      },
+      "qti-outcome-declaration": [
+        {
+          "_attributes": { "identifier": "SCORE", "cardinality": "single", "base-type": "float" },
+          "qti-default-value": { "qti-value": "0" }
+        },
+        {
+          "_attributes": {
+            "identifier": "MAXSCORE",
+            "cardinality": "single",
+            "base-type": "float"
+          },
+          "qti-default-value": { "qti-value": "1" }
+        },
+        {
+          "_attributes": {
+            "identifier": "FEEDBACK__OVERALL",
+            "cardinality": "single",
+            "base-type": "identifier"
+          }
+        },
+        {
+          "_attributes": {
+            "identifier": "FEEDBACK__PEDAGOGY",
+            "cardinality": "single",
+            "base-type": "identifier"
+          }
+        }
+      ],
+      "qti-item-body": {
+        "p": [
+          "Use the distributive property of multiplication to find the missing number.",
+          {
+            "_": "(  ) + ()",
+            "math": [
+              {
+                "_attributes": {
+                  "xmlns": "http://www.w3.org/1998/Math/MathML",
+                  "display": "inline",
+                  "data-speech": "9 times 7 equals"
+                },
+                "mrow": {
+                  "mn": [
+                    { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } },
+                    { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } }
+                  ],
+                  "mo": ["×", "="]
+                }
+              },
+              {
+                "_attributes": {
+                  "xmlns": "http://www.w3.org/1998/Math/MathML",
+                  "display": "inline",
+                  "data-speech": "9"
+                },
+                "mrow": {
+                  "mn": { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } }
+                }
+              },
+              {
+                "_attributes": {
+                  "xmlns": "http://www.w3.org/1998/Math/MathML",
+                  "display": "inline",
+                  "data-speech": "times"
+                },
+                "mo": {
+                  "_": "×",
+                  "_attributes": {
+                    "form": "prefix",
+                    "stretchy": "false",
+                    "lspace": "0em",
+                    "rspace": "0em"
+                  }
+                }
+              },
+              {
+                "_attributes": {
+                  "xmlns": "http://www.w3.org/1998/Math/MathML",
+                  "display": "inline",
+                  "data-speech": "9 times 3"
+                },
+                "mrow": {
+                  "mn": [
+                    { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } },
+                    { "_": "3", "_attributes": { "style": "color:#FF8000 !important;" } }
+                  ],
+                  "mo": "×"
+                }
+              }
+            ],
+            "qti-text-entry-interaction": {
+              "_attributes": {
+                "response-identifier": "RESP",
+                "expected-length": "1",
+                "data-input-type": "integer",
+                "class": "input-integer"
+              }
+            }
+          }
+        ],
+        "qti-feedback-block": [
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK__OVERALL",
+              "identifier": "FB__A",
+              "show-hide": "show"
+            },
+            "qti-content-body": {
+              "div": {
+                "_attributes": {
+                  "class": "qti-feedback-preamble",
+                  "data-correctness": "correct",
+                  "style": "margin-bottom: 16px"
+                },
+                "p": [
+                  {
+                    "_": "Correct! Fantastic work.",
+                    "_attributes": { "style": "margin: 0; font-weight: 700; color: #047857" }
+                  },
+                  {
+                    "_": "You entered . You found the missing part of , so the split stays true.",
+                    "_attributes": { "style": "margin: 8px 0 0 0; color: #111827" },
+                    "math": [
+                      {
+                        "_attributes": {
+                          "xmlns": "http://www.w3.org/1998/Math/MathML",
+                          "display": "inline",
+                          "data-speech": "4"
+                        },
+                        "mn": "4"
+                      },
+                      {
+                        "_attributes": {
+                          "xmlns": "http://www.w3.org/1998/Math/MathML",
+                          "display": "inline",
+                          "data-speech": "7"
+                        },
+                        "mn": "7"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK__OVERALL",
+              "identifier": "FB__B",
+              "show-hide": "show"
+            },
+            "qti-content-body": {
+              "div": {
+                "_attributes": {
+                  "class": "qti-feedback-preamble",
+                  "data-correctness": "incorrect",
+                  "style": "margin-bottom: 16px"
+                },
+                "p": [
+                  {
+                    "_": "Not quite.",
+                    "_attributes": { "style": "margin: 0; font-weight: 700; color: #b91c1c" }
+                  },
+                  {
+                    "_": "You entered . It looks like you copied 9, the shared factor. The blank is inside the split, so it needs one part.",
+                    "_attributes": { "style": "margin: 8px 0 0 0; color: #111827" },
+                    "math": {
+                      "_attributes": {
+                        "xmlns": "http://www.w3.org/1998/Math/MathML",
+                        "display": "inline",
+                        "data-speech": "9"
+                      },
+                      "mn": "9"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK__OVERALL",
+              "identifier": "FB__C",
+              "show-hide": "show"
+            },
+            "qti-content-body": {
+              "div": {
+                "_attributes": {
+                  "class": "qti-feedback-preamble",
+                  "data-correctness": "incorrect",
+                  "style": "margin-bottom: 16px"
+                },
+                "p": [
+                  {
+                    "_": "Not quite.",
+                    "_attributes": { "style": "margin: 0; font-weight: 700; color: #b91c1c" }
+                  },
+                  {
+                    "_": "You entered . It looks like you used 7, the whole factor being split. The blank needs one part, not the whole.",
+                    "_attributes": { "style": "margin: 8px 0 0 0; color: #111827" },
+                    "math": {
+                      "_attributes": {
+                        "xmlns": "http://www.w3.org/1998/Math/MathML",
+                        "display": "inline",
+                        "data-speech": "7"
+                      },
+                      "mn": "7"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK__OVERALL",
+              "identifier": "FB__D",
+              "show-hide": "show"
+            },
+            "qti-content-body": {
+              "div": {
+                "_attributes": {
+                  "class": "qti-feedback-preamble",
+                  "data-correctness": "incorrect",
+                  "style": "margin-bottom: 16px"
+                },
+                "p": [
+                  {
+                    "_": "Not quite.",
+                    "_attributes": { "style": "margin: 0; font-weight: 700; color: #b91c1c" }
+                  },
+                  {
+                    "_": "You entered . It looks like you copied the shown part, 3. Copying that part would leave the other part missing.",
+                    "_attributes": { "style": "margin: 8px 0 0 0; color: #111827" },
+                    "math": {
+                      "_attributes": {
+                        "xmlns": "http://www.w3.org/1998/Math/MathML",
+                        "display": "inline",
+                        "data-speech": "3"
+                      },
+                      "mn": "3"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK__OVERALL",
+              "identifier": "FB__E",
+              "show-hide": "show"
+            },
+            "qti-content-body": {
+              "div": {
+                "_attributes": {
+                  "class": "qti-feedback-preamble",
+                  "data-correctness": "incorrect",
+                  "style": "margin-bottom: 16px"
+                },
+                "p": [
+                  {
+                    "_": "Not quite.",
+                    "_attributes": { "style": "margin: 0; font-weight: 700; color: #b91c1c" }
+                  },
+                  {
+                    "_": "Your entry did not match the split. It looks like the shared factor or one split part was put in the wrong spot.",
+                    "_attributes": { "style": "margin: 8px 0 0 0; color: #111827" }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "_attributes": {
+              "outcome-identifier": "FEEDBACK__PEDAGOGY",
+              "identifier": "SHOW_SHARED_FEEDBACK",
+              "show-hide": "show"
+            },
+            "qti-content-body": {
+              "ol": {
+                "_attributes": {
+                  "class": "qti-steps",
+                  "style": "margin: 16px 0; padding: 0; list-style: none"
+                },
+                "li": [
+                  {
+                    "_attributes": {
+                      "class": "qti-step",
+                      "style": "position: relative; margin: 16px 0; padding: 16px 16px 16px 56px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); background: #ffffff"
+                    },
+                    "span": {
+                      "_": "1",
+                      "_attributes": {
+                        "class": "qti-step-index",
+                        "style": "position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 9999px; background: #2563eb; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; z-index: 1"
+                      }
+                    },
+                    "p": [
+                      {
+                        "_": "Use the distributive property",
+                        "_attributes": {
+                          "class": "qti-step-title",
+                          "style": "margin: 0 0 8px 0; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; color: #111827"
+                        }
+                      },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "9 times 7 equals (9 times ?) plus (9 times 3)"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } },
+                              { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } }
+                            ],
+                            "mo": ["×", "=", "+"],
+                            "mrow": [
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": {
+                                  "_": "9",
+                                  "_attributes": { "style": "color:#007F7F !important;" }
+                                },
+                                "mrow": {
+                                  "_attributes": {
+                                    "scriptlevel": "0",
+                                    "displaystyle": "true",
+                                    "style": "padding:3pt;border:1px solid;color:#0000FF !important;"
+                                  },
+                                  "mo": {
+                                    "_": "?",
+                                    "_attributes": {
+                                      "form": "postfix",
+                                      "stretchy": "false",
+                                      "lspace": "0em",
+                                      "rspace": "0em"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": [
+                                  {
+                                    "_": "9",
+                                    "_attributes": { "style": "color:#007F7F !important;" }
+                                  },
+                                  {
+                                    "_": "3",
+                                    "_attributes": { "style": "color:#FF8000 !important;" }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "_": "The factor  is split into two parts.",
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "7"
+                          },
+                          "mrow": {
+                            "mn": {
+                              "_": "7",
+                              "_attributes": { "style": "color:#BF0040 !important;" }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "7 equals ? plus 3"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } },
+                              { "_": "3", "_attributes": { "style": "color:#FF8000 !important;" } }
+                            ],
+                            "mo": ["=", "+"],
+                            "mrow": {
+                              "_attributes": {
+                                "scriptlevel": "0",
+                                "displaystyle": "true",
+                                "style": "padding:3pt;border:1px solid;color:#0000FF !important;"
+                              },
+                              "mo": {
+                                "_": "?",
+                                "_attributes": {
+                                  "form": "postfix",
+                                  "stretchy": "false",
+                                  "lspace": "0em",
+                                  "rspace": "0em"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "_attributes": {
+                      "class": "qti-step",
+                      "style": "position: relative; margin: 16px 0; padding: 16px 16px 16px 56px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); background: #f9fafb"
+                    },
+                    "span": {
+                      "_": "2",
+                      "_attributes": {
+                        "class": "qti-step-index",
+                        "style": "position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 9999px; background: #2563eb; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; z-index: 1"
+                      }
+                    },
+                    "p": [
+                      {
+                        "_": "Find the missing number",
+                        "_attributes": {
+                          "class": "qti-step-title",
+                          "style": "margin: 0 0 8px 0; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; color: #111827"
+                        }
+                      },
+                      { "strong": "Subtract the part shown:" },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "7 minus 3 equals 4"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } },
+                              { "_": "3", "_attributes": { "style": "color:#FF8000 !important;" } }
+                            ],
+                            "mo": ["−", "="],
+                            "mrow": {
+                              "_attributes": {
+                                "scriptlevel": "0",
+                                "displaystyle": "true",
+                                "style": "padding:3pt;border:1px solid;color:#0000FF !important;"
+                              },
+                              "mn": "4"
+                            }
+                          }
+                        }
+                      },
+                      { "strong": "Fill the box:" },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "9 times 7 equals (9 times 4) plus (9 times 3)"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } },
+                              { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } }
+                            ],
+                            "mo": ["×", "=", "+"],
+                            "mrow": [
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": {
+                                  "_": "9",
+                                  "_attributes": { "style": "color:#007F7F !important;" }
+                                },
+                                "mrow": {
+                                  "_attributes": {
+                                    "scriptlevel": "0",
+                                    "displaystyle": "true",
+                                    "style": "padding:3pt;border:1px solid;color:#0000FF !important;"
+                                  },
+                                  "mn": "4"
+                                }
+                              },
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": [
+                                  {
+                                    "_": "9",
+                                    "_attributes": { "style": "color:#007F7F !important;" }
+                                  },
+                                  {
+                                    "_": "3",
+                                    "_attributes": { "style": "color:#FF8000 !important;" }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "_attributes": {
+                      "class": "qti-step",
+                      "style": "position: relative; margin: 16px 0; padding: 16px 16px 16px 56px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); background: #ffffff"
+                    },
+                    "span": {
+                      "_": "3",
+                      "_attributes": {
+                        "class": "qti-step-index",
+                        "style": "position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 9999px; background: #2563eb; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; z-index: 1"
+                      }
+                    },
+                    "p": [
+                      {
+                        "_": "Check the equation",
+                        "_attributes": {
+                          "class": "qti-step-title",
+                          "style": "margin: 0 0 8px 0; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; color: #111827"
+                        }
+                      },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "9 times 7 equals (9 times 4) plus (9 times 3)"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } },
+                              { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } }
+                            ],
+                            "mo": ["×", "=", "+"],
+                            "mrow": [
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": {
+                                  "_": "9",
+                                  "_attributes": { "style": "color:#007F7F !important;" }
+                                },
+                                "mrow": {
+                                  "_attributes": {
+                                    "scriptlevel": "0",
+                                    "displaystyle": "true",
+                                    "style": "padding:3pt;border:1px solid;color:#0000FF !important;"
+                                  },
+                                  "mn": "4"
+                                }
+                              },
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": [
+                                  {
+                                    "_": "9",
+                                    "_attributes": { "style": "color:#007F7F !important;" }
+                                  },
+                                  {
+                                    "_": "3",
+                                    "_attributes": { "style": "color:#FF8000 !important;" }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      { "strong": "Left side:" },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "9 times 7 equals sixty-three"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              { "_": "9", "_attributes": { "style": "color:#007F7F !important;" } },
+                              { "_": "7", "_attributes": { "style": "color:#BF0040 !important;" } },
+                              { "_": "63", "_attributes": { "style": "color:#BF0040 !important;" } }
+                            ],
+                            "mo": ["×", "="]
+                          }
+                        }
+                      },
+                      { "strong": "Right side:" },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "(9 times 4) plus (9 times 3) equals thirty-six plus twenty-seven equals sixty-three"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mrow": [
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": [
+                                  {
+                                    "_": "9",
+                                    "_attributes": { "style": "color:#007F7F !important;" }
+                                  },
+                                  {
+                                    "_": "4",
+                                    "_attributes": { "style": "color:#0000FF !important;" }
+                                  }
+                                ]
+                              },
+                              {
+                                "mo": [
+                                  {
+                                    "_": "(",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "prefix",
+                                      "stretchy": "true"
+                                    }
+                                  },
+                                  "×",
+                                  {
+                                    "_": ")",
+                                    "_attributes": {
+                                      "fence": "true",
+                                      "form": "postfix",
+                                      "stretchy": "true"
+                                    }
+                                  }
+                                ],
+                                "mn": [
+                                  {
+                                    "_": "9",
+                                    "_attributes": { "style": "color:#007F7F !important;" }
+                                  },
+                                  {
+                                    "_": "3",
+                                    "_attributes": { "style": "color:#FF8000 !important;" }
+                                  }
+                                ]
+                              }
+                            ],
+                            "mo": ["+", "=", "+", "="],
+                            "mn": [
+                              {
+                                "_": "36",
+                                "_attributes": { "style": "color:#0000FF !important;" }
+                              },
+                              {
+                                "_": "27",
+                                "_attributes": { "style": "color:#FF8000 !important;" }
+                              },
+                              { "_": "63", "_attributes": { "style": "color:#BF0040 !important;" } }
+                            ]
+                          }
+                        }
+                      },
+                      { "strong": "Both sides are equal:" },
+                      {
+                        "_attributes": { "style": "text-align: center" },
+                        "math": {
+                          "_attributes": {
+                            "xmlns": "http://www.w3.org/1998/Math/MathML",
+                            "display": "inline",
+                            "data-speech": "sixty-three equals sixty-three"
+                          },
+                          "mstyle": {
+                            "_attributes": { "scriptlevel": "0", "displaystyle": "true" },
+                            "mn": [
+                              {
+                                "_": "63",
+                                "_attributes": { "style": "color:#BF0040 !important;" }
+                              },
+                              { "_": "63", "_attributes": { "style": "color:#BF0040 !important;" } }
+                            ],
+                            "mo": "="
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "div": {
+                "_": "The missing number is .",
+                "_attributes": {
+                  "class": "qti-solution-box",
+                  "style": "margin-top: 15px; padding: 15px; background-color: #e6f4ea; border-radius: 8px; text-align: center; font-size: 1.1em; font-family: inherit; line-height: 1.6"
+                },
+                "math": {
+                  "_attributes": {
+                    "xmlns": "http://www.w3.org/1998/Math/MathML",
+                    "display": "inline",
+                    "data-speech": "4"
+                  },
+                  "mrow": {
+                    "mn": { "_": "4", "_attributes": { "style": "color:#0000FF !important;" } }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "qti-response-processing": {
+        "qti-response-condition": [
+          {
+            "qti-response-if": {
+              "qti-equal": {
+                "qti-variable": { "_attributes": { "identifier": "RESP" } },
+                "qti-correct": { "_attributes": { "identifier": "RESP" } }
+              },
+              "qti-set-outcome-value": [
+                {
+                  "_attributes": { "identifier": "FEEDBACK__OVERALL" },
+                  "qti-base-value": { "_": "FB__A", "_attributes": { "base-type": "identifier" } }
+                },
+                {
+                  "_attributes": { "identifier": "FEEDBACK__PEDAGOGY" },
+                  "qti-base-value": {
+                    "_": "SHOW_SHARED_FEEDBACK",
+                    "_attributes": { "base-type": "identifier" }
+                  }
+                }
+              ]
+            },
+            "qti-response-else-if": [
+              {
+                "qti-equal": {
+                  "qti-variable": { "_attributes": { "identifier": "RESP" } },
+                  "qti-base-value": { "_": "9", "_attributes": { "base-type": "integer" } }
+                },
+                "qti-set-outcome-value": [
+                  {
+                    "_attributes": { "identifier": "FEEDBACK__OVERALL" },
+                    "qti-base-value": { "_": "FB__B", "_attributes": { "base-type": "identifier" } }
+                  },
+                  {
+                    "_attributes": { "identifier": "FEEDBACK__PEDAGOGY" },
+                    "qti-base-value": {
+                      "_": "SHOW_SHARED_FEEDBACK",
+                      "_attributes": { "base-type": "identifier" }
+                    }
+                  }
+                ]
+              },
+              {
+                "qti-equal": {
+                  "qti-variable": { "_attributes": { "identifier": "RESP" } },
+                  "qti-base-value": { "_": "7", "_attributes": { "base-type": "integer" } }
+                },
+                "qti-set-outcome-value": [
+                  {
+                    "_attributes": { "identifier": "FEEDBACK__OVERALL" },
+                    "qti-base-value": { "_": "FB__C", "_attributes": { "base-type": "identifier" } }
+                  },
+                  {
+                    "_attributes": { "identifier": "FEEDBACK__PEDAGOGY" },
+                    "qti-base-value": {
+                      "_": "SHOW_SHARED_FEEDBACK",
+                      "_attributes": { "base-type": "identifier" }
+                    }
+                  }
+                ]
+              },
+              {
+                "qti-equal": {
+                  "qti-variable": { "_attributes": { "identifier": "RESP" } },
+                  "qti-base-value": { "_": "3", "_attributes": { "base-type": "integer" } }
+                },
+                "qti-set-outcome-value": [
+                  {
+                    "_attributes": { "identifier": "FEEDBACK__OVERALL" },
+                    "qti-base-value": { "_": "FB__D", "_attributes": { "base-type": "identifier" } }
+                  },
+                  {
+                    "_attributes": { "identifier": "FEEDBACK__PEDAGOGY" },
+                    "qti-base-value": {
+                      "_": "SHOW_SHARED_FEEDBACK",
+                      "_attributes": { "base-type": "identifier" }
+                    }
+                  }
+                ]
+              }
+            ],
+            "qti-response-else": {
+              "qti-set-outcome-value": [
+                {
+                  "_attributes": { "identifier": "FEEDBACK__OVERALL" },
+                  "qti-base-value": { "_": "FB__E", "_attributes": { "base-type": "identifier" } }
+                },
+                {
+                  "_attributes": { "identifier": "FEEDBACK__PEDAGOGY" },
+                  "qti-base-value": {
+                    "_": "SHOW_SHARED_FEEDBACK",
+                    "_attributes": { "base-type": "identifier" }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "qti-response-if": {
+              "qti-equal": {
+                "qti-variable": { "_attributes": { "identifier": "RESP" } },
+                "qti-correct": { "_attributes": { "identifier": "RESP" } }
+              },
+              "qti-set-outcome-value": {
+                "_attributes": { "identifier": "SCORE" },
+                "qti-base-value": { "_": "1.0", "_attributes": { "base-type": "float" } }
+              }
+            },
+            "qti-response-else": {
+              "qti-set-outcome-value": {
+                "_attributes": { "identifier": "SCORE" },
+                "qti-base-value": { "_": "0.0", "_attributes": { "base-type": "float" } }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modalFeedback": [],
+  "feedbackInline": [],
+  "feedbackBlock": [],
+  "createdAt": "2026-09-18T23:21:33.185Z",
+  "updatedAt": "2026-09-18T23:21:33.185Z",
+  "__v": 0
+}

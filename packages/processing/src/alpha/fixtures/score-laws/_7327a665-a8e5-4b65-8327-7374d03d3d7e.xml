@@ -1,0 +1,184 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="_7327a665-a8e5-4b65-8327-7374d03d3d7e" time-dependent="false" title="Match Table - Standard" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en-US">
+  
+  <qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+    <qti-correct-response>
+      <qti-value base-type="directedPair">_row_0 _col_0</qti-value>
+      <qti-value base-type="directedPair">_row_0 _col_2</qti-value>
+      <qti-value base-type="directedPair">_row_1 _col_3</qti-value>
+      <qti-value base-type="directedPair">_row_2 _col_0</qti-value>
+      <qti-value base-type="directedPair">_row_2 _col_1</qti-value>
+      <qti-value base-type="directedPair">_row_2 _col_2</qti-value>
+      <qti-value base-type="directedPair">_row_3 _col_2</qti-value>
+      <qti-value base-type="directedPair">_row_4 _col_1</qti-value>
+      <qti-value base-type="directedPair">_row_4 _col_2</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK"></qti-outcome-declaration>
+  <qti-item-body>
+    
+    <qti-match-interaction class="qti-match-tabular" data-first-column-header="Shape" max-associations="20" response-identifier="RESPONSE" shuffle="false"><qti-prompt data-catalog-idref="tts-audio-title-0"><p><span>For each shape pictured in the table, select the box for each correct shape name. You may select more than one box for each shape. If the shape is not a rectangle, rhombus, or quadrilateral, select the box for None of These.</span></p></qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="_row_0" match-max="4">
+          <p><img alt="Image" class="fr-fic fr-dii" src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-math-g3-5/acef9807e5439122e09f95d5b19480f5241dc6d0.png" width="182"></img></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_row_1" match-max="4">
+          <p><img alt="Image" class="fr-fic fr-dii" src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-math-g3-5/39c4b22641b50bc445c5e4b6f108a212aaab1e20.png" width="130"></img></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_row_2" match-max="4">
+          <p><img alt="Image" class="fr-fic fr-dii" src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-math-g3-5/ddfa14dd23200cfa3df367839a6a77940b969e30.png" width="98"></img></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_row_3" match-max="4">
+          <p><img alt="Image" class="fr-fic fr-dii" src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-math-g3-5/11501a1dc96dcc25f981bbc10a1f4e7022951670.png" width="162"></img></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_row_4" match-max="4">
+          <p><img alt="Image" class="fr-fic fr-dii" src="https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-math-g3-5/eada4b0f9781881f14a89a48ef650f00e70cb1ee.png" width="100"></img></p>
+        </qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="_col_0" match-max="5">
+          <p><span>Rectangle</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_col_1" match-max="5">
+          <p><span>Rhombus</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_col_2" match-max="5">
+          <p><span>Quadrilateral</span></p>
+        </qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="_col_3" match-max="5">
+          <p><span>None of These</span></p>
+        </qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    
+  </qti-item-body><qti-catalog-info><qti-catalog id="tts-audio-title-0"><qti-card support="spoken"><qti-file-href mime-type="audio/mpeg">https://mastery-track-assets.s3.us-east-1.amazonaws.com/alpha-standardized-math-g3-5/4708dd92c9f43727bc18e7f3688c0d25daff4e13.mp3</qti-file-href></qti-card></qti-catalog></qti-catalog-info>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-base-value base-type="float">0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="RESPONSE"></qti-variable>
+        </qti-is-null>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">0</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_0 _col_0</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_0 _col_2</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_1 _col_3</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_2 _col_0</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_2 _col_1</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_2 _col_2</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_3 _col_2</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_4 _col_1</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+        <qti-response-condition><qti-response-if>
+          <qti-member>
+            <qti-base-value base-type="directedPair">_row_4 _col_2</qti-base-value>
+            <qti-variable identifier="RESPONSE"></qti-variable>
+          </qti-member>
+          <qti-set-outcome-value identifier="SCORE">
+            <qti-sum>
+              <qti-variable identifier="SCORE"></qti-variable>
+              <qti-base-value base-type="float">0.1111111111111111</qti-base-value>
+            </qti-sum>
+          </qti-set-outcome-value>
+        </qti-response-if></qti-response-condition>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

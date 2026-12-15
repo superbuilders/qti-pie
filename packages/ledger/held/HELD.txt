@@ -1,0 +1,70 @@
+packages/ledger/held/  —  ledger's result composition and its database suite, held (not deleted)
+
+WHAT IS HELD
+  Byte-identical copies, as `<path>.txt`, of the files below as they stood at qti-pie 1e9f4c6a (T1, PS-1280's
+  deployed schema), before the package rename rewrote any import. Plain data:
+  neither grizzle, the TypeScript program nor Vitest reads this folder.
+  - grizzle.result.config.ts: the test-only result composition (ledger's levels above pantry's), never deployed.
+  - budget/plan-budget.ts: the composition's plan budget; it served only the held suite.
+  - src/**/*.db.test.ts (17 files): every suite that opened the composition's database.
+  - src/test/ helpers reached only from the above: cat-registrations, graded-calls, result-clock,
+    result-connections (+ its test), result-database, result-install, result-installations, result-level,
+    result-suite; and the pre-hold copy of scanned-rows.ts (kept, minus `resultInstallation`).
+
+WHY
+  - QTI-service ruling: do NOT key the result composition as `grader`; hold it byte-identical, like pantry's DB
+    suite, with reachability checked.
+  - METIS-ONLY scope (Bjorn): NO DELETION; legacy state is kept until a written disposition is reviewed by Bjorn.
+  - Bjorn 12-13: DB-backed suites in consumers are not kept; their laws move to grizzle.
+
+REACHABILITY (checked)
+  Every held file is imported only by other held files, by ledger's former vite.config.ts global setup and
+  `maxWorkers`, by the `result:generate` / `plan-budget` scripts, or by tsconfig's include. All of those were
+  removed. Every module kept under src/ is still imported by a live file. Kept and still used: package-name.ts
+  (evaluations, grading, rubrics and cat-merge tests) and scanned-rows.ts.
+  Ledger after the hold: typecheck 0 errors; vitest 22 files pass.
+
+NOTHING IS ORPHANED
+  The composition had no committed migrations: `result:generate` wrote into git-ignored work/result-migrations,
+  and each suite installed it into a database of its own, dropped at the run's end. No database anywhere holds it.
+
+HOW TO RESTORE
+  For each line below, copy held/<path>.txt back to <path>, then restore vite.config.ts's global setup and
+  maxWorkers, package.json's result:generate and plan-budget scripts and the @qti-pie/plan-budget dependency, and
+  tsconfig's include from git history (1e9f4c6a), and re-key the composition under the grizzle in force.
+
+TRACKING
+  Disposition pending Bjorn's review of legacy state (METIS-ONLY NO DELETION). Decide: restore, archive, or delete.
+
+
+FILES (sha256 of the held bytes, path)
+  ed0af4e22963405c1b326880273783b9e6807da196a0ce39c053e981208061e8  budget/plan-budget.ts
+  aaacc68b766f959c21af448e5e09291ce3978235d3ee5bc81a77eadae4f61024  grizzle.result.config.ts
+  2b9baaf9e79b1392d500e08560a898494934fe4cd1c447bbbfb7a745045c5cd8  src/cat/registrations.db.test.ts
+  d867fe712746a8ddf4eb51f7bfa17f2f3bd0805e392f7fb4de3e34a4552e1168  src/cat-items.db.test.ts
+  ec49652b830d6be4ab1c7c5204ae01c833ae81a5969debef48f3c34233ea8326  src/cat-sessions.db.test.ts
+  ac8820d2a13f5489ad168a5c126949ac376b06d7b0a6d96fd3a3228779154c6e  src/file-response.db.test.ts
+  3e6c9f69ba67c8f59943bb050383abce0d57f55af92afdd9e0dd1a79a4409669  src/item-stage.db.test.ts
+  70f6a145ee434325c972510c1e48f16165bc31a53e14742da58e56f2eae7833a  src/learned-child.db.test.ts
+  9a52ce71ec99f5087297aeae3a4d835dd791088fae859abdda63ebf24027f130  src/member-reads.db.test.ts
+  47dee0222d09405d5bc854847a89237393dba784e98ea80068341c8b21a466f4  src/nfc-response.db.test.ts
+  ae1b6aff7eb6c90264f0f8e159761bc428b09efa2b6e7336f0dcb72e8f44ea93  src/programs.db.test.ts
+  9513e98c25d3548f9458ccd7301b54d0f17114631718c0237f4d67ebd4546827  src/publisher.db.test.ts
+  c30f1632d714861126d04e3e0436c9a0c8cd0a5c98316eb33a7056ab59c01590  src/results.db.test.ts
+  a0ccc6c5671f56f28ef8a8c81aaa0f0949327fa03d7e265f240628d3a046d2b5  src/rubric-read.db.test.ts
+  1a74c7f37becd77a6e69a7f518318bd930992525251aba7e70e8e10237509fd6  src/served-files.db.test.ts
+  973378558ae78866f5192131aea7a84e6faf86d738ee4032d1d61d6d7c3a4c9f  src/sla-cat.db.test.ts
+  7024dd7e8bfe0b6c13bc879a17be921a2772bfb7efdba7700ed64e62f6c691e9  src/sla.db.test.ts
+  e42244ecb11b9a157c7878fd9a1d817ea63ccf4aa86ebaa3fb18ef33a363f28d  src/speech-served.db.test.ts
+  58588c4fd8a5dc93e56c8bab03bbc405761236078714a66e87224cc78389c148  src/stamp-grants.db.test.ts
+  df557269a2df61137af0e82e749b9d8bfbd5399fb14a1449936e58d8bc3d3283  src/test/cat-registrations.ts
+  0aea3738ee6d2c1e5f8fdd493c4c28a0aaf11a96e591b35f1749985b0ed22882  src/test/graded-calls.ts
+  0efd5d7100136ffc2f61b76677efdd29a08bba8a85e921d203b186c63c707fa9  src/test/result-clock.ts
+  f005aff790dc589bc01abb0290a70b5faa24d1dcac155656e67ea11cd0e28efa  src/test/result-connections.test.ts
+  d20a3438a4107f8c30705381f86b375c5784047b02ce1b55618a5900aaecc984  src/test/result-connections.ts
+  39d1777116f0ead99f2f49c3ef4c562e346702c099110fb6e0260d0385cf8d10  src/test/result-database.ts
+  9579adca0b258b052fcd9ae7c4c1d767950247d0df016b85c4f26ee768dc3ec5  src/test/result-install.ts
+  27b08b261a4d5e1100999e85915d19911a75c4affc886cc5d0963e9b1e954129  src/test/result-installations.ts
+  f23cbb161ae5574a700535e186e1fc2844fed21d5bf08b9d35d885f3ea17b70d  src/test/result-level.ts
+  9fe0cd88a2db4d6ad03f38e46661c0ef0ba54ce5861c14a95a8517a64204a9b8  src/test/result-suite.ts
+  9ffcf5eabbeaef3a6f9376440af9170d6822b08669098e1fa452a6b9188d54a5  src/test/scanned-rows.ts

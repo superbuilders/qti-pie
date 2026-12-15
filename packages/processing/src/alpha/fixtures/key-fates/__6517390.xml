@@ -1,0 +1,49 @@
+
+<qti-assessment-item
+  xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+  identifier="__6517390"
+  title="Cloze with Drop Down"
+  time-dependent="false"
+  xml:lang="en-US"
+>
+  <qti-response-declaration identifier="__RESPONSE_1a51f8cf-03bf-5e8f-12e1-cc157658d8ca" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>_1a51f8cf-03bf-5e8f-12e1-cc157658d8ca_choice_1</qti-value>
+    </qti-correct-response>
+    <qti-mapping default-value="0">
+            <qti-map-entry map-key="_1a51f8cf-03bf-5e8f-12e1-cc157658d8ca_choice_1" mapped-value="1"/>
+          </qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="_SCORE" cardinality="single" base-type="float">
+    
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="_SCORE_1" cardinality="single" base-type="float">
+    
+  </qti-outcome-declaration>
+<qti-item-body>
+  <div><span>&#160;    Tell whether each number is rational or irrational.</span><div data-tagblock="" style="margin-left: 160px;"><span> <span class="input__math" data-latex="0.121121112\ldots "></span>&#160;​</span></div><span>&#160;&#160;&#160;&#160;</span><qti-inline-choice-interaction response-identifier="__RESPONSE_1a51f8cf-03bf-5e8f-12e1-cc157658d8ca">
+        <qti-inline-choice identifier="__1a51f8cf-03bf-5e8f-12e1-cc157658d8ca_choice_0">Rational</qti-inline-choice><qti-inline-choice identifier="__1a51f8cf-03bf-5e8f-12e1-cc157658d8ca_choice_1">Irrational</qti-inline-choice><qti-inline-choice identifier="__1a51f8cf-03bf-5e8f-12e1-cc157658d8ca_choice_2">Enter Value</qti-inline-choice>
+      </qti-inline-choice-interaction><span>&#160; </span></div>
+</qti-item-body>
+<qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-variable identifier="__RESPONSE_1a51f8cf-03bf-5e8f-12e1-cc157658d8ca"/>
+          <qti-correct identifier="__RESPONSE_1a51f8cf-03bf-5e8f-12e1-cc157658d8ca"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+        <qti-set-outcome-value identifier="SCORE_1">
+          <qti-base-value base-type="float">1</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

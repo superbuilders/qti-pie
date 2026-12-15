@@ -1,0 +1,32 @@
+<qti-assessment-item identifier="incept-b05b8826-8225-419d-8277-f52d32082f45" time-dependent="false" title="RL.3.5 - Label the rhyme scheme" xml:lang="en-US" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd">
+<qti-response-declaration base-type="directedPair" cardinality="multiple" identifier="RESPONSE">
+<qti-correct-response>
+<qti-value>match1 A</qti-value>
+<qti-value>match2 A</qti-value>
+</qti-correct-response>
+</qti-response-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="single" identifier="FEEDBACK">
+</qti-outcome-declaration>
+<qti-outcome-declaration base-type="identifier" cardinality="multiple" identifier="FEEDBACK-INLINE">
+</qti-outcome-declaration>
+<qti-item-body>
+<div> <h4>Complete the rhyme scheme.</h4> </div>
+<qti-gap-match-interaction max-associations="2" response-identifier="RESPONSE" shuffle="true">
+<qti-gap-text identifier="A" match-max="0">
+                    A
+                </qti-gap-text>
+<p>Bright sun sparkles on the rolling <b>tide</b> . <qti-gap identifier="match1"/></p> <p>Sea birds glide along for a gentle <b>ride</b> . <qti-gap identifier="match2"/></p>
+</qti-gap-match-interaction>
+<qti-feedback-block identifier="CORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Nice work—you matched the rhymes!</strong><br/><strong>Why this answer is correct:</strong><br/>• The first line ends with <em>tide</em>. The second line ends with <em>ride</em>.<br/>• <em>Tide</em> and <em>ride</em> sound the same at the end (they both have the “-ide” sound). Words that end with the same sound rhyme.<br/>• When two lines rhyme, we give them the same letter. Because these two lines rhyme with each other and with nothing else, they both get the letter <strong>A</strong>.<br/>• Writing the rhyme letters under the poem gives the pattern <strong>AA</strong>. </p>
+</qti-content-body>
+</qti-feedback-block>
+<qti-feedback-block identifier="INCORRECT" outcome-identifier="FEEDBACK" show-hide="show">
+<qti-content-body>
+<p> <strong>Let’s check the rhyme step by step.</strong><br/><strong>Rule to remember:</strong> When the last words of two lines sound the same, those lines rhyme and share the <em>same</em> letter. If a line ends with a new sound, it gets the next unused letter.<br/>1. Look at the bold words at the ends of the lines:<br/>   • Line 1 ends with <em>tide</em>.<br/>   • Line 2 ends with <em>ride</em>.<br/>2. Say the two words out loud: “tide – ride.” They both finish with the “-ide” sound, so they rhyme.<br/>3. Because they rhyme, give both lines the <strong>same</strong> letter. We start the alphabet with A, so each blank should be filled with <strong>A</strong>.<br/>4. No other sounds appear, so the final rhyme scheme is <strong>AA</strong>.<br/>Using these steps, the correct letters to place in <qti-gap>match1</qti-gap> and <qti-gap>match2</qti-gap> are both <strong>A</strong>. </p>
+</qti-content-body>
+</qti-feedback-block>
+</qti-item-body>
+<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

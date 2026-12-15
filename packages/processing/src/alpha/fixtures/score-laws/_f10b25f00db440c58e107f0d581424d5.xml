@@ -1,0 +1,72 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" adaptive="false" identifier="_f10b25f00db440c58e107f0d581424d5" time-dependent="false" title="Biology Text Entry Question" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd" xml:lang="en">
+  
+    <qti-response-declaration base-type="string" cardinality="single" identifier="RESPONSE_BLANK_1"></qti-response-declaration>
+    <qti-outcome-declaration base-type="float" cardinality="single" identifier="SCORE" normal-maximum="1"></qti-outcome-declaration>
+    <qti-outcome-declaration base-type="float" cardinality="single" identifier="MAXSCORE"></qti-outcome-declaration>
+
+  <qti-item-body>
+    <p>Base your answers to questions 54 and 55 on the information below and on your knowledge of biology.</p>
+<p>A student placed four different test tubes in a water bath at 37°C, human body temperature. The contents of the test tubes are listed below. Two of them contain a human enzyme.</p>
+<table class="qti-align-left">
+  <thead>
+    <tr>
+      <th class="qti-bordered">Test Tube</th>
+      <th class="qti-bordered">Contents</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="qti-bordered">1</td>
+      <td class="qti-bordered">ground meat, water, protein-digesting enzyme</td>
+    </tr>
+    <tr>
+      <td class="qti-bordered">2</td>
+      <td class="qti-bordered">bread, water, starch-digesting enzyme</td>
+    </tr>
+    <tr><td class="qti-bordered">3</td><td class="qti-bordered">ground meat, water</td></tr>
+    <tr><td class="qti-bordered">4</td><td class="qti-bordered">bread, water</td></tr>
+  </tbody>
+</table>
+<p>After 15 minutes, the student tested the contents of each tube for the presence of both amino acids and glucose. He obtained the results shown in the table below.</p>
+<table class="qti-align-center">
+  <thead>
+    <tr>
+      <th class="qti-bordered">Test Tube Number</th>
+      <th class="qti-bordered">Indicator for Amino Acids</th>
+      <th class="qti-bordered">Indicator for Glucose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="qti-bordered">1</td><td class="qti-bordered">positive</td><td class="qti-bordered">negative</td></tr>
+    <tr><td class="qti-bordered">2</td><td class="qti-bordered">negative</td><td class="qti-bordered">positive</td></tr>
+    <tr><td class="qti-bordered">3</td><td class="qti-bordered">negative</td><td class="qti-bordered">negative</td></tr>
+    <tr><td class="qti-bordered">4</td><td class="qti-bordered">negative</td><td class="qti-bordered">negative</td></tr>
+  </tbody>
+</table>
+<p>Identify the purpose of Test Tubes 3 and 4 in this experiment. Justify your answer.</p>
+<p><qti-text-entry-interaction expected-length="50" response-identifier="RESPONSE_BLANK_1"></qti-text-entry-interaction></p>
+  </qti-item-body>
+
+    <qti-response-processing>
+        <qti-response-condition>
+            <qti-response-if>
+                <qti-match>
+                    <qti-custom-operator definition="tag:superbuilders.school,2026:qti/custom-operator/normalize-text"><qti-variable identifier="RESPONSE_BLANK_1"></qti-variable></qti-custom-operator>
+                    <qti-base-value base-type="string">They serve as controls to show that the enzymes cause the observed changes.</qti-base-value>
+                </qti-match>
+            <qti-set-outcome-value identifier="SCORE">
+                <qti-base-value base-type="float">1.0</qti-base-value>
+            </qti-set-outcome-value></qti-response-if>
+            
+            <qti-response-else>
+                <qti-set-outcome-value identifier="SCORE">
+                    <qti-base-value base-type="float">0.0</qti-base-value>
+                </qti-set-outcome-value>
+            </qti-response-else>
+        </qti-response-condition>
+        <qti-set-outcome-value identifier="MAXSCORE">
+            <qti-base-value base-type="float">1.0</qti-base-value>
+        </qti-set-outcome-value>
+    </qti-response-processing>
+
+</qti-assessment-item>

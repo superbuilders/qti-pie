@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="fc-civics-cfu-35445092-7c49-40f8-9872-d5a5c0c32829" title="8.6: Thomas Jefferson - CFU" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer">
+    <qti-correct-response>
+      <qti-value>The 3rd President</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-item-body>
+    <div>
+      <p>Which President was Thomas Jefferson?</p>
+    </div>
+    <div>
+      <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="22" placeholder="Enter your answer" pattern-mask="[0-9]+"/>
+    </div>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,83 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" identifier="q-68261f7c9ded6a072477d3ba" title="Tape Diagram Equation" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE1" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>choice_2</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="RESPONSE2" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK-INLINE" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <div>
+      <p>The tape diagram represents an equation.</p>
+      <p>
+        <img src="data:image/png;base64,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" alt="2 tape diagrams that represent the same length. The top tape diagram has 1 part, which is 16 units. The bottom tape diagram has 4 equal parts. All 4 of the parts are y units." width="320"/>
+      </p>
+      <p><strong>Write an equation to represent the tape diagram.</strong></p>
+      <qti-choice-interaction response-identifier="RESPONSE1" max-choices="1">
+        <qti-prompt>Choose 1 answer:</qti-prompt>
+        <qti-simple-choice identifier="choice_1">
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <mn>16</mn>
+            <mo>=</mo>
+            <mfrac>
+              <mi>y</mi>
+              <mn>4</mn>
+            </mfrac>
+          </math>
+          <qti-feedback-inline outcome-identifier="FEEDBACK-INLINE" identifier="choice_1" show-hide="show">Incorrect</qti-feedback-inline>
+        </qti-simple-choice>
+        <qti-simple-choice identifier="choice_2">
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <mn>16</mn>
+            <mo>=</mo>
+            <mn>4</mn>
+            <mi>y</mi>
+          </math>
+          <qti-feedback-inline outcome-identifier="FEEDBACK-INLINE" identifier="choice_2" show-hide="show">Correct</qti-feedback-inline>
+        </qti-simple-choice>
+      </qti-choice-interaction>
+      <p><strong>Find the value of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>y</mi></math> that makes the equation true.</strong></p>
+      <p>
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <mi>y</mi>
+          <mo>=</mo>
+        </math>
+        <qti-text-entry-interaction response-identifier="RESPONSE2" base="10"/>
+      </p>
+    </div>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="CORRECT" show-hide="show">
+      <qti-content-body>
+        <p>Correct answer!</p>
+      </qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="INCORRECT" show-hide="show">
+      <qti-content-body>
+        <p>Incorrect answer. Please try again.</p>
+      </qti-content-body>
+    </qti-feedback-block>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-variable identifier="RESPONSE1"/>
+          <qti-correct identifier="RESPONSE1"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="FEEDBACK">
+          <qti-base-value base-type="identifier">CORRECT</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="FEEDBACK">
+          <qti-base-value base-type="identifier">INCORRECT</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

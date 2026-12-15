@@ -1,0 +1,85 @@
+MathLive 0.105.3 -> 0.111.4 parity (mastery-track-player TS7/deps bump, 2026-12-09)
+
+Landed version: mathlive 0.111.4 (player package.json, exact). In the player's bundle, plate's math entry
+(vendor/qti-pie/packages/plate/src/alpha/math-entry/field.ts, aliased in vite.config.ts) runs on the player's
+MathLive, so the player and plate run the same 0.111.4. qti-pie's own catalog is still mathlive 0.105.3 at
+origin/main 3e60f8cd.
+
+METHOD
+- harness/run.mjs drives real headless Chrome (playwright-core) with a local server that serves each MathLive
+  build: 0.105.3 (the old lockfile) and 0.111.4 (the new one). The page applies src/utils/mathlive-page.ts's
+  settings. Each sequence gets a fresh <math-field>. Input is real mouse clicks on the virtual keyboard's keycaps,
+  real key presses (US layout), and real clicks on the placeholder squares ("taps"). Then field.value is read.
+- Two setups:
+  player = NumericEntry/CompositeItem's effective settings (smartFence on, smartMode off, smartSuperscript off,
+           placeholderSymbol "▢", scriptDepth 4, no inline shortcuts or menu) and AlphaTest's one keyboard
+           layout (NumericEntry.tsx). Its template keycaps insert a literal ▢.
+  plate  = plate's math-entry fieldSettings (the same, plus mathModeSpace "\,") and plate's keyboardLayout
+           (keyFates: #0/#? placeholders, an added row of \degree \theta).
+- Sequences for each setup:
+  - fixed: every key alone; every typed ASCII character and every pressed key alone; and for every key: after 3,
+    before 7, then [left]/[right]/[backspace], twice, ArrowRight x2, Backspace x2, after x^2, after "(".
+  - the "mom tests": every template, with each square filled by tap-delete-type, tap-type, type-[right],
+    type-ArrowRight, and keyboard digits with [right].
+  - about 55 named sequences from MathLive's changelog and the player's tests.
+  - 3,000 seeded random sequences of 1-12 inputs, weighted keycap 3 : typed 2 : pressed 1 : tap 1.
+- Taps waited 700 ms (TAP_DELAY) so that two taps never form a double tap. Round trip: every value either
+  version produced is set as field.value and read back, in both versions.
+- Every diff was re-run 3x at the same speed, and 2x with 600 ms between keys (KEY_DELAY). harness/run-trace.mjs
+  records the selection, mode and value before each step, to find the first step where the versions part.
+  harness/classify.cjs builds classified.json from raw/.
+
+TOTALS
+  player: 3,683 sequences, 96 diffs; 0 harness errors; round trip 2,928 values, 0 diffs
+  plate:  3,707 sequences, 118 diffs; 0 harness errors; round trip 2,974 values, 0 diffs
+  0.111.4 gave the same value on every re-run, at both speeds. 0.105.3 changed with speed on 26 of the
+  sequences.
+
+CLASSES (counts: player / plate)
+A  1 / 3   #2558 smart fence: "(" typed before an earlier ")". 0.105.3 builds the fence, then misplaces the
+           caret (toward the start), so the next key lands outside it.
+           Named "1+2+3) Left x4 ( 9": v105 19+\left(2+3\right)   v111 1+\left(92+3\right)
+           random 2111/2387, (▢)^{..} key 6 ≤ ÷ "(" ∞: v105 (\infty6\leq\div\left(\right)^{..}
+                                                        v111 (6\leq\div\left(\infty\right)^{..}
+B  9 / 11  #2732/#2957 LaTeX mode: a typed backslash. 0.111.4 completes the command on Space or a closing
+           brace, and deleting a lone backslash no longer traps the caret.
+           "\alpha 1": v105 ""   v111 \alpha1
+C  84 / 59 0.105.3 drops or misroutes keys that follow a tap. Every one involves a tap followed by more input.
+           All of them agree with 600 ms between keys, and 0.111.4's value is the same at both speeds.
+           random 2111/99, tap @ [▢] tap √ 9: v105 @[\placeholder{}]   v111 @[\sqrt9]
+D  1 / 39  #2572 (documented fix): one of ( ) [ ] { } | _ ^ " typed while a placeholder is selected.
+           0.105.3 keeps the empty box inside the new fence, or under the new script. For ", it deletes the box
+           and selects the next closing bracket, so the next key overwrites it. 0.111.4 deletes the box, then
+           handles the key as usual. It is common in plate because plate's #0/#? keycaps leave a placeholder
+           selected. In the player's own layout it only happens after "/" builds a fraction.
+           random 2111/859, frac key then "|": v105 \frac{\left|\placeholder{}\right|}{\placeholder{}}
+                                                  v111 \frac{\left|\right|}{\placeholder{}}
+           random 1105/121, ... "/" "_" 3:      v105 ..{\placeholder{}_3}   v111 ..{_3}
+E  0 / 2   Text mode: after a typed " (which enters text mode), a template key, then typing into its
+           placeholder. 0.105.3 types \text{}, 0.111.4 types math.
+           random 2111/1859: v105 n\text{T6H}(\text{-y}x4)   v111 n\text{T6H}(-yx4)
+F  1 / 2   #2146 (documented fix): "_" typed inside an exponent. 0.105.3 attaches the subscript to the base,
+           0.111.4 nests it in the exponent.
+           random 1105/1550: v105 \sqrt{▢}▢_{5x0}^{▢4\times}   v111 \sqrt{▢}▢^{▢4\times_{5x0}}
+G  0 / 2   Smart fence: ")" typed just inside a template's own ")". 0.105.3 pairs it with the template's "("
+           and leaves the template's ")" dangling. 0.111.4 leaves the template's pair alone. Both results show
+           a stray paren.
+           random 2111/112, (▢)^{..} key 2 ")" 7 ";": v105 \left(2\right)7;)^{..}
+                                                       v111 \left((2\right)7;)^{..}
+
+Classes D, E, F and G each need a special character typed on a physical keyboard. Identical in both versions:
+the virtual keyboard's keys, digits, letters, arrows, backspace, taps 600 ms or more apart, every fixed sequence
+apart from the A and B ones above, and every round trip, so saved answers render the same.
+
+FILES
+  classified.json   every diff: setup, tag, class, inputs, v105/v111 values, same-speed re-runs, the
+                    600 ms re-run, and the first diverging step (selection, mode, value) where traced
+  raw/full-3000.json                 the full run (every row, not only diffs)
+  raw/rerun-same-speed-x3.json       the A/B/C-unexplained ("OTHER") diffs, 3x at the same speed
+  raw/rerun-600ms-x2.json            the same, 2x with 600 ms between keys
+  raw/trace-600ms-persistent.json    per-step trace of the diffs that persist at 600 ms
+  raw/trace-600ms-abc.json           per-step trace of the first-pass A/B/C diffs at 600 ms
+  harness/run.mjs, run-trace.mjs     node run.mjs <randomCount> <out.json>; env PAGES TAP_DELAY KEY_DELAY
+                                     FILTER REPEAT CHROME_PATH; the roots of the two MathLive builds are at the
+                                     top of the file
+  harness/classify.cjs               rebuilds classified.json

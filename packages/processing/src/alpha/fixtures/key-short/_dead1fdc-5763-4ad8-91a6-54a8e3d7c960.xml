@@ -1,0 +1,33 @@
+<qti-assessment-item
+  xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_itemv3p0p1_v1p0.xsd" identifier="_dead1fdc-5763-4ad8-91a6-54a8e3d7c960" title="G3.9 Q30 · 3.OA.D.9 · slot_030" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="_26d606cf-865a-593e-9745-a3d182f50605" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>_f6e211f8-264d-52b0-ab62-7d9dda2a7559</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="_046f8f54-b317-5033-962c-0a31269a3f8f" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>_6fa70c96-198e-581b-82fd-a6c66d9f9062</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+
+  <qti-item-body>
+    <div>
+      <p>Mila is studying patterns in the multiplication table.<br/><br/>Mila says: “any number times 4 is even.”<br/><br/><strong>Mila's statement is </strong><qti-inline-choice-interaction response-identifier="_26d606cf-865a-593e-9745-a3d182f50605" shuffle="true"><qti-inline-choice identifier="_f3a21c87-b86b-532b-a73a-fd850eb6df68">true for only some numbers</qti-inline-choice><qti-inline-choice identifier="_5eb8ab99-6f8f-5e13-a977-9239db9ffa6e">it cannot be decided</qti-inline-choice><qti-inline-choice identifier="_f6e211f8-264d-52b0-ab62-7d9dda2a7559">always true</qti-inline-choice><qti-inline-choice identifier="_a612af18-0fb4-5436-8372-9c1f9ab4f019">always false</qti-inline-choice></qti-inline-choice-interaction><strong>. This is because </strong><qti-inline-choice-interaction response-identifier="_046f8f54-b317-5033-962c-0a31269a3f8f" shuffle="true"><qti-inline-choice identifier="_f0a11181-4437-567d-b628-f5bc3945c6f6">the product is even only when the other factor is also even</qti-inline-choice><qti-inline-choice identifier="_0e60dd92-d971-5e21-9d1d-848b5e45d90c">odd times odd stays odd</qti-inline-choice><qti-inline-choice identifier="_6fa70c96-198e-581b-82fd-a6c66d9f9062">an even factor makes every product even</qti-inline-choice><qti-inline-choice identifier="_30634cb7-bec1-5622-a52e-044d375c6f46">adding two evens leaves no leftover one</qti-inline-choice></qti-inline-choice-interaction><strong>.</strong></p>
+    </div>
+  </qti-item-body>
+
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-and>
+          <qti-match><qti-variable identifier="_26d606cf-865a-593e-9745-a3d182f50605"/><qti-base-value base-type="identifier">_f6e211f8-264d-52b0-ab62-7d9dda2a7559</qti-base-value></qti-match>
+          <qti-match><qti-variable identifier="_046f8f54-b317-5033-962c-0a31269a3f8f"/><qti-base-value base-type="identifier">_f0a11181-4437-567d-b628-f5bc3945c6f6</qti-base-value></qti-match>
+        </qti-and>
+        <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>
