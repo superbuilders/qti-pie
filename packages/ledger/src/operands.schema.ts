@@ -314,11 +314,11 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
       ),
       named(
         "Level of a criterion",
-        g.inclusion("OperatorLevel__evaluated_in_LevelBound__evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        g.inclusion("OperatorLevel_evaluated_in_LevelBound_evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
       ),
       named(
         "Every criterion judged",
-        g.inclusion("LevelDue__evaluated_in_OperatorLevel__evaluated", g.hidden, g.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        g.inclusion("LevelDue_evaluated_in_OperatorLevel_evaluated", g.hidden, g.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
       ),
     ],
     relations: [ApplicationOperands, ApplicationGiven, LevelBound, LevelDue],

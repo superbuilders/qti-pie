@@ -4,8 +4,8 @@
  * probe root and a probe learner, as `declarations.test.ts` builds it), every constraint each layer lists is lowered as
  * grizzle's descOf lowers it, and its name and the names grizzle derives from it are held to PostgreSQL's NAMEDATALEN.
  *
- * The oracle is grizzle's compiler at the harness's pin (5aedc70d), which refuses a name past 63 bytes (GZ0106) and a
- * name whose derived PostgreSQL name passes 63 bytes (GZ0112), never truncating or hashing one. What it derives from
+ * The oracle is grizzle's compiler at the harness's pin (5aedc70d), which refuses a name breaking its naming rule (GZ0111),
+ * a name past 63 bytes (GZ0106) and a name whose derived PostgreSQL name passes 63 bytes (GZ0112), never truncating or hashing one. What it derives from
  * a constraint's name, by its source:
  *
  * - every key, a declared key or one over selected rows, names its relation's UNIQUE index `<Relation>__<name>__key`
@@ -28,6 +28,7 @@
  */
 import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
@@ -219,6 +220,12 @@ const installations: ReadonlyArray<Installation> = [
   installationOf("ledger chain", [sessions.layer.info, delivery.layer.info]),
 ];
 
+/**
+ * grizzle's one naming rule's characters (`compiler/core/src/Grizzle/UserName.idr` nameRule, refused as GZ0111): an
+ * ASCII letter, then letters and digits, each underscore between two of them, never doubled or last.
+ */
+const nameRule = regex("^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$");
+
 /** UTF-8 bytes of a name, as PostgreSQL counts them. */
 const bytes = (name: string): number => new TextEncoder().encode(name).length;
 
@@ -227,6 +234,13 @@ describe("every law's name", () => {
     for (const installation of installations) {
       assert.isAbove(installation.laws.length, 0, installation.name);
     }
+  });
+
+  it("follows grizzle's naming rule", () => {
+    const broken = installations.flatMap(({ laws, name }) =>
+      laws.filter((l) => !nameRule.test(l.name)).map((l) => `${name}: ${l.name}`),
+    );
+    assert.deepStrictEqual([...new Set(broken)], []);
   });
 
   it("fits PostgreSQL's 63 bytes", () => {
