@@ -71,7 +71,6 @@ import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/proc
 import type { AnswerGrade, CompiledTest, MemberRef, Submitted } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
-import * as gSchema from "@bjornpagen/grizzle/schema";
 import * as gRun from "@bjornpagen/grizzle/run";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";

@@ -190,7 +190,7 @@ export const partClockOf = <const Root extends string, const Learner extends Any
     PartUnlimited,
     PriorPart,
     TestPart,
-    TestPartTitle,
+    TestPartTitle: PartTitleRows,
     TestSession,
     TestVisit,} = delivery.relations;
 
@@ -536,11 +536,11 @@ export const partClockOf = <const Root extends string, const Learner extends Any
     .query("titles", delivery.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ titledPart: TestPart }).titledPart;
-      const { title } = r.vars({ partTitle: TestPartTitle }).partTitle;
+      const { title } = r.vars({ partTitle: PartTitleRows }).partTitle;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .atom(TestPartTitle, { package: pkg, path, start: part, title })
+        .atom(PartTitleRows, { package: pkg, path, start: part, title })
         .project({ package: pkg, part, path, title: PartTitle.make.titled({ title }) });
     })
     .rule((r) => {
@@ -548,7 +548,7 @@ export const partClockOf = <const Root extends string, const Learner extends Any
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .select(r.antijoin(TestPartTitle, { package: pkg, path, start: part }))
+        .select(r.antijoin(PartTitleRows, { package: pkg, path, start: part }))
         .project({ package: pkg, part, path, title: PartTitle.make.untitled({}) });
     });
 

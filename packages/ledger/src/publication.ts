@@ -68,12 +68,10 @@ import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
-import { RubricApplied } from "#ledger/rubrics.schema.ts";
 
 
 
 
-import { RubricUse } from "#ledger/rubrics.schema.ts";
 
 
 /**

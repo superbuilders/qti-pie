@@ -3,7 +3,6 @@
  * ledger is held in ({@link QtiValue}), typed by pantry's `BaseType` roster, its integers exact at
  * any size (grizzle's `exactInteger`).
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
 
 
 
