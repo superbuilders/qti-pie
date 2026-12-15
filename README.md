@@ -79,6 +79,12 @@ pnpm run trunk          # the whole gate trunk@qti-pie runs: typecheck, lint, fo
                         # grizzle check and every package's tests
 ```
 
+ledger's compile tests (`packages/ledger/src/test/compile.ts`) run grizzle's built compiler, and only where the grizzle
+the workspace imports is the `vendor/grizzle` gitlink and an engine built at that commit sits under
+`~/.cache/grizzle-reset/engines/<first 8 hex digits>`; anywhere else they refuse, naming the mismatch. A checkout whose
+grizzle packages link elsewhere (a scratch tree linked to another grizzle checkout) refuses by design: prove compiles
+in a tree installed from its own `vendor/grizzle`, as metis's is.
+
 Agents and contributors start at [`AGENTS.md`](AGENTS.md).
 
 ## License
