@@ -1081,16 +1081,6 @@ export default defineConfig(
         rules: active({ "jsx-a11y/media-has-caption": "off" }),
       },
       {
-        files: ["packages/qti/src/test/oracle-complete/row-edits-nodes.ts"],
-        /**
-         * The oracle's N4 edit plants a node row whose parent kind is outside the NodeKind roster,
-         * which the row's type excludes and N4 refuses: its suite judges folded rows on the host,
-         * with no database write to plant the row through, so the stray kind is asserted to the
-         * row's type, the one way to keep the law under test (edullm-bd, 2026-11-28).
-         */
-        rules: active({ "typescript/consistent-type-assertions": "off" }),
-      },
-      {
         files: ["packages/afa-pnp/src/model.ts"],
         /**
          * `profileStating` takes the features a host states as the keys of one object, typed by a
@@ -1100,16 +1090,6 @@ export default defineConfig(
          * Bjorn's ban on optionals forbids (lane AFA-STATED, 2026-12-09).
          */
         rules: active({ "typescript/no-unnecessary-type-parameters": "off" }),
-      },
-      {
-        files: ["packages/qti/src/grammar/stored.ts"],
-        /**
-         * The stored composition's decoder states the data it decodes at the composition's type
-         * unchecked: the text is the generator's own output of `composeFacts(vocabularies)`, which
-         * `production.test.ts` holds byte for byte, and checking every row's type again at load
-         * would spend the load the stored text saves (lane PANTRY-LOAD, 2026-12-09).
-         */
-        rules: active({ "typescript/consistent-type-assertions": "off" }),
       },
     ],
     ownPlugins: [ownPlugin({ names: {}, plugin: workspace, specifier: "./tools/lint-plugin.ts" })],
