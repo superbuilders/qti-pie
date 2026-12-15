@@ -10,7 +10,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import type { Bundle, BundleMedia, BundleStructure, BundleTarget } from "#qti-history/bundle.ts";
@@ -19,9 +19,9 @@ import { bundleDigestOf, bundleTextOf, noStructure } from "#qti-history/bundle.t
 /**
  * Two distinct file and text digests.
  */
-const digests: readonly gSchema.Sha256[] = [
-  gSchema.Sha256.ofBytes(new Uint8Array([0])),
-  gSchema.Sha256.ofBytes(new Uint8Array([1])),
+const digests: readonly g.Sha256[] = [
+  g.Sha256.ofBytes(new Uint8Array([0])),
+  g.Sha256.ofBytes(new Uint8Array([1])),
 ];
 
 /**
@@ -168,7 +168,7 @@ describe("a package's bundle", () => {
 
   it("is a different text and digest for every different bundle", () => {
     const texts = new Set(bundles.map(bundleTextOf));
-    const hexes = new Set(bundles.map((bundle) => gSchema.Sha256.toHex(bundleDigestOf(bundle))));
+    const hexes = new Set(bundles.map((bundle) => g.Sha256.toHex(bundleDigestOf(bundle))));
 
     assert.strictEqual(texts.size, bundles.length);
     assert.strictEqual(hexes.size, bundles.length);

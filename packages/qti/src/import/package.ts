@@ -22,8 +22,8 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
-import type * as gRun from "@bjornpagen/grizzle/run";
+import type * as g from "@bjornpagen/grizzle/schema"
+import type * as gRun from "@bjornpagen/grizzle/run"
 import { isObject } from "@bjornpagen/grizzle-text/json";
 import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
 import type { QtiPackage } from "#qti/import/admit.ts";
@@ -82,7 +82,7 @@ export class PackagesRefused extends Schema.TaggedError<PackagesRefused>()("Pack
  */
 export interface Imported {
   readonly outcome: "accepted" | "unchanged";
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
 }
 
 /**
@@ -121,9 +121,9 @@ type Publishes = ReturnType<typeof publishesOf<QtiRelations>>;
  * the import keys by their names' hex ({@link nameHexOf}) itself.
  */
 export interface ImportCalls<P = QtiPackage, Rq = gRun.Deadline> {
-  readonly itemTraits: (itemPackages: readonly gSchema.Sha256[]) => Effect.Effect<
+  readonly itemTraits: (itemPackages: readonly g.Sha256[]) => Effect.Effect<
     readonly {
-      readonly package: gSchema.Sha256;
+      readonly package: g.Sha256;
       readonly path: string;
       readonly trait: Insert["ItemRefTrait"][number]["trait"];
     }[],
@@ -131,12 +131,12 @@ export interface ImportCalls<P = QtiPackage, Rq = gRun.Deadline> {
     Rq
   >;
   readonly storedContent: (
-    digests: readonly gSchema.Sha256[],
+    digests: readonly g.Sha256[],
   ) => Effect.Effect<ReadonlySet<string>, gRun.ReadError, Rq>;
   readonly write: (
     insert: Insert,
     packages: Arr.NonEmptyReadonlyArray<P>,
-  ) => Effect.Effect<Iterable<gSchema.Sha256>, ImportCallError, Rq>;
+  ) => Effect.Effect<Iterable<g.Sha256>, ImportCallError, Rq>;
 }
 
 /**
@@ -150,11 +150,11 @@ export interface ImportCalls<P = QtiPackage, Rq = gRun.Deadline> {
 const writeRowsOf = (
   workload: ImportWorkload,
   insert: Insert,
-): Effect.Effect<readonly gSchema.Sha256[], ImportCallError, gRun.Deadline> => {
+): Effect.Effect<readonly g.Sha256[], ImportCallError, gRun.Deadline> => {
   const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
   const founded = (outcome: {
-    readonly reads: { readonly founded: Iterable<{ readonly package: gSchema.Sha256 }> };
-  }): readonly gSchema.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
+    readonly reads: { readonly founded: Iterable<{ readonly package: g.Sha256 }> };
+  }): readonly g.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
   const holds = (relations: ReadonlySet<string>) =>
     filled.every((relation) => relations.has(relation));
 

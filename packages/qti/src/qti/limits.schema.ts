@@ -1,4 +1,4 @@
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { CharsPattern } from "#qti/qti/rosters.schema.ts"
 
 /**
@@ -44,7 +44,7 @@ export const boundedText = <D extends object>(bytes: number, declare: (bytes: nu
  * at 3,474,328 packages (lane PKG-NAMING, 2026-12-11): +30% of the bytes, one more B-tree level on
  * `Package`'s key, about +0.7 microseconds a warm point probe.
  */
-export const PackageName = gSchema.sha256;
+export const PackageName = g.sha256;
 
 /**
  * The most UTF-8 bytes an entry's path holds: what one B-tree entry leaves each path in the widest
@@ -110,7 +110,7 @@ export const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
  * their `path`, and a reference resolved in the package names its target by one.
  */
 export const EntryPath = boundedText(entryPathBytes, (bytes) =>
-  gSchema.str.matchingWithin(gSchema.regex(entryPathSource), bytes),
+  g.str.matchingWithin(g.regex(entryPathSource), bytes),
 );
 
 /**
@@ -145,7 +145,7 @@ export const identifierBytes = 503;
  * declaration's, a choice's, a reference's or an item variable's name.
  */
 export const QtiIdentifier = boundedText(identifierBytes, (bytes) =>
-  gSchema.str.matchingWithin(CharsPattern, bytes),
+  g.str.matchingWithin(CharsPattern, bytes),
 );
 
 /**

@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { assert, describe, it } from "@effect/vitest";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -56,19 +56,19 @@ const grader = {
  * The probe application's learner type: printable ASCII of 1 to 255 characters, as
  * `law-names.test.ts` declares it.
  */
-const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
+const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 /**
  * A Clerk user's id, the stand-in's.
  */
-const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
+const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
 /**
  * The stand-in session: the verified Clerk user.
  */
-const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
+const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /**
  * The stand-in account: a Clerk user beside the learner they sign in as.
  */
-const ClerkAccount = gSchema.relation(
+const ClerkAccount = g.relation(
   "ClerkAccount",
   { clerk: ClerkUser, person: ProbeLearner },
   (r) => [r.clerk],
@@ -104,7 +104,7 @@ const delivery = deliveryOf("probe", ledger);
 /**
  * How a member lowers into its description.
  */
-type Lowering = gSchema.Member["decl"]["lowering"];
+type Lowering = g.Member["decl"]["lowering"];
 /**
  * What descOf hands a lowering: the references it resolves.
  */
@@ -190,7 +190,7 @@ const lowered: ReadonlyArray<{ readonly kind: string; readonly node: Node }> = (
     spanned: (node) => node,
   };
   const layers = new Set<string>();
-  const walk = (info: gSchema.Layer<string>["info"]): void => {
+  const walk = (info: g.Layer<string>["info"]): void => {
     if (layers.has(info.name)) {
       return;
     }

@@ -4,7 +4,7 @@
  * value of a domain here (its generated module states each domain's alias), so the brands and mints v1 gave them are
  * gone, a hard cutover.
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 
 /**
@@ -12,7 +12,7 @@ import { named } from "#ledger/laws.schema.ts"
  * reads the empty string as NULL (information model, isNull), a file's name, since an empty name
  * names no file (plate's `parseLexical`), and a scorer's id.
  */
-export const someText = named("Nonempty text", gSchema.str.matching(gSchema.regexDotAll("^.+$")));
+export const someText = named("Nonempty text", g.str.matching(g.regexDotAll("^.+$")));
 
 /**
  * A sitting's key: the opaque key the application assigns the sitting it serves a learner in (its stage), one of the
@@ -23,7 +23,7 @@ export const someText = named("Nonempty text", gSchema.str.matching(gSchema.rege
  */
 export const SittingKey = named(
   "Sitting key",
-  gSchema.checkedRefinement("SittingKey", gSchema.int8, (k) => gSchema.between(k, 0n, 2n ** 63n - 1n)),
+  g.checkedRefinement("SittingKey", g.int8, (k) => g.between(k, 0n, 2n ** 63n - 1n)),
 );
 
 /**
@@ -33,11 +33,11 @@ export const SittingKey = named(
  */
 export const DecisionSeed = named(
   "Decision seed",
-  gSchema.refinement("DecisionSeed", gSchema.uuid),
+  g.refinement("DecisionSeed", g.uuid),
 );
 
 /**
  * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an
  * email, which no law reads. Its pattern admits everything, so grizzle installs it as plain text.
  */
-export const anyText = gSchema.str.matching(gSchema.regexDotAll("^.*$"));
+export const anyText = g.str.matching(g.regexDotAll("^.*$"));

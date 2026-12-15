@@ -71,7 +71,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { endReadsOf, sittingReadsOf } from "#ledger/grading/reads.schema.ts";
 import {
@@ -101,9 +101,9 @@ import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
  * read's sitting by its key alone.
  */
 export const catPriorDataHeading = {
-  k: gSchema.natural,
+  k: g.natural,
   key: anyText,
-  section: gSchema.natural,
+  section: g.natural,
   stage: SittingKey,
   value: anyText,
 } as const;
@@ -112,13 +112,13 @@ export const catPriorDataHeading = {
  * The relation parameter every CAT read declares for its `priorData` child: the prior data the
  * application gives the sitting's requests ({@link catPriorDataHeading}).
  */
-export const catPriorDataParams = { catPriorDataOf: gSchema.relationParam(catPriorDataHeading) } as const;
+export const catPriorDataParams = { catPriorDataOf: g.relationParam(catPriorDataHeading) } as const;
 
 /**
  * A read's start over the delivery level, declared only for its type: grizzle exports no name for
  * a nested read (`Read`), so {@link CatPriorDataRead} is read off the start's `params`.
  */
-declare const deliveryRead: ReturnType<typeof gSchema.query<DeliveryNames>>;
+declare const deliveryRead: ReturnType<typeof g.query<DeliveryNames>>;
 
 /**
  * A nested read under a parent that declares {@link catPriorDataParams}, as its `.nest` hands it
@@ -144,7 +144,7 @@ type CatSittingTerms = SittingTerms &
 /**
  * A natural number as a parent row carries it to the reads nested under it.
  */
-type NaturalTerm = OuterTerm<typeof gSchema.natural>;
+type NaturalTerm = OuterTerm<typeof g.natural>;
 
 /**
  * A reported outcome's key as a parent row carries it ({@link NaturalTerm}): its session's sitting
@@ -185,7 +185,7 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
   });
 
   const built = {
-    baseTypes: gSchema
+    baseTypes: g
       .query("baseTypes", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedBaseTypeOutcome: f.CatOutcome }).statedBaseTypeOutcome;
@@ -217,7 +217,7 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r.atom(f.CatOutcomeValueField, { ...keyOf(at), field, v }).project({ field, v });
       }),
-    interpretations: gSchema
+    interpretations: g
       .query("interpretations", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedInterpretationOutcome: f.CatOutcome }).statedInterpretationOutcome;
@@ -250,7 +250,7 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           });
       }),
-    longInterpretations: gSchema
+    longInterpretations: g
       .query("longInterpretations", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedLongInterpretationOutcome: f.CatOutcome }).statedLongInterpretationOutcome;
@@ -283,7 +283,7 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           });
       }),
-    masteryValues: gSchema
+    masteryValues: g
       .query("masteryValues", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedMasteryValueOutcome: f.CatOutcome }).statedMasteryValueOutcome;
@@ -316,7 +316,7 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           });
       }),
-    normalMaximums: gSchema
+    normalMaximums: g
       .query("normalMaximums", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedNormalMaximumOutcome: f.CatOutcome }).statedNormalMaximumOutcome;
@@ -349,7 +349,7 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
             stage,
           });
       }),
-    normalMinimums: gSchema
+    normalMinimums: g
       .query("normalMinimums", delivery.layer)
       .rule((r) => {
         const { child, o, s, section, stage } = r.vars({ statedNormalMinimumOutcome: f.CatOutcome }).statedNormalMinimumOutcome;
@@ -498,7 +498,7 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
             .atom(masteryValues, { attribute: masteryValue, child, o, s, section, stage })
             .atom(normalMaximums, { attribute: normalMaximum, child, o, s, section, stage })
             .atom(normalMinimums, { attribute: normalMinimum, child, o, s, section, stage })
-            .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
+            .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
             .project({
               baseType,
               cardinality,
@@ -518,7 +518,7 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
               target,
             });
         })
-        .nest({ fields: reported.fields, values: reported.values, views: reported.views }, gSchema.many),
+        .nest({ fields: reported.fields, values: reported.values, views: reported.views }, g.many),
     keptTest: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c
         .rule((r) => {
@@ -548,7 +548,7 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
             .atom(masteryValues, { attribute: masteryValue, child, o, s, section, stage })
             .atom(normalMaximums, { attribute: normalMaximum, child, o, s, section, stage })
             .atom(normalMinimums, { attribute: normalMinimum, child, o, s, section, stage })
-            .select(gSchema.and(gSchema.eq(child, sitting.child), gSchema.eq(stage, sitting.stage)))
+            .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
             .project({
               baseType,
               cardinality,
@@ -567,7 +567,7 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
               target,
             });
         })
-        .nest({ fields: reported.fields, values: reported.values, views: reported.views }, gSchema.many),
+        .nest({ fields: reported.fields, values: reported.values, views: reported.views }, g.many),
     linear: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c.rule((r) => {
         const { start } = r.vars({ catLinearPart: f.TestPart }).catLinearPart;
@@ -910,7 +910,7 @@ const catInputsBuilt = new WeakMap<DeliveryLevel, WeakMap<object, unknown>>();
  * @returns The read, over the sittings query's parameters and `catPriorDataOf`.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catInputsOf = <N extends string, S extends gSchema.AnyQueryProgram & gSchema.Bindable<never, SittingTags>>(
+export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) => {
@@ -930,7 +930,7 @@ export const catInputsOf = <N extends string, S extends gSchema.AnyQueryProgram 
  * @param source - The application's sittings.
  * @returns The read.
  */
-const buildCatInputs = <N extends string, S extends gSchema.AnyQueryProgram & gSchema.Bindable<never, SittingTags>>(
+const buildCatInputs = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) => {
@@ -942,11 +942,11 @@ const buildCatInputs = <N extends string, S extends gSchema.AnyQueryProgram & gS
    * The source's layer stands above the delivery level, so its names hold the delivery level's; TypeScript states no
    * lower bound on N, so the layer is read at the delivery level's names (grizzle's describe checks the reach).
    */
-  const layer = source.layer as unknown as Parameters<typeof gSchema.query<DeliveryNames>>[1];
+  const layer = source.layer as unknown as Parameters<typeof g.query<DeliveryNames>>[1];
 
-  const built = gSchema
+  const built = g
     .query("catInputs", layer)
-    .params({ ...(sittings.params as gSchema.NoParams), ...catPriorDataParams })
+    .params({ ...(sittings.params as g.NoParams), ...catPriorDataParams })
     .rule((r, p) => {
       /**
        * The sittings query bound to the read's own parameters of the same names, which `.params` declared from its own.
@@ -968,13 +968,13 @@ const buildCatInputs = <N extends string, S extends gSchema.AnyQueryProgram & gS
         .project({
           child,
           package: pkg,
-          readAt: gSchema.epochMicros(gSchema.transactionTimestamp),
+          readAt: g.epochMicros(g.transactionTimestamp),
           seed,
           stage,
           test,
         });
     })
-    .nest(attachments.children, gSchema.many);
+    .nest(attachments.children, g.many);
   /** The served parameters as built: the sittings query's, then the read's own. */
   const served = built as typeof built & { readonly params: S["params"] & typeof catPriorDataParams };
 
@@ -996,7 +996,7 @@ export const catOpenInputsOf = perLevel((delivery: DeliveryLevel) => {
   const attachments = catAttachmentsOf(delivery);
   const pin = learnerPinOf(delivery.learner);
 
-  const built = gSchema
+  const built = g
     .query("catOpenInputs", delivery.layer)
     .params({
       package: takenHeading.package,
@@ -1016,13 +1016,13 @@ export const catOpenInputsOf = perLevel((delivery: DeliveryLevel) => {
         .project({
           child,
           package: p.package,
-          readAt: gSchema.epochMicros(gSchema.transactionTimestamp),
+          readAt: g.epochMicros(g.transactionTimestamp),
           seed: p.seed,
           stage: p.stage,
           test: p.path,
         });
     })
-    .nest(attachments.children, gSchema.many);
+    .nest(attachments.children, g.many);
 
   return declaring(built, [built, attachments]);
 });
@@ -1046,7 +1046,7 @@ export const catLuidOf = perLevel((delivery: DeliveryLevel) => {
   const { CatSection, CatSession } = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
-  const built = gSchema
+  const built = g
     .query("catLuid", delivery.layer)
     .params({
       engine: CatSession.heading.engine,
@@ -1091,7 +1091,7 @@ export const catUnknownSectionsOf = perLevel((delivery: DeliveryLevel) => {
     delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
-  const built = gSchema
+  const built = g
     .query("catUnknownSections", delivery.layer)
     .params({ stage: CatSessionEnd.heading.stage })
     .rule((r, p) => {

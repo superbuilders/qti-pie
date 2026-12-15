@@ -22,7 +22,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { followed, int, map, option } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { Duration, Effect, Option } from "effect";
 import type { TimebackFeedbackRow, WithdrawalRead } from "#qti-history/feedback.ts";
 import { feedbackFactsOf, withdrawalOf } from "#qti-history/feedback.ts";
@@ -214,7 +214,7 @@ describe("the facts of TimeBack's feedback rows", () => {
             lessonId: row.lessonId,
             ordinal: row.id,
             ordinalFloor: 0n,
-            textDigest: gSchema.Sha256.ofBytes(text),
+            textDigest: g.Sha256.ofBytes(text),
             type: row.type,
             updatedAt: row.updatedAt,
             userId: row.userId,

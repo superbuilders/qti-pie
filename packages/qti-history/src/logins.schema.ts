@@ -14,7 +14,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import {
   readerBoundReads,
   readerReads,
@@ -427,7 +427,7 @@ const storedContent = [QtiStored.layer, Rubrics.layer, TimebackStored.layer] as 
  * and `RubricUse`), so it opens those two levels; of the QTI documents it reads `Content` alone
  * (`gradingReadAt`), its one policy. Its privileges are what its reads touch, every row.
  */
-export const reader = gSchema.principal(
+export const reader = g.principal(
   "reader",
   qti,
   [],
@@ -435,7 +435,7 @@ export const reader = gSchema.principal(
   [],
   [],
   [],
-  [gSchema.policy(Content, gSchema.allTuples)],
+  [g.policy(Content, g.allTuples)],
   [],
   [Rubrics.layer, TimebackStored.layer],
 );
@@ -444,7 +444,7 @@ export const reader = gSchema.principal(
  * fifteen relations of Timeback's history, the lists' keys, changes, owners, versions and the
  * fields they filter and sort by: a policy over each, every row.
  */
-export const scan = gSchema.principal(
+export const scan = g.principal(
   "scan",
   qti,
   [],
@@ -453,21 +453,21 @@ export const scan = gSchema.principal(
   [],
   [],
   [
-    gSchema.policy(DocumentChange, gSchema.allTuples),
-    gSchema.policy(DocumentKey, gSchema.allTuples),
-    gSchema.policy(DocumentOwner, gSchema.allTuples),
-    gSchema.policy(MetadataFacet, gSchema.allTuples),
-    gSchema.policy(MetadataString, gSchema.allTuples),
-    gSchema.policy(RawXmlBytes, gSchema.allTuples),
-    gSchema.policy(ReferenceTarget, gSchema.allTuples),
-    gSchema.policy(SourceBytes, gSchema.allTuples),
-    gSchema.policy(VersionDocument, gSchema.allTuples),
-    gSchema.policy(VersionItemCount, gSchema.allTuples),
-    gSchema.policy(VersionItemType, gSchema.allTuples),
-    gSchema.policy(VersionListing, gSchema.allTuples),
-    gSchema.policy(VersionPrompt, gSchema.allTuples),
-    gSchema.policy(VersionRawXml, gSchema.allTuples),
-    gSchema.policy(VersionTestMode, gSchema.allTuples),
+    g.policy(DocumentChange, g.allTuples),
+    g.policy(DocumentKey, g.allTuples),
+    g.policy(DocumentOwner, g.allTuples),
+    g.policy(MetadataFacet, g.allTuples),
+    g.policy(MetadataString, g.allTuples),
+    g.policy(RawXmlBytes, g.allTuples),
+    g.policy(ReferenceTarget, g.allTuples),
+    g.policy(SourceBytes, g.allTuples),
+    g.policy(VersionDocument, g.allTuples),
+    g.policy(VersionItemCount, g.allTuples),
+    g.policy(VersionItemType, g.allTuples),
+    g.policy(VersionListing, g.allTuples),
+    g.policy(VersionPrompt, g.allTuples),
+    g.policy(VersionRawXml, g.allTuples),
+    g.policy(VersionTestMode, g.allTuples),
   ],
   [],
   [],
@@ -476,7 +476,7 @@ export const scan = gSchema.principal(
  * Every write of one key. Its publishes and feedback writes insert into, and their laws probe,
  * every base relation of the stored content, so it opens the three levels that store it.
  */
-export const writer = gSchema.principal(
+export const writer = g.principal(
   "writer",
   qti,
   [],
@@ -494,7 +494,7 @@ export const writer = gSchema.principal(
  * key's revision floor; its laws probe the key, its owner, its versions, its repaired revisions,
  * its tools and the current change's version JSON and listing. A policy over each, every row.
  */
-export const metadata = gSchema.principal(
+export const metadata = g.principal(
   "metadata",
   qti,
   [],
@@ -503,19 +503,19 @@ export const metadata = gSchema.principal(
   [],
   [],
   [
-    gSchema.policy(ChangeRevision, gSchema.allTuples),
-    gSchema.policy(DocumentChange, gSchema.allTuples),
-    gSchema.policy(DocumentKey, gSchema.allTuples),
-    gSchema.policy(DocumentMetadata, gSchema.allTuples),
-    gSchema.policy(DocumentOwner, gSchema.allTuples),
-    gSchema.policy(DocumentVersion, gSchema.allTuples),
-    gSchema.policy(MetadataString, gSchema.allTuples),
-    gSchema.policy(RepairedRevision, gSchema.allTuples),
-    gSchema.policy(RevisionFloor, gSchema.allTuples),
-    gSchema.policy(TestTools, gSchema.allTuples),
-    gSchema.policy(VersionDocument, gSchema.allTuples),
-    gSchema.policy(VersionJson, gSchema.allTuples),
-    gSchema.policy(VersionListing, gSchema.allTuples),
+    g.policy(ChangeRevision, g.allTuples),
+    g.policy(DocumentChange, g.allTuples),
+    g.policy(DocumentKey, g.allTuples),
+    g.policy(DocumentMetadata, g.allTuples),
+    g.policy(DocumentOwner, g.allTuples),
+    g.policy(DocumentVersion, g.allTuples),
+    g.policy(MetadataString, g.allTuples),
+    g.policy(RepairedRevision, g.allTuples),
+    g.policy(RevisionFloor, g.allTuples),
+    g.policy(TestTools, g.allTuples),
+    g.policy(VersionDocument, g.allTuples),
+    g.policy(VersionJson, g.allTuples),
+    g.policy(VersionListing, g.allTuples),
   ],
   [],
   [],
@@ -524,7 +524,7 @@ export const metadata = gSchema.principal(
  * The bulk load until the freeze. Its loads insert into every base relation of the stored content
  * but `PutAttempt`, so it opens the three levels that store it.
  */
-export const loader = gSchema.principal(
+export const loader = g.principal(
   "loader",
   qti,
   [],
@@ -540,7 +540,7 @@ export const loader = gSchema.principal(
 /**
  * The reader's login, at {@link timebackConnections}' `reader` and {@link timebackReaderSla}.
  */
-export const reader_app = gSchema.loginRole(
+export const reader_app = g.loginRole(
   "reader_app",
   qti,
   [reader],
@@ -551,7 +551,7 @@ export const reader_app = gSchema.loginRole(
 /**
  * The scan login, at {@link timebackConnections}' `scan` and {@link timebackScanSla}.
  */
-export const scan_app = gSchema.loginRole(
+export const scan_app = g.loginRole(
   "scan_app",
   qti,
   [scan],
@@ -562,7 +562,7 @@ export const scan_app = gSchema.loginRole(
 /**
  * The writer's login, at {@link timebackConnections}' `writer` and {@link timebackWriterSla}.
  */
-export const writer_app = gSchema.loginRole(
+export const writer_app = g.loginRole(
   "writer_app",
   qti,
   [writer],
@@ -574,7 +574,7 @@ export const writer_app = gSchema.loginRole(
  * The bulk metadata call's login, at {@link timebackConnections}' `metadata` and
  * {@link timebackMetadataSla}.
  */
-export const metadata_app = gSchema.loginRole(
+export const metadata_app = g.loginRole(
   "metadata_app",
   qti,
   [metadata],
@@ -587,7 +587,7 @@ export const metadata_app = gSchema.loginRole(
  * from the installation once the freeze's last delta is loaded, so no loaded change follows the
  * store's.
  */
-export const loader_app = gSchema.loginRole(
+export const loader_app = g.loginRole(
   "loader_app",
   qti,
   [loader],

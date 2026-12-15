@@ -21,7 +21,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import type { LearnerBinding, LearnerType } from "#ledger/ledger.schema.ts";
 
 /**
@@ -82,9 +82,9 @@ export type LearnerColumnsTyped<Rs, L extends LearnerType> = {
 export interface GraderAccessInput<
   L extends LearnerType,
   Rs,
-  C extends gSchema.Heading,
+  C extends g.Heading,
   K extends keyof C & string,
-  H extends gSchema.Heading,
+  H extends g.Heading,
 > {
   /**
    * The application's top level: its layer, every relation it admits by name, held to its learner type
@@ -92,16 +92,16 @@ export interface GraderAccessInput<
    * grader's scope is.
    */
   readonly level: {
-    readonly layer: gSchema.Layer<string>;
+    readonly layer: g.Layer<string>;
     readonly relations: Rs & LearnerColumnsTyped<Rs, L>;
     readonly learner: LearnerBinding<L, C, K, H>;
   };
   /** The application's content layers, reached at every row; grizzle refuses one holding a learner's column. */
-  readonly opens: ReadonlyArray<gSchema.Layer<string>>;
+  readonly opens: ReadonlyArray<g.Layer<string>>;
   /** The queries and relations the grader reads. */
-  readonly reads: ReadonlyArray<gSchema.AnyProgram | gSchema.Relation<string, gSchema.Heading, gSchema.Mode>>;
+  readonly reads: ReadonlyArray<g.AnyProgram | g.Relation<string, g.Heading, g.Mode>>;
   /** The update programs the grader calls. */
-  readonly updates: ReadonlyArray<gSchema.AnyProgram>;
+  readonly updates: ReadonlyArray<g.AnyProgram>;
   /** The login's most connections. */
   readonly connections: number;
   /** The login's calls' deadline, in milliseconds. */
@@ -112,8 +112,8 @@ export interface GraderAccessInput<
  * The grader's access: its principal and the login role serving it.
  */
 export interface GraderAccess {
-  readonly principal: gSchema.Principal;
-  readonly login: gSchema.LoginRole;
+  readonly principal: g.Principal;
+  readonly login: g.LoginRole;
 }
 
 /**
@@ -200,20 +200,20 @@ const refuseMistyped = (relations: object, learner: LearnerType): void => {
 export const graderAccessOf = <
   const L extends LearnerType,
   Rs extends object,
-  C extends gSchema.Heading,
+  C extends g.Heading,
   const K extends keyof C & string,
-  H extends gSchema.Heading,
+  H extends g.Heading,
 >(
   input: GraderAccessInput<L, Rs, C, K, H>,
 ): GraderAccess => {
   const { level, opens, reads, updates, connections, slaMillis } = input;
   const { learner } = level;
   refuseMistyped(level.relations, learner.type);
-  const scope = gSchema.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, (row) =>
+  const scope = g.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, (row) =>
     learner.columns(row),
   );
-  const principal = gSchema.principal("grader", level.layer, [learner.claims], reads, updates, [], [], [], [scope], opens);
-  const login = gSchema.loginRole("grader_app", level.layer, [principal], connections, slaMillis);
+  const principal = g.principal("grader", level.layer, [learner.claims], reads, updates, [], [], [], [scope], opens);
+  const login = g.loginRole("grader_app", level.layer, [principal], connections, slaMillis);
 
   return { login, principal };
 };

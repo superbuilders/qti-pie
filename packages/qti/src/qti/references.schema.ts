@@ -6,7 +6,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName } from "#qti/qti/limits.schema.ts"
 import { Document } from "#qti/qti/package.schema.ts"
@@ -16,7 +16,7 @@ import { DocumentRoot, natural, RefKindRoot, ReferenceAttribute, ReferenceKind, 
  * Each stimulus reference of an item and item reference of a test, by its element's position and
  * the attribute its href is written in, `name`: its kind, and where its href resolves.
  */
-export const DocumentReference = gSchema.relation(
+export const DocumentReference = g.relation(
     "DocumentReference",
     {
       kind: ReferenceKind.one,
@@ -33,7 +33,7 @@ export const DocumentReference = gSchema.relation(
  * Each reference whose href names a document of its own package: that document's path and root,
  * a root its kind admits ({@link RefKindRoot}). TimeBack holds none.
  */
-export const PackagedReference = gSchema.relation(
+export const PackagedReference = g.relation(
     "PackagedReference",
     {
       kind: ReferenceKind.one,
@@ -57,14 +57,14 @@ export const referenceRelations = { DocumentReference, PackagedReference } as co
  * Every law of this module.
  */
 export const referenceLaws = declared("Reference facts", [
-  gSchema.inclusion("DocumentReference_package_path_in_Document_package_path", gSchema.hidden, gSchema.on(DocumentReference, (x) => [x.package, x.path]), gSchema.on(Document, (x) => [x.package, x.path])),
-  gSchema.inclusion(
-    "PackagedReference_in_DocumentReference", gSchema.hidden, gSchema.on(PackagedReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
-    gSchema.on(DocumentReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
+  g.inclusion("DocumentReference_package_path_in_Document_package_path", g.hidden, g.on(DocumentReference, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
+  g.inclusion(
+    "PackagedReference_in_DocumentReference", g.hidden, g.on(PackagedReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
+    g.on(DocumentReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
   ),
-  gSchema.inclusion(
-    "PackagedReference_in_Document", gSchema.hidden, gSchema.on(PackagedReference, (x) => [x.package, x.target, x.targetRoot]),
-    gSchema.on(Document, (x) => [x.package, x.path, x.root]),
+  g.inclusion(
+    "PackagedReference_in_Document", g.hidden, g.on(PackagedReference, (x) => [x.package, x.target, x.targetRoot]),
+    g.on(Document, (x) => [x.package, x.path, x.root]),
   ),
-  gSchema.inclusion("PackagedReference_kind_targetRoot_in_RefKindRoot_kind_root", gSchema.hidden, gSchema.on(PackagedReference, (x) => [x.kind, x.targetRoot]), gSchema.on(RefKindRoot, (x) => [x.kind, x.root])),
+  g.inclusion("PackagedReference_kind_targetRoot_in_RefKindRoot_kind_root", g.hidden, g.on(PackagedReference, (x) => [x.kind, x.targetRoot]), g.on(RefKindRoot, (x) => [x.kind, x.root])),
 ]);

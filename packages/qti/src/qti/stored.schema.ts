@@ -12,7 +12,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { layerName, rootLevel } from "#qti/level.schema.ts"
 import { declarationLaws, declarationRelations } from "#qti/qti/declarations.schema.ts"
 import { interactionLaws, interactionRelations } from "#qti/qti/interactions.schema.ts"
@@ -57,7 +57,7 @@ export const storedLawsByName = {
 /**
  * Every law of {@link storedLawsByName}, in one list.
  */
-export const storedLaws: readonly gSchema.Member[] = Object.values(storedLawsByName).flat();
+export const storedLaws: readonly g.Member[] = Object.values(storedLawsByName).flat();
 
 /**
  * The stored level of `Qti`, design T (design.md §(a)), under the installation's root

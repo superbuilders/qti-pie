@@ -1,10 +1,10 @@
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, codeMinorTerms, severityTerms } from "#ledger/cat/seam.schema.ts"
 
 /**
  * The six operations between qti-pie and an engine (IM §5.2, §5.3), in the IM's order.
  */
-export const CatOperation = gSchema.enumeration("CatOperation", catOperationTerms);
+export const CatOperation = g.enumeration("CatOperation", catOperationTerms);
 
 /**
  * What an incident records (reading `cat-status`): `warning`, a success with severity
@@ -17,28 +17,28 @@ export const catIncidentKindTerms = ["warning", "failure", "invalid"] as const;
 /**
  * The incident kinds, a roster.
  */
-export const CatIncidentKind = gSchema.enumeration("CatIncidentKind", catIncidentKindTerms);
+export const CatIncidentKind = g.enumeration("CatIncidentKind", catIncidentKindTerms);
 
 /**
  * `imsx_CodeMajorEnum` (IM §7.3.8).
  */
-export const CodeMajor = gSchema.enumeration("CodeMajor", codeMajorTerms);
+export const CodeMajor = g.enumeration("CodeMajor", codeMajorTerms);
 
 /**
  * `imsx_SeverityEnum` (IM §7.3.10).
  */
-export const Severity = gSchema.enumeration("Severity", severityTerms);
+export const Severity = g.enumeration("Severity", severityTerms);
 
 /**
  * `imsx_CodeMinorValueEnum` (IM §7.3.9), the attribute's seven terms (reading `cat-status`).
  */
-export const CodeMinor = gSchema.enumeration("CodeMinor", codeMinorTerms);
+export const CodeMinor = g.enumeration("CodeMinor", codeMinorTerms);
 
 /**
  * The rules an engine's answer may break, in the order qti-pie checks them, the first broken being
  * the one an incident records (docs/cat/engine-seam.md, "Validation"; `#ledger/cat/validate.ts`).
  */
-export const CatInvalidRule = gSchema.enumeration("CatInvalidRule", catInvalidRuleTerms);
+export const CatInvalidRule = g.enumeration("CatInvalidRule", catInvalidRuleTerms);
 
 /**
  * How a registration ended: `retired`, the application's `endSection` succeeded; `unknown`, the
@@ -50,7 +50,7 @@ export const catSectionEndByTerms = ["retired", "unknown", "failed"] as const;
 /**
  * How a registration ended, a roster.
  */
-export const CatSectionEndBy = gSchema.enumeration("CatSectionEndBy", catSectionEndByTerms);
+export const CatSectionEndBy = g.enumeration("CatSectionEndBy", catSectionEndByTerms);
 
 /**
  * How a candidate session ended (docs/cat/resources.md, "ledger: rosters"): `engine`, a
@@ -75,7 +75,7 @@ export const catSessionEndByTerms = [
 /**
  * How a candidate session ended, a roster.
  */
-export const CatSessionEndBy = gSchema.enumeration("CatSessionEndBy", catSessionEndByTerms);
+export const CatSessionEndBy = g.enumeration("CatSessionEndBy", catSessionEndByTerms);
 
 /**
  * Why a kept engine outcome sets nothing (reading `cat-engine-outcomes`, reading
@@ -91,7 +91,7 @@ export const catOutcomeIgnoreCauseTerms = [
 /**
  * Why a kept engine outcome sets nothing, a roster.
  */
-export const CatOutcomeIgnoreCause = gSchema.enumeration(
+export const CatOutcomeIgnoreCause = g.enumeration(
   "CatOutcomeIgnoreCause",
   catOutcomeIgnoreCauseTerms,
 );

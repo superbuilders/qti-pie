@@ -1,4 +1,4 @@
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import { AdaptiveRefRole } from "@qti-pie/qti/qti/rosters.schema.ts"
 import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
@@ -40,7 +40,7 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
    * Each read with no item: none, every read holding at least one ("Read after registration", IM
    * §7.1.6.1 [1..unbounded]).
    */
-  const CatReadItemless = gSchema.derivedRelation(
+  const CatReadItemless = g.derivedRelation(
     "CatReadItemless",
     (r) => {
       const { n, path, r: read, section, testPackage } = r.vars({ itemless: CatSectionRead }).itemless;
@@ -61,7 +61,7 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
    * @returns The requests, a derived relation of `name`.
    */
   const owedOf = <const N extends string>(name: N, role: CatFileRole) =>
-    gSchema.derivedRelation(name, (r) => {
+    g.derivedRelation(name, (r) => {
       const { n, path, section, testPackage } = r.vars({ owingRequest: CatSectionRequest }).owingRequest;
 
       return r
@@ -75,7 +75,7 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
   /**
    * Each read that returned an item outside its section's pool.
    */
-  const strayReads = gSchema.query("strayReads", ledger.layer).rule((r) => {
+  const strayReads = g.query("strayReads", ledger.layer).rule((r) => {
     const { item, n, path, r: read, section, testPackage } = r.vars({ stray: CatSectionReadItem }).stray;
 
     return r
@@ -87,7 +87,7 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
   /**
    * Each read that left out an item of its section's pool.
    */
-  const missingReads = gSchema.query("missingReads", ledger.layer).rule((r) => {
+  const missingReads = g.query("missingReads", ledger.layer).rule((r) => {
     const { n, path, r: read, section, testPackage } = r.vars({ missing: CatSectionRead }).missing;
     const { item } = r.vars({ unread: AdaptivePoolItem }).unread;
 
@@ -101,23 +101,23 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
   /**
    * Each read whose items are, as a set, exactly its section's pool.
    */
-  const agreeingReads = gSchema.query("agreeingReads", ledger.layer).rule((r) => {
+  const agreeingReads = g.query("agreeingReads", ledger.layer).rule((r) => {
     const { n, path, r: read, section, testPackage } = r.vars({ agreeing: CatSectionRead }).agreeing;
 
     return r
       .atom(CatSectionRead, { n, path, r: read, section, testPackage })
       .select(
-        gSchema.and(r.antijoin(strayReads.bind({}), { n, path, r: read, section, testPackage }),
+        g.and(r.antijoin(strayReads.bind({}), { n, path, r: read, section, testPackage }),
         r.antijoin(missingReads.bind({}), { n, path, r: read, section, testPackage })),
       )
       .project({ n, path, r: read, section, testPackage });
   });
-  const CatPoolAgreement = gSchema.derivedRelation("CatPoolAgreement", (r) => { const source = agreeingReads.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { n: row.n, path: row.path, r: row.r, section: row.section, testPackage: row.testPackage }).project({ n: row.n, path: row.path, r: row.r, section: row.section, testPackage: row.testPackage }) });
+  const CatPoolAgreement = g.derivedRelation("CatPoolAgreement", (r) => { const source = agreeingReads.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { n: row.n, path: row.path, r: row.r, section: row.section, testPackage: row.testPackage }).project({ n: row.n, path: row.path, r: row.r, section: row.section, testPackage: row.testPackage }) });
 
   /**
    * Each registration's latest read, by its number.
    */
-  const latestReads = gSchema.query("latestReads", ledger.layer).rule((r) => {
+  const latestReads = g.query("latestReads", ledger.layer).rule((r) => {
     const { n, path, r: read, section, testPackage } = r.vars({ latest: CatSectionRead }).latest;
 
     return r
@@ -125,7 +125,7 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
       .project({ n, path, r: r.max(read), section, testPackage });
   });
 
-  const CatSectionUsable = gSchema.derivedRelation(
+  const CatSectionUsable = g.derivedRelation(
     "CatSectionUsable",
     (r) => {
       const { n, path, section, testPackage } = r.vars({ usable: CatSection }).usable;
@@ -151,20 +151,20 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
   const laws = [
     named(
       "Read after registration",
-      gSchema.tupleConstraint("Read_holds_an_item", gSchema.hidden, CatReadItemless, (a) => gSchema.lt(a.n, a.n)),
+      g.tupleConstraint("Read_holds_an_item", g.hidden, CatReadItemless, (a) => g.lt(a.n, a.n)),
     ),
     named(
       "Usage data and metadata as referenced",
-      gSchema.inclusion(
-        "CatUsagedataOwed_in_CatSectionRequestUsagedata", gSchema.hidden, gSchema.on(CatUsagedataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatUsagedataOwed_in_CatSectionRequestUsagedata", g.hidden, g.on(CatUsagedataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
-      gSchema.inclusion(
-        "CatMetadataOwed_in_CatSectionRequestMetadata", gSchema.hidden, gSchema.on(CatMetadataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatMetadataOwed_in_CatSectionRequestMetadata", g.hidden, g.on(CatMetadataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
   ] as const;
@@ -180,7 +180,7 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
  * most {@link identifierBytes} UTF-8 bytes, the bound of every key text the ledger holds, which the
  * answer's check holds before any row is written (`#ledger/cat/validate.ts` `luidForm`).
  */
-export const catLuid = named("LUID bound", gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), identifierBytes));
+export const catLuid = named("LUID bound", g.str.matchingWithin(g.regexDotAll("^.+$"), identifierBytes));
 
 /**
  * The key fields of a registration's section, the child of its clock: the test document's path,
@@ -214,100 +214,101 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
 
   const section = {
     path: Document.heading.path,
-    section: gSchema.natural,
+    section: g.natural,
     testPackage: Package.heading.package,
   } as const;
-  const registered = { ...section, n: gSchema.natural } as const;
+  const registered = { ...section, n: g.natural } as const;
   const engine = CatEngine.one;
 
   /**
    * The registration, the key every relation keyed by a registration sits under (all but
    * `CatSectionMoment`, keyed by its section): bulk, as a call may write many registrations at once
-   * and atomically; its first insert at a key not its only one, a registration's later reads, ends
+   * and atomically, at the grain of one test document (`testPackage`, `path`), so a call registering a test's sections
+   * takes one lock and calls over other tests run beside it; its first insert at a key not its only one, a registration's later reads, ends
    * and incidents inserted there after it; and its rows kept, none erased. Each is v1's unsealed
    * `g.unit("CatRegistration", registered, "bulk")`, which had no erasure.
    */
-  const CatRegistration = gSchema.lockGroup("CatRegistration", registered, gSchema.anyFirstInsert, gSchema.bulk, gSchema.kept);
+  const CatRegistration = g.lockGroup("CatRegistration", registered, g.anyFirstInsert, g.bulk({ by: ["testPackage", "path"] }), g.kept);
 
   const CatSectionMoment = named(
     "Every moment the registration's",
-    gSchema.relation(
+    g.relation(
       "CatSectionMoment",
-      { ...section, at: gSchema.transactionTime, ends: gSchema.bool, n: gSchema.natural, w: gSchema.natural },
+      { ...section, at: g.transactionTime, ends: g.bool, n: g.natural, w: g.natural },
       (r) => [r.path, r.section, r.testPackage, r.at],
     ),
   );
   const CatSectionRequest = named(
     "Registrations in turn",
-    gSchema.relationUnder(CatRegistration, 
+    g.relationUnder(CatRegistration, 
       "CatSectionRequest",
-      { ...registered, at: gSchema.transactionTime, configuration: gSchema.sha256, created: gSchema.bool, engine },
+      { ...registered, at: g.transactionTime, configuration: g.sha256, created: g.bool, engine },
       (r) => [r.path, r.section, r.testPackage, r.n],
     ),
   );
   const CatSectionRequestUsagedata = named(
     "Usage data and metadata as referenced",
-    gSchema.relationUnder(CatRegistration, "CatSectionRequestUsagedata", { ...registered, digest: gSchema.sha256 }, (r) => [r.path, r.section, r.testPackage, r.n]),
+    g.relationUnder(CatRegistration, "CatSectionRequestUsagedata", { ...registered, digest: g.sha256 }, (r) => [r.path, r.section, r.testPackage, r.n]),
   );
   const CatSectionRequestMetadata = named(
     "Usage data and metadata as referenced",
-    gSchema.relationUnder(CatRegistration, "CatSectionRequestMetadata", { ...registered, digest: gSchema.sha256 }, (r) => [r.path, r.section, r.testPackage, r.n]),
+    g.relationUnder(CatRegistration, "CatSectionRequestMetadata", { ...registered, digest: g.sha256 }, (r) => [r.path, r.section, r.testPackage, r.n]),
   );
   const CatSection = named(
     "Section answers its request",
-    gSchema.relationUnder(CatRegistration, "CatSection", { ...registered, engine, identifier: catLuid }, (r) => [r.path, r.section, r.testPackage, r.n]),
+    g.relationUnder(CatRegistration, "CatSection", { ...registered, engine, identifier: catLuid }, (r) => [r.path, r.section, r.testPackage, r.n]),
   );
   const CatSectionRead = named(
     "Read after registration",
-    gSchema.relationUnder(CatRegistration, "CatSectionRead", { ...registered, at: gSchema.transactionTime, r: gSchema.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
+    g.relationUnder(CatRegistration, "CatSectionRead", { ...registered, at: g.transactionTime, r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
   );
   const CatSectionReadItem = named(
     "Read after registration",
-    gSchema.relationUnder(CatRegistration, "CatSectionReadItem", { ...registered, item: QtiIdentifier, r: gSchema.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r, r.item]),
+    g.relationUnder(CatRegistration, "CatSectionReadItem", { ...registered, item: QtiIdentifier, r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r, r.item]),
   );
   const CatSectionReadSection = named(
     "Read after registration",
-    gSchema.relationUnder(CatRegistration, "CatSectionReadSection", { ...registered, configuration: gSchema.sha256, r: gSchema.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
+    g.relationUnder(CatRegistration, "CatSectionReadSection", { ...registered, configuration: g.sha256, r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
   );
   const CatSectionReadUsagedata = named(
     "Read after registration",
-    gSchema.relationUnder(CatRegistration, "CatSectionReadUsagedata", { ...registered, digest: gSchema.sha256, r: gSchema.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
+    g.relationUnder(CatRegistration, "CatSectionReadUsagedata", { ...registered, digest: g.sha256, r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
   );
   const CatSectionReadMetadata = named(
     "Read after registration",
-    gSchema.relationUnder(CatRegistration, "CatSectionReadMetadata", { ...registered, digest: gSchema.sha256, r: gSchema.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
+    g.relationUnder(CatRegistration, "CatSectionReadMetadata", { ...registered, digest: g.sha256, r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
   );
   const CatSectionEnd = named(
     "Registration ended once",
-    gSchema.relationUnder(CatRegistration, 
+    g.relationUnder(CatRegistration, 
       "CatSectionEnd",
-      { ...registered, at: gSchema.transactionTime, by: CatSectionEndBy.one },
+      { ...registered, at: g.transactionTime, by: CatSectionEndBy.one },
       (r) => [r.path, r.section, r.testPackage, r.n],
     ),
   );
   const CatSectionIncident = named(
     "Incident of a registration",
-    gSchema.relationUnder(CatRegistration, 
+    g.relationUnder(CatRegistration, 
       "CatSectionIncident",
       {
         ...registered,
-        at: gSchema.transactionTime,
-        i: gSchema.natural,
+        at: g.transactionTime,
+        i: g.natural,
         kind: CatIncidentKind.one,
         operation: CatOperation.one,
-        status: gSchema.bool,
+        status: g.bool,
       },
       (r) => [r.path, r.section, r.testPackage, r.n, r.i],
     ),
   );
   const CatSectionIncidentStatus = named(
     "Incident of a registration",
-    gSchema.relationUnder(CatRegistration, 
+    g.relationUnder(CatRegistration, 
       "CatSectionIncidentStatus",
       {
         ...registered,
         codeMajor: CodeMajor.one,
-        i: gSchema.natural,
+        i: g.natural,
         severity: Severity.one,
       },
       (r) => [r.path, r.section, r.testPackage, r.n, r.i],
@@ -315,21 +316,21 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
   );
   const CatSectionIncidentMinor = named(
     "Incident of a registration",
-    gSchema.relationUnder(CatRegistration, 
+    g.relationUnder(CatRegistration, 
       "CatSectionIncidentMinor",
-      { ...registered, field: anyText, i: gSchema.natural, m: gSchema.natural, value: CodeMinor.one },
+      { ...registered, field: anyText, i: g.natural, m: g.natural, value: CodeMinor.one },
       (r) => [r.path, r.section, r.testPackage, r.n, r.i, r.m],
     ),
   );
   const CatSectionIncidentDescription = named(
     "Incident of a registration",
-    gSchema.relationUnder(CatRegistration, "CatSectionIncidentDescription", { ...registered, i: gSchema.natural, text: anyText }, (r) => [r.path, r.section, r.testPackage, r.n, r.i]),
+    g.relationUnder(CatRegistration, "CatSectionIncidentDescription", { ...registered, i: g.natural, text: anyText }, (r) => [r.path, r.section, r.testPackage, r.n, r.i]),
   );
   const CatSectionIncidentInvalid = named(
     "Incident of a registration",
-    gSchema.relationUnder(CatRegistration, 
+    g.relationUnder(CatRegistration, 
       "CatSectionIncidentInvalid",
-      { ...registered, i: gSchema.natural, rule: CatInvalidRule.one },
+      { ...registered, i: g.natural, rule: CatInvalidRule.one },
       (r) => [r.path, r.section, r.testPackage, r.n, r.i],
     ),
   );
@@ -360,8 +361,8 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
    * @returns The side.
    */
   const refOf = (role: CatFileRole) =>
-    gSchema.on(
-      gSchema.select(AdaptiveRef, (a) => gSchema.eq(a.role, AdaptiveRefRole.value[role])), (x) => [x.package, x.path, x.section]);
+    g.on(
+      g.select(AdaptiveRef, (a) => g.eq(a.role, AdaptiveRefRole.value[role])), (x) => [x.package, x.path, x.section]);
 
   /**
    * An incident of one kind, by its key.
@@ -370,38 +371,38 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
    * @returns The side.
    */
   const incidentOf = (kind: CatIncidentKindTerm) =>
-    gSchema.on(
-      gSchema.select(CatSectionIncident, (c) => gSchema.eq(c.kind, CatIncidentKind.value[kind])), (x) => [x.testPackage, x.path, x.section, x.n, x.i]);
+    g.on(
+      g.select(CatSectionIncident, (c) => g.eq(c.kind, CatIncidentKind.value[kind])), (x) => [x.testPackage, x.path, x.section, x.n, x.i]);
 
   /**
    * A section's writes that ended their registration, by registration and moment.
    */
-  const endingWrites = gSchema.select(CatSectionMoment, (m) => m.ends);
+  const endingWrites = g.select(CatSectionMoment, (m) => m.ends);
 
   /**
    * A section's writes that did not end their registration, by registration and moment.
    */
-  const livingWrites = gSchema.select(CatSectionMoment, (m) => gSchema.not(m.ends));
+  const livingWrites = g.select(CatSectionMoment, (m) => g.not(m.ends));
 
   /**
    * A section's requests that `createSection` answered with a section, by registration.
    */
-  const createdRequests = gSchema.select(CatSectionRequest, (q) => q.created);
+  const createdRequests = g.select(CatSectionRequest, (q) => q.created);
 
   /**
    * A section's requests that `createSection` answered with none, by registration.
    */
-  const uncreatedRequests = gSchema.select(CatSectionRequest, (q) => gSchema.not(q.created));
+  const uncreatedRequests = g.select(CatSectionRequest, (q) => g.not(q.created));
 
   /**
    * A section's registrations that ended `failed`, by registration.
    */
-  const failedEnds = gSchema.select(CatSectionEnd, (e) => gSchema.eq(e.by, CatSectionEndBy.value.failed));
+  const failedEnds = g.select(CatSectionEnd, (e) => g.eq(e.by, CatSectionEndBy.value.failed));
 
   /**
    * A section's incidents that carry a status, by incident.
    */
-  const statusIncidents = gSchema.select(CatSectionIncident, (c) => c.status);
+  const statusIncidents = g.select(CatSectionIncident, (c) => c.status);
 
   /**
    * The section operations, a registration's incidents' (`catSectionOperationTerms`), first and
@@ -413,335 +414,337 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     CatRegistration,
     named(
       "Every moment the registration's",
-      gSchema.key("CatSectionMoment_key", gSchema.hidden, gSchema.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.w])),
+      g.key("CatSectionMoment_key", g.hidden, g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.w])),
     ),
     named(
       "Every moment the registration's",
-      gSchema.tupleConstraint("Write_from_one", gSchema.hidden, CatSectionMoment, (m) => gSchema.ge(m.w, 1n)),
+      g.tupleConstraint("Write_from_one", g.hidden, CatSectionMoment, (m) => g.ge(m.w, 1n)),
     ),
     named(
       "Every moment the registration's",
-      gSchema.inclusion(
-        "CatSectionMoment_in_CatSectionRequest", gSchema.hidden, gSchema.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
-      ),
-    ),
-    named(
-      "Every moment the registration's",
-      gSchema.inclusion(
-        "CatSectionRequest_in_CatSectionMoment_where", gSchema.hidden, gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
-        gSchema.on(
-          gSchema.select(CatSectionMoment, (m) => gSchema.eq(m.w, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+      g.inclusion(
+        "CatSectionMoment_in_CatSectionRequest", g.hidden, g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Every moment the registration's",
-      gSchema.inclusion(
-        "CatSectionIncident_in_CatSectionMoment", gSchema.hidden, gSchema.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
-        gSchema.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+      g.inclusion(
+        "CatSectionRequest_in_CatSectionMoment_where", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        g.on(
+          g.select(CatSectionMoment, (m) => g.eq(m.w, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+      ),
+    ),
+    named(
+      "Every moment the registration's",
+      g.inclusion(
+        "CatSectionIncident_in_CatSectionMoment", g.hidden, g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "CatSectionMoment_where_in_livingWrites", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionMoment, (m) => gSchema.gt(m.w, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, gSchema.pred(x.w)]),
-        gSchema.on(livingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.w]),
+      g.inclusion(
+        "CatSectionMoment_where_in_livingWrites", g.hidden, g.on(
+          g.select(CatSectionMoment, (m) => g.gt(m.w, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, g.pred(x.w)]),
+        g.on(livingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.w]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "CatSectionRead_testPackage_path_section_n_at_in_livingWrites", gSchema.hidden, gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
-        gSchema.on(livingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+      g.inclusion(
+        "CatSectionRead_testPackage_path_section_n_at_in_livingWrites", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        g.on(livingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites", gSchema.hidden, gSchema.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
-        gSchema.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+      g.inclusion(
+        "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites", g.hidden, g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        g.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "endingWrites_testPackage_path_section_n_in_CatSectionEnd", gSchema.hidden, gSchema.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "endingWrites_testPackage_path_section_n_in_CatSectionEnd", g.hidden, g.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Registrations in turn",
-      gSchema.tupleConstraint("Registration_from_one", gSchema.hidden, CatSectionRequest, (q) => gSchema.ge(q.n, 1n)),
+      g.tupleConstraint("Registration_from_one", g.hidden, CatSectionRequest, (q) => g.ge(q.n, 1n)),
     ),
     named(
       "Registrations in turn",
-      gSchema.inclusion(
-        "CatSectionRequest_where_in_CatSectionEnd", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionRequest, (q) => gSchema.gt(q.n, 1n)), (x) => [x.testPackage, x.path, x.section, gSchema.pred(x.n)]),
-        gSchema.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatSectionRequest_where_in_CatSectionEnd", g.hidden, g.on(
+          g.select(CatSectionRequest, (q) => g.gt(q.n, 1n)), (x) => [x.testPackage, x.path, x.section, g.pred(x.n)]),
+        g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Engine of its ref",
-      gSchema.inclusion(
-        "CatSectionRequest_in_CatSectionEngine", gSchema.hidden, gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.engine]),
-        gSchema.on(CatSectionEngine, (x) => [x.package, x.path, x.section, x.engine]),
+      g.inclusion(
+        "CatSectionRequest_in_CatSectionEngine", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.engine]),
+        g.on(CatSectionEngine, (x) => [x.package, x.path, x.section, x.engine]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
-      gSchema.inclusion(
-        "CatSectionRequestUsagedata_in_CatSectionRequest", gSchema.hidden, gSchema.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatSectionRequestUsagedata_in_CatSectionRequest", g.hidden, g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
-      gSchema.inclusion(
-        "CatSectionRequestMetadata_in_CatSectionRequest", gSchema.hidden, gSchema.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatSectionRequestMetadata_in_CatSectionRequest", g.hidden, g.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
-      gSchema.inclusion(
-        "CatSectionRequestUsagedata_in_usagedata", gSchema.hidden, gSchema.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section]),
+      g.inclusion(
+        "CatSectionRequestUsagedata_in_usagedata", g.hidden, g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section]),
         refOf("usagedata"),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
-      gSchema.inclusion(
-        "CatSectionRequestMetadata_testPackage_path_section_in_metadata", gSchema.hidden, gSchema.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section]),
+      g.inclusion(
+        "CatSectionRequestMetadata_testPackage_path_section_in_metadata", g.hidden, g.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section]),
         refOf("metadata"),
       ),
     ),
     named(
       "Section answers its request",
-      gSchema.inclusion(
-        "CatSection_testPackage_path_section_n_engine_in_createdRequests", gSchema.hidden, gSchema.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
-        gSchema.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
+      g.inclusion(
+        "CatSection_testPackage_path_section_n_engine_in_createdRequests", g.hidden, g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
+        g.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
       ),
     ),
     named(
       "Section answers its request",
-      gSchema.inclusion(
-        "createdRequests_testPackage_path_section_n_in_CatSection", gSchema.hidden, gSchema.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "createdRequests_testPackage_path_section_n_in_CatSection", g.hidden, g.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Section answers its request",
-      gSchema.inclusion(
-        "uncreatedRequests_testPackage_path_section_n_in_failedEnds", gSchema.hidden, gSchema.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "uncreatedRequests_testPackage_path_section_n_in_failedEnds", g.hidden, g.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
-    named("Section LUID unique", gSchema.key("CatSection_engine_identifier_key", gSchema.hidden, gSchema.on(CatSection, (x) => [x.engine, x.identifier]))),
+    named("Section LUID unique", g.key("CatSection_engine_identifier_key", g.hidden, g.on(CatSection, (x) => [x.engine, x.identifier]))),
     named(
       "Read after registration",
-      gSchema.inclusion(
-        "CatSectionRead_testPackage_path_section_n_in_CatSection", gSchema.hidden, gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
-      ),
-    ),
-    named(
-      "Read after registration",
-      gSchema.tupleConstraint("Read_from_one", gSchema.hidden, CatSectionRead, (r) => gSchema.ge(r.r, 1n)),
-    ),
-    named(
-      "Read after registration",
-      gSchema.inclusion(
-        "CatSectionRead_where_in_CatSectionRead", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionRead, (r) => gSchema.gt(r.r, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, gSchema.pred(x.r)]),
-        gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      g.inclusion(
+        "CatSectionRead_testPackage_path_section_n_in_CatSection", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Read after registration",
-      gSchema.inclusion(
-        "CatSectionReadItem_in_CatSectionRead", gSchema.hidden, gSchema.on(CatSectionReadItem, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
-        gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      g.tupleConstraint("Read_from_one", g.hidden, CatSectionRead, (r) => g.ge(r.r, 1n)),
+    ),
+    named(
+      "Read after registration",
+      g.inclusion(
+        "CatSectionRead_where_in_CatSectionRead", g.hidden, g.on(
+          g.select(CatSectionRead, (r) => g.gt(r.r, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, g.pred(x.r)]),
+        g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
-      gSchema.inclusion(
-        "CatSectionReadSection_in_CatSectionRead", gSchema.hidden, gSchema.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
-        gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      g.inclusion(
+        "CatSectionReadItem_in_CatSectionRead", g.hidden, g.on(CatSectionReadItem, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
-      gSchema.inclusion(
-        "CatSectionReadUsagedata_in_CatSectionRead", gSchema.hidden, gSchema.on(CatSectionReadUsagedata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
-        gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      g.inclusion(
+        "CatSectionReadSection_in_CatSectionRead", g.hidden, g.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
-      gSchema.inclusion(
-        "CatSectionReadMetadata_in_CatSectionRead", gSchema.hidden, gSchema.on(CatSectionReadMetadata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
-        gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      g.inclusion(
+        "CatSectionReadUsagedata_in_CatSectionRead", g.hidden, g.on(CatSectionReadUsagedata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
-      gSchema.inclusion(
-        "CatSectionRead_in_CatSectionReadSection", gSchema.hidden, gSchema.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
-        gSchema.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      g.inclusion(
+        "CatSectionReadMetadata_in_CatSectionRead", g.hidden, g.on(CatSectionReadMetadata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.inclusion(
+        "CatSectionRead_in_CatSectionReadSection", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        g.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Registration ended once",
-      gSchema.inclusion(
-        "CatSectionEnd_testPackage_path_section_n_in_CatSectionRequest", gSchema.hidden, gSchema.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatSectionEnd_testPackage_path_section_n_in_CatSectionRequest", g.hidden, g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Registration ended once",
-      gSchema.inclusion(
-        "CatSectionEnd_where_testPackage_path_section_n_in_CatSection", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionEnd, (e) => gSchema.isIn(e.by, CatSectionEndBy.value.retired, CatSectionEndBy.value.unknown)), (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatSectionEnd_where_testPackage_path_section_n_in_CatSection", g.hidden, g.on(
+          g.select(CatSectionEnd, (e) => g.isIn(e.by, [CatSectionEndBy.value.retired, CatSectionEndBy.value.unknown])), (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Registration ended once",
-      gSchema.inclusion(
-        "failedEnds_testPackage_path_section_n_in_uncreatedRequests", gSchema.hidden, gSchema.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "failedEnds_testPackage_path_section_n_in_uncreatedRequests", g.hidden, g.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Incident of a registration",
-      gSchema.inclusion(
-        "CatSectionIncident_in_CatSectionRequest", gSchema.hidden, gSchema.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n]),
-        gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
+      g.inclusion(
+        "CatSectionIncident_in_CatSectionRequest", g.hidden, g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n]),
+        g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Incident of a registration",
-      gSchema.tupleConstraint("Incident_from_one", gSchema.hidden, CatSectionIncident, (c) => gSchema.ge(c.i, 1n)),
+      g.tupleConstraint("Incident_from_one", g.hidden, CatSectionIncident, (c) => g.ge(c.i, 1n)),
     ),
     named(
       "Incident of a registration",
-      gSchema.inclusion(
-        "CatSectionIncident_where_in_CatSectionIncident", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionIncident, (c) => gSchema.gt(c.i, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, gSchema.pred(x.i)]),
-        gSchema.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncident_where_in_CatSectionIncident", g.hidden, g.on(
+          g.select(CatSectionIncident, (c) => g.gt(c.i, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, g.pred(x.i)]),
+        g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Incident of a registration",
-      gSchema.tupleConstraint("Incident_of_a_section_operation", gSchema.hidden, CatSectionIncident, (c) =>
-        gSchema.isIn(
+      g.tupleConstraint("Incident_of_a_section_operation", g.hidden, CatSectionIncident, (c) =>
+        g.isIn(
           c.operation,
-          CatOperation.value[firstSectionOperation],
-          ...otherSectionOperations.map((t) => CatOperation.value[t]),
+          [
+            CatOperation.value[firstSectionOperation],
+            ...otherSectionOperations.map((t) => CatOperation.value[t]),
+          ],
         ),
       ),
     ),
     named(
       "Incident of a registration",
-      gSchema.inclusion(
-        "CatSectionIncidentInvalid_in_CatSectionIncident", gSchema.hidden, gSchema.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentInvalid_in_CatSectionIncident", g.hidden, g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Incident of a registration",
-      gSchema.tupleConstraint("Minor_from_one", gSchema.hidden, CatSectionIncidentMinor, (c) => gSchema.ge(c.m, 1n)),
+      g.tupleConstraint("Minor_from_one", g.hidden, CatSectionIncidentMinor, (c) => g.ge(c.m, 1n)),
     ),
     named(
       "Incident of a registration",
-      gSchema.inclusion(
-        "CatSectionIncidentMinor_where_in_CatSectionIncidentMinor", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionIncidentMinor, (c) => gSchema.gt(c.m, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, x.i, gSchema.pred(x.m)]),
-        gSchema.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i, x.m]),
+      g.inclusion(
+        "CatSectionIncidentMinor_where_in_CatSectionIncidentMinor", g.hidden, g.on(
+          g.select(CatSectionIncidentMinor, (c) => g.gt(c.m, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, x.i, g.pred(x.m)]),
+        g.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i, x.m]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSectionIncidentStatus_in_statusIncidents", gSchema.hidden, gSchema.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentStatus_in_statusIncidents", g.hidden, g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "statusIncidents_in_CatSectionIncidentStatus", gSchema.hidden, gSchema.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "statusIncidents_in_CatSectionIncidentStatus", g.hidden, g.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSectionIncidentInvalid_where_in_CatSectionIncident_where", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionIncidentInvalid, (v) => gSchema.eq(v.rule, CatInvalidRule.value.statusTerm)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(
-          gSchema.select(CatSectionIncident, (c) => gSchema.not(c.status)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentInvalid_where_in_CatSectionIncident_where", g.hidden, g.on(
+          g.select(CatSectionIncidentInvalid, (v) => g.eq(v.rule, CatInvalidRule.value.statusTerm)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(
+          g.select(CatSectionIncident, (c) => g.not(c.status)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSectionIncidentMinor_in_CatSectionIncidentStatus", gSchema.hidden, gSchema.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentMinor_in_CatSectionIncidentStatus", g.hidden, g.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSectionIncidentDescription_in_CatSectionIncidentStatus", gSchema.hidden, gSchema.on(CatSectionIncidentDescription, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentDescription_in_CatSectionIncidentStatus", g.hidden, g.on(CatSectionIncidentDescription, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSectionIncidentInvalid_where_in_CatSectionIncidentStatus", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSectionIncidentInvalid, (v) => gSchema.ne(v.rule, CatInvalidRule.value.statusTerm)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
-        gSchema.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentInvalid_where_in_CatSectionIncidentStatus", g.hidden, g.on(
+          g.select(CatSectionIncidentInvalid, (v) => g.ne(v.rule, CatInvalidRule.value.statusTerm)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "warning_in_CatSectionIncidentStatus_where", gSchema.hidden, incidentOf("warning"),
-        gSchema.on(
-          gSchema.select(CatSectionIncidentStatus, (s) =>
-            gSchema.and(gSchema.eq(s.codeMajor, CodeMajor.value.success), gSchema.eq(s.severity, Severity.value.warning)),
+      g.inclusion(
+        "warning_in_CatSectionIncidentStatus_where", g.hidden, incidentOf("warning"),
+        g.on(
+          g.select(CatSectionIncidentStatus, (s) =>
+            g.and(g.eq(s.codeMajor, CodeMajor.value.success), g.eq(s.severity, Severity.value.warning)),
           ), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "failure_in_CatSectionIncidentStatus_where", gSchema.hidden, incidentOf("failure"),
-        gSchema.on(
-          gSchema.select(CatSectionIncidentStatus, (s) =>
-            gSchema.and(
-              gSchema.isIn(s.codeMajor, CodeMajor.value.failure, CodeMajor.value.unsupported),
-              gSchema.isIn(s.severity, Severity.value.status, Severity.value.error),
+      g.inclusion(
+        "failure_in_CatSectionIncidentStatus_where", g.hidden, incidentOf("failure"),
+        g.on(
+          g.select(CatSectionIncidentStatus, (s) =>
+            g.and(
+              g.isIn(s.codeMajor, [CodeMajor.value.failure, CodeMajor.value.unsupported]),
+              g.isIn(s.severity, [Severity.value.status, Severity.value.error]),
             ),
           ), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "invalid_in_CatSectionIncidentInvalid", gSchema.hidden, incidentOf("invalid"),
-        gSchema.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "invalid_in_CatSectionIncidentInvalid", g.hidden, incidentOf("invalid"),
+        g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSectionIncidentInvalid_in_invalid", gSchema.hidden, gSchema.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+      g.inclusion(
+        "CatSectionIncidentInvalid_in_invalid", g.hidden, g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         incidentOf("invalid"),
       ),
     ),

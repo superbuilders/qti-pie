@@ -29,7 +29,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
@@ -65,7 +65,7 @@ export const gradedLawsOf = <const Root extends string, const Learner extends An
   /**
    * Each save naming no admission: none where every save was admitted.
    */
-  const UnadmittedSave = gSchema.derivedRelation(
+  const UnadmittedSave = g.derivedRelation(
     "UnadmittedSave",
     (r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ unadmitted: ResponseSnapshot }).unadmitted;
@@ -73,11 +73,11 @@ export const gradedLawsOf = <const Root extends string, const Learner extends An
       return r
         .atom(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
         .select(
-          gSchema.and(r.antijoin(SavedOn, { at, child, package: pkg, path, stage }),
+          g.and(r.antijoin(SavedOn, { at, child, package: pkg, path, stage }),
           r.antijoin(SavedFirst, { at, child, package: pkg, path, stage })),
         )
         .project({
-          admitted: gSchema.bool.of(false),
+          admitted: g.bool.of(false),
           at,
           child,
           package: pkg,
@@ -88,7 +88,7 @@ export const gradedLawsOf = <const Root extends string, const Learner extends An
   );
 
   /** The rules of MovedUnderSave, one per arm of its union. */
-const MovedUnderSaveRules = gSchema
+const MovedUnderSaveRules = g
       .query("MovedUnderSaveRules", ledger.layer)
       .rule((r) => {
         const { child, stage, package: pkg, path, at, prior } = r.vars({ savedOn: SavedOn }).savedOn;
@@ -104,7 +104,7 @@ const MovedUnderSaveRules = gSchema
             path,
             stage,
           })
-          .select(gSchema.and(gSchema.gt(between, prior), gSchema.lt(between, at)))
+          .select(g.and(g.gt(between, prior), g.lt(between, at)))
           .project({ at, between, child, package: pkg, path, stage });
       })
       .rule((r) => {
@@ -121,7 +121,7 @@ const MovedUnderSaveRules = gSchema
             path,
             stage,
           })
-          .select(gSchema.lt(between, at))
+          .select(g.lt(between, at))
           .project({ at, between, child, package: pkg, path, stage });
       })
 
@@ -129,13 +129,13 @@ const MovedUnderSaveRules = gSchema
    * Each attempt between a save and the attempt its admission read, or before a save admitted on
    * none: none where every save was admitted on its session's latest attempt.
    */
-  const MovedUnderSave = gSchema.derivedRelation("MovedUnderSave", (r) => { const source = MovedUnderSaveRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const MovedUnderSave = g.derivedRelation("MovedUnderSave", (r) => { const source = MovedUnderSaveRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }) });
 
   /**
    * Each save of an item session later than the save one of its attempts submitted: none where
    * every attempt submitted its session's latest save.
    */
-  const LaterSave = gSchema.derivedRelation(
+  const LaterSave = g.derivedRelation(
     "LaterSave",
     (r) => {
       const { child, stage, package: pkg, path, at, saved } = r.vars({ submitted: SubmittedSave }).submitted;
@@ -144,7 +144,7 @@ const MovedUnderSaveRules = gSchema
       return r
         .atom(SubmittedSave, { at, child, package: pkg, path, saved, stage })
         .atom(ResponseSnapshot, { at: later, child, kind: "save", package: pkg, path, stage })
-        .select(gSchema.gt(later, saved))
+        .select(g.gt(later, saved))
         .project({ at, child, later, package: pkg, path, saved, stage });
     },
   );
@@ -153,7 +153,7 @@ const MovedUnderSaveRules = gSchema
    * Each attempt neither processed nor waiting on a demand: none where every write of an attempt
    * graded it.
    */
-  const UngradedAttempt = gSchema.derivedRelation(
+  const UngradedAttempt = g.derivedRelation(
     "UngradedAttempt",
     (r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ ungraded: ResponseSnapshot }).ungraded;
@@ -161,13 +161,13 @@ const MovedUnderSaveRules = gSchema
       return r
         .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
         .select(
-          gSchema.and(r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
+          g.and(r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
           r.antijoin(ApplicationDemand, { at, child, package: pkg, path, stage })),
         )
         .project({
           at,
           child,
-          graded: gSchema.bool.of(false),
+          graded: g.bool.of(false),
           package: pkg,
           path,
           stage,
@@ -176,7 +176,7 @@ const MovedUnderSaveRules = gSchema
   );
 
   /** The rules of SkippedPredecessor, one per arm of its union. */
-const SkippedPredecessorRules = gSchema
+const SkippedPredecessorRules = g
       .query("SkippedPredecessorRules", ledger.layer)
       .rule((r) => {
         const { child, stage, package: pkg, path, at, prior } = r.vars({ gradedOn: GradedOn }).gradedOn;
@@ -185,7 +185,7 @@ const SkippedPredecessorRules = gSchema
         return r
           .atom(GradedOn, { at, child, package: pkg, path, prior, stage })
           .atom(ProcessedAttempt, { at: between, child, package: pkg, path, stage })
-          .select(gSchema.and(gSchema.gt(between, prior), gSchema.lt(between, at)))
+          .select(g.and(g.gt(between, prior), g.lt(between, at)))
           .project({ at, between, child, package: pkg, path, stage });
       })
       .rule((r) => {
@@ -195,7 +195,7 @@ const SkippedPredecessorRules = gSchema
         return r
           .atom(GradedFirst, { at, child, package: pkg, path, stage })
           .atom(ProcessedAttempt, { at: between, child, package: pkg, path, stage })
-          .select(gSchema.lt(between, at))
+          .select(g.lt(between, at))
           .project({ at, between, child, package: pkg, path, stage });
       })
 
@@ -203,14 +203,14 @@ const SkippedPredecessorRules = gSchema
    * Each processed attempt between a graded attempt and the predecessor its grade followed, or
    * before an attempt graded on none: none where every grade followed its session's latest.
    */
-  const SkippedPredecessor = gSchema.derivedRelation("SkippedPredecessor", (r) => { const source = SkippedPredecessorRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const SkippedPredecessor = g.derivedRelation("SkippedPredecessor", (r) => { const source = SkippedPredecessorRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, between: row.between, child: row.child, package: row.package, path: row.path, stage: row.stage }) });
 
   /**
    * Each attempt waiting on a demand with an earlier one of its item session waiting too: none
    * where a session holds at most one pending attempt, since no grade follows a pending
    * predecessor.
    */
-  const PendingTwice = gSchema.derivedRelation(
+  const PendingTwice = g.derivedRelation(
     "PendingTwice",
     (r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ laterPending: ApplicationDemand }).laterPending;
@@ -220,7 +220,7 @@ const SkippedPredecessorRules = gSchema
         .atom(ApplicationDemand, { at, child, package: pkg, path, stage })
         .atom(ApplicationDemand, { at: earlier, child, package: pkg, path, stage })
         .select(
-          gSchema.and(gSchema.lt(earlier, at),
+          g.and(g.lt(earlier, at),
           r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
           r.antijoin(ProcessedAttempt, { at: earlier, child, package: pkg, path, stage })),
         )
@@ -236,27 +236,27 @@ const SkippedPredecessorRules = gSchema
     laws: [
       named(
         "Graded its latest save",
-        gSchema.tupleConstraint("Graded_latest_save", gSchema.hidden, LaterSave, (l) => gSchema.le(l.later, l.saved)),
+        g.tupleConstraint("Graded_latest_save", g.hidden, LaterSave, (l) => g.le(l.later, l.saved)),
       ),
       named(
         "Graded with its attempt",
-        gSchema.tupleConstraint("Graded_with_attempt", gSchema.hidden, UngradedAttempt, (u) => u.graded),
+        g.tupleConstraint("Graded_with_attempt", g.hidden, UngradedAttempt, (u) => u.graded),
       ),
       named(
         "One pending attempt a session",
-        gSchema.tupleConstraint("One_pending_attempt", gSchema.hidden, PendingTwice, (p) => gSchema.ge(p.earlier, p.at)),
+        g.tupleConstraint("One_pending_attempt", g.hidden, PendingTwice, (p) => g.ge(p.earlier, p.at)),
       ),
       named(
         "Graded on its predecessor",
-        gSchema.tupleConstraint("Graded_on_predecessor", gSchema.hidden, SkippedPredecessor, (s) => gSchema.ge(s.between, s.at)),
+        g.tupleConstraint("Graded_on_predecessor", g.hidden, SkippedPredecessor, (s) => g.ge(s.between, s.at)),
       ),
       named(
         "Saved with its admission",
-        gSchema.tupleConstraint("Saved_with_admission", gSchema.hidden, UnadmittedSave, (u) => u.admitted),
+        g.tupleConstraint("Saved_with_admission", g.hidden, UnadmittedSave, (u) => u.admitted),
       ),
       named(
         "Saved on its session's latest attempt",
-        gSchema.tupleConstraint("Saved_on_latest_attempt", gSchema.hidden, MovedUnderSave, (m) => gSchema.ge(m.between, m.at)),
+        g.tupleConstraint("Saved_on_latest_attempt", g.hidden, MovedUnderSave, (m) => g.ge(m.between, m.at)),
       ),
     ],
     relations: [

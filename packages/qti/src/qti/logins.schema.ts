@@ -23,7 +23,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import type { Level } from "#qti/level.schema.ts";
 import { EntryPath, PackageName } from "#qti/qti/limits.schema.ts";
 import {
@@ -40,7 +40,7 @@ import type { AtopQti, ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.sch
  * A relation a publish inserts: an insert-only relation of `Qti`, of any heading, so a publish over
  * a level above `Qti` inserts it under the level's own relation names.
  */
-type Written = gSchema.Relation<keyof QtiRelations, gSchema.Heading, "insertOnly">;
+type Written = g.Relation<keyof QtiRelations, g.Heading, "insertOnly">;
 
 /**
  * A package's name, its stored texts, its documents and media, which every write inserts.
@@ -151,8 +151,8 @@ export const qtiWrittenRelations = (q: QtiRelations) =>
  * @param q - `Qti`'s relations.
  * @returns The policies, one per relation.
  */
-export const publishPoliciesOf = (q: QtiRelations): readonly gSchema.Policy[] =>
-  qtiWrittenRelations(q).map((relation: Written) => gSchema.policy(relation, gSchema.allTuples));
+export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
+  qtiWrittenRelations(q).map((relation: Written) => g.policy(relation, g.allTuples));
 
 /**
  * A publish's parameters: one relation parameter for each relation it inserts, under the
@@ -160,8 +160,8 @@ export const publishPoliciesOf = (q: QtiRelations): readonly gSchema.Policy[] =>
  * publishes composed by `g.parallel` meet at their parameters by name and type.
  */
 type PublishParams<Rs extends ReadonlyArray<Written>> = {
-  readonly [R in Rs[number] as R["name"]]: R extends gSchema.Relation<string, infer H, "insertOnly">
-    ? ReturnType<typeof gSchema.tuplesOf<H>>
+  readonly [R in Rs[number] as R["name"]]: R extends g.Relation<string, infer H, "insertOnly">
+    ? ReturnType<typeof g.tuplesOf<H>>
     : never;
 };
 
@@ -179,7 +179,7 @@ const publishParamsOf = <const Rs extends ReadonlyArray<Written>>(
    * tuplesOf, which PublishParams maps by type, so the record is exactly PublishParams<Rs>.
    */
   const params = Object.fromEntries(
-    relations.map((relation) => [relation.name, gSchema.tuplesOf(relation)]),
+    relations.map((relation) => [relation.name, g.tuplesOf(relation)]),
   ) as PublishParams<Rs>;
 
   return params;
@@ -209,21 +209,21 @@ const publishOf = <Qs extends QtiRelations, const Rs extends ReadonlyArray<Writt
 ) => {
   const { Package: added } = level.relations;
 
-  return gSchema
+  return g
     .transition(level.layer)
     .params(publishParamsOf(relations))
     .changes((u, p) => [
       ...relations.map((relation) =>
         u.insert(
           relation,
-          (p as Readonly<Record<string, gSchema.RelationParam<gSchema.Heading>>>)[relation.name]!,
+          (p as Readonly<Record<string, g.RelationParam<g.Heading>>>)[relation.name]!,
         ),
       ),
       u.readBack("founded", (q) =>
         q.rule((r) => {
-          const { package: pkg } = r.vars({ founded: gSchema.added(added) }).founded;
+          const { package: pkg } = r.vars({ founded: g.added(added) }).founded;
 
-          return r.atom(gSchema.added(added), { package: pkg }).project({ package: pkg });
+          return r.atom(g.added(added), { package: pkg }).project({ package: pkg });
         }),
       ),
     ]);
@@ -284,37 +284,37 @@ export const insertPackageOf = <Qs extends QtiRelations>(level: Level<Qs>) =>
  * @returns The programs.
  */
 export const publishesOf = <Qs extends QtiRelations>(level: Level<Qs>) => ({
-  insertItemWrite: gSchema.updateProgram(
+  insertItemWrite: g.updateProgram(
     "insertItemWrite",
     level.layer,
-    gSchema.call,
+    g.call,
     insertItemOf(level),
     [],
     [],
     () => [],
   ),
-  insertPackageWrite: gSchema.updateProgram(
+  insertPackageWrite: g.updateProgram(
     "insertPackageWrite",
     level.layer,
-    gSchema.call,
+    g.call,
     insertPackageOf(level),
     [],
     [],
     () => [],
   ),
-  insertStimulusWrite: gSchema.updateProgram(
+  insertStimulusWrite: g.updateProgram(
     "insertStimulusWrite",
     level.layer,
-    gSchema.call,
+    g.call,
     insertStimulusOf(level),
     [],
     [],
     () => [],
   ),
-  insertTestWrite: gSchema.updateProgram(
+  insertTestWrite: g.updateProgram(
     "insertTestWrite",
     level.layer,
-    gSchema.call,
+    g.call,
     insertTestOf(level),
     [],
     [],
@@ -332,9 +332,9 @@ export const publishesOf = <Qs extends QtiRelations>(level: Level<Qs>) => ({
  * @returns The query.
  */
 export const storedContentOf = <L extends AtopQti>(level: L) =>
-  gSchema
+  g
     .query("storedContentOf", level.layer)
-    .params({ digests: gSchema.relationParam({ digest: gSchema.sha256 }) })
+    .params({ digests: g.relationParam({ digest: g.sha256 }) })
     .rule((r, p) => {
       const { digest } = r.vars({ asked: p.digests }).asked;
 
@@ -350,7 +350,7 @@ export const storedContentOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const authorDocumentTextOf = <L extends AtopQti>(level: L) =>
-  gSchema
+  g
     .query("documentTextOf", level.layer)
     .params({ package: PackageName, path: EntryPath })
     .rule((r, p) => {
@@ -372,7 +372,7 @@ export const authorDocumentTextOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const filesOf = <L extends AtopQti>(level: L) =>
-  gSchema
+  g
     .query("filesOf", level.layer)
     .params({ package: PackageName, path: EntryPath })
     .rule((r, p) => {
@@ -393,7 +393,7 @@ export const filesOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const documentsOf = <L extends AtopQti>(level: L) =>
-  gSchema
+  g
     .query("documentsOf", level.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -411,7 +411,7 @@ export const documentsOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const mediaOf = <L extends AtopQti>(level: L) =>
-  gSchema
+  g
     .query("mediaOf", level.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -429,7 +429,7 @@ export const mediaOf = <L extends AtopQti>(level: L) =>
  * @returns The query.
  */
 export const manifestOf = <L extends AtopQti>(level: L) =>
-  gSchema
+  g
     .query("manifestOf", level.layer)
     .params({ package: PackageName })
     .rule((r, p) => {
@@ -522,7 +522,7 @@ export const uploaderAppOf = <Qs extends QtiRelations>(
 ) => {
   const publishes = publishesOf(level);
   const reads = { itemTraitsOf: qti.itemTraitsOf, storedContentOf: storedContentOf(level) };
-  const uploader = gSchema.principal(
+  const uploader = g.principal(
     "uploader",
     level.layer,
     [],
@@ -544,7 +544,7 @@ export const uploaderAppOf = <Qs extends QtiRelations>(
     ...publishes,
     ...reads,
     uploader,
-    uploaderApp: gSchema.loginRole(
+    uploaderApp: g.loginRole(
       "uploader_app",
       level.layer,
       [uploader],
@@ -596,7 +596,7 @@ export const authorSla = 116;
  */
 export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
   const reads = authorReadsOf(level);
-  const author = gSchema.principal(
+  const author = g.principal(
     "author",
     level.layer,
     [],
@@ -612,12 +612,12 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
     [],
     [],
     [
-      gSchema.policy(Content, gSchema.allTuples),
-      gSchema.policy(Document, gSchema.allTuples),
-      gSchema.policy(Media, gSchema.allTuples),
-      gSchema.policy(MediaReference, gSchema.allTuples),
-      gSchema.policy(Package, gSchema.allTuples),
-      gSchema.policy(PackageManifest, gSchema.allTuples),
+      g.policy(Content, g.allTuples),
+      g.policy(Document, g.allTuples),
+      g.policy(Media, g.allTuples),
+      g.policy(MediaReference, g.allTuples),
+      g.policy(Package, g.allTuples),
+      g.policy(PackageManifest, g.allTuples),
     ],
     [],
     [],
@@ -626,7 +626,7 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
   return {
     ...reads,
     author,
-    authorApp: gSchema.loginRole("author_app", level.layer, [author], limit.connections, authorSla),
+    authorApp: g.loginRole("author_app", level.layer, [author], limit.connections, authorSla),
   };
 };
 

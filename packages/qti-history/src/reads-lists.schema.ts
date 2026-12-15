@@ -15,7 +15,7 @@
  * @module
  */
 
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
   bodySlotsOf,
@@ -60,12 +60,12 @@ const against = { asc: "desc", desc: "asc" } as const;
 /**
  * An ordering term of a direction.
  */
-const toward = (order: Order) => (order === "asc" ? gSchema.asc : gSchema.desc);
+const toward = (order: Order) => (order === "asc" ? g.asc : g.desc);
 
 /**
  * A listing's attribute, as an order names it.
  */
-type OrderField = Parameters<typeof gSchema.asc>[0];
+type OrderField = Parameters<typeof g.asc>[0];
 
 /**
  * The attributes every listing holds: its key, `at`, and the fields lists sort by.
@@ -109,7 +109,7 @@ const kindParam = { kind: DocumentRoot.one } as const;
  * so a window `after` a key costs its size.
  */
 const listedOf = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(kindParam)
     .rule((r, p) => {
@@ -139,13 +139,13 @@ const listedOf = (name: string) =>
  * A kind's live listing in one sort, paged.
  */
 const listingOf = (name: string, sort: ListSort, order: Order) =>
-  listedOf(name).page(sortedBy(sort, order), gSchema.keyset);
+  listedOf(name).page(sortedBy(sort, order), g.keyset);
 
 /**
  * A kind's live listing in identifier order, paged.
  */
 const identifierListingOf = (name: string, order: Order) =>
-  listedOf(name).page(identifierSortedBy(order), gSchema.keyset);
+  listedOf(name).page(identifierSortedBy(order), g.keyset);
 
 /**
  * A kind and an items' search's term, folded as each listing's folds are.
@@ -165,7 +165,7 @@ const searchParams = { kind: DocumentRoot.one, term: ListFold } as const;
  * attribute a variable's type.
  */
 const searchMatchesNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(searchParams)
     .rule((r, p) => {
@@ -182,8 +182,8 @@ const searchMatchesNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.eq(e.kind, p.kind))
-        .select(gSchema.or(gSchema.contains(e.titleFolded, p.term), gSchema.contains(e.identifierFolded, p.term)))
+        .select(g.eq(e.kind, p.kind))
+        .select(g.or(g.contains(e.titleFolded, p.term), g.contains(e.identifierFolded, p.term)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -205,7 +205,7 @@ export const searchMatchesOf = searchMatchesNamed("searchMatchesOf");
  * A kind and a tests' or stimuli's `query=` pattern, read blind to case (TimeBack's `~*`), `.`
  * matching a line break.
  */
-const patternParams = { kind: DocumentRoot.one, q: gSchema.pattern("i", "s") } as const;
+const patternParams = { kind: DocumentRoot.one, q: g.pattern("i", "s") } as const;
 
 /**
  * A kind's live listing of the keys whose folded title or folded identifier holds a match of the
@@ -227,7 +227,7 @@ const patternParams = { kind: DocumentRoot.one, q: gSchema.pattern("i", "s") } a
  * Its kind is a variable, as {@link searchMatchesOf}'s, so {@link patternCountOf} reads it bound.
  */
 const patternMatchesNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(patternParams)
     .rule((r, p) => {
@@ -244,8 +244,8 @@ const patternMatchesNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.eq(e.kind, p.kind))
-        .select(gSchema.or(gSchema.matches(e.titleFolded, p.q), gSchema.matches(e.identifierFolded, p.q)))
+        .select(g.eq(e.kind, p.kind))
+        .select(g.or(g.matches(e.titleFolded, p.q), g.matches(e.identifierFolded, p.q)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -269,7 +269,7 @@ export const patternMatchesOf = patternMatchesNamed("patternMatchesOf");
  * aggregate whose groups span units), so it counts `LiveEntry`'s range of the kind: its cost is the
  * kind's live keys, as TimeBack's count was.
  */
-export const liveCountOf = gSchema
+export const liveCountOf = g
   .query("liveCountOf", qti)
   .params(kindParam)
   .rule((r, p) => {
@@ -295,7 +295,7 @@ export const liveCountOf = gSchema
  * rows {@link searchMatchesOf}, the one search every `search*` member pages, holds. It reads every
  * live key of the kind, as the search does.
  */
-export const searchCountOf = gSchema
+export const searchCountOf = g
   .query("searchCountOf", qti)
   .params(searchParams)
   .rule((r, p) => {
@@ -319,7 +319,7 @@ export const searchCountOf = gSchema
  * of {@link patternMatchesOf}, the one rule every `pattern*` member pages, counted, its pattern
  * passed through under its own name and flags. O(live keys of the kind), as the listing.
  */
-export const patternCountOf = gSchema
+export const patternCountOf = g
   .query("patternCountOf", qti)
   .params(patternParams)
   .rule((r, p) => {
@@ -342,9 +342,9 @@ export const patternCountOf = gSchema
  * The listed keys of one page of a list, all of its kind, as the parent of their replies.
  */
 const listedKeysOf = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
-    .params({ keys: gSchema.relationParam({ identifier: DocumentIdentifier }) })
+    .params({ keys: g.relationParam({ identifier: DocumentIdentifier }) })
     .rule((r, p) => {
       const { k } = r.vars({ k: p.keys });
       return r.atom(p.keys, { identifier: k.identifier }).project({ identifier: k.identifier });
@@ -366,10 +366,10 @@ export const itemRepliesOf = listedKeysOf("itemRepliesOf").nest(
           metadata: (grand, row) => grand.rule(metadataOf(row)),
           sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
         },
-        gSchema.many,
+        g.many,
       ),
   },
-  gSchema.many,
+  g.many,
 );
 
 /**
@@ -387,10 +387,10 @@ export const stimulusRepliesOf = listedKeysOf("stimulusRepliesOf").nest(
           metadata: (grand, row) => grand.rule(metadataOf(row)),
           sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
         },
-        gSchema.many,
+        g.many,
       ),
   },
-  gSchema.many,
+  g.many,
 );
 
 /**
@@ -402,29 +402,29 @@ export const testRepliesOf = listedKeysOf("testRepliesOf").nest(
       child.rule(testReplyOfKey(key.identifier)).nest(
         {
           attributes: (grand, row) =>
-            grand.rule(structureAttributesOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+            grand.rule(structureAttributesOf(row)).orderBy((h) => [g.asc(h.start)]),
           bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
           itemRefs: (grand, row) =>
-            grand.rule(structureRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+            grand.rule(structureRefsOf(row)).orderBy((h) => [g.asc(h.start)]),
           jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
           jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
           metadata: (grand, row) => grand.rule(metadataOf(row)),
           nestedRefs: (grand, row) =>
-            grand.rule(structureNestedRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+            grand.rule(structureNestedRefsOf(row)).orderBy((h) => [g.asc(h.start)]),
           outcomes: (grand, row) =>
-            grand.rule(structureOutcomesOf(row)).orderBy((h) => [gSchema.asc(h.place)]),
-          parts: (grand, row) => grand.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
+            grand.rule(structureOutcomesOf(row)).orderBy((h) => [g.asc(h.place)]),
+          parts: (grand, row) => grand.rule(structurePartsOf(row)).orderBy((h) => [g.asc(h.part)]),
           rules: (grand, row) =>
-            grand.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
+            grand.rule(structureRulesOf(row)).orderBy((h) => [g.asc(h.owner), g.asc(h.place)]),
           sections: (grand, row) =>
-            grand.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+            grand.rule(structureSectionsOf(row)).orderBy((h) => [g.asc(h.part), g.asc(h.ordinal)]),
           sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
           tools: (grand, row) => grand.rule(toolsOf(row)),
         },
-        gSchema.many,
+        g.many,
       ),
   },
-  gSchema.many,
+  g.many,
 );
 
 /**
@@ -465,7 +465,7 @@ export const listUpdatedAtDesc = listingOf("listUpdatedAtDesc", "updatedAt", "de
  */
 export const patternCreatedAtAsc = patternMatchesNamed("patternCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by `createdAt`, descending,
@@ -473,42 +473,42 @@ export const patternCreatedAtAsc = patternMatchesNamed("patternCreatedAtAsc").pa
  */
 export const patternCreatedAtDesc = patternMatchesNamed("patternCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by identifier, ascending, paged.
  */
 export const patternIdentifierAsc = patternMatchesNamed("patternIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by identifier, descending, paged.
  */
 export const patternIdentifierDesc = patternMatchesNamed("patternIdentifierDesc").page(
   identifierSortedBy("desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by title, ascending, paged.
  */
 export const patternTitleAsc = patternMatchesNamed("patternTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by title, descending, paged.
  */
 export const patternTitleDesc = patternMatchesNamed("patternTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by `updatedAt`, ascending, paged.
  */
 export const patternUpdatedAtAsc = patternMatchesNamed("patternUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's pattern search listing (tests' and stimuli's `query=`) by `updatedAt`, descending,
@@ -516,7 +516,7 @@ export const patternUpdatedAtAsc = patternMatchesNamed("patternUpdatedAtAsc").pa
  */
 export const patternUpdatedAtDesc = patternMatchesNamed("patternUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 
 /**
@@ -524,56 +524,56 @@ export const patternUpdatedAtDesc = patternMatchesNamed("patternUpdatedAtDesc").
  */
 export const searchCreatedAtAsc = searchMatchesNamed("searchCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by `createdAt`, descending, paged.
  */
 export const searchCreatedAtDesc = searchMatchesNamed("searchCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by identifier, ascending, paged.
  */
 export const searchIdentifierAsc = searchMatchesNamed("searchIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by identifier, descending, paged.
  */
 export const searchIdentifierDesc = searchMatchesNamed("searchIdentifierDesc").page(
   identifierSortedBy("desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by title, ascending, paged.
  */
 export const searchTitleAsc = searchMatchesNamed("searchTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by title, descending, paged.
  */
 export const searchTitleDesc = searchMatchesNamed("searchTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by `updatedAt`, ascending, paged.
  */
 export const searchUpdatedAtAsc = searchMatchesNamed("searchUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A kind's search listing (items' `query=`) by `updatedAt`, descending, paged.
  */
 export const searchUpdatedAtDesc = searchMatchesNamed("searchUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 
 /**

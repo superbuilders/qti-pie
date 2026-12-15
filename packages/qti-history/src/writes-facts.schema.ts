@@ -7,7 +7,7 @@
  * @module
  */
 
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { insertItemOf, insertStimulusOf, insertTestOf } from "@qti-pie/qti/qti/logins.schema.ts";
 import {
   RubricAllAny,
@@ -115,7 +115,7 @@ export const naturalTop = 9_223_372_036_854_775_807n;
 /**
  * The first change's seq.
  */
-export const firstSeq = gSchema.natural.of(0n);
+export const firstSeq = g.natural.of(0n);
 
 /**
  * The database's clock as a document's time: the transaction's instant in microseconds, rounded to
@@ -124,37 +124,37 @@ export const firstSeq = gSchema.natural.of(0n);
  * the domain's last instant (the year 10000) is none the clock gives; it falls to the epoch, which
  * `DocumentTime` holds.
  */
-const roundedMicros = gSchema.mul(
-  gSchema.div(gSchema.add(gSchema.epochMicros(gSchema.transactionTimestamp), 500n), 1000n),
+const roundedMicros = g.mul(
+  g.div(g.add(g.epochMicros(g.transactionTimestamp), 500n), 1000n),
   1000n,
 );
 
 /**
  * A write's time: the clock's reading as upstream's `timestamptz(3)` stores it, whole milliseconds.
  */
-export const stampedNow = gSchema.cond(
-  gSchema.between(roundedMicros, 0n, timeTop - 1000n),
-  gSchema.cast(DocumentTime, roundedMicros),
-  gSchema.cast(DocumentTime, gSchema.int8.of(0n)),
+export const stampedNow = g.cond(
+  g.between(roundedMicros, 0n, timeTop - 1000n),
+  g.cast(DocumentTime, roundedMicros),
+  g.cast(DocumentTime, g.int8.of(0n)),
 );
 
 /**
  * A natural one past `x`, `x` itself past the greatest bigint (which the laws keep out of reach).
  */
-export const successor = <V extends string>(x: gSchema.Expr<gSchema.Prim<"natural">, V>) =>
-  gSchema.cond(gSchema.between(gSchema.add(x, 1n), 0n, naturalTop), gSchema.cast(gSchema.natural, gSchema.add(x, 1n)), x);
+export const successor = <V extends string>(x: g.Expr<g.Prim<"natural">, V>) =>
+  g.cond(g.between(g.add(x, 1n), 0n, naturalTop), g.cast(g.natural, g.add(x, 1n)), x);
 
 /**
  * A change's revision: one past the greater of the revision it follows and the floor, the prior
  * revision itself past the greatest bigint (the floor's own law keeps it out of reach).
  */
 export const revisionAfter = <V extends string>(
-  prior: gSchema.Expr<gSchema.Prim<"natural">, V>,
-  floor: gSchema.Expr<gSchema.Prim<"natural">, V>,
+  prior: g.Expr<g.Prim<"natural">, V>,
+  floor: g.Expr<g.Prim<"natural">, V>,
 ) =>
-  gSchema.cond(
-    gSchema.between(gSchema.add(gSchema.greatest(prior, floor), 1n), 0n, naturalTop),
-    gSchema.cast(gSchema.natural, gSchema.add(gSchema.greatest(prior, floor), 1n)),
+  g.cond(
+    g.between(g.add(g.greatest(prior, floor), 1n), 0n, naturalTop),
+    g.cast(g.natural, g.add(g.greatest(prior, floor), 1n)),
     prior,
   );
 
@@ -163,9 +163,9 @@ export const revisionAfter = <V extends string>(
  * `createdAt`), cast back to `DocumentTime`, since Next's greatest is at its arguments' base.
  */
 export const stampedAfter = <V extends string>(
-  updatedAt: gSchema.Expr<gSchema.Prim<"int8"> | readonly ["refinement", string, gSchema.Prim<"int8">], V>,
-  createdAt: gSchema.Expr<gSchema.Prim<"int8"> | readonly ["refinement", string, gSchema.Prim<"int8">], V>,
-) => gSchema.cast(DocumentTime, gSchema.greatest(stampedNow, updatedAt, createdAt));
+  updatedAt: g.Expr<g.Prim<"int8"> | readonly ["refinement", string, g.Prim<"int8">], V>,
+  createdAt: g.Expr<g.Prim<"int8"> | readonly ["refinement", string, g.Prim<"int8">], V>,
+) => g.cast(DocumentTime, g.greatest(stampedNow, updatedAt, createdAt));
 
 /**
  * Pantry's publishes over the installation's level (`@qti-pie/qti/qti/logins.schema.ts`), one a
@@ -196,41 +196,41 @@ export const insertTest = insertTestOf(TimebackLists);
  * which inserts nothing. Every fact names its change's key and seq, and the laws hold each to the
  * change that writes it: a fact no change of the call names is refused.
  */
-export const versionFacts = gSchema
+export const versionFacts = g
   .transition(qti)
   .params({
-    BodyContent: gSchema.tuplesOf(BodyContent),
-    BodySlot: gSchema.tuplesOf(BodySlot),
-    ChoiceRename: gSchema.tuplesOf(ChoiceRename),
-    ContentJson: gSchema.tuplesOf(ContentJson),
-    ContentRawXml: gSchema.tuplesOf(ContentRawXml),
-    DocumentMetadata: gSchema.tuplesOf(DocumentMetadata),
-    DocumentOwner: gSchema.tuplesOf(DocumentOwner),
-    DocumentVersion: gSchema.tuplesOf(DocumentVersion),
-    GapRename: gSchema.tuplesOf(GapRename),
-    JsonSlot: gSchema.tuplesOf(JsonSlot),
-    JsonSlotMedia: gSchema.tuplesOf(JsonSlotMedia),
-    MetadataFacet: gSchema.tuplesOf(MetadataFacet),
-    MetadataString: gSchema.tuplesOf(MetadataString),
-    RawXmlBytes: gSchema.tuplesOf(RawXmlBytes),
-    ResponseRename: gSchema.tuplesOf(ResponseRename),
-    ResponseShape: gSchema.tuplesOf(ResponseShape),
-    ResponseValueShift: gSchema.tuplesOf(ResponseValueShift),
-    SourceBytes: gSchema.tuplesOf(SourceBytes),
-    SourceSlot: gSchema.tuplesOf(SourceSlot),
-    TestTool: gSchema.tuplesOf(TestTool),
-    TestTools: gSchema.tuplesOf(TestTools),
-    TitleBytes: gSchema.tuplesOf(TitleBytes),
-    VersionDocument: gSchema.tuplesOf(VersionDocument),
-    VersionInteraction: gSchema.tuplesOf(VersionInteraction),
-    VersionItemCount: gSchema.tuplesOf(VersionItemCount),
-    VersionItemType: gSchema.tuplesOf(VersionItemType),
-    VersionJson: gSchema.tuplesOf(VersionJson),
-    VersionListing: gSchema.tuplesOf(VersionListing),
-    VersionPrompt: gSchema.tuplesOf(VersionPrompt),
-    VersionRawXml: gSchema.tuplesOf(VersionRawXml),
-    VersionRepair: gSchema.tuplesOf(VersionRepair),
-    VersionTestMode: gSchema.tuplesOf(VersionTestMode),
+    BodyContent: g.tuplesOf(BodyContent),
+    BodySlot: g.tuplesOf(BodySlot),
+    ChoiceRename: g.tuplesOf(ChoiceRename),
+    ContentJson: g.tuplesOf(ContentJson),
+    ContentRawXml: g.tuplesOf(ContentRawXml),
+    DocumentMetadata: g.tuplesOf(DocumentMetadata),
+    DocumentOwner: g.tuplesOf(DocumentOwner),
+    DocumentVersion: g.tuplesOf(DocumentVersion),
+    GapRename: g.tuplesOf(GapRename),
+    JsonSlot: g.tuplesOf(JsonSlot),
+    JsonSlotMedia: g.tuplesOf(JsonSlotMedia),
+    MetadataFacet: g.tuplesOf(MetadataFacet),
+    MetadataString: g.tuplesOf(MetadataString),
+    RawXmlBytes: g.tuplesOf(RawXmlBytes),
+    ResponseRename: g.tuplesOf(ResponseRename),
+    ResponseShape: g.tuplesOf(ResponseShape),
+    ResponseValueShift: g.tuplesOf(ResponseValueShift),
+    SourceBytes: g.tuplesOf(SourceBytes),
+    SourceSlot: g.tuplesOf(SourceSlot),
+    TestTool: g.tuplesOf(TestTool),
+    TestTools: g.tuplesOf(TestTools),
+    TitleBytes: g.tuplesOf(TitleBytes),
+    VersionDocument: g.tuplesOf(VersionDocument),
+    VersionInteraction: g.tuplesOf(VersionInteraction),
+    VersionItemCount: g.tuplesOf(VersionItemCount),
+    VersionItemType: g.tuplesOf(VersionItemType),
+    VersionJson: g.tuplesOf(VersionJson),
+    VersionListing: g.tuplesOf(VersionListing),
+    VersionPrompt: g.tuplesOf(VersionPrompt),
+    VersionRawXml: g.tuplesOf(VersionRawXml),
+    VersionRepair: g.tuplesOf(VersionRepair),
+    VersionTestMode: g.tuplesOf(VersionTestMode),
   })
   .changes((u, p) => [
     u.insert(BodyContent, p.BodyContent),
@@ -271,9 +271,9 @@ export const versionFacts = gSchema
  * Each configuration's or media file's extension by its digest (`MediaFile`), a fact of a change
  * and of the loader's media verdicts alike.
  */
-export const mediaFileFacts = gSchema
+export const mediaFileFacts = g
   .transition(qti)
-  .params({ MediaFile: gSchema.tuplesOf(MediaFile) })
+  .params({ MediaFile: g.tuplesOf(MediaFile) })
   .changes((u, p) => [u.insert(MediaFile, p.MediaFile)]);
 
 /**
@@ -284,14 +284,14 @@ export const mediaFileFacts = gSchema
  * module resolution file's `ModulePath` rows. A verdict repeated exactly is no change; another
  * verdict of a stored address is refused, the write with it.
  */
-export const mediaVerdictFacts = gSchema
+export const mediaVerdictFacts = g
   .transition(qti)
   .params({
-    MediaAbsent: gSchema.tuplesOf(MediaAbsent),
-    MediaAddress: gSchema.tuplesOf(MediaAddress),
-    MediaContentName: gSchema.tuplesOf(MediaContentName),
-    MediaUrl: gSchema.tuplesOf(MediaUrl),
-    ModulePath: gSchema.tuplesOf(ModulePath),
+    MediaAbsent: g.tuplesOf(MediaAbsent),
+    MediaAddress: g.tuplesOf(MediaAddress),
+    MediaContentName: g.tuplesOf(MediaContentName),
+    MediaUrl: g.tuplesOf(MediaUrl),
+    ModulePath: g.tuplesOf(ModulePath),
   })
   .changes((u, p) => [
     u.insert(MediaAbsent, p.MediaAbsent),
@@ -304,9 +304,9 @@ export const mediaVerdictFacts = gSchema
 /**
  * The key each external reference of a published package names (`ReferenceTarget`).
  */
-export const referenceFacts = gSchema
+export const referenceFacts = g
   .transition(qti)
-  .params({ ReferenceTarget: gSchema.tuplesOf(ReferenceTarget) })
+  .params({ ReferenceTarget: g.tuplesOf(ReferenceTarget) })
   .changes((u, p) => [u.insert(ReferenceTarget, p.ReferenceTarget)]);
 
 /**
@@ -314,19 +314,19 @@ export const referenceFacts = gSchema
  * bytes, media files and titles, each stored by its digest (a stored one is an exact repeat, which
  * inserts nothing).
  */
-export const putTextFacts = gSchema
+export const putTextFacts = g
   .transition(qti)
   .params({
-    BodyContent: gSchema.tuplesOf(BodyContent),
-    BodySlot: gSchema.tuplesOf(BodySlot),
-    ContentJson: gSchema.tuplesOf(ContentJson),
-    ContentRawXml: gSchema.tuplesOf(ContentRawXml),
-    JsonSlot: gSchema.tuplesOf(JsonSlot),
-    JsonSlotMedia: gSchema.tuplesOf(JsonSlotMedia),
-    RawXmlBytes: gSchema.tuplesOf(RawXmlBytes),
-    SourceBytes: gSchema.tuplesOf(SourceBytes),
-    SourceSlot: gSchema.tuplesOf(SourceSlot),
-    TitleBytes: gSchema.tuplesOf(TitleBytes),
+    BodyContent: g.tuplesOf(BodyContent),
+    BodySlot: g.tuplesOf(BodySlot),
+    ContentJson: g.tuplesOf(ContentJson),
+    ContentRawXml: g.tuplesOf(ContentRawXml),
+    JsonSlot: g.tuplesOf(JsonSlot),
+    JsonSlotMedia: g.tuplesOf(JsonSlotMedia),
+    RawXmlBytes: g.tuplesOf(RawXmlBytes),
+    SourceBytes: g.tuplesOf(SourceBytes),
+    SourceSlot: g.tuplesOf(SourceSlot),
+    TitleBytes: g.tuplesOf(TitleBytes),
   })
   .changes((u, p) => [
     u.insert(BodyContent, p.BodyContent),
@@ -348,18 +348,18 @@ export const putTextFacts = gSchema
  * use of each, with its digest; and the item document's application of each, which a grading reads.
  * An item that applies none states none.
  */
-export const rubricFacts = gSchema
+export const rubricFacts = g
   .transition(qti)
   .params({
-    RubricAllAny: gSchema.tuplesOf(RubricAllAny),
-    RubricApplied: gSchema.tuplesOf(RubricApplied),
-    RubricCap: gSchema.tuplesOf(RubricCap),
-    RubricCriterion: gSchema.tuplesOf(RubricCriterion),
-    RubricKOfN: gSchema.tuplesOf(RubricKOfN),
-    RubricRole: gSchema.tuplesOf(RubricRole),
-    RubricUse: gSchema.tuplesOf(RubricUse),
-    RubricVersion: gSchema.tuplesOf(RubricVersion),
-    RubricWeight: gSchema.tuplesOf(RubricWeight),
+    RubricAllAny: g.tuplesOf(RubricAllAny),
+    RubricApplied: g.tuplesOf(RubricApplied),
+    RubricCap: g.tuplesOf(RubricCap),
+    RubricCriterion: g.tuplesOf(RubricCriterion),
+    RubricKOfN: g.tuplesOf(RubricKOfN),
+    RubricRole: g.tuplesOf(RubricRole),
+    RubricUse: g.tuplesOf(RubricUse),
+    RubricVersion: g.tuplesOf(RubricVersion),
+    RubricWeight: g.tuplesOf(RubricWeight),
   })
   .changes((u, p) => [
     u.insert(RubricAllAny, p.RubricAllAny),
@@ -377,17 +377,17 @@ export const rubricFacts = gSchema
  * A test's structure as its source holds it: its parts, direct sections, item refs, rules and
  * outcome declarations, each family whole.
  */
-export const structureFacts = gSchema
+export const structureFacts = g
   .transition(qti)
   .params({
-    StructureAttribute: gSchema.tuplesOf(StructureAttribute),
-    StructureItemRef: gSchema.tuplesOf(StructureItemRef),
-    StructureNestedRef: gSchema.tuplesOf(StructureNestedRef),
-    StructureOutcome: gSchema.tuplesOf(StructureOutcome),
-    StructurePart: gSchema.tuplesOf(StructurePart),
-    StructureRule: gSchema.tuplesOf(StructureRule),
-    StructureSection: gSchema.tuplesOf(StructureSection),
-    TestStructure: gSchema.tuplesOf(TestStructure),
+    StructureAttribute: g.tuplesOf(StructureAttribute),
+    StructureItemRef: g.tuplesOf(StructureItemRef),
+    StructureNestedRef: g.tuplesOf(StructureNestedRef),
+    StructureOutcome: g.tuplesOf(StructureOutcome),
+    StructurePart: g.tuplesOf(StructurePart),
+    StructureRule: g.tuplesOf(StructureRule),
+    StructureSection: g.tuplesOf(StructureSection),
+    TestStructure: g.tuplesOf(TestStructure),
   })
   .changes((u, p) => [
     u.insert(StructureAttribute, p.StructureAttribute),
@@ -405,13 +405,13 @@ export const structureFacts = gSchema
  * again (a stored key is an exact repeat, which inserts nothing), and the revision a repaired
  * version was stored at.
  */
-export const loadChangeFacts = gSchema
+export const loadChangeFacts = g
   .transition(qti)
   .params({
-    ChangeRevision: gSchema.tuplesOf(ChangeRevision),
-    DocumentChange: gSchema.tuplesOf(DocumentChange),
-    DocumentKey: gSchema.tuplesOf(DocumentKey),
-    RepairedRevision: gSchema.tuplesOf(RepairedRevision),
+    ChangeRevision: g.tuplesOf(ChangeRevision),
+    DocumentChange: g.tuplesOf(DocumentChange),
+    DocumentKey: g.tuplesOf(DocumentKey),
+    RepairedRevision: g.tuplesOf(RepairedRevision),
   })
   .changes((u, p) => [
     u.insert(ChangeRevision, p.ChangeRevision),
@@ -423,11 +423,11 @@ export const loadChangeFacts = gSchema
 /**
  * An item's new metadata value and its strings, facts a metadata change states at its seq.
  */
-export const metadataFacts = gSchema
+export const metadataFacts = g
   .transition(qti)
   .params({
-    DocumentMetadata: gSchema.tuplesOf(DocumentMetadata),
-    MetadataString: gSchema.tuplesOf(MetadataString),
+    DocumentMetadata: g.tuplesOf(DocumentMetadata),
+    MetadataString: g.tuplesOf(MetadataString),
   })
   .changes((u, p) => [
     u.insert(DocumentMetadata, p.DocumentMetadata),
@@ -438,14 +438,14 @@ export const metadataFacts = gSchema
  * TimeBack's feedback as it is: each feedback row, its question, its withdrawal, its question's
  * record of it and its text, every field stated.
  */
-export const feedbackFacts = gSchema
+export const feedbackFacts = g
   .transition(qti)
   .params({
-    Feedback: gSchema.tuplesOf(Feedback),
-    FeedbackQuestion: gSchema.tuplesOf(FeedbackQuestion),
-    FeedbackQuestionWithdrawn: gSchema.tuplesOf(FeedbackQuestionWithdrawn),
-    FeedbackText: gSchema.tuplesOf(FeedbackText),
-    FeedbackWithdrawn: gSchema.tuplesOf(FeedbackWithdrawn),
+    Feedback: g.tuplesOf(Feedback),
+    FeedbackQuestion: g.tuplesOf(FeedbackQuestion),
+    FeedbackQuestionWithdrawn: g.tuplesOf(FeedbackQuestionWithdrawn),
+    FeedbackText: g.tuplesOf(FeedbackText),
+    FeedbackWithdrawn: g.tuplesOf(FeedbackWithdrawn),
   })
   .changes((u, p) => [
     u.insert(Feedback, p.Feedback),
@@ -459,9 +459,9 @@ export const feedbackFacts = gSchema
  * The bytes a load sent for a version whose source has a media slot, and the version's
  * `VersionRawXml` naming them.
  */
-export const rawXmlFacts = gSchema
+export const rawXmlFacts = g
   .transition(qti)
-  .params({ RawXmlBytes: gSchema.tuplesOf(RawXmlBytes), VersionRawXml: gSchema.tuplesOf(VersionRawXml) })
+  .params({ RawXmlBytes: g.tuplesOf(RawXmlBytes), VersionRawXml: g.tuplesOf(VersionRawXml) })
   .changes((u, p) => [
     u.insert(RawXmlBytes, p.RawXmlBytes),
     u.insert(VersionRawXml, p.VersionRawXml),
@@ -477,8 +477,8 @@ export const rawXmlFacts = gSchema
  * which no canonical text holds; this is canonical base64's language as a regular expression:
  * groups of four, the last padded, its final character's unused bits zero.
  */
-export const SentKey = gSchema.str.matching(
-  gSchema.regex("^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"),
+export const SentKey = g.str.matching(
+  g.regex("^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"),
 );
 
 /**
@@ -490,18 +490,18 @@ const DocumentIdentifier = DocumentKey.heading.identifier;
  * Each version's sent text (`sentKeys`, one row a version the call states), whose digest PostgreSQL
  * computes.
  */
-const sentKeys = gSchema.relationParam({
+const sentKeys = g.relationParam({
   identifier: DocumentIdentifier,
   key: SentKey,
   kind: DocumentRoot.one,
-  number: gSchema.natural,
+  number: g.natural,
 });
 
 /**
  * Each version's sent digest, which PostgreSQL computes from the text the writer passes for it: the
  * SHA-256 of the bytes its canonical base64 spells.
  */
-export const versionSentFacts = gSchema
+export const versionSentFacts = g
   .transition(qti)
   .params({ sentKeys })
   .changes((u, p) => [
@@ -513,7 +513,7 @@ export const versionSentFacts = gSchema
           identifier: s.identifier,
           kind: s.kind,
           number: s.number,
-          sent: gSchema.sha256Of(gSchema.fromBase64(s.key)),
+          sent: g.sha256Of(g.fromBase64(s.key)),
         });
     }),
   ]);
@@ -523,7 +523,7 @@ export const versionSentFacts = gSchema
  */
 type ReplyReadOf = Parameters<
   Parameters<
-    typeof gSchema.updateProgram<QtiNames, { readonly identifier: typeof DocumentIdentifier }>
+    typeof g.updateProgram<QtiNames, { readonly identifier: typeof DocumentIdentifier }>
   >[6]
 >[0];
 
@@ -541,7 +541,7 @@ const textReplyOf = (kind: "item" | "stimulus") => (q: ReplyReadOf) =>
         metadata: (child, row) => child.rule(metadataOf(row)),
         sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
       },
-      gSchema.many,
+      g.many,
     );
 
 /**
@@ -565,25 +565,25 @@ export const testReplyRow = (q: ReplyReadOf) =>
     .nest(
       {
         attributes: (child, row) =>
-          child.rule(structureAttributesOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+          child.rule(structureAttributesOf(row)).orderBy((h) => [g.asc(h.start)]),
         bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
-        itemRefs: (child, row) => child.rule(structureRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+        itemRefs: (child, row) => child.rule(structureRefsOf(row)).orderBy((h) => [g.asc(h.start)]),
         jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
         jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
         metadata: (child, row) => child.rule(metadataOf(row)),
         nestedRefs: (child, row) =>
-          child.rule(structureNestedRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+          child.rule(structureNestedRefsOf(row)).orderBy((h) => [g.asc(h.start)]),
         outcomes: (child, row) =>
-          child.rule(structureOutcomesOf(row)).orderBy((h) => [gSchema.asc(h.place)]),
-        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
+          child.rule(structureOutcomesOf(row)).orderBy((h) => [g.asc(h.place)]),
+        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [g.asc(h.part)]),
         rules: (child, row) =>
-          child.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
+          child.rule(structureRulesOf(row)).orderBy((h) => [g.asc(h.owner), g.asc(h.place)]),
         sections: (child, row) =>
-          child.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+          child.rule(structureSectionsOf(row)).orderBy((h) => [g.asc(h.part), g.asc(h.ordinal)]),
         sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
         tools: (child, row) => child.rule(toolsOf(row)),
       },
-      gSchema.many,
+      g.many,
     );
 
 /**
@@ -599,7 +599,7 @@ export type ReplyBody = ReturnType<typeof textReplyOf> | typeof testReplyRow;
  * @returns The transition.
  */
 export const versionSentReplying = (reply: ReplyBody) =>
-  gSchema
+  g
     .transition(qti)
     .params({ identifier: DocumentIdentifier, sentKeys })
     .changes((u, p) => [
@@ -616,7 +616,7 @@ export const versionSentReplying = (reply: ReplyBody) =>
             identifier: s.identifier,
             kind: s.kind,
             number: s.number,
-            sent: gSchema.sha256Of(gSchema.fromBase64(s.key)),
+            sent: g.sha256Of(g.fromBase64(s.key)),
           });
       }),
       u.readBack("reply", reply),

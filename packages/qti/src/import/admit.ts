@@ -75,7 +75,7 @@ import { extensionMediaTypes } from "#qti/qti/media-policy.ts";
 import { PackagePath } from "#qti/qti/limits.ts";
 import { lawTable } from "#qti/vocab/laws.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 
 /**
  * The roots a stored document has: an item, a stimulus or a test (`DocumentRoot`).
@@ -145,7 +145,7 @@ export type MediaType =
  * store, and the type it is served as.
  */
 export interface MediaEntry {
-  readonly digest: gSchema.Sha256;
+  readonly digest: g.Sha256;
   readonly mediaType: MediaType;
   readonly path: PackagePath;
 }

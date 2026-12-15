@@ -9,7 +9,7 @@
  * @module
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2 | RFC 3986, §5.2}
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { regex } from "arkregex";
 import { resolveWithin } from "@qti-pie/crust/uri.ts";
 import { Option, Result } from "effect";
@@ -408,7 +408,7 @@ const packageScheme = regex("^[Qq][Tt][Ii]-[Pp][Aa][Cc][Kk][Aa][Gg][Ee]:", "u");
  * {@link Limit}, refused under "Href form".
  */
 export type PackageItemResolution =
-  | { readonly itemPackage: gSchema.Sha256; readonly itemPath: string; readonly scope: "package" }
+  | { readonly itemPackage: g.Sha256; readonly itemPath: string; readonly scope: "package" }
   | { readonly limit: Limit; readonly scope: "unresolved" };
 
 /**

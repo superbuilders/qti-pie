@@ -6,14 +6,14 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 
 /**
  * An item session's item within its sitting, its own package and its document.
  */
 export interface ItemOf {
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
   readonly path: string;
 }
 

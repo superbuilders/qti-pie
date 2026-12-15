@@ -33,7 +33,7 @@
  * Each law is one or two key probes a write: a member's part by `(package, path, document)`, then a
  * part's end by `(child, stage, part)`, and the part before it by `(package, path, part)`.
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 
@@ -59,7 +59,7 @@ type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = Ret
 export const endedMembersOf = <const Root extends string, const Learner extends AnyLearnerBinding>(queryName: string, ledger: SessionsLevel<Root, Learner>) => {
   const { ItemSession, PartEnd, TestMember, TestSession } = ledger.relations;
 
-  return gSchema.query(queryName, ledger.layer).rule((r) => {
+  return g.query(queryName, ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ endedSession: ItemSession }).endedSession;
     const { package: testPackage, path: test } = r.vars({ endedSitting: TestSession }).endedSitting;
     const { part } = r.vars({ endedMember: TestMember }).endedMember;
@@ -92,7 +92,7 @@ export const endedMembersOf = <const Root extends string, const Learner extends 
 export const openPresentationsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(queryName: string, ledger: SessionsLevel<Root, Learner>) => {
   const { PartEnd, TestMember, TestPresented, TestSession } = ledger.relations;
 
-  return gSchema
+  return g
     .query(queryName, ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path, at, k } = r.vars({ openUnended: TestPresented }).openUnended;
@@ -129,7 +129,7 @@ export const openPresentationsOf = <const Root extends string, const Learner ext
           path: test,
         })
         .atom(PartEnd, { at: ended, child, part, stage })
-        .select(gSchema.lt(at, ended))
+        .select(g.lt(at, ended))
         .project({ at, child, k, package: pkg, path, stage });
     });
 };
@@ -161,26 +161,26 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
    * A query, as every relation here reads it: a derived relation of a level reads none of its own
    * level's.
    */
-  const partPlaces = gSchema.query("partPlaces", ledger.layer).rule((r) => {
+  const partPlaces = g.query("partPlaces", ledger.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ partPlace: TestPart }).partPlace;
 
     return r.atom(TestPart, { package: pkg, path, start }).project({ package: pkg, path, start });
   });
-  const priorParts = gSchema.query("priorParts", ledger.layer).rule((r) => {
+  const priorParts = g.query("priorParts", ledger.layer).rule((r) => {
     const { package: pkg, path, start: part } = r.vars({ laterPart: partPlaces.bind({}) }).laterPart;
     const { start: before } = r.vars({ earlierPart: partPlaces.bind({}) }).earlierPart;
 
     return r
       .atom(partPlaces.bind({}), { package: pkg, path, start: part })
       .atom(partPlaces.bind({}), { package: pkg, path, start: before })
-      .select(gSchema.lt(before, part))
+      .select(g.lt(before, part))
       .project({ package: pkg, part, path, prior: r.max(before) });
   });
 
   /**
    * Each test's last part, by its place: the part no part follows.
    */
-  const finalParts = gSchema.query("finalParts", ledger.layer).rule((r) => {
+  const finalParts = g.query("finalParts", ledger.layer).rule((r) => {
     const { package: pkg, path, start: part } = r.vars({ finalPart: TestPart }).finalPart;
 
     return r
@@ -195,7 +195,7 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
    * `PartEnd`, its sitting's end. The query every relation of the level reads; {@link SittingEnd}
    * is its relation, which the programs and readers above the level read.
    */
-  const sittingEnds = gSchema.query("sittingEnds", ledger.layer).rule((r) => {
+  const sittingEnds = g.query("sittingEnds", ledger.layer).rule((r) => {
     const { child, stage, part, at, by, k } = r.vars({ lastEnd: PartEnd }).lastEnd;
     const { package: pkg, path } = r.vars({ endedSitting: TestSession }).endedSitting;
 
@@ -209,18 +209,18 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
   /**
    * {@link sittingEnds} as a relation of the Delivery level.
    */
-  const SittingEnd = gSchema.derivedRelation("SittingEnd", (r) => { const source = sittingEnds.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage }).project({ at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage }) });
+  const SittingEnd = g.derivedRelation("SittingEnd", (r) => { const source = sittingEnds.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage }).project({ at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage }) });
 
   /**
    * {@link priorParts} as a relation of the Delivery level: the part after an ended one, where a
    * resumption enters (`#ledger/sitting-programs.schema.ts` lastEntries).
    */
-  const PriorPart = gSchema.derivedRelation("PriorPart", (r) => { const source = priorParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path, prior: row.prior }).project({ package: row.package, part: row.part, path: row.path, prior: row.prior }) });
+  const PriorPart = g.derivedRelation("PriorPart", (r) => { const source = priorParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path, prior: row.prior }).project({ package: row.package, part: row.part, path: row.path, prior: row.prior }) });
 
   /**
    * Each part's end with its sitting's test: `test` the test's path, `part` the part's place.
    */
-  const EndedPart = gSchema.derivedRelation(
+  const EndedPart = g.derivedRelation(
     "EndedPart",
     (r) => {
       const { child, stage, part } = r.vars({ endedPart: PartEnd }).endedPart;
@@ -237,7 +237,7 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
    * Each presentation of a member of a part after the first, by its sitting, with the place of the
    * part before the member's (`part`): what "Parts in turn" holds ended.
    */
-  const PresentedPrior = gSchema.derivedRelation(
+  const PresentedPrior = g.derivedRelation(
     "PresentedPrior",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ presentedInPart: TestPresented }).presentedInPart;
@@ -264,7 +264,7 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
    * Each end of a part after the first, by its sitting, with the place of the part before it
    * (`part`): what "Ends in turn" holds ended.
    */
-  const EndedPrior = gSchema.derivedRelation(
+  const EndedPrior = g.derivedRelation(
     "EndedPrior",
     (r) => {
       const { child, stage, part } = r.vars({ endedLater: PartEnd }).endedLater;
@@ -283,7 +283,7 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
    * Each presentation of a member of a part that has ended, beside that end: `presented` the
    * presentation's instant, `ended` the end's, each of the sitting's one clock.
    */
-  const PartPresentation = gSchema.derivedRelation(
+  const PartPresentation = g.derivedRelation(
     "PartPresentation",
     (r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ presentedEnded: TestPresented }).presentedEnded;
@@ -311,7 +311,7 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
    * end: `saved` the snapshot's instant, its item session's clock, and `ended` the end's, the
    * sitting's, compared as readings of the one database clock.
    */
-  const PartSnapshot = gSchema.derivedRelation(
+  const PartSnapshot = g.derivedRelation(
     "PartSnapshot",
     (r) => {
       const { child, package: pkg, path, stage, at } = r.vars({ partSnapshot: ResponseSnapshot }).partSnapshot;
@@ -354,42 +354,42 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
   const laws = [
     named(
       "Part of its test",
-      gSchema.inclusion(
-        "EndedPart_package_test_part_in_TestPart_package_path_start", gSchema.hidden, gSchema.on(EndedPart, (x) => [x.package, x.test, x.part]),
-        gSchema.on(TestPart, (x) => [x.package, x.path, x.start]),
+      g.inclusion(
+        "EndedPart_package_test_part_in_TestPart_package_path_start", g.hidden, g.on(EndedPart, (x) => [x.package, x.test, x.part]),
+        g.on(TestPart, (x) => [x.package, x.path, x.start]),
       ),
     ),
     named(
       "Parts in turn",
-      gSchema.inclusion(
-        "PresentedPrior_child_stage_part_in_PartEnd_child_stage_part", gSchema.hidden, gSchema.on(PresentedPrior, (x) => [x.child, x.stage, x.part]),
-        gSchema.on(PartEnd, (x) => [x.child, x.stage, x.part]),
+      g.inclusion(
+        "PresentedPrior_child_stage_part_in_PartEnd_child_stage_part", g.hidden, g.on(PresentedPrior, (x) => [x.child, x.stage, x.part]),
+        g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Ends in turn",
-      gSchema.inclusion(
-        "EndedPrior_child_stage_part_in_PartEnd_child_stage_part", gSchema.hidden, gSchema.on(EndedPrior, (x) => [x.child, x.stage, x.part]),
-        gSchema.on(PartEnd, (x) => [x.child, x.stage, x.part]),
+      g.inclusion(
+        "EndedPrior_child_stage_part_in_PartEnd_child_stage_part", g.hidden, g.on(EndedPrior, (x) => [x.child, x.stage, x.part]),
+        g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Ended part never presented",
-      gSchema.tupleConstraint("Ended_part_never_presented", gSchema.hidden, PartPresentation, (p) =>
-        gSchema.lt(p.presented, p.ended),
+      g.tupleConstraint("Ended_part_never_presented", g.hidden, PartPresentation, (p) =>
+        g.lt(p.presented, p.ended),
       ),
     ),
     named(
       "Ended part never saved",
-      gSchema.tupleConstraint("Ended_part_never_saved", gSchema.hidden, PartSnapshot, (p) => gSchema.le(p.saved, p.ended)),
+      g.tupleConstraint("Ended_part_never_saved", g.hidden, PartSnapshot, (p) => g.le(p.saved, p.ended)),
     ),
     named(
       "Final after the end",
-      gSchema.inclusion("SittingFinal_child_stage_in_SittingEnd_child_stage", gSchema.hidden, gSchema.on(SittingFinal, (x) => [x.child, x.stage]), gSchema.on(SittingEnd, (x) => [x.child, x.stage])),
+      g.inclusion("SittingFinal_child_stage_in_SittingEnd_child_stage", g.hidden, g.on(SittingFinal, (x) => [x.child, x.stage]), g.on(SittingEnd, (x) => [x.child, x.stage])),
     ),
     named(
       "Run after the end",
-      gSchema.inclusion("TestOutcomeRun_child_stage_in_SittingEnd_child_stage", gSchema.hidden, gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage]), gSchema.on(SittingEnd, (x) => [x.child, x.stage])),
+      g.inclusion("TestOutcomeRun_child_stage_in_SittingEnd_child_stage", g.hidden, g.on(TestOutcomeRun, (x) => [x.child, x.stage]), g.on(SittingEnd, (x) => [x.child, x.stage])),
     ),
   ] as const;
 

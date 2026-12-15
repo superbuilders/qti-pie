@@ -11,7 +11,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { Result, Schema } from "effect";
 import { nfcTextMaxBytes, regexTextMaxBytes } from "#qti-history/bounds.schema.ts";
 import { metadataFacetsOf } from "#qti-history/list-facts.ts";
@@ -205,7 +205,7 @@ const stringTokenOf = (text: string): `"${string}` => {
  * A stored metadata text as the schema types it (`MetadataJson`): a text that leads with a JSON
  * value's first character.
  */
-export type MetadataText = gSchema.CallerRow<typeof DocumentMetadata>["value"];
+export type MetadataText = g.CallerRow<typeof DocumentMetadata>["value"];
 
 /**
  * A metadata value's stored text: the value exactly as its writer sent it, one spelling of it, in
@@ -361,9 +361,9 @@ export interface MetadataChange {
  * and seq, as a ChangeSet inserts them.
  */
 export interface MetadataFacts {
-  readonly DocumentMetadata: readonly gSchema.CallerRow<typeof DocumentMetadata>[];
-  readonly MetadataFacet: readonly gSchema.CallerRow<typeof MetadataFacet>[];
-  readonly MetadataString: readonly gSchema.CallerRow<typeof MetadataString>[];
+  readonly DocumentMetadata: readonly g.CallerRow<typeof DocumentMetadata>[];
+  readonly MetadataFacet: readonly g.CallerRow<typeof MetadataFacet>[];
+  readonly MetadataString: readonly g.CallerRow<typeof MetadataString>[];
 }
 
 /**

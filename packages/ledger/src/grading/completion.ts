@@ -23,7 +23,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { cellOf, feedbackOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
@@ -85,7 +85,7 @@ export interface CompletionRows extends Pick<
       readonly at: bigint;
       readonly completionStatus: string;
       readonly count: { readonly count: bigint };
-      readonly package: gSchema.Sha256;
+      readonly package: g.Sha256;
       readonly path: string;
     })[];
   readonly endDurations: readonly (ItemOf & { readonly micros: bigint })[];
@@ -106,7 +106,7 @@ export interface CompletionRows extends Pick<
 export interface Reply {
   readonly at: bigint;
   readonly operator: bigint;
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly reply: RubricReply;
 }
@@ -119,7 +119,7 @@ export interface Reply {
 export interface Decline {
   readonly at: bigint;
   readonly operator: bigint;
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
   readonly path: string;
 }
 

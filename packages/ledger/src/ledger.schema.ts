@@ -1,4 +1,4 @@
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import type { RefusalCode } from "@qti-pie/processing"
 import { type Declaration, layerName, levelOver, type HoldsRelations } from "@qti-pie/qti/level.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
@@ -18,8 +18,8 @@ import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
  * The UTF-8 bytes a learner's text may hold: the room the ledger's widest learner key, `SnapshotRecord`'s (child,
  * stage, package, path, at, variable, field), leaves it within PostgreSQL's 2704-byte B-tree entry, as grizzle's
  * engine sizes it from the key's other fields at their stored widths (KeySize's `besideRoom`: 2704 less 1901). A
- * type's byte bound is a count tsc must know (`gSchema.TextWithin`), and grizzle's own measure of the room
- * (`gSchema.keyTextBytes`) is one the engine computes, so the count is stated here, once; the engine is its judge,
+ * type's byte bound is a count tsc must know (`g.TextWithin`), and grizzle's own measure of the room
+ * (`g.keyTextBytes`) is one the engine computes, so the count is stated here, once; the engine is its judge,
  * refusing a learner one byte wider at `SnapshotRecord` (GZ0301), which `#ledger/learner-type.test.ts` holds. Every
  * other learner key of the ledger, its sessions and its delivery is narrower.
  */
@@ -28,7 +28,7 @@ export const learnerKeyBytes = 803;
 /**
  * A learner's type: the application's own, which QTI names nowhere (a candidate is the delivery system's own) and
  * qti-pie never declares, a named refinement over a text whose stated bound is at most {@link learnerKeyBytes} bytes
- * (`gSchema.refinement(name, gSchema.str.matchingWithin(pattern, bytes))`; metis's `TimebackUser`, a OneRoster
+ * (`g.refinement(name, g.str.matchingWithin(pattern, bytes))`; metis's `TimebackUser`, a OneRoster
  * `sourcedId` of 1 to 255 printable ASCII characters, within 255), so its bytes fit every ledger key that holds it. An
  * application passes it to {@link ledgerOf}, and every learner position of the ledger, each `child` attribute, the
  * Learner lock group's key and each read's `child` parameter, is typed by it, so a learner is nominal: the grader's
@@ -36,7 +36,7 @@ export const learnerKeyBytes = 803;
  * (`#ledger/grader-access.schema.ts`). A refinement of a text of no stated bound, or of one wider than
  * {@link learnerKeyBytes}, is a tsc error at {@link ledgerOf}.
  */
-export type LearnerType = gSchema.Refinement<string, gSchema.Text, string> & gSchema.TextWithin<typeof learnerKeyBytes>;
+export type LearnerType = g.Refinement<string, g.Text, string> & g.TextWithin<typeof learnerKeyBytes>;
 
 /**
  * The application's learner, given once at its root and read by everything that scopes, pins or types a learner: its
@@ -51,20 +51,20 @@ export type LearnerType = gSchema.Refinement<string, gSchema.Text, string> & gSc
  */
 export interface LearnerBinding<
   L extends LearnerType,
-  C extends gSchema.Heading,
+  C extends g.Heading,
   K extends keyof C & string,
-  H extends gSchema.Heading,
+  H extends g.Heading,
 > {
   /** The learner's type, a named refinement the application declares. */
   readonly type: L;
   /** The layer declaring `claims` and `mapping`, which the ledger stands over: a layer holding its relations. */
-  readonly layer: gSchema.Layer<string> & HoldsRelations<gSchema.Relation<string, gSchema.Heading, gSchema.Mode>>;
+  readonly layer: g.Layer<string> & HoldsRelations<g.Relation<string, g.Heading, g.Mode>>;
   /** The claims the session's token carries. */
-  readonly claims: gSchema.Claims<C, string>;
+  readonly claims: g.Claims<C, string>;
   /** The claim the mapping is read at. */
   readonly claimKey: K;
   /** The relation mapping a claim to the learner it acts as: a stored one, which grizzle's scope reads by its key. */
-  readonly mapping: gSchema.Relation<string, H, "insertOnly" | "mutable">;
+  readonly mapping: g.Relation<string, H, "insertOnly" | "mutable">;
   /**
    * The mapping's claim column and learner column, read off its row. A method, so a binding at its own heading meets
    * {@link AnyLearnerBinding}.
@@ -72,13 +72,13 @@ export interface LearnerBinding<
    * @param row - The mapping's row.
    * @returns Its claim column and its learner column.
    */
-  columns(row: gSchema.Row<H>): readonly [gSchema.Field<C[K]["ty"], string>, gSchema.Field<L["ty"], string>];
+  columns(row: g.Row<H>): readonly [g.Field<C[K]["ty"], string>, g.Field<L["ty"], string>];
 }
 
 /**
  * Any learner binding: the bound every level factory's learner meets.
  */
-export type AnyLearnerBinding = LearnerBinding<LearnerType, gSchema.Heading, string, gSchema.Heading>;
+export type AnyLearnerBinding = LearnerBinding<LearnerType, g.Heading, string, g.Heading>;
 
 /**
  * The session's learner, pinned, for every learner-keyed program: a rule takes `mapping` as a source
@@ -101,8 +101,8 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
   if (claim === undefined) {
     throw new Error(`the learner's claims ${binding.claims.name} have no claim ${binding.claimKey}: give the binding one`);
   }
-  const mapping = binding.mapping as gSchema.Relation<never, gSchema.Heading, gSchema.Mode>;
-  const of = (row: { readonly [attribute: string]: gSchema.Expr<gSchema.Heading[string]["ty"], string> | undefined }) => {
+  const mapping = binding.mapping as g.Relation<never, g.Heading, g.Mode>;
+  const of = (row: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], string> | undefined }) => {
     const learner = row[learnerColumn.attribute];
     if (learner === undefined) {
       throw new Error(
@@ -114,8 +114,8 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
      * The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
      * id is not a literal, so it is typed as reading none, as the mapping is typed as naming none.
      */
-    const child = learner as gSchema.Expr<B["type"]["ty"], never>;
-    const bindings: { readonly [attribute: string]: gSchema.Expr<gSchema.Heading[string]["ty"], never> } = {
+    const child = learner as g.Expr<B["type"]["ty"], never>;
+    const bindings: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], never> } = {
       [claimColumn.attribute]: claim,
       [learnerColumn.attribute]: child,
     };
@@ -131,8 +131,8 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
  * parent's layer `N`, with its parent's parameters `P`. grizzle names it `Read`, unexported, so a
  * module that states a child once for several parents types it from `g.QueryBody`.
  */
-export type ChildRead<N extends string, P extends gSchema.ParamSpecs> = Parameters<
-  Parameters<ReturnType<gSchema.QueryBody<N, P>["rule"]>["nest"]>[0][string]
+export type ChildRead<N extends string, P extends g.ParamSpecs> = Parameters<
+  Parameters<ReturnType<g.QueryBody<N, P>["rule"]>["nest"]>[0][string]
 >[0];
 
 /**
@@ -143,9 +143,9 @@ export type ChildRead<N extends string, P extends gSchema.ParamSpecs> = Paramete
  * A mark of a response's value against the correct response in force (D5): right, wrong, or a
  * correct value the response missed.
  */
-export const MarkKind = gSchema.enumeration("MarkKind", ["missed", "right", "wrong"]);
+export const MarkKind = g.enumeration("MarkKind", ["missed", "right", "wrong"]);
 
-export const CompletionStatus = gSchema.enumeration("CompletionStatus", [
+export const CompletionStatus = g.enumeration("CompletionStatus", [
   "completed",
   "incomplete",
   "not_attempted",
@@ -181,20 +181,20 @@ export const refusalCodes = [
  * gave first ({@link refusalCodes}), a construct the package holds that the evaluator does not
  * take, so the document is stored as written and never served for credit.
  */
-export const CompileOutcome = gSchema.enumeration("CompileOutcome", ["compiled", ...refusalCodes]);
+export const CompileOutcome = g.enumeration("CompileOutcome", ["compiled", ...refusalCodes]);
 
 /**
  * What a response snapshot is: an attempt, whose response processing ran and ended with the values
  * it holds, or a save, the response values a session holds pending or suspended (QTI's
  * pendingSubmission and suspended states), with no response processing run.
  */
-export const SnapshotKind = gSchema.enumeration("SnapshotKind", ["attempt", "save"]);
+export const SnapshotKind = g.enumeration("SnapshotKind", ["attempt", "save"]);
 
 /**
  * Where an attempt's response processing stands, the arms of {@link AttemptProcessing}: pending, or
  * processed.
  */
-export const ProcessingKind = gSchema.unorderedEnumeration("ProcessingKind", ["pending", "processed"]);
+export const ProcessingKind = g.unorderedEnumeration("ProcessingKind", ["pending", "processed"]);
 
 /**
  * Where an attempt's response processing stands, made in a read's head by two rules apart by a
@@ -203,16 +203,16 @@ export const ProcessingKind = gSchema.unorderedEnumeration("ProcessingKind", ["p
  * a rubric group a person's value), `processed` with the completion status its processing left
  * (QTI 3.0.1 §2.2.2.3) where one does.
  */
-export const AttemptProcessing = gSchema.sum("AttemptProcessing", ProcessingKind, {
+export const AttemptProcessing = g.sum("AttemptProcessing", ProcessingKind, {
   pending: {},
   processed: { completionStatus: CompletionStatus.one },
-}, { pending: gSchema.noCheck, processed: gSchema.noCheck });
+}, { pending: g.noCheck, processed: g.noCheck });
 
 /**
  * What an attempt submitted, the arms of {@link Submission}: a save, every response at its
  * default, or the values posted with it.
  */
-export const SubmissionKind = gSchema.unorderedEnumeration("SubmissionKind", ["default", "posted", "save"]);
+export const SubmissionKind = g.unorderedEnumeration("SubmissionKind", ["default", "posted", "save"]);
 
 /**
  * What an attempt submitted, made in a read's head by three rules, never stored: `save`, the
@@ -220,17 +220,17 @@ export const SubmissionKind = gSchema.unorderedEnumeration("SubmissionKind", ["d
  * default submission (`DefaultSubmission`, QTI 3.0.1 Table 7.19.6); `posted`, neither, its own
  * snapshot holding the responses posted with it.
  */
-export const Submission = gSchema.sum("Submission", SubmissionKind, {
+export const Submission = g.sum("Submission", SubmissionKind, {
   default: {},
   posted: {},
-  save: { at: gSchema.timestamp },
-}, { default: gSchema.noCheck, posted: gSchema.noCheck, save: gSchema.noCheck });
+  save: { at: g.timestamp },
+}, { default: g.noCheck, posted: g.noCheck, save: g.noCheck });
 
 /**
  * The processed attempt an attempt's grade followed, the arms of {@link PriorGrade}: none, its
  * first, or a processed predecessor.
  */
-export const PriorKind = gSchema.unorderedEnumeration("PriorKind", ["after", "first"]);
+export const PriorKind = g.unorderedEnumeration("PriorKind", ["after", "first"]);
 
 /**
  * The processed attempt an attempt's grade followed, made in a read's head by two rules, never
@@ -238,10 +238,10 @@ export const PriorKind = gSchema.unorderedEnumeration("PriorKind", ["after", "fi
  * (`GradedOn`'s `prior`) and the completion status its processing left where `GradedOn` does
  * ("One prior an attempt" holds exactly one of the two at a graded attempt).
  */
-export const PriorGrade = gSchema.sum("PriorGrade", PriorKind, {
-  after: { at: gSchema.timestamp, completionStatus: CompletionStatus.one },
+export const PriorGrade = g.sum("PriorGrade", PriorKind, {
+  after: { at: g.timestamp, completionStatus: CompletionStatus.one },
   first: {},
-}, { after: gSchema.noCheck, first: gSchema.noCheck });
+}, { after: g.noCheck, first: g.noCheck });
 
 /**
  * QTI 3.0.1's built-in session variables: the responses `numAttempts` and `duration` (information
@@ -405,7 +405,7 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
   /**
    * A rule over the registry's level, as a query's rule body receives it.
    */
-  type LedgerRule = Parameters<gSchema.RuleBody<Extract<keyof typeof qti.relations, string>, gSchema.NoParams, object>>[0];
+  type LedgerRule = Parameters<g.RuleBody<Extract<keyof typeof qti.relations, string>, g.NoParams, object>>[0];
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -431,9 +431,9 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
       .atom(TypedDeclarationName, { baseType, identifier, package: pkg, path })
       .project({ baseType, cardinality, declarationKind, identifier, package: pkg, path });
   };
-  const declaredVariables = gSchema.query("declaredVariables", qti.layer).rule(declaredRule);
+  const declaredVariables = g.query("declaredVariables", qti.layer).rule(declaredRule);
 
-  const ItemVariable = gSchema.derivedRelation("ItemVariable", (r) => { const source = declaredVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
+  const ItemVariable = g.derivedRelation("ItemVariable", (r) => { const source = declaredVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
 
   /**
    * Each member of a test as a sitting's laws read it, by its item ref's place: its item's package
@@ -446,7 +446,7 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
    * write", a defect grizzle is fixing), and accepts the same join over a stored derived relation
    * of the unit. It goes once a pin holds grizzle's fix, the four laws then matching `TestMember`.
    */
-  const SittingMember = gSchema.derivedRelation(
+  const SittingMember = g.derivedRelation(
     "SittingMember",
     (r) => {
       const { document, itemPackage, package: pkg, part, path, start } = r.vars({ member: TestMember }).member;
@@ -463,7 +463,7 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
    * Each part of a test as "Linear never back" reads it, by its place, with its navigation mode
    * and its test's identifier: stored at founding, as {@link SittingMember} is and for its reason.
    */
-  const SittingPart = gSchema.derivedRelation(
+  const SittingPart = g.derivedRelation(
     "SittingPart",
     (r) => {
       const { navigation, package: pkg, path, start } = r.vars({ part: TestPart }).part;
@@ -517,13 +517,13 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
    * reserved", 3.0.1 tables 4.5.1, 5.115.1 and 5.151.1), which pantry's `Declaration not reserved`
    * holds, so a variable is one row.
    */
-  const sessionVariables = gSchema
+  const sessionVariables = g
     .query("sessionVariables", qti.layer)
     .rule(declaredRule)
     .rule(builtInVariable("numAttempts", "response", "integer"))
     .rule(builtInVariable("duration", "response", "float"))
     .rule(builtInVariable("completionStatus", "outcome", "identifier"));
-  const ItemSessionVariable = gSchema.derivedRelation("ItemSessionVariable", (r) => {
+  const ItemSessionVariable = g.derivedRelation("ItemSessionVariable", (r) => {
     const source = sessionVariables.bind({});
     const { row } = r.vars({ row: source });
 
@@ -553,7 +553,7 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
    * declared identifier, with the kind of declaration: pantry's `DeclarationName` of cardinality
    * `record`.
    */
-  const recordVariables = gSchema.query("recordVariables", qti.layer).rule((r) => {
+  const recordVariables = g.query("recordVariables", qti.layer).rule((r) => {
     const { package: pkg, path, identifier, declarationKind } = r.vars({ declaration: DeclarationName }).declaration;
 
     return r
@@ -566,10 +566,10 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
       })
       .project({ declarationKind, identifier, package: pkg, path });
   });
-  const ItemRecordVariable = gSchema.derivedRelation("ItemRecordVariable", (r) => { const source = recordVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
+  const ItemRecordVariable = g.derivedRelation("ItemRecordVariable", (r) => { const source = recordVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
 
   /** The rules of SessionVariableName, one per arm of its union. */
-const SessionVariableNameRules = gSchema
+const SessionVariableNameRules = g
       .query("SessionVariableNameRules", qti.layer)
       .rule((r) => {
         const { declarationKind, identifier, package: pkg, path } = r.vars({ typed: sessionVariables.bind({}) }).typed;
@@ -592,7 +592,7 @@ const SessionVariableNameRules = gSchema
    * ({@link ItemSessionVariable}'s rows) and a record ({@link ItemRecordVariable}'s). What a
    * session's start record is made of (`StartVariable`), a record's among them.
    */
-  const SessionVariableName = gSchema.derivedRelation("SessionVariableName", (r) => { const source = SessionVariableNameRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
+  const SessionVariableName = g.derivedRelation("SessionVariableName", (r) => { const source = SessionVariableNameRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
 
   /**
    * The timed parts whose time limits allow late submission, by their test and their place: the
@@ -601,7 +601,7 @@ const SessionVariableNameRules = gSchema
    * attribute is the time limits element's, so a test of several parts allows it part by part: one
    * part's late submission is no other part's.
    */
-  const lateParts = gSchema
+  const lateParts = g
     .query("lateParts", qti.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ lateOwnPart: TestPart }).lateOwnPart;
@@ -629,7 +629,7 @@ const SessionVariableNameRules = gSchema
    * learner part's judge reads at every timed response's and presentation's COMMIT ("Response in
    * time", "Presented in time"), so it reads the table, never the time limits again.
    */
-  const LatePart = gSchema.derivedRelation("LatePart", (r) => { const source = lateParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path }).project({ package: row.package, part: row.part, path: row.path }) });
+  const LatePart = g.derivedRelation("LatePart", (r) => { const source = lateParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path }).project({ package: row.package, part: row.part, path: row.path }) });
 
   /**
    * The item-session control of each member of a test (`#ledger/member-controls.schema.ts`), a test's
@@ -648,19 +648,19 @@ const SessionVariableNameRules = gSchema
    *   takes another attempt after each one (`#ledger/sitting-programs.schema.ts` responseTarget).
    */
   const controls = memberControlsOf(qti);
-  const MemberControl = gSchema.derivedRelation("MemberControl", (r) => {
+  const MemberControl = g.derivedRelation("MemberControl", (r) => {
     const source = controls.memberControls.bind({});
     const { row } = r.vars({ row: source });
 
     return r.atom(source, { allowReview: row.allowReview, document: row.document, itemPackage: row.itemPackage, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, start: row.start }).project({ allowReview: row.allowReview, document: row.document, itemPackage: row.itemPackage, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, start: row.start });
   });
-  const ValidatedMember = gSchema.derivedRelation("ValidatedMember", (r) => {
+  const ValidatedMember = g.derivedRelation("ValidatedMember", (r) => {
     const source = controls.validatedMembers.bind({});
     const { row } = r.vars({ row: source });
 
     return r.atom(source, { item: row.item, package: row.package, path: row.path, start: row.start }).project({ item: row.item, package: row.package, path: row.path, start: row.start });
   });
-  const UnlimitedMember = gSchema.derivedRelation("UnlimitedMember", (r) => {
+  const UnlimitedMember = g.derivedRelation("UnlimitedMember", (r) => {
     const source = controls.unlimitedMembers.bind({});
     const { row } = r.vars({ row: source });
 
@@ -678,7 +678,7 @@ const SessionVariableNameRules = gSchema
    * `OutcomeHiddenFromCandidate` holds a row exactly for one whose `view` is written and lists no
    * `candidate`, so a candidate sees every other.
    */
-  const candidateOutcomes = gSchema.query("candidateOutcomes", qti.layer).rule((r) => {
+  const candidateOutcomes = g.query("candidateOutcomes", qti.layer).rule((r) => {
     const {
       package: pkg,
       path,
@@ -712,7 +712,7 @@ const SessionVariableNameRules = gSchema
    * latest assertion (Table 4.5.10; owner, 2026-11-19), the outcome in force's rule, never this
    * one's.
    */
-  const scoreDeclared = gSchema.query("scoreDeclared", qti.layer).rule((r) => {
+  const scoreDeclared = g.query("scoreDeclared", qti.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ score: candidateOutcomes.bind({}) }).score;
 
     return r
@@ -738,7 +738,7 @@ const SessionVariableNameRules = gSchema
    * candidate is the document's statement too, so such a document has no credit at all, never
    * `normal-maximum`'s.
    */
-  const MaximumOutcome = gSchema.derivedRelation(
+  const MaximumOutcome = g.derivedRelation(
     "MaximumOutcome",
     (r) => {
       const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
@@ -768,7 +768,7 @@ const SessionVariableNameRules = gSchema
    * Decision 3). A text that names no double is one pantry's value domain refuses, so the rule
    * holds no row of it; an infinite maximum is one the credit reads as none (`credit`).
    */
-  const MaximumNormal = gSchema.derivedRelation(
+  const MaximumNormal = g.derivedRelation(
     "MaximumNormal",
     (r) => {
       const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
@@ -811,7 +811,7 @@ const SessionVariableNameRules = gSchema
   const VariableName = QtiIdentifier;
 
   /** A term of {@link QtiValue}, the sum a cell's `value` holds. */
-  type QtiValueTerm = gSchema.Expr<typeof QtiValue extends gSchema.FieldType<infer T> ? T : never, never>;
+  type QtiValueTerm = g.Expr<typeof QtiValue extends g.FieldType<infer T> ? T : never, never>;
 
   /**
    * A cell's base type, generated by PostgreSQL from its value's tag (`g.sumTag`), never
@@ -819,7 +819,7 @@ const SessionVariableNameRules = gSchema
    * foreign key carrying the tag.
    */
   const tagged = (row: { readonly value: QtiValueTerm }) => ({
-    baseType: gSchema.computed(BaseType.one, gSchema.sumTag(row.value)),
+    baseType: g.computed(BaseType.one, g.sumTag(row.value)),
   });
 
   /**
@@ -832,7 +832,7 @@ const SessionVariableNameRules = gSchema
    */
   const imaged = (row: { readonly value: QtiValueTerm }) => ({
     ...tagged(row),
-    image: gSchema.computed(gSchema.sha256, gSchema.sumDigest(row.value)),
+    image: g.computed(g.sha256, g.sumDigest(row.value)),
   });
 
   /**
@@ -848,7 +848,7 @@ const SessionVariableNameRules = gSchema
    * or a row check of stored fields (`#ledger/sittings.schema.ts`), each probed from the rows a write
    * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
    */
-  const learnerUnit = gSchema.lockGroup("Learner", { child: learnerField }, gSchema.anyFirstInsert, gSchema.keyed, gSchema.kept);
+  const learnerUnit = g.lockGroup("Learner", { child: learnerField }, g.anyFirstInsert, g.keyed, g.kept);
 
   /**
    * An item session's key's fields: the child, its sitting and the item.
@@ -864,7 +864,7 @@ const SessionVariableNameRules = gSchema
    * A response snapshot's key's fields: its item session's, and the instant it was taken, a
    * reference to its clock, `ResponseSnapshot.at`, which only the snapshot stamps.
    */
-  const snapshotFields = { ...sessionFields, at: gSchema.timestamp } as const;
+  const snapshotFields = { ...sessionFields, at: g.timestamp } as const;
 
   /**
    * A snapshot's value's key's fields: its snapshot's, and the variable.
@@ -880,7 +880,7 @@ const SessionVariableNameRules = gSchema
    */
   const ItemStage = named(
     "One seed an item of a stage",
-    gSchema.relation(
+    g.relation(
       "ItemStage",
       {
         child: learnerField,
@@ -900,16 +900,16 @@ const SessionVariableNameRules = gSchema
    */
   const StageControl = named(
     "One control a stage",
-    gSchema.relation(
+    g.relation(
       "StageControl",
       {
-        allowReview: gSchema.bool,
+        allowReview: g.bool,
         child: learnerField,
-        maxAttempts: gSchema.natural,
-        showFeedback: gSchema.bool,
-        showSolution: gSchema.bool,
+        maxAttempts: g.natural,
+        showFeedback: g.bool,
+        showSolution: g.bool,
         stage: SittingKey,
-        validateResponses: gSchema.bool,
+        validateResponses: g.bool,
       },
       (r) => [r.child, r.stage],
     ),
@@ -919,14 +919,14 @@ const SessionVariableNameRules = gSchema
    * The documents a publication compiles, by their key: every item's and every test's, what
    * `@qti-pie/processing`'s `compileItem` and `compileTest` read (`#ledger/publication.ts`).
    */
-  const CompiledDocument = gSchema.derivedRelation(
+  const CompiledDocument = g.derivedRelation(
     "CompiledDocument",
     (r) => {
       const { package: pkg, path, root: documentRoot } = r.vars({ compiled: Document }).compiled;
 
       return r
         .atom(Document, { package: pkg, path, root: documentRoot })
-        .select(gSchema.isIn(documentRoot, ...compiledRoots))
+        .select(g.isIn(documentRoot, compiledRoots))
         .project({ package: pkg, path });
     },
   );
@@ -941,7 +941,7 @@ const SessionVariableNameRules = gSchema
    */
   const CompileVerdict = named(
     "One verdict a document",
-    gSchema.relation(
+    g.relation(
       "CompileVerdict",
       { package: LedgerPackageName, path: ItemPath, verdict: CompileOutcome.one },
       (r) => [r.package, r.path],
@@ -963,13 +963,13 @@ const SessionVariableNameRules = gSchema
    */
   const RecordedItemRef = named(
     "Recorded at its item",
-    gSchema.relation("RecordedItemRef", { package: LedgerPackageName, path: ItemPath, start: gSchema.natural }, (r) => [r.package, r.path, r.start]),
+    g.relation("RecordedItemRef", { package: LedgerPackageName, path: ItemPath, start: g.natural }, (r) => [r.package, r.path, r.start]),
   );
 
   /**
    * The items that hold an application of a recorded class, by the item's document.
    */
-  const recordedItems = gSchema.query("recordedItems", qti.layer).rule((r) => {
+  const recordedItems = g.query("recordedItems", qti.layer).rule((r) => {
     const { package: pkg, path } = r.vars({ recordedItem: RecordedApplication }).recordedItem;
 
     return r.atom(RecordedApplication, { package: pkg, path }).project({ package: pkg, path });
@@ -980,7 +980,7 @@ const SessionVariableNameRules = gSchema
    * "Every recorded item stated" holds to a {@link RecordedItemRef}. It reads the item's package,
    * another than the item ref's for a `qti-package:` ref, so it is live.
    */
-  const RefRecordedItem = gSchema.derivedRelation(
+  const RefRecordedItem = g.derivedRelation(
     "RefRecordedItem",
     (r) => {
       const { document, itemPackage, package: pkg, path, start } = r.vars({ refItem: TestMember }).refItem;
@@ -996,14 +996,14 @@ const SessionVariableNameRules = gSchema
    * {@link recordedItems} as a relation of the ledger level: `RecordedItem (package, path)`, which
    * "Recorded at its item" holds a {@link RecordedItemRef}'s item to.
    */
-  const RecordedItem = gSchema.derivedRelation("RecordedItem", (r) => { const source = recordedItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
+  const RecordedItem = g.derivedRelation("RecordedItem", (r) => { const source = recordedItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
 
   const ResponseSnapshot = named(
     "Snapshot instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "ResponseSnapshot",
-      { ...snapshotFields, at: gSchema.transactionTime, kind: SnapshotKind.one },
+      { ...snapshotFields, at: g.transactionTime, kind: SnapshotKind.one },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1012,8 +1012,8 @@ const SessionVariableNameRules = gSchema
    * an attempt is contained in, or a save's.
    */
   const snapshotOf = (kind: keyof typeof SnapshotKind.value) =>
-    gSchema.on(
-      gSchema.select(ResponseSnapshot, (s) => gSchema.eq(s.kind, SnapshotKind.one.of(kind))), (x) => [x.child, x.stage, x.package, x.path, x.at]);
+    g.on(
+      g.select(ResponseSnapshot, (s) => g.eq(s.kind, SnapshotKind.one.of(kind))), (x) => [x.child, x.stage, x.package, x.path, x.at]);
   /**
    * An attempt whose response processing ran, with QTI's built-in completion status after it
    * (§2.2.2.3): the one home of `completionStatus`, which no value relation holds. An attempt with
@@ -1023,7 +1023,7 @@ const SessionVariableNameRules = gSchema
    */
   const ProcessedAttempt = named(
     "Snapshot instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "ProcessedAttempt",
       { ...snapshotFields, completionStatus: CompletionStatus.one },
@@ -1042,7 +1042,7 @@ const SessionVariableNameRules = gSchema
    */
   const DefaultSubmission = named(
     "Snapshot instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "DefaultSubmission",
       snapshotFields,
@@ -1057,7 +1057,7 @@ const SessionVariableNameRules = gSchema
    */
   const AttemptCredit = named(
     "One credit an attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "AttemptCredit",
       { ...snapshotFields, earned: QtiFloat, kind: CreditKind.one, maximum: QtiFloat },
@@ -1074,7 +1074,7 @@ const SessionVariableNameRules = gSchema
    */
   const AttemptUnscored = named(
     "One verdict an unscored attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "AttemptUnscored",
       snapshotFields,
@@ -1089,11 +1089,11 @@ const SessionVariableNameRules = gSchema
    */
   const AttemptMark = named(
     "One mark a value",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "AttemptMark",
-      gSchema.withComputed(
-        { ...snapshotValue, copies: gSchema.natural, mark: MarkKind.one, place: gSchema.natural, value: QtiValue },
+      g.withComputed(
+        { ...snapshotValue, copies: g.natural, mark: MarkKind.one, place: g.natural, value: QtiValue },
         imaged,
       ),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.place, r.mark, r.image],
@@ -1107,10 +1107,10 @@ const SessionVariableNameRules = gSchema
    */
   const SubmittedSave = named(
     "One save an attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SubmittedSave",
-      { ...snapshotFields, saved: gSchema.timestamp },
+      { ...snapshotFields, saved: g.timestamp },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1122,10 +1122,10 @@ const SessionVariableNameRules = gSchema
    */
   const GradedOn = named(
     "One prior an attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "GradedOn",
-      { ...snapshotFields, prior: gSchema.timestamp },
+      { ...snapshotFields, prior: g.timestamp },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1135,7 +1135,7 @@ const SessionVariableNameRules = gSchema
    */
   const GradedFirst = named(
     "One prior an attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "GradedFirst",
       snapshotFields,
@@ -1151,10 +1151,10 @@ const SessionVariableNameRules = gSchema
    */
   const SavedOn = named(
     "One admission a save",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SavedOn",
-      { ...snapshotFields, prior: gSchema.timestamp },
+      { ...snapshotFields, prior: g.timestamp },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1164,7 +1164,7 @@ const SessionVariableNameRules = gSchema
    */
   const SavedFirst = named(
     "One admission a save",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SavedFirst",
       snapshotFields,
@@ -1181,10 +1181,10 @@ const SessionVariableNameRules = gSchema
    */
   const GradedRead = named(
     "One read an attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "GradedRead",
-      { ...snapshotFields, duration: gSchema.natural, inputDigest: gSchema.sha256, readAt: gSchema.natural },
+      { ...snapshotFields, duration: g.natural, inputDigest: g.sha256, readAt: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1198,14 +1198,14 @@ const SessionVariableNameRules = gSchema
    */
   const EndRead = named(
     "One read an end",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "EndRead",
       {
         child: learnerField,
-        inputDigest: gSchema.sha256,
-        part: gSchema.natural,
-        readAt: gSchema.natural,
+        inputDigest: g.sha256,
+        part: g.natural,
+        readAt: g.natural,
         stage: SittingKey,
       },
       (r) => [r.child, r.stage, r.part],
@@ -1219,10 +1219,10 @@ const SessionVariableNameRules = gSchema
    */
   const EndPending = named(
     "One pending member an attempt",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "EndPending",
-      { ...snapshotFields, part: gSchema.natural },
+      { ...snapshotFields, part: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.part],
     )
   );
@@ -1233,10 +1233,10 @@ const SessionVariableNameRules = gSchema
    */
   const EndDuration = named(
     "One end duration a session",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "EndDuration",
-      { ...sessionFields, micros: gSchema.natural },
+      { ...sessionFields, micros: g.natural },
       (r) => [r.child, r.stage, r.package, r.path],
     )
   );
@@ -1250,7 +1250,7 @@ const SessionVariableNameRules = gSchema
    */
   const SnapshotGiven = named(
     "Snapshot instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SnapshotGiven",
       { ...snapshotFields, given: BrowserReading },
@@ -1264,10 +1264,10 @@ const SessionVariableNameRules = gSchema
    */
   const SnapshotSingle = named(
     "Single value",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SnapshotSingle",
-      gSchema.withComputed({ ...snapshotValue, value: QtiValue }, tagged),
+      g.withComputed({ ...snapshotValue, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable],
     ),
   );
@@ -1277,10 +1277,10 @@ const SessionVariableNameRules = gSchema
    */
   const SnapshotMultiple = named(
     "Distinct values",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SnapshotMultiple",
-      gSchema.withComputed({ ...snapshotValue, count: gSchema.natural, value: QtiValue }, imaged),
+      g.withComputed({ ...snapshotValue, count: g.natural, value: QtiValue }, imaged),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.image],
     )
   );
@@ -1289,10 +1289,10 @@ const SessionVariableNameRules = gSchema
    */
   const SnapshotOrdered = named(
     "One value a place",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SnapshotOrdered",
-      gSchema.withComputed({ ...snapshotValue, place: gSchema.natural, value: QtiValue }, tagged),
+      g.withComputed({ ...snapshotValue, place: g.natural, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.place],
     )
   );
@@ -1308,10 +1308,10 @@ const SessionVariableNameRules = gSchema
    */
   const SnapshotRecord = named(
     "One value a field",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SnapshotRecord",
-      gSchema.withComputed({ ...fielded, value: QtiValue }, tagged),
+      g.withComputed({ ...fielded, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.field],
     ),
   );
@@ -1333,16 +1333,16 @@ const SessionVariableNameRules = gSchema
    *   variables, by the test's declared identifier, in the relation of the variable's declared
    *   cardinality, each a cell (`QtiValue`) as a snapshot's is. NULL is no row.
    */
-  const runFields = { at: gSchema.timestamp, child: learnerField, stage: SittingKey } as const;
+  const runFields = { at: g.timestamp, child: learnerField, stage: SittingKey } as const;
   const runValue = { ...runFields, variable: VariableName } as const;
   const runFielded = { ...runValue, field: QtiIdentifier } as const;
 
   const TestOutcomeRun = named(
     "Run instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "TestOutcomeRun",
-      { ...runFields, at: gSchema.transactionTime },
+      { ...runFields, at: g.transactionTime },
       (r) => [r.child, r.stage, r.at],
     ),
   );
@@ -1360,46 +1360,46 @@ const SessionVariableNameRules = gSchema
   const contextFields = { child: learnerField, identifier: VariableName, stage: SittingKey } as const;
   const SessionContext = named(
     "One context value",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "SessionContext",
-      gSchema.withComputed({ ...contextFields, value: QtiValue }, tagged),
+      g.withComputed({ ...contextFields, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.identifier],
     ),
   );
   const TestOutcomeSingle = named(
     "Single value",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "TestOutcomeSingle",
-      gSchema.withComputed({ ...runValue, value: QtiValue }, tagged),
+      g.withComputed({ ...runValue, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.at, r.variable],
     ),
   );
   const TestOutcomeMultiple = named(
     "Distinct values",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "TestOutcomeMultiple",
-      gSchema.withComputed({ ...runValue, count: gSchema.natural, value: QtiValue }, imaged),
+      g.withComputed({ ...runValue, count: g.natural, value: QtiValue }, imaged),
       (r) => [r.child, r.stage, r.at, r.variable, r.image],
     )
   );
   const TestOutcomeOrdered = named(
     "One value a place",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "TestOutcomeOrdered",
-      gSchema.withComputed({ ...runValue, place: gSchema.natural, value: QtiValue }, tagged),
+      g.withComputed({ ...runValue, place: g.natural, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.at, r.variable, r.place],
     )
   );
   const TestOutcomeRecord = named(
     "One value a field",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "TestOutcomeRecord",
-      gSchema.withComputed({ ...runFielded, value: QtiValue }, tagged),
+      g.withComputed({ ...runFielded, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.at, r.variable, r.field],
     ),
   );
@@ -1412,29 +1412,29 @@ const SessionVariableNameRules = gSchema
 
   const ApplicationDemand = named(
     "One demand an application",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "ApplicationDemand",
-      { ...snapshotFields, operator: gSchema.natural },
+      { ...snapshotFields, operator: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator],
     )
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "OperatorEvaluation",
-      gSchema.withComputed(
+      g.withComputed(
         {
           ...snapshotFields,
           class: OperatorClass,
-          evaluated: gSchema.transactionTime,
+          evaluated: g.transactionTime,
           grader: GraderVersion,
-          operator: gSchema.natural,
+          operator: g.natural,
           reply: GraderReply,
-          request: gSchema.sha256,
+          request: g.sha256,
         },
-        (e) => ({ kind: gSchema.computed(ReplyKind.one, gSchema.sumTag(e.reply)) }),
+        (e) => ({ kind: g.computed(ReplyKind.one, g.sumTag(e.reply)) }),
       ),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator, r.evaluated],
     ),
@@ -1446,15 +1446,15 @@ const SessionVariableNameRules = gSchema
    */
   const OperatorLevel = named(
     "One level a criterion",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "OperatorLevel",
       {
         ...snapshotFields,
         criterion: QtiIdentifier,
-        evaluated: gSchema.timestamp,
-        level: gSchema.natural,
-        operator: gSchema.natural,
+        evaluated: g.timestamp,
+        level: g.natural,
+        operator: g.natural,
       },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator, r.evaluated, r.criterion],
     ),
@@ -1467,27 +1467,27 @@ const SessionVariableNameRules = gSchema
    */
   const OperatorDecline = named(
     "Evaluation instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "OperatorDecline",
       {
         ...snapshotFields,
         class: OperatorClass,
-        evaluated: gSchema.transactionTime,
+        evaluated: g.transactionTime,
         grader: GraderVersion,
-        operator: gSchema.natural,
+        operator: g.natural,
         reason: DeclineReason.one,
-        request: gSchema.sha256,
+        request: g.sha256,
       },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator, r.evaluated],
     ),
   );
   const OperatorFeedback = named(
     "Evaluation instant",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "OperatorFeedback",
-      { ...snapshotFields, evaluated: gSchema.timestamp, feedback: Feedback, operator: gSchema.natural },
+      { ...snapshotFields, evaluated: g.timestamp, feedback: Feedback, operator: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator, r.evaluated],
     )
   );
@@ -1501,10 +1501,10 @@ const SessionVariableNameRules = gSchema
    */
   const ApplicationRubric = named(
     "One rubric a demand",
-    gSchema.relationUnder(
+    g.relationUnder(
       learnerUnit,
       "ApplicationRubric",
-      { ...snapshotFields, family: QtiIdentifier, operator: gSchema.natural, version: gSchema.natural },
+      { ...snapshotFields, family: QtiIdentifier, operator: g.natural, version: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator],
     )
   );
@@ -1541,11 +1541,11 @@ const SessionVariableNameRules = gSchema
    * holds a value to its declaration's cardinality and base type alike.
    */
   const recordedOf = (cardinality: CardinalityName) =>
-    gSchema.on(
-      gSchema.select(ItemVariable, (i) =>
-        gSchema.and(
-          gSchema.eq(i.cardinality, Cardinality.one.of(cardinality)),
-          gSchema.isIn(i.declarationKind, ...recorded),
+    g.on(
+      g.select(ItemVariable, (i) =>
+        g.and(
+          g.eq(i.cardinality, Cardinality.one.of(cardinality)),
+          g.isIn(i.declarationKind, recorded),
         ),
       ), (x) => [x.package, x.path, x.identifier, x.baseType]);
 
@@ -1553,412 +1553,412 @@ const SessionVariableNameRules = gSchema
       learnerUnit,
       named(
         "Compiled at publication",
-        gSchema.inclusion(
-          "CompiledDocument_package_path_in_CompileVerdict_package_path", gSchema.hidden, gSchema.on(CompiledDocument, (x) => [x.package, x.path]),
-          gSchema.on(CompileVerdict, (x) => [x.package, x.path]),
+        g.inclusion(
+          "CompiledDocument_package_path_in_CompileVerdict_package_path", g.hidden, g.on(CompiledDocument, (x) => [x.package, x.path]),
+          g.on(CompileVerdict, (x) => [x.package, x.path]),
         ),
       ),
       named(
         "Recorded at its item",
-        gSchema.inclusion(
-          "RecordedItemRef_package_path_start_in_TestMember", gSchema.hidden, gSchema.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
-          gSchema.on(TestMember, (x) => [x.package, x.path, x.start]),
+        g.inclusion(
+          "RecordedItemRef_package_path_start_in_TestMember", g.hidden, g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
+          g.on(TestMember, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Every recorded item stated",
-        gSchema.inclusion(
-          "RefRecordedItem_package_path_start_in_RecordedItemRef", gSchema.hidden, gSchema.on(RefRecordedItem, (x) => [x.package, x.path, x.start]),
-          gSchema.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
+        g.inclusion(
+          "RefRecordedItem_package_path_start_in_RecordedItemRef", g.hidden, g.on(RefRecordedItem, (x) => [x.package, x.path, x.start]),
+          g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Compiled at publication",
-        gSchema.inclusion(
-          "CompileVerdict_package_path_in_CompiledDocument_package_path", gSchema.hidden, gSchema.on(CompileVerdict, (x) => [x.package, x.path]),
-          gSchema.on(CompiledDocument, (x) => [x.package, x.path]),
+        g.inclusion(
+          "CompileVerdict_package_path_in_CompiledDocument_package_path", g.hidden, g.on(CompileVerdict, (x) => [x.package, x.path]),
+          g.on(CompiledDocument, (x) => [x.package, x.path]),
         ),
       ),
       named(
         "Some attempt",
-        gSchema.tupleConstraint("Some_attempt", gSchema.hidden, StageControl, (c) => gSchema.ge(c.maxAttempts, 1n)),
+        g.tupleConstraint("Some_attempt", g.hidden, StageControl, (c) => g.ge(c.maxAttempts, 1n)),
       ),
       named(
         "Item of the content",
-        gSchema.inclusion("ItemStage_package_path_in_Document_package_path", gSchema.hidden, gSchema.on(ItemStage, (x) => [x.package, x.path]), gSchema.on(Document, (x) => [x.package, x.path])),
+        g.inclusion("ItemStage_package_path_in_Document_package_path", g.hidden, g.on(ItemStage, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
       ),
       named(
         "Attempt of an item's mode",
-        gSchema.inclusion("ProcessedAttempt_package_path_in_ItemMode_package_path", gSchema.hidden, gSchema.on(ProcessedAttempt, (x) => [x.package, x.path]), gSchema.on(ItemMode, (x) => [x.package, x.path])),
+        g.inclusion("ProcessedAttempt_package_path_in_ItemMode_package_path", g.hidden, g.on(ProcessedAttempt, (x) => [x.package, x.path]), g.on(ItemMode, (x) => [x.package, x.path])),
       ),
       named(
         "Given snapshot",
-        gSchema.inclusion(
-          "SnapshotGiven_child_stage_package_path_at_in_ResponseSnapshot", gSchema.hidden, gSchema.on(SnapshotGiven, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SnapshotGiven_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotGiven, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Processed attempt",
-        gSchema.inclusion(
-          "ProcessedAttempt_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "ProcessedAttempt_child_stage_package_path_at_in_attempt", g.hidden, g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Default submission",
-        gSchema.inclusion(
-          "DefaultSubmission_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(DefaultSubmission, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "DefaultSubmission_child_stage_package_path_at_in_attempt", g.hidden, g.on(DefaultSubmission, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Credit of a processed attempt",
-        gSchema.inclusion(
-          "AttemptCredit_child_stage_package_path_at_in_ProcessedAttempt", gSchema.hidden, gSchema.on(AttemptCredit, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "AttemptCredit_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptCredit, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Unscored a processed attempt",
-        gSchema.inclusion(
-          "AttemptUnscored_child_stage_package_path_at_in_ProcessedAttempt", gSchema.hidden, gSchema.on(AttemptUnscored, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "AttemptUnscored_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptUnscored, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Marks of a processed attempt",
-        gSchema.inclusion(
-          "AttemptMark_child_stage_package_path_at_in_ProcessedAttempt", gSchema.hidden, gSchema.on(AttemptMark, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "AttemptMark_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptMark, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Submitted by an attempt",
-        gSchema.inclusion(
-          "SubmittedSave_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SubmittedSave_child_stage_package_path_at_in_attempt", g.hidden, g.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Submitted save",
-        gSchema.inclusion(
-          "SubmittedSave_child_stage_package_path_saved_in_save", gSchema.hidden, gSchema.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.saved]),
+        g.inclusion(
+          "SubmittedSave_child_stage_package_path_saved_in_save", g.hidden, g.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.saved]),
           snapshotOf("save"),
         ),
       ),
       named(
         "Graded after its prior",
-        gSchema.inclusion(
-          "GradedOn_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "GradedOn_child_stage_package_path_at_in_attempt", g.hidden, g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Graded after its prior",
-        gSchema.inclusion(
-          "GradedOn_child_stage_package_path_prior_in_ProcessedAttempt", gSchema.hidden, gSchema.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
-          gSchema.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "GradedOn_child_stage_package_path_prior_in_ProcessedAttempt", g.hidden, g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
+          g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Graded after its prior",
-        gSchema.inclusion(
-          "GradedFirst_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(GradedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "GradedFirst_child_stage_package_path_at_in_attempt", g.hidden, g.on(GradedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Admission of a save",
-        gSchema.inclusion("SavedOn_child_stage_package_path_at_in_save", gSchema.hidden, gSchema.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]), snapshotOf("save")),
+        g.inclusion("SavedOn_child_stage_package_path_at_in_save", g.hidden, g.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]), snapshotOf("save")),
       ),
       named(
         "Admission of a save",
-        gSchema.inclusion(
-          "SavedOn_child_stage_package_path_prior_in_attempt", gSchema.hidden, gSchema.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
+        g.inclusion(
+          "SavedOn_child_stage_package_path_prior_in_attempt", g.hidden, g.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Admission of a save",
-        gSchema.inclusion(
-          "SavedFirst_child_stage_package_path_at_in_save", gSchema.hidden, gSchema.on(SavedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SavedFirst_child_stage_package_path_at_in_save", g.hidden, g.on(SavedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("save"),
         ),
       ),
       named(
         "Read of its attempt",
-        gSchema.inclusion(
-          "GradedRead_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "GradedRead_child_stage_package_path_at_in_attempt", g.hidden, g.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Graded on a read",
-        gSchema.inclusion(
-          "attempt_in_GradedRead_child_stage_package_path_at", gSchema.hidden, snapshotOf("attempt"),
-          gSchema.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "attempt_in_GradedRead_child_stage_package_path_at", g.hidden, snapshotOf("attempt"),
+          g.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Read of an end",
-        gSchema.inclusion(
-          "EndRead_child_stage_part_in_sittings", gSchema.hidden, gSchema.on(EndRead, (x) => [x.child, x.stage, x.part]),
-          gSchema.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
+        g.inclusion(
+          "EndRead_child_stage_part_in_sittings", g.hidden, g.on(EndRead, (x) => [x.child, x.stage, x.part]),
+          g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Pending at its end",
-        gSchema.inclusion(
-          "EndPending_child_stage_package_path_at_in_ApplicationDemand", gSchema.hidden, gSchema.on(EndPending, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "EndPending_child_stage_package_path_at_in_ApplicationDemand", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Pending at its end",
-        gSchema.inclusion(
-          "EndPending_child_stage_part_in_sittings", gSchema.hidden, gSchema.on(EndPending, (x) => [x.child, x.stage, x.part]),
-          gSchema.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
+        g.inclusion(
+          "EndPending_child_stage_part_in_sittings", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.part]),
+          g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Ended on a read",
-        gSchema.inclusion(
-          "sittings_tables_PartEnd_child_stage_part_in_EndRead", gSchema.hidden, gSchema.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
-          gSchema.on(EndRead, (x) => [x.child, x.stage, x.part]),
+        g.inclusion(
+          "sittings_tables_PartEnd_child_stage_part_in_EndRead", g.hidden, g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
+          g.on(EndRead, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Read of an end",
-        gSchema.inclusion(
-          "EndDuration_child_stage_in_sittings_tables_PartEnd_child_stage", gSchema.hidden, gSchema.on(EndDuration, (x) => [x.child, x.stage]),
-          gSchema.on(sittings.tables.PartEnd, (x) => [x.child, x.stage]),
+        g.inclusion(
+          "EndDuration_child_stage_in_sittings_tables_PartEnd_child_stage", g.hidden, g.on(EndDuration, (x) => [x.child, x.stage]),
+          g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "SnapshotSingle_child_stage_package_path_at_in_ResponseSnapshot", gSchema.hidden, gSchema.on(SnapshotSingle, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SnapshotSingle_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotSingle, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Declared type",
-        gSchema.inclusion(
-          "SnapshotSingle_package_path_variable_baseType_in_single", gSchema.hidden, gSchema.on(SnapshotSingle, (x) => [x.package, x.path, x.variable, x.baseType]),
+        g.inclusion(
+          "SnapshotSingle_package_path_variable_baseType_in_single", g.hidden, g.on(SnapshotSingle, (x) => [x.package, x.path, x.variable, x.baseType]),
           recordedOf("single"),
         ),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "SnapshotMultiple_in_ResponseSnapshot", gSchema.hidden, gSchema.on(SnapshotMultiple, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SnapshotMultiple_in_ResponseSnapshot", g.hidden, g.on(SnapshotMultiple, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Declared type",
-        gSchema.inclusion(
-          "SnapshotMultiple_package_path_variable_baseType_in_multiple", gSchema.hidden, gSchema.on(SnapshotMultiple, (x) => [x.package, x.path, x.variable, x.baseType]),
+        g.inclusion(
+          "SnapshotMultiple_package_path_variable_baseType_in_multiple", g.hidden, g.on(SnapshotMultiple, (x) => [x.package, x.path, x.variable, x.baseType]),
           recordedOf("multiple"),
         ),
       ),
       named(
         "Some occurrence",
-        gSchema.tupleConstraint("SomeOccurrence", gSchema.hidden, SnapshotMultiple, (m) => gSchema.ge(m.count, 1n)),
+        g.tupleConstraint("SomeOccurrence", g.hidden, SnapshotMultiple, (m) => g.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "SnapshotOrdered_child_stage_package_path_at_in_ResponseSnapshot", gSchema.hidden, gSchema.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SnapshotOrdered_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Declared type",
-        gSchema.inclusion(
-          "SnapshotOrdered_package_path_variable_baseType_in_ordered", gSchema.hidden, gSchema.on(SnapshotOrdered, (x) => [x.package, x.path, x.variable, x.baseType]),
+        g.inclusion(
+          "SnapshotOrdered_package_path_variable_baseType_in_ordered", g.hidden, g.on(SnapshotOrdered, (x) => [x.package, x.path, x.variable, x.baseType]),
           recordedOf("ordered"),
         ),
       ),
       named(
         "Ordered gapless",
-        gSchema.inclusion(
-          "SnapshotOrdered_in_SnapshotOrdered", gSchema.hidden, gSchema.on(
-            SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, gSchema.pred(x.place)]),
-          gSchema.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, x.place]),
+        g.inclusion(
+          "SnapshotOrdered_in_SnapshotOrdered", g.hidden, g.on(
+            SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, g.pred(x.place)]),
+          g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, x.place]),
         ),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "SnapshotRecord_child_stage_package_path_at_in_ResponseSnapshot", gSchema.hidden, gSchema.on(SnapshotRecord, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          gSchema.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "SnapshotRecord_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotRecord, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Record declared",
-        gSchema.inclusion(
-          "SnapshotRecord_in_ItemRecordVariable_where", gSchema.hidden, gSchema.on(SnapshotRecord, (x) => [x.package, x.path, x.variable]),
-          gSchema.on(
-            gSchema.select(ItemRecordVariable, (i) => gSchema.isIn(i.declarationKind, ...recorded)), (x) => [x.package, x.path, x.identifier]),
+        g.inclusion(
+          "SnapshotRecord_in_ItemRecordVariable_where", g.hidden, g.on(SnapshotRecord, (x) => [x.package, x.path, x.variable]),
+          g.on(
+            g.select(ItemRecordVariable, (i) => g.isIn(i.declarationKind, recorded)), (x) => [x.package, x.path, x.identifier]),
         ),
       ),
       named(
         "Demand of its attempt",
-        gSchema.inclusion(
-          "ApplicationDemand_child_stage_package_path_at_in_attempt", gSchema.hidden, gSchema.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+        g.inclusion(
+          "ApplicationDemand_child_stage_package_path_at_in_attempt", g.hidden, g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Demand of an application",
-        gSchema.inclusion(
-          "ApplicationDemand_package_path_operator_in_RecordedApplication", gSchema.hidden, gSchema.on(ApplicationDemand, (x) => [x.package, x.path, x.operator]),
-          gSchema.on(RecordedApplication, (x) => [x.package, x.path, x.start]),
+        g.inclusion(
+          "ApplicationDemand_package_path_operator_in_RecordedApplication", g.hidden, g.on(ApplicationDemand, (x) => [x.package, x.path, x.operator]),
+          g.on(RecordedApplication, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Evaluation of a demand",
-        gSchema.inclusion(
-          "OperatorEvaluation_in_ApplicationDemand", gSchema.hidden, gSchema.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
-          gSchema.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+        g.inclusion(
+          "OperatorEvaluation_in_ApplicationDemand", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Evaluation key",
-        gSchema.key("OperatorEvaluation_key", gSchema.hidden, gSchema.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator])),
+        g.key("OperatorEvaluation_key", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator])),
       ),
       named(
         "Evaluation application",
-        gSchema.inclusion(
-          "OperatorEvaluation_in_RecordedApplication", gSchema.hidden, gSchema.on(OperatorEvaluation, (x) => [x.package, x.path, x.operator, x.class]),
-          gSchema.on(RecordedApplication, (x) => [x.package, x.path, x.start, x.class]),
+        g.inclusion(
+          "OperatorEvaluation_in_RecordedApplication", g.hidden, g.on(OperatorEvaluation, (x) => [x.package, x.path, x.operator, x.class]),
+          g.on(RecordedApplication, (x) => [x.package, x.path, x.start, x.class]),
         ),
       ),
       named(
         "One decline a request",
-        gSchema.key(
-          "OperatorDecline_key", gSchema.hidden, gSchema.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.request]),
+        g.key(
+          "OperatorDecline_key", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.request]),
         ),
       ),
       named(
         "Decline of a demand",
-        gSchema.inclusion(
-          "OperatorDecline_in_ApplicationDemand", gSchema.hidden, gSchema.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
-          gSchema.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+        g.inclusion(
+          "OperatorDecline_in_ApplicationDemand", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Decline grader",
-        gSchema.inclusion(
-          "OperatorDecline_in_Grader", gSchema.hidden, gSchema.on(OperatorDecline, (x) => [x.grader, x.class]),
-          gSchema.on(Grader, (x) => [x.version, x.class]),
+        g.inclusion(
+          "OperatorDecline_in_Grader", g.hidden, g.on(OperatorDecline, (x) => [x.grader, x.class]),
+          g.on(Grader, (x) => [x.version, x.class]),
         ),
       ),
       named(
         "Evaluation grader",
-        gSchema.inclusion(
-          "OperatorEvaluation_in_Grader", gSchema.hidden, gSchema.on(OperatorEvaluation, (x) => [x.grader, x.class]),
-          gSchema.on(Grader, (x) => [x.version, x.class]),
+        g.inclusion(
+          "OperatorEvaluation_in_Grader", g.hidden, g.on(OperatorEvaluation, (x) => [x.grader, x.class]),
+          g.on(Grader, (x) => [x.version, x.class]),
         ),
       ),
       named(
         "Reply feedback",
-        gSchema.inclusion(
-          "OperatorFeedback_in_OperatorEvaluation", gSchema.hidden, gSchema.on(
+        g.inclusion(
+          "OperatorFeedback_in_OperatorEvaluation", g.hidden, g.on(
             OperatorFeedback, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
-          gSchema.on(
+          g.on(
             OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
         ),
       ),
       named(
         "Rubric of a demand",
-        gSchema.inclusion(
-          "ApplicationRubric_in_ApplicationDemand", gSchema.hidden, gSchema.on(ApplicationRubric, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
-          gSchema.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+        g.inclusion(
+          "ApplicationRubric_in_ApplicationDemand", g.hidden, g.on(ApplicationRubric, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Rubric published",
-        gSchema.inclusion(
-          "ApplicationRubric_family_version_in_RubricVersion", gSchema.hidden, gSchema.on(ApplicationRubric, (x) => [x.family, x.version]),
-          gSchema.on(RubricVersion, (x) => [x.family, x.version]),
+        g.inclusion(
+          "ApplicationRubric_family_version_in_RubricVersion", g.hidden, g.on(ApplicationRubric, (x) => [x.family, x.version]),
+          g.on(RubricVersion, (x) => [x.family, x.version]),
         ),
       ),
       named(
         "Rubric of its item",
-        gSchema.inclusion(
-          "ApplicationRubric_package_path_family_version_in_RubricApplied", gSchema.hidden, gSchema.on(ApplicationRubric, (x) => [x.package, x.path, x.family, x.version]),
-          gSchema.on(RubricApplied, (x) => [x.package, x.path, x.family, x.version]),
+        g.inclusion(
+          "ApplicationRubric_package_path_family_version_in_RubricApplied", g.hidden, g.on(ApplicationRubric, (x) => [x.package, x.path, x.family, x.version]),
+          g.on(RubricApplied, (x) => [x.package, x.path, x.family, x.version]),
         ),
       ),
       named(
         "Levels of a levels reply",
-        gSchema.inclusion(
-          "OperatorLevel_in_OperatorEvaluation_where", gSchema.hidden, gSchema.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
-          gSchema.on(
-            gSchema.select(OperatorEvaluation, (e) => gSchema.eq(e.kind, ReplyKind.value.levels)), (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+        g.inclusion(
+          "OperatorLevel_in_OperatorEvaluation_where", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+          g.on(
+            g.select(OperatorEvaluation, (e) => g.eq(e.kind, ReplyKind.value.levels)), (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
         ),
       ),
       named(
         "Run of its test session",
-        gSchema.inclusion(
-          "TestOutcomeRun_child_stage_in_sittings", gSchema.hidden, gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage]),
-          gSchema.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
+        g.inclusion(
+          "TestOutcomeRun_child_stage_in_sittings", g.hidden, g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
+          g.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Final has its run",
-        gSchema.inclusion(
-          "sittings_tables_SittingFinal_child_stage_in_TestOutcomeRun", gSchema.hidden, gSchema.on(sittings.tables.SittingFinal, (x) => [x.child, x.stage]),
-          gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage]),
+        g.inclusion(
+          "sittings_tables_SittingFinal_child_stage_in_TestOutcomeRun", g.hidden, g.on(sittings.tables.SittingFinal, (x) => [x.child, x.stage]),
+          g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Session context of its test session",
-        gSchema.inclusion(
-          "SessionContext_child_stage_in_sittings", gSchema.hidden, gSchema.on(SessionContext, (x) => [x.child, x.stage]),
-          gSchema.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
+        g.inclusion(
+          "SessionContext_child_stage_in_sittings", g.hidden, g.on(SessionContext, (x) => [x.child, x.stage]),
+          g.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "TestOutcomeSingle_child_stage_at_in_TestOutcomeRun", gSchema.hidden, gSchema.on(TestOutcomeSingle, (x) => [x.child, x.stage, x.at]),
-          gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
+        g.inclusion(
+          "TestOutcomeSingle_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeSingle, (x) => [x.child, x.stage, x.at]),
+          g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "TestOutcomeMultiple_child_stage_at_in_TestOutcomeRun", gSchema.hidden, gSchema.on(TestOutcomeMultiple, (x) => [x.child, x.stage, x.at]),
-          gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
+        g.inclusion(
+          "TestOutcomeMultiple_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeMultiple, (x) => [x.child, x.stage, x.at]),
+          g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Some occurrence",
-        gSchema.tupleConstraint("SomeOccurrence_2", gSchema.hidden, TestOutcomeMultiple, (m) => gSchema.ge(m.count, 1n)),
+        g.tupleConstraint("SomeOccurrence_2", g.hidden, TestOutcomeMultiple, (m) => g.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "TestOutcomeOrdered_child_stage_at_in_TestOutcomeRun", gSchema.hidden, gSchema.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at]),
-          gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
+        g.inclusion(
+          "TestOutcomeOrdered_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at]),
+          g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Ordered gapless",
-        gSchema.inclusion(
-          "TestOutcomeOrdered_in_TestOutcomeOrdered", gSchema.hidden, gSchema.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, gSchema.pred(x.place)]),
-          gSchema.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, x.place]),
+        g.inclusion(
+          "TestOutcomeOrdered_in_TestOutcomeOrdered", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, g.pred(x.place)]),
+          g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, x.place]),
         ),
       ),
       named(
         "Value in its header",
-        gSchema.inclusion(
-          "TestOutcomeRecord_child_stage_at_in_TestOutcomeRun", gSchema.hidden, gSchema.on(TestOutcomeRecord, (x) => [x.child, x.stage, x.at]),
-          gSchema.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
+        g.inclusion(
+          "TestOutcomeRecord_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeRecord, (x) => [x.child, x.stage, x.at]),
+          g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       ...sittings.laws,

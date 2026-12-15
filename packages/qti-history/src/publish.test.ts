@@ -9,8 +9,8 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
-import * as gRun from "@bjornpagen/grizzle/run";
+import * as g from "@bjornpagen/grizzle/schema"
+import * as gRun from "@bjornpagen/grizzle/run"
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
@@ -53,9 +53,9 @@ const randomOf = (start: number) => {
 const addressA = "https://media.example.test/media/a.png?Expires=1&Signature=x/y";
 const addressB = 'https://media.example.test/media/é "b".png';
 const rawXml = '<qti-assessment-item identifier="i" title="Café &amp; \\ / é"/>';
-const digests: ReadonlyMap<string, gSchema.Sha256> = new Map([
-  [addressA, gSchema.Sha256.ofBytes(new TextEncoder().encode("a"))],
-  [addressB, gSchema.Sha256.ofBytes(new TextEncoder().encode("b"))],
+const digests: ReadonlyMap<string, g.Sha256> = new Map([
+  [addressA, g.Sha256.ofBytes(new TextEncoder().encode("a"))],
+  [addressB, g.Sha256.ofBytes(new TextEncoder().encode("b"))],
 ]);
 
 type Json = string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
@@ -238,7 +238,7 @@ describe("a publish's content JSON", () => {
               "a media slot holds its placeholder",
             );
             const address = [...digests].find(
-              ([, one]) => gSchema.Sha256.toHex(one) === gSchema.Sha256.toHex(digest),
+              ([, one]) => g.Sha256.toHex(one) === g.Sha256.toHex(digest),
             );
 
             return encodedValue(address?.[0] ?? "", "jsonString");

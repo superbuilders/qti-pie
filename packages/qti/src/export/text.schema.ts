@@ -5,7 +5,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import type { EntryPath, PackageName } from "#qti/qti/limits.schema.ts";
 import { Content, Document } from "#qti/qti/package.schema.ts";
 
@@ -19,8 +19,8 @@ type TextNames = (typeof Document)["name"] | (typeof Content)["name"];
  * in, or parameters.
  */
 export interface DocumentTerms {
-  readonly package: gSchema.Expr<(typeof PackageName)["ty"], never>;
-  readonly path: gSchema.Expr<(typeof EntryPath)["ty"], never>;
+  readonly package: g.Expr<(typeof PackageName)["ty"], never>;
+  readonly path: g.Expr<(typeof EntryPath)["ty"], never>;
 }
 
 /**
@@ -34,7 +34,7 @@ export interface DocumentTerms {
  * @returns The rule body, one row `{ text }` for a stored document, none for another key.
  */
 export const documentTextOf =
-  <P>(document: DocumentTerms): gSchema.RuleBody<TextNames, P, { readonly text: gSchema.Text }> =>
+  <P>(document: DocumentTerms): g.RuleBody<TextNames, P, { readonly text: g.Text }> =>
   (r) => {
     const { digest } = r.vars({ document: Document }).document;
     const { text } = r.vars({ content: Content }).content;

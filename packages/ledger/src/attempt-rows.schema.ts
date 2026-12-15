@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { AttemptProcessing } from "#ledger/ledger.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
@@ -83,7 +83,7 @@ const keyOf = (key: AttemptKey) => ({
 export const processingOf = perLevelNamed((queryName: string, delivery: DeliveryLevel) => {
   const { ProcessedAttempt, ResponseSnapshot } = delivery.relations;
 
-  const built = gSchema
+  const built = g
     .query(queryName, delivery.layer)
     .rule((r) => {
       const {
@@ -218,7 +218,7 @@ export const attemptRowsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   const unscoredOf = (c: DeliveryRead, attempt: AttemptKey) =>
-    c.rule((r) => r.atom(AttemptUnscored, keyOf(attempt)).project({ unscored: gSchema.bool.of(true) }));
+    c.rule((r) => r.atom(AttemptUnscored, keyOf(attempt)).project({ unscored: g.bool.of(true) }));
 
   const demandsOf = (c: DeliveryRead, attempt: AttemptKey) =>
     c.rule((r) => {
@@ -312,12 +312,12 @@ export const attemptRowsOf = perLevel((delivery: DeliveryLevel) => {
           replies: attempt.replies,
           unscored: attempt.unscored,
         },
-        gSchema.many,
+        g.many,
       ),
     session: (c: DeliveryRead, session: SessionTerms) =>
-      sessionLatest(c, session).nest(shown, gSchema.many),
+      sessionLatest(c, session).nest(shown, g.many),
     sitting: (c: DeliveryRead, sitting: SittingTerms) =>
-      sittingLatest(c, sitting).nest(shown, gSchema.many),
+      sittingLatest(c, sitting).nest(shown, g.many),
   } as const;
 
   return declaring(built, [processing]);

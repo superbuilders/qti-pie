@@ -4,7 +4,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import {
   BaseType,
@@ -27,12 +27,12 @@ import type { RubricsLevel } from "#ledger/rubrics.schema.ts";
 /**
  * Any text: a closed relation's text, matched against a QTI value as the value is written.
  */
-export const anyText = gSchema.str.matching(gSchema.regexDotAll("^.*$"));
+export const anyText = g.str.matching(g.regexDotAll("^.*$"));
 
 /**
  * A SHA-256 digest as lowercase hexadecimal, a grader's prompt digest.
  */
-export const sha256Hex = gSchema.str.matching(gSchema.regex("^[0-9a-f]{64}$"));
+export const sha256Hex = g.str.matching(g.regex("^[0-9a-f]{64}$"));
 
 /**
  * The digest of a grader version's prompt: the SHA-256 of the UTF-8 text of the JSON array of its
@@ -43,8 +43,8 @@ export const sha256Hex = gSchema.str.matching(gSchema.regex("^[0-9a-f]{64}$"));
  * @returns The digest, as lowercase hexadecimal.
  */
 export const promptDigestOf = (version: Pick<GraderVersion, "criteria" | "instructions">): string =>
-  gSchema.Sha256.toHex(
-    gSchema.Sha256.ofBytes(
+  g.Sha256.toHex(
+    g.Sha256.ofBytes(
       new TextEncoder().encode(JSON.stringify([version.instructions, version.criteria])),
     ),
   );
@@ -140,7 +140,7 @@ export const registryOf = <const Root extends string>(
    * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
    * type, whose relations are empty by construction; no branching on roster size.
    */
-  const OperatorClass = gSchema.enumeration(
+  const OperatorClass = g.enumeration(
     "OperatorClass",
     roster.operators.map((operator) => operator.class),
   );
@@ -149,7 +149,7 @@ export const registryOf = <const Root extends string>(
    * How a registered operator's value arises: inline, by a pure function of `@qti-pie/processing`'s
    * registry, or recorded, a ledger fact.
    */
-  const ValueSource = gSchema.enumeration("ValueSource", ["inline", "recorded"]);
+  const ValueSource = g.enumeration("ValueSource", ["inline", "recorded"]);
 
   /**
    * The names a registered contract gives its operands and its record result's fields, each once.
@@ -157,7 +157,7 @@ export const registryOf = <const Root extends string>(
    * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
    * type, whose relations are empty by construction; no branching on roster size.
    */
-  const ContractName = gSchema.enumeration(
+  const ContractName = g.enumeration(
     "ContractName",
     [
       ...new Set([
@@ -172,24 +172,24 @@ export const registryOf = <const Root extends string>(
   /**
    * How an operand must be written beyond its type (`#registry/contract.ts`, `OperandForm`).
    */
-  const OperandForm = gSchema.enumeration("OperandForm", operandForms);
+  const OperandForm = g.enumeration("OperandForm", operandForms);
 
   /**
    * The base types an operand slot admits: one, or `any` (`#registry/contract.ts`, `OperandBase`).
    */
-  const SlotBase = gSchema.enumeration("SlotBase", operandBases);
+  const SlotBase = g.enumeration("SlotBase", operandBases);
 
   /**
    * The cardinalities an operand slot admits: one, or `any` (`#registry/contract.ts`,
    * `OperandCardinality`).
    */
-  const SlotCardinality = gSchema.enumeration("SlotCardinality", operandCardinalities);
+  const SlotCardinality = g.enumeration("SlotCardinality", operandCardinalities);
 
   /**
    * Whether a record value may hold no value of a field: never, or where it is NULL (an empty
    * string is).
    */
-  const FieldAbsence = gSchema.enumeration("FieldAbsence", ["never", "null"]);
+  const FieldAbsence = g.enumeration("FieldAbsence", ["never", "null"]);
 
   /**
    * The machine graders at their versions, in roster order: a later version appends, and a class's
@@ -198,7 +198,7 @@ export const registryOf = <const Root extends string>(
    * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
    * type, whose relations are empty by construction; no branching on roster size.
    */
-  const GraderVersion = gSchema.enumeration(
+  const GraderVersion = g.enumeration(
     "GraderVersion",
     roster.graders.map(({ version }) => version),
   );
@@ -208,7 +208,7 @@ export const registryOf = <const Root extends string>(
    * each a narrowing of something QTI 3.0.1 leaves open, never a breach of QTI itself, which
    * pantry's own laws judge.
    */
-  const ProfileReason = gSchema.enumeration("ProfileReason", profileReasons);
+  const ProfileReason = g.enumeration("ProfileReason", profileReasons);
 
   /**
    * The CAT 1.0 engines the deployment calls, by their roster names, in roster order: a later
@@ -218,7 +218,7 @@ export const registryOf = <const Root extends string>(
    * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
    * type, whose relations are empty by construction; no branching on roster size.
    */
-  const CatEngine = gSchema.enumeration(
+  const CatEngine = g.enumeration(
     "CatEngine",
     roster.catEngines.map(({ engine }) => engine),
   );
@@ -231,7 +231,7 @@ export const registryOf = <const Root extends string>(
    * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
    * type, whose relations are empty by construction; no branching on roster size.
    */
-  const CatEngineHref = gSchema.enumeration(
+  const CatEngineHref = g.enumeration(
     "CatEngineHref",
     roster.catEngines.flatMap(({ hrefs }) => hrefs),
   );
@@ -244,7 +244,7 @@ export const registryOf = <const Root extends string>(
    * relation's two rows of one key with different payloads are), and its engine a `CatEngine`'s
    * ("Engine ref rostered", the roster's closed id).
    */
-  const CatEngineRef = gSchema.constant(
+  const CatEngineRef = g.constant(
     "CatEngineRef",
     { engine: CatEngine.one, href: CatEngineHref.one, text: anyText },
     (r) => [r.href],
@@ -262,10 +262,10 @@ export const registryOf = <const Root extends string>(
    * value arises and how many operands it takes. Its result is one of three sidecars:
    * {@link OperatorResultValue}, {@link OperatorField}'s fields, or {@link OperatorResultOperand}.
    */
-  const CustomOperator = gSchema.constant(
+  const CustomOperator = g.constant(
     "CustomOperator",
     {
-      arity: gSchema.natural,
+      arity: g.natural,
       class: OperatorClass.one,
       definition: anyText,
       name: anyText,
@@ -273,7 +273,7 @@ export const registryOf = <const Root extends string>(
     },
     (r) => [r.class],
     roster.operators.map((operator) => ({
-      arity: gSchema.natural.of(BigInt(operator.operands.length)),
+      arity: g.natural.of(BigInt(operator.operands.length)),
       class: OperatorClass.one.of(operator.class),
       definition: anyText.of(operator.definition),
       name: anyText.of(operator.class),
@@ -289,7 +289,7 @@ export const registryOf = <const Root extends string>(
    * URI gives two rows of one key with different classes, which grizzle refuses as the schema is
    * built, and `qti-custom-operator`'s definition never binds two classes.
    */
-  const DefinitionClass = gSchema.constant(
+  const DefinitionClass = g.constant(
     "DefinitionClass",
     { class: OperatorClass.one, definition: OperatorClass.one },
     (r) => [r.definition],
@@ -306,7 +306,7 @@ export const registryOf = <const Root extends string>(
    * Each result that is a single value or a container of a base type: its cardinality and its base
    * type.
    */
-  const OperatorResultValue = gSchema.constant(
+  const OperatorResultValue = g.constant(
     "OperatorResultValue",
     {
       baseType: BaseType.one,
@@ -331,7 +331,7 @@ export const registryOf = <const Root extends string>(
    * Each result of the type one of the operator's operands has, by that operand's name
    * (`when-present`'s `value`).
    */
-  const OperatorResultOperand = gSchema.constant(
+  const OperatorResultOperand = g.constant(
     "OperatorResultOperand",
     { class: OperatorClass.one, operand: ContractName.one },
     (r) => [r.class],
@@ -351,7 +351,7 @@ export const registryOf = <const Root extends string>(
    * Each operand of each registered operator: its rank from 1, the type its slot admits, and its
    * form.
    */
-  const OperatorOperand = gSchema.constant(
+  const OperatorOperand = g.constant(
     "OperatorOperand",
     {
       baseType: SlotBase.one,
@@ -359,7 +359,7 @@ export const registryOf = <const Root extends string>(
       class: OperatorClass.one,
       form: OperandForm.one,
       operand: ContractName.one,
-      rank: gSchema.natural,
+      rank: g.natural,
     },
     (r) => [r.class, r.operand],
     roster.operators.flatMap((operator) =>
@@ -369,7 +369,7 @@ export const registryOf = <const Root extends string>(
         class: OperatorClass.one.of(operator.class),
         form: OperandForm.one.of(operand.form),
         operand: ContractName.one.of(operand.name),
-        rank: gSchema.natural.of(BigInt(index + 1)),
+        rank: g.natural.of(BigInt(index + 1)),
       })),
     ),
   );
@@ -377,7 +377,7 @@ export const registryOf = <const Root extends string>(
   /**
    * Each field of each record result: its base type, and when a reply holds no value of it.
    */
-  const OperatorField = gSchema.constant(
+  const OperatorField = g.constant(
     "OperatorField",
     {
       absent: FieldAbsence.one,
@@ -402,13 +402,13 @@ export const registryOf = <const Root extends string>(
    * Each machine grader at its version: the recorded class it implements, its vendor's endpoint
    * and parameters, and its prompt's digest.
    */
-  const Grader = gSchema.constant(
+  const Grader = g.constant(
     "Grader",
     {
       class: OperatorClass.one,
       effort: anyText,
       endpoint: anyText,
-      maxOutputTokens: gSchema.natural,
+      maxOutputTokens: g.natural,
       prompt: sha256Hex,
       vendor: anyText,
       version: GraderVersion.one,
@@ -418,7 +418,7 @@ export const registryOf = <const Root extends string>(
       class: OperatorClass.one.of(version.class),
       effort: anyText.of(version.effort),
       endpoint: anyText.of(version.endpoint),
-      maxOutputTokens: gSchema.natural.of(BigInt(version.maxOutputTokens)),
+      maxOutputTokens: g.natural.of(BigInt(version.maxOutputTokens)),
       prompt: sha256Hex.of(promptDigestOf(version)),
       vendor: anyText.of(version.vendor),
       version: GraderVersion.one.of(version.version),
@@ -429,7 +429,7 @@ export const registryOf = <const Root extends string>(
    * Each recorded class's grader version in force: its last, in roster order. No row is stored to
    * say so.
    */
-  const InForceGrader = gSchema.constant(
+  const InForceGrader = g.constant(
     "InForceGrader",
     { class: OperatorClass.one, version: GraderVersion.one },
     (r) => [r.class],
@@ -453,7 +453,7 @@ export const registryOf = <const Root extends string>(
    * `stringValue` is; and `any`, `qti-null`'s, which fits every slot. A slot of base `any` admits
    * every expression and has no row.
    */
-  const FitBase = gSchema.constant(
+  const FitBase = g.constant(
     "FitBase",
     { baseType: SlotBase.one, value: ValueBase.one },
     (r) => [r.baseType, r.value],
@@ -469,7 +469,7 @@ export const registryOf = <const Root extends string>(
    * `unknown`, `qti-null`'s and an untyped value's, which fits every slot. A slot of cardinality
    * `any` admits every expression and has no row.
    */
-  const FitCardinality = gSchema.constant(
+  const FitCardinality = g.constant(
     "FitCardinality",
     { cardinality: SlotCardinality.one, value: ValueCardinality.one },
     (r) => [r.cardinality, r.value],
@@ -486,7 +486,7 @@ export const registryOf = <const Root extends string>(
   /**
    * The operand kind each written form is.
    */
-  const FormKind = gSchema.constant(
+  const FormKind = g.constant(
     "FormKind",
     { form: OperandForm.one, kind: OperandKind.one },
     (r) => [r.form, r.kind],
@@ -513,7 +513,7 @@ export const registryOf = <const Root extends string>(
    * URI's class: pantry's `CustomOperatorDefinition`, the attribute as written, a row only where
    * the operator writes one.
    */
-  const operatorDefinitions = gSchema.query("operatorDefinitions", RegistryRoster.layer).rule((r) => {
+  const operatorDefinitions = g.query("operatorDefinitions", RegistryRoster.layer).rule((r) => {
     const { package: pkg, path, start, definition } = r.vars({ definition: CustomOperatorDefinition }).definition;
     const { class: operatorClass } = r.vars({ registered: CustomOperator }).registered;
 
@@ -528,7 +528,7 @@ export const registryOf = <const Root extends string>(
    * class's name; with its class, how its value arises, the processing language it is written in,
    * and its element children's count, each pantry's `CustomOperatorCall`'s.
    */
-  const boundOperators = gSchema.query("boundOperators", RegistryRoster.layer).rule((r) => {
+  const boundOperators = g.query("boundOperators", RegistryRoster.layer).rule((r) => {
     const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: operatorDefinitions.bind({}) }).bound;
     const { name, source } = r.vars({ registered: CustomOperator }).registered;
     const { elementChildren, language } = r.vars({ operator: CustomOperatorCall }).operator;
@@ -551,7 +551,7 @@ export const registryOf = <const Root extends string>(
    * Each operand slot of each bound operator: the operator's place, the slot's name, rank, type and
    * form.
    */
-  const operandSlots = gSchema.query("operandSlots", RegistryRoster.layer).rule((r) => {
+  const operandSlots = g.query("operandSlots", RegistryRoster.layer).rule((r) => {
     const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
     const { baseType, cardinality, form, operand, rank } = r.vars({ slot: OperatorOperand }).slot;
 
@@ -578,7 +578,7 @@ export const registryOf = <const Root extends string>(
    * ({@link FormKind}), by the operator's place and the rank: the negation of the fit
    * {@link fittedOperands} states.
    */
-  const misfitOperands = gSchema.query("misfitOperands", RegistryRoster.layer).rule((r) => {
+  const misfitOperands = g.query("misfitOperands", RegistryRoster.layer).rule((r) => {
     const {
       baseType,
       cardinality,
@@ -606,13 +606,13 @@ export const registryOf = <const Root extends string>(
         rank,
       })
       .select(
-        gSchema.or(
-          gSchema.and(gSchema.ne(baseType, SlotBase.value.any), gSchema.not(gSchema.constantHas(FitBase, { baseType: baseType, value: valueBase }))),
-          gSchema.and(
-            gSchema.ne(cardinality, SlotCardinality.value.any),
-            gSchema.not(gSchema.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality })),
+        g.or(
+          g.and(g.ne(baseType, SlotBase.value.any), g.not(g.constantHas(FitBase, { baseType: baseType, value: valueBase }))),
+          g.and(
+            g.ne(cardinality, SlotCardinality.value.any),
+            g.not(g.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality })),
           ),
-          gSchema.and(gSchema.ne(form, OperandForm.value.any), gSchema.not(gSchema.constantHas(FormKind, { form: form, kind: kind }))),
+          g.and(g.ne(form, OperandForm.value.any), g.not(g.constantHas(FormKind, { form: form, kind: kind }))),
         ),
       )
       .project({ operator: start, package: pkg, path, rank });
@@ -623,7 +623,7 @@ export const registryOf = <const Root extends string>(
    * its type fitting the slot's ({@link FitBase}, {@link FitCardinality}), its kind the slot's
    * form's ({@link FormKind}), by the operator's place and the rank, with the operand's own place.
    */
-  const fittedOperands = gSchema.query("fittedOperands", RegistryRoster.layer).rule((r) => {
+  const fittedOperands = g.query("fittedOperands", RegistryRoster.layer).rule((r) => {
     const {
       baseType,
       cardinality,
@@ -653,12 +653,12 @@ export const registryOf = <const Root extends string>(
         start: operand,
       })
       .select(
-        gSchema.and(gSchema.or(gSchema.eq(baseType, SlotBase.value.any), gSchema.constantHas(FitBase, { baseType: baseType, value: valueBase })),
-        gSchema.or(
-          gSchema.eq(cardinality, SlotCardinality.value.any),
-          gSchema.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality }),
+        g.and(g.or(g.eq(baseType, SlotBase.value.any), g.constantHas(FitBase, { baseType: baseType, value: valueBase })),
+        g.or(
+          g.eq(cardinality, SlotCardinality.value.any),
+          g.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality }),
         ),
-        gSchema.or(gSchema.eq(form, OperandForm.value.any), gSchema.constantHas(FormKind, { form: form, kind: kind }))),
+        g.or(g.eq(form, OperandForm.value.any), g.constantHas(FormKind, { form: form, kind: kind }))),
       )
       .project({ form, operand, operator: start, package: pkg, path, rank });
   });
@@ -669,7 +669,7 @@ export const registryOf = <const Root extends string>(
    * the document, which an extended-text interaction's `response-identifier` binds
    * (`Interaction`).
    */
-  const essayOperands = gSchema.query("essayOperands", RegistryRoster.layer).rule((r) => {
+  const essayOperands = g.query("essayOperands", RegistryRoster.layer).rule((r) => {
     const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
     const { identifier } = r.vars({ reference: OperandVariable }).reference;
 
@@ -695,7 +695,7 @@ export const registryOf = <const Root extends string>(
    * Each `default` operand that names an outcome declaration of its document: a `qti-default`
    * (pantry's `OperandVariable`) of one.
    */
-  const defaultOperands = gSchema.query("defaultOperands", RegistryRoster.layer).rule((r) => {
+  const defaultOperands = g.query("defaultOperands", RegistryRoster.layer).rule((r) => {
     const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
     const { identifier } = r.vars({ reference: OperandVariable }).reference;
 
@@ -720,7 +720,7 @@ export const registryOf = <const Root extends string>(
     filled: typeof essayOperands | typeof defaultOperands,
     reason: (typeof profileReasons)[number],
   ) =>
-    gSchema.query(name, RegistryRoster.layer).rule((r) => {
+    g.query(name, RegistryRoster.layer).rule((r) => {
       const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots.bind({}) }).slot;
 
       return r
@@ -739,7 +739,7 @@ export const registryOf = <const Root extends string>(
    * The rules of OutsideProfile, one per arm of its union. The literal-member arm reads only the operand kinds that
    * hold members, a `qti-multiple` and a `qti-ordered`, whose literal form holds only base values.
    */
-  const OutsideProfileRules = gSchema
+  const OutsideProfileRules = g
       .query("OutsideProfileRules", RegistryRoster.layer)
       .rule((r) => {
         const { package: pkg, path, start } = r.vars({ operator: CustomOperatorCall }).operator;
@@ -781,7 +781,7 @@ export const registryOf = <const Root extends string>(
             start,
           })
           .atom(CustomOperator, { arity, class: operatorClass })
-          .select(gSchema.ne(elementChildren, arity))
+          .select(g.ne(elementChildren, arity))
           .project({ package: pkg, path, reason: ProfileReason.value.operatorArity, start });
       })
       .rule((r) => {
@@ -854,7 +854,7 @@ export const registryOf = <const Root extends string>(
             path,
             rank,
           })
-          .select(gSchema.isIn(kind, OperandKind.value.multiple, OperandKind.value.ordered))
+          .select(g.isIn(kind, [OperandKind.value.multiple, OperandKind.value.ordered]))
           .project({
             package: pkg,
             path,
@@ -867,7 +867,7 @@ export const registryOf = <const Root extends string>(
 
         return r
           .atom(boundOperators.bind({}), { language, package: pkg, path, source: ValueSource.value.recorded, start })
-          .select(gSchema.ne(language, ExpressionLanguage.value.response))
+          .select(g.ne(language, ExpressionLanguage.value.response))
           .project({ package: pkg, path, reason: ProfileReason.value.recordedPlacement, start });
       })
 
@@ -905,7 +905,7 @@ export const registryOf = <const Root extends string>(
    * pantry holds at admission (rules `pci-entry-module` and `pci-module-location`), not a
    * registered extension.
    */
-  const OutsideProfile = gSchema.derivedRelation("OutsideProfile", (r) => { const source = OutsideProfileRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path, reason: row.reason, start: row.start }).project({ package: row.package, path: row.path, reason: row.reason, start: row.start }) });
+  const OutsideProfile = g.derivedRelation("OutsideProfile", (r) => { const source = OutsideProfileRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path, reason: row.reason, start: row.start }).project({ package: row.package, path: row.path, reason: row.reason, start: row.start }) });
 
   /**
    * Each bound operator, by its place ({@link boundOperators}): what the grader dispatches on, the
@@ -914,14 +914,14 @@ export const registryOf = <const Root extends string>(
    * document outside the profile is bound too; the grader serves no such item for credit ({@link
    * OutsideProfile}).
    */
-  const BoundOperator = gSchema.derivedRelation("BoundOperator", (r) => { const source = boundOperators.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { class: row.class, elementChildren: row.elementChildren, language: row.language, package: row.package, path: row.path, source: row.source, start: row.start }).project({ class: row.class, elementChildren: row.elementChildren, language: row.language, package: row.package, path: row.path, source: row.source, start: row.start }) });
+  const BoundOperator = g.derivedRelation("BoundOperator", (r) => { const source = boundOperators.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { class: row.class, elementChildren: row.elementChildren, language: row.language, package: row.package, path: row.path, source: row.source, start: row.start }).project({ class: row.class, elementChildren: row.elementChildren, language: row.language, package: row.package, path: row.path, source: row.source, start: row.start }) });
 
   /**
    * Each application of a recorded class in an item, by its package, its item's document (`path`,
    * the identity the ledger keys an attempt by, SPEC-AUDIT SV-KEY-01) and the operator's place in
    * that document: what a ledger fact of an attempt names.
    */
-  const RecordedApplication = gSchema.derivedRelation(
+  const RecordedApplication = g.derivedRelation(
     "RecordedApplication",
     (r) => {
       const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
@@ -946,7 +946,7 @@ export const registryOf = <const Root extends string>(
    * `#registry/operators.ts`: "NULL iff the response is NULL (no request is made)"), which the
    * Delivery level's `PendingApplication` reads.
    */
-  const ApplicationResponse = gSchema.derivedRelation(
+  const ApplicationResponse = g.derivedRelation(
     "ApplicationResponse",
     (r) => {
       const { operator, package: pkg, path, rank } = r.vars({ essay: essayOperands.bind({}) }).essay;
@@ -966,7 +966,7 @@ export const registryOf = <const Root extends string>(
    * (a {@link defaultOperands} operand's `qti-default`, its conditions never restated): what an
    * evaluator's request reads as the operand's value, the outcome's default in force.
    */
-  const ApplicationDefault = gSchema.derivedRelation(
+  const ApplicationDefault = g.derivedRelation(
     "ApplicationDefault",
     (r) => {
       const { operator, package: pkg, path, rank } = r.vars({ default: defaultOperands.bind({}) }).default;
@@ -985,7 +985,7 @@ export const registryOf = <const Root extends string>(
    * lexical space holds (a `qti-null` literal has no row: NULL). A literal is a fact of the
    * content, so it is read here once, never per attempt.
    */
-  const ApplicationLiteral = gSchema.derivedRelation(
+  const ApplicationLiteral = g.derivedRelation(
     "ApplicationLiteral",
     (r) => {
       const { operator, package: pkg, path, rank } = r.vars({ literalOperand: fittedOperands.bind({}) }).literalOperand;
@@ -1003,7 +1003,7 @@ export const registryOf = <const Root extends string>(
    * holds, with the engine it names (reading `cat-engine-ref`): the engine its registrations
    * call ("Engine of its ref").
    */
-  const CatSectionEngine = gSchema.derivedRelation(
+  const CatSectionEngine = g.derivedRelation(
     "CatSectionEngine",
     (r) => {
       const { package: pkg, path, section, engine: text } = r.vars({ rostered: AdaptiveSection }).rostered;
@@ -1021,7 +1021,7 @@ export const registryOf = <const Root extends string>(
    * `UnrosteredEngine`): its section is never registered, so every sitting of its test ends that
    * section's session `unavailable` when it reaches it.
    */
-  const UnrosteredEngine = gSchema.derivedRelation(
+  const UnrosteredEngine = g.derivedRelation(
     "UnrosteredEngine",
     (r) => {
       const { package: pkg, path, section, engine: text } = r.vars({ unrostered: AdaptiveSection }).unrostered;
