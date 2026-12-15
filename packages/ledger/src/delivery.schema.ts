@@ -536,7 +536,7 @@ const PartAllowanceRules = gSchema
     const { child, stage, part, at, reach } = r.vars({ stoppedEnd: PartEnd }).stoppedEnd;
 
     return r.atom(PartEnd, { at, child, part, reach, stage }).project({
-      at: gSchema.cast(gSchema.int8, gSchema.greatest(at, gSchema.cast(gSchema.int8, gSchema.sub(reach, 1n)))),
+      at: gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.epochMicros(at), gSchema.cast(gSchema.int8, gSchema.sub(reach, 1n)))),
       child,
       part,
       stage,
@@ -604,7 +604,7 @@ const PartAllowanceRules = gSchema
     .rule((r) => {
       const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts.bind({}) }).openPieceStart;
       const { during } = r.vars({ openPieceWindow: Presence }).openPieceWindow;
-      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), start));
+      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)));
       const to = gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n));
 
       return r
@@ -617,7 +617,7 @@ const PartAllowanceRules = gSchema
       const { at: start, child, part, stage } = r.vars({ endedPieceStart: partStarts.bind({}) }).endedPieceStart;
       const { at: ended } = r.vars({ endedPieceStop: partStops.bind({}) }).endedPieceStop;
       const { during } = r.vars({ endedPieceWindow: Presence }).endedPieceWindow;
-      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), start));
+      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)));
       const to = gSchema.least(
         gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
         ended,
@@ -935,7 +935,7 @@ const ClockReachRules = gSchema
           .select(r.antijoin(PartEnd, { child, part, stage }))
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(window), start),
+            from: gSchema.greatest(gSchema.lower(window), gSchema.epochMicros(start)),
             lower: gSchema.lower(during),
             part,
             stage,
@@ -956,7 +956,7 @@ const ClockReachRules = gSchema
           .atom(partStops.bind({}), { at: stop, child, part, stage })
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(window), start),
+            from: gSchema.greatest(gSchema.lower(window), gSchema.epochMicros(start)),
             lower: gSchema.lower(during),
             part,
             stage,
@@ -1006,7 +1006,7 @@ const ClockReachRules = gSchema
         .atom(Presence, { child, during: window, n: w, stage })
         .project({
           child,
-          from: gSchema.greatest(gSchema.lower(window), start),
+          from: gSchema.greatest(gSchema.lower(window), gSchema.epochMicros(start)),
           lower: gSchema.lower(during),
           part,
           stage,
@@ -1232,7 +1232,7 @@ const UnclockedEndedRules = gSchema
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(during), start),
+            from: gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)),
             n,
             part,
             stage,
@@ -1256,7 +1256,7 @@ const UnclockedEndedRules = gSchema
           .select(gSchema.and(r.antijoin(PartClock, { child, part, stage }), gSchema.eq(anchor, prior)))
           .project({
             child,
-            from: gSchema.greatest(gSchema.lower(during), start),
+            from: gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(start)),
             n,
             part,
             stage,
@@ -1409,7 +1409,7 @@ const UnclockedEndedRules = gSchema
         .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
-          arrived: gSchema.cast(gSchema.numeric, gSchema.sub(at, inFlightGraceMicros)),
+          arrived: gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.epochMicros(at), inFlightGraceMicros)),
           at,
           child,
           package: pkg,
@@ -1452,7 +1452,7 @@ const UnclockedEndedRules = gSchema
         .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
-          arrived: gSchema.cast(gSchema.numeric, gSchema.sub(at, inFlightGraceMicros)),
+          arrived: gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.epochMicros(at), inFlightGraceMicros)),
           at,
           child,
           ranOut,
@@ -1641,7 +1641,7 @@ const UnclockedEndedRules = gSchema
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path, end } = r.vars({ pieceSpan: presentedSpans.bind({}) }).pieceSpan;
       const { during } = r.vars({ pieceWindow: Presence }).pieceWindow;
-      const from = gSchema.greatest(gSchema.lower(during), at);
+      const from = gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(at));
       const to = gSchema.least(
         gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
         gSchema.cast(gSchema.int8, end),
@@ -1665,7 +1665,7 @@ const UnclockedEndedRules = gSchema
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
       const { during } = r.vars({ onScreenWindow: Presence }).onScreenWindow;
-      const from = gSchema.greatest(gSchema.lower(during), at);
+      const from = gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(at));
       const to = gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n));
 
       return r
@@ -1717,7 +1717,7 @@ const UnclockedEndedRules = gSchema
         .project({
           at,
           child,
-          day: gSchema.dateOfEpochDay(gSchema.cast(gSchema.int8, day)),
+          day: gSchema.dateOfEpochDay(gSchema.cast(gSchema.int4, day)),
           k,
           micros: r.sum(
             gSchema.sub(
