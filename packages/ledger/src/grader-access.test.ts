@@ -312,11 +312,7 @@ describe("grizzle's compiled isolation", () => {
     assert.deepStrictEqual(compiled, { kind: "generated" }, JSON.stringify(compiled).slice(0, 4000));
   });
 
-  // PENDING(N-GRANTS-WRITES mapped pins, Tue 15 Dec): the engine at 06d20e04 does not yet compile a claim read in a
-  // rule's atom through the mapping (GZ0090, "this engine does not implement this expression yet"), the pin every
-  // learner-keyed program of the ledger reads its learner by (`learnerPinOf`). It fails until the engine compiles it,
-  // then this case goes red: make it `it` then.
-  it.fails("compiles a read of the session's own learner's rows, pinned through the mapping", async () => {
+  it("compiles a read of the session's own learner's rows, pinned through the mapping", async () => {
     const compiled = await compile({ itemText, layers: miniLayers, login: miniGrader.login, ownNotes, principal: miniGrader.principal });
     assert.deepStrictEqual(compiled, { kind: "generated" }, JSON.stringify(compiled).slice(0, 4000));
   });

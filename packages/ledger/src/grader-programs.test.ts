@@ -512,15 +512,6 @@ const compositionJudgement = (): Promise<Judgement> => {
   return judged;
 };
 
-/**
- * The programs whose `BrowserReading` grizzle cannot yet describe, so neither rule can be proven of them: each a
- * composite write binding a query whose projection computes a value of a type the description cannot state yet
- * (GZ0108, `endReaches`'s `reach`), so the transition holds no lowering. PENDING(N-SURFACE inferred heads, Tue 15 Dec
- * 16:00Z): when grizzle describes such a projection, each case below goes red, and its program joins the proven ones
- * (this list emptied, with its cases).
- */
-const pending: ReadonlyArray<string> = ["grading writes: answerGradedOf", "grading writes: catAnswerGradedOf"];
-
 describe("the grader's programs", () => {
   for (const [factory, made] of factories) {
     it(`${factory}: build programs, and take no parameter reaching the learner's type (a)`, async () => {
@@ -532,24 +523,8 @@ describe("the grader's programs", () => {
 
     it(`${factory}: take no clock parameter (b)`, async () => {
       const proven = provenIn(await compositionJudgement());
-      const found = clockOffences(
-        programsOf(factory, await made()),
-        clockAllowList,
-        (walked) => proven(walked) || pending.includes(walked.program),
-      );
+      const found = clockOffences(programsOf(factory, await made()), clockAllowList, proven);
       assert.deepStrictEqual(found, [], `clock parameters:\n${found.join("\n")}`);
-    });
-  }
-
-  for (const program of pending) {
-    it.fails(`PENDING(N-SURFACE inferred heads, Tue 15 Dec 16:00Z): ${program} is undescribed (GZ0108), so its BrowserReading is unproven`, async () => {
-      const made = factories.find(([factory]) => factory === "grading writes")?.[1];
-      const walked = programsOf("grading writes", await made?.()).find((w) => w.program === program);
-      const verdict = walked === undefined ? undefined : (await compositionJudgement()).judged.get(walked.value)?.verdict;
-      const reason =
-        verdict === undefined ? "not built" : verdict.kind === "undescribed" ? verdict.reason : "described";
-      // Throws, so the case passes, exactly while the program is undescribed for GZ0108.
-      assert.notMatch(reason, /^undescribed \(GZ0108/, `${program}: ${reason}`);
     });
   }
 });
