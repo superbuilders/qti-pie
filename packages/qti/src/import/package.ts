@@ -40,14 +40,8 @@ import type { PackageProgram } from "#qti/import/program.ts";
 import { refusalOf } from "#qti/import/refusal.ts";
 import { ImportRefused } from "#qti/import/rules.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
-import type {
-  insertItemWrite,
-  insertPackageWrite,
-  insertStimulusWrite,
-  insertTestWrite,
-  itemTraitsOf,
-  storedContentOf,
-} from "#qti/qti/logins.schema.ts";
+import type { publishesOf, storedContentOf } from "#qti/qti/logins.schema.ts";
+import type { ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.schema.ts";
 
 /**
  * Every error a write's or a read's call can answer, whatever constraints the write can be refused
@@ -102,13 +96,19 @@ export interface Imported {
  * {@link ImportCalls}, already Next's.
  */
 export interface ImportWorkload {
-  readonly insertItemWrite: MemberHandle<typeof insertItemWrite>;
-  readonly insertPackageWrite: MemberHandle<typeof insertPackageWrite>;
-  readonly insertStimulusWrite: MemberHandle<typeof insertStimulusWrite>;
-  readonly insertTestWrite: MemberHandle<typeof insertTestWrite>;
-  readonly itemTraitsOf: MemberHandle<typeof itemTraitsOf>;
-  readonly storedContentOf: MemberHandle<typeof storedContentOf>;
+  readonly insertItemWrite: MemberHandle<Publishes["insertItemWrite"]>;
+  readonly insertPackageWrite: MemberHandle<Publishes["insertPackageWrite"]>;
+  readonly insertStimulusWrite: MemberHandle<Publishes["insertStimulusWrite"]>;
+  readonly insertTestWrite: MemberHandle<Publishes["insertTestWrite"]>;
+  readonly itemTraitsOf: MemberHandle<ItemTraitsQuery>;
+  readonly storedContentOf: MemberHandle<ReturnType<typeof storedContentOf>>;
 }
+
+/**
+ * The four publishes the uploader principal runs, by name, as {@link publishesOf} builds them over
+ * the `Qti` level.
+ */
+type Publishes = ReturnType<typeof publishesOf<QtiRelations>>;
 
 /**
  * The calls an import makes ({@link importCallsOf} for pantry's uploader workload): write a
