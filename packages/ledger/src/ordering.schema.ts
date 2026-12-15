@@ -1,9 +1,15 @@
 import * as g from "@bjornpagen/grizzle/schema"
-import { anyText } from "#ledger/keys.schema.ts"
+import { anyText, DecisionSeed } from "#ledger/keys.schema.ts"
 
 /**
- * HMAC-SHA256 (RFC 2104) of a text message under a text key, each its UTF-8 bytes.
+ * HMAC-SHA256 (RFC 2104) of a text message under a text key, each its UTF-8 bytes: plate's `keyedDigest`
+ * (`@qti-pie/plate/digest.ts`), byte for byte, whose test pins both to RFC 4231's vectors and the ordering ranks'. Its
+ * ranks are stored (ShuffleRank) and recomputed live (the CAT reads), so the primitive never changes without a
+ * recompute of every stored rank: g.framedSha256 is another function, not this one restated.
  */
+// PENDING(SUM-DIGEST hmacSha256, Tue 15 Dec 22:00Z): this hand body becomes grizzle's engine-stated
+// `g.hmacSha256(key, message)` (RFC 2104 on PostgreSQL's sha256(), the same bytes), a hard cutover; plate's
+// digest.test.ts stays green unchanged.
 export const keyedDigest = g.fn(
   "keyedDigest",
   { key: anyText, message: anyText },
@@ -30,7 +36,7 @@ end `,
  */
 export const orderingRank = g.fn(
   "orderingRank",
-  { decision: g.uuid, identifier: anyText, package: g.sha256 },
+  { decision: DecisionSeed, identifier: anyText, package: g.sha256 },
   g.sha256,
   g.sql,
   g.immutable,

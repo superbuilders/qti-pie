@@ -23,6 +23,17 @@
 export const identifierPattern = "^[A-Za-z0-9._-]+$";
 
 /**
+ * The characters {@link identifierPattern} admits, each once, spelled out: grizzle Next matches a
+ * pattern only against a caller's pattern parameter, never in a stored relation's generated column
+ * or check, so the schema tests an identifier's characters by deleting these (PostgreSQL's
+ * `translate` to nothing) and asking whether anything is left (`#checks/schema.ts` RefusedRecord).
+ * `identifier.test.ts` holds it to the pattern over every code point of the Basic Multilingual
+ * Plane.
+ */
+export const identifierCharacters =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-";
+
+/**
  * An admitted test identifier's most UTF-8 bytes, which its characters spell one byte each.
  */
 export const identifierMaxBytes = 256;

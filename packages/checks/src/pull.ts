@@ -36,7 +36,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle/schema";
 import type { CheckId, CheckRow } from "@qti-pie/plate/alpha/checks";
 import type { GateGrade } from "@qti-pie/plate/alpha/mastery-gate";
 import { regex } from "arkregex";

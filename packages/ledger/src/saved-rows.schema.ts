@@ -106,12 +106,12 @@ export const savedRowsOf = perLevel((delivery: DeliveryLevel) => {
   const built = (c: DeliveryRead, sitting: SittingTerms) =>
     c
       .rule((r) => {
-        const savesAt = saves.bind({ child: sitting.child, stage: sitting.stage });
-        const { at, child, package: pkg, path, stage } = r.vars({ saved: savesAt }).saved;
+        const savesAt = saves.bind({ stage: sitting.stage });
+        const { at, package: pkg, path, stage } = r.vars({ saved: savesAt }).saved;
 
         return r
-          .atom(savesAt, { at, child, package: pkg, path, stage })
-          .project({ at, child, package: pkg, path, stage });
+          .atom(savesAt, { at, package: pkg, path, stage })
+          .project({ at, child: sitting.child, package: pkg, path, stage });
       })
       .nest(
         { multiple: multiplesOf, ordered: orderedsOf, record: recordsOf, single: singlesOf },
