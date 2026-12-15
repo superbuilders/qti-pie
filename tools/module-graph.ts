@@ -391,13 +391,50 @@ export const readImports = (source: string, lang: Language): ModuleImports => {
 };
 
 /**
+ * Give the lines from a first to a last, both included.
+ *
+ * @param first The first line.
+ * @param last The last line, never before the first.
+ * @returns The lines.
+ */
+const linesFrom = (first: number, last: number): readonly number[] =>
+  Array.from({ length: last - first + 1 }, (_, index) => first + index);
+
+/**
+ * Give the lines a module's import and export lists are written on: every line of each top-level
+ * `import` declaration, `export … from`, `export *` and local `export { … }` list, from its first
+ * line to its last, so a diagnostic a compiler reports on one of them is known as a diagnostic of a
+ * name imported or exported, not of the module's code.
+ *
+ * @param source The module's source.
+ * @param lang How to parse it ({@link readImports}).
+ * @returns The lines, from 1; none for a module that does not parse.
+ */
+export const declarationLinesOf = (source: string, lang: Language): ReadonlySet<number> => {
+  const { program } = parseSync(`module.${lang}`, source, {
+    lang,
+    sourceType: lang === "js" ? "unambiguous" : "module",
+  });
+
+  return new Set(
+    program.body.flatMap((statement) =>
+      statement.type === "ImportDeclaration" ||
+      statement.type === "ExportAllDeclaration" ||
+      (statement.type === "ExportNamedDeclaration" && statement.declaration === null)
+        ? linesFrom(lineOf(source, statement.start), lineOf(source, statement.end))
+        : [],
+    ),
+  );
+};
+
+/**
  * Give the language a module is parsed in, by its file's extension.
  *
  * @param module The module's path.
  * @returns `"tsx"` for `.tsx`, `"ts"` for `.ts`, `.mts` and `.cts`, `"jsx"` for `.jsx`, and `"js"`
  *   for any other.
  */
-const languageOf = (module: string): Language => {
+export const languageOf = (module: string): Language => {
   if (module.endsWith(".tsx")) {
     return "tsx";
   }
