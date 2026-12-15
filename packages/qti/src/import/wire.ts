@@ -10,7 +10,9 @@
  */
 import { Option } from "effect";
 import { Sha256 } from "@bjornpagen/grizzle/run";
-import type { PackageProgram } from "#qti/import/program.ts";
+import { admittedProgram } from "#qti/import/admitted.ts";
+import type { PackageProgram } from "#qti/import/admitted.ts";
+import type { PackageProgramFields } from "#qti/import/program.ts";
 import type { ImportRefused } from "#qti/import/rules.ts";
 import type { PackageFile } from "#qti/package/read.ts";
 
@@ -161,12 +163,12 @@ const unwired = (value: unknown): unknown => {
 };
 
 /**
- * Whether a value read back off the wire is a program: the fields every program holds.
+ * Whether a value read back off the wire holds a program's fields: the fields every program holds.
  *
  * @param value - The value.
- * @returns Whether it is one.
+ * @returns Whether it does.
  */
-const isProgram = (value: unknown): value is PackageProgram =>
+const isProgram = (value: unknown): value is PackageProgramFields =>
   typeof value === "object" &&
   value !== null &&
   "documents" in value &&
@@ -176,7 +178,9 @@ const isProgram = (value: unknown): value is PackageProgram =>
   "package" in value;
 
 /**
- * A program off the wire.
+ * A program off the wire: what an admission worker's `admitPackage` built
+ * (`#qti/import/answer.ts`), admitted again, since the structured clone keeps no class
+ * (`#qti/import/admitted.ts`). Only the pool calls it, on a worker's `Admitted` answer.
  *
  * @param wire - What a worker sent.
  * @returns The program.
@@ -188,7 +192,7 @@ export const programOf = (wire: unknown): PackageProgram => {
     throw new Error("an admission worker sent no program");
   }
 
-  return program;
+  return admittedProgram(program);
 };
 
 /**

@@ -32,6 +32,7 @@ import { compileItem, rubricKey, rubricsOf } from "@qti-pie/processing";
 import type { Insert } from "@qti-pie/qti/import/extract.ts";
 import { extractorVersion, packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, programNamed } from "@qti-pie/qti/import/program.ts";
+import type { PackageProgram } from "@qti-pie/qti/import/program.ts";
 import type { PackageFile } from "@qti-pie/qti/package/read.ts";
 import { PackagePath } from "@qti-pie/qti/qti/limits.ts";
 import { Effect, Option, Schema, Struct } from "effect";
@@ -834,7 +835,8 @@ export const namedOf = (
 
 /**
  * Every fact a publish of a new one-document package states of its version, from the bytes a writer
- * sent and munge's value of them: pantry's admission of the converted text (`qti`), the version's
+ * sent and munge's value of them: pantry's admission of the converted text (`qti`, the admitted
+ * program `admitPackage` built, a value no caller can make by hand), the version's
  * Timeback facts (`timeback`), and the media bytes the caller puts in the bucket before the write
  * (`puts`). Shared by the bulk loader and the live writer (QTI-service's P1). The package is named
  * by its bundle's digest ({@link bundleDigestOf}): the text is admitted under pantry's name for it,
@@ -1039,7 +1041,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       start,
     })),
   });
-  const qti: Insert = programNamed(program, bundle).insert;
+  const qti = programNamed(program, bundle);
   const at = { package: bundle, path } as const;
   const compiled =
     munged.rubrics.length > 0 && input.kind === "item"
@@ -1379,10 +1381,13 @@ export type PublishedFacts = Effect.Success<ReturnType<typeof publishFactsOf>>;
  * `#qti-history/writes-facts.schema.ts`, each pantry's publish over the installation's level).
  *
  * @param publish - The publish.
- * @param insert - The package's facts.
+ * @param program - The package's program, as admission built it (`admitPackage`), none by hand.
  * @returns The facts of the relations it writes.
  */
-const pantryFactsOf = <P extends g.ParamSpecs>(publish: g.Transition<string, P>, insert: Insert) =>
+const pantryFactsOf = <P extends g.ParamSpecs>(
+  publish: g.Transition<string, P>,
+  { insert }: PackageProgram,
+) =>
   Struct.pick(
     insert,
     Struct.keys(publish.params).filter((name): name is keyof P & keyof Insert => name in insert),

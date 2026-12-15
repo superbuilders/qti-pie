@@ -13,20 +13,25 @@
  */
 import type * as g from "@bjornpagen/grizzle/schema";
 import { Effect } from "effect";
-import type { DocumentRoot, MediaEntry, QtiPackage } from "#qti/import/admit.ts";
+import type { DocumentRoot, MediaEntry } from "#qti/import/admit.ts";
+import { admittedProgram } from "#qti/import/admitted.ts";
+import type { PackageProgram, QtiPackage } from "#qti/import/admitted.ts";
 import { factsOf, insertNamed } from "#qti/import/extract.ts";
 import type { ForeignItemRef, Insert } from "#qti/import/extract.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
 import type { PackagePath } from "#qti/qti/limits.ts";
 
+export type { PackageProgram } from "#qti/import/admitted.ts";
+
 /**
- * Everything one package is written as: its name; every row of its insert, the facts of every
- * relation of `insertPackageWrite` (`#qti/qti/logins.schema.ts`), `[]` where it has none; its media
- * entries, whose bytes the store takes under the digests the `Media` rows state; its documents'
- * canonical texts; and its foreign item refs, whose traits the caller reads from the other
- * packages before it writes ({@link foreignTraitsOf}).
+ * The fields of everything one package is written as: its name; every row of its insert, the facts
+ * of every relation of `insertPackageWrite` (`#qti/qti/logins.schema.ts`), `[]` where it has none;
+ * its media entries, whose bytes the store takes under the digests the `Media` rows state; its
+ * documents' canonical texts; and its foreign item refs, whose traits the caller reads from the
+ * other packages before it writes ({@link foreignTraitsOf}). Fields alone are no program: only
+ * {@link admitPackage} mints one ({@link PackageProgram}).
  */
-export interface PackageProgram {
+export interface PackageProgramFields {
   readonly documents: readonly {
     readonly path: PackagePath;
     readonly root: DocumentRoot;
@@ -57,13 +62,13 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
   const { foreign, insert } = factsOf(pkg, name);
   yield* Effect.annotateCurrentSpan({ documents: pkg.documents.length, media: pkg.media.length });
 
-  return {
+  return admittedProgram({
     documents: pkg.documents.map(({ path, root, text }) => ({ path, root, text })),
     foreign,
     insert,
     media: pkg.media,
     package: name,
-  };
+  });
 });
 
 /**
@@ -77,11 +82,14 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
  * @param name - The new name.
  * @returns The program under `name`.
  */
-export const programNamed = (program: PackageProgram, name: g.Sha256): PackageProgram => ({
-  ...program,
-  insert: insertNamed(program.insert, program.foreign, name),
-  package: name,
-});
+export const programNamed = (program: PackageProgram, name: g.Sha256): PackageProgram =>
+  admittedProgram({
+    documents: program.documents,
+    foreign: program.foreign,
+    insert: insertNamed(program.insert, program.foreign, name),
+    media: program.media,
+    package: name,
+  });
 
 /**
  * The traits of the items of other packages a package's item refs name, as its write states them

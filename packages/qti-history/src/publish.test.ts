@@ -382,7 +382,8 @@ describe("a publish's test structure", () => {
         testMunged,
         testInput,
       );
-      const { qti, timeback } = published;
+      const { timeback } = published;
+      const qti = published.qti.insert;
       const partStarts = qti.Scope.filter((row) => row.scopeKind === "part").map(
         (row) => row.start,
       );

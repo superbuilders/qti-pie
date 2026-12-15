@@ -36,7 +36,7 @@ import {
 } from "#qti/import/extract.ts";
 import type { Insert, WrittenRelation } from "#qti/import/extract.ts";
 import { admitPackage, batchTraitsOf, foreignTraitsOf } from "#qti/import/program.ts";
-import type { PackageProgram } from "#qti/import/program.ts";
+import type { PackageProgram, PackageProgramFields } from "#qti/import/program.ts";
 import { refusalOf } from "#qti/import/refusal.ts";
 import { ImportRefused } from "#qti/import/rules.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
@@ -391,7 +391,7 @@ const writeRelations = {
  * each document that holds it is handed to the write, whose own rows (a Timeback key's version)
  * are each document's.
  */
-interface Written<P = QtiPackage> extends PackageProgram {
+interface Written<P = QtiPackage> extends PackageProgramFields {
   readonly sources: Arr.NonEmptyReadonlyArray<P>;
   readonly texts: ReadonlyMap<string, Insert["Content"][number]>;
 }

@@ -75,6 +75,10 @@ import { PackagePath } from "#qti/qti/limits.ts";
 import { lawTable } from "#qti/vocab/laws.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
 import type * as g from "@bjornpagen/grizzle/schema";
+import { admittedPackage } from "#qti/import/admitted.ts";
+import type { QtiPackage } from "#qti/import/admitted.ts";
+
+export type { QtiPackage } from "#qti/import/admitted.ts";
 
 /**
  * The roots a stored document has: an item, a stimulus or a test (`DocumentRoot`).
@@ -150,10 +154,11 @@ export interface MediaEntry {
 }
 
 /**
- * A package as admission keeps it ({@link admitEntries}): its manifest's canonical text and tree,
- * its stored documents in the manifest's order, and every other entry.
+ * A package's fields as admission keeps them ({@link admitEntries}): its manifest's canonical text
+ * and tree, its stored documents in the manifest's order, and every other entry. Fields alone are
+ * no package: only admission mints one ({@link QtiPackage}).
  */
-export interface QtiPackage {
+export interface QtiPackageFields {
   readonly documents: readonly AdmittedDocument[];
   readonly manifest: CanonicalDocument;
   readonly media: readonly MediaEntry[];
@@ -889,7 +894,7 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     }
   }
 
-  return { documents, manifest, media: media.entries, usageDataRoots };
+  return admittedPackage({ documents, manifest, media: media.entries, usageDataRoots });
 });
 
 /**
