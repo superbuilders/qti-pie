@@ -11,7 +11,6 @@ import { DocumentReference } from "@qti-pie/qti/qti/references.schema.ts";
 import {
   DocumentRoot,
   ExtractorVersion,
-  ReferenceAttribute,
   ReferenceKind,
   ReferenceScope,
   ScopeKind,
@@ -1365,7 +1364,7 @@ export const StructureItemRef = g.relation(
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.only(["item"]),
-    name: ReferenceAttribute.only(["href"]),
+    name: DocumentReference.heading.name,
     package: PackageName,
     part: g.natural,
     path: EntryPath,
