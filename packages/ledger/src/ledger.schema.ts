@@ -1948,13 +1948,6 @@ const SessionVariableNameRules = g
       ...sittings.laws,
       ...catRegistrations.laws,
       ...catSessions.laws,
-      named(
-        "Reported attempt processed",
-        g.inclusion(
-          "catSessions_in_ProcessedAttempt", g.hidden, g.on(catSessions.tables.CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-        ),
-      ),
     ]);
 
   /**
