@@ -2208,19 +2208,18 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   /**
    * A response snapshot's values: each cardinality's rows from its parameter list (`singles`,
-   * `multiples`, `ordereds`, `fields`, each a cell with its variable and where it stands), of the
-   * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
-   * the same rows.
-   *
-   * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2, not at 210968a6): a value's `at` is its snapshot's
-   * instant, which no caller states and these inserts do not project; their form is a stratum after the snapshot,
-   * each row at the exact key of `g.added(ResponseSnapshot)` joined with its value list (lane-la-stamp-responses),
-   * which 210968a6's planner refuses (GZ0920, docs/grizzle-findings.md). Not a stamp: the evaluator's later call
-   * writes an attempt's outcome values into these relations at the attempt's stored instant.
+   * `multiples`, `ordereds`, `fields`, each a cell with its variable and where it stands), at the
+   * exact key of the snapshot the call added for the member `item` names in its `sittings`
+   * (`g.added`, the stratum after the snapshot's): a save's; an answer's are the same rows. A call
+   * whose snapshot its session's gate refused added none, so its values write nothing; the members
+   * an end closes in the same call have keys of their own. "Value in its header" holds each to its
+   * snapshot. A value's `at` is never a stamp: the evaluator's later call writes an attempt's
+   * outcome values into these relations at the attempt's stored instant (grizzle f3f5e46e plans a
+   * stratum's insert from `g.added` joined with a relation parameter's columns).
    */
   const snapshotValues = g
     .transition(delivery.layer)
-    .over([responseTarget], {
+    .over([sittingMember], {
       fields: g.relationParam({
         field: f.SnapshotRecord.heading.field,
         value: f.SnapshotRecord.heading.value,
@@ -2241,54 +2240,54 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         variable: f.SnapshotSingle.heading.variable,
       }),
     })
-    .changes((u, _p, [response]) => [
+    .changes((u, _p, [member]) => [
       u.insert(f.SnapshotSingle, (r, p) => {
-        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
+        const { package: pkg, path, stage } = r.vars({ valuedMember: member }).valuedMember;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
         const given = p.singles;
         const { value, variable } = r.vars({ given: given }).given;
 
         return r
-          .atom(pin.mapping, bindings)
-          .atom(response, { package: pkg, path, stage })
+          .atom(member, { package: pkg, path, stage })
+          .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
           .atom(given, { value, variable })
-          .project({ child, package: pkg, path, stage, value, variable });
+          .project({ at, child, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotMultiple, (r, p) => {
-        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
+        const { package: pkg, path, stage } = r.vars({ valuedMember: member }).valuedMember;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
         const given = p.multiples;
         const { count, value, variable } = r.vars({ given: given }).given;
 
         return r
-          .atom(pin.mapping, bindings)
-          .atom(response, { package: pkg, path, stage })
+          .atom(member, { package: pkg, path, stage })
+          .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
           .atom(given, { count, value, variable })
-          .project({ child, count, package: pkg, path, stage, value, variable });
+          .project({ at, child, count, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotOrdered, (r, p) => {
-        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
+        const { package: pkg, path, stage } = r.vars({ valuedMember: member }).valuedMember;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
         const given = p.ordereds;
         const { place, value, variable } = r.vars({ given: given }).given;
 
         return r
-          .atom(pin.mapping, bindings)
-          .atom(response, { package: pkg, path, stage })
+          .atom(member, { package: pkg, path, stage })
+          .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
           .atom(given, { place, value, variable })
-          .project({ child, package: pkg, path, place, stage, value, variable });
+          .project({ at, child, package: pkg, path, place, stage, value, variable });
       }),
       u.insert(f.SnapshotRecord, (r, p) => {
-        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
+        const { package: pkg, path, stage } = r.vars({ valuedMember: member }).valuedMember;
+        const { at, child } = r.vars({ valued: g.added(f.ResponseSnapshot) }).valued;
         const given = p.fields;
         const { field, value, variable } = r.vars({ given: given }).given;
 
         return r
-          .atom(pin.mapping, bindings)
-          .atom(response, { package: pkg, path, stage })
+          .atom(member, { package: pkg, path, stage })
+          .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
           .atom(given, { field, value, variable })
-          .project({ child, field, package: pkg, path, stage, value, variable });
+          .project({ at, child, field, package: pkg, path, stage, value, variable });
       }),
     ]);
 
@@ -2413,7 +2412,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * its responses now: what a reopened item restores and what the end of a simultaneous part
    * submits. A save with no value is an answer the candidate cleared.
    */
-  const saveTestItem = g.parallel(saveSnapshot, snapshotValues);
+  const saveTestItem = saveSnapshot;
 
   /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
@@ -2545,7 +2544,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     presenceAt,
     presenceClocks,
     presentItem: g.sequential(presentItem, presenceAt),
-    saveTestItem: g.sequential(saveTestItem, presenceAt),
+    saveTestItem: g.sequential(saveTestItem, g.parallel(snapshotValues, presenceAt)),
     showTest: g.sequential(showing, presenceAt),
     signWindows,
     snapshotValues,
