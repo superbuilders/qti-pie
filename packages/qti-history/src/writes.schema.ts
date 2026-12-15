@@ -34,6 +34,8 @@ import {
   DocumentKey,
   DocumentMetadata,
   DocumentOwner,
+  MetadataFacet,
+  MetadataString,
   RevisionFloor,
   SourceBytes,
   SourceSlot,
@@ -289,15 +291,188 @@ const continueChanges = g
   ]);
 
 /**
- * A continued change (v1 continueWrite): {@link continueChanges} and every fact the change states.
+ * A continued change's changes: {@link continueChanges} and every fact the change states, which
+ * each `continue<Kind>Published` runs beside its package's insert. No program runs them without
+ * that insert, so a new version's texts enter only beside the package admission built.
  */
 const continueWriteChanges = g.parallel(continueChanges, versionFacts, mediaFileFacts);
 
-export const continueWrite = g.updateProgram(
-  "continueWrite",
+/**
+ * A withdrawal (`DELETE` of an item, a stimulus or a test): the change after the live one the
+ * caller read (`read`), withdrawn, carrying that change's version, times, owner, metadata and
+ * tools pointers unchanged. Its input is the key and the seq it read, nothing else: no version,
+ * no fact relation, so it states no text, package, media or metadata, and serves the version the
+ * key already served.
+ */
+const withdrawChanges = g
+  .transition(qti)
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, read: g.natural })
+  .changes((u, p) => [
+    u.insert(DocumentChange, (r) => {
+      const { b, f } = r.vars({ b: DocumentChange, f: RevisionFloor });
+      return r
+        .atom(DocumentChange, {
+          createdAt: b.createdAt,
+          hasMetadata: b.hasMetadata,
+          hasOwner: b.hasOwner,
+          hasTools: b.hasTools,
+          identifier: p.identifier,
+          kind: p.kind,
+          metadataSeq: b.metadataSeq,
+          ownerSeq: b.ownerSeq,
+          seq: p.read,
+          standing: Standing.value.live,
+          toolsSeq: b.toolsSeq,
+          updatedAt: b.updatedAt,
+          version: b.version,
+        })
+        .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
+        .project({
+          createdAt: b.createdAt,
+          floor: f.floor,
+          hasMetadata: b.hasMetadata,
+          hasOwner: b.hasOwner,
+          hasTools: b.hasTools,
+          identifier: p.identifier,
+          kind: p.kind,
+          metadataSeq: b.metadataSeq,
+          ownerSeq: b.ownerSeq,
+          seq: successor(p.read),
+          source: ChangeSource.value.store,
+          standing: Standing.value.withdrawn,
+          toolsSeq: b.toolsSeq,
+          updatedAt: stampedAfter(b.updatedAt, b.createdAt),
+          version: b.version,
+        });
+    }),
+    u.insert(ChangeRevision, (r) => {
+      const { c, f } = r.vars({ c: ChangeRevision, f: RevisionFloor });
+      return r
+        .atom(DocumentChange, {
+          identifier: p.identifier,
+          kind: p.kind,
+          seq: p.read,
+          standing: Standing.value.live,
+        })
+        .atom(ChangeRevision, {
+          identifier: p.identifier,
+          kind: p.kind,
+          revision: c.revision,
+          seq: p.read,
+        })
+        .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
+        .project({
+          floor: f.floor,
+          identifier: p.identifier,
+          kind: p.kind,
+          revision: revisionAfter(c.revision, f.floor),
+          seq: successor(p.read),
+          source: ChangeSource.value.store,
+        });
+    }),
+  ]);
+
+export const withdrawWrite = g.updateProgram(
+  "withdrawWrite",
   qti,
   g.call,
-  continueWriteChanges,
+  withdrawChanges,
+  [],
+  [],
+  () => [],
+);
+
+/**
+ * `PUT /api/assessment-tests/{identifier}/metadata`: the change after the live one of a test the
+ * caller read (`read`), live, carrying that change's version, times and tools pointer, setting the
+ * test's metadata (its value, facets and strings, stated at the seq after `read`) and, where it
+ * claims the test (`claims`), its owner. Its input is the key, the seq it read, the claim and those
+ * four fact relations alone: no version, no text, package or media relation, so it serves the
+ * version the test already served.
+ */
+const testMetadataChanges = g
+  .transition(qti)
+  .params({
+    DocumentMetadata: g.tuplesOf(DocumentMetadata),
+    DocumentOwner: g.tuplesOf(DocumentOwner),
+    MetadataFacet: g.tuplesOf(MetadataFacet),
+    MetadataString: g.tuplesOf(MetadataString),
+    claims: g.bool,
+    identifier: DocumentIdentifier,
+    read: g.natural,
+  })
+  .changes((u, p) => [
+    u.insert(DocumentChange, (r) => {
+      const { b, f } = r.vars({ b: DocumentChange, f: RevisionFloor });
+      return r
+        .atom(DocumentChange, {
+          createdAt: b.createdAt,
+          hasOwner: b.hasOwner,
+          hasTools: b.hasTools,
+          identifier: p.identifier,
+          kind: DocumentRoot.value.test,
+          ownerSeq: b.ownerSeq,
+          seq: p.read,
+          standing: Standing.value.live,
+          toolsSeq: b.toolsSeq,
+          updatedAt: b.updatedAt,
+          version: b.version,
+        })
+        .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
+        .project({
+          createdAt: b.createdAt,
+          floor: f.floor,
+          hasMetadata: g.bool.of(true),
+          hasOwner: g.cond(p.claims, g.bool.of(true), b.hasOwner),
+          hasTools: b.hasTools,
+          identifier: p.identifier,
+          kind: DocumentRoot.value.test,
+          metadataSeq: successor(p.read),
+          ownerSeq: g.cond(p.claims, successor(p.read), b.ownerSeq),
+          seq: successor(p.read),
+          source: ChangeSource.value.store,
+          standing: Standing.value.live,
+          toolsSeq: b.toolsSeq,
+          updatedAt: stampedAfter(b.updatedAt, b.createdAt),
+          version: b.version,
+        });
+    }),
+    u.insert(ChangeRevision, (r) => {
+      const { c, f } = r.vars({ c: ChangeRevision, f: RevisionFloor });
+      return r
+        .atom(DocumentChange, {
+          identifier: p.identifier,
+          kind: DocumentRoot.value.test,
+          seq: p.read,
+          standing: Standing.value.live,
+        })
+        .atom(ChangeRevision, {
+          identifier: p.identifier,
+          kind: DocumentRoot.value.test,
+          revision: c.revision,
+          seq: p.read,
+        })
+        .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
+        .project({
+          floor: f.floor,
+          identifier: p.identifier,
+          kind: DocumentRoot.value.test,
+          revision: revisionAfter(c.revision, f.floor),
+          seq: successor(p.read),
+          source: ChangeSource.value.store,
+        });
+    }),
+    u.insert(DocumentMetadata, p.DocumentMetadata),
+    u.insert(DocumentOwner, p.DocumentOwner),
+    u.insert(MetadataFacet, p.MetadataFacet),
+    u.insert(MetadataString, p.MetadataString),
+  ]);
+
+export const testMetadataWrite = g.updateProgram(
+  "testMetadataWrite",
+  qti,
+  g.call,
+  testMetadataChanges,
   [],
   [],
   () => [],
@@ -1016,7 +1191,6 @@ export const writerUpdates = [
   continueItemPublished,
   continueStimulusPublished,
   continueTestPublished,
-  continueWrite,
   createItemPublished,
   createStimulusPublished,
   createTestPublished,
@@ -1034,6 +1208,8 @@ export const writerUpdates = [
   reviveItemPublished,
   reviveStimulusPublished,
   reviveTestPublished,
+  testMetadataWrite,
+  withdrawWrite,
 ] as const;
 
 /**
