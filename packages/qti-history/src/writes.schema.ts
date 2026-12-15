@@ -496,7 +496,7 @@ export const itemsMetadataWrite = gSchema.updateProgram(
       .params({ edits: gSchema.relationParam({ identifier: DocumentIdentifier, read: gSchema.natural }) })
       .changes((u, p) => [
         u.insert(DocumentChange, (r) => {
-          const { e, b, f } = r.vars({ e: p.edits, b: DocumentChange, f: RevisionFloor });
+          const { e, b, f } = r.vars({ b: DocumentChange, e: p.edits, f: RevisionFloor });
           return r
             .atom(p.edits, { identifier: e.identifier, read: e.read })
             .atom(DocumentChange, {
@@ -532,7 +532,7 @@ export const itemsMetadataWrite = gSchema.updateProgram(
             });
         }),
         u.insert(ChangeRevision, (r) => {
-          const { e, c, f } = r.vars({ e: p.edits, c: ChangeRevision, f: RevisionFloor });
+          const { e, c, f } = r.vars({ c: ChangeRevision, e: p.edits, f: RevisionFloor });
           return r
             .atom(p.edits, { identifier: e.identifier, read: e.read })
             .atom(DocumentChange, {
@@ -850,17 +850,18 @@ export const documentOf = gSchema
   })
   .nest(
     {
-      source: (child, at) =>
+      metadata: (child, at) =>
         child.rule((r) => {
-          const { d } = r.vars({ d: VersionDocument });
+          const { m } = r.vars({ m: DocumentMetadata });
           return r
-            .atom(VersionDocument, {
+            .atom(DocumentMetadata, {
               identifier: at.identifier,
               kind: at.kind,
-              number: at.version,
-              source: d.source,
+              seq: m.seq,
+              value: m.value,
             })
-            .project({ digest: d.source });
+            .select(gSchema.and(at.hasMetadata, gSchema.eq(m.seq, at.metadataSeq)))
+            .project({ seq: m.seq, value: m.value });
         }),
       owner: (child, at) =>
         child.rule((r) => {
@@ -875,18 +876,17 @@ export const documentOf = gSchema
             .select(at.hasOwner)
             .project({ owner: o.owner });
         }),
-      metadata: (child, at) =>
+      source: (child, at) =>
         child.rule((r) => {
-          const { m } = r.vars({ m: DocumentMetadata });
+          const { d } = r.vars({ d: VersionDocument });
           return r
-            .atom(DocumentMetadata, {
+            .atom(VersionDocument, {
               identifier: at.identifier,
               kind: at.kind,
-              seq: m.seq,
-              value: m.value,
+              number: at.version,
+              source: d.source,
             })
-            .select(gSchema.and(at.hasMetadata, gSchema.eq(m.seq, at.metadataSeq)))
-            .project({ seq: m.seq, value: m.value });
+            .project({ digest: d.source });
         }),
       tools: (child, at) =>
         child.rule((r) => {
@@ -941,7 +941,7 @@ export const rawXmlPendingOf = gSchema
   .query("rawXmlPendingOf", qti)
   .params({ keys: versionKeys })
   .rule((r, p) => {
-    const { k, d, s } = r.vars({ k: p.keys, d: VersionDocument, s: SourceBytes });
+    const { k, d, s } = r.vars({ d: VersionDocument, k: p.keys, s: SourceBytes });
     return r
       .atom(p.keys, { identifier: k.identifier, kind: k.kind, number: k.number })
       .atom(VersionDocument, {
@@ -986,7 +986,7 @@ export const versionDigestsOf = gSchema
   .query("versionDigestsOf", qti)
   .params({ keys: versionKeys })
   .rule((r, p) => {
-    const { k, d } = r.vars({ k: p.keys, d: VersionDocument });
+    const { k, d } = r.vars({ d: VersionDocument, k: p.keys });
     return r
       .atom(p.keys, { identifier: k.identifier, kind: k.kind, number: k.number })
       .atom(VersionDocument, {

@@ -301,7 +301,7 @@ const timeOf = <V extends string>(t: gSchema.Expr<(typeof DocumentTime)["ty"], V
  * A helper's parameters: the kind and one list of clauses.
  */
 const clausesParam = <H extends gSchema.Heading>(heading: H) =>
-  ({ kind: DocumentRoot.one, clauses: gSchema.relationParam(heading) }) as const;
+  ({ clauses: gSchema.relationParam(heading), kind: DocumentRoot.one }) as const;
 
 /**
  * Each live key of the kind and each positive text clause its field's value meets.
@@ -676,9 +676,9 @@ export const itemFacetHeldBy = gSchema
   .rule((r, p) => {
     const { c, t, d, e } = r.vars({
       c: p.clauses,
-      t: ReferenceTarget,
       d: VersionDocument,
       e: LiveEntry,
+      t: ReferenceTarget,
     });
     return r
       .atom(p.clauses, { facet: c.facet, value: c.value })
@@ -1078,10 +1078,10 @@ export const sourceMatches = gSchema
   .params(clausesParam(rawXmlClause))
   .rule((r, p) => {
     const { c, e, v, b } = r.vars({
+      b: SourceBytes,
       c: p.clauses,
       e: LiveEntry,
       v: VersionDocument,
-      b: SourceBytes,
     });
     return r
       .atom(p.clauses, { clause: c.clause, pattern: c.pattern })
@@ -1101,7 +1101,7 @@ export const sourceMatches = gSchema
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
-    const { c, e, v, b } = r.vars({ c: p.clauses, e: LiveEntry, v: VersionRawXml, b: RawXmlBytes });
+    const { c, e, v, b } = r.vars({ b: RawXmlBytes, c: p.clauses, e: LiveEntry, v: VersionRawXml });
     return r
       .atom(p.clauses, { clause: c.clause, pattern: c.pattern })
       .select(r.semijoin(p.clauses, {}))
@@ -1778,10 +1778,10 @@ const itemFacetDrivenNamed = (name: string) =>
     .params(itemFacetParams)
     .rule((r, p) => {
       const { t, te, d, e } = r.vars({
-        t: LiveFacet,
-        te: LiveEntry,
         d: VersionDocument,
         e: LiveEntry,
+        t: LiveFacet,
+        te: LiveEntry,
       });
       return r
         .atom(LiveFacet, {
@@ -1861,7 +1861,7 @@ const ownerSinceDrivenNamed = (name: string) =>
     .query(name, qti)
     .params(ownerSinceParams)
     .rule((r, p) => {
-      const { o, e } = r.vars({ o: LiveOwner, e: LiveEntry });
+      const { o, e } = r.vars({ e: LiveEntry, o: LiveOwner });
       return r
         .atom(LiveOwner, {
           identifier: o.identifier,
@@ -1903,7 +1903,7 @@ export const ownerSinceDrivenOf = ownerSinceDrivenNamed("ownerSinceDrivenOf");
  * being whole microseconds: `>t` is `from` t+1, `>=t` `from` t, `<t` `before` t, `<=t` `before`
  * t+1, and an open side the int8 bound.
  */
-const rangeParams = { ...filterParams, from: gSchema.int8, before: gSchema.int8 } as const;
+const rangeParams = { ...filterParams, before: gSchema.int8, from: gSchema.int8 } as const;
 
 /**
  * The time field a range driver reads.
@@ -1985,7 +1985,7 @@ const promptDrivenNamed = (name: string) =>
     .query(name, qti)
     .params(promptParams)
     .rule((r, p) => {
-      const { v, e } = r.vars({ v: VersionPrompt, e: LiveEntry });
+      const { v, e } = r.vars({ e: LiveEntry, v: VersionPrompt });
       return r
         .atom(VersionPrompt, {
           identifier: v.identifier,
@@ -2046,7 +2046,7 @@ const identifiersDrivenNamed = (name: string) =>
     .query(name, qti)
     .params(identifiersParams)
     .rule((r, p) => {
-      const { k, e } = r.vars({ k: p.keys, e: LiveEntry });
+      const { k, e } = r.vars({ e: LiveEntry, k: p.keys });
       return r
         .atom(p.keys, { identifier: k.identifier })
         .atom(LiveEntry, {
@@ -2155,7 +2155,7 @@ const metadataDrivenNamed = (name: string) =>
     .query(name, qti)
     .params(metadataParams)
     .rule((r, p) => {
-      const { s, e } = r.vars({ s: MetadataString, e: LiveEntry });
+      const { s, e } = r.vars({ e: LiveEntry, s: MetadataString });
       return r
         .atom(MetadataString, {
           depth: p.metaDepth,
@@ -2224,7 +2224,7 @@ const metaPatternDrivenNamed = (name: string) =>
     .query(name, qti)
     .params(metaPatternParams)
     .rule((r, p) => {
-      const { d, s, e } = r.vars({ d: p.metaDrive, s: MetadataString, e: LiveEntry });
+      const { d, s, e } = r.vars({ d: p.metaDrive, e: LiveEntry, s: MetadataString });
       return r
         .atom(p.metaDrive, { depth: d.depth, path: d.path, pattern: d.pattern })
         .atom(MetadataString, {
@@ -2285,9 +2285,9 @@ export const filterUpdatedInCountOf = gSchema
   .rule((r, p) => {
     const listed = updatedInDrivenOf.bind({
       ...clausesOf(p),
-      kind: p.kind,
-      from: p.from,
       before: p.before,
+      from: p.from,
+      kind: p.kind,
     });
     const { m } = r.vars({ m: listed });
     return r
@@ -2312,9 +2312,9 @@ export const filterCreatedInCountOf = gSchema
   .rule((r, p) => {
     const listed = createdInDrivenOf.bind({
       ...clausesOf(p),
-      kind: p.kind,
-      from: p.from,
       before: p.before,
+      from: p.from,
+      kind: p.kind,
     });
     const { m } = r.vars({ m: listed });
     return r
@@ -2411,8 +2411,8 @@ export const filterItemFacetCountOf = gSchema
   .rule((r, p) => {
     const listed = itemFacetDrivenOf.bind({
       ...clausesOf(p),
-      kind: p.kind,
       facet: p.facet,
+      kind: p.kind,
       value: p.value,
     });
     const { m } = r.vars({ m: listed });
@@ -2436,7 +2436,7 @@ export const filterIdentifiersCountOf = gSchema
   .query("filterIdentifiersCountOf", qti)
   .params(identifiersParams)
   .rule((r, p) => {
-    const listed = identifiersDrivenOf.bind({ ...clausesOf(p), kind: p.kind, keys: p.keys });
+    const listed = identifiersDrivenOf.bind({ ...clausesOf(p), keys: p.keys, kind: p.kind });
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {

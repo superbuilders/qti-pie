@@ -48,7 +48,7 @@ const qti = TimebackLists.layer;
 /**
  * The kind a list reads, and the facet and value a facet list reads.
  */
-const facetParams = { kind: DocumentRoot.one, facet: ListFacet.one, value: ListFactValue } as const;
+const facetParams = { facet: ListFacet.one, kind: DocumentRoot.one, value: ListFactValue } as const;
 
 /**
  * Each live key of the kind holding the facet's value ({@link LiveFacet}, by the value's digest),
@@ -111,7 +111,7 @@ export const facetCountOf = gSchema
   .query("facetCountOf", qti)
   .params(facetParams)
   .rule((r, p) => {
-    const faceted = facetedOf.bind({ kind: p.kind, facet: p.facet, value: p.value });
+    const faceted = facetedOf.bind({ facet: p.facet, kind: p.kind, value: p.value });
     const { f } = r.vars({ f: faceted });
     return r
       .atom(faceted, {
@@ -129,24 +129,24 @@ export const facetCountOf = gSchema
 /**
  * A range's bounds over a time.
  */
-const timeRange = { kind: DocumentRoot.one, from: gSchema.int8, before: gSchema.int8 } as const;
+const timeRange = { before: gSchema.int8, from: gSchema.int8, kind: DocumentRoot.one } as const;
 
 /**
  * A range's bounds over a title's order key.
  */
 const titleRange = {
-  kind: DocumentRoot.one,
-  from: gSchema.str.bytes(2 * listOrderMaxBytes),
   before: gSchema.str.bytes(2 * listOrderMaxBytes),
+  from: gSchema.str.bytes(2 * listOrderMaxBytes),
+  kind: DocumentRoot.one,
 } as const;
 
 /**
  * A range's bounds over an identifier.
  */
 const identifierRange = {
-  kind: DocumentRoot.one,
-  from: gSchema.str.bytes(4 * identifierMaxBytes),
   before: gSchema.str.bytes(4 * identifierMaxBytes),
+  from: gSchema.str.bytes(4 * identifierMaxBytes),
+  kind: DocumentRoot.one,
 } as const;
 
 /**

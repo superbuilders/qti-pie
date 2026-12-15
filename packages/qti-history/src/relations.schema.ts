@@ -158,8 +158,8 @@ export const DocumentKey = gSchema.relation(
   "DocumentKey",
   {
     identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     identifierFolded: IdentifierFold,
+    kind: DocumentRoot.one,
     name: QtiIdentifier,
     ordinal: gSchema.natural,
     ordinalFloor: gSchema.natural,
@@ -225,14 +225,14 @@ export const DocumentChange = gSchema.relation(
   "DocumentChange",
   gSchema.withComputed(
     {
-      identifier: DocumentIdentifier,
-      kind: DocumentRoot.one,
       at: gSchema.transactionTime,
       createdAt: DocumentTime,
       floor: gSchema.natural,
       hasMetadata: gSchema.bool,
       hasOwner: gSchema.bool,
       hasTools: gSchema.bool,
+      identifier: DocumentIdentifier,
+      kind: DocumentRoot.one,
       metadataSeq: gSchema.natural,
       ownerSeq: gSchema.natural,
       seq: gSchema.natural,
@@ -257,9 +257,9 @@ export const DocumentChange = gSchema.relation(
 export const ChangeRevision = gSchema.relation(
   "ChangeRevision",
   {
+    floor: gSchema.natural,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    floor: gSchema.natural,
     revision: gSchema.natural,
     seq: gSchema.natural,
     source: ChangeSource.one,
@@ -289,9 +289,9 @@ export const DocumentVersion = gSchema.relation(
   "DocumentVersion",
   gSchema.withComputed(
     {
+      content: VersionContent.one,
       identifier: DocumentIdentifier,
       kind: DocumentRoot.one,
-      content: VersionContent.one,
       number: gSchema.natural,
       seq: gSchema.natural,
     },
@@ -314,10 +314,10 @@ export const DocumentVersion = gSchema.relation(
 export const VersionDocument = gSchema.relation(
   "VersionDocument",
   {
-    identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     digest: gSchema.sha256,
     extractor: ExtractorVersion.one,
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
     name: QtiIdentifier,
     number: gSchema.natural,
     package: PackageName,
@@ -474,8 +474,8 @@ export const VersionItemType = gSchema.relation(
   "VersionItemType",
   {
     identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     itemType: ListFactValue,
+    kind: DocumentRoot.one,
     number: gSchema.natural,
   },
   (v) => [v.identifier, v.kind, v.number],
@@ -489,7 +489,7 @@ export const VersionItemType = gSchema.relation(
  */
 export const VersionItemCount = gSchema.relation(
   "VersionItemCount",
-  { identifier: DocumentIdentifier, kind: DocumentRoot.one, items: gSchema.natural, number: gSchema.natural },
+  { identifier: DocumentIdentifier, items: gSchema.natural, kind: DocumentRoot.one, number: gSchema.natural },
   (v) => [v.identifier, v.kind, v.number],
 );
 
@@ -584,9 +584,9 @@ export const MetadataFacetKind = gSchema.unorderedEnumeration("MetadataFacetKind
 export const MetadataFacet = gSchema.relation(
   "MetadataFacet",
   {
+    facet: MetadataFacetKind.one,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    facet: MetadataFacetKind.one,
     seq: gSchema.natural,
     value: ListFactValue,
   },
@@ -630,9 +630,9 @@ export const MetadataString = gSchema.relation(
   "MetadataString",
   gSchema.withComputed(
     {
+      depth: gSchema.natural,
       identifier: DocumentIdentifier,
       kind: DocumentRoot.one,
-      depth: gSchema.natural,
       path: MetadataPath,
       place: gSchema.natural,
       seq: gSchema.natural,
@@ -662,9 +662,9 @@ export const TestTools = gSchema.relation(
 export const TestTool = gSchema.relation(
   "TestTool",
   {
+    enabled: gSchema.bool,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    enabled: gSchema.bool,
     place: gSchema.natural,
     seq: gSchema.natural,
     tool: ToolName,
@@ -721,10 +721,10 @@ export const ResponseShape = gSchema.relation(
 export const ChoiceRename = gSchema.relation(
   "ChoiceRename",
   {
-    identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     forward: gSchema.bool,
     fresh: DocumentName,
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
     number: gSchema.natural,
     old: SourceIdentifier,
     place: gSchema.natural,
@@ -762,10 +762,10 @@ export const ResponseRenameKind = gSchema.unorderedEnumeration("ResponseRenameKi
 export const ResponseRename = gSchema.relation(
   "ResponseRename",
   {
-    identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     copy: gSchema.natural,
     fresh: DocumentName,
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
     number: gSchema.natural,
     old: SourceIdentifier,
     place: gSchema.natural,
@@ -805,10 +805,10 @@ export const ResponseValueShift = gSchema.relation(
 export const GapRename = gSchema.relation(
   "GapRename",
   {
-    identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     copy: DocumentName,
     gap: DocumentName,
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
     number: gSchema.natural,
     place: gSchema.natural,
     response: DocumentName,
@@ -1031,10 +1031,10 @@ export const ContentJson = gSchema.relation(
 export const VersionJson = gSchema.relation(
   "VersionJson",
   {
-    identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
     bodyDigest: gSchema.sha256,
     contentDigest: gSchema.sha256,
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
     number: gSchema.natural,
   },
   (v) => [v.identifier, v.kind, v.number],

@@ -470,13 +470,13 @@ type TextKind = "item" | "stimulus";
 export const textReplyOfKey =
   (kind: TextKind, identifier: TermOf<typeof DocumentIdentifier>) => (r: QtiRule) => {
     const { c, v, j, s, b, x, t } = r.vars({
+      b: SourceBytes,
       c: CurrentChange,
-      v: VersionDocument,
       j: VersionJson,
       s: VersionSent,
-      b: SourceBytes,
-      x: ContentJson,
       t: BodyContent,
+      v: VersionDocument,
+      x: ContentJson,
     });
     return r
       .atom(CurrentChange, {
@@ -549,13 +549,13 @@ export const textReplyOfKey =
  */
 export const testReplyOfKey = (identifier: TermOf<typeof DocumentIdentifier>) => (r: QtiRule) => {
   const { c, v, j, s, b, x, t } = r.vars({
+    b: SourceBytes,
     c: CurrentChange,
-    v: VersionDocument,
     j: VersionJson,
     s: VersionSent,
-    b: SourceBytes,
-    x: ContentJson,
     t: BodyContent,
+    v: VersionDocument,
+    x: ContentJson,
   });
   return r
     .atom(CurrentChange, {
@@ -643,11 +643,11 @@ export const itemReplyOf = gSchema
   .rule((r, p) => textReplyOfKey("item", p.identifier)(r))
   .nest(
     {
-      sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
-      jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
-      jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
       bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
+      jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
+      jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
       metadata: (child, row) => child.rule(metadataOf(row)),
+      sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
     },
     gSchema.many,
   );
@@ -661,11 +661,11 @@ export const stimulusReplyOf = gSchema
   .rule((r, p) => textReplyOfKey("stimulus", p.identifier)(r))
   .nest(
     {
-      sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
-      jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
-      jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
       bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
+      jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
+      jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
       metadata: (child, row) => child.rule(metadataOf(row)),
+      sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
     },
     gSchema.many,
   );
@@ -680,24 +680,24 @@ const testReplyNamed = (name: string) =>
     .rule((r, p) => testReplyOfKey(p.identifier)(r))
     .nest(
       {
-        sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
-        jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
-        jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
-        bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
-        metadata: (child, row) => child.rule(metadataOf(row)),
-        tools: (child, row) => child.rule(toolsOf(row)),
         attributes: (child, row) =>
           child.rule(structureAttributesOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
-        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
-        sections: (child, row) =>
-          child.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+        bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
         itemRefs: (child, row) => child.rule(structureRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+        jsonMedia: (child, row) => child.rule(jsonMediaOf(row)),
+        jsonSlots: (child, row) => child.rule(jsonSlotsOf(row)),
+        metadata: (child, row) => child.rule(metadataOf(row)),
         nestedRefs: (child, row) =>
           child.rule(structureNestedRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
-        rules: (child, row) =>
-          child.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
         outcomes: (child, row) =>
           child.rule(structureOutcomesOf(row)).orderBy((h) => [gSchema.asc(h.place)]),
+        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
+        rules: (child, row) =>
+          child.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
+        sections: (child, row) =>
+          child.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+        sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
+        tools: (child, row) => child.rule(toolsOf(row)),
       },
       gSchema.many,
     );
@@ -733,14 +733,14 @@ export const testEditOf = testReplyNamed("testEditOf").nest(
  */
 export const replyAt = gSchema
   .query("replyAt", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: gSchema.natural })
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, number: gSchema.natural })
   .rule((r, p) => {
     const { c, v, title, rootTitle, b } = r.vars({
-      c: CurrentChange,
-      v: VersionDocument,
-      title: TitleBytes,
-      rootTitle: TitleBytes,
       b: SourceBytes,
+      c: CurrentChange,
+      rootTitle: TitleBytes,
+      title: TitleBytes,
+      v: VersionDocument,
     });
     return r
       .atom(CurrentChange, {
@@ -799,10 +799,10 @@ export const replyAt = gSchema
   })
   .nest(
     {
-      sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
       interaction: (child, row) => child.rule(interactionOf(row)),
-      owner: (child, row) => child.rule(ownerOf(row)),
       metadata: (child, row) => child.rule(metadataOf(row)),
+      owner: (child, row) => child.rule(ownerOf(row)),
+      sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)),
       tools: (child, row) => child.rule(toolsOf(row)),
     },
     gSchema.many,
@@ -817,7 +817,7 @@ export const sourceOf = gSchema
   .query("sourceOf", qti)
   .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, number: gSchema.natural })
   .rule((r, p) => {
-    const { v, b } = r.vars({ v: VersionDocument, b: SourceBytes });
+    const { v, b } = r.vars({ b: SourceBytes, v: VersionDocument });
     return r
       .atom(VersionDocument, {
         identifier: p.identifier,
@@ -840,7 +840,7 @@ export const mediaUrlsOf = gSchema
   .query("mediaUrlsOf", qti)
   .params({ urls: gSchema.relationParam({ urlDigest: gSchema.sha256 }) })
   .rule((r, p) => {
-    const { u, m } = r.vars({ u: p.urls, m: MediaUrl });
+    const { u, m } = r.vars({ m: MediaUrl, u: p.urls });
     return r
       .atom(p.urls, { urlDigest: u.urlDigest })
       .atom(MediaUrl, {
@@ -862,7 +862,7 @@ export const mediaAbsentOf = gSchema
   .query("mediaAbsentOf", qti)
   .params({ urls: gSchema.relationParam({ urlDigest: gSchema.sha256 }) })
   .rule((r, p) => {
-    const { u, a } = r.vars({ u: p.urls, a: MediaAbsent });
+    const { u, a } = r.vars({ a: MediaAbsent, u: p.urls });
     return r
       .atom(p.urls, { urlDigest: u.urlDigest })
       .atom(MediaAbsent, { status: a.status, urlDigest: u.urlDigest })
@@ -899,10 +899,10 @@ export const contentNameKeysOf = gSchema
   .params({ names: gSchema.relationParam({ contentName: MediaContentNameText }) })
   .rule((r, p) => {
     const { n, c, u, a } = r.vars({
-      n: p.names,
-      c: MediaContentName,
-      u: MediaUrl,
       a: MediaAddress,
+      c: MediaContentName,
+      n: p.names,
+      u: MediaUrl,
     });
     return r
       .atom(p.names, { contentName: n.contentName })
@@ -984,7 +984,7 @@ export const keysOfKind = gSchema
  */
 export const versionsOf = gSchema
   .query("versionsOf", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier })
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one })
   .rule((r, p) => {
     const { v } = r.vars({ v: DocumentVersion });
     return r
@@ -1247,9 +1247,9 @@ const rubricRowsOf = (document: DocumentTerms) => (r: QtiRule) => {
  */
 export const gradingReadOf = gSchema
   .query("gradingReadOf", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier })
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one })
   .rule((r, p) => {
-    const { c, v, t } = r.vars({ c: CurrentChange, v: VersionDocument, t: Content });
+    const { c, v, t } = r.vars({ c: CurrentChange, t: Content, v: VersionDocument });
     return r
       .atom(CurrentChange, {
         identifier: p.identifier,
@@ -1287,13 +1287,12 @@ export const gradingReadOf = gSchema
   .nest(
     {
       choiceRenames: (child, row) => child.rule(gradingRenamesOf(row)),
-      responseRenames: (child, row) => child.rule(gradingResponseRenamesOf(row)),
-      responseShifts: (child, row) => child.rule(gradingShiftsOf(row)),
       gapRenames: (child, row) =>
         child
           .rule(gradingGapsOf(row))
           .orderBy((h) => [gSchema.asc(h.response), gSchema.asc(h.gap), gSchema.asc(h.place)]),
-      versionRepairs: (child, row) => child.rule(gradingRepairsOf(row)),
+      responseRenames: (child, row) => child.rule(gradingResponseRenamesOf(row)),
+      responseShifts: (child, row) => child.rule(gradingShiftsOf(row)),
       rubrics: (child, row) =>
         child.rule(rubricRowsOf(row)).nest(
           {
@@ -1306,6 +1305,7 @@ export const gradingReadOf = gSchema
           },
           gSchema.many,
         ),
+      versionRepairs: (child, row) => child.rule(gradingRepairsOf(row)),
     },
     gSchema.many,
   );
@@ -1317,9 +1317,9 @@ export const gradingReadOf = gSchema
  */
 export const gradingReadAt = gSchema
   .query("gradingReadAt", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: gSchema.natural })
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, number: gSchema.natural })
   .rule((r, p) => {
-    const { v, t } = r.vars({ v: VersionDocument, t: Content });
+    const { v, t } = r.vars({ t: Content, v: VersionDocument });
     return r
       .atom(VersionDocument, {
         digest: v.digest,
@@ -1351,13 +1351,12 @@ export const gradingReadAt = gSchema
   .nest(
     {
       choiceRenames: (child, row) => child.rule(gradingRenamesOf(row)),
-      responseRenames: (child, row) => child.rule(gradingResponseRenamesOf(row)),
-      responseShifts: (child, row) => child.rule(gradingShiftsOf(row)),
       gapRenames: (child, row) =>
         child
           .rule(gradingGapsOf(row))
           .orderBy((h) => [gSchema.asc(h.response), gSchema.asc(h.gap), gSchema.asc(h.place)]),
-      versionRepairs: (child, row) => child.rule(gradingRepairsOf(row)),
+      responseRenames: (child, row) => child.rule(gradingResponseRenamesOf(row)),
+      responseShifts: (child, row) => child.rule(gradingShiftsOf(row)),
       rubrics: (child, row) =>
         child.rule(rubricRowsOf(row)).nest(
           {
@@ -1370,6 +1369,7 @@ export const gradingReadAt = gSchema
           },
           gSchema.many,
         ),
+      versionRepairs: (child, row) => child.rule(gradingRepairsOf(row)),
     },
     gSchema.many,
   );
@@ -1379,7 +1379,7 @@ export const gradingReadAt = gSchema
  */
 export const choiceRenamesOf = gSchema
   .query("choiceRenamesOf", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: gSchema.natural })
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, number: gSchema.natural })
   .rule((r, p) => {
     const { c } = r.vars({ c: ChoiceRename });
     return r
@@ -1408,8 +1408,8 @@ export const choiceRenamesOf = gSchema
  * A change's key: the key and the change's seq, every key read's parameters.
  */
 const changeKeyParams = {
-  kind: DocumentRoot.one,
   identifier: DocumentIdentifier,
+  kind: DocumentRoot.one,
   seq: gSchema.natural,
 } as const;
 
@@ -1465,8 +1465,8 @@ export const keyReads = [metadataAt, ownerAt] as const;
  * Many keys of one kind, the call's keys, as a relation parameter.
  */
 const keysParams = {
-  kind: DocumentRoot.one,
   keys: gSchema.relationParam({ identifier: DocumentIdentifier }),
+  kind: DocumentRoot.one,
 } as const;
 
 /**
@@ -1478,7 +1478,7 @@ export const documentsOf = gSchema
   .query("documentsOf", qti)
   .params(keysParams)
   .rule((r, p) => {
-    const { k, c } = r.vars({ k: p.keys, c: CurrentChange });
+    const { k, c } = r.vars({ c: CurrentChange, k: p.keys });
     return r
       .atom(p.keys, { identifier: k.identifier })
       .atom(CurrentChange, {
@@ -1511,8 +1511,8 @@ export const documentsOf = gSchema
   })
   .nest(
     {
-      owner: (child, key) => child.rule(ownerOf(key)),
       metadata: (child, key) => child.rule(metadataOf(key)),
+      owner: (child, key) => child.rule(ownerOf(key)),
     },
     gSchema.many,
   );
@@ -1525,7 +1525,7 @@ export const standingsOf = gSchema
   .query("standingsOf", qti)
   .params(keysParams)
   .rule((r, p) => {
-    const { k, c } = r.vars({ k: p.keys, c: CurrentChange });
+    const { k, c } = r.vars({ c: CurrentChange, k: p.keys });
     return r
       .atom(p.keys, { identifier: k.identifier })
       .atom(CurrentChange, { identifier: k.identifier, kind: p.kind, standing: c.standing })
@@ -1592,13 +1592,13 @@ export const testItemsOf = questionsTestOf("testItemsOf").nest(
       child
         .rule((r) => {
           const { s, c, v, j, b, x, t } = r.vars({
-            s: StructureItemRef,
-            c: CurrentChange,
-            v: VersionDocument,
-            j: VersionJson,
             b: SourceBytes,
-            x: ContentJson,
+            c: CurrentChange,
+            j: VersionJson,
+            s: StructureItemRef,
             t: BodyContent,
+            v: VersionDocument,
+            x: ContentJson,
           });
           return r
             .atom(StructureItemRef, {
@@ -1663,11 +1663,11 @@ export const testItemsOf = questionsTestOf("testItemsOf").nest(
         })
         .nest(
           {
-            sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
-            jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
-            jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
             bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
+            jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
+            jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
             metadata: (grand, row) => grand.rule(metadataOf(row)),
+            sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
           },
           gSchema.many,
         )
@@ -1697,9 +1697,9 @@ export const testItemListingsOf = questionsTestOf("testItemListingsOf").nest(
       child
         .rule((r) => {
           const { s, c, j, t } = r.vars({
-            s: StructureItemRef,
             c: CurrentChange,
             j: VersionJson,
+            s: StructureItemRef,
             t: BodyContent,
           });
           return r
@@ -1767,7 +1767,7 @@ export const feedbackOf = gSchema
   .query("feedbackOf", qti)
   .params({ identifier: FeedbackRef })
   .rule((r, p) => {
-    const { l, f, t } = r.vars({ l: LiveFeedback, f: Feedback, t: FeedbackText });
+    const { l, f, t } = r.vars({ f: Feedback, l: LiveFeedback, t: FeedbackText });
     return r
       .atom(LiveFeedback, { identifier: p.identifier, ordinal: l.ordinal })
       .atom(Feedback, {
