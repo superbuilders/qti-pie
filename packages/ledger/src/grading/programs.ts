@@ -10,7 +10,7 @@
  * @module
  */
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { elementOfText } from "@qti-pie/qti/export/text.ts";
 import { acceptedItem, openAdmitted } from "@qti-pie/plate";
 import { compileItem, compileTest } from "@qti-pie/processing";
@@ -25,7 +25,7 @@ import type { RubricRows } from "#ledger/rubrics.ts";
  * A published document by its key.
  */
 export interface DocumentKey {
-  readonly package: Sha256;
+  readonly package: gRun.Sha256;
   readonly path: string;
 }
 
@@ -79,7 +79,7 @@ const cacheKeyOf = (key: DocumentKey) => `${nameHexOf(key.package)}\u001F${key.p
  * @returns The digest.
  */
 export const digestOf = (bytes: Uint8Array): Digest => ({
-  sha256: Sha256.toHex(Sha256.ofBytes(bytes)),
+  sha256: gRun.Sha256.toHex(gRun.Sha256.ofBytes(bytes)),
 });
 
 /**

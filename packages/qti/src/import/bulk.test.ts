@@ -12,7 +12,7 @@
 import { nameHexOf } from "#qti/qti/limits.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Array as Arr, Effect, Exit, Option } from "effect";
 import { BatchPastBound, bulkLoad, contentBytesOf, PhaseRefused } from "#qti/import/bulk.ts";
 import type { CallLimits, LoadPhases } from "#qti/import/bulk.ts";
@@ -209,7 +209,7 @@ describe("import/bulk.ts", () => {
       Effect.gen(function* rejected() {
         const events: string[] = [];
         const writes = callsOf(events, new Map());
-        const serverFailed = new R.Unavailable({
+        const serverFailed = new gRun.Unavailable({
           detail: "the server failed",
           phase: "server",
           retry: "safe",
@@ -221,7 +221,7 @@ describe("import/bulk.ts", () => {
               ? Effect.fail(
                   failing === "f0000001"
                     ? serverFailed
-                    : new R.InputRefused({
+                    : new gRun.InputRefused({
                         fault: {
                           fault: `${failing} holds no value of its type`,
                           path: ["Package"],

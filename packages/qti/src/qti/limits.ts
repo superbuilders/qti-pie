@@ -15,8 +15,8 @@
  */
 import { regex } from "arkregex";
 import { Option, Result, Schema } from "effect";
-import * as g from "@bjornpagen/grizzle/schema"
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 
 
 
@@ -187,7 +187,7 @@ export const utf8Length = (text: string): number => utf8.encode(text).length;
  * @param name - The name.
  * @returns Its hex.
  */
-export const nameHexOf = (name: Sha256): string => name.toHex();
+export const nameHexOf = (name: gRun.Sha256): string => name.toHex();
 
 /**
  * A package name's text form: 64 lowercase hex digits ({@link nameHexOf}).
@@ -202,11 +202,11 @@ const nameHexForm = regex.as("^[0-9a-f]{64}$");
  * @param text - The text.
  * @returns The name.
  */
-export const nameOfHex = (text: string): Option.Option<Sha256> => {
+export const nameOfHex = (text: string): Option.Option<gRun.Sha256> => {
   if (!nameHexForm.test(text)) {
     return Option.none();
   }
-  const read = Sha256.fromHex(text);
+  const read = gRun.Sha256.fromHex(text);
 
   return read.tag === "Read" ? Option.some(read.value) : Option.none();
 };

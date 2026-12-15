@@ -1,3 +1,3 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 
-export const CreditKind = g.enumeration("CreditKind", ["none", "partial", "full"]);
+export const CreditKind = gSchema.enumeration("CreditKind", ["none", "partial", "full"]);

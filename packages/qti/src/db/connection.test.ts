@@ -6,7 +6,7 @@
  * script gives them, a required setting left unset or empty refused, naming it, and every
  * combination of them is exhausted.
  */
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -68,7 +68,7 @@ const primedLoginCredential = primedCredential(loginRole);
  * the services either of them reads.
  */
 type SideBuild = Effect.Effect<
-  R.Credential,
+  gRun.Credential,
   Effect.Error<typeof clusterCredential | typeof primedLoginCredential>,
   Effect.Services<typeof clusterCredential | typeof primedLoginCredential>
 >;
@@ -201,7 +201,7 @@ const productionBranch = "0emd77qoyua9";
  * @param id - The branch's id.
  * @returns The routing.
  */
-const branchRouting = (id: string): R.Routing => ({
+const branchRouting = (id: string): gRun.Routing => ({
   branch: { id, tag: "BranchId" },
   tag: "Branch",
 });
@@ -211,24 +211,24 @@ const branchRouting = (id: string): R.Routing => ({
  * digits, nonempty, as grizzle's `Routing` states it; unset, empty and every other text is refused.
  */
 const routings = [
-  kept<R.Routing>("direct", "direct", { tag: "Direct" }),
-  missing<R.Routing>(),
-  refused<R.Routing>("empty", ""),
-  kept<R.Routing>(
+  kept<gRun.Routing>("direct", "direct", { tag: "Direct" }),
+  missing<gRun.Routing>(),
+  refused<gRun.Routing>("empty", ""),
+  kept<gRun.Routing>(
     "PS-1280's production branch",
     `branch:${productionBranch}`,
     branchRouting(productionBranch),
   ),
-  kept<R.Routing>("a one-digit branch id", "branch:7", branchRouting("7")),
-  refused<R.Routing>("a branch with no id", "branch:"),
-  refused<R.Routing>("an uppercase branch id", `branch:${productionBranch.toUpperCase()}`),
-  refused<R.Routing>("a hyphen in the branch id", "branch:main-1"),
-  refused<R.Routing>("a period in the branch id", "branch:a.b"),
-  refused<R.Routing>("a space before the branch id", `branch: ${productionBranch}`),
-  refused<R.Routing>("a bare branch id", productionBranch),
-  refused<R.Routing>("the kind alone", "branch"),
-  refused<R.Routing>("direct capitalized", "Direct"),
-  refused<R.Routing>("direct with an id", `direct:${productionBranch}`),
+  kept<gRun.Routing>("a one-digit branch id", "branch:7", branchRouting("7")),
+  refused<gRun.Routing>("a branch with no id", "branch:"),
+  refused<gRun.Routing>("an uppercase branch id", `branch:${productionBranch.toUpperCase()}`),
+  refused<gRun.Routing>("a hyphen in the branch id", "branch:main-1"),
+  refused<gRun.Routing>("a period in the branch id", "branch:a.b"),
+  refused<gRun.Routing>("a space before the branch id", `branch: ${productionBranch}`),
+  refused<gRun.Routing>("a bare branch id", productionBranch),
+  refused<gRun.Routing>("the kind alone", "branch"),
+  refused<gRun.Routing>("direct capitalized", "Direct"),
+  refused<gRun.Routing>("direct with an id", `direct:${productionBranch}`),
 ] as const;
 
 /**
@@ -275,7 +275,7 @@ interface Settings {
   readonly database: Variant<string>;
   readonly host: Variant<string>;
   readonly port: Variant<number>;
-  readonly routing: Variant<R.Routing>;
+  readonly routing: Variant<gRun.Routing>;
 }
 
 /**
@@ -452,7 +452,7 @@ type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
  * @param credential - The credential.
  * @returns The password's text.
  */
-const passwordText = (credential: R.Credential) =>
+const passwordText = (credential: gRun.Credential) =>
   credential.tag === "Password"
     ? credential.secret(loginRole).pipe(Effect.map(Redacted.value))
     : Effect.die(new Error("the credential signs in by peer, with no password"));
@@ -501,7 +501,7 @@ const lingeringCases = [
  * @param credential - The credential.
  * @returns The password's text.
  */
-const firstSignIn = (credential: R.Credential) =>
+const firstSignIn = (credential: gRun.Credential) =>
   passwordText(credential).pipe(Effect.map((text) => ({ password: text })));
 
 /**
@@ -512,7 +512,7 @@ const firstSignIn = (credential: R.Credential) =>
  * @returns Its detail, the message of the error that gave no password.
  */
 const signInDetail = (failure: unknown): string => {
-  assert.instanceOf(failure, R.SecretUnavailable);
+  assert.instanceOf(failure, gRun.SecretUnavailable);
   assert.strictEqual(failure.role, loginRole, "the sign-in names the role it was for");
 
   return failure.detail;
@@ -592,7 +592,7 @@ interface Expected {
   readonly database: string;
   readonly host: string;
   readonly port: number;
-  readonly routing: R.Routing;
+  readonly routing: gRun.Routing;
 }
 
 /**
@@ -605,7 +605,7 @@ interface Expected {
  * @returns The startup user.
  * @see https://planetscale.com/docs/postgres/connecting/roles
  */
-const documentedUser = (routing: R.Routing, role: string): string =>
+const documentedUser = (routing: gRun.Routing, role: string): string =>
   routing.tag === "Branch" ? `${role}.${routing.branch.id}` : role;
 
 /**
@@ -615,7 +615,7 @@ const documentedUser = (routing: R.Routing, role: string): string =>
  * @param reach - The reach.
  * @param expected - Where it must be.
  */
-const assertAt = (reach: R.NetworkReach, expected: Expected): void => {
+const assertAt = (reach: gRun.NetworkReach, expected: Expected): void => {
   assert.strictEqual(reach.tag, "Network");
   assert.strictEqual(reach.database, expected.database);
   assert.strictEqual(reach.host, expected.host);
@@ -624,7 +624,7 @@ const assertAt = (reach: R.NetworkReach, expected: Expected): void => {
   assert.deepStrictEqual(reach.ca, [namedCa]);
   assert.deepStrictEqual(reach.routing, expected.routing);
   assert.strictEqual(
-    R.startupUser(reach.routing, loginRole),
+    gRun.startupUser(reach.routing, loginRole),
     documentedUser(expected.routing, loginRole),
     "grizzle names the login's role in the startup packet as the routing documents",
   );
@@ -679,7 +679,7 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
 const reachReached = (
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<R.NetworkReach, unknown>,
+  built: Result.Result<gRun.NetworkReach, unknown>,
 ): Reached => {
   if (settings.ca === "a missing file") {
     assertMissingCa(built, scratch);
@@ -740,7 +740,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 ) {
                   assert.isTrue(
                     Result.isFailure(
-                      R.branchIdOf(
+                      gRun.branchIdOf(
                         Option.getOrThrow(settings.routing.text).slice("branch:".length),
                       ),
                     ),

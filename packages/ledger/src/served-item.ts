@@ -25,7 +25,7 @@
  * @module
  */
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { MediaStore } from "@qti-pie/qti/package/media.ts";
 import {
   acceptedItem,
@@ -103,7 +103,7 @@ import type { ValueRows } from "#ledger/value-cells.ts";
  * server reads a file's bytes from the application's `MediaStore`, never at its address.
  */
 export interface Host {
-  readonly mediaUrlOf: (digest: Sha256) => string;
+  readonly mediaUrlOf: (digest: gRun.Sha256) => string;
   readonly pciFrame: Pick<PciHostFacts, "digest" | "loader">;
 }
 
@@ -433,11 +433,11 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
 export interface DocumentRead {
   readonly document: DocumentText;
   readonly files: readonly {
-    readonly digest: Sha256;
+    readonly digest: gRun.Sha256;
     readonly path: string;
     readonly type: string;
   }[];
-  readonly package: Sha256;
+  readonly package: gRun.Sha256;
   readonly path: string;
 }
 
@@ -538,7 +538,7 @@ const configurationsOf = (modules: PciModules): readonly string[] => {
  */
 const configurationText = Effect.fn("qti.item.pci.configuration")(function* configurationText(
   path: string,
-  digest: Sha256,
+  digest: gRun.Sha256,
 ) {
   yield* Effect.annotateCurrentSpan({ digest: digest.toHex(), path });
 
@@ -565,7 +565,7 @@ const configurationText = Effect.fn("qti.item.pci.configuration")(function* conf
 const servedAt = (
   host: Host,
   item: PackagePath,
-  digests: ReadonlyMap<string, Sha256>,
+  digests: ReadonlyMap<string, gRun.Sha256>,
   location: string,
 ): Option.Option<string> =>
   packagePathOf(item, location).pipe(

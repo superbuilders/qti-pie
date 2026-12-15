@@ -16,13 +16,13 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 
 /**
  * A media file of the package: its entry path and the digest of its bytes (`Media`).
  */
 export interface BundleMedia {
-  readonly mediaDigest: g.Sha256;
+  readonly mediaDigest: gSchema.Sha256;
   readonly path: string;
 }
 
@@ -98,7 +98,7 @@ export interface Bundle {
   /**
    * The SHA-256 of the document's canonical text, `Content.digest`.
    */
-  readonly digest: g.Sha256;
+  readonly digest: gSchema.Sha256;
   /**
    * The extractor version that wrote the document's facts, `Document.extractor`.
    */
@@ -212,10 +212,10 @@ const structureRowsOf = (structure: BundleStructure) => [
 export const bundleTextOf = (bundle: Bundle): string =>
   JSON.stringify([
     "timeback-bundle-5",
-    g.Sha256.toHex(bundle.digest),
+    gSchema.Sha256.toHex(bundle.digest),
     bundle.extractor,
     bundle.media
-      .map((file) => [file.path, g.Sha256.toHex(file.mediaDigest)] as const)
+      .map((file) => [file.path, gSchema.Sha256.toHex(file.mediaDigest)] as const)
       .toSorted((a, b) => byUnits(a[0], b[0])),
     bundle.targets
       .map(
@@ -233,5 +233,5 @@ export const bundleTextOf = (bundle: Bundle): string =>
  * @param bundle - The bundle.
  * @returns Its digest.
  */
-export const bundleDigestOf = (bundle: Bundle): g.Sha256 =>
-  g.Sha256.ofBytes(new TextEncoder().encode(bundleTextOf(bundle)));
+export const bundleDigestOf = (bundle: Bundle): gSchema.Sha256 =>
+  gSchema.Sha256.ofBytes(new TextEncoder().encode(bundleTextOf(bundle)));

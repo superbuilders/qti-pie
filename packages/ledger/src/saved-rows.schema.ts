@@ -13,7 +13,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { DeliveryLevel, DeliveryRead, Instant, OuterTerm } from "#ledger/sitting-programs.schema.ts";
 import { latestSavesAtOf } from "#ledger/sitting-queries.schema.ts";
@@ -115,7 +115,7 @@ export const savedRowsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .nest(
         { multiple: multiplesOf, ordered: orderedsOf, record: recordsOf, single: singlesOf },
-        g.many,
+        gSchema.many,
       );
 
   return declaring(built, [saves]);

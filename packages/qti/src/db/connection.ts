@@ -10,13 +10,7 @@
  * database").
  */
 import { regex } from "arkregex";
-import {
-  branchIdOf,
-  type Credential,
-  type NetworkReach,
-  type Routing,
-  SecretUnavailable,
-} from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
@@ -258,11 +252,11 @@ const branchRoutingPrefix = "branch:";
  * @param text - The text.
  * @returns Grizzle's routing, or the refusal of a text that names none.
  */
-const routingOfText = (text: string): Result.Result<Routing, string> =>
+const routingOfText = (text: string): Result.Result<gRun.Routing, string> =>
   text === "direct"
     ? Result.succeed({ tag: "Direct" })
     : text.startsWith(branchRoutingPrefix)
-      ? Result.match(branchIdOf(text.slice(branchRoutingPrefix.length)), {
+      ? Result.match(gRun.branchIdOf(text.slice(branchRoutingPrefix.length)), {
           onFailure: () =>
             Result.fail(
               `${text} names no branch: a branch's id is lowercase ASCII letters and digits, nonempty, as grizzle admits it`,
@@ -496,9 +490,9 @@ const runPasswordCommand = (
 const attemptPassword = (
   passwordCommand: PasswordCommand,
   role: string,
-): Effect.Effect<Redacted.Redacted, SecretUnavailable> =>
+): Effect.Effect<Redacted.Redacted, gRun.SecretUnavailable> =>
   runPasswordCommand(passwordCommand, role).pipe(
-    Effect.mapError((cause) => new SecretUnavailable({ detail: cause.message, role })),
+    Effect.mapError((cause) => new gRun.SecretUnavailable({ detail: cause.message, role })),
   );
 
 /**
@@ -522,7 +516,7 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
   primed: { readonly password: Redacted.Redacted; readonly role: string },
 ) {
   const waiting = yield* Ref.make(Option.some(primed.password));
-  const secret = (role: string): Effect.Effect<Redacted.Redacted, SecretUnavailable> =>
+  const secret = (role: string): Effect.Effect<Redacted.Redacted, gRun.SecretUnavailable> =>
     role === primed.role
       ? Ref.getAndSet(waiting, Option.none()).pipe(
           Effect.flatMap((first) =>
@@ -551,7 +545,7 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
  */
 const reachAt = (
   settings: ServerSettings,
-): Effect.Effect<NetworkReach, ClusterConfigError, FileSystem.FileSystem> =>
+): Effect.Effect<gRun.NetworkReach, ClusterConfigError, FileSystem.FileSystem> =>
   Effect.gen(function* reachedAt() {
     const fs = yield* FileSystem.FileSystem;
     const ca = yield* fs
@@ -561,7 +555,7 @@ const reachAt = (
           (failure) => new ClusterConfigError({ path: settings.ca, reason: failure.message }),
         ),
       );
-    const reach: NetworkReach = {
+    const reach: gRun.NetworkReach = {
       ca: [ca],
       database: settings.database,
       host: settings.host,
@@ -626,11 +620,11 @@ export const filePassword = (fs: FileSystem.FileSystem, secrets: string, role: s
 export const clusterCredential = Effect.gen(function* clusterCredential() {
   const passwords = yield* loginPasswordsSetting;
   const fs = yield* FileSystem.FileSystem;
-  const credential: Credential = {
+  const credential: gRun.Credential = {
     secret: (role) =>
       passwords._tag === "files"
         ? filePassword(fs, passwords.secrets, role).pipe(
-            Effect.mapError((cause) => new SecretUnavailable({ detail: cause.message, role })),
+            Effect.mapError((cause) => new gRun.SecretUnavailable({ detail: cause.message, role })),
           )
         : attemptPassword(passwords.command, role),
     tag: "Password",
@@ -662,7 +656,7 @@ export const primedCredential = (role: string) =>
 
     const first = yield* runPasswordCommand(passwords.command, role);
     const secret = yield* primedPassword(passwords.command, { password: first, role });
-    const credential: Credential = { secret, tag: "Password" };
+    const credential: gRun.Credential = { secret, tag: "Password" };
 
     return credential;
   }).pipe(Effect.withSpan("db.primedCredential", { attributes: { role } }));

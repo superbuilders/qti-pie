@@ -3,12 +3,12 @@
  * is read at its own heading only, and a level over others admits its bases' relations. The oracle is the layer's own
  * `relationNames` and each relation's declared heading, stated beside each case.
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { describe, expect, it } from "vitest";
 import { levelOver, rootLevel } from "#qti/level.schema.ts";
 
-const Doc = g.relation("Doc", { path: g.natural, title: g.natural }, (r) => [r.path]);
-const Note = g.relation("Note", { path: g.natural, n: g.natural }, (r) => [r.path, r.n]);
+const Doc = gSchema.relation("Doc", { path: gSchema.natural, title: gSchema.natural }, (r) => [r.path]);
+const Note = gSchema.relation("Note", { path: gSchema.natural, n: gSchema.natural }, (r) => [r.path, r.n]);
 const Root = rootLevel("probe_root", [Doc], []);
 const Over = levelOver("probe_over", [Root], [Note], []);
 
@@ -25,7 +25,7 @@ const cases = () => {
   const missing = Over.relations.Missing;
   // @ts-expect-error a relation read at another relation's heading: Doc has no attribute n
   const wrongHeading: typeof Note = Over.relations.Doc;
-  const query = g.query("probe", Over.layer).rule((r) => {
+  const query = gSchema.query("probe", Over.layer).rule((r) => {
     const { path } = r.vars({ doc: Over.relations.Doc }).doc;
     // @ts-expect-error an attribute the relation's heading does not have: Doc has path and title, not n
     return r.atom(Over.relations.Doc, { path, n: path }).project({ path });

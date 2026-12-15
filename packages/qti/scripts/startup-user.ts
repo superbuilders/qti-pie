@@ -7,14 +7,14 @@
  *
  * @module
  */
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Effect, Result } from "effect";
 import { clusterRouting } from "#qti/db/connection.ts";
 
 if (import.meta.main) {
   const [role = ""] = process.argv.slice(2);
   const user = Effect.runSync(
-    Effect.result(Effect.map(clusterRouting, (routing) => R.startupUser(routing, role))),
+    Effect.result(Effect.map(clusterRouting, (routing) => gRun.startupUser(routing, role))),
   );
 
   if (Result.isSuccess(user)) {

@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
@@ -25,7 +25,7 @@ import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 export const pendingApplicationsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
   const { ApplicationDemand, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
 
-  return g.query(queryName, ledger.layer).rule((r) => {
+  return gSchema.query(queryName, ledger.layer).rule((r) => {
     const {
       child,
       package: pkg,
@@ -38,7 +38,7 @@ export const pendingApplicationsOf = (queryName: string, ledger: SessionsLevel<s
     return r
       .atom(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
       .select(
-        g.and(r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
+        gSchema.and(r.antijoin(ProcessedAttempt, { at, child, package: pkg, path, stage }),
         r.antijoin(OperatorEvaluation, { at, child, operator, package: pkg, path, stage })),
       )
       .project({ at, child, operator, package: pkg, path, stage });
@@ -49,7 +49,7 @@ export const pendingApplicationsOf = (queryName: string, ledger: SessionsLevel<s
  * The status of an attempt's item variables (Results Reporting, Table 2.7.7, SessionStatusEnum),
  * each token as the enumeration spells it: the two an attempt takes.
  */
-export const AttemptStatus = g.unorderedEnumeration("AttemptStatus", [
+export const AttemptStatus = gSchema.unorderedEnumeration("AttemptStatus", [
   "pendingResponseProcessing",
   "final",
 ]);
@@ -94,7 +94,7 @@ export const resultRelationsOf = (
     ledger.relations;
 
   const pendingApplications = pendingApplicationsOf("pendingApplications", ledger);
-  const PendingApplication = g.derivedRelation("PendingApplication", (r) => {
+  const PendingApplication = gSchema.derivedRelation("PendingApplication", (r) => {
     const source = pendingApplications.bind({});
     const { row } = r.vars({ row: source });
 
@@ -122,7 +122,7 @@ export const resultRelationsOf = (
    * records (with the `completionStatus` it left) in the statement that runs it, with its item
    * session's stage.
    */
-  const unprocessedAttempts = g.query("unprocessedAttempts", ledger.layer).rule((r) => {
+  const unprocessedAttempts = gSchema.query("unprocessedAttempts", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ unprocessed: ResponseSnapshot }).unprocessed;
 
     return r
@@ -141,7 +141,7 @@ export const resultRelationsOf = (
    * statement, as the review's sitting and the marks' evaluation read it, at the union of their
    * keys (grizzle 46dd3d8a, whose reproduction is this review's), never derived whole.
    */
-  const LatestAttempt = g.derivedRelation(
+  const LatestAttempt = gSchema.derivedRelation(
     "LatestAttempt",
     (r) => {
       const { child, package: pkg, path, stage, at } = r.vars({ latest: ResponseSnapshot }).latest;
@@ -158,7 +158,7 @@ export const resultRelationsOf = (
    * carries of a member it does not close or rebuild (`#ledger/grading/reads.ts`'s `carried`),
    * whose latest attempt may still be pending.
    */
-  const LatestProcessed = g.derivedRelation(
+  const LatestProcessed = gSchema.derivedRelation(
     "LatestProcessed",
     (r) => {
       const { child, package: pkg, path, stage, at } = r.vars({ latestProcessed: ProcessedAttempt }).latestProcessed;
@@ -170,7 +170,7 @@ export const resultRelationsOf = (
   );
 
   /** The rules of ItemSessionStatus, one per arm of its union. */
-const ItemSessionStatusRules = g
+const ItemSessionStatusRules = gSchema
       .query("ItemSessionStatusRules", ledger.layer)
       .rule((r) => {
         const { child, package: pkg, path, at, stage } = r.vars({ unprocessed: unprocessedAttempts.bind({}) }).unprocessed;
@@ -197,7 +197,7 @@ const ItemSessionStatusRules = g
    * `pendingResponseProcessing` until its response processing has run, which its grade runs once no
    * application waits for its evaluation ({@link PendingApplication}); else `final`.
    */
-  const ItemSessionStatus = g.derivedRelation("ItemSessionStatus", (r) => { const source = ItemSessionStatusRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage, status: row.status }).project({ at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage, status: row.status }) });
+  const ItemSessionStatus = gSchema.derivedRelation("ItemSessionStatus", (r) => { const source = ItemSessionStatusRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage, status: row.status }).project({ at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage, status: row.status }) });
 
   /**
    * Each sitting that has ended (`SittingEnd`) with no attempt of its item sessions pending,
@@ -214,7 +214,7 @@ const ItemSessionStatusRules = g
    * (`#ledger/sitting-queries.ts` unendedSittingsOf reads this relation) and which the key makes
    * unrepresentable for any writer.
    */
-  const UnendedSitting = g.derivedRelation(
+  const UnendedSitting = gSchema.derivedRelation(
     "UnendedSitting",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ unendedSitting: TestSession }).unendedSitting;
@@ -226,7 +226,7 @@ const ItemSessionStatusRules = g
     },
   );
 
-  const SettledSitting = g.derivedRelation(
+  const SettledSitting = gSchema.derivedRelation(
     "SettledSitting",
     (r) => {
       const { child, stage } = r.vars({ end: sittingEnds.bind({}) }).end;
@@ -248,7 +248,7 @@ const ItemSessionStatusRules = g
    * learner and its negation is correlated at the sitting, so grizzle stores it (README, "Derived
    * tables").
    */
-  const AwaitingEvaluation = g.derivedRelation(
+  const AwaitingEvaluation = gSchema.derivedRelation(
     "AwaitingEvaluation",
     (r) => {
       const { child, stage } = r.vars({ awaitingEnd: sittingEnds.bind({}) }).awaitingEnd;
@@ -268,13 +268,13 @@ const ItemSessionStatusRules = g
    * outcome it leaves, and the latest run's rows are the sitting's outcomes; a sitting with no run
    * has none yet.
    */
-  const runsInForce = g.query("runsInForce", ledger.layer).rule((r) => {
+  const runsInForce = gSchema.query("runsInForce", ledger.layer).rule((r) => {
     const { child, stage, at } = r.vars({ run: TestOutcomeRun }).run;
 
     return r.atom(TestOutcomeRun, { at, child, stage }).project({ at: r.max(at), child, stage });
   });
 
-  const TestRunInForce = g.derivedRelation("TestRunInForce", (r) => { const source = runsInForce.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, stage: row.stage }).project({ at: row.at, child: row.child, stage: row.stage }) });
+  const TestRunInForce = gSchema.derivedRelation("TestRunInForce", (r) => { const source = runsInForce.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, stage: row.stage }).project({ at: row.at, child: row.child, stage: row.stage }) });
 
   /**
    * Each final sitting beside its run in force, as the instants each was stamped at: the sitting's
@@ -285,7 +285,7 @@ const ItemSessionStatusRules = g
    * level) response processing triggered by the submission", ASI Table 5.102), so its outcomes are
    * the final ones, and no run follows it.
    */
-  const FinalRun = g.derivedRelation(
+  const FinalRun = gSchema.derivedRelation(
     "FinalRun",
     (r) => {
       const { child, stage, at: final } = r.vars({ finalSitting: SittingFinal }).finalSitting;
@@ -313,16 +313,16 @@ const ItemSessionStatusRules = g
   const laws = [
     named(
       "Final settled",
-      g.inclusion("SittingFinal_child_stage_in_SettledSitting_child_stage", g.hidden, g.on(SittingFinal, (x) => [x.child, x.stage]), g.on(SettledSitting, (x) => [x.child, x.stage])),
+      gSchema.inclusion("SittingFinal_child_stage_in_SettledSitting_child_stage", gSchema.hidden, gSchema.on(SittingFinal, (x) => [x.child, x.stage]), gSchema.on(SettledSitting, (x) => [x.child, x.stage])),
     ),
     named(
       "Unfinal ended",
-      g.inclusion("SettledSitting_child_stage_in_SittingFinal_child_stage", g.hidden, g.on(SettledSitting, (x) => [x.child, x.stage]), g.on(SittingFinal, (x) => [x.child, x.stage])),
+      gSchema.inclusion("SettledSitting_child_stage_in_SittingFinal_child_stage", gSchema.hidden, gSchema.on(SettledSitting, (x) => [x.child, x.stage]), gSchema.on(SittingFinal, (x) => [x.child, x.stage])),
     ),
-    named("Unended sitting key", g.key("UnendedSitting_child_package_path_key", g.hidden, g.on(UnendedSitting, (x) => [x.child, x.package, x.path]))),
+    named("Unended sitting key", gSchema.key("UnendedSitting_child_package_path_key", gSchema.hidden, gSchema.on(UnendedSitting, (x) => [x.child, x.package, x.path]))),
     named(
       "Final at its run",
-      g.tupleConstraint("Final_at_its_run", g.hidden, FinalRun, (f) => g.eq(f.run, f.final)),
+      gSchema.tupleConstraint("Final_at_its_run", gSchema.hidden, FinalRun, (f) => gSchema.eq(f.run, f.final)),
     ),
   ] as const;
 

@@ -61,8 +61,8 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.ts";
 import { Effect, Schema } from "effect";
 import { Base64 } from "effect/encoding";
@@ -168,25 +168,25 @@ export const catRegistrationRecordOf = (delivery: DeliveryLevel) => {
     CatSectionRequestUsagedata,
   } = delivery.relations;
 
-  return g
+  return gSchema
     .transition(delivery.layer)
     .params({
-      CatSection: g.tuplesOf(CatSection),
-      CatSectionEnd: g.tuplesOf(CatSectionEnd),
-      CatSectionIncident: g.tuplesOf(CatSectionIncident),
-      CatSectionIncidentDescription: g.tuplesOf(CatSectionIncidentDescription),
-      CatSectionIncidentInvalid: g.tuplesOf(CatSectionIncidentInvalid),
-      CatSectionIncidentMinor: g.tuplesOf(CatSectionIncidentMinor),
-      CatSectionIncidentStatus: g.tuplesOf(CatSectionIncidentStatus),
-      CatSectionMoment: g.tuplesOf(CatSectionMoment),
-      CatSectionRead: g.tuplesOf(CatSectionRead),
-      CatSectionReadItem: g.tuplesOf(CatSectionReadItem),
-      CatSectionReadMetadata: g.tuplesOf(CatSectionReadMetadata),
-      CatSectionReadSection: g.tuplesOf(CatSectionReadSection),
-      CatSectionReadUsagedata: g.tuplesOf(CatSectionReadUsagedata),
-      CatSectionRequest: g.tuplesOf(CatSectionRequest),
-      CatSectionRequestMetadata: g.tuplesOf(CatSectionRequestMetadata),
-      CatSectionRequestUsagedata: g.tuplesOf(CatSectionRequestUsagedata),
+      CatSection: gSchema.tuplesOf(CatSection),
+      CatSectionEnd: gSchema.tuplesOf(CatSectionEnd),
+      CatSectionIncident: gSchema.tuplesOf(CatSectionIncident),
+      CatSectionIncidentDescription: gSchema.tuplesOf(CatSectionIncidentDescription),
+      CatSectionIncidentInvalid: gSchema.tuplesOf(CatSectionIncidentInvalid),
+      CatSectionIncidentMinor: gSchema.tuplesOf(CatSectionIncidentMinor),
+      CatSectionIncidentStatus: gSchema.tuplesOf(CatSectionIncidentStatus),
+      CatSectionMoment: gSchema.tuplesOf(CatSectionMoment),
+      CatSectionRead: gSchema.tuplesOf(CatSectionRead),
+      CatSectionReadItem: gSchema.tuplesOf(CatSectionReadItem),
+      CatSectionReadMetadata: gSchema.tuplesOf(CatSectionReadMetadata),
+      CatSectionReadSection: gSchema.tuplesOf(CatSectionReadSection),
+      CatSectionReadUsagedata: gSchema.tuplesOf(CatSectionReadUsagedata),
+      CatSectionRequest: gSchema.tuplesOf(CatSectionRequest),
+      CatSectionRequestMetadata: gSchema.tuplesOf(CatSectionRequestMetadata),
+      CatSectionRequestUsagedata: gSchema.tuplesOf(CatSectionRequestUsagedata),
     })
     .changes((u, p) => [
       u.insert(CatSection, p.CatSection),
@@ -221,7 +221,7 @@ export const catRegistrationRecordOf = (delivery: DeliveryLevel) => {
 export const catSectionFilesOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Package, Document } = level.relations;
 
-  return g.query("catSectionFiles", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
+  return gSchema.query("catSectionFiles", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
     const { role, section, target } = r.vars({ file: AdaptiveRefTarget }).file;
 
     return r
@@ -246,7 +246,7 @@ export const catSectionFilesOf = (level: DeliveryLevel) => {
 export const catSectionMediaOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Document, Media, Package } = level.relations;
 
-  return g.query("catSectionMedia", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
+  return gSchema.query("catSectionMedia", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
     const { role, section, target } = r.vars({ mediaFile: AdaptiveRefTarget }).mediaFile;
     const { mediaDigest } = r.vars({ media: Media }).media;
 
@@ -274,7 +274,7 @@ export const catSectionMediaOf = (level: DeliveryLevel) => {
 export const catSectionEnginesOf = (level: DeliveryLevel) => {
   const { CatSectionEngine, Document, Package } = level.relations;
 
-  return g.query("catSectionEngines", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
+  return gSchema.query("catSectionEngines", level.layer).params({ testPackage: Package.heading.package, path: Document.heading.path }).rule((r, p) => {
     const { engine, section } = r.vars({ sectionEngine: CatSectionEngine }).sectionEngine;
 
     return r
@@ -298,7 +298,7 @@ export const catSectionEnginesOf = (level: DeliveryLevel) => {
 export const catSectionsUsableOf = (level: DeliveryLevel) => {
   const { CatSectionUsable, Document, Package } = level.relations;
 
-  return g.query("catSectionsUsable", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
+  return gSchema.query("catSectionsUsable", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
     const { n, section } = r.vars({ usableSection: CatSectionUsable }).usableSection;
 
     return r
@@ -357,49 +357,49 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
     testPackage: p.testPackage,
   });
 
-  const catSectionRequestsOf = g.query("catSectionRequestsOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionRequestsOf = gSchema.query("catSectionRequestsOf", level.layer).params(sectionParams).rule((r, p) => {
     const { configuration, engine, n } = r.vars({ request: CatSectionRequest }).request;
 
     return r
       .atom(CatSectionRequest, { configuration, engine, n, ...keyOf(p) })
       .project({ configuration, engine, n });
   });
-  const catSectionRequestUsagedataOf = g.query("catSectionRequestUsagedataOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionRequestUsagedataOf = gSchema.query("catSectionRequestUsagedataOf", level.layer).params(sectionParams).rule((r, p) => {
     const { digest, n } = r.vars({ requestUsagedata: CatSectionRequestUsagedata }).requestUsagedata;
 
     return r.atom(CatSectionRequestUsagedata, { digest, n, ...keyOf(p) }).project({ digest, n });
   });
-  const catSectionRequestMetadataOf = g.query("catSectionRequestMetadataOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionRequestMetadataOf = gSchema.query("catSectionRequestMetadataOf", level.layer).params(sectionParams).rule((r, p) => {
     const { digest, n } = r.vars({ requestMetadata: CatSectionRequestMetadata }).requestMetadata;
 
     return r.atom(CatSectionRequestMetadata, { digest, n, ...keyOf(p) }).project({ digest, n });
   });
-  const catSectionIdentifiersOf = g.query("catSectionIdentifiersOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionIdentifiersOf = gSchema.query("catSectionIdentifiersOf", level.layer).params(sectionParams).rule((r, p) => {
     const { identifier, n } = r.vars({ answered: CatSection }).answered;
 
     return r.atom(CatSection, { identifier, n, ...keyOf(p) }).project({ identifier, n });
   });
-  const catSectionEndsOf = g.query("catSectionEndsOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionEndsOf = gSchema.query("catSectionEndsOf", level.layer).params(sectionParams).rule((r, p) => {
     const { by, n } = r.vars({ ended: CatSectionEnd }).ended;
 
     return r.atom(CatSectionEnd, { by, n, ...keyOf(p) }).project({ by, n });
   });
-  const catSectionReadsOf = g.query("catSectionReadsOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionReadsOf = gSchema.query("catSectionReadsOf", level.layer).params(sectionParams).rule((r, p) => {
     const { n, r: read } = r.vars({ read: CatSectionRead }).read;
 
     return r.atom(CatSectionRead, { n, r: read, ...keyOf(p) }).project({ n, r: r.max(read) });
   });
-  const catSectionIncidentsOf = g.query("catSectionIncidentsOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionIncidentsOf = gSchema.query("catSectionIncidentsOf", level.layer).params(sectionParams).rule((r, p) => {
     const { i, n } = r.vars({ incident: CatSectionIncident }).incident;
 
     return r.atom(CatSectionIncident, { i, n, ...keyOf(p) }).project({ i: r.max(i), n });
   });
-  const catSectionWritesOf = g.query("catSectionWritesOf", level.layer).params(sectionParams).rule((r, p) => {
+  const catSectionWritesOf = gSchema.query("catSectionWritesOf", level.layer).params(sectionParams).rule((r, p) => {
     const { n, w } = r.vars({ write: CatSectionMoment }).write;
 
     return r.atom(CatSectionMoment, { n, w, ...keyOf(p) }).project({ n, w: r.max(w) });
   });
-  const catSectionLuidOf = g.query("catSectionLuidOf", level.layer).params({ engine: CatEngine.one, identifier: catLuid }).rule((r, p) => {
+  const catSectionLuidOf = gSchema.query("catSectionLuidOf", level.layer).params({ engine: CatEngine.one, identifier: catLuid }).rule((r, p) => {
     const { n, path, section, testPackage } = r.vars({ holder: CatSection }).holder;
 
     return r
@@ -434,7 +434,7 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
  * @param text - The text.
  * @returns Its digest.
  */
-const digestOf = (text: string): Sha256 => Sha256.ofBytes(new TextEncoder().encode(text));
+const digestOf = (text: string): gRun.Sha256 => gRun.Sha256.ofBytes(new TextEncoder().encode(text));
 
 /**
  * A JSON value with its object members in code-point order of their names, at every depth: the one
@@ -499,7 +499,7 @@ export const catSectionOf = (files: CatSectionFiles): Section => ({
  * The digest of a file a `Section` may reference: `referenced`, its digest, or `unreferenced`.
  */
 export type CatFileDigest =
-  | { readonly kind: "referenced"; readonly digest: Sha256 }
+  | { readonly kind: "referenced"; readonly digest: gRun.Sha256 }
   | { readonly kind: "unreferenced" };
 
 /**
@@ -507,7 +507,7 @@ export type CatFileDigest =
  * sent, its usage data's likewise, and its metadata's, of its record's canonical JSON.
  */
 export interface CatSectionDigests {
-  readonly configuration: Sha256;
+  readonly configuration: gRun.Sha256;
   readonly usagedata: CatFileDigest;
   readonly metadata: CatFileDigest;
 }
@@ -538,7 +538,7 @@ export const catSectionDigestsOf = (section: Section): CatSectionDigests => ({
  * section's place in it.
  */
 export interface CatSectionKey {
-  readonly testPackage: Sha256;
+  readonly testPackage: gRun.Sha256;
   readonly path: string;
   readonly section: bigint;
 }
@@ -551,10 +551,10 @@ export interface CatRegistrationState {
   readonly requests: ReadonlyArray<{
     readonly n: bigint;
     readonly engine: string;
-    readonly configuration: Sha256;
+    readonly configuration: gRun.Sha256;
   }>;
-  readonly usagedata: ReadonlyArray<{ readonly n: bigint; readonly digest: Sha256 }>;
-  readonly metadata: ReadonlyArray<{ readonly n: bigint; readonly digest: Sha256 }>;
+  readonly usagedata: ReadonlyArray<{ readonly n: bigint; readonly digest: gRun.Sha256 }>;
+  readonly metadata: ReadonlyArray<{ readonly n: bigint; readonly digest: gRun.Sha256 }>;
   readonly identifiers: ReadonlyArray<{ readonly n: bigint; readonly identifier: string }>;
   readonly ends: ReadonlyArray<{ readonly n: bigint }>;
   readonly reads: ReadonlyArray<{ readonly n: bigint; readonly r: bigint }>;
@@ -894,7 +894,7 @@ const liveOf = (state: CatRegistrationState) => {
  */
 const sameDigest = (a: CatFileDigest, b: CatFileDigest): boolean =>
   a.kind === "referenced" && b.kind === "referenced"
-    ? Sha256.equals(a.digest, b.digest)
+    ? gRun.Sha256.equals(a.digest, b.digest)
     : a.kind === b.kind;
 
 /**
@@ -906,7 +906,7 @@ const sameDigest = (a: CatFileDigest, b: CatFileDigest): boolean =>
  * @returns Whether they agree.
  */
 const sameSection = (a: CatSectionDigests, b: CatSectionDigests): boolean =>
-  Sha256.equals(a.configuration, b.configuration) &&
+  gRun.Sha256.equals(a.configuration, b.configuration) &&
   sameDigest(a.usagedata, b.usagedata) &&
   sameDigest(a.metadata, b.metadata);
 

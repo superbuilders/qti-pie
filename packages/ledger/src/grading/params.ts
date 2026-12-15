@@ -9,7 +9,7 @@
  */
 import type { ItemResult, MemberGrade } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Effect, Schema } from "effect";
 import { CompletionStatus } from "#ledger/ledger.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
@@ -77,7 +77,7 @@ export interface GradeParams {
   readonly unscored: readonly AtItem<object>[];
   readonly reads: readonly AtItem<{
     readonly duration: bigint;
-    readonly inputDigest: Sha256;
+    readonly inputDigest: gRun.Sha256;
     readonly readAt: bigint;
   }>[];
 }
@@ -95,8 +95,8 @@ export interface GradedAttempt {
   /**
    * The digest of the grade's whole input (its proof's `inputDigest`).
    */
-  readonly inputDigest: Sha256;
-  readonly package: Sha256;
+  readonly inputDigest: gRun.Sha256;
+  readonly package: gRun.Sha256;
   readonly path: string;
   readonly prior: MemberGrade["prior"];
   /**
@@ -112,8 +112,8 @@ export interface GradedAttempt {
  * @param digest - The digest.
  * @returns Its bytes, or the mismatch, a defect.
  */
-export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<Sha256> => {
-  const read = Sha256.fromHex(digest.sha256);
+export const digestOf = (digest: { readonly sha256: string }): Effect.Effect<gRun.Sha256> => {
+  const read = gRun.Sha256.fromHex(digest.sha256);
 
   return read.tag === "Read"
     ? Effect.succeed(read.value)

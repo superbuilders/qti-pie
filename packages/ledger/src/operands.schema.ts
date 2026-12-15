@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
@@ -26,7 +26,7 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
     SubmittedSave,
   } = ledger.relations;
 
-  return g
+  return gSchema
     .query(queryName, ledger.layer)
     .rule((r) => {
       const {
@@ -171,14 +171,14 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
   } = ledger.relations;
 
   const applicationOperands = applicationOperandsOf("applicationOperands", ledger);
-  const ApplicationOperands = g.derivedRelation("ApplicationOperands", (r) => {
+  const ApplicationOperands = gSchema.derivedRelation("ApplicationOperands", (r) => {
     const source = applicationOperands.bind({});
     const { row } = r.vars({ row: source });
 
     return r.atom(source, { at: row.at, child: row.child, family: row.family, grader: row.grader, identifier: row.identifier, model: row.model, operator: row.operator, package: row.package, path: row.path, response: row.response, stage: row.stage, version: row.version }).project({ at: row.at, child: row.child, family: row.family, grader: row.grader, identifier: row.identifier, model: row.model, operator: row.operator, package: row.package, path: row.path, response: row.response, stage: row.stage, version: row.version });
   });
 
-  const ApplicationGiven = g.derivedRelation(
+  const ApplicationGiven = gSchema.derivedRelation(
     "ApplicationGiven",
     (r) => {
       const {
@@ -202,7 +202,7 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
    * Each level a levels reply judged, beside its application's rubric version and that version's
    * criterion of its name, where it has one, with the criterion's top.
    */
-  const LevelBound = g.derivedRelation(
+  const LevelBound = gSchema.derivedRelation(
     "LevelBound",
     (r) => {
       const {
@@ -261,7 +261,7 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
    * Each criterion a levels reply must judge: each criterion of its application's rubric version,
    * by the evaluation.
    */
-  const LevelDue = g.derivedRelation(
+  const LevelDue = gSchema.derivedRelation(
     "LevelDue",
     (r) => {
       const {
@@ -310,15 +310,15 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
     laws: [
       named(
         "Level within its top",
-        g.tupleConstraint("Level_within_its_top", g.hidden, LevelBound, (b) => g.le(b.level, b.top)),
+        gSchema.tupleConstraint("Level_within_its_top", gSchema.hidden, LevelBound, (b) => gSchema.le(b.level, b.top)),
       ),
       named(
         "Level of a criterion",
-        g.inclusion("OperatorLevel__evaluated_in_LevelBound__evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        gSchema.inclusion("OperatorLevel__evaluated_in_LevelBound__evaluated", gSchema.hidden, gSchema.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), gSchema.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
       ),
       named(
         "Every criterion judged",
-        g.inclusion("LevelDue__evaluated_in_OperatorLevel__evaluated", g.hidden, g.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        gSchema.inclusion("LevelDue__evaluated_in_OperatorLevel__evaluated", gSchema.hidden, gSchema.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), gSchema.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
       ),
     ],
     relations: [ApplicationOperands, ApplicationGiven, LevelBound, LevelDue],

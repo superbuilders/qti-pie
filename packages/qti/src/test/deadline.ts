@@ -8,7 +8,7 @@
  *
  * @module
  */
-import * as R from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Duration } from "effect";
 
 /**
@@ -28,4 +28,4 @@ export const caseBound: Duration.Duration = Duration.minutes(5);
 /**
  * A test case's Effect with its deadline provided ({@link caseBound}), minted as the case runs.
  */
-export const bounded = R.Deadline.within(caseBound);
+export const bounded = gRun.Deadline.within(caseBound);

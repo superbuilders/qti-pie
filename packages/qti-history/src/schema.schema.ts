@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { rubricsOf } from "@qti-pie/ledger/rubrics.schema.ts";
 import { levelOver } from "@qti-pie/qti/level.schema.ts";
 import { DocumentReference } from "@qti-pie/qti/qti/references.schema.ts";
@@ -129,12 +129,12 @@ export const Rubrics = rubricsOf(timebackRoot, Qti);
  * write waits on another key's. Every relation under it leads its key with `identifier`, then
  * `kind`.
  */
-const TimebackKey = g.lockGroup(
+const TimebackKey = gSchema.lockGroup(
   "TimebackKey",
   { identifier: DocumentIdentifier, kind: DocumentRoot.one },
-  g.anyFirstInsert,
-  g.bulk,
-  g.kept,
+  gSchema.anyFirstInsert,
+  gSchema.bulk,
+  gSchema.kept,
 );
 
 /**
@@ -144,60 +144,60 @@ const TimebackKey = g.lockGroup(
  * repeats them exactly. Its digest field is named `source`, not `digest`, so pantry's content,
  * keyed by `digest`, stays outside it.
  */
-const TimebackSource = g.lockGroup(
+const TimebackSource = gSchema.lockGroup(
   "TimebackSource",
-  { source: g.sha256 },
-  g.writeOnce,
-  g.keyed,
-  g.kept,
+  { source: gSchema.sha256 },
+  gSchema.writeOnce,
+  gSchema.keyed,
+  gSchema.kept,
 );
 
 /**
  * The lock group of a stored title's bytes ({@link TitleBytes}), by their digest, written once at
  * founding.
  */
-const TimebackTitle = g.lockGroup(
+const TimebackTitle = gSchema.lockGroup(
   "TimebackTitle",
-  { titleDigest: g.sha256 },
-  g.writeOnce,
-  g.keyed,
-  g.kept,
+  { titleDigest: gSchema.sha256 },
+  gSchema.writeOnce,
+  gSchema.keyed,
+  gSchema.kept,
 );
 
 /**
  * The lock group of a slotted version's sent bytes ({@link RawXmlBytes}), by their digest, written
  * once at founding.
  */
-const TimebackRawXml = g.lockGroup(
+const TimebackRawXml = gSchema.lockGroup(
   "TimebackRawXml",
-  { rawXmlDigest: g.sha256 },
-  g.writeOnce,
-  g.keyed,
-  g.kept,
+  { rawXmlDigest: gSchema.sha256 },
+  gSchema.writeOnce,
+  gSchema.keyed,
+  gSchema.kept,
 );
 
 /**
  * The lock group of a stored content JSON ({@link ContentJson} and its slots), by its digest,
  * written once at founding, so a JSON's slots are written whole with it and never appended to.
  */
-const TimebackContent = g.lockGroup(
+const TimebackContent = gSchema.lockGroup(
   "TimebackContent",
-  { contentDigest: g.sha256 },
-  g.writeOnce,
-  g.keyed,
-  g.kept,
+  { contentDigest: gSchema.sha256 },
+  gSchema.writeOnce,
+  gSchema.keyed,
+  gSchema.kept,
 );
 
 /**
  * The lock group of a stored body ({@link BodyContent}, {@link BodySlot}), by its digest, written
  * once at founding, so a body's slots are written whole with it and never appended to.
  */
-const TimebackBody = g.lockGroup(
+const TimebackBody = gSchema.lockGroup(
   "TimebackBody",
-  { bodyDigest: g.sha256 },
-  g.writeOnce,
-  g.keyed,
-  g.kept,
+  { bodyDigest: gSchema.sha256 },
+  gSchema.writeOnce,
+  gSchema.keyed,
+  gSchema.kept,
 );
 
 /**
@@ -205,12 +205,12 @@ const TimebackBody = g.lockGroup(
  * founding, so the publish that first names a file states its extension, and a later publish of the
  * same file repeats it exactly.
  */
-const TimebackMedia = g.lockGroup(
+const TimebackMedia = gSchema.lockGroup(
   "TimebackMedia",
-  { mediaDigest: g.sha256 },
-  g.writeOnce,
-  g.keyed,
-  g.kept,
+  { mediaDigest: gSchema.sha256 },
+  gSchema.writeOnce,
+  gSchema.keyed,
+  gSchema.kept,
 );
 
 /**
@@ -218,12 +218,12 @@ const TimebackMedia = g.lockGroup(
  * the identifier alone, so "Feedback live once" is judged with every earlier write of the
  * identifier committed. Bulk, since the loader writes many identifiers in one call.
  */
-const FeedbackKey = g.lockGroup(
+const FeedbackKey = gSchema.lockGroup(
   "FeedbackKey",
   { identifier: FeedbackRef },
-  g.anyFirstInsert,
-  g.bulk,
-  g.kept,
+  gSchema.anyFirstInsert,
+  gSchema.bulk,
+  gSchema.kept,
 );
 
 /**
@@ -231,12 +231,12 @@ const FeedbackKey = g.lockGroup(
  * every read of its live feedback, holds the question alone. Bulk, since the loader writes many
  * questions' feedback in one call.
  */
-const FeedbackSubject = g.lockGroup(
+const FeedbackSubject = gSchema.lockGroup(
   "FeedbackSubject",
   { questionId: FeedbackRef },
-  g.anyFirstInsert,
-  g.bulk,
-  g.kept,
+  gSchema.anyFirstInsert,
+  gSchema.bulk,
+  gSchema.kept,
 );
 
 /**
@@ -326,7 +326,7 @@ export const TimebackStored = levelOver(
  * references {@link ReferenceTarget} must name, every one ("Reference target"). A law's side, read
  * at COMMIT.
  */
-export const BundledExternalReference = g.derivedRelationKeyed(
+export const BundledExternalReference = gSchema.derivedRelationKeyed(
   "BundledExternalReference",
   (r) => {
     const { d } = r.vars({ d: DocumentReference });
@@ -348,7 +348,7 @@ export const BundledExternalReference = g.derivedRelationKeyed(
  * Each response a kept item version's renames name: every {@link ResponseShape} row is one, so no
  * shape is stated of a response no rename reads ("Choice rename"). A law's side, read at COMMIT.
  */
-export const RenamedResponse = g.derivedRelationKeyed(
+export const RenamedResponse = gSchema.derivedRelationKeyed(
   "RenamedResponse",
   (r) => {
     const { c } = r.vars({ c: ChoiceRename });
@@ -369,7 +369,7 @@ export const RenamedResponse = g.derivedRelationKeyed(
  * {@link StructurePart} at its position and ordinal, so no part of the test is left out of its
  * structure ("Test structure"). A law's side, read at COMMIT.
  */
-export const StructuredTestPart = g.derivedRelationKeyed(
+export const StructuredTestPart = gSchema.derivedRelationKeyed(
   "StructuredTestPart",
   (r) => {
     const { s, p } = r.vars({ s: TestStructure, p: TestPart });
@@ -387,7 +387,7 @@ export const StructuredTestPart = g.derivedRelationKeyed(
  * left out and no nested one is stored as a direct one (pantry numbers a section's ordinal among
  * its own parent's sections) ("Test structure"). A law's side, read at COMMIT.
  */
-export const StructuredTestSection = g.derivedRelationKeyed(
+export const StructuredTestSection = gSchema.derivedRelationKeyed(
   "StructuredTestSection",
   (r) => {
     const { s, c } = r.vars({ s: TestStructure, c: Section });
@@ -408,7 +408,7 @@ export const StructuredTestSection = g.derivedRelationKeyed(
  * TimeBack holds does. A read of a key's state is one probe of this relation's key, whatever the
  * length of the key's history, and never a range over its changes.
  */
-export const CurrentChange = g.derivedRelationKeyed(
+export const CurrentChange = gSchema.derivedRelationKeyed(
   "CurrentChange",
   (r) => {
     const { c, v } = r.vars({ c: DocumentChange, v: ChangeRevision });
@@ -439,7 +439,7 @@ export const CurrentChange = g.derivedRelationKeyed(
         r.antijoin(DocumentChange, {
           identifier: c.identifier,
           kind: c.kind,
-          prior: g.cast(g.int8, c.seq),
+          prior: gSchema.cast(gSchema.int8, c.seq),
         }),
       )
       .project({
@@ -473,7 +473,7 @@ export const CurrentChange = g.derivedRelationKeyed(
  * each `prior` its `seq` less one), and this is its head, the one change no change follows; the law
  * declares it, so a key's listing is read by it.
  */
-export const LiveEntry = g.derivedRelationKeyed(
+export const LiveEntry = gSchema.derivedRelationKeyed(
   "LiveEntry",
   (r) => {
     const { c, k, l } = r.vars({ c: DocumentChange, k: DocumentKey, l: VersionListing });
@@ -496,7 +496,7 @@ export const LiveEntry = g.derivedRelationKeyed(
         r.antijoin(DocumentChange, {
           identifier: c.identifier,
           kind: c.kind,
-          prior: g.cast(g.int8, c.seq),
+          prior: gSchema.cast(gSchema.int8, c.seq),
         }),
       )
       .atom(DocumentKey, {
@@ -535,7 +535,7 @@ export const LiveEntry = g.derivedRelationKeyed(
 /**
  * Each change after the first beside its predecessor: what one step of the key's history reads.
  */
-export const ChangeStep = g.derivedRelationKeyed(
+export const ChangeStep = gSchema.derivedRelationKeyed(
   "ChangeStep",
   (r) => {
     const { c, b } = r.vars({ c: DocumentChange, b: DocumentChange });
@@ -549,7 +549,7 @@ export const ChangeStep = g.derivedRelationKeyed(
         kind: c.kind,
         metadataSeq: c.metadataSeq,
         ownerSeq: c.ownerSeq,
-        prior: g.cast(g.int8, b.seq),
+        prior: gSchema.cast(gSchema.int8, b.seq),
         seq: c.seq,
         source: c.source,
         standing: c.standing,
@@ -633,7 +633,7 @@ export const ChangeStep = g.derivedRelationKeyed(
 /**
  * Each version beside the change that added it: the version is at most the change's current one.
  */
-export const VersionAdded = g.derivedRelationKeyed(
+export const VersionAdded = gSchema.derivedRelationKeyed(
   "VersionAdded",
   (r) => {
     const { v, c } = r.vars({ v: DocumentVersion, c: DocumentChange });
@@ -665,7 +665,7 @@ export const VersionAdded = g.derivedRelationKeyed(
  * Each version added after the first change beside that change's predecessor: the version is above
  * the predecessor's current one.
  */
-export const VersionAfter = g.derivedRelationKeyed(
+export const VersionAfter = gSchema.derivedRelationKeyed(
   "VersionAfter",
   (r) => {
     const { v, b } = r.vars({ v: DocumentVersion, b: DocumentChange });
@@ -679,7 +679,7 @@ export const VersionAfter = g.derivedRelationKeyed(
       .atom(DocumentChange, {
         identifier: v.identifier,
         kind: v.kind,
-        prior: g.cast(g.int8, b.seq),
+        prior: gSchema.cast(gSchema.int8, b.seq),
         seq: v.seq,
       })
       .atom(DocumentChange, {
@@ -703,7 +703,7 @@ export const VersionAfter = g.derivedRelationKeyed(
  * Each identifier's live feedback row, the one not withdrawn: at most one ("Feedback live once"),
  * in the identifier's unit, where the routes find the row they address.
  */
-export const LiveFeedback = g.derivedRelationKeyed(
+export const LiveFeedback = gSchema.derivedRelationKeyed(
   "LiveFeedback",
   (r) => {
     const { f } = r.vars({ f: Feedback });
@@ -721,7 +721,7 @@ export const LiveFeedback = g.derivedRelationKeyed(
  * any remains under the borrow that orders it against every other write of the question's
  * feedback.
  */
-export const LiveQuestionFeedback = g.derivedRelationKeyed(
+export const LiveQuestionFeedback = gSchema.derivedRelationKeyed(
   "LiveQuestionFeedback",
   (r) => {
     const { f } = r.vars({ f: FeedbackQuestion });
@@ -748,7 +748,7 @@ export const LiveQuestionFeedback = g.derivedRelationKeyed(
  * Each withdrawn feedback row that names a question, by its question: what "Feedback withdrawn"
  * holds equal to {@link FeedbackQuestionWithdrawn}.
  */
-export const WithdrawnQuestionFeedback = g.derivedRelationKeyed(
+export const WithdrawnQuestionFeedback = gSchema.derivedRelationKeyed(
   "WithdrawnQuestionFeedback",
   (r) => {
     const { f } = r.vars({ f: FeedbackQuestion });
@@ -770,7 +770,7 @@ export const WithdrawnQuestionFeedback = g.derivedRelationKeyed(
  * ({@link RevisionFloor} at source `store`), stated by the law's side, not by an attribute of this
  * relation. A law's side, read at COMMIT.
  */
-export const RepairedAtFloor = g.derivedRelationKeyed(
+export const RepairedAtFloor = gSchema.derivedRelationKeyed(
   "RepairedAtFloor",
   (r) => {
     const { p, v } = r.vars({ p: RepairedRevision, v: ChangeRevision });
@@ -783,9 +783,9 @@ export const RepairedAtFloor = g.derivedRelationKeyed(
         seq: p.seq,
       })
       .project({
-        floor: g.cond(
-          g.between(g.sub(g.cast(g.int8, v.revision), 1n), 0n, 9_223_372_036_854_775_807n),
-          g.cast(g.natural, g.sub(g.cast(g.int8, v.revision), 1n)),
+        floor: gSchema.cond(
+          gSchema.between(gSchema.sub(gSchema.cast(gSchema.int8, v.revision), 1n), 0n, 9_223_372_036_854_775_807n),
+          gSchema.cast(gSchema.natural, gSchema.sub(gSchema.cast(gSchema.int8, v.revision), 1n)),
           v.revision,
         ),
         identifier: p.identifier,
@@ -822,135 +822,135 @@ export const Timeback = levelOver(
     WithdrawnQuestionFeedback,
   ],
   [
-    g.tupleConstraint("ChangeStep_Loaded_before_stored", g.hidden, ChangeStep, (s) =>
-      g.or(
-        g.eq(s.priorSource, ChangeSource.value.timeback),
-        g.eq(s.source, ChangeSource.value.store),
+    gSchema.tupleConstraint("ChangeStep_Loaded_before_stored", gSchema.hidden, ChangeStep, (s) =>
+      gSchema.or(
+        gSchema.eq(s.priorSource, ChangeSource.value.timeback),
+        gSchema.eq(s.source, ChangeSource.value.store),
       ),
     ),
-    g.tupleConstraint("ChangeStep_Step_after_live_continues", g.hidden, ChangeStep, (s) =>
-      g.or(
-        g.and(
-          g.or(
-            g.and(g.eq(s.hasMetadata, s.priorHasMetadata), g.eq(s.metadataSeq, s.priorMetadataSeq)),
-            g.eq(s.metadataSeq, s.seq),
+    gSchema.tupleConstraint("ChangeStep_Step_after_live_continues", gSchema.hidden, ChangeStep, (s) =>
+      gSchema.or(
+        gSchema.and(
+          gSchema.or(
+            gSchema.and(gSchema.eq(s.hasMetadata, s.priorHasMetadata), gSchema.eq(s.metadataSeq, s.priorMetadataSeq)),
+            gSchema.eq(s.metadataSeq, s.seq),
           ),
-          g.or(
-            g.and(g.eq(s.hasOwner, s.priorHasOwner), g.eq(s.ownerSeq, s.priorOwnerSeq)),
-            g.eq(s.ownerSeq, s.seq),
+          gSchema.or(
+            gSchema.and(gSchema.eq(s.hasOwner, s.priorHasOwner), gSchema.eq(s.ownerSeq, s.priorOwnerSeq)),
+            gSchema.eq(s.ownerSeq, s.seq),
           ),
-          g.or(
-            g.and(g.eq(s.hasTools, s.priorHasTools), g.eq(s.toolsSeq, s.priorToolsSeq)),
-            g.eq(s.toolsSeq, s.seq),
+          gSchema.or(
+            gSchema.and(gSchema.eq(s.hasTools, s.priorHasTools), gSchema.eq(s.toolsSeq, s.priorToolsSeq)),
+            gSchema.eq(s.toolsSeq, s.seq),
           ),
-          g.or(g.eq(s.createdAt, s.priorCreatedAt), g.eq(s.source, ChangeSource.value.timeback)),
+          gSchema.or(gSchema.eq(s.createdAt, s.priorCreatedAt), gSchema.eq(s.source, ChangeSource.value.timeback)),
         ),
-        g.eq(s.priorStanding, Standing.value.withdrawn),
+        gSchema.eq(s.priorStanding, Standing.value.withdrawn),
       ),
     ),
-    g.tupleConstraint("ChangeStep_Step_after_withdrawn_revives", g.hidden, ChangeStep, (s) =>
-      g.or(
-        g.and(
-          g.or(g.eq(s.createdAt, s.updatedAt), g.eq(s.source, ChangeSource.value.timeback)),
-          g.or(g.ne(s.kind, DocumentRoot.value.test), g.eq(s.toolsSeq, s.seq)),
-          g.eq(s.metadataSeq, s.seq),
-          g.eq(s.ownerSeq, s.seq),
-          g.eq(s.standing, Standing.value.live),
+    gSchema.tupleConstraint("ChangeStep_Step_after_withdrawn_revives", gSchema.hidden, ChangeStep, (s) =>
+      gSchema.or(
+        gSchema.and(
+          gSchema.or(gSchema.eq(s.createdAt, s.updatedAt), gSchema.eq(s.source, ChangeSource.value.timeback)),
+          gSchema.or(gSchema.ne(s.kind, DocumentRoot.value.test), gSchema.eq(s.toolsSeq, s.seq)),
+          gSchema.eq(s.metadataSeq, s.seq),
+          gSchema.eq(s.ownerSeq, s.seq),
+          gSchema.eq(s.standing, Standing.value.live),
         ),
-        g.eq(s.priorStanding, Standing.value.live),
+        gSchema.eq(s.priorStanding, Standing.value.live),
       ),
     ),
-    g.tupleConstraint("ChangeStep_Updated_never_falls", g.hidden, ChangeStep, (s) =>
-      g.or(
-        g.eq(s.source, ChangeSource.value.timeback),
-        g.ge(g.cast(g.int8, s.updatedAt), g.cast(g.int8, s.priorUpdatedAt)),
+    gSchema.tupleConstraint("ChangeStep_Updated_never_falls", gSchema.hidden, ChangeStep, (s) =>
+      gSchema.or(
+        gSchema.eq(s.source, ChangeSource.value.timeback),
+        gSchema.ge(gSchema.cast(gSchema.int8, s.updatedAt), gSchema.cast(gSchema.int8, s.priorUpdatedAt)),
       ),
     ),
-    g.tupleConstraint("ChangeStep_Version_never_falls", g.hidden, ChangeStep, (s) =>
-      g.ge(s.version, s.priorVersion),
+    gSchema.tupleConstraint("ChangeStep_Version_never_falls", gSchema.hidden, ChangeStep, (s) =>
+      gSchema.ge(s.version, s.priorVersion),
     ),
-    g.tupleConstraint("VersionAdded_Version_within_its_change", g.hidden, VersionAdded, (v) =>
-      g.le(v.number, v.version),
+    gSchema.tupleConstraint("VersionAdded_Version_within_its_change", gSchema.hidden, VersionAdded, (v) =>
+      gSchema.le(v.number, v.version),
     ),
-    g.tupleConstraint("VersionAfter_Version_after_its_predecessor", g.hidden, VersionAfter, (v) =>
-      g.gt(v.number, v.priorVersion),
+    gSchema.tupleConstraint("VersionAfter_Version_after_its_predecessor", gSchema.hidden, VersionAfter, (v) =>
+      gSchema.gt(v.number, v.priorVersion),
     ),
-    g.key(
+    gSchema.key(
       "key_CurrentChange_7",
-      g.hidden,
-      g.on(CurrentChange, (c) => [c.identifier, c.kind]),
+      gSchema.hidden,
+      gSchema.on(CurrentChange, (c) => [c.identifier, c.kind]),
     ),
-    g.key(
+    gSchema.key(
       "key_LiveEntry_8",
-      g.hidden,
-      g.on(LiveEntry, (e) => [e.identifier, e.kind]),
+      gSchema.hidden,
+      gSchema.on(LiveEntry, (e) => [e.identifier, e.kind]),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_CurrentChange_9",
-      g.hidden,
-      g.on(CurrentChange, (c) => [c.kind, c.identifier, c.version]),
-      g.on(VersionJson, (j) => [j.kind, j.identifier, j.number]),
+      gSchema.hidden,
+      gSchema.on(CurrentChange, (c) => [c.kind, c.identifier, c.version]),
+      gSchema.on(VersionJson, (j) => [j.kind, j.identifier, j.number]),
     ),
-    g.tupleConstraint("RepairedAtFloor_Repaired_after_the_floor", g.hidden, RepairedAtFloor, (c) =>
-      g.gt(c.revision, 0n),
+    gSchema.tupleConstraint("RepairedAtFloor_Repaired_after_the_floor", gSchema.hidden, RepairedAtFloor, (c) =>
+      gSchema.gt(c.revision, 0n),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "RepairedAtFloor_in_RevisionFloor",
-      g.hidden,
-      g.on(RepairedAtFloor, (c) => [c.floor]),
-      g.on(
-        g.select(RevisionFloor, (f) => g.eq(f.source, ChangeSource.value.store)),
+      gSchema.hidden,
+      gSchema.on(RepairedAtFloor, (c) => [c.floor]),
+      gSchema.on(
+        gSchema.select(RevisionFloor, (f) => gSchema.eq(f.source, ChangeSource.value.store)),
         (f) => [f.floor],
       ),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_BundledExternalReference_12",
-      g.hidden,
-      g.on(BundledExternalReference, (b) => [b.package, b.path, b.start, b.name]),
-      g.on(ReferenceTarget, (t) => [t.package, t.path, t.start, t.name]),
+      gSchema.hidden,
+      gSchema.on(BundledExternalReference, (b) => [b.package, b.path, b.start, b.name]),
+      gSchema.on(ReferenceTarget, (t) => [t.package, t.path, t.start, t.name]),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_ResponseShape_13",
-      g.hidden,
-      g.on(ResponseShape, (s) => [s.kind, s.identifier, s.number, s.response]),
-      g.on(RenamedResponse, (n) => [n.kind, n.identifier, n.number, n.response]),
+      gSchema.hidden,
+      gSchema.on(ResponseShape, (s) => [s.kind, s.identifier, s.number, s.response]),
+      gSchema.on(RenamedResponse, (n) => [n.kind, n.identifier, n.number, n.response]),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_StructuredTestPart_14",
-      g.hidden,
-      g.on(StructuredTestPart, (p) => [p.package, p.path, p.start, p.ordinal]),
-      g.on(StructurePart, (p) => [p.package, p.path, p.start, p.part]),
+      gSchema.hidden,
+      gSchema.on(StructuredTestPart, (p) => [p.package, p.path, p.start, p.ordinal]),
+      gSchema.on(StructurePart, (p) => [p.package, p.path, p.start, p.part]),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_StructuredTestSection_15",
-      g.hidden,
-      g.on(StructuredTestSection, (s) => [s.package, s.path, s.start]),
-      g.on(StructureSection, (s) => [s.package, s.path, s.start]),
+      gSchema.hidden,
+      gSchema.on(StructuredTestSection, (s) => [s.package, s.path, s.start]),
+      gSchema.on(StructureSection, (s) => [s.package, s.path, s.start]),
     ),
-    g.key(
+    gSchema.key(
       "key_StructuredTestSection_16",
-      g.hidden,
-      g.on(StructuredTestSection, (s) => [s.package, s.path, s.start]),
+      gSchema.hidden,
+      gSchema.on(StructuredTestSection, (s) => [s.package, s.path, s.start]),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_StructureSection_17",
-      g.hidden,
-      g.on(StructureSection, (s) => [s.package, s.path, s.start]),
-      g.on(StructuredTestSection, (s) => [s.package, s.path, s.start]),
+      gSchema.hidden,
+      gSchema.on(StructureSection, (s) => [s.package, s.path, s.start]),
+      gSchema.on(StructuredTestSection, (s) => [s.package, s.path, s.start]),
     ),
-    g.inclusion(
+    gSchema.inclusion(
       "in_WithdrawnQuestionFeedback_18",
-      g.hidden,
-      g.on(WithdrawnQuestionFeedback, (w) => [w.questionId, w.identifier, w.ordinal]),
-      g.on(FeedbackQuestionWithdrawn, (w) => [w.questionId, w.identifier, w.ordinal]),
+      gSchema.hidden,
+      gSchema.on(WithdrawnQuestionFeedback, (w) => [w.questionId, w.identifier, w.ordinal]),
+      gSchema.on(FeedbackQuestionWithdrawn, (w) => [w.questionId, w.identifier, w.ordinal]),
     ),
-    g.key(
+    gSchema.key(
       "key_LiveFeedback_19",
-      g.hidden,
-      g.on(LiveFeedback, (f) => [f.identifier]),
+      gSchema.hidden,
+      gSchema.on(LiveFeedback, (f) => [f.identifier]),
     ),
-    g.tupleConstraint("Feedback_Feedback_times_in_milliseconds", g.hidden, Feedback, (f) =>
-      g.and(g.eq(g.mod(f.createdAt, 1000n), 0n), g.eq(g.mod(f.updatedAt, 1000n), 0n)),
+    gSchema.tupleConstraint("Feedback_Feedback_times_in_milliseconds", gSchema.hidden, Feedback, (f) =>
+      gSchema.and(gSchema.eq(gSchema.mod(f.createdAt, 1000n), 0n), gSchema.eq(gSchema.mod(f.updatedAt, 1000n), 0n)),
     ),
   ],
 );
@@ -967,7 +967,7 @@ export const Timeback = levelOver(
  * every index of a facet holds beside the sort it pages by, since a value as long as a title's
  * would not fit one index row beside a title's key.
  */
-export const LiveFacet = g
+export const LiveFacet = gSchema
   .derivedRelation("LiveFacet", (r) => {
     const { e, t } = r.vars({ e: LiveEntry, t: VersionItemType });
 
@@ -983,7 +983,7 @@ export const LiveFacet = g
         updatedAt: e.updatedAt,
         version: e.version,
       })
-      .select(g.eq(e.kind, DocumentRoot.value.item))
+      .select(gSchema.eq(e.kind, DocumentRoot.value.item))
       .atom(VersionItemType, {
         identifier: e.identifier,
         itemType: t.itemType,
@@ -1001,7 +1001,7 @@ export const LiveFacet = g
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
         value: t.itemType,
-        valueDigest: g.sha256Of(t.itemType),
+        valueDigest: gSchema.sha256Of(t.itemType),
       });
   })
   .rule((r) => {
@@ -1020,7 +1020,7 @@ export const LiveFacet = g
         updatedAt: e.updatedAt,
         version: e.version,
       })
-      .select(g.eq(e.kind, DocumentRoot.value.test))
+      .select(gSchema.eq(e.kind, DocumentRoot.value.test))
       .atom(MetadataFacet, {
         facet: "subject",
         identifier: e.identifier,
@@ -1039,7 +1039,7 @@ export const LiveFacet = g
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
         value: m.value,
-        valueDigest: g.sha256Of(m.value),
+        valueDigest: gSchema.sha256Of(m.value),
       });
   })
   .rule((r) => {
@@ -1058,7 +1058,7 @@ export const LiveFacet = g
         updatedAt: e.updatedAt,
         version: e.version,
       })
-      .select(g.eq(e.kind, DocumentRoot.value.test))
+      .select(gSchema.eq(e.kind, DocumentRoot.value.test))
       .atom(MetadataFacet, {
         facet: "grade",
         identifier: e.identifier,
@@ -1077,7 +1077,7 @@ export const LiveFacet = g
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
         value: m.value,
-        valueDigest: g.sha256Of(m.value),
+        valueDigest: gSchema.sha256Of(m.value),
       });
   })
   .rule((r) => {
@@ -1095,7 +1095,7 @@ export const LiveFacet = g
         updatedAt: e.updatedAt,
         version: e.version,
       })
-      .select(g.eq(e.kind, DocumentRoot.value.test))
+      .select(gSchema.eq(e.kind, DocumentRoot.value.test))
       .atom(VersionTestMode, {
         identifier: e.identifier,
         kind: e.kind,
@@ -1114,7 +1114,7 @@ export const LiveFacet = g
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
         value: m.value,
-        valueDigest: g.sha256Of(m.value),
+        valueDigest: gSchema.sha256Of(m.value),
       });
   })
   .rule((r) => {
@@ -1132,7 +1132,7 @@ export const LiveFacet = g
         updatedAt: e.updatedAt,
         version: e.version,
       })
-      .select(g.eq(e.kind, DocumentRoot.value.test))
+      .select(gSchema.eq(e.kind, DocumentRoot.value.test))
       .atom(VersionTestMode, {
         identifier: e.identifier,
         kind: e.kind,
@@ -1151,7 +1151,7 @@ export const LiveFacet = g
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
         value: m.value,
-        valueDigest: g.sha256Of(m.value),
+        valueDigest: gSchema.sha256Of(m.value),
       });
   });
 
@@ -1164,7 +1164,7 @@ export const LiveFacet = g
  * holds beside the sort it pages by, as {@link LiveFacet}'s value is: an owner's 256 bytes do not
  * fit one index row beside a title's order key and an identifier.
  */
-export const LiveOwner = g.derivedRelationKeyed(
+export const LiveOwner = gSchema.derivedRelationKeyed(
   "LiveOwner",
   (r) => {
     const { e, o } = r.vars({ e: LiveEntry, o: DocumentOwner });
@@ -1172,7 +1172,7 @@ export const LiveOwner = g.derivedRelationKeyed(
       .atom(LiveEntry, {
         at: e.at,
         createdAt: e.createdAt,
-        hasOwner: g.bool.of(true),
+        hasOwner: gSchema.bool.of(true),
         identifier: e.identifier,
         kind: e.kind,
         ordinal: e.ordinal,
@@ -1193,7 +1193,7 @@ export const LiveOwner = g.derivedRelationKeyed(
         kind: e.kind,
         ordinal: e.ordinal,
         owner: o.owner,
-        ownerDigest: g.sha256Of(o.owner),
+        ownerDigest: gSchema.sha256Of(o.owner),
         titleOrder: e.titleOrder,
         updatedAt: e.updatedAt,
       });
@@ -1204,10 +1204,10 @@ export const LiveOwner = g.derivedRelationKeyed(
 /**
  * A live key has one current owner ("Owner live once").
  */
-const ownerLiveOnce = g.key(
+const ownerLiveOnce = gSchema.key(
   "LiveOwner_identifier_kind_key",
-  g.hidden,
-  g.on(LiveOwner, (o) => [o.identifier, o.kind]),
+  gSchema.hidden,
+  gSchema.on(LiveOwner, (o) => [o.identifier, o.kind]),
 );
 
 /**

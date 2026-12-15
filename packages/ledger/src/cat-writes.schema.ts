@@ -39,7 +39,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
@@ -305,45 +305,45 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
     testOutcomeLatest: { o, s, section, target: f.CatTestOutcomeLatest.heading.target },
   } as const;
 
-  const facts = g
+  const facts = gSchema
     .transition(delivery.layer)
     .params({
-      sittings: g.relationParam(sittingHeading),
-      catCalls: g.relationParam(headings.calls),
-      catEnds: g.relationParam(headings.ends),
-      catRequests: g.relationParam(headings.requests),
-      catPnps: g.relationParam(headings.pnps),
-      catPriorData: g.relationParam(headings.priorData),
-      catSessions: g.relationParam(headings.sessions),
-      catStages: g.relationParam(headings.stages),
-      catStageItems: g.relationParam(headings.stageItems),
-      catStageLengths: g.relationParam(headings.stageLengths),
-      catStates: g.relationParam(headings.states),
-      catSubmissions: g.relationParam(headings.submissions),
-      catClosings: g.relationParam(headings.closings),
-      catAnswers: g.relationParam(headings.answers),
-      catOutcomes: g.relationParam(headings.outcomes),
-      catOutcomeItems: g.relationParam(headings.outcomeItems),
-      catOutcomeBaseTypes: g.relationParam(headings.outcomeBaseTypes),
-      catOutcomeViews: g.relationParam(headings.outcomeViews),
-      catOutcomeInterpretations: g.relationParam(headings.outcomeInterpretations),
-      catOutcomeLongInterpretations: g.relationParam(headings.outcomeLongInterpretations),
-      catOutcomeNormalMaximums: g.relationParam(headings.outcomeNormalMaximums),
-      catOutcomeNormalMinimums: g.relationParam(headings.outcomeNormalMinimums),
-      catOutcomeMasteryValues: g.relationParam(headings.outcomeMasteryValues),
-      catOutcomeValues: g.relationParam(headings.outcomeValues),
-      catOutcomeValueFields: g.relationParam(headings.outcomeValueFields),
-      catContexts: g.relationParam(headings.contexts),
-      catOutcomeFeeds: g.relationParam(headings.outcomeFeeds),
-      catOutcomeIgnored: g.relationParam(headings.outcomeIgnored),
-      catAborts: g.relationParam(headings.aborts),
-      catIncidents: g.relationParam(headings.incidents),
-      catIncidentStatuses: g.relationParam(headings.incidentStatuses),
-      catIncidentMinors: g.relationParam(headings.incidentMinors),
-      catIncidentDescriptions: g.relationParam(headings.incidentDescriptions),
-      catIncidentInvalids: g.relationParam(headings.incidentInvalids),
-      catPlaces: g.relationParam(headings.places),
-      catRanks: g.relationParam(headings.ranks),
+      sittings: gSchema.relationParam(sittingHeading),
+      catCalls: gSchema.relationParam(headings.calls),
+      catEnds: gSchema.relationParam(headings.ends),
+      catRequests: gSchema.relationParam(headings.requests),
+      catPnps: gSchema.relationParam(headings.pnps),
+      catPriorData: gSchema.relationParam(headings.priorData),
+      catSessions: gSchema.relationParam(headings.sessions),
+      catStages: gSchema.relationParam(headings.stages),
+      catStageItems: gSchema.relationParam(headings.stageItems),
+      catStageLengths: gSchema.relationParam(headings.stageLengths),
+      catStates: gSchema.relationParam(headings.states),
+      catSubmissions: gSchema.relationParam(headings.submissions),
+      catClosings: gSchema.relationParam(headings.closings),
+      catAnswers: gSchema.relationParam(headings.answers),
+      catOutcomes: gSchema.relationParam(headings.outcomes),
+      catOutcomeItems: gSchema.relationParam(headings.outcomeItems),
+      catOutcomeBaseTypes: gSchema.relationParam(headings.outcomeBaseTypes),
+      catOutcomeViews: gSchema.relationParam(headings.outcomeViews),
+      catOutcomeInterpretations: gSchema.relationParam(headings.outcomeInterpretations),
+      catOutcomeLongInterpretations: gSchema.relationParam(headings.outcomeLongInterpretations),
+      catOutcomeNormalMaximums: gSchema.relationParam(headings.outcomeNormalMaximums),
+      catOutcomeNormalMinimums: gSchema.relationParam(headings.outcomeNormalMinimums),
+      catOutcomeMasteryValues: gSchema.relationParam(headings.outcomeMasteryValues),
+      catOutcomeValues: gSchema.relationParam(headings.outcomeValues),
+      catOutcomeValueFields: gSchema.relationParam(headings.outcomeValueFields),
+      catContexts: gSchema.relationParam(headings.contexts),
+      catOutcomeFeeds: gSchema.relationParam(headings.outcomeFeeds),
+      catOutcomeIgnored: gSchema.relationParam(headings.outcomeIgnored),
+      catAborts: gSchema.relationParam(headings.aborts),
+      catIncidents: gSchema.relationParam(headings.incidents),
+      catIncidentStatuses: gSchema.relationParam(headings.incidentStatuses),
+      catIncidentMinors: gSchema.relationParam(headings.incidentMinors),
+      catIncidentDescriptions: gSchema.relationParam(headings.incidentDescriptions),
+      catIncidentInvalids: gSchema.relationParam(headings.incidentInvalids),
+      catPlaces: gSchema.relationParam(headings.places),
+      catRanks: gSchema.relationParam(headings.ranks),
     })
     .changes((u) => [
       u.insert(
@@ -1169,7 +1169,7 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
       },
       ),
     ]);
-  const reports = g.transition(delivery.layer).params({ sittings: g.relationParam(sittingHeading), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
+  const reports = gSchema.transition(delivery.layer).params({ sittings: gSchema.relationParam(sittingHeading), catReported: gSchema.relationParam(headings.reported), catTestOutcomeLatest: gSchema.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: gSchema.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
       (r, p) => {
         const sittings = p.sittings;
         const reported = p.catReported;

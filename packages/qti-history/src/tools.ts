@@ -9,7 +9,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { Result, Schema } from "effect";
 import type { MetadataValue } from "#qti-history/metadata.ts";
 import type { TestTool, TestTools } from "#qti-history/schema.ts";
@@ -64,8 +64,8 @@ export interface ToolsChange {
  * inserts it, so a field the schema adds or drops fails this module's type, not a load.
  */
 export interface ToolsFacts {
-  readonly TestTool: readonly g.CallerRow<typeof TestTool>[];
-  readonly TestTools: readonly g.CallerRow<typeof TestTools>[];
+  readonly TestTool: readonly gSchema.CallerRow<typeof TestTool>[];
+  readonly TestTools: readonly gSchema.CallerRow<typeof TestTools>[];
 }
 
 /**

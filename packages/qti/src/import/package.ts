@@ -22,8 +22,8 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
-import type * as R from "@bjornpagen/grizzle/run";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import { isObject } from "@bjornpagen/grizzle-text/json";
 import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
 import type { QtiPackage } from "#qti/import/admit.ts";
@@ -47,13 +47,13 @@ import type { ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.schema.ts";
  * Every error a write's or a read's call can answer, whatever constraints the write can be refused
  * for: grizzle Next's `WriteError` of any constraint ids, a read's `ReadError` among them.
  */
-export type ImportCallError = R.WriteError<R.RefusalKeys>;
+export type ImportCallError = gRun.WriteError<gRun.RefusalKeys>;
 
 /**
  * A call's errors but the database's refusals (`R.Refused`, `R.DomainRefused`), which the import
  * names as a `PackagesRefused`.
  */
-export type UnrefusedCallError = Exclude<ImportCallError, R.Refused | R.DomainRefused>;
+export type UnrefusedCallError = Exclude<ImportCallError, gRun.Refused | gRun.DomainRefused>;
 
 /**
  * A refusal of a batch by the database, or by the read of another package's item traits one of its
@@ -82,7 +82,7 @@ export class PackagesRefused extends Schema.TaggedError<PackagesRefused>()("Pack
  */
 export interface Imported {
   readonly outcome: "accepted" | "unchanged";
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
 }
 
 /**
@@ -120,23 +120,23 @@ type Publishes = ReturnType<typeof publishesOf<QtiRelations>>;
  * the batch's split drives it with calls of its own. The write names the packages it founded, which
  * the import keys by their names' hex ({@link nameHexOf}) itself.
  */
-export interface ImportCalls<P = QtiPackage, Rq = R.Deadline> {
-  readonly itemTraits: (itemPackages: readonly g.Sha256[]) => Effect.Effect<
+export interface ImportCalls<P = QtiPackage, Rq = gRun.Deadline> {
+  readonly itemTraits: (itemPackages: readonly gSchema.Sha256[]) => Effect.Effect<
     readonly {
-      readonly package: g.Sha256;
+      readonly package: gSchema.Sha256;
       readonly path: string;
       readonly trait: Insert["ItemRefTrait"][number]["trait"];
     }[],
-    R.ReadError,
+    gRun.ReadError,
     Rq
   >;
   readonly storedContent: (
-    digests: readonly g.Sha256[],
-  ) => Effect.Effect<ReadonlySet<string>, R.ReadError, Rq>;
+    digests: readonly gSchema.Sha256[],
+  ) => Effect.Effect<ReadonlySet<string>, gRun.ReadError, Rq>;
   readonly write: (
     insert: Insert,
     packages: Arr.NonEmptyReadonlyArray<P>,
-  ) => Effect.Effect<Iterable<g.Sha256>, ImportCallError, Rq>;
+  ) => Effect.Effect<Iterable<gSchema.Sha256>, ImportCallError, Rq>;
 }
 
 /**
@@ -150,11 +150,11 @@ export interface ImportCalls<P = QtiPackage, Rq = R.Deadline> {
 const writeRowsOf = (
   workload: ImportWorkload,
   insert: Insert,
-): Effect.Effect<readonly g.Sha256[], ImportCallError, R.Deadline> => {
+): Effect.Effect<readonly gSchema.Sha256[], ImportCallError, gRun.Deadline> => {
   const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
   const founded = (outcome: {
-    readonly reads: { readonly founded: Iterable<{ readonly package: g.Sha256 }> };
-  }): readonly g.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
+    readonly reads: { readonly founded: Iterable<{ readonly package: gSchema.Sha256 }> };
+  }): readonly gSchema.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
   const holds = (relations: ReadonlySet<string>) =>
     filled.every((relation) => relations.has(relation));
 
@@ -228,7 +228,7 @@ export const importCallsOf = <P = QtiPackage>(workload: ImportWorkload): ImportC
  * @param error - The refusal.
  * @returns The packages' names' hex.
  */
-const keyedPackagesOf = (error: R.Refused | R.DomainRefused): readonly string[] => {
+const keyedPackagesOf = (error: gRun.Refused | gRun.DomainRefused): readonly string[] => {
   if (error._tag === "DomainRefused" || error.violating.tag === "ConcurrentChange") {
     return [];
   }
@@ -448,7 +448,7 @@ const batchInsertOf = <P>(
 const storedDigestsOf = <P, Rq>(
   calls: ImportCalls<P, Rq>,
   programs: readonly Written<P>[],
-): Effect.Effect<ReadonlySet<string>, R.ReadError, Rq> => {
+): Effect.Effect<ReadonlySet<string>, gRun.ReadError, Rq> => {
   const digests = new Map(
     programs.flatMap((program) =>
       [...program.texts.keys()].map(

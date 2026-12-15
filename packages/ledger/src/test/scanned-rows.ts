@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type * as R from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import { Effect } from "effect";
 
 /**
@@ -39,7 +39,7 @@ const relationScans: ReadonlySet<string> = new Set([
  * @param node - A plan's node.
  * @returns The rows it reads.
  */
-const ownRows = (node: R.PlanNode): number => {
+const ownRows = (node: gRun.PlanNode): number => {
   if (node.nodeType === "Bitmap Index Scan") {
     return node.rows * node.loops;
   }
@@ -55,7 +55,7 @@ const ownRows = (node: R.PlanNode): number => {
  * @param node - A plan's node.
  * @returns The rows its scans and its descendants' read.
  */
-export const scannedRows = (node: R.PlanNode): number =>
+export const scannedRows = (node: gRun.PlanNode): number =>
   ownRows(node) + node.children.reduce((sum, child) => sum + scannedRows(child), 0);
 
 /**
@@ -64,5 +64,5 @@ export const scannedRows = (node: R.PlanNode): number =>
  * @param explained - Grizzle's `R.explain` of the call.
  * @returns The rows its scans read.
  */
-export const scannedRowsOf = <E, Rq>(explained: Effect.Effect<R.ExecutedPlan, E, Rq>) =>
+export const scannedRowsOf = <E, Rq>(explained: Effect.Effect<gRun.ExecutedPlan, E, Rq>) =>
   Effect.map(explained, ({ root }) => scannedRows(root));

@@ -12,7 +12,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import {
   RubricAllAny,
   RubricApplied,
@@ -80,12 +80,12 @@ const qti = TimebackLists.layer;
 /**
  * Any type's tag.
  */
-type Ty = ReturnType<typeof g.typed>["ty"];
+type Ty = ReturnType<typeof gSchema.typed>["ty"];
 
 /**
  * A term of an attribute's type that reads no variable: a parameter, or a parent row's attribute.
  */
-export type TermOf<F> = F extends g.FieldType<infer T extends Ty> ? g.Expr<T, never> : never;
+export type TermOf<F> = F extends gSchema.FieldType<infer T extends Ty> ? gSchema.Expr<T, never> : never;
 
 /**
  * The relations a read of the root layer `qti` names.
@@ -95,7 +95,7 @@ export type QtiNames = (typeof qti)["relationNames"][number];
 /**
  * A rule under construction over the root layer, as a rule body takes it.
  */
-export type QtiRule = Parameters<g.RuleBody<QtiNames, g.NoParams, object>>[0];
+export type QtiRule = Parameters<gSchema.RuleBody<QtiNames, gSchema.NoParams, object>>[0];
 
 /**
  * A key's kind as a term.
@@ -106,10 +106,10 @@ type KindTerm = TermOf<typeof DocumentRoot.one>;
  * A key and the change whose metadata holds, as parent terms of a nested read.
  */
 export interface MetadataTerms {
-  readonly hasMetadata: TermOf<typeof g.bool>;
+  readonly hasMetadata: TermOf<typeof gSchema.bool>;
   readonly identifier: TermOf<typeof DocumentIdentifier>;
   readonly kind: KindTerm;
-  readonly metadataSeq: TermOf<typeof g.natural>;
+  readonly metadataSeq: TermOf<typeof gSchema.natural>;
 }
 
 /**
@@ -117,10 +117,10 @@ export interface MetadataTerms {
  * and tools hold.
  */
 export interface KeyTerms extends MetadataTerms {
-  readonly hasOwner: TermOf<typeof g.bool>;
-  readonly hasTools: TermOf<typeof g.bool>;
-  readonly ownerSeq: TermOf<typeof g.natural>;
-  readonly toolsSeq: TermOf<typeof g.natural>;
+  readonly hasOwner: TermOf<typeof gSchema.bool>;
+  readonly hasTools: TermOf<typeof gSchema.bool>;
+  readonly ownerSeq: TermOf<typeof gSchema.natural>;
+  readonly toolsSeq: TermOf<typeof gSchema.natural>;
 }
 
 /**
@@ -154,7 +154,7 @@ export const metadataOf = (at: MetadataTerms) => (r: QtiRule) => {
       seq: m.seq,
       value: m.value,
     })
-    .select(g.and(at.hasMetadata, g.eq(m.seq, at.metadataSeq)))
+    .select(gSchema.and(at.hasMetadata, gSchema.eq(m.seq, at.metadataSeq)))
     .project({ seq: m.seq, value: m.value });
 };
 
@@ -184,7 +184,7 @@ export const toolsOf =
 interface VersionTerms {
   readonly identifier: TermOf<typeof DocumentIdentifier>;
   readonly kind: KindTerm;
-  readonly number: TermOf<typeof g.natural>;
+  readonly number: TermOf<typeof gSchema.natural>;
 }
 
 /**
@@ -199,7 +199,7 @@ export const interactionOf = (at: VersionTerms) => (r: QtiRule) => {
       number: at.number,
       type: i.type,
     })
-    .select(g.eq(at.kind, DocumentRoot.value.item))
+    .select(gSchema.eq(at.kind, DocumentRoot.value.item))
     .project({ type: i.type });
 };
 
@@ -208,13 +208,13 @@ export const interactionOf = (at: VersionTerms) => (r: QtiRule) => {
  * its content JSON's count of slots, and its body's digest and count of slots.
  */
 interface ReplyTerms {
-  readonly bodyDigest: TermOf<typeof g.sha256>;
-  readonly bodySlotCount: TermOf<typeof g.natural>;
-  readonly contentDigest: TermOf<typeof g.sha256>;
-  readonly jsonSlotCount: TermOf<typeof g.natural>;
-  readonly source: TermOf<typeof g.sha256>;
-  readonly sourceSlotCount: TermOf<typeof g.natural>;
-  readonly xmlSlots: TermOf<typeof g.natural>;
+  readonly bodyDigest: TermOf<typeof gSchema.sha256>;
+  readonly bodySlotCount: TermOf<typeof gSchema.natural>;
+  readonly contentDigest: TermOf<typeof gSchema.sha256>;
+  readonly jsonSlotCount: TermOf<typeof gSchema.natural>;
+  readonly source: TermOf<typeof gSchema.sha256>;
+  readonly sourceSlotCount: TermOf<typeof gSchema.natural>;
+  readonly xmlSlots: TermOf<typeof gSchema.natural>;
 }
 
 /**
@@ -233,7 +233,7 @@ export const sourceSlotsOf =
         source: at.source,
         to: s.to,
       })
-      .select(g.gt(at.sourceSlotCount, 0n))
+      .select(gSchema.gt(at.sourceSlotCount, 0n))
       .project({
         encoding: s.encoding,
         from: s.from,
@@ -259,7 +259,7 @@ export const jsonSlotsOf =
         place: s.place,
         to: s.to,
       })
-      .select(g.gt(at.jsonSlotCount, 0n))
+      .select(gSchema.gt(at.jsonSlotCount, 0n))
       .project({ encoding: s.encoding, fill: s.fill, from: s.from, place: s.place, to: s.to });
   };
 
@@ -276,7 +276,7 @@ export const jsonMediaOf =
         mediaDigest: m.mediaDigest,
         place: m.place,
       })
-      .select(g.gt(at.jsonSlotCount, at.xmlSlots))
+      .select(gSchema.gt(at.jsonSlotCount, at.xmlSlots))
       .project({ mediaDigest: m.mediaDigest, place: m.place });
   };
 
@@ -295,7 +295,7 @@ export const bodySlotsOf =
         place: s.place,
         to: s.to,
       })
-      .select(g.gt(at.bodySlotCount, 0n))
+      .select(gSchema.gt(at.bodySlotCount, 0n))
       .project({
         encoding: s.encoding,
         from: s.from,
@@ -490,7 +490,7 @@ export const textReplyOfKey =
         updatedAt: c.updatedAt,
         version: c.version,
       })
-      .select(g.eq(c.standing, Standing.value.live))
+      .select(gSchema.eq(c.standing, Standing.value.live))
       .atom(VersionDocument, { identifier, kind, number: c.version, source: v.source })
       .atom(VersionJson, {
         bodyDigest: j.bodyDigest,
@@ -574,7 +574,7 @@ export const testReplyOfKey = (identifier: TermOf<typeof DocumentIdentifier>) =>
       updatedAt: c.updatedAt,
       version: c.version,
     })
-    .select(g.eq(c.standing, Standing.value.live))
+    .select(gSchema.eq(c.standing, Standing.value.live))
     .atom(VersionDocument, {
       identifier,
       kind: "test",
@@ -637,7 +637,7 @@ const identifierParam = { identifier: DocumentIdentifier } as const;
 /**
  * `GET /api/assessment-items/{identifier}`: an item's reply ({@link textReplyOfKey}).
  */
-export const itemReplyOf = g
+export const itemReplyOf = gSchema
   .query("itemReplyOf", qti)
   .params(identifierParam)
   .rule((r, p) => textReplyOfKey("item", p.identifier)(r))
@@ -649,13 +649,13 @@ export const itemReplyOf = g
       bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
       metadata: (child, row) => child.rule(metadataOf(row)),
     },
-    g.many,
+    gSchema.many,
   );
 
 /**
  * `GET /api/stimuli/{identifier}`: a stimulus's reply ({@link textReplyOfKey}).
  */
-export const stimulusReplyOf = g
+export const stimulusReplyOf = gSchema
   .query("stimulusReplyOf", qti)
   .params(identifierParam)
   .rule((r, p) => textReplyOfKey("stimulus", p.identifier)(r))
@@ -667,14 +667,14 @@ export const stimulusReplyOf = g
       bodySlots: (child, row) => child.rule(bodySlotsOf(row)),
       metadata: (child, row) => child.rule(metadataOf(row)),
     },
-    g.many,
+    gSchema.many,
   );
 
 /**
  * A test's reply ({@link testReplyOfKey}) named `name`, with its nested reads.
  */
 const testReplyNamed = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(identifierParam)
     .rule((r, p) => testReplyOfKey(p.identifier)(r))
@@ -687,19 +687,19 @@ const testReplyNamed = (name: string) =>
         metadata: (child, row) => child.rule(metadataOf(row)),
         tools: (child, row) => child.rule(toolsOf(row)),
         attributes: (child, row) =>
-          child.rule(structureAttributesOf(row)).orderBy((h) => [g.asc(h.start)]),
-        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [g.asc(h.part)]),
+          child.rule(structureAttributesOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+        parts: (child, row) => child.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
         sections: (child, row) =>
-          child.rule(structureSectionsOf(row)).orderBy((h) => [g.asc(h.part), g.asc(h.ordinal)]),
-        itemRefs: (child, row) => child.rule(structureRefsOf(row)).orderBy((h) => [g.asc(h.start)]),
+          child.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+        itemRefs: (child, row) => child.rule(structureRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
         nestedRefs: (child, row) =>
-          child.rule(structureNestedRefsOf(row)).orderBy((h) => [g.asc(h.start)]),
+          child.rule(structureNestedRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
         rules: (child, row) =>
-          child.rule(structureRulesOf(row)).orderBy((h) => [g.asc(h.owner), g.asc(h.place)]),
+          child.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
         outcomes: (child, row) =>
-          child.rule(structureOutcomesOf(row)).orderBy((h) => [g.asc(h.place)]),
+          child.rule(structureOutcomesOf(row)).orderBy((h) => [gSchema.asc(h.place)]),
       },
-      g.many,
+      gSchema.many,
     );
 
 /**
@@ -720,7 +720,7 @@ export const testReplyOf = testReplyNamed("testReplyOf");
  */
 export const testEditOf = testReplyNamed("testEditOf").nest(
   { owner: (child, row) => child.rule(ownerOf(row)) },
-  g.many,
+  gSchema.many,
 );
 
 /**
@@ -731,9 +731,9 @@ export const testEditOf = testReplyNamed("testEditOf").nest(
  * current revision, as upstream tagged a version read. No row: no such key, or a version lost or
  * never held, 404.
  */
-export const replyAt = g
+export const replyAt = gSchema
   .query("replyAt", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: g.natural })
+  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: gSchema.natural })
   .rule((r, p) => {
     const { c, v, title, rootTitle, b } = r.vars({
       c: CurrentChange,
@@ -805,7 +805,7 @@ export const replyAt = g
       metadata: (child, row) => child.rule(metadataOf(row)),
       tools: (child, row) => child.rule(toolsOf(row)),
     },
-    g.many,
+    gSchema.many,
   );
 
 /**
@@ -813,9 +813,9 @@ export const replyAt = g
  * its slots filled with fresh addresses, as TimeBack sent the stored source. One probe of the
  * version's key, one of `SourceBytes`'s, one range of its slots. No row: no such version.
  */
-export const sourceOf = g
+export const sourceOf = gSchema
   .query("sourceOf", qti)
-  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, number: g.natural })
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, number: gSchema.natural })
   .rule((r, p) => {
     const { v, b } = r.vars({ v: VersionDocument, b: SourceBytes });
     return r
@@ -828,7 +828,7 @@ export const sourceOf = g
       .atom(SourceBytes, { bytes: b.bytes, slots: b.slots, source: v.source })
       .project({ bytes: b.bytes, source: v.source, sourceSlotCount: b.slots });
   })
-  .nest({ sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)) }, g.many);
+  .nest({ sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)) }, gSchema.many);
 
 /**
  * Each address a live write's source names whose verdict is a file, by the SHA-256 of the address's
@@ -836,9 +836,9 @@ export const sourceOf = g
  * entry as the loader's munge did, and fetches no address it answers ("Media address"). One probe
  * of `MediaUrl`'s key an address.
  */
-export const mediaUrlsOf = g
+export const mediaUrlsOf = gSchema
   .query("mediaUrlsOf", qti)
-  .params({ urls: g.relationParam({ urlDigest: g.sha256 }) })
+  .params({ urls: gSchema.relationParam({ urlDigest: gSchema.sha256 }) })
   .rule((r, p) => {
     const { u, m } = r.vars({ u: p.urls, m: MediaUrl });
     return r
@@ -858,9 +858,9 @@ export const mediaUrlsOf = g
  * {@link mediaUrlsOf}, every address the store holds a verdict on; the writer states a verdict for
  * no other. One probe of `MediaAbsent`'s key an address.
  */
-export const mediaAbsentOf = g
+export const mediaAbsentOf = gSchema
   .query("mediaAbsentOf", qti)
-  .params({ urls: g.relationParam({ urlDigest: g.sha256 }) })
+  .params({ urls: gSchema.relationParam({ urlDigest: gSchema.sha256 }) })
   .rule((r, p) => {
     const { u, a } = r.vars({ u: p.urls, a: MediaAbsent });
     return r
@@ -875,9 +875,9 @@ export const mediaAbsentOf = g
  * was named when first stored. One probe of `MediaFile`'s key a digest; a digest the store holds no
  * file of has no row.
  */
-export const mediaExtensionsOf = g
+export const mediaExtensionsOf = gSchema
   .query("mediaExtensionsOf", qti)
-  .params({ digests: g.relationParam({ mediaDigest: g.sha256 }) })
+  .params({ digests: gSchema.relationParam({ mediaDigest: gSchema.sha256 }) })
   .rule((r, p) => {
     const { d, f } = r.vars({ d: p.digests, f: MediaFile });
     return r
@@ -894,9 +894,9 @@ export const mediaExtensionsOf = g
  * address's bytes or a digest, so the fold is a pure function. One range of `MediaContentName`'s
  * (`contentName`, `urlDigest`) key a name and two key probes a copy.
  */
-export const contentNameKeysOf = g
+export const contentNameKeysOf = gSchema
   .query("contentNameKeysOf", qti)
-  .params({ names: g.relationParam({ contentName: MediaContentNameText }) })
+  .params({ names: gSchema.relationParam({ contentName: MediaContentNameText }) })
   .rule((r, p) => {
     const { n, c, u, a } = r.vars({
       n: p.names,
@@ -923,9 +923,9 @@ export const contentNameKeysOf = g
  * `configurationPathsOf` read it ("Module path"). A digest the store holds no configuration of has
  * no row. One range of `ModulePath`'s key a digest.
  */
-export const modulePathsOf = g
+export const modulePathsOf = gSchema
   .query("modulePathsOf", qti)
-  .params({ digests: g.relationParam({ configDigest: g.sha256 }) })
+  .params({ digests: gSchema.relationParam({ configDigest: gSchema.sha256 }) })
   .rule((r, p) => {
     const { d, m } = r.vars({ d: p.digests, m: ModulePath });
     return r
@@ -942,7 +942,7 @@ export const modulePathsOf = g
  * is one descent of the key's index and a row a key, then one probe of the key's changes; no key's
  * revision is read, so a key whose current row holds none is listed too.
  */
-export const keysOfKind = g
+export const keysOfKind = gSchema
   .query("keysOfKind", qti)
   .params({ kind: DocumentRoot.one })
   .rule((r, p) => {
@@ -968,21 +968,21 @@ export const keysOfKind = g
               r.antijoin(DocumentChange, {
                 identifier: key.identifier,
                 kind: key.kind,
-                prior: g.cast(g.int8, c.seq),
+                prior: gSchema.cast(gSchema.int8, c.seq),
               }),
             )
             .project({ seq: c.seq, version: c.version });
         }),
     },
-    g.many,
+    gSchema.many,
   )
-  .page((h) => [g.asc(h.identifier)], g.keyset);
+  .page((h) => [gSchema.asc(h.identifier)], gSchema.keyset);
 
 /**
  * A key's version history, `(number, content)` for each number it holds: one range of the key's
  * versions.
  */
-export const versionsOf = g
+export const versionsOf = gSchema
   .query("versionsOf", qti)
   .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier })
   .rule((r, p) => {
@@ -1001,9 +1001,9 @@ export const versionsOf = g
  * A grading version's terms, as parent terms of its renames.
  */
 interface GradingTerms extends VersionTerms {
-  readonly renamedResponses: TermOf<typeof g.natural>;
-  readonly renames: TermOf<typeof g.natural>;
-  readonly repairs: TermOf<typeof g.natural>;
+  readonly renamedResponses: TermOf<typeof gSchema.natural>;
+  readonly renames: TermOf<typeof gSchema.natural>;
+  readonly repairs: TermOf<typeof gSchema.natural>;
 }
 
 /**
@@ -1024,7 +1024,7 @@ const gradingRenamesOf = (at: GradingTerms) => (r: QtiRule) => {
       set: c.set,
       shape: c.shape,
     })
-    .select(g.gt(at.renames, 0n))
+    .select(gSchema.gt(at.renames, 0n))
     .project({
       forward: c.forward,
       fresh: c.fresh,
@@ -1050,7 +1050,7 @@ const gradingResponseRenamesOf = (at: GradingTerms) => (r: QtiRule) => {
       old: c.old,
       renameKind: c.renameKind,
     })
-    .select(g.gt(at.renamedResponses, 0n))
+    .select(gSchema.gt(at.renamedResponses, 0n))
     .project({ copy: c.copy, fresh: c.fresh, old: c.old, renameKind: c.renameKind });
 };
 
@@ -1067,7 +1067,7 @@ const gradingRepairsOf = (at: GradingTerms) => (r: QtiRule) => {
       number: at.number,
       repair: c.repair,
     })
-    .select(g.gt(at.repairs, 0n))
+    .select(gSchema.gt(at.repairs, 0n))
     .project({ repair: c.repair });
 };
 
@@ -1245,7 +1245,7 @@ const rubricRowsOf = (document: DocumentTerms) => (r: QtiRule) => {
  * key, or the key withdrawn, which the old service answered 404 for a grading of its current
  * version. An outside grader's source is {@link sourceOf}'s.
  */
-export const gradingReadOf = g
+export const gradingReadOf = gSchema
   .query("gradingReadOf", qti)
   .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier })
   .rule((r, p) => {
@@ -1292,7 +1292,7 @@ export const gradingReadOf = g
       gapRenames: (child, row) =>
         child
           .rule(gradingGapsOf(row))
-          .orderBy((h) => [g.asc(h.response), g.asc(h.gap), g.asc(h.place)]),
+          .orderBy((h) => [gSchema.asc(h.response), gSchema.asc(h.gap), gSchema.asc(h.place)]),
       versionRepairs: (child, row) => child.rule(gradingRepairsOf(row)),
       rubrics: (child, row) =>
         child.rule(rubricRowsOf(row)).nest(
@@ -1304,10 +1304,10 @@ export const gradingReadOf = g
             kOfN: (grand, found) => grand.rule(rubricKOfNOf(found)),
             caps: (grand, found) => grand.rule(rubricCapsOf(found)),
           },
-          g.many,
+          gSchema.many,
         ),
     },
-    g.many,
+    gSchema.many,
   );
 
 /**
@@ -1315,9 +1315,9 @@ export const gradingReadOf = g
  * against version N, also one a later write replaced or of a deleted item, so no standing is read.
  * No row: no such key, or no version N kept (404).
  */
-export const gradingReadAt = g
+export const gradingReadAt = gSchema
   .query("gradingReadAt", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: g.natural })
+  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: gSchema.natural })
   .rule((r, p) => {
     const { v, t } = r.vars({ v: VersionDocument, t: Content });
     return r
@@ -1356,7 +1356,7 @@ export const gradingReadAt = g
       gapRenames: (child, row) =>
         child
           .rule(gradingGapsOf(row))
-          .orderBy((h) => [g.asc(h.response), g.asc(h.gap), g.asc(h.place)]),
+          .orderBy((h) => [gSchema.asc(h.response), gSchema.asc(h.gap), gSchema.asc(h.place)]),
       versionRepairs: (child, row) => child.rule(gradingRepairsOf(row)),
       rubrics: (child, row) =>
         child.rule(rubricRowsOf(row)).nest(
@@ -1368,18 +1368,18 @@ export const gradingReadAt = g
             kOfN: (grand, found) => grand.rule(rubricKOfNOf(found)),
             caps: (grand, found) => grand.rule(rubricCapsOf(found)),
           },
-          g.many,
+          gSchema.many,
         ),
     },
-    g.many,
+    gSchema.many,
   );
 
 /**
  * The choice renames of one kept item version: what a grading and PowerPath's rewrite read.
  */
-export const choiceRenamesOf = g
+export const choiceRenamesOf = gSchema
   .query("choiceRenamesOf", qti)
-  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: g.natural })
+  .params({ kind: DocumentRoot.one, identifier: DocumentIdentifier, number: gSchema.natural })
   .rule((r, p) => {
     const { c } = r.vars({ c: ChoiceRename });
     return r
@@ -1410,7 +1410,7 @@ export const choiceRenamesOf = g
 const changeKeyParams = {
   kind: DocumentRoot.one,
   identifier: DocumentIdentifier,
-  seq: g.natural,
+  seq: gSchema.natural,
 } as const;
 
 /**
@@ -1418,7 +1418,7 @@ const changeKeyParams = {
  * at its call alone. v1 served the relation itself as the member (`g.answered(DocumentMetadata)`),
  * read by its key.
  */
-export const metadataAt = g
+export const metadataAt = gSchema
   .query("metadataAt", qti)
   .params(changeKeyParams)
   .rule((r, p) => {
@@ -1445,7 +1445,7 @@ export const metadataAt = g
  * alone. v1 served the relation itself as the member (`g.answered(DocumentOwner)`), read by its
  * key.
  */
-export const ownerAt = g
+export const ownerAt = gSchema
   .query("ownerAt", qti)
   .params(changeKeyParams)
   .rule((r, p) => {
@@ -1466,7 +1466,7 @@ export const keyReads = [metadataAt, ownerAt] as const;
  */
 const keysParams = {
   kind: DocumentRoot.one,
-  keys: g.relationParam({ identifier: DocumentIdentifier }),
+  keys: gSchema.relationParam({ identifier: DocumentIdentifier }),
 } as const;
 
 /**
@@ -1474,7 +1474,7 @@ const keysParams = {
  * latest change with its version (which a withdrawal and a revival state), and nested the owner and
  * the metadata value in force. A key with no row is missing.
  */
-export const documentsOf = g
+export const documentsOf = gSchema
   .query("documentsOf", qti)
   .params(keysParams)
   .rule((r, p) => {
@@ -1497,7 +1497,7 @@ export const documentsOf = g
       .project({
         hasMetadata: c.hasMetadata,
         hasOwner: c.hasOwner,
-        hasTools: g.bool.of(false),
+        hasTools: gSchema.bool.of(false),
         identifier: k.identifier,
         kind: p.kind,
         metadataSeq: c.metadataSeq,
@@ -1514,14 +1514,14 @@ export const documentsOf = g
       owner: (child, key) => child.rule(ownerOf(key)),
       metadata: (child, key) => child.rule(metadataOf(key)),
     },
-    g.many,
+    gSchema.many,
   );
 
 /**
  * The standing of each of several keys of one kind, one statement: an item write's check that each
  * stimulus it names is live (TimeBack's 422), and a section edit's that each item it adds is.
  */
-export const standingsOf = g
+export const standingsOf = gSchema
   .query("standingsOf", qti)
   .params(keysParams)
   .rule((r, p) => {
@@ -1539,7 +1539,7 @@ export const standingsOf = g
  * key. Nothing else of the test: `/questions` serves the test's body from its {@link testReplyOf}.
  */
 const questionsTestOf = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(identifierParam)
     .rule((r, p) => {
@@ -1552,7 +1552,7 @@ const questionsTestOf = (name: string) =>
           standing: c.standing,
           version: c.version,
         })
-        .select(g.eq(c.standing, Standing.value.live))
+        .select(gSchema.eq(c.standing, Standing.value.live))
         .atom(VersionDocument, {
           identifier: p.identifier,
           kind: "test",
@@ -1669,11 +1669,11 @@ export const testItemsOf = questionsTestOf("testItemsOf").nest(
             bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
             metadata: (grand, row) => grand.rule(metadataOf(row)),
           },
-          g.many,
+          gSchema.many,
         )
-        .orderBy((h) => [g.asc(h.start)]),
+        .orderBy((h) => [gSchema.asc(h.start)]),
   },
-  g.many,
+  gSchema.many,
 );
 
 /**
@@ -1743,11 +1743,11 @@ export const testItemListingsOf = questionsTestOf("testItemListingsOf").nest(
             bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
             metadata: (grand, row) => grand.rule(metadataOf(row)),
           },
-          g.many,
+          gSchema.many,
         )
-        .orderBy((h) => [g.asc(h.start)]),
+        .orderBy((h) => [gSchema.asc(h.start)]),
   },
-  g.many,
+  gSchema.many,
 );
 
 /**
@@ -1763,7 +1763,7 @@ export const testItemListingsOf = questionsTestOf("testItemListingsOf").nest(
  * of `LiveFeedback`'s key, one of `Feedback`'s, one of `FeedbackText`'s, and one of
  * `FeedbackQuestion`'s `(identifier, ordinal)` where it names a question.
  */
-export const feedbackOf = g
+export const feedbackOf = gSchema
   .query("feedbackOf", qti)
   .params({ identifier: FeedbackRef })
   .rule((r, p) => {
@@ -1814,5 +1814,5 @@ export const feedbackOf = g
             .project({ questionId: q.questionId });
         }),
     },
-    g.many,
+    gSchema.many,
   );

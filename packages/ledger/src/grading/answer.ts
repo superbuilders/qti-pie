@@ -16,7 +16,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { gradeAnswer, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
@@ -84,12 +84,12 @@ export interface AnswerRows extends Pick<
    * The answered item's package, the test's or the one a `qti-package:` item ref names (spec
    * reading `package-item-ref`).
    */
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   /**
    * The sitting's test's package.
    */
-  readonly testPackage: g.Sha256;
+  readonly testPackage: gSchema.Sha256;
 }
 
 /**

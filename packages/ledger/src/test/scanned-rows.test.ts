@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type * as R from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import { assert, describe, it } from "@effect/vitest";
 import { scannedRows } from "#ledger/test/scanned-rows.ts";
 
@@ -20,7 +20,7 @@ import { scannedRows } from "#ledger/test/scanned-rows.ts";
  * @param children - Its children.
  * @returns The node.
  */
-const executed = (nodeType: string, rows: number, children: readonly R.PlanNode[]): R.PlanNode => ({
+const executed = (nodeType: string, rows: number, children: readonly gRun.PlanNode[]): gRun.PlanNode => ({
   children,
   loops: 1,
   nodeType,
