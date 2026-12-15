@@ -108,8 +108,9 @@ export const formKinds = [
  *   ledger's `RubricVersion`), never the roster's.
  * @param root - The installation's root, which names its layers (`${root}_registry_roster`,
  *   `${root}_registry`).
- * @returns The registry's level, over the roster's, with `declarations`: the roster's layer and every query its
- *   relations read, which no level record carries.
+ * @returns The registry's level, over the roster's, with `declarations`: its base's, the roster's layer, its own,
+ *   and every query its relations read, what the instantiating module exports in its one array of every level's
+ *   declarations, so grizzle's descOf reaches each.
  */
 export const registryOf = <const Root extends string>(
   root: Root,
@@ -1018,12 +1019,27 @@ export const registryOf = <const Root extends string>(
   );
 
   /**
-   * The declarations the level builds that no level record carries, its base's first: the roster's layer, and every
-   * query its relations read.
+   * The registry's own level, over the roster's.
+   */
+  const level = levelOver(layerName(root, "registry"), [RegistryRoster], [
+    OutsideProfile,
+    BoundOperator,
+    RecordedApplication,
+    ApplicationResponse,
+    ApplicationDefault,
+    ApplicationLiteral,
+    CatSectionEngine,
+    UnrosteredEngine,
+  ], []);
+
+  /**
+   * The declarations the level builds, its base's first: the roster's layer, its own, and every query its relations
+   * read.
    */
   const declarations: ReadonlyArray<Declaration> = [
     ...qti.declarations,
     RegistryRoster.layer,
+    level.layer,
     operatorDefinitions,
     boundOperators,
     operandSlots,
@@ -1037,16 +1053,7 @@ export const registryOf = <const Root extends string>(
   ];
 
   return {
-    ...levelOver(layerName(root, "registry"), [RegistryRoster], [
-      OutsideProfile,
-      BoundOperator,
-      RecordedApplication,
-      ApplicationResponse,
-      ApplicationDefault,
-      ApplicationLiteral,
-      CatSectionEngine,
-      UnrosteredEngine,
-    ], []),
+    ...level,
     /**
      * The roster's enumerations, by name: types, not relations, so no layer lists them, and a
      * level built on the registry reads them here (`catRegistrationsOf` reads `CatEngine`).
