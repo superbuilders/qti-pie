@@ -1,8 +1,33 @@
+/**
+ * What an attempt's and a sitting's results are, derived and never stored, at the Delivery level
+ * over the ledger: which recorded applications an attempt's response processing still waits for,
+ * the Results Reporting status of each attempt, which sittings are final, and which of a sitting's
+ * outcome processing runs is in force. The values themselves are the ledger's, each its grade's: an
+ * attempt's values its snapshot's, its credit `AttemptCredit`, and a sitting's outcomes are its
+ * run's own rows (`TestOutcome<Single|Multiple|Ordered|Record>` beside `TestOutcomeRun`), matched
+ * on the run this module names in force, so no value is restated here.
+ *
+ * Results Reporting, Table 2.7.7 (SessionStatusEnum), the statuses of the item variables at the end
+ * of an attempt this delivery gives:
+ *
+ * - `pendingResponseProcessing`: "The value to use when the item variables represent the values of
+ *   the response variables after submission but before response processing has taken place. Again,
+ *   the outcomes are those assigned at the end of the previous attempt as they are awaiting
+ *   response processing." An attempt is pending until the statement that runs its response
+ *   processing records it (the ledger's `ProcessedAttempt`), which its grade does only once no
+ *   recorded application of the attempt waits for its evaluation (`PendingApplication`).
+ * - `final`: "The value to use when the item variables represent the values at the end of an attempt
+ *   after response processing has taken place."
+ *
+ * The enumeration's `initial` and `pendingSubmission` are an item session's before an attempt and a
+ * save's: no attempt has them. `pendingExternalScoring` is an external-scored outcome's, which no
+ * item this delivery serves holds. So {@link AttemptStatus} holds neither.
+ */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
-import type { partEndsOf } from "#ledger/part-ends.ts"
+import type { partEndsOf } from "#ledger/part-ends.schema.ts";
 import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
@@ -81,7 +106,7 @@ export const AttemptStatus = gSchema.unorderedEnumeration("AttemptStatus", [
  *   after every response processing that write completed, and no run follows it.
  *
  * @param ledger - The ledger level.
- * @param sittingEnds - Each sitting's end, its last part's (`#ledger/part-ends.ts` sittingEnds), the
+ * @param sittingEnds - Each sitting's end, its last part's (`#ledger/part-ends.schema.ts` sittingEnds), the
  *   query the level states once and passes on, since a relation of a level reads no derived
  *   relation of its own level.
  * @returns The roster, the derived relations, SittingFinal's laws, and every query built here (`declarations`).
@@ -136,7 +161,7 @@ export const resultRelationsOf = (
    * greatest instant, an attempt's instant being a clock of its item session (`ResponseSnapshot`'s
    * key), so the latest is the last committed. The attempt a review of the session shows and the
    * one a reader of a sitting's attempts as they stand reads, its values, credit and marks
-   * (`#ledger/attempt-rows.ts`) and the prior attempt a grade reads (`#ledger/grading/reads.ts`).
+   * (`#ledger/attempt-rows.ts`) and the prior attempt a grade reads (`#ledger/grading/reads.schema.ts`).
    * A fold, which grizzle computes at the keys of the sites that read it: read at two in one
    * statement, as the review's sitting and the marks' evaluation read it, at the union of their
    * keys (grizzle 46dd3d8a, whose reproduction is this review's), never derived whole.
@@ -155,7 +180,7 @@ export const resultRelationsOf = (
   /**
    * Each item session's latest processed attempt, with its item session's stage: the greatest
    * instant of its `ProcessedAttempt` rows, read as {@link LatestAttempt} is. What a part's end
-   * carries of a member it does not close or rebuild (`#ledger/grading/reads.ts`'s `carried`),
+   * carries of a member it does not close or rebuild (`#ledger/grading/reads.schema.ts`'s `carried`),
    * whose latest attempt may still be pending.
    */
   const LatestProcessed = gSchema.derivedRelation(
@@ -211,7 +236,7 @@ const ItemSessionStatusRules = gSchema
    * Each test session not yet ended (no `SittingEnd`), with its test: the sitting a take of that
    * test meets. At most one per child and test (its key, below): a second take while one stands
    * unended is a fact that did not happen, which the take's guard makes write nothing
-   * (`#ledger/sitting-queries.ts` unendedSittingsOf reads this relation) and which the key makes
+   * (`#ledger/sitting-queries.schema.ts` unendedSittingsOf reads this relation) and which the key makes
    * unrepresentable for any writer.
    */
   const UnendedSitting = gSchema.derivedRelation(

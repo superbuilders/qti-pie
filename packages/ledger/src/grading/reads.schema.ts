@@ -19,9 +19,9 @@
  *   `cat-selected-presented`), so its grade reads nothing of them;
  * - `parts`: its test's parts, each by its identifier and place;
  * - `ending`: the parts the end or the move would end now, each unended, by place;
- * - `closing`: the members their ends would submit now (`#ledger/sitting-queries.ts` closingOf, the
+ * - `closing`: the members their ends would submit now (`#ledger/sitting-queries.schema.ts` closingOf, the
  *   close rule the write holds its attempts to), by item document;
- * - `saves`: each item session's latest save with its values (`#ledger/saved-rows.ts`);
+ * - `saves`: each item session's latest save with its values (`#ledger/saved-rows.schema.ts`);
  * - `attempts`: each item session's latest attempt as it stands, processed or not, with its values
  *   (`#ledger/attempt-rows.ts`) and the save it submitted or its default submission: a member's
  *   prior, and a carried member's outcomes and responses;
@@ -970,7 +970,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
  * `#ledger/sitting-queries.schema.ts` closeReadsOf): the members, the save, attempt, count,
  * duration, context and pending rows of the sitting its row carries, which the CAT read attaches
  * too, for the run of the test's outcome processing a submission's report carries
- * (`#ledger/cat-reads.ts`), each member's latest attempt with where its processing stands and what
+ * (`#ledger/cat-reads.schema.ts`), each member's latest attempt with where its processing stands and what
  * it submitted in its head (`processing`, `submission`) and its own and its submitted save's values
  * attached.
  *
@@ -1130,7 +1130,7 @@ const learnerOf = (
  * The parts an end through the part `through` names (its `qti-test-part` identifier) would end in a
  * sitting of the source's, by their places: each of the source's parts (its parts query, of the
  * session's learner's sittings) of the sitting's test up to and including that one that has not
- * ended (`#ledger/sitting-programs.ts` endPart's).
+ * ended (`#ledger/sitting-programs.schema.ts` endPart's).
  *
  * @param queryName - The query's name.
  * @param delivery - The Delivery level.
@@ -1186,7 +1186,7 @@ export const partsThroughOf = <
 /**
  * The parts a move to the member whose item ref `next` names would end in a sitting of the
  * source's, by their places: each of the source's parts of the sitting's test before that member's
- * part that has not ended (`#ledger/sitting-programs.ts` crossedParts): the crossing, computed from
+ * part that has not ended (`#ledger/sitting-programs.schema.ts` crossedParts): the crossing, computed from
  * the read's own `next`, so the source's parts query names no member.
  *
  * @param queryName - The query's name.
@@ -1238,7 +1238,7 @@ export const partsBeforeOf = <
 
 /**
  * Whether a move to the member whose item ref the call's `item` names ends a part in a sitting of
- * the source's: the parts it would end (`#ledger/sitting-programs.ts` crossedParts,
+ * the source's: the parts it would end (`#ledger/sitting-programs.schema.ts` crossedParts,
  * {@link partsBeforeOf}), by place, read first, so a move that ends none reads nothing more (its
  * graded write is the move alone): one key probe of the sitting's test and of the member's item
  * ref, and one of each earlier part's end.
@@ -1281,7 +1281,7 @@ export const moveEndingOf = <
  * Whether an answer or a skip of the member whose item ref the call's `item` names, moving on to
  * the member `next` names, ends a part in a sitting of the source's: the parts the move would end,
  * by place ({@link moveEndingOf}), where the member answered is of an individual part, as the
- * answer's move ends them (`#ledger/sitting-programs.ts` answerAttempt); none where it is of a
+ * answer's move ends them (`#ledger/sitting-programs.schema.ts` answerAttempt); none where it is of a
  * simultaneous part, whose answer is no submission and whose move ends no part (Table 5.159.5,
  * "Submitted together" refusing its attempt alone).
  *
@@ -1339,7 +1339,7 @@ export const answerEndingOf = <
 /**
  * An end's read over a Delivery level: a sitting of the source's as the grade of an end through the
  * part the call's `part` names reads it, its `ending` the parts that end would end
- * (`#ledger/sitting-programs.ts` endPart, {@link partsThroughOf}) and its `closing` the members
+ * (`#ledger/sitting-programs.schema.ts` endPart, {@link partsThroughOf}) and its `closing` the members
  * their ends would submit: the close of the source's parts (`#ledger/sitting-queries.schema.ts`
  * closeReadsOf, its served form) restricted to the members of the parts this end ends. The close
  * rule judges each part alone (each of its rules a member of one part), so those are the members
@@ -1451,7 +1451,7 @@ export const endInputsOf = <
 /**
  * A move's read over a Delivery level: a sitting of the source's as the grade of a move to the
  * member whose item ref the call's `item` names reads it, its `ending` the parts the move would
- * end, every unended part before the member's (`#ledger/sitting-programs.ts` crossedParts,
+ * end, every unended part before the member's (`#ledger/sitting-programs.schema.ts` crossedParts,
  * {@link partsBeforeOf}), and its `closing` the members their ends would submit: a presentation's
  * (`presentGraded`), and an answer's or a skip's with its `next` (`#ledger/grading/answer.ts`). Its
  * learner is the session's, and its `readAt` the database's clock at the read ({@link
@@ -1699,7 +1699,7 @@ export const answerInputsOf = <N extends string, S extends gSchema.AnyQueryProgr
  * `path` in a sitting of the source's (an item stage's key, the session's learner's), that is an
  * item stage (`ItemStage`) and takes another attempt (`ItemSessionOpen`, under the stage's
  * `StageControl`), so a session that takes no other attempt reads no row and its answer writes
- * nothing (`#ledger/grading/writes.ts` itemAnswerGradedOf). Its row: the stage's key, the item's
+ * nothing (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf). Its row: the stage's key, the item's
  * package and document, the stage's decision seed and the read's instant, the database's clock at
  * the read (H13). Attached to it, as the sitting answer read attaches them ({@link
  * answerInputsOf}): the session's `attempts` (its latest attempt, at most one row), its `count` and

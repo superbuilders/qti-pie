@@ -1,6 +1,6 @@
 /**
- * The terms of declarations that the schema (`#qti/qti/declarations.ts`,
- * `#qti/qti/interactions.ts`) and the importer (`#qti/import/overlays/declarations.ts`) both
+ * The terms of declarations that the schema (`#qti/qti/declarations.schema.ts`,
+ * `#qti/qti/interactions.schema.ts`) and the importer (`#qti/import/overlays/declarations.ts`) both
  * read: the XSD's attribute defaults. Each is a function of the attribute inventory's defaults
  * alone, as production's stored grammar holds them (`attributeDefaults`), so loading this module
  * builds no relation of the schema and loads no inventory.

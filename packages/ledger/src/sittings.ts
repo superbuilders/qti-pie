@@ -29,7 +29,7 @@
  *   action or in response to some expected event, such as the end of a test" (§4.6). A test's parts
  *   are one sequence, "the first item of the first section of the first test part … through to the
  *   last item of the last section of the last test part" (§5.98), so they end in that order, and
- *   the sitting's end is its last part's (`SittingEnd`, `#ledger/part-ends.ts`), derived, never
+ *   the sitting's end is its last part's (`SittingEnd`, `#ledger/part-ends.schema.ts`), derived, never
  *   stored.
  * - **Time limits** (§2.8.5, Table 7.40): "max-time … This is the maximum duration, in seconds,
  *   allocated to the test", and "The allow-late-submission attribute regulates whether a
@@ -52,8 +52,6 @@
  * containments and the `pred` chain of candidate sessions. Every law that reads a join is a rule
  * over a query of the level above, `#delivery.ts`.
  */
-export * from "#ledger/sittings.schema.ts"
-
 /**
  * A browser's reading as a value: a bigint, microseconds since the Unix epoch. A plain type: grizzle
  * Next brands no host value of a domain here (its generated module states each domain's alias), so

@@ -5,14 +5,14 @@ import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
 import type { Declaration } from "@qti-pie/qti/level.schema.ts"
 import { QtiIdentifier, identifierBytes } from "@qti-pie/qti/qti/limits.schema.ts"
 import { CatIncidentKind, CatInvalidRule, CatOperation, CatSectionEndBy, CodeMajor, CodeMinor, Severity } from "#ledger/cat/rosters.schema.ts"
-import type { CatIncidentKindTerm } from "#ledger/cat/rosters.ts"
+import type { CatIncidentKindTerm } from "#ledger/cat/rosters.schema.ts";
 import { catSectionOperationTerms } from "#ledger/cat/seam.schema.ts"
 import { anyText } from "#ledger/keys.schema.ts"
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
 
 /**
  * CAT 1.0's registrations' derived relations and the laws over their joins, for the Sessions level
- * (`#ledger/item-sessions.ts`), the first above the stored relations:
+ * (`#ledger/item-sessions.schema.ts`), the first above the stored relations:
  *
  * - **CatPoolAgreement** `(path, section, testPackage, n, r)`: read `r`'s items are, as a set,
  *   exactly the section's `AdaptivePoolItem` identifiers (reading `cat-pool-agreement`).

@@ -1,3 +1,9 @@
+/**
+ * The registry over an installation's QTI levels (`registryOf`, `#ledger/registry/levels.schema.ts`):
+ * its roster's constants and the views over pantry's content that read them.
+ *
+ * @module
+ */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import {
@@ -15,7 +21,7 @@ import {
   operandForms,
   profileReasons,
 } from "#ledger/registry/contract.schema.ts";
-import type { GraderVersion, Roster } from "#ledger/registry/contract.ts"
+import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
 import type { RubricsLevel } from "#ledger/rubrics.schema.ts";
 
 /**
@@ -862,7 +868,7 @@ export const registryOf = <const Root extends string>(
    * application "must be able to ignore or remove the unsupported data"; §4.4, it may "leave the
    * exchangeable materials unaltered, but not implement the unsupported features"). It refuses
    * nothing: pantry admits every valid document, and the grader serves for credit only an item with
-   * no row here (`#ledger/servable.ts` Servable, of the delivery level), so an operator outside
+   * no row here (`#ledger/servable.schema.ts` Servable, of the delivery level), so an operator outside
    * the roster, or one whose operands its contract does not admit, never yields a silent score.
    *
    * - `unregisteredOperator`: a `qti-custom-operator` whose `definition` is unwritten or no

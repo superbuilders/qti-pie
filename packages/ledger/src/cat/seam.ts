@@ -38,8 +38,6 @@ import { Context } from "effect";
  */
 import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, severityTerms, codeMinorTerms } from "#ledger/cat/seam.schema.ts"
 import type { catSectionOperationTerms, catSessionOperationTerms } from "#ledger/cat/seam.schema.ts"
-export * from "#ledger/cat/seam.schema.ts"
-
 export type CatOperationTerm = (typeof catOperationTerms)[number];
 
 export type CatSectionOperationTerm = (typeof catSectionOperationTerms)[number];

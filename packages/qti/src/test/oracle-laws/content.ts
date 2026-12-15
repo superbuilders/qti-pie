@@ -3,7 +3,7 @@
  * outcome, a template element's or a choice's template variable, a printed variable's variable and
  * integers, and a portable custom interaction's context variable, each resolved among the
  * declarations of the document that holds the reference's scope, as the schema resolves them
- * (`ContentReference`, `#qti/qti/interactions.ts`; `#qti/qti/overlay-queries/reference.ts`).
+ * (`ContentReference`, `#qti/qti/interactions.schema.ts`; `#qti/qti/overlay-queries/reference.ts`).
  *
  * A reference's scope is the assembly root whose declarations it names (spec readings
  * `fragment-placement` and `spliced-fragment`):

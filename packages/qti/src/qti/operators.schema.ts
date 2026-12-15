@@ -1,3 +1,12 @@
+/**
+ * The custom operator facts (design.md §(a), Neon r2 B-2): each `qti-custom-operator` call of an
+ * item's or a test's processing, its operands ranked from 1, as the registry's slots are, and each
+ * operand's variable or literal. The registry's bound operators, recorded applications and profile
+ * checks read them. Named `CustomOperatorCall` and `CustomOperatorOperand` so they meet none of the
+ * registry roster's `CustomOperator` and `OperatorOperand`.
+ *
+ * @module
+ */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"

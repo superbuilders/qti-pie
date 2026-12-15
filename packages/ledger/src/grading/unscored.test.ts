@@ -29,7 +29,7 @@ import { digestOf, programCache } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import { pendingMemberOf, takeOf } from "#ledger/grading/sitting-input.ts";
 import type { PendingRows } from "#ledger/grading/sitting-input.ts";
-import { operatorTagPrefix } from "#ledger/registry/operators.ts";
+import { operatorTagPrefix } from "#ledger/registry/operators.schema.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 
 /**

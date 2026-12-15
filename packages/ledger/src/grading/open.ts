@@ -8,7 +8,7 @@
  * an application's begun record and the grade cannot disagree, by construction.
  *
  * An application reads the sitting's rows with the attachments the grade's reads use
- * (`#ledger/grading/reads.ts` sittingReadsOf: `membersOf`, `contextsOf`), and the item's rows as
+ * (`#ledger/grading/reads.schema.ts` sittingReadsOf: `membersOf`, `contextsOf`), and the item's rows as
  * `itemRowsOf` reads them.
  *
  * @module

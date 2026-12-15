@@ -56,7 +56,8 @@ import {
 } from "#processing/alpha/timeback/response-reads.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { isQti } from "#processing/alpha/timeback/tree.ts";
-import { rubricBodyOf, rubricForms, rubricMisfit } from "#processing/rubric.ts";
+import { rubricBodyOf, rubricMisfit } from "#processing/rubric.ts";
+import { rubricForms } from "#processing/rubric.schema.ts";
 import type { Rubric, RubricForm } from "#processing/rubric.ts";
 import { hexOf, sha256, utf8Bytes } from "#processing/sha256.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";

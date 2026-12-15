@@ -36,8 +36,6 @@ import { regex } from "arkregex";
  * One criterion of a rubric version: its identifier and its top level.
  */
 import { rubricBodySource, rubricForms } from "#processing/rubric.schema.ts"
-export * from "#processing/rubric.schema.ts"
-
 export interface Criterion {
   readonly criterion: string;
   readonly top: number;

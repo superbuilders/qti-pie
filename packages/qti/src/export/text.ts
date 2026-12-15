@@ -11,8 +11,6 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
-export * from "#qti/export/text.schema.ts";
-
 /**
  * An attribute: its local name, its namespace name (`""` for none) and its value.
  */

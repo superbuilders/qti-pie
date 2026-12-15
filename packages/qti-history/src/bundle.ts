@@ -40,7 +40,7 @@ export interface BundleTarget {
 /**
  * A test's structure as its package stores it: each row of its parts, direct sections, item refs,
  * rules and outcome declarations, the fields a read serves (`StructurePart` and its kin of
- * `#qti-history/schema.ts`), without the package and path that key them. An item's or a stimulus's
+ * `#qti-history/schema.schema.ts`), without the package and path that key them. An item's or a stimulus's
  * is empty.
  */
 export interface BundleStructure {

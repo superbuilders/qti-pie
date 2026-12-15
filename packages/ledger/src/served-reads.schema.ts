@@ -1,5 +1,5 @@
 /**
- * The reads an item is opened from, `@qti-pie/ledger/served-reads.ts`: an item document of the
+ * The reads an item is opened from, `@qti-pie/ledger/served-reads.schema.ts`: an item document of the
  * database with what opening it reads ({@link itemRowsOf}), a test document with what opening its
  * rubric reads ({@link testRowsOf}), the files a document names that the application serves, a
  * read-aloud recording among them, and the stimuli an item's refs name, each with its own. Each is

@@ -10,7 +10,7 @@
  */
 import { regex } from "arkregex";
 import { element, int } from "@bjornpagen/testing/gen";
-import { identifierBytes } from "#qti/qti/limits.ts";
+import { identifierBytes } from "#qti/qti/limits.schema.ts";
 import {
   passageAt,
   replaceDrawn,

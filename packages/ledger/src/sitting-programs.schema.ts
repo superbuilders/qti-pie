@@ -13,8 +13,8 @@
  *   once. The take places and ranks the members before the test's first adaptive section alone: a
  *   place past one follows its engine's order, a pool item's written by the write that presents it
  *   and a later static member's by the write that ends the section's candidate session
- *   (`#ledger/test-laws.ts` "Members placed"). It reads no registration: an adaptive section's is
- *   the one usable when the candidate reaches it (`#ledger/cat-sessions.ts` CatSessionRequest). Its
+ *   (`#ledger/test-laws.schema.ts` "Members placed"). It reads no registration: an adaptive section's is
+ *   the one usable when the candidate reaches it (`#ledger/cat-sessions.schema.ts` CatSessionRequest). Its
  *   template processing is the TypeScript grade's and render's (`@qti-pie/processing` takeItem),
  *   under the seed it draws from the sitting's decision seed, and nothing of it is stored. The
  *   application binds `taken` to its query of what its decision wrote, in the stratum after it, its
@@ -43,7 +43,7 @@
  *   no second time.
  * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is
  *   `item`, ending every part the move leaves: the first stratum of the graded presentation
- *   (`#ledger/grading/writes.ts` presentGradedOf), every presentation's one path, never served
+ *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never served
  *   alone, since a part it ends is closed and graded in that write ("Ended on a read").
  * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
  *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
@@ -54,7 +54,7 @@
  *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
  *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
  *   names one: the rows of an answer and of a skip, which the graded answer write
- *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it, with
+ *   (`#ledger/grading/writes.schema.ts` answerGradedOf) writes once its TypeScript grade admitted it, with
  *   its sign of presence at `now`.
  * - `beaconTest` { sittings }: the open candidate session's presence beacon at `now`, the
  *   database's clock as the program reads it, the application's sign that its
@@ -81,11 +81,11 @@
  *   `skipTestItem` with `next`) ends every part it leaves itself, at its instant: parts are one
  *   sequence (§5.98), with nothing between them. No part's end is ever stored ungraded ("Ended on a
  *   read"): each program that may end a part is written only inside a graded write
- *   (`#ledger/grading/writes.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which closes
+ *   (`#ledger/grading/writes.schema.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which closes
  *   what each end submits, grades it, and settles the sitting once its last part has ended.
  *
  * `sittings` is the relation parameter every builder but the take reads
- * (`#ledger/sitting-queries.ts` sittingHeading, `{ stage }`, no learner: each rule's learner is the
+ * (`#ledger/sitting-queries.schema.ts` sittingHeading, `{ stage }`, no learner: each rule's learner is the
  * session's, pinned through the application's binding, `learnerPinOf`), which the application binds once per program to
  * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
  * names nothing of is unreachable, and every rule matches each with its test session. An item is
@@ -96,7 +96,7 @@
  * start. A response is the delivery level's to judge: one outside a candidate session, or arriving
  * past its part's run-out and the in-flight grace, is refused, naming "Inside a candidate session"
  * or "Response in time" (`#delivery.ts`), whoever writes it. Each program reads back what it wrote,
- * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.ts`
+ * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.schema.ts`
  * sittingStandingOf), so a caller maps an `unchanged` outcome in the call's own transaction.
  *
  * Builders over the delivery level: each builds a transition over the delivery level's layer,
@@ -153,7 +153,7 @@ import { learnerPinOf, type AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  * clocks a sign puts, `Presence`, `PresenceLatest`, `PresenceSessionLast` and `PartClock` its
  * write list names, and the stretch a roll banks. A save is its snapshot alone, of kind `save`; a
  * snapshot, a default submission and a grade's predecessor are the graded writes'
- * (`#ledger/grading/writes.ts` gradeWrites), which every role that writes a sitting's programs
+ * (`#ledger/grading/writes.schema.ts` gradeWrites), which every role that writes a sitting's programs
  * holds beside these, since every attempt is graded in the write that records it. A sign updates
  * those open relations in place, under the child's exclusive borrow (the learner's unit), so a
  * save, a presentation or an answer that overlaps a beacon of its sitting waits for it and reads
@@ -522,7 +522,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * of the last section of the last test part"), so the move into a later part is the end of every
    * part it leaves, written at the move's own instant, with nothing between them: no screen, no
    * call of its own. The graded write the move is part of closes what each end submits
-   * (`#ledger/grading/writes.ts` closeOf): in an individual linear part nothing, its member on
+   * (`#ledger/grading/writes.schema.ts` closeOf): in an individual linear part nothing, its member on
    * screen having its attempt already ("In turn": moving on submits, a skip with no response).
    */
   const crossedParts = gSchema
@@ -715,7 +715,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * Each member of a test with an adaptive section before it (`AdaptiveSection`), by its item
    * ref's place, `start`: what the take never places, since its place follows an engine's order
    * (a pool item's, its presentation's; a static member's, the end of the section's candidate
-   * session; `#ledger/test-laws.ts` "Members placed"). A pool item is after its own section, so
+   * session; `#ledger/test-laws.schema.ts` "Members placed"). A pool item is after its own section, so
    * every pool item is one.
    */
   const pastAdaptive = gSchema.query("pastAdaptive", delivery.layer).rule((r) => {
@@ -737,7 +737,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The ranks of the take's members in shuffling sections, by each member's item, its package and
    * its document, each with its section's place: each member's from its decision's seed over the
    * test's package and its item ref's identifier (the
-   * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
+   * `#ledger/ordering.schema.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
    * section in a draw of its own, the same at every read of the sitting.
    */
   const takenRanked = gSchema
@@ -1496,7 +1496,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * The candidate's move to the member `item` names, in its sitting's open candidate session, and
    * the end of every part the move leaves ({@link crossedParts}), at its instant: the graded
-   * presentation's first stratum (`#ledger/grading/writes.ts` presentGradedOf), never served alone.
+   * presentation's first stratum (`#ledger/grading/writes.schema.ts` presentGradedOf), never served alone.
    */
   const presentItem = gSchema
     .transition(delivery.layer)
@@ -2122,7 +2122,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * sitting through its last part, a forced end (§4.6: an attempt ends "in direct response to a
    * user action or in response to some expected event, such as the end of a test"). The end of the
    * test's last part is the sitting's (`SittingEnd`). What each end submits, its grade and the
-   * sitting's settling are the graded end's (`#ledger/grading/writes.ts` endPartGradedOf); a
+   * sitting's settling are the graded end's (`#ledger/grading/writes.schema.ts` endPartGradedOf); a
    * sitting with no part left to end writes nothing and answers `unchanged`.
    */
   const endPart = gSchema
@@ -2381,7 +2381,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * A response given and not submitted: a `save` snapshot with its values, which the delivery
    * level's laws hold inside a candidate session, in time, and to a member the candidate was shown
-   * ("Shown before saved", `#ledger/test-laws.ts`), so a save of a member never presented is
+   * ("Shown before saved", `#ledger/test-laws.schema.ts`), so a save of a member never presented is
    * refused, naming it, never stored for the end to drop. QTI's suspended values: "An item
    * session that enters the suspended state may have values for the response variables that have
    * yet to be submitted for response processing" (§2.2.4). The latest save of an item session is

@@ -1,3 +1,9 @@
+/**
+ * The rubric facts (design.md §(a), Neon r2 B-3): each rubric block's views with the scope that
+ * owns it, and each scorer rubric's id and use, which the registry's rubric operands read.
+ *
+ * @module
+ */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"

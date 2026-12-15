@@ -18,14 +18,16 @@ import { auroraLower, folded, TitleTooLong, titleBoundBreachOf } from "#qti-hist
 import { PromptTooLong, promptBoundBreachOf } from "#qti-history/list-facts.ts";
 import {
   foldGrowth,
+  nfcTextMaxBytes,
+  titleMaxBytes,
+} from "#qti-history/bounds.schema.ts";
+import {
   identifierFoldMaxBytes,
   identifierMaxBytes,
   listFoldMaxBytes,
-  nfcTextMaxBytes,
   promptFoldMaxBytes,
   promptMaxBytes,
-  titleMaxBytes,
-} from "#qti-history/schema.ts";
+} from "#qti-history/relations.schema.ts";
 
 /**
  * A text's UTF-8 bytes.

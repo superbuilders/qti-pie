@@ -53,8 +53,6 @@ import type {
  * multiple or an ordered of it), or any present value.
  */
 import { graderChecks } from "#processing/operator.schema.ts"
-export * from "#processing/operator.schema.ts"
-
 export type TypeSpec =
   | ValueType
   | { readonly base: BaseType; readonly cardinality: "single-or-container" }

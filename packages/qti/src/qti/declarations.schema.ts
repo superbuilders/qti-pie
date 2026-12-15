@@ -1,3 +1,11 @@
+/**
+ * The declaration facts of items and tests (design.md §(a), "Declaration and processing facts"):
+ * each variable declaration by its element's position, its type, an outcome's normal maximum and
+ * whether it is scored outside, and each item's mode. The extractor writes them under item and
+ * test documents alone (`processingRoots` of `#qti/qti/rosters.ts`).
+ *
+ * @module
+ */
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import { maxFloat8 } from "#qti/qti/limits.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"

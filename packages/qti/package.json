@@ -33,7 +33,6 @@
 		"./qti/configuration-media-policy.ts": "./src/qti/configuration-media-policy.ts",
 		"./qti/kinded-media-policy.ts": "./src/qti/kinded-media-policy.ts",
 		"./qti/limits.ts": "./src/qti/limits.ts",
-		"./qti/logins.ts": "./src/qti/logins.ts",
 		"./qti/logins.schema.ts": "./src/qti/logins.schema.ts",
 		"./qti/logins.schema.g.js": {
 			"types": "./src/qti/logins.schema.g.d.ts",

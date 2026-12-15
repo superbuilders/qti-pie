@@ -3,8 +3,8 @@
  * facts"): each custom operator and its operands, the registry's reads of a `qti-custom-operator`
  * (`CustomOperatorCall`, `CustomOperatorDefinition`, `CustomOperatorOperand`, `OperandVariable`,
  * `OperandLiteral`,
- * `#qti/qti/operators.ts`), and each rubric block's views and each scorer rubric's id and use
- * (`RubricBlockView`, `ScorerRubric`, `#qti/qti/rubrics.ts`), read from the document's
+ * `#qti/qti/operators.schema.ts`), and each rubric block's views and each scorer rubric's id and use
+ * (`RubricBlockView`, `ScorerRubric`, `#qti/qti/rubrics.schema.ts`), read from the document's
  * canonical tree, each at the `start` `walk` (`#qti/grammar/judge.ts`) numbers its element by.
  *
  * Each fact ports what the shredded store derived and the ledger's registry read, at commits
@@ -17,7 +17,7 @@
  * - An operand is an element child of the operator, ranked by its element rank (pantry
  *   `qti/overlay-queries/expression.ts` `operandRows`, `Node.elements`), here from 1 with no gap,
  *   as the registry numbers its slots (`registry/levels.ts` `OperatorOperand`, 1 to n) and the
- *   operator laws hold it (`#qti/qti/operators.ts`: an operand above rank 1 follows its
+ *   operator laws hold it (`#qti/qti/operators.schema.ts`: an operand above rank 1 follows its
  *   predecessor), so the registry's slot `n` is the operand of rank `n`. An element child that is
  *   no expression (the operator's foreign content, Table 5.37.5) is an operand of kind `other` and
  *   type `unknown`, as no `OperandOf` row typed it.
@@ -45,7 +45,7 @@
 import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
-import { rubricViewValues } from "#qti/qti/rosters.ts";
+import { rubricViewValues } from "#qti/qti/rosters.schema.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import {
   expressionTypings,
@@ -73,8 +73,8 @@ import type {
   CustomOperatorOperand,
   OperandLiteral,
   OperandVariable,
-} from "#qti/qti/operators.ts";
-import type { RubricBlockView, ScorerRubric } from "#qti/qti/rubrics.ts";
+} from "#qti/qti/operators.schema.ts";
+import type { RubricBlockView, ScorerRubric } from "#qti/qti/rubrics.schema.ts";
 
 /**
  * A document's processing facts, one array of rows per relation, each row stating its package.

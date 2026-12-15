@@ -15,7 +15,7 @@ import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
-import { customOperators } from "#ledger/registry/operators.ts";
+import { customOperators } from "#ledger/registry/operators.schema.ts";
 
 /**
  * Metis's AlphaTest grader version 1, its text as metis's roster writes it.

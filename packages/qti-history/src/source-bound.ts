@@ -1,5 +1,5 @@
 /**
- * The most bytes a stored source can hold, `SourceBytes.bytes`' bound (`#qti-history/schema.ts`),
+ * The most bytes a stored source can hold, `SourceBytes.bytes`' bound (`#qti-history/schema.schema.ts`),
  * derived from the bounds it rests on so that no sent document a write admits is refused by the
  * column's CHECK.
  *

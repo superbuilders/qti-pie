@@ -2,7 +2,7 @@
  * A package published to a delivery: pantry's rows of it and, beside them, the compile's verdict on
  * each of its items and tests (`CompileVerdict`, `#ledger/ledger.ts`), written by the one ChangeSet
  * that founds the package, so each is a fact of the content, sealed with it, which the delivery
- * reads to serve an item for credit (`#ledger/servable.ts`), and never computes again.
+ * reads to serve an item for credit (`#ledger/servable.schema.ts`), and never computes again.
  *
  * The verdict is `@qti-pie/processing`'s, the one compiler every grade runs (`compileItem` and
  * `compileTest`, as `#ledger/grading/programs.ts` compiles a stored document): each document is
@@ -39,7 +39,7 @@ import * as gRun from "@bjornpagen/grizzle/run";
 import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
-import { nameHexOf } from "@qti-pie/qti/qti/limits.ts"
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 
 
 import {
@@ -63,20 +63,17 @@ import { Effect, Option, Result } from "effect";
 import { textInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 
-import { publishedRubricRowsOf } from "#ledger/rubrics.ts"
+import { publishedRubricRowsOf } from "#ledger/rubrics.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
-import { RubricApplied } from "#ledger/rubrics.ts"
+import { RubricApplied } from "#ledger/rubrics.schema.ts";
 
 
 
 
-import { RubricUse } from "#ledger/rubrics.ts"
-
-
-export * from "#ledger/publication.schema.ts"
+import { RubricUse } from "#ledger/rubrics.schema.ts";
 
 
 /**

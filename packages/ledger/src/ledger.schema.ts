@@ -13,7 +13,7 @@ import { memberControlsOf } from "#ledger/member-controls.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
 import { BrowserReading, sittingTablesOf } from "#ledger/sittings.schema.ts"
-import type { compiledOutcomeOf } from "#ledger/ledger.ts"
+import type { compiledOutcomeOf } from "#ledger/ledger.ts";
 
 /**
  * The UTF-8 bytes a learner's text holds in the ledger's widest learner key, `SnapshotRecord`'s (child, stage,
@@ -319,7 +319,7 @@ export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] 
  *   responses after the last attempt (`allowReview`), and whether responses are validated
  *   (`validateResponses`). An item stage has no test whose scopes state them, so the application's
  *   decision states them, writing this beside the stage's item sessions, and the ledger derives
- *   what each session takes and shows from it (`#ledger/session-control.ts`); a test sitting holds
+ *   what each session takes and shows from it (`#ledger/session-control.schema.ts`); a test sitting holds
  *   none, its members' controls being its test's.
  * - **ResponseSnapshot**: the response and outcome values an item session held at an instant, the one
  *   header of its values, of a kind (`SnapshotKind`): an attempt, or a save, the response values
@@ -666,13 +666,13 @@ const SessionVariableNameRules = gSchema
    *
    * - **MemberControl**: each member's `max-attempts`, `show-feedback`, `show-solution` and
    *   `allow-review` in force, beside its item's package and document, what an item session is
-   *   delivered under, read by its test and that item (`#ledger/session-control.ts`
+   *   delivered under, read by its test and that item (`#ledger/session-control.schema.ts`
    *   ItemSessionControl).
    * - **ValidatedMember**: each individual ref whose `validate-responses` in force is true, whose
    *   answer the grade admits under it (`@qti-pie/processing` gradeAnswer's `validate`, read by
-   *   `#ledger/grading/reads.ts`).
+   *   `#ledger/grading/reads.schema.ts`).
    * - **UnlimitedMember**: each individual ref whose `max-attempts` in force is 0, whose item session
-   *   takes another attempt after each one (`#ledger/sitting-programs.ts` responseTarget).
+   *   takes another attempt after each one (`#ledger/sitting-programs.schema.ts` responseTarget).
    */
   const controls = memberControlsOf(qti);
   const MemberControl = gSchema.derivedRelation("MemberControl", (r) => {
@@ -964,7 +964,7 @@ const SessionVariableNameRules = gSchema
    * every such document of its package and writes this beside the package's rows, in the one
    * transaction that founds it (`#ledger/publication.ts`), so it is keyed by the package and sealed
    * with it ("Package sealed"): a fact of the content, known once it is published and never
-   * computed again. What the delivery serves for credit reads it (`#ledger/servable.ts`).
+   * computed again. What the delivery serves for credit reads it (`#ledger/servable.schema.ts`).
    */
   const CompileVerdict = named(
     "One verdict a document",
@@ -1549,7 +1549,7 @@ const SessionVariableNameRules = gSchema
   const catRegistrations = catRegistrationsOf(qti);
 
   /**
-   * The sittings' CAT 1.0 candidate sessions (`#ledger/cat-sessions.ts`): each sitting's passage
+   * The sittings' CAT 1.0 candidate sessions (`#ledger/cat-sessions.schema.ts`): each sitting's passage
    * through one adaptive section of its test.
    */
   const catSessions = catSessionsOf(qti, catRegistrations, sittings.tables, learnerUnit, learnerField);

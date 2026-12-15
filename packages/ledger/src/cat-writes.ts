@@ -1,9 +1,9 @@
 /**
  * What a CAT 1.0 engine's calls write of a sitting's candidate session (docs/cat/resources.md,
  * "ledger: candidate sessions"), two strata of the graded write that made the calls
- * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.ts` catAnswerGradedOf), its facts in
+ * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its facts in
  * the answer's first stratum and its reports after its grades, so they read the attempts and
- * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.ts`
+ * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.schema.ts`
  * catStartGradedOf), its facts in the start's stratum. The engine answers in process, a pure
  * synchronous function (`#ledger/cat/seam.ts`), so the shell around the grade calls it between the
  * write's read and the write itself (`#ledger/cat-step.ts`), and every claim, its call and its
@@ -31,13 +31,14 @@
  *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
  * - A pool item presented, and the static members past a session's end, take their places
  *   (`MemberPlace`, each with the place before it), and a shuffling section's members among them
- *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.ts` orderingRank of
+ *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts` orderingRank of
  *   the sitting's seed).
  *
  * @module
  */
 import type * as gRun from "@bjornpagen/grizzle/run";
-import type { CatOutcomeIgnoreCauseTerm, CatSessionEndBy } from "#ledger/cat/rosters.ts";
+import type { CatOutcomeIgnoreCauseTerm } from "#ledger/cat/rosters.ts";
+import type { CatSessionEndBy } from "#ledger/cat/rosters.schema.ts";
 import type {
   BaseTypeTerm,
   CardinalityTerm,
@@ -49,8 +50,6 @@ import type {
   ViewTerm,
 } from "#ledger/cat/seam.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
-export * from "#ledger/cat-writes.schema.ts";
-
 /**
  * A row of a session the call's sitting holds, by its section's place.
  */

@@ -11,14 +11,14 @@
  *   beyond it a test of one part or of several taken in document order (§5.98: "The sequence starts
  *   with the first item of the first section of the first test part and continues through to the
  *   last item of the last section of the last test part"), each part ended in turn
- *   (`#ledger/part-ends.ts`), which neither selects, branches nor conditions, orders only by a
+ *   (`#ledger/part-ends.schema.ts`), which neither selects, branches nor conditions, orders only by a
  *   section's shuffle, of a section of item refs none of which is fixed, its ordering extended by
  *   no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and MemberPlace;
  *   QTI's OrderingDType admits a foreign attribute only as its declaration validates it strictly,
  *   and pantry holds no such declaration, so it admits none), and controls item sessions only as
  *   `#ledger/member-controls.ts` reads them (each setting inherited from the nearest scope that
  *   writes it, its part, its sections, its item ref; show-feedback and show-solution at any scope,
- *   what a served item shows of them `#ledger/session-control.ts`'s; an item ref of an individual
+ *   what a served item shows of them `#ledger/session-control.schema.ts`'s; an item ref of an individual
  *   part may set `validate-responses` true and `max-attempts` 0 on its own control; allow-comment
  *   stays false, allow-skipping true and max-attempts at most 1), holds a rubric block only on the
  *   test and its parts, never on a section, and prints no variable in one (reading
@@ -57,7 +57,7 @@
  *   at the take by AfA PNP 3.0's one function; and its run-out (`PartRunOut`), the instant its
  *   counted time reaches the limit, one probe of its clock, the part's end "by time", derived at
  *   read, written by no timer.
- * - Each item session's control and whether it takes another attempt (`#ledger/session-control.ts`):
+ * - Each item session's control and whether it takes another attempt (`#ledger/session-control.schema.ts`):
  *   a member's from its test, an item stage's from the `StageControl` the application's decision
  *   states, the one statement of what a served item takes and shows.
  * - The laws of a sitting's responses: every response snapshot of a sitting's item session, a save or
@@ -78,14 +78,6 @@
  * of the sitting's clock, read as the bigint it is (`Type.base`).
  */
 import { PieceStart, PieceEnd, LastBeacon } from "#ledger/delivery.schema.ts"
-export * from "#ledger/delivery.schema.ts"
-
-
-
-
-
-
-
 /**
  * A sitting's last beacon ({@link LastPresence}): the last microsecond of a window, one before its
  * end, so never past the last microsecond of the clock's top; its lower end the one before a

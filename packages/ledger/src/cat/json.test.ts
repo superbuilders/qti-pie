@@ -48,7 +48,7 @@ import {
   submitResultsOutJson,
 } from "#ledger/cat/json.ts";
 import type { CatJsonObject, CatJsonReason, Decoded } from "#ledger/cat/json.ts";
-import { codeMajorTerms, severityTerms } from "#ledger/cat/seam.ts";
+import { codeMajorTerms, severityTerms } from "#ledger/cat/seam.schema.ts";
 import type {
   AssessmentResult,
   CatInvalidRuleTerm,

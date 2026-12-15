@@ -15,7 +15,7 @@
  *   by the value of the completion-status built-in outcome variable"; any other's under
  *   max-attempts 0, "A value of 0 indicates no limit", and else while the attempts `numAttempts`
  *   counts are fewer than its max-attempts (Table 7.19.1); and none of a member whose part has
- *   ended (`#ledger/part-ends.ts`), since the end of its part is the "expected event, such as the
+ *   ended (`#ledger/part-ends.schema.ts`), since the end of its part is the "expected event, such as the
  *   end of a test" after which no attempt is taken (§4.6), its interactions disabled (§5.79). A
  *   session with no row is closed.
  * - **ItemStageSession** `(child, stage)`: each stage that serves an item session and is no test
@@ -61,7 +61,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
   const { ItemMode, ItemSession, MemberControl, StageControl, TestSession } = ledger.relations;
 
   /**
-   * Each item session of a member whose part has ended (`#ledger/part-ends.ts`): closed from its
+   * Each item session of a member whose part has ended (`#ledger/part-ends.schema.ts`): closed from its
    * part's end on, whatever its attempts.
    */
   const endedMembersQuery = endedMembersOf("endedMembers", ledger);

@@ -19,7 +19,7 @@ import { testLawsOf } from "#ledger/test-laws.schema.ts"
  * InFlightGrace: how long after a timed part's run-out a response may still arrive, by the
  * database's stamp, in microseconds, ten seconds. The database is the clock: what arrives by the
  * run-out and this grace is admitted, the latest save winning, and what arrives after it is
- * refused, so the end submits the latest save admitted (`#ledger/sitting-queries.ts`, the close
+ * refused, so the end submits the latest save admitted (`#ledger/sitting-queries.schema.ts`, the close
  * rule); the browser's reading `given` (`BrowserReading`) is evidence and admits nothing.
  * allow-late-submission refuses "a candidate's response that is beyond the max-time" (Table
  * 7.40.3); a response the candidate made within it and still in flight is no such response, and the
@@ -61,7 +61,7 @@ export const PieceEnd = named(
 );
 
 /**
- * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`):
+ * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.schema.ts`):
  * `${root}_sessions`, then `${root}_delivery` over it, so one factory serves every installation
  * that composes it.
  *
@@ -114,20 +114,20 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
 
   /**
    * A sitting's parts in turn and their ends, and the sitting's end, its last part's
-   * (`#ledger/part-ends.ts`).
+   * (`#ledger/part-ends.schema.ts`).
    */
   const parts = partEndsOf(ledger);
   const { sittingEnds } = parts;
 
   /**
-   * Each presentation made while its part was open (`#ledger/part-ends.ts`): what the linear laws
+   * Each presentation made while its part was open (`#ledger/part-ends.schema.ts`): what the linear laws
    * read, so a presentation after its part's end is refused by "Ended part never presented" alone.
    */
   const openPresented = openPresentationsOf("openPresented", ledger);
 
   /**
    * Each item session's control, a member's from its test and an item stage's from its stage, and
-   * whether it takes another attempt (`#ledger/session-control.ts`).
+   * whether it takes another attempt (`#ledger/session-control.schema.ts`).
    */
   const sessionControls = sessionControlsOf(ledger);
 
@@ -313,7 +313,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * database's clock: the last sign of its last presence window ({@link PresenceSessionLast}, one
    * microsecond before the window's end, a window being `[first, last + 1 µs)`), or its start where
    * it holds none, two key probes. Every sign of presence takes one rule (a beacon, an entry, a
-   * resumption, a presentation, a save and an answer, `#ledger/sitting-programs.ts` presenceAt),
+   * resumption, a presentation, a save and an answer, `#ledger/sitting-programs.schema.ts` presenceAt),
    * and a window lies in its session ("Window in its session"). A session is charged up to its last
    * sign: the time after it, a closed tab's or a lost connection's, is no time the candidate used
    * (H10), and an end is no sign, so an administration's end of an abandoned sitting charges
@@ -528,7 +528,7 @@ const PartAllowanceRules = gSchema
    * instant (a sign is stamped by no clock, so a call that began after the end's may commit before
    * it), that sign's (`PartEnd.reach`, one past it). So every sign committed before an end lies by
    * its part's stop, and none after it lies before it: a sign committed after the end sees it, and
-   * its reading is clamped to the next part's start (`#ledger/sitting-programs.ts` presenceAt).
+   * its reading is clamped to the next part's start (`#ledger/sitting-programs.schema.ts` presenceAt).
    * One probe of the end by its key.
    */
   const partStops = gSchema.query("partStops", ledger.layer).rule((r) => {
@@ -583,7 +583,7 @@ const PartAllowanceRules = gSchema
 
   /**
    * {@link partStarts} as a relation: what the beacon reads the open part's start from
-   * (`#ledger/sitting-programs.ts` beaconTest), and the part clock's laws and readers.
+   * (`#ledger/sitting-programs.schema.ts` beaconTest), and the part clock's laws and readers.
    */
   const PartStart = gSchema.derivedRelation("PartStart", (r) => { const source = partStarts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
 
@@ -1848,7 +1848,7 @@ const SittingOrderRules = gSchema
    * instant where `strict` is false. Every pair is of the sitting's one clock, so its order is the
    * order the calls were committed. A sitting's end by the delivery's event (`event`) may be at a
    * candidate session's own start: a CAT 1.0 start that leaves nothing to present opens the
-   * sitting's session and ends the test in one write (`#ledger/grading/writes.ts`
+   * sitting's session and ends the test in one write (`#ledger/grading/writes.schema.ts`
    * catStartGradedOf; the coordinator's ruling C1); an end by the candidate is a call after its
    * session's start.
    */
@@ -1866,7 +1866,7 @@ const SittingOrderRules = gSchema
    * then. So one key probe a presentation, each way, states the law, where every earlier
    * presentation of the sitting would be read. The sitting's places are one chain through every
    * part, and a pair that crosses a part boundary is no pair of this relation: a part's order
-   * against the part before it is "Parts in turn" (`#ledger/part-ends.ts`), so a nonlinear part is
+   * against the part before it is "Parts in turn" (`#ledger/part-ends.schema.ts`), so a nonlinear part is
    * free within itself, and a linear part's first member needs no member of the part before it.
    * Both places and both members' part are matched before either presentation: from either
    * presentation a judge reads its member's place by its path, the other member's by place and

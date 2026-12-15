@@ -11,7 +11,7 @@
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import { regex } from "arkregex";
 import { reservedPrefixes } from "#qti-history/bounds.schema.ts";
-import type { SlotEncoding } from "#qti-history/schema.ts";
+import type { SlotEncoding } from "#qti-history/relations.schema.ts";
 
 /**
  * Whether a sent text holds a placeholder's namespace (`reservedPrefixes` of
@@ -44,7 +44,7 @@ export type SlotWriting = keyof typeof SlotEncoding.value;
 /**
  * A slot as every reply read delivers it, of either kind: where in its text it stands, in the
  * text's UTF-8 bytes from `from` up to `to` (the octets PostgreSQL stores, whose count it reads
- * without a pass over the text: `ReplyText` of `#qti-history/schema.ts`), and how its value is
+ * without a pass over the text: `ReplyText` of `#qti-history/schema.schema.ts`), and how its value is
  * written there.
  */
 export interface ReplySlot {

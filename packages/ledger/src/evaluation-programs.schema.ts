@@ -28,7 +28,7 @@
  * is a field. `grader` is the worker's own: the grader version whose prompt it rendered and sent. A
  * row records only a pending application (`PendingApplication`: demanded, no reply, its attempt not
  * processed): a redelivered reply finds nothing and records nothing. The grade the replies complete
- * is the graded evaluation write's (`#ledger/grading/writes.ts` evaluationGradedOf), which
+ * is the graded evaluation write's (`#ledger/grading/writes.schema.ts` evaluationGradedOf), which
  * sequences its TypeScript completion after `record`, in the same statement.
  *
  * @module

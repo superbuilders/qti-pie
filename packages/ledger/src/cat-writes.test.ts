@@ -11,7 +11,7 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { catStrataWrites } from "#ledger/cat-writes.ts";
+import { catStrataWrites } from "#ledger/cat-writes.schema.ts";
 
 describe("the CAT strata's claims", () => {
   it("name each relation once, claimed or not", () => {

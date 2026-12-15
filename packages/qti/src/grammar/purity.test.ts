@@ -370,8 +370,8 @@ describe("the test helpers", () => {
       [
         "test/oracle-laws.ts",
         [
-          'import type { Interaction } from "#qti/qti/interactions.ts";',
-          'import { entryPathBytes } from "#qti/qti/limits.ts";',
+          'import type { Interaction } from "#qti/qti/interactions.schema.ts";',
+          'import { entryPathBytes } from "#qti/qti/limits.schema.ts";',
           'import { lawTable } from "#qti/vocab/laws.ts";',
           'import { dataSsmlFaultIn } from "#qti/vocab/data-ssml.ts";',
           'const { itemInstances } = await import("#qti/qti/tests.ts");',

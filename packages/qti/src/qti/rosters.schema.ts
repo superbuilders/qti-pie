@@ -1,5 +1,5 @@
 import * as gSchema from "@bjornpagen/grizzle/schema";
-import type { ServedType } from "#qti/qti/rosters.ts"
+import type { ServedType } from "#qti/qti/rosters.ts";
 
 /**
  * Grizzle's contract `natural`, a bigint never below zero, with its law's entry: the type of every

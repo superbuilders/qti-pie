@@ -143,7 +143,7 @@ export const foreignTraitsOf = <Trait, E, R>(
 
 /**
  * The traits of the items of a batch's own packages, by package, as `itemTraitsOf` reads a stored
- * package's (`ItemTrait` of `#qti/qti/traits.ts`): `adaptive` and `templateProcessing` from an
+ * package's (`ItemTrait` of `#qti/qti/traits.schema.ts`): `adaptive` and `templateProcessing` from an
  * item's `ItemMode`, `upload` where it holds an upload interaction, `fileDeclaration` where it
  * declares a variable of base type `file`, and `unscored` where it declares no outcome `SCORE` of
  * single cardinality and base type float. A test of the batch that names an item of another

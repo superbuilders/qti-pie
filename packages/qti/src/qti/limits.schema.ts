@@ -1,7 +1,7 @@
 import * as gSchema from "@bjornpagen/grizzle/schema";
 import type { regex } from "arkregex"
 import { CharsPattern } from "#qti/qti/rosters.schema.ts"
-import type { nameBytes, textBoundOf, PackagePath } from "#qti/qti/limits.ts"
+import type { nameBytes, textBoundOf, PackagePath } from "#qti/qti/limits.ts";
 
 /**
  * The byte bound each bounded text field of the schema declares, by its descriptor: what

@@ -18,7 +18,7 @@
  *   for non-adaptive items" (Table 7.19.1; a delivered test refers to no adaptive item),
  *   show-feedback's and show-solution's "The default is 'false'" (Tables 7.19.2, 7.19.4), and
  *   allow-review's "The default is 'true'" (Table 7.19.3). What a served item shows of them is
- *   `#ledger/session-control.ts`'s and `#ledger/served-item.ts`'s.
+ *   `#ledger/session-control.schema.ts`'s and `#ledger/served-item.ts`'s.
  * - **Individual refs**: the item references of a part whose `submission-mode` is `individual`, the
  *   only refs whose own item-session-control a delivered test admits. QTI 3.0.1 limits
  *   `validate-responses` and `allow-skipping` to such parts: "The value of this attribute is only
