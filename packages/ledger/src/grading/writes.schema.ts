@@ -22,8 +22,8 @@
  *   `event`, beside the end's read, its pending members and their presented times, so the sitting
  *   settles and turns final in the same write.
  * - {@link closeOf}: what each part's end the write stored submits: an attempt for each member its
- *   end submits (the close rule, `#ledger/sitting-queries.ts` closeReadsOf), naming the save it
- *   submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
+ *   end submits (the close rule, `#ledger/sitting-queries.ts` closeReadsParamsOf), naming the save
+ *   it submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
  *   never copied, beside the end's read (`EndRead`, one a part's end: no part's end is stored
  *   ungraded, "Ended on a read") and its pending members (`EndPending`), and, at the sitting's end
  *   (`SittingEnd`, its last part's), its members' presented times (`EndDuration`); each attempt's
@@ -56,9 +56,9 @@ import { catStrataOf } from "#ledger/cat-writes.schema.ts";
 import { evaluationProgramsOf } from "#ledger/evaluation-programs.schema.ts";
 import { learnerPinOf, SnapshotKind } from "#ledger/ledger.schema.ts";
 import { PartEndBy } from "#ledger/sittings.schema.ts";
-import { sittingProgramsOf } from "#ledger/sitting-programs.schema.ts";
+import { responseTargetParamsOf, sittingProgramsOf } from "#ledger/sitting-programs.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
-import { closeReadsOf, partHeading, sittingHeading } from "#ledger/sitting-queries.schema.ts";
+import { closeReadsParamsOf, partHeading, sittingHeading } from "#ledger/sitting-queries.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
@@ -815,13 +815,13 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
  * What each part's end a write makes submits, over a Delivery level: the close stratum of a graded
  * write that may end parts. The ends it closes are the write's own: the parts of the call's
  * sittings ended with no read yet (`EndRead`), every one of them this write's, since every part's
- * end has its read ("Ended on a read"), where a stratum before this one stored them (an end
- * through a part, a presentation); and the parts the move to the call's `next` crosses
+ * end has its read ("Ended on a read"), where a stratum before this one stored them (an end through
+ * a part, a presentation); and the parts the move to the call's `next` crosses
  * (`#ledger/sitting-programs.ts` crossedParts), where this stratum is the answer's own, which ends
  * them, since a call stamps a response snapshot's instant in one stratum alone. Each is closed by
- * the close rule (`#ledger/sitting-queries.ts` closeReadsOf), each member it submits an attempt
- * the grade graded, beside each end's read and pending members and, at the sitting's end, each
- * member's presented time. A write that ends no part closes nothing and writes no read.
+ * the close rule (`#ledger/sitting-queries.ts` closeReadsParamsOf), each member it submits an
+ * attempt the grade graded, beside each end's read and pending members and, at the sitting's end,
+ * each member's presented time. A write that ends no part closes nothing and writes no read.
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and `next` and the grade's relation parameters:
@@ -835,7 +835,7 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
  */
 const closeOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const { closing } = closeReadsOf(delivery);
+  const { closing } = closeReadsParamsOf(delivery);
   const { crossedParts } = sittingProgramsOf(delivery);
   const nextHeading = { item: QtiIdentifier } as const;
 
@@ -1104,7 +1104,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
   const built = close.bind({ parts: unreadEnds });
 
   return declaring(built, [
-    closeReadsOf(delivery),
+    closeReadsParamsOf(delivery),
     sittingProgramsOf(delivery),
     unreadEnds,
     closedSave,
@@ -1446,9 +1446,10 @@ export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
  * values and the move (`#ledger/sitting-programs.ts` answerAttempt and snapshotValues, over the
  * call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
  * response the values in force hide holding none), which ends every part a move into a later part
- * leaves, a skip's default submission, and, after it, what each of those ends submits and the
- * grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and the
- * answer's sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the call's `now`).
+ * leaves, a skip's default submission, and, after it, what each of those ends submits and the grade
+ * of every attempt the write inserted, the answer's among them ({@link closeOf}), and the answer's
+ * sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the database's clock, the
+ * transaction's instant).
  *
  * @param delivery - The Delivery level.
  * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
@@ -1456,7 +1457,8 @@ export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
  */
 const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const { answerAttempt, presenceAt, responseTarget, snapshotValues } = sittingProgramsOf(delivery);
+  const { answerAttempt, presenceAt, snapshotValues } = sittingProgramsOf(delivery);
+  const responseTarget = responseTargetParamsOf(delivery);
 
   /**
    * A skip's default submission, of the response's item session ({@link responseTarget}), where
@@ -1497,7 +1499,12 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
     gradesOf(delivery).grades,
   );
 
-  return declaring(built, [sittingProgramsOf(delivery), closeOf(delivery), gradesOf(delivery)]);
+  return declaring(built, [
+    sittingProgramsOf(delivery),
+    responseTarget,
+    closeOf(delivery),
+    gradesOf(delivery),
+  ]);
 });
 
 /**
@@ -1506,7 +1513,7 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
  * admitted the answer: a refused one is never written.
  *
  * @param delivery - The Delivery level.
- * @returns The write, over the call's `sittings`, `item`, `given`, `next`, `now` and value lists,
+ * @returns The write, over the call's `sittings`, `item`, `given`, `next` and value lists,
  *   `submittedDefaults` (the session's item document, one row where the grade graded its defaults,
  *   a skip) and the grade's.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
@@ -1572,7 +1579,7 @@ export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
  * take (`#ledger/cat-step.ts` catOpenParamsOf, `#ledger/cat-reads.ts` catOpenInputsOf).
  *
  * @param delivery - The Delivery level.
- * @returns The write, over the call's `sittings`, `next`, `now`, the strata's parameters and the
+ * @returns The write, over the call's `sittings`, `next`, the strata's parameters and the
  *   finish's (`#ledger/cat-step.ts` CatStartParams).
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
