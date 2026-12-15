@@ -28,10 +28,11 @@
  * `publish`, writes the package's rows and its verdicts in one transaction: an
  * application lists it in its grizzle config's `logins`, and publishes each package with
  * `db.workload.publish.once(input)`, `input` {@link publishInputOf}'s, after putting its media in
- * its store, and reports the read-aloud refusals beside it (`readAloudRefused`). pantry's
- * `uploaderAppOf`'s login is the door only for an installation with no ledger: where the ledger is
- * installed, its `insertPackageWrite` alone founds a package with no verdict, which "Compiled at
- * publication" refuses as `refused` of kind `above` (`#ledger/publisher.db.test.ts`).
+ * its store, and reports the read-aloud refusals beside it (`readAloudRefused`). qti's own
+ * uploader login (`uploaderAppOf`), no export of qti, is installed only in qti's own local and test
+ * installations, which have no ledger: where the ledger is installed, a package founded by an
+ * `insertPackageWrite` alone has no verdict, which "Compiled at publication" refuses as `refused`
+ * of kind `above` (`#ledger/publisher.db.test.ts`).
  *
  * @module
  */
