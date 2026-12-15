@@ -1,24 +1,40 @@
 /**
- * The CPU a live PUT's version costs Node's event loop, held to its budget: the sent document's
- * read (`readSentXml` of `#qti-history/sent.ts`) and the version's facts (`publishFactsOf` of
- * `#qti-history/publish.ts`), over a fixed sample of items shaped as LearnWith's (paragraphs,
- * emphasis, `&nbsp;`, four choices, feedback), each measured as a multiple of crust's bare parse of
- * the text the markup pass hands it (`readXml` of `@qti-pie/crust/read.ts`, each `&nbsp;` written
- * as `&#160;`), taken in the same loop, so the machine's speed and its load divide out.
+ * A live PUT's version, held to its work: the sent document's read (`readSentXml` of
+ * `#qti-history/sent.ts`) and the version's facts (`publishFactsOf` of `#qti-history/publish.ts`),
+ * over a fixed sample of items shaped as LearnWith's (paragraphs, emphasis, `&nbsp;`, four
+ * choices, feedback), each counted where it works, as values returned beside the read and the
+ * facts, so no load on the machine moves the verdict.
  *
- * The bound, from first principles: a sent document is read in one pass of the parse (about 10 µs
- * a KB, its floor) and one walk of its tree for its JSON `content`; the markup pass before it is a
- * native search from opener to opener, and every other pass over the text (its declaration's cut,
- * its UTF-8, base64 and SHA-256, NFC) is native, about 1 µs a KB. So the read is about twice the
- * parse. Before lane HOT-PUBLISH it was 6 to 13 times the parse over this sample (a markup pass one
- * character at a time through Effect's `String`, an `Effect.gen` per element), and the publish
- * parsed the sent text a second time. Pantry's admission of the converted text is most of the
- * version (lane ADMIT-PERF), so the version's budget is a ceiling over its measured multiple, which
- * falls as admission's cost does.
+ * The bound, from first principles, for a sent text whose tree holds `E` elements and whose
+ * converted text admission reads as a tree of `E'` elements, `C'` nodes held by an element and
+ * `A'` attributes, beside the publish's manifest of one document (8 elements, 9 children and 5
+ * attributes):
  *
- * Each figure is user-mode CPU of this thread (`process.threadCpuUsage`), the testing library's
- * measure of work (its `cpu.ts`), the median over rounds after a warm-up, so the JIT has compiled
- * what it runs.
+ * - **The read** (`SentReadWork`) parses the text once (a second time only where the first refused a
+ *   text holding C0 control characters), scans each of the `E` elements once for a name the content
+ *   cannot store, and builds each once into its JSON `content`: 1, `E` and `E`. Every other pass
+ *   over the text (the markup pass, its declaration's cut, its UTF-8) is native and linear in its
+ *   length.
+ * - **The facts** (`PublishWork`) parse the converted text once beside admission, to read its
+ *   references (a second time only where an item's rubrics are compiled, which no sample item
+ *   holds), and admission's judge judges the manifest's and the document's trees: `E' + 8`
+ *   elements, `C' + 9` children, `A' + 5` attributes and `r_e·(E' + 8) + 2·r_d` rule calls
+ *   (`judgeWork`, held for the 1EdTech corpus by `admit.budget.test.ts`).
+ *
+ * Each call's work equals the bound its own trees state, counted by their shape alone (the read's
+ * root, and the tree admission's reader makes of the converted text, `canonicalOf`), and every
+ * round's work the first's. A second parse, a second walk or a second judgment is a count above
+ * the bound and fails; the retried parse of a text holding a control character witnesses that the
+ * count sees a second parse.
+ *
+ * The CPU time stays only as a coarse sanity check, each measure a multiple of crust's bare parse
+ * of the text the markup pass hands it (`readXml` of `@qti-pie/crust/read.ts`, each `&nbsp;`
+ * written as `&#160;`), taken in the same loop. The multiples move with the machine's load by more
+ * than a ratchet near them can hold: allocation-heavy work inflates more than the parse under
+ * contention. Each figure is user-mode CPU of this thread (`process.threadCpuUsage`) over all of
+ * its rounds after a warm-up, never one round's: a parse of a few dozen microseconds can read as
+ * none under contention, where the thread's clock advances by the scheduler's tick, and no
+ * multiple of none is a measure.
  *
  * @module
  */
@@ -28,30 +44,45 @@ import { int, map } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
+import type { Element } from "@qti-pie/crust/tree.ts";
+import type { JudgeWork } from "@qti-pie/qti/grammar/judge.ts";
+import { documentRules, elementRules } from "@qti-pie/qti/grammar/judge-rules.ts";
+import { canonicalOf } from "@qti-pie/qti/import/admit.ts";
+import { PackagePath } from "@qti-pie/qti/qti/limits.ts";
 import { Duration, Effect, Option } from "effect";
 import { noMungedStructure, type Munged } from "#qti-history/munged.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import { noMediaVerdicts, publishFactsOf } from "#qti-history/publish.ts";
 import { readSentXml } from "#qti-history/sent.ts";
+import type { SentReadWork } from "#qti-history/sent.ts";
+import type { PublishWork } from "#qti-history/publish.ts";
 
 /**
- * The most a sent document's read may cost, as a multiple of crust's parse of its text: one parse
- * and one walk of its tree, about twice the parse; measured at 1.8 to 2.5 times over the sample,
- * and 5.6 to 13.4 times before lane HOT-PUBLISH (2026-12-12), so a return to a pass a character at
- * a time fails it.
+ * A coarse ceiling on a sent document's read, as a multiple of crust's parse of its text: a sanity
+ * bound kept far from the noise, never the budget, which is the read's work count.
+ *
+ * @derivation ten times the most measured, 4.40
+ * @measure the CPU of 60 runs after 40 of each, over the sample, at seed 763711628
+ * @observed 2.3 to 2.9 alone, and 0.98 to 4.40 among sixteen copies of this suite at once
+ *   (2026-12-14); as the median of one run's readings, 5.81 among sixteen copies, where a ceiling
+ *   of 3 failed for the same code
  */
-const READ_BUDGET = 3;
+const READ_SANITY = 44;
 
 /**
- * The most a version's read and facts may cost, as a multiple of crust's parse of its text:
- * measured at 33 to 56 times over the sample, and 40 to 68 times before lane HOT-PUBLISH
- * (2026-12-12), pantry's admission most of it. Lower it as admission's cost falls.
+ * A coarse ceiling on a version's read and facts, as a multiple of crust's parse of its text: a
+ * sanity bound kept far from the noise, never the budget, which is the version's work count.
+ *
+ * @derivation ten times the most measured, 85.7
+ * @measure the CPU of 60 runs after 40 of each, over the sample, at seed 763711628
+ * @observed 41 to 49 alone, and 18.6 to 85.7 among sixteen copies of this suite at once
+ *   (2026-12-14); as the median of one run's readings, 72.5 and 87.5 among sixteen copies and 83
+ *   in the move gate's run, where a ceiling of 70 failed for the same code
  */
-const VERSION_BUDGET = 70;
+const VERSION_SANITY = 857;
 
 /**
- * How many times each measure runs before it is read, and how many readings its median is taken
- * over.
+ * How many times each measure runs before it is read, and how many runs its reading spans.
  */
 const WARM = 40;
 const ROUNDS = 60;
@@ -117,12 +148,13 @@ const mungedOf = (sent: string): Munged => ({
  * A live PUT's version of a sent item: its read, then its facts from the read's document.
  *
  * @param sent - The item's text.
- * @returns The facts.
+ * @returns The read and the facts.
  */
 const versionOf = (sent: string) =>
   Effect.gen(function* version() {
-    const { content, document } = yield* readSentXml(sent);
-    return yield* publishFactsOf(document, mungedOf(sent), {
+    const read = yield* readSentXml(sent);
+    const { content, document } = read;
+    const facts = yield* publishFactsOf(document, mungedOf(sent), {
       columns: Option.none(),
       identifier: "budget",
       kind: "item",
@@ -134,7 +166,93 @@ const versionOf = (sent: string) =>
       }),
       verdicts: noMediaVerdicts,
     });
+    return { facts, read };
   });
+
+/**
+ * The work a version did: its read's and its facts'.
+ */
+interface VersionWork {
+  readonly facts: PublishWork;
+  readonly read: SentReadWork;
+}
+
+/**
+ * The elements of a crust tree, counted by its shape: the element and each element below it.
+ *
+ * @param element - The tree's root.
+ * @returns How many elements it holds.
+ */
+const elementsIn = (element: Element): number =>
+  1 +
+  element.children.reduce(
+    (sum, child) => sum + (child.kind === "element" ? elementsIn(child) : 0),
+    0,
+  );
+
+/**
+ * A node of the tree admission's reader makes, as far as its shape tells its size: an element
+ * holds attributes and children, a character node neither.
+ */
+interface Shaped {
+  readonly _tag: string;
+  readonly attributes?: readonly unknown[];
+  readonly children?: readonly Shaped[];
+}
+
+/**
+ * Count an admitted tree's elements, element-held children and attributes, by its shape alone.
+ *
+ * @param node - The tree's root element.
+ * @returns Its size.
+ */
+const sizeOf = (
+  node: Shaped,
+): { readonly attributes: number; readonly children: number; readonly elements: number } => {
+  if (node.attributes === undefined || node.children === undefined) {
+    return { attributes: 0, children: 0, elements: 0 };
+  }
+
+  return node.children.map(sizeOf).reduce(
+    (sum, child) => ({
+      attributes: sum.attributes + child.attributes,
+      children: sum.children + child.children,
+      elements: sum.elements + child.elements,
+    }),
+    { attributes: node.attributes.length, children: node.children.length, elements: 1 },
+  );
+};
+
+/**
+ * The size of the manifest a publish of one document and no media admits beside it: `manifest`,
+ * `metadata`, `schema`, `schemaversion`, `organizations`, `resources`, `resource` and `file`; the
+ * two texts and the six element children held by an element; and the manifest's `identifier`,
+ * the resource's `identifier`, `type` and `href`, and the file's `href`.
+ */
+const manifestSize = { attributes: 5, children: 9, elements: 8 } as const;
+
+/**
+ * The work the bound states for a version of a sent text: the read's one parse and one scan and one
+ * build of each of its elements, and the facts' one parse of the converted text and the judge's
+ * one judgment of each node and attribute of the manifest's and the document's trees.
+ *
+ * @param root - The sent text's tree, as the read made it.
+ * @param admitted - The converted text's root, as admission's reader makes it.
+ * @returns The work.
+ */
+const boundOf = (root: Element, admitted: Shaped): VersionWork => {
+  const sent = elementsIn(root);
+  const document = sizeOf(admitted);
+  const elements = document.elements + manifestSize.elements;
+  const judge: JudgeWork = {
+    attributes: document.attributes + manifestSize.attributes,
+    children: document.children + manifestSize.children,
+    elements,
+    rules: elements * elementRules.length + 2 * documentRules.length,
+  };
+
+  return { facts: { judge, parses: 1 }, read: { parses: 1, scanned: sent, valued: sent } };
+};
 
 /**
  * This thread's user-mode CPU, in microseconds, read exactly (the testing library's
@@ -148,26 +266,25 @@ const workNow = (): number => {
 };
 
 /**
- * The median user-mode CPU of one run of `run`, over {@link ROUNDS} readings after {@link WARM}
+ * The user-mode CPU of {@link ROUNDS} runs of `run`, read once over all of them, after {@link WARM}
  * runs.
  *
  * @param run - What is measured.
- * @returns The median, in microseconds.
+ * @returns The CPU, in microseconds.
  */
-const medianOf = (run: () => void): number => {
+const cpuOf = (run: () => void): number => {
   for (let k = 0; k < WARM; k += 1) {
     run();
   }
-  const readings = Array.from({ length: ROUNDS }, () => {
-    const start = workNow();
+  const start = workNow();
+  for (let k = 0; k < ROUNDS; k += 1) {
     run();
-    return workNow() - start;
-  }).toSorted((left, right) => left - right);
-  return readings[Math.floor(ROUNDS / 2)] ?? Number.POSITIVE_INFINITY;
+  }
+  return workNow() - start;
 };
 
 describe("a live PUT's version", () => {
-  it.effect("costs at most its budget's multiple of crust's parse of the sent text", (ctx) =>
+  it.effect("does the work its bound states, one parse and one walk of each tree", (ctx) =>
     searched(
       ctx,
       exhaust(
@@ -179,23 +296,61 @@ describe("a live PUT's version", () => {
           literal: (paragraphs) => `${String(paragraphs)} paragraphs`,
           oracle: {
             kind: "specification",
-            name: "the read is one parse and one walk of the tree, about twice the parse (READ_BUDGET); the version at most VERSION_BUDGET times the parse",
+            name: "the read is one parse, one scan and one build of each element; the facts one parse of the converted text and one judgment of each node and attribute of its trees; the CPU at most READ_SANITY and VERSION_SANITY times the parse",
           },
           suite: "timeback/version-budget",
         },
         (paragraphs, c) =>
-          Effect.sync(() => {
+          Effect.gen(function* versionCase() {
             const sent = itemOf(documentNameOf("budget"), paragraphs);
             c.note(bandOf(utf8(sent).length));
+            const admitted = yield* canonicalOf({
+              bytes: utf8(mungedOf(sent).text),
+              path: PackagePath.make("item.xml"),
+            });
+            const works: VersionWork[] = [];
+            for (let round = 0; round < ROUNDS; round += 1) {
+              const { facts, read } = yield* versionOf(sent);
+              const work: VersionWork = { facts: facts.work, read: read.work };
+              assert.deepStrictEqual(
+                work,
+                boundOf(read.root, admitted.tree.root),
+                `the version's work at round ${String(round)}, its bound`,
+              );
+              works.push(work);
+            }
+            assert.deepStrictEqual(
+              works,
+              works.map(() => works[0]),
+              "every round's work is the first's",
+            );
+
             const passed = utf8(sent.replaceAll("&nbsp;", "&#160;"));
-            const parse = medianOf(() => Effect.runSync(readXml(passed)));
-            const read = medianOf(() => Effect.runSync(readSentXml(sent)));
-            const version = medianOf(() => Effect.runSync(versionOf(sent)));
-            const at = `${String(utf8(sent).length)} bytes: the parse ${String(parse)} µs, the read ${String(read)} µs, the version ${String(version)} µs`;
-            assert.isAtMost(read / parse, READ_BUDGET, `the read, ${at}`);
-            assert.isAtMost(version / parse, VERSION_BUDGET, `the version, ${at}`);
+            const parse = cpuOf(() => Effect.runSync(readXml(passed)));
+            const read = cpuOf(() => Effect.runSync(readSentXml(sent)));
+            const version = cpuOf(() => Effect.runSync(versionOf(sent)));
+            const at = `${String(utf8(sent).length)} bytes, ${String(ROUNDS)} runs each: the parse ${String(parse)} µs, the read ${String(read)} µs, the version ${String(version)} µs`;
+            assert.isAtMost(read / parse, READ_SANITY, `the read, ${at}`);
+            assert.isAtMost(version / parse, VERSION_SANITY, `the version, ${at}`);
           }),
       ),
     ),
+  );
+
+  it.effect(
+    "counts a second parse where the first refuses a text holding a control character",
+    () =>
+      Effect.gen(function* secondParse() {
+        const clean = itemOf(documentNameOf("budget"), 16);
+        const held = clean.replace("Paragraph 0", "Paragraph\u0001 0");
+        const once = yield* readSentXml(clean);
+        const twice = yield* readSentXml(held);
+        assert.deepStrictEqual(once.work, {
+          parses: 1,
+          scanned: elementsIn(once.root),
+          valued: elementsIn(once.root),
+        });
+        assert.deepStrictEqual(twice.work, { ...once.work, parses: 2 });
+      }),
   );
 });

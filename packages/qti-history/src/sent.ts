@@ -132,7 +132,45 @@ export type SentXml = Readonly<{
   root: Element;
   content: MetadataValue;
   document: SentDocument;
+  work: SentReadWork;
 }>;
+
+/**
+ * The work a sent document's read did, counted as it went: the measure of the read's cost that no
+ * load on the machine moves, which `version-budget.test.ts` holds to the bound the document's own
+ * tree states.
+ */
+export interface SentReadWork {
+  /**
+   * The parses of the text by crust (`readXml`): one, and a second only where the first refused a
+   * text holding C0 control characters, read again without them.
+   */
+  readonly parses: number;
+  /**
+   * The elements the check for a name the content cannot store scanned: each element once.
+   */
+  readonly scanned: number;
+  /**
+   * The elements built into the JSON `content`: each element once.
+   */
+  readonly valued: number;
+}
+
+/**
+ * A read's work as it counts it, held by the one read that counts.
+ */
+interface ReadTally {
+  parses: number;
+  scanned: number;
+  valued: number;
+}
+
+/**
+ * A tally of no work, for a read whose work no caller asks for.
+ *
+ * @returns The tally.
+ */
+const freshTally = (): ReadTally => ({ parses: 0, scanned: 0, valued: 0 });
 
 /**
  * One problem inside an otherwise well-formed write, as upstream's problem body lists it: its
@@ -370,10 +408,12 @@ export const markupPassOf = Effect.fnUntraced(function* markupPassOf(xml: string
  * Pass over the markup, then parse what it gives with crust, its refusal as upstream's sentence.
  *
  * @param xml - The text, its declaration cut.
+ * @param tally - The read's work, which the parse adds to.
  * @returns The document's root, or {@link XmlUnread}.
  */
-const readOnce = Effect.fnUntraced(function* readOnce(xml: string) {
+const readOnce = Effect.fnUntraced(function* readOnce(xml: string, tally: ReadTally) {
   const text = yield* markupPassOf(xml);
+  tally.parses += 1;
   const document = yield* readXml(new TextEncoder().encode(text)).pipe(
     Effect.mapError((refusal) =>
       refusal._tag === "ReaderRefusal"
@@ -419,13 +459,18 @@ export const isJsonList = (value: MetadataValue | undefined): value is readonly 
  * whose 400 upstream answered, since its JSON shape cannot hold it.
  *
  * @param root - The document's root.
+ * @param tally - The read's work, which each element scanned adds to.
  * @returns The element's name, none where no element below the root carries either name.
  */
-const unstorableOf = (root: Element): Option.Option<string> =>
-  Arr.findFirst(
-    Arr.map(elementsOf(root).slice(1), (element) => element.qname),
+const unstorableOf = (root: Element, tally: ReadTally): Option.Option<string> => {
+  const elements = elementsOf(root);
+  tally.scanned += elements.length;
+
+  return Arr.findFirst(
+    Arr.map(elements.slice(1), (element) => element.qname),
     (qname) => qname === "_" || qname === "_attributes",
   );
+};
 
 /**
  * Build one element's value in the stored `content`'s shape (upstream's `value`): its trimmed text
@@ -435,9 +480,11 @@ const unstorableOf = (root: Element): Option.Option<string> =>
  * ({@link unstorableOf} has refused the document first).
  *
  * @param element - The element.
+ * @param tally - The read's work, which each element valued adds to.
  * @returns Its value.
  */
-const valueOf = (element: Element): MetadataValue => {
+const valueOf = (element: Element, tally: ReadTally): MetadataValue => {
+  tally.valued += 1;
   const text = ownText(element);
   const hasText = !BLANK.test(text);
   const members: (readonly [string, MetadataValue])[] = [];
@@ -454,7 +501,7 @@ const valueOf = (element: Element): MetadataValue => {
   }
   const places = new Map<string, number>();
   for (const child of childElements(element)) {
-    const childValue = valueOf(child);
+    const childValue = valueOf(child, tally);
     const earlier = places.get(child.qname);
     if (earlier === undefined) {
       places.set(child.qname, members.length);
@@ -477,28 +524,44 @@ const valueOf = (element: Element): MetadataValue => {
 };
 
 /**
+ * Build a document's stored `content`, counting the elements it reads ({@link contentOf}).
+ *
+ * @param root - The document's root.
+ * @param tally - The read's work, which each element scanned and valued adds to.
+ * @returns The content, or the 400 of an element named `_` or `_attributes`.
+ */
+const tallyContentOf = Effect.fn("timeback.sent.contentOf")(function* tallyContentOf(
+  root: Element,
+  tally: ReadTally,
+) {
+  const unstorable = unstorableOf(root, tally);
+  if (Option.isSome(unstorable)) {
+    return yield* malformed(`An element named '${unstorable.value}' cannot be stored as content`);
+  }
+  return { [root.qname]: valueOf(root, tally) } satisfies MetadataValue;
+});
+
+/**
  * Build a document's stored `content`: `{ <root name>: <root's value> }`, as xml2js 0.5.0 shaped
  * it.
  *
  * @param root - The document's root.
  * @returns The content, or the 400 of an element named `_` or `_attributes`.
  */
-export const contentOf = Effect.fn("timeback.sent.contentOf")(function* contentOf(root: Element) {
-  const unstorable = unstorableOf(root);
-  if (Option.isSome(unstorable)) {
-    return yield* malformed(`An element named '${unstorable.value}' cannot be stored as content`);
-  }
-  return { [root.qname]: valueOf(root) } satisfies MetadataValue;
-});
+export const contentOf = (root: Element) => tallyContentOf(root, freshTally());
 
 /**
  * Read a document's tree as upstream's parse read it: its size held to 10 MB, its markup passed and
  * parsed, again without C0 control characters where the first read refused a text holding some.
  *
  * @param text - The document's text, its declaration cut.
+ * @param tally - The read's work, which each parse adds to.
  * @returns Its root, or {@link XmlUnread} with upstream's sentence.
  */
-export const readTree = Effect.fn("timeback.sent.readTree")(function* readTree(text: string) {
+const tallyTreeOf = Effect.fn("timeback.sent.readTree")(function* tallyTreeOf(
+  text: string,
+  tally: ReadTally,
+) {
   if (text.length * 3 > MAX_BYTES) {
     const bytes = new TextEncoder().encode(text).length;
     if (bytes > MAX_BYTES) {
@@ -507,34 +570,47 @@ export const readTree = Effect.fn("timeback.sent.readTree")(function* readTree(t
       });
     }
   }
-  return yield* readOnce(text).pipe(
+  return yield* readOnce(text, tally).pipe(
     Effect.catch((refused) => {
       const withoutControls = Str.replace(CONTROL_CHARACTERS, "")(text);
       return withoutControls.length === text.length
         ? Effect.fail(refused)
-        : readOnce(withoutControls);
+        : readOnce(withoutControls, tally);
     }),
   );
 });
 
 /**
- * Read a sent document: its declaration cut, its tree read, and its tree as its JSON `content`.
+ * Read a document's tree as upstream's parse read it ({@link tallyTreeOf}).
+ *
+ * @param text - The document's text, its declaration cut.
+ * @returns Its root, or {@link XmlUnread} with upstream's sentence.
+ */
+export const readTree = (text: string) => tallyTreeOf(text, freshTally());
+
+/**
+ * Read a sent document: its declaration cut, its tree read, and its tree as its JSON `content`,
+ * counting the work: one parse of its text and one scan and one build of each element.
  *
  * @param xml - The text the write sent.
- * @returns The text a version stores, its root and its content, or the 400 upstream answered.
+ * @returns The text a version stores, its root, its content and the read's work, or the 400
+ *   upstream answered.
  */
 export const readSentXml = Effect.fn("timeback.sent.readSentXml")(function* readSentXml(
   xml: string,
 ) {
   const text = withoutDeclaration(xml);
-  const root = yield* readTree(text).pipe(Effect.mapError((unread) => malformed(unread.why)));
-  const content = yield* contentOf(root);
+  const tally = freshTally();
+  const root = yield* tallyTreeOf(text, tally).pipe(
+    Effect.mapError((unread) => malformed(unread.why)),
+  );
+  const content = yield* tallyContentOf(root, tally);
   const document: SentDocument = {
     bytes: new TextEncoder().encode(xml),
     root: Option.some(root),
     [sentRead]: true,
   };
-  return { content, document, root, text } satisfies SentXml;
+  return { content, document, root, text, work: { ...tally } } satisfies SentXml;
 });
 
 /**

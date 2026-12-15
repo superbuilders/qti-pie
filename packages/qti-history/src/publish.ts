@@ -28,6 +28,7 @@ import { regex } from "arkregex";
 import { publishedRubricRowsOf } from "@qti-pie/ledger/rubrics.ts";
 import { elementOfText } from "@qti-pie/qti/export/text.ts";
 import { admitEntries } from "@qti-pie/qti/import/admit.ts";
+import type { JudgeWork } from "@qti-pie/qti/grammar/judge.ts";
 import { compileItem, rubricKey, rubricsOf } from "@qti-pie/processing";
 import type { Insert } from "@qti-pie/qti/import/extract.ts";
 import { extractorVersion, packageNameOf } from "@qti-pie/qti/import/extract.ts";
@@ -833,6 +834,23 @@ export const namedOf = (
   });
 
 /**
+ * The work a publish did beyond the read of the sent text, counted as it went: the measure of its
+ * cost that no load on the machine moves, which `version-budget.test.ts` holds to the bound the
+ * converted text's own tree states.
+ */
+export interface PublishWork {
+  /**
+   * The grammar judge's work over the package admission read (`QtiPackage.judgeWork`).
+   */
+  readonly judge: JudgeWork;
+  /**
+   * The publish's own parses of the converted text by crust, beside admission's: one, to read its
+   * references, and a second where an item's rubrics are compiled.
+   */
+  readonly parses: number;
+}
+
+/**
  * Every fact a publish of a new one-document package states of its version, from the bytes a writer
  * sent and munge's value of them: pantry's admission of the converted text (`qti`), the version's
  * Timeback facts (`timeback`), and the media bytes the caller puts in the bucket before the write
@@ -846,7 +864,8 @@ export const namedOf = (
  *   write, `sentDocumentOf` of TimeBack's stored `raw_xml` for a loaded version), parsed once.
  * @param munged - What munge made of them.
  * @param input - The version, its key and its texts beside the source.
- * @returns The facts, or {@link PublishRefused}, or pantry's refusal of the converted text.
+ * @returns The facts and the work stating them ({@link PublishWork}), or {@link PublishRefused}, or
+ *   pantry's refusal of the converted text.
  */
 export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* publishFactsOf(
   sent: SentDocument,
@@ -967,6 +986,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   if (targets.length !== externals.length || targets.length !== munged.references.length) {
     return yield* refused("references");
   }
+  let parses = 1;
   const converted = yield* readXml(utf8(munged.text)).pipe(
     Effect.mapError(() => refused("references")),
   );
@@ -1041,14 +1061,15 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   });
   const qti: Insert = programNamed(program, bundle).insert;
   const at = { package: bundle, path } as const;
-  const compiled =
-    munged.rubrics.length > 0 && input.kind === "item"
-      ? compileItem(
-          yield* elementOfText(program.documents[0]?.text ?? munged.text),
-          { sha256: gSchema.Sha256.toHex(document.digest) },
-          rubricsOf(munged.rubrics),
-        )
-      : undefined;
+  const compiles = munged.rubrics.length > 0 && input.kind === "item";
+  parses += compiles ? 1 : 0;
+  const compiled = compiles
+    ? compileItem(
+        yield* elementOfText(program.documents[0]?.text ?? munged.text),
+        { sha256: gSchema.Sha256.toHex(document.digest) },
+        rubricsOf(munged.rubrics),
+      )
+    : undefined;
   const rubrics = compiled === undefined || compiled.ok ? munged.rubrics : [];
   if (rubrics.length > 0) {
     const applied = new Set(rubrics.map(({ family, version }) => rubricKey(family, version)));
@@ -1313,6 +1334,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       ],
       testModes: listFacts.testModes,
     },
+    work: { judge: kept.judgeWork, parses } satisfies PublishWork,
   };
 });
 
