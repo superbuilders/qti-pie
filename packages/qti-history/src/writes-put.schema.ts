@@ -459,7 +459,7 @@ export const putAdvanced = gSchema
       setTools: p.setTools,
       testTools: p.testTools,
     });
-    const { c, t, f, s } = r.vars({ c: admitted, t: greatest, f: RevisionFloor, s: VersionSent });
+    const { c, t, f, s } = r.vars({ c: admitted, f: RevisionFloor, s: VersionSent, t: greatest });
     const newVersion = gSchema.ne(gSchema.sha256Of(gSchema.fromBase64(p.sentKey)), s.sent);
     const setsMetadata = r.semijoin(metadataChange, {});
     const claimsOwner = r.semijoin(ownerClaim, {});
@@ -595,8 +595,8 @@ const putFactsOf = (reply: ReplyBody) =>
     .params({
       ...versionRows,
       ...decisionParams,
-      expected: gSchema.relationParam({ revision: gSchema.natural }),
       digest: putVersion.digest,
+      expected: gSchema.relationParam({ revision: gSchema.natural }),
       extractor: putVersion.extractor,
       name: putVersion.name,
       package: putVersion.package,
@@ -1025,7 +1025,7 @@ const putFactsOf = (reply: ReplyBody) =>
         }),
         u.insert(TestTool, (r) => {
           const { a, d } = decided(r);
-          const { t, s } = r.vars({ t: toolsChange, s: p.testTools });
+          const { t, s } = r.vars({ s: p.testTools, t: toolsChange });
           return d
             .select(a.setsTools)
             .atom(toolsChange, { tools: t.tools })
