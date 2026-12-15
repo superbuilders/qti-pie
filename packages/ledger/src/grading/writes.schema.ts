@@ -762,40 +762,48 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
 
 /**
  * What each part's end a write makes submits, over a Delivery level: the close stratum of a graded
- * write that may end parts. The ends it closes are the write's own: the parts of the call's
- * sittings ended with no read yet (`EndRead`), every one of them this write's, since every part's
- * end has its read ("Ended on a read"), where a stratum before this one stored them (an end through
- * a part, a presentation); and the parts the move to the call's `next` crosses
- * (`#ledger/sitting-programs.schema.ts` crossedParts), where this stratum is the answer's own,
- * which ends them, since a call stamps a response snapshot's instant in one stratum alone. Each is
- * closed by the close rule (`#ledger/sitting-queries.schema.ts` closeReadsParamsOf), each member it
- * submits an attempt the grade graded, beside each end's read and pending members and, at the
- * sitting's end, each member's presented time. A write that ends no part closes nothing and writes
- * no read.
+ * write that may end parts, in two forms by the ends it closes, each exactly the ends the write
+ * itself stores, so a write that ends no part closes nothing and writes no read:
+ *
+ * - `stored`: the parts of the call's sittings ended with no read yet (`EndRead`), every one of them
+ *   this write's, since every part's end has its read ("Ended on a read"), where a stratum before
+ *   this one stored them (an end through a part, a presentation, a show).
+ * - `answered`: an answer's, beside its attempt in its own stratum, the parts its move ends
+ *   (`#ledger/sitting-programs.schema.ts` answerEnds), read by the same rule its `PartEnd` is
+ *   (answerCrossings), gated on the answered member's item session taking another attempt: an
+ *   answer whose attempt a concurrent attempt's close refused ends no part and reads no end, so it
+ *   writes no row and reads back no snapshot (closed), where reading the parts the move crosses
+ *   alone, ungated, read an end its `PartEnd` never stored and was refused "Read of an end"
+ *   (`EndRead_child_stage_part_in_sittings`), the law that stays the database's guard.
+ *
+ * Each is closed by the close rule (`#ledger/sitting-queries.schema.ts` closeReadsParamsOf), each
+ * member it submits an attempt the grade graded, beside each end's read and pending members and,
+ * at the sitting's end, each member's presented time, beside an end the write closes: an end that
+ * lost the sitting's last part to a concurrent end closes nothing, so it stores no presented time
+ * the winner's end already holds.
  *
  * @param delivery - The Delivery level.
- * @returns The stratum, over the call's `sittings` and `next` and the grade's relation parameters:
- *   `closedSaves` (a member graded on a save, by item document, with the save's instant in
- *   microseconds, the one the grade read: the write names that save, so a later one is refused,
- *   "Graded its latest save"), `closedDefaults` (a member graded on its defaults), `endReads` (each
- *   part's end's read, by the part's place), `endPending` (each attempt an end's grade read as
- *   pending, by the part's place) and `endDurations` (at the sitting's end, each member's presented
- *   time).
- *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ * @returns The two strata, `stored` over the call's `sittings` and `answered` over its `sittings`,
+ *   `item` and `next`, each over the grade's relation parameters: `closedSaves` (a member graded on
+ *   a save, by item document, with the save's instant in microseconds, the one the grade read: the
+ *   write names that save, so a later one is refused, "Graded its latest save"), `closedDefaults`
+ *   (a member graded on its defaults), `endReads` (each part's end's read, by the part's place),
+ *   `endPending` (each attempt an end's grade read as pending, by the part's place) and
+ *   `endDurations` (at the sitting's end, each member's presented time).
+ *   Each carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-const closeOf = perLevel((delivery: DeliveryLevel) => {
+const closeFormsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const { closing } = closeReadsParamsOf(delivery);
-  const { crossedParts } = sittingProgramsOf(delivery);
-  const nextHeading = { item: QtiIdentifier } as const;
+  const { answerEnds } = sittingProgramsOf(delivery);
 
   /**
-   * Each part of the call's sittings the write ends: ended with no read, or crossed by the move to
-   * the call's `next`.
+   * Each part of the call's sittings ended with no read: the ends a stratum before the close
+   * stored.
    */
   const unreadEnds = g
     .query("unreadEnds", delivery.layer)
-    .params({ next: g.relationParam(nextHeading), sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const pin = learnerPinOf(delivery.learner);
@@ -809,17 +817,6 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.PartEnd, { child, part, stage })
         .select(r.antijoin(f.EndRead, { child, part, stage }))
         .project({ part, stage });
-    })
-    .rule((r, p) => {
-      const next = p.next;
-      const { item } = r.vars({ closedNext: next }).closedNext;
-      const crossed = crossedParts.bind({
-        item,
-        sittings: p.sittings,
-      });
-      const { part, stage } = r.vars({ crossedEnd: crossed }).crossedEnd;
-
-      return r.atom(next, { item }).atom(crossed, { part, stage }).project({ part, stage });
     });
   const savedHeading = {
     package: f.ResponseSnapshot.heading.package,
@@ -898,8 +895,8 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
 
   const { endDurationHeading, endPendingHeading, endReadHeading } = endHeadingsOf(delivery);
   /**
-   * The close over the parts it closes (`parts`), which {@link closeOf} binds to the parts the
-   * write ends ({@link unreadEnds}), read once where the close's stratum starts.
+   * The close over the parts it closes (`parts`), which each form binds to the parts the write
+   * ends ({@link unreadEnds}, `answerEnds`), read once where the close's stratum starts.
    */
   const close = g
     .transition(delivery.layer)
@@ -993,12 +990,15 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
         const { bindings, child } = pin.of(
           r.vars({ durationLearner: pin.mapping }).durationLearner,
         );
+        const ends = p.parts;
         const { stage } = r.vars({ durationSitting: sittings }).durationSitting;
+        const { part } = r.vars({ durationEnd: ends }).durationEnd;
         const { micros, package: pkg, path: item } = r.vars({ endDuration: durations }).endDuration;
 
         return r
           .atom(pin.mapping, bindings)
           .atom(sittings, { stage })
+          .atom(ends, { part, stage })
           .atom(f.SittingEnd, { child, stage })
           .atom(f.TestSession, { child, stage })
           .atom(durations, { micros, package: pkg, path: item })
@@ -1006,17 +1006,38 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
       }),
     ]);
 
-  const built = close.bind({ parts: unreadEnds });
-
-  return declaring(built, [
+  const declarations = [
     closeReadsParamsOf(delivery),
     sittingProgramsOf(delivery),
     unreadEnds,
     closedSave,
     closedDefault,
     closed,
-  ]);
+  ];
+
+  return {
+    answered: declaring(close.bind({ parts: answerEnds }), declarations),
+    stored: declaring(close.bind({ parts: unreadEnds }), declarations),
+  } as const;
 });
+
+/**
+ * The close of the ends a stratum before it stored ({@link closeFormsOf} `stored`): an end's, a
+ * presentation's, a show's.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum. It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ */
+const closeOf = perLevel((delivery: DeliveryLevel) => closeFormsOf(delivery).stored);
+
+/**
+ * The close of the ends an answer's move makes beside its attempt ({@link closeFormsOf}
+ * `answered`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum. It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ */
+const answerCloseOf = perLevel((delivery: DeliveryLevel) => closeFormsOf(delivery).answered);
 
 /**
  * The heading of a finish's section (`#ledger/cat-step.ts` FinishParams `finish`): the place of
@@ -1240,8 +1261,9 @@ const finishStartOf = perLevel((delivery: DeliveryLevel) => {
  * sign of presence: the candidate's last sign before it is.
  *
  * @param delivery - The Delivery level.
- * @returns The write, over the call's `sittings`, its `part`, an empty `next` (it moves to no
- *   member, so its close is of the ends it stores, {@link closeOf}) and the grade's parameters.
+ * @returns The write, over the call's `sittings`, its `part` and the grade's parameters (its
+ *   close is of the ends it stores, {@link closeOf}); it reads back `ended`, the parts it ended,
+ *   none where a concurrent end or move ended them first (`#ledger/grading/end.ts` endPartGraded).
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const endPartGradedOf = perLevel((delivery: DeliveryLevel) =>
@@ -1258,8 +1280,7 @@ export const endPartGradedOf = perLevel((delivery: DeliveryLevel) =>
  * (SettledSitting ⊆ SittingFinal).
  *
  * @param delivery - The Delivery level.
- * @returns The strata, over the call's `sittings`, its `part`, an empty `next` and the grade's
- *   parameters.
+ * @returns The strata, over the call's `sittings`, its `part` and the grade's parameters.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const endPartStrataOf = perLevel((delivery: DeliveryLevel) =>
@@ -1314,8 +1335,9 @@ export const catEndPartGradedOf = perLevel((delivery: DeliveryLevel) => {
  * Delivery level.
  *
  * @param delivery - The Delivery level.
- * @returns The write, over the call's `sittings`, its `item`, an empty `next` (its move is its
- *   `item`'s, whose ends it stores before its close, {@link closeOf}) and the grade's parameters.
+ * @returns The write, over the call's `sittings`, its `item` and the grade's parameters (its
+ *   close is of the ends its move stores, {@link closeOf}); it reads back `presented`, none where
+ *   its sitting had no open candidate session (`#ledger/grading/end.ts` presentGraded).
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
@@ -1344,8 +1366,9 @@ export const presentGradedOf = perLevel((delivery: DeliveryLevel) =>
  * presence and reads back `standing` once, in `showTest`; no stratum after it does either.
  *
  * @param delivery - The Delivery level.
- * @returns The write, over the call's `sittings`, its `item`, an empty `next` (its move is its
- *   `item`'s, whose ends it stores before its close, {@link closeOf}) and the grade's parameters.
+ * @returns The write, over the call's `sittings`, its `item` and the grade's parameters (its
+ *   close is of the ends its move stores, {@link closeOf}); it reads back `moved`, the moment it
+ *   added, none where its sitting was never entered or ended (`#ledger/grading/end.ts` showGraded).
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
@@ -1372,10 +1395,14 @@ export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
  * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over
  * the call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade
  * graded, a response the values in force hide holding none), which ends every part a move into a
- * later part leaves, a skip's default submission, and, after it, what each of those ends submits
- * and the grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and
- * the answer's sign of presence (`#ledger/sitting-programs.schema.ts` presenceAt, at the database's
- * clock, the transaction's instant).
+ * later part leaves, a skip's default submission, and, beside it, what each of those ends submits
+ * ({@link answerCloseOf}, its ends read as the move's `PartEnd` is, gated on the answered member's
+ * item session); after it, the answer's sign of presence (`#ledger/sitting-programs.schema.ts`
+ * presenceAt, at the database's clock, the transaction's instant); then the grade of every attempt
+ * the write inserted, the answer's among them. Its attempt, move, ends and close are gated on the
+ * answered member's item session taking another attempt, so an answer that lost it to a concurrent
+ * attempt writes none of them and reads back no snapshot; its sign is gated on the open candidate
+ * session alone (PENDING(LA2 presence gate, lane-la2-held): a loser still signs presence).
  *
  * @param delivery - The Delivery level.
  * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
@@ -1417,7 +1444,7 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
   const answer = g.parallel(answerAttempt, snapshotValues, defaults);
 
   const built = g.sequential(
-    g.parallel(answer, closeOf(delivery)),
+    g.parallel(answer, answerCloseOf(delivery)),
     presenceAt,
     gradesOf(delivery).grades,
   );
@@ -1425,7 +1452,7 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
   return declaring(built, [
     sittingProgramsOf(delivery),
     responseTarget,
-    closeOf(delivery),
+    answerCloseOf(delivery),
     gradesOf(delivery),
   ]);
 });

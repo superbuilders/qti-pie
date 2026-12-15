@@ -39,9 +39,9 @@
  *   individual part, to the member the candidate is on ("In turn"). A timed part's applied limit is
  *   the application's, stated at the take (`PartBudget`), and its clock reads its presence alone
  *   (`presenceAt`). A resumption into a part whose time ran out presents nothing of it, so the
- *   application ends it. It answers the member it presented (`entered`), so the application's
- *   first show of it presents it no second time, the moment it added (`moved`), which proves the
- *   entry where it presented nothing, and each sitting's `standing`, each once.
+ *   application ends it. It answers the member it presented (`entered`), so the application's first
+ *   show of it presents it no second time, the moment it added (`moved`), which proves the entry
+ *   where it presented nothing, and each sitting's `standing`, each once.
  * - `startTest` { sittings, entries }: a start alone, presenting the member its entry names by its
  *   item document, the application binding `entries` to the entries its call makes (`namedEntries`,
  *   the member a call names by its item ref's identifier; a CAT step's, the start of its graded
@@ -54,10 +54,10 @@
  *   showGradedOf), never served alone, since a part it ends is closed and graded in that write
  *   ("Ended on a read"). It answers each member presented (`presented`), the moment it added
  *   (`moved`) and each sitting's `standing`, each once.
- * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is
- *   `item`, ending every part the move leaves: the first stratum of the graded presentation
- *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never served
- *   alone, since a part it ends is closed and graded in that write ("Ended on a read").
+ * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is `item`,
+ *   ending every part the move leaves: the first stratum of the graded presentation
+ *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never
+ *   served alone, since a part it ends is closed and graded in that write ("Ended on a read").
  * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
  *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
  *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
@@ -2462,24 +2462,93 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const saveTestItem = g.parallel(saveSnapshot, snapshotValues);
 
   /**
+   * The parts an answer's move ends: those the move to the member `next` names crosses
+   * ({@link
+   * crossedParts}), where the answered member `item` names takes another attempt
+   * ({@link
+   * responseTarget}) and is of an individual part, each with the reach its end stores
+   * ({@link
+   * endReaches}). The answer's `PartEnd` is exactly these, and its close's ends are exactly
+   * these (`#ledger/grading/writes.schema.ts` closeFormsOf, answered), one read in the answer's one
+   * stratum, so an answer whose attempt a closed item session refused ends no part and reads no
+   * end, never an end's read with no end ("Read of an end",
+   * `EndRead_child_stage_part_in_sittings`).
+   */
+  const answerCrossings = g
+    .query("answerCrossings", delivery.layer)
+    .over([responseTarget, endReaches], {
+      next: g.relationParam({ item: ItemRef }),
+      sittings: g.relationParam(sittingHeading),
+    })
+    .rule((r, p, [response, reaches]) => {
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { package: pkg, path } = r.vars({ movedAcross: response }).movedAcross;
+      const { item: nextItem } = r.vars({ nextAcross: p.next }).nextAcross;
+      const crossed = crossedParts.bind({ item: nextItem, sittings: p.sittings });
+      const { stage, k, part } = r.vars({ crossedOn: crossed }).crossedOn;
+      const { package: testPackage, path: test } = r.vars({
+        answeredTest: f.TestSession,
+      }).answeredTest;
+      const { part: answeredPart } = r.vars({ answeredMember: f.TestMember }).answeredMember;
+      const { reach, window } = r.vars({ answeredReach: reaches }).answeredReach;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(response, { package: pkg, path })
+        .atom(p.next, { item: nextItem })
+        .atom(crossed, { k, part, stage })
+        .atom(reaches, { reach, stage, window })
+        .atom(f.TestSession, { child, package: testPackage, path: test, stage })
+        .atom(f.TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part: answeredPart,
+          path: test,
+        })
+        .atom(f.TestPart, {
+          package: testPackage,
+          path: test,
+          start: answeredPart,
+          submission: SubmissionMode.value.individual,
+        })
+        .project({ k, part, reach, stage, window });
+    });
+
+  /**
+   * The ends an answer's close closes: its crossings' parts ({@link answerCrossings}).
+   */
+  const answerEnds = g
+    .query("answerEnds", delivery.layer)
+    .over([answerCrossings], {})
+    .rule((r, _p, [crossings]) => {
+      const { stage, part } = r.vars({ answerEnd: crossings }).answerEnd;
+
+      return r.atom(crossings, { part, stage }).project({ part, stage });
+    });
+
+  /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
    * hold inside a candidate session and in time; and, where the candidate moves on, the member
    * `next` names presented, at most one row. Its admission (QTI 3.0.1 §7.19.7) is the TypeScript
    * grade's (`@qti-pie/processing` gradeAnswer), which writes nothing of an answer it refuses. A
-   * move into a later part ends every part it leaves ({@link crossedParts}), at the move's instant,
-   * where the member answered is of an individual part: in a simultaneous part "the candidate's
-   * responses are all submitted together at the end of the testPart" (Table 5.159.5, im:26511), so
-   * an answer there is no submission and its move ends no part; its attempt, with no end of its
-   * part, is refused ("Submitted together"), and the candidate leaves a simultaneous part by a
-   * presentation, or by its end.
+   * move into a later part ends every part it leaves ({@link answerCrossings}), at the move's
+   * instant, where the member answered takes another attempt and is of an individual part: in a
+   * simultaneous part "the candidate's responses are all submitted together at the end of the
+   * testPart" (Table 5.159.5, im:26511), so an answer there is no submission and its move ends no
+   * part; its attempt, with no end of its part, is refused ("Submitted together"), and the
+   * candidate leaves a simultaneous part by a presentation, or by its end. Every row it writes is
+   * gated on the answered member's item session taking another attempt ({@link responseTarget}), so
+   * an answer a concurrent attempt closed it to writes none, and reads back no `snapshot`: its
+   * read-back is the answered member's attempt alone, which proves it.
    */
   const attemptAndMove = g
     .transition(delivery.layer)
-    .over([responseTarget, endReaches], {
+    .over([responseTarget, answerCrossings], {
       given: BrowserReading,
       next: g.relationParam({ item: ItemRef }),
     })
-    .changes((u, p, [response, reaches]) => [
+    .changes((u, p, [response, crossings]) => [
       u.insert(f.ResponseSnapshot, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
@@ -2524,42 +2593,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(member, { k, package: pkg, path, stage })
           .project({ child, k, package: pkg, path, stage });
       }),
-      u.insert(f.PartEnd, (r, q) => {
+      u.insert(f.PartEnd, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { package: pkg, path } = r.vars({ movedAcross: response }).movedAcross;
-        const next = q.next;
-        const { item: nextItem } = r.vars({ nextAcross: next }).nextAcross;
-        const crossed = crossedParts.bind({
-          item: nextItem,
-          sittings: q.sittings,
-        });
-        const { stage, k, part } = r.vars({ crossedOn: crossed }).crossedOn;
-        const { package: testPackage, path: test } = r.vars({
-          answeredTest: f.TestSession,
-        }).answeredTest;
-        const { part: answeredPart } = r.vars({ answeredMember: f.TestMember }).answeredMember;
-        const { reach, window } = r.vars({ answeredReach: reaches }).answeredReach;
+        const { stage, k, part, reach, window } = r.vars({ crossedOn: crossings }).crossedOn;
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(response, { package: pkg, path })
-          .atom(next, { item: nextItem })
-          .atom(crossed, { k, part, stage })
-          .atom(reaches, { reach, stage, window })
-          .atom(f.TestSession, { child, package: testPackage, path: test, stage })
-          .atom(f.TestMember, {
-            document: path,
-            itemPackage: pkg,
-            package: testPackage,
-            part: answeredPart,
-            path: test,
-          })
-          .atom(f.TestPart, {
-            package: testPackage,
-            path: test,
-            start: answeredPart,
-            submission: SubmissionMode.value.individual,
-          })
+          .atom(crossings, { k, part, reach, stage, window })
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
       u.readBack("snapshot", (q) =>
@@ -2585,6 +2625,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   const built = {
     answerAttempt: attemptAndMove,
+    answerEnds,
     beaconTest,
     crossedParts,
     endPart,
@@ -2639,5 +2680,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     presenceClocks,
     presenceStretches,
     endingParts,
+    answerCrossings,
+    answerEnds,
   ]);
 });
