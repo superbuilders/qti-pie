@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#tools/*": "./tools/*",
+    "#oxlint.config.ts": "./oxlint.config.ts",
     "#toolchain.config.ts": "./toolchain.config.ts"
   },
   "scripts": {
