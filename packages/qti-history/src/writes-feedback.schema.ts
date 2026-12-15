@@ -221,13 +221,8 @@ export const feedbackWithdraw = g.updateProgram(
  */
 export const keptWithdrawal = g
   .query("keptWithdrawal", qti)
-  .params({ ...rowParams, read: g.natural, settled: g.bool })
-  .rule((r, p) => {
-    const others = otherLive.bind({
-      identifier: p.identifier,
-      ordinal: p.ordinal,
-      questionId: p.questionId,
-    });
+  .over([otherLive], { ...rowParams, read: g.natural, settled: g.bool })
+  .rule((r, p, [others]) => {
     const { o, q } = r.vars({ o: others, q: FeedbackQuestion });
     return r
       .atom(FeedbackQuestion, {
@@ -428,8 +423,8 @@ export const feedbackWithdrawClearing = g.updateProgram(
     g.parallel(
       g
         .transition(qti)
-        .params({ ...rowParams, read: g.natural, seq: g.natural })
-        .changes((u, p) => [
+        .over([otherLive], { ...rowParams, read: g.natural, seq: g.natural })
+        .changes((u, p, [others]) => [
           u.insert(DocumentChange, (r) => {
             const { b, f } = r.vars({ b: DocumentChange, f: RevisionFloor });
             return r
@@ -460,14 +455,7 @@ export const feedbackWithdrawClearing = g.updateProgram(
               .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
               .select(g.eq(b.identifier, p.questionId))
               .select(
-                r.antijoin(
-                  otherLive.bind({
-                    identifier: p.identifier,
-                    ordinal: p.ordinal,
-                    questionId: p.questionId,
-                  }),
-                  {},
-                ),
+                r.antijoin(others, {}),
               )
               .select(
                 r.antijoin(FeedbackQuestionWithdrawn, {

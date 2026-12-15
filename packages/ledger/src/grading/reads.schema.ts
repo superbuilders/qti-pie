@@ -1292,13 +1292,12 @@ export const answerEndingOf = <
 
   const built = g
     .query("answerEnding", servedLayer(source))
-    .params({ ...openParams(source), item: QtiIdentifier, next: QtiIdentifier })
-    .rule((r, p) => {
+    .over([before], { item: QtiIdentifier })
+    .rule((r, p, [ending]) => {
       const { bindings, child, mapping } = learnerOf(
         delivery,
         (m) => r.vars({ answerLearner: m }).answerLearner,
       );
-      const ending = rowsAt(before, p);
       const { part, stage } = r.vars({ crossing: ending }).crossing;
       const { package: pkg, path: test } = r.vars({ answeredTest: TestSession }).answeredTest;
       const { part: answered } = r.vars({ answeredMember: TestMember }).answeredMember;

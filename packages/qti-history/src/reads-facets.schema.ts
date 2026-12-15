@@ -109,9 +109,8 @@ const facetIdentifierListingOf = (name: string, order: Order) =>
  */
 export const facetCountOf = g
   .query("facetCountOf", qti)
-  .params(facetParams)
-  .rule((r, p) => {
-    const faceted = facetedOf.bind({ facet: p.facet, kind: p.kind, value: p.value });
+  .over([facetedOf], {})
+  .rule((r, _p, [faceted]) => {
     const { f } = r.vars({ f: faceted });
     return r
       .atom(faceted, {

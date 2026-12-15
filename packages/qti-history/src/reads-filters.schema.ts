@@ -208,49 +208,6 @@ interface KindTerm {
 }
 
 /**
- * A filter's required clauses, read by the name the call states them under.
- */
-const requiredOf = (p: TermsOf<typeof requiredParams>) => ({
-  countAll: p.countAll,
-  countAllNe: p.countAllNe,
-  itemFacets: p.itemFacets,
-  matchAll: p.matchAll,
-  metaAll: p.metaAll,
-  metaAllNe: p.metaAllNe,
-  metaMatchAll: p.metaMatchAll,
-  modes: p.modes,
-  prompts: p.prompts,
-  rawXmlAll: p.rawXmlAll,
-  textAll: p.textAll,
-  textAllNe: p.textAllNe,
-  timeAll: p.timeAll,
-  timeAllNe: p.timeAllNe,
-});
-
-/**
- * A filter's alternatives, read by the name the call states them under.
- */
-const alternativesOf = (p: TermsOf<typeof alternativeParams>) => ({
-  countAny: p.countAny,
-  countAnyNe: p.countAnyNe,
-  matchAny: p.matchAny,
-  metaAny: p.metaAny,
-  metaAnyNe: p.metaAnyNe,
-  metaMatchAny: p.metaMatchAny,
-  rawXmlAny: p.rawXmlAny,
-  textAny: p.textAny,
-  textAnyNe: p.textAnyNe,
-  timeAny: p.timeAny,
-  timeAnyNe: p.timeAnyNe,
-});
-
-/**
- * Every clause relation a filter's call sends: what a driven family's member binds its driver's
- * query to.
- */
-const clausesOf = (p: TermsOf<typeof clauseParams>) => ({ ...requiredOf(p), ...alternativesOf(p) });
-
-/**
  * A comparison's operator as a term.
  */
 type OpTerm<V extends string> = g.Expr<(typeof ListOp.one)["ty"], V>;
@@ -1591,10 +1548,8 @@ const noAlternativeOf = (r: QtiRule, p: TermsOf<typeof alternativeParams>) =>
  */
 export const matching = g
   .query("matching", qti)
-  .params(filterParams)
-  .rule((r, p) => {
-    const fails = allFails.bind({ kind: p.kind, ...requiredOf(p) });
-    const holds = anyHolds.bind({ kind: p.kind, ...alternativesOf(p) });
+  .over([allFails, anyHolds], anyHoldsParams)
+  .rule((r, p, [fails, holds]) => {
     const { e } = r.vars({ e: LiveEntry });
     return r
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind })
@@ -1608,15 +1563,9 @@ export const matching = g
   });
 
 /**
- * The keys a filter lists, as each driven family tests its driver's keys: {@link matching} bound to
- * every clause the call sends.
- */
-const keptOf = (p: FilterTerms) => matching.bind({ kind: p.kind, ...clausesOf(p) });
-
-/**
  * Whether the call sent no clause besides its driver: each clause relation read uncorrelated,
- * PostgreSQL's one-time filter. A driven family reads {@link keptOf} at a key only when this fails,
- * so a call of its driver alone probes nothing more a key.
+ * PostgreSQL's one-time filter. A driven family reads {@link matching}'s rows at a key only when
+ * this fails, so a call of its driver alone probes nothing more a key.
  */
 const noClauseOf = (r: QtiRule, p: TermsOf<typeof clauseParams>) =>
   g.not(
@@ -1650,13 +1599,23 @@ const noClauseOf = (r: QtiRule, p: TermsOf<typeof clauseParams>) =>
   );
 
 /**
- * Whether a driven key is listed: the call sent no clause besides its driver, or the key is kept.
+ * The keys a filter lists, {@link matching}'s rows, as a driven family reads them over it, bound
+ * at every clause the call sends.
+ */
+type KeptRows = g.ServedRows<
+  readonly [{ readonly identifier: (typeof DocumentIdentifier)["ty"] }]
+>[0];
+
+/**
+ * Whether a driven key is listed: the call sent no clause besides its driver, or the key is among
+ * `kept`, {@link matching}'s rows the driven family reads.
  */
 const keptAt = <V extends string>(
   r: QtiRule,
   p: FilterTerms,
+  kept: KeptRows,
   identifier: g.Expr<(typeof DocumentIdentifier)["ty"], V>,
-) => g.or(noClauseOf(r, p), r.semijoin(keptOf(p), { identifier }));
+) => g.or(noClauseOf(r, p), r.semijoin(kept, { identifier }));
 
 /**
  * A kind's filtered listing driven by no clause, unordered: each live key of the kind the filter
@@ -1670,9 +1629,8 @@ const keptAt = <V extends string>(
 const filteredOf = (name: string) =>
   g
     .query(name, qti)
-    .params(filterParams)
-    .rule((r, p) => {
-      const listed = keptOf(p);
+    .over([matching], { kind: DocumentRoot.one })
+    .rule((r, p, [listed]) => {
       const { e } = r.vars({ e: LiveEntry });
       return r
         .atom(listed, { identifier: e.identifier })
@@ -1714,8 +1672,8 @@ const ownerParams = { ...filterParams, owner: ListFactValue } as const;
 const ownerDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(ownerParams)
-    .rule((r, p) => {
+    .over([matching], ownerParams)
+    .rule((r, p, [kept]) => {
       const { o } = r.vars({ o: LiveOwner });
       return r
         .atom(LiveOwner, {
@@ -1730,7 +1688,7 @@ const ownerDrivenNamed = (name: string) =>
           updatedAt: o.updatedAt,
         })
         .select(g.eq(o.kind, p.kind))
-        .select(g.and(g.eq(o.owner, p.owner), keptAt(r, p, o.identifier)))
+        .select(g.and(g.eq(o.owner, p.owner), keptAt(r, p, kept, o.identifier)))
         .project({
           at: o.at,
           createdAt: o.createdAt,
@@ -1775,8 +1733,8 @@ const itemFacetParams = {
 const itemFacetDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(itemFacetParams)
-    .rule((r, p) => {
+    .over([matching], itemFacetParams)
+    .rule((r, p, [kept]) => {
       const { t, te, d, e } = r.vars({
         d: VersionDocument,
         e: LiveEntry,
@@ -1820,7 +1778,7 @@ const itemFacetDrivenNamed = (name: string) =>
           g.and(
             g.eq(t.kind, DocumentRoot.value.test),
             g.eq(t.value, p.value),
-            keptAt(r, p, e.identifier),
+            keptAt(r, p, kept, e.identifier),
           ),
         )
         .project({
@@ -1859,8 +1817,8 @@ const ownerSinceParams = { ...ownerParams, since: g.int8 } as const;
 const ownerSinceDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(ownerSinceParams)
-    .rule((r, p) => {
+    .over([matching], ownerSinceParams)
+    .rule((r, p, [kept]) => {
       const { o, e } = r.vars({ e: LiveEntry, o: LiveOwner });
       return r
         .atom(LiveOwner, {
@@ -1880,7 +1838,7 @@ const ownerSinceDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(g.and(g.ge(timeOf(o.updatedAt), p.since), keptAt(r, p, o.identifier)))
+        .select(g.and(g.ge(timeOf(o.updatedAt), p.since), keptAt(r, p, kept, o.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -1914,18 +1872,18 @@ type RangeField = "createdAt" | "updatedAt";
  * A kind's filtered listing driven by its `updatedAt` (or `createdAt`) range when no other driver's
  * clause is required, unordered: the live keys of the kind whose field lies in `[from, before)`,
  * one range of `LiveEntry`'s `(kind, <field>, ordinal, identifier)` index, each tested at its own
- * key by {@link keptOf} when the call sent a clause besides ({@link noClauseOf}). A page in the
- * field's own order reads the range in that order and stops at its window: O(log n + offset + size
- * / s), s the share of the range the other clauses keep; a page in any other order reads the range
- * whole, index-only, and sorts its top window: O(log n + w) and a sort of the w, w the range's live
- * keys, the same at any cursor; a count reads the w. Never the kind's keys outside the range. The
- * range is the call's own parameters, not sent again among the clauses.
+ * key by {@link matching}'s rows when the call sent a clause besides ({@link noClauseOf}). A page
+ * in the field's own order reads the range in that order and stops at its window: O(log n + offset
+ * + size / s), s the share of the range the other clauses keep; a page in any other order reads the
+ * range whole, index-only, and sorts its top window: O(log n + w) and a sort of the w, w the
+ * range's live keys, the same at any cursor; a count reads the w. Never the kind's keys outside the
+ * range. The range is the call's own parameters, not sent again among the clauses.
  */
 const rangeDrivenNamed = (name: string, field: RangeField) =>
   g
     .query(name, qti)
-    .params(rangeParams)
-    .rule((r, p) => {
+    .over([matching], rangeParams)
+    .rule((r, p, [kept]) => {
       const { e } = r.vars({ e: LiveEntry });
       return r
         .atom(LiveEntry, {
@@ -1942,7 +1900,7 @@ const rangeDrivenNamed = (name: string, field: RangeField) =>
           g.and(
             g.ge(timeOf(e[field]), p.from),
             g.lt(timeOf(e[field]), p.before),
-            keptAt(r, p, e.identifier),
+            keptAt(r, p, kept, e.identifier),
           ),
         )
         .project({
@@ -1976,15 +1934,15 @@ const promptParams = { ...filterParams, term: ListFold } as const;
  * LIKE '%' || term || '%'` with `%`, `_` and `\\` escaped, which a substring test states literally,
  * read in one pass over `VersionPrompt`, joined to its key's `LiveEntry` row at that row's own
  * version, so an earlier version's prompt drops out there; each key then tested at its own key by
- * {@link keptOf} when the call sent a clause besides. Its bound is O(|VersionPrompt| + m log m), m
- * the live keys the term matches. A test's kind holds no prompt, so its listing is empty. The term
- * is the call's own parameter, not sent again among the clauses.
+ * {@link matching}'s rows when the call sent a clause besides. Its bound is O(|VersionPrompt| + m
+ * log m), m the live keys the term matches. A test's kind holds no prompt, so its listing is empty.
+ * The term is the call's own parameter, not sent again among the clauses.
  */
 const promptDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(promptParams)
-    .rule((r, p) => {
+    .over([matching], promptParams)
+    .rule((r, p, [kept]) => {
       const { v, e } = r.vars({ e: LiveEntry, v: VersionPrompt });
       return r
         .atom(VersionPrompt, {
@@ -2005,7 +1963,7 @@ const promptDrivenNamed = (name: string) =>
           updatedAt: e.updatedAt,
           version: v.number,
         })
-        .select(keptAt(r, p, v.identifier))
+        .select(keptAt(r, p, kept, v.identifier))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2044,8 +2002,8 @@ const identifiersParams = {
 const identifiersDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(identifiersParams)
-    .rule((r, p) => {
+    .over([matching], identifiersParams)
+    .rule((r, p, [kept]) => {
       const { k, e } = r.vars({ e: LiveEntry, k: p.keys });
       return r
         .atom(p.keys, { identifier: k.identifier })
@@ -2059,7 +2017,7 @@ const identifiersDrivenNamed = (name: string) =>
           updatedAt: e.updatedAt,
         })
         .select(g.eq(e.kind, p.kind))
-        .select(keptAt(r, p, k.identifier))
+        .select(keptAt(r, p, kept, k.identifier))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2096,8 +2054,8 @@ const titledParams = { ...filterParams, title: ListFactValue } as const;
 const titledDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(titledParams)
-    .rule((r, p) => {
+    .over([matching], titledParams)
+    .rule((r, p, [kept]) => {
       const { e } = r.vars({ e: LiveEntry });
       return r
         .atom(LiveEntry, {
@@ -2110,7 +2068,7 @@ const titledDrivenNamed = (name: string) =>
           updatedAt: e.updatedAt,
         })
         .select(g.eq(e.kind, p.kind))
-        .select(g.and(g.eq(e.titleOrder, p.title), keptAt(r, p, e.identifier)))
+        .select(g.and(g.eq(e.titleOrder, p.title), keptAt(r, p, kept, e.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2153,8 +2111,8 @@ const metadataParams = {
 const metadataDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(metadataParams)
-    .rule((r, p) => {
+    .over([matching], metadataParams)
+    .rule((r, p, [kept]) => {
       const { s, e } = r.vars({ e: LiveEntry, s: MetadataString });
       return r
         .atom(MetadataString, {
@@ -2178,7 +2136,7 @@ const metadataDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(g.and(g.eq(s.value, p.metaValue), keptAt(r, p, s.identifier)))
+        .select(g.and(g.eq(s.value, p.metaValue), keptAt(r, p, kept, s.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2222,8 +2180,8 @@ const metaPatternParams = { ...filterParams, metaDrive: g.relationParam(metaMatc
 const metaPatternDrivenNamed = (name: string) =>
   g
     .query(name, qti)
-    .params(metaPatternParams)
-    .rule((r, p) => {
+    .over([matching], metaPatternParams)
+    .rule((r, p, [kept]) => {
       const { d, s, e } = r.vars({ d: p.metaDrive, e: LiveEntry, s: MetadataString });
       return r
         .atom(p.metaDrive, { depth: d.depth, path: d.path, pattern: d.pattern })
@@ -2247,7 +2205,7 @@ const metaPatternDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(g.and(g.matches(s.value, d.pattern), keptAt(r, p, s.identifier)))
+        .select(g.and(g.matches(s.value, d.pattern), keptAt(r, p, kept, s.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2269,9 +2227,8 @@ export const metaPatternDrivenOf = metaPatternDrivenNamed("metaPatternDrivenOf")
  */
 export const filterCountOf = g
   .query("filterCountOf", qti)
-  .params(filterParams)
-  .rule((r, p) => {
-    const listed = keptOf(p);
+  .over([matching], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r.atom(listed, { identifier: m.identifier }).project({ found: r.count() });
   });
@@ -2281,14 +2238,8 @@ export const filterCountOf = g
  */
 export const filterUpdatedInCountOf = g
   .query("filterUpdatedInCountOf", qti)
-  .params(rangeParams)
-  .rule((r, p) => {
-    const listed = updatedInDrivenOf.bind({
-      ...clausesOf(p),
-      before: p.before,
-      from: p.from,
-      kind: p.kind,
-    });
+  .over([updatedInDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2308,14 +2259,8 @@ export const filterUpdatedInCountOf = g
  */
 export const filterCreatedInCountOf = g
   .query("filterCreatedInCountOf", qti)
-  .params(rangeParams)
-  .rule((r, p) => {
-    const listed = createdInDrivenOf.bind({
-      ...clausesOf(p),
-      before: p.before,
-      from: p.from,
-      kind: p.kind,
-    });
+  .over([createdInDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2336,9 +2281,8 @@ export const filterCreatedInCountOf = g
  */
 export const filterPromptCountOf = g
   .query("filterPromptCountOf", qti)
-  .params(promptParams)
-  .rule((r, p) => {
-    const listed = promptDrivenOf.bind({ ...clausesOf(p), kind: p.kind, term: p.term });
+  .over([promptDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2358,14 +2302,8 @@ export const filterPromptCountOf = g
  */
 export const filterOwnerSinceCountOf = g
   .query("filterOwnerSinceCountOf", qti)
-  .params(ownerSinceParams)
-  .rule((r, p) => {
-    const listed = ownerSinceDrivenOf.bind({
-      ...clausesOf(p),
-      kind: p.kind,
-      owner: p.owner,
-      since: p.since,
-    });
+  .over([ownerSinceDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2385,9 +2323,8 @@ export const filterOwnerSinceCountOf = g
  */
 export const filterOwnerCountOf = g
   .query("filterOwnerCountOf", qti)
-  .params(ownerParams)
-  .rule((r, p) => {
-    const listed = ownerDrivenOf.bind({ ...clausesOf(p), kind: p.kind, owner: p.owner });
+  .over([ownerDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2407,14 +2344,8 @@ export const filterOwnerCountOf = g
  */
 export const filterItemFacetCountOf = g
   .query("filterItemFacetCountOf", qti)
-  .params(itemFacetParams)
-  .rule((r, p) => {
-    const listed = itemFacetDrivenOf.bind({
-      ...clausesOf(p),
-      facet: p.facet,
-      kind: p.kind,
-      value: p.value,
-    });
+  .over([itemFacetDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2434,9 +2365,8 @@ export const filterItemFacetCountOf = g
  */
 export const filterIdentifiersCountOf = g
   .query("filterIdentifiersCountOf", qti)
-  .params(identifiersParams)
-  .rule((r, p) => {
-    const listed = identifiersDrivenOf.bind({ ...clausesOf(p), keys: p.keys, kind: p.kind });
+  .over([identifiersDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2456,9 +2386,8 @@ export const filterIdentifiersCountOf = g
  */
 export const filterTitledCountOf = g
   .query("filterTitledCountOf", qti)
-  .params(titledParams)
-  .rule((r, p) => {
-    const listed = titledDrivenOf.bind({ ...clausesOf(p), kind: p.kind, title: p.title });
+  .over([titledDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2478,15 +2407,8 @@ export const filterTitledCountOf = g
  */
 export const filterMetadataCountOf = g
   .query("filterMetadataCountOf", qti)
-  .params(metadataParams)
-  .rule((r, p) => {
-    const listed = metadataDrivenOf.bind({
-      ...clausesOf(p),
-      kind: p.kind,
-      metaDepth: p.metaDepth,
-      metaPath: p.metaPath,
-      metaValue: p.metaValue,
-    });
+  .over([metadataDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {
@@ -2506,13 +2428,8 @@ export const filterMetadataCountOf = g
  */
 export const filterMetaPatternCountOf = g
   .query("filterMetaPatternCountOf", qti)
-  .params(metaPatternParams)
-  .rule((r, p) => {
-    const listed = metaPatternDrivenOf.bind({
-      ...clausesOf(p),
-      kind: p.kind,
-      metaDrive: p.metaDrive,
-    });
+  .over([metaPatternDrivenOf], {})
+  .rule((r, _p, [listed]) => {
     const { m } = r.vars({ m: listed });
     return r
       .atom(listed, {

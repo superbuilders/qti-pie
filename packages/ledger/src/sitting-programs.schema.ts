@@ -135,11 +135,10 @@ import {
   servedLayer,
   shownMemberParamsOf,
   sittingHeading,
-  type SittingsOf,
   sittingStandingOf,
   takenHeading,
 } from "#ledger/sitting-queries.schema.ts";
-import { rowsAt, type RowsOf, sittingRowsAt, type SittingsSource } from "#ledger/sittings-query.schema.ts";
+import { rowsAt, type RowsOf, sittingRowsAt, type SittingRows, type SittingsSource } from "#ledger/sittings-query.schema.ts";
 import {
   asMicros,
   BrowserReading,
@@ -284,26 +283,25 @@ type MomentTy = (typeof Moment)["ty"];
 type ItemRefTy = (typeof QtiIdentifier)["ty"];
 
 /**
+ * A rule over the delivery level's relations, as a read hands it to its body: what a body shared by
+ * a read's two forms is written on, its sittings given to it by each form (a transition's `sittings`
+ * relation parameter, a served read's sittings query by `.over`).
+ */
+type DeliveryRule = Parameters<g.RuleBody<DeliveryNames, g.NoParams, object>>[0];
+
+/**
  * The member a read names by its item ref's identifier, in each of its sittings, with its item
  * session.
  *
- * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param sittingsOf - Where its sittings come from.
- * @param itemOf - The item ref's identifier, the read's `item` parameter.
- * @returns The read.
+ * @returns The read's rule, given the rule, its sittings and the item ref's identifier, the read's
+ *   `item` parameter.
  */
-const sittingMemberRules = <P extends g.ParamSpecs>(
-  start: ReadStart<P>,
-  delivery: DeliveryLevel,
-  sittingsOf: SittingsOf<P>,
-  itemOf: (p: ReadParams<P>) => g.Expr<ItemRefTy, never>,
-) => {
+const sittingMemberRule = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
-  return start.rule((r, p) => {
-    const sittings = sittingsOf(p);
+  return (r: DeliveryRule, sittings: SittingRows, item: g.Expr<ItemRefTy, never>) => {
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage } = r.vars({ memberSitting: sittings }).memberSitting;
     const { package: pkg, path: test } = r.vars({ memberTest: f.TestSession }).memberTest;
@@ -313,13 +311,13 @@ const sittingMemberRules = <P extends g.ParamSpecs>(
       .atom(pin.mapping, bindings)
       .atom(sittings, { stage })
       .atom(f.TestSession, { child, package: pkg, path: test, stage })
-      .atom(f.TestMember, { document, item: itemOf(p), itemPackage, package: pkg, path: test })
+      .atom(f.TestMember, { document, item, itemPackage, package: pkg, path: test })
       .project({ package: itemPackage, path: document, stage });
-  });
+  };
 };
 
 /**
- * The member a transition names by `item` in each of its `sittings` ({@link sittingMemberRules}).
+ * The member a transition names by `item` in each of its `sittings` ({@link sittingMemberRule}).
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  *
@@ -327,12 +325,11 @@ const sittingMemberRules = <P extends g.ParamSpecs>(
  * @returns The read, `sittingMember`.
  */
 const sittingMemberParamsOf = (delivery: DeliveryLevel) => {
-  const query = sittingMemberRules(
-    g.query("sittingMember", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
-    delivery,
-    (p) => p.sittings,
-    (p) => p.item,
-  );
+  const rule = sittingMemberRule(delivery);
+  const query = g
+    .query("sittingMember", delivery.layer)
+    .params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => rule(r, p.sittings, p.item));
 
   return declaring(query, [query]);
 };
@@ -344,7 +341,7 @@ type MemberRows = RowsOf<ReturnType<typeof sittingMemberParamsOf>>;
 
 /**
  * The item session a response is given in, while it takes another attempt: the member's ({@link
- * sittingMemberRules}), one rule per way. A member under QTI's default `max-attempts`, 1, has no
+ * sittingMemberRule}), one rule per way. A member under QTI's default `max-attempts`, 1, has no
  * attempt yet, since its one attempt closes it (Table 7.19.1) and "Once in the closed state the
  * values of the response variables are fixed" (§2.2.1); an unlimited member (`UnlimitedMember`,
  * its item ref's `max-attempts` 0: "A value of 0 indicates no limit", Table 7.19.1) takes one
@@ -396,8 +393,8 @@ const responseTargetRules = <P extends g.ParamSpecs>(
 
 /**
  * The item session a transition's response is given in ({@link responseTargetRules}), of the
- * member `item` names in its `sittings`: the form a write binds
- * (`responseTarget.bind({ item: p.item, sittings: p.sittings })`).
+ * member `item` names in its `sittings`: the form a write reads over
+ * (`.over([responseTarget], own)`).
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  *
@@ -432,13 +429,12 @@ export const responseTargetOf = <N extends string, S extends g.AnyQueryProgram>(
   source: SittingsSource<N, S> &
     ("item" extends keyof S["params"] ? { readonly "a sittings query of a response's read declares no item": never } : unknown),
 ) => {
+  const rule = sittingMemberRule(delivery);
   const params = { ...source.sittings.params, item: QtiIdentifier };
-  const member = sittingMemberRules(
-    g.query("servedSittingMember", servedLayer(source)).params(params),
-    delivery,
-    (p) => sittingRowsAt(source.sittings, p),
-    (p) => p.item,
-  );
+  const member = g
+    .query("servedSittingMember", servedLayer(source))
+    .params(params)
+    .rule((r, p) => rule(r, sittingRowsAt(source.sittings, p), p.item));
   const query = responseTargetRules(
     g.query("servedResponseTarget", servedLayer(source)).params(params),
     delivery,
@@ -507,11 +503,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const memberTarget = g
     .query("memberTarget", delivery.layer)
-    .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const sittings = p.sittings;
-      const open = openVisit.bind({ sittings });
-      const member = sittingMember.bind({ item: p.item, sittings });
+    .over([openVisit, sittingMember], {})
+    .rule((r, _p, [open, member]) => {
       const { stage, k } = r.vars({ memberOpen: open }).memberOpen;
       const { package: pkg, path } = r.vars({ memberShown: member }).memberShown;
 
@@ -534,13 +527,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const crossedParts = g
     .query("crossedParts", delivery.layer)
-    .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([memberTarget], {})
+    .rule((r, _p, [member]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const member = memberTarget.bind({
-        item: p.item,
-        sittings: p.sittings,
-      });
       const { stage, k, package: pkg, path } = r.vars({ crossingTo: member }).crossingTo;
       const { package: testPackage, path: test } = r.vars({
         crossingTest: f.TestSession,
@@ -572,10 +561,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const openPart = g
     .query("openPart", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([openVisit], {})
+    .rule((r, _p, [open]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const open = openVisit.bind({ sittings: p.sittings });
       const { stage } = r.vars({ firstPartSitting: open }).firstPartSitting;
       const { package: pkg, path } = r.vars({ firstPartTest: f.TestSession }).firstPartTest;
       const { start: part } = r.vars({ firstOpenPart: f.TestPart }).firstOpenPart;
@@ -647,9 +635,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const endReaches = g
     .query("endReaches", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const latest = latestWindows.bind({ sittings: p.sittings });
+    .over([latestWindows], {})
+    .rule((r, _p, [latest]) => {
       const { stage, during, n } = r.vars({ reach: latest }).reach;
 
       return r
@@ -676,7 +663,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   /**
    * The read-back `standing` every program carries ({@link standing}), over the state after the
-   * call: each of the call's sittings with its standing.
+   * call: each of the call's sittings with its standing, read over `standing` at the program's
+   * `sittings` (`.over`).
    *
    * @param q - The read-back's read, over the program's parameters.
    * @returns The read.
@@ -686,8 +674,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       Parameters<Parameters<Parameters<typeof overSittings.changes>[0]>[0]["readBack"]>[1]
     >[0],
   ) =>
-    q.rule((r, p) => {
-      const standings = standing.bind({ sittings: p.sittings });
+    q.over([standing]).rule((r, _p, [standings]) => {
       const { stage, standing: is } = r.vars({ standing: standings }).standing;
 
       return r
@@ -700,13 +687,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const closedSitting = g
     .query("closedSitting", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([openVisit], { sittings: g.relationParam(sittingHeading) })
+    .rule((r, p, [open]) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage } = r.vars({ closedSitting: sittings }).closedSitting;
       const { package: pkg, path } = r.vars({ closedTest: f.TestSession }).closedTest;
-      const open = openVisit.bind({ sittings });
 
       return r
         .atom(pin.mapping, bindings)
@@ -800,9 +786,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const takenRanks = g
     .query("takenRanks", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
-    .rule((r, p) => {
-      const ranked = takenRanked.bind({ taken: p.taken });
+    .over([takenRanked], {})
+    .rule((r, _p, [ranked]) => {
       const {
         stage,
         package: pkg,
@@ -826,7 +811,38 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const takenPredecessors = g
     .query("takenPredecessors", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .over([takenRanked], {})
+    .rule((r, _p, [ranked]) => {
+      const {
+        stage,
+        package: pkg,
+        path,
+        rank,
+        ref,
+        section,
+      } = r.vars({ rankedMember: ranked }).rankedMember;
+      const lower = r.vars({ lowerMember: ranked }).lowerMember;
+
+      return r
+        .atom(ranked, { package: pkg, path, rank, ref, section, stage })
+        .atom(ranked, {
+          package: lower.package,
+          path: lower.path,
+          rank: lower.rank,
+          section,
+          stage,
+        })
+        .select(g.le(lower.rank, rank))
+        .project({
+          package: pkg,
+          path,
+          predecessor: lower.path,
+          predecessorPackage: lower.package,
+          ref,
+          section,
+          stage,
+        });
+    })
     .rule((r, p) => {
       const taken = p.taken;
       const { bindings } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -877,38 +893,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           section,
           stage,
         });
-    })
-    .rule((r, p) => {
-      const ranked = takenRanked.bind({ taken: p.taken });
-      const {
-        stage,
-        package: pkg,
-        path,
-        rank,
-        ref,
-        section,
-      } = r.vars({ rankedMember: ranked }).rankedMember;
-      const lower = r.vars({ lowerMember: ranked }).lowerMember;
-
-      return r
-        .atom(ranked, { package: pkg, path, rank, ref, section, stage })
-        .atom(ranked, {
-          package: lower.package,
-          path: lower.path,
-          rank: lower.rank,
-          section,
-          stage,
-        })
-        .select(g.le(lower.rank, rank))
-        .project({
-          package: pkg,
-          path,
-          predecessor: lower.path,
-          predecessorPackage: lower.package,
-          ref,
-          section,
-          stage,
-        });
     });
 
   /**
@@ -924,7 +908,30 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const takenCounts = g
     .query("takenCounts", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .over([takenPredecessors], {})
+    .rule((r, _p, [predecessors]) => {
+      const {
+        stage,
+        package: pkg,
+        path,
+        predecessor,
+        predecessorPackage,
+        ref,
+        section,
+      } = r.vars({ placedShuffled: predecessors }).placedShuffled;
+
+      return r
+        .atom(predecessors, {
+          package: pkg,
+          path,
+          predecessor,
+          predecessorPackage,
+          ref,
+          section,
+          stage,
+        })
+        .project({ package: pkg, path, place: r.count(), ref, section, stage });
+    })
     .rule((r, p) => {
       const taken = p.taken;
       const { bindings } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -975,30 +982,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           section: placed.section,
           stage,
         });
-    })
-    .rule((r, p) => {
-      const predecessors = takenPredecessors.bind({ taken: p.taken });
-      const {
-        stage,
-        package: pkg,
-        path,
-        predecessor,
-        predecessorPackage,
-        ref,
-        section,
-      } = r.vars({ placedShuffled: predecessors }).placedShuffled;
-
-      return r
-        .atom(predecessors, {
-          package: pkg,
-          path,
-          predecessor,
-          predecessorPackage,
-          ref,
-          section,
-          stage,
-        })
-        .project({ package: pkg, path, place: r.count(), ref, section, stage });
     });
 
   /**
@@ -1011,9 +994,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const takenPlaces = g
     .query("takenPlaces", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
-    .rule((r, p) => {
-      const counts = takenCounts.bind({ taken: p.taken });
+    .over([takenCounts], {})
+    .rule((r, _p, [counts]) => {
       const {
         stage,
         package: pkg,
@@ -1040,8 +1022,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   const take = g
     .transition(delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
-    .changes((u) => [
+    .over([takenRanks, takenPlaces], {})
+    .changes((u, _p, [ranks, places]) => [
       u.insert(f.TestSession, (r, p) => {
         const taken = p.taken;
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -1052,8 +1034,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(taken, { package: pkg, path, seed, stage })
           .project({ child, package: pkg, path, seed, stage });
       }),
-      u.insert(f.ShuffleRank, (r, p) => {
-        const ranks = takenRanks.bind({ taken: p.taken });
+      u.insert(f.ShuffleRank, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const {
           package: pkg,
@@ -1069,8 +1050,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(ranks, { package: pkg, path, rank, ref, section, stage })
           .project({ child, package: pkg, path, rank, ref, section, stage });
       }),
-      u.insert(f.MemberPlace, (r, p) => {
-        const places = takenPlaces.bind({ taken: p.taken });
+      u.insert(f.MemberPlace, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const {
           package: pkg,
@@ -1144,10 +1124,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const lastEntries = g
     .query("lastEntries", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([lastPresented], {})
+    .rule((r, _p, [shown]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const shown = lastPresented.bind({ sittings: p.sittings });
       const { stage, package: pkg, path } = r.vars({ resumedAt: shown }).resumedAt;
       const { package: testPackage, path: test } = r.vars({
         resumedTest: f.TestSession,
@@ -1300,10 +1279,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const resumingSitting = g
     .query("resumingSitting", delivery.layer)
-    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([closedSitting], { entries: g.relationParam(entryHeading) })
+    .rule((r, p, [closed]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const closed = closedSitting.bind({ sittings: p.sittings });
       const entries = p.entries;
       const {
         stage,
@@ -1362,17 +1340,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const startTest = g
     .transition(delivery.layer)
-    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
-    .changes((u) => [
-      u.insert(f.TestMoment, (r, p) => {
-        const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
+    .over([startingSitting], {})
+    .changes((u, _p, [starting]) => [
+      u.insert(f.TestMoment, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage } = r.vars({ started: starting }).started;
 
         return r.atom(pin.mapping, bindings).atom(starting, { stage }).project({ child, stage });
       }),
-      u.insert(f.TestVisit, (r, p) => {
-        const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
+      u.insert(f.TestVisit, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage } = r.vars({ startedVisit: starting }).startedVisit;
 
@@ -1381,8 +1357,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(starting, { stage })
           .project({ child, k: f.TestVisit.heading.k.of(0n), stage });
       }),
-      u.insert(f.TestPresented, (r, p) => {
-        const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
+      u.insert(f.TestPresented, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const {
           stage,
@@ -1424,9 +1399,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const presentableResumptions = g
     .query("presentableResumptions", delivery.layer)
-    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+    .over([resumingSitting], {})
+    .rule((r, _p, [resuming]) => {
       const {
         stage,
         package: pkg,
@@ -1593,17 +1567,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const presentItem = g
     .transition(delivery.layer)
-    .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
-    .changes((u) => [
-      u.insert(f.TestMoment, (r, p) => {
-        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+    .over([memberTarget, crossedParts, endReaches], {})
+    .changes((u, _p, [member, crossed, reaches]) => [
+      u.insert(f.TestMoment, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage } = r.vars({ moving: member }).moving;
 
         return r.atom(pin.mapping, bindings).atom(member, { stage }).project({ child, stage });
       }),
-      u.insert(f.TestPresented, (r, p) => {
-        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+      u.insert(f.TestPresented, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage, k, package: pkg, path } = r.vars({ moved: member }).moved;
 
@@ -1612,9 +1584,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(member, { k, package: pkg, path, stage })
           .project({ child, k, package: pkg, path, stage });
       }),
-      u.insert(f.PartEnd, (r, p) => {
-        const crossed = crossedParts.bind({ item: p.item, sittings: p.sittings });
-        const reaches = endReaches.bind({ sittings: p.sittings });
+      u.insert(f.PartEnd, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage, k, part } = r.vars({ crossed }).crossed;
         const { reach, window } = r.vars({ crossedReach: reaches }).crossedReach;
@@ -1654,22 +1624,16 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const showing = g
     .transition(delivery.layer)
-    .params({
-      item: ItemRef,
-      resumes: g.relationParam(entryHeading),
-      sittings: g.relationParam(sittingHeading),
-    })
-    .changes((u) => [
+    .over([memberTarget, crossedParts, endReaches], { resumes: g.relationParam(entryHeading) })
+    .changes((u, _p, [member, crossed, reaches]) => [
       ...resumption(u),
-      u.insert(f.TestMoment, (r, p) => {
-        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+      u.insert(f.TestMoment, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage } = r.vars({ moving: member }).moving;
 
         return r.atom(pin.mapping, bindings).atom(member, { stage }).project({ child, stage });
       }),
-      u.insert(f.TestPresented, (r, p) => {
-        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+      u.insert(f.TestPresented, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage, k, package: pkg, path } = r.vars({ moved: member }).moved;
 
@@ -1678,9 +1642,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(member, { k, package: pkg, path, stage })
           .project({ child, k, package: pkg, path, stage });
       }),
-      u.insert(f.PartEnd, (r, p) => {
-        const crossed = crossedParts.bind({ item: p.item, sittings: p.sittings });
-        const reaches = endReaches.bind({ sittings: p.sittings });
+      u.insert(f.PartEnd, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage, k, part } = r.vars({ crossed }).crossed;
         const { reach, window } = r.vars({ crossedReach: reaches }).crossedReach;
@@ -1703,17 +1665,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const suspendTest = g
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .changes((u) => [
-      u.insert(f.TestMoment, (r, p) => {
-        const open = openVisit.bind({ sittings: p.sittings });
+    .over([openVisit], {})
+    .changes((u, _p, [open]) => [
+      u.insert(f.TestMoment, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage } = r.vars({ suspending: open }).suspending;
 
         return r.atom(pin.mapping, bindings).atom(open, { stage }).project({ child, stage });
       }),
-      u.insert(f.TestSuspension, (r, p) => {
-        const open = openVisit.bind({ sittings: p.sittings });
+      u.insert(f.TestSuspension, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage, k } = r.vars({ suspended: open }).suspended;
 
@@ -1744,12 +1704,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const signReadings = g
     .query("signReadings", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([openPart, openVisit], {})
+    .rule((r, _p, [open, visit]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const sittings = p.sittings;
-      const open = openPart.bind({ sittings });
-      const visit = openVisit.bind({ sittings });
       const { stage, part, start } = r.vars({ signedPart: open }).signedPart;
       const { k } = r.vars({ signedVisit: visit }).signedVisit;
       const { at: began } = r.vars({ signedVisitStart: f.TestVisit }).signedVisitStart;
@@ -1781,11 +1738,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const staleReadings = g
     .query("staleReadings", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const sittings = p.sittings;
-      const signed = signReadings.bind({ sittings });
-      const latest = latestWindows.bind({ sittings });
+    .over([signReadings, latestWindows], {})
+    .rule((r, _p, [signed, latest]) => {
       const { stage, reading } = r.vars({ staleReading: signed }).staleReading;
       const { during } = r.vars({ reachedWindow: latest }).reachedWindow;
 
@@ -1798,11 +1752,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   const presenceReadings = g
     .query("presenceReadings", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const sittings = p.sittings;
-      const signed = signReadings.bind({ sittings });
-      const stale = staleReadings.bind({ sittings });
+    .over([signReadings, staleReadings], {})
+    .rule((r, _p, [signed, stale]) => {
       const { stage, k, part, reading, start } = r.vars({ freshReading: signed }).freshReading;
 
       return r
@@ -1823,12 +1774,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const signWindows = g
     .query("signWindows", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([presenceReadings, latestWindows], {})
+    .rule((r, _p, [readings, latest]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const sittings = p.sittings;
-      const readings = presenceReadings.bind({ sittings });
-      const latest = latestWindows.bind({ sittings });
       const { stage, k, reading } = r.vars({ grownReading: readings }).grownReading;
       const { during, n, priorEnd, priorK } = r.vars({ grownWindow: latest }).grownWindow;
       const { at: began } = r.vars({ grownVisit: f.TestVisit }).grownVisit;
@@ -1929,12 +1877,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const presenceClocks = g
     .query("presenceClocks", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([signWindows, presenceReadings], {})
+    .rule((r, _p, [windows, readings]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const sittings = p.sittings;
-      const windows = signWindows.bind({ sittings });
-      const readings = presenceReadings.bind({ sittings });
       const { stage, n, start, end } = r.vars({ openedWindow: windows }).openedWindow;
       const { part, start: partStart } = r.vars({ openedPart: readings }).openedPart;
 
@@ -2100,12 +2045,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const presenceStretches = g
     .query("presenceStretches", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([signWindows, presenceReadings], {})
+    .rule((r, _p, [windows, readings]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const sittings = p.sittings;
-      const windows = signWindows.bind({ sittings });
-      const readings = presenceReadings.bind({ sittings });
       const { stage, n: window } = r.vars({ bankedWindow: windows }).bankedWindow;
       const { part } = r.vars({ bankedPart: readings }).bankedPart;
       const { banked, during, n, window: was } = r.vars({ bankedClock: f.PartClock }).bankedClock;
@@ -2133,7 +2075,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const overPresence = g
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) });
+    .over([signWindows, presenceClocks, presenceStretches], {});
 
   /**
    * The changes of a sign of presence ({@link presenceAt}), shared by the beacon ({@link
@@ -2145,9 +2087,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * @param u - The transition's update.
    * @returns The changes.
    */
-  const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u) => [
-    u.put(f.Presence, (r, p) => {
-      const windows = signWindows.bind({ sittings: p.sittings });
+  const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u, _p, [windows, clocks, stretches]) => [
+    u.put(f.Presence, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { began, stage, k, n, priorEnd, priorK, start, end } = r.vars({ signWindow: windows }).signWindow;
 
@@ -2166,22 +2107,19 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           stage,
         });
     }),
-    u.put(f.PresenceLatest, (r, p) => {
-      const windows = signWindows.bind({ sittings: p.sittings });
+    u.put(f.PresenceLatest, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, k, n } = r.vars({ signLatest: windows }).signLatest;
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    u.put(f.PresenceSessionLast, (r, p) => {
-      const windows = signWindows.bind({ sittings: p.sittings });
+    u.put(f.PresenceSessionLast, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, k, n } = r.vars({ signSessionLast: windows }).signSessionLast;
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    u.put(f.PartClock, (r, p) => {
-      const clocks = presenceClocks.bind({ sittings: p.sittings });
+    u.put(f.PartClock, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { banked, during, n, part, stage, window } = r.vars({ signClock: clocks }).signClock;
 
@@ -2190,8 +2128,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(clocks, { banked, during, n, part, stage, window })
         .project({ banked, child, during, n, part, stage, window });
     }),
-    u.insert(f.PartStretch, (r, p) => {
-      const stretches = presenceStretches.bind({ sittings: p.sittings });
+    u.insert(f.PartStretch, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { before, during, n, part, stage, window } = r.vars({ signStretch: stretches }).signStretch;
 
@@ -2211,8 +2148,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * time credit is read from (`#delivery.ts` PresentTime), a sign of presence ({@link presenceAt})
    * with nothing else, read back (`presence`, the window it put).
    */
-  const beaconTest = overPresence.changes((u, p) => [
-    ...presenceChanges(u, p),
+  const beaconTest = overPresence.changes((u, p, rows) => [
+    ...presenceChanges(u, p, rows),
     u.readBack("presence", (q) =>
       q.rule((r) => {
         const { child, stage, during } = r.vars({ beaconed: g.added(f.Presence) }).beaconed;
@@ -2235,10 +2172,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const endingParts = g
     .query("endingParts", delivery.layer)
-    .params({ part: PartRef, sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
+    .over([openVisit], { part: PartRef })
+    .rule((r, p, [open]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const open = openVisit.bind({ sittings: p.sittings });
       const { stage, k } = r.vars({ endingVisit: open }).endingVisit;
       const { package: pkg, path: test } = r.vars({ endingTest: f.TestSession }).endingTest;
       const { start: through } = r.vars({ endingThrough: f.TestPart }).endingThrough;
@@ -2270,18 +2206,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const endPart = g
     .transition(delivery.layer)
-    .params({ by: f.PartEnd.heading.by, part: PartRef, sittings: g.relationParam(sittingHeading) })
-    .changes((u) => [
-      u.insert(f.TestMoment, (r, p) => {
-        const ending = endingParts.bind({ part: p.part, sittings: p.sittings });
+    .over([endingParts, endReaches], { by: f.PartEnd.heading.by })
+    .changes((u, _p, [ending, reaches]) => [
+      u.insert(f.TestMoment, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage } = r.vars({ ending }).ending;
 
         return r.atom(pin.mapping, bindings).atom(ending, { stage }).project({ child, stage });
       }),
       u.insert(f.PartEnd, (r, p) => {
-        const ending = endingParts.bind({ part: p.part, sittings: p.sittings });
-        const reaches = endReaches.bind({ sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { stage, k, part } = r.vars({ ended: ending }).ended;
         const { reach, window } = r.vars({ endedReach: reaches }).endedReach;
@@ -2312,13 +2245,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const snapshotValues = g
     .transition(delivery.layer)
-    .params({
+    .over([responseTarget], {
       fields: g.relationParam({
         field: f.SnapshotRecord.heading.field,
         value: f.SnapshotRecord.heading.value,
         variable: f.SnapshotRecord.heading.variable,
       }),
-      item: ItemRef,
       multiples: g.relationParam({
         count: f.SnapshotMultiple.heading.count,
         value: f.SnapshotMultiple.heading.value,
@@ -2333,14 +2265,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         value: f.SnapshotSingle.heading.value,
         variable: f.SnapshotSingle.heading.variable,
       }),
-      sittings: g.relationParam(sittingHeading),
     })
-    .changes((u) => [
+    .changes((u, _p, [response]) => [
       u.insert(f.SnapshotSingle, (r, p) => {
-        const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.singles;
@@ -2353,10 +2280,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotMultiple, (r, p) => {
-        const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.multiples;
@@ -2369,10 +2292,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, count, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotOrdered, (r, p) => {
-        const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.ordereds;
@@ -2385,10 +2304,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, place, stage, value, variable });
       }),
       u.insert(f.SnapshotRecord, (r, p) => {
-        const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ valued: response }).valued;
         const given = p.fields;
@@ -2403,14 +2318,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     ]);
 
   /**
-   * A transition's start over a response's parameters: the call's `sittings`, its `item` and the
-   * browser's reading `given`.
+   * A transition's start over a response's item session ({@link responseTarget}), read over its
+   * parameters, the call's `sittings` and its `item`, and the browser's reading `given`.
    */
-  const overResponse = g.transition(delivery.layer).params({
-    given: BrowserReading,
-    item: ItemRef,
-    sittings: g.relationParam(sittingHeading),
-  });
+  const overResponse = g.transition(delivery.layer).over([responseTarget], { given: BrowserReading });
 
   /**
    * The read-back `snapshot` of a save, over the state after the call: the response snapshot the
@@ -2440,9 +2351,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The browser's reading of a response, beside its snapshot, of the response's item session
    * ({@link responseTarget}).
    */
-  const givenOf: Parameters<typeof overResponse.changes>[0] = (u) => [
+  const givenOf: Parameters<typeof overResponse.changes>[0] = (u, _p, [response]) => [
     u.insert(f.SnapshotGiven, (r, p) => {
-      const response = responseTarget.bind({ item: p.item, sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { package: pkg, path, stage } = r.vars({ given: response }).given;
 
@@ -2459,16 +2369,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const saveSnapshot = g
     .transition(delivery.layer)
-    .params({
+    .over([responseTarget], {
       given: BrowserReading,
-      item: ItemRef,
       savedFirst: g.relationParam({ first: g.bool }),
       savedOn: g.relationParam({ prior: g.int8 }),
-      sittings: g.relationParam(sittingHeading),
     })
-    .changes((u, p) => [
-      u.insert(f.ResponseSnapshot, (r, q) => {
-        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
+    .changes((u, p, [response]) => [
+      u.insert(f.ResponseSnapshot, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
 
@@ -2477,9 +2384,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(response, { package: pkg, path, stage })
           .project({ child, kind: SnapshotKind.value.save, package: pkg, path, stage });
       }),
-      ...givenOf(u, p),
+      ...givenOf(u, p, [response]),
       u.insert(f.SavedOn, (r, q) => {
-        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const {
           package: pkg,
@@ -2505,7 +2411,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, prior, stage });
       }),
       u.insert(f.SavedFirst, (r, q) => {
-        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const {
           package: pkg,
@@ -2549,15 +2454,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const attemptAndMove = g
     .transition(delivery.layer)
-    .params({
+    .over([responseTarget, endReaches], {
       given: BrowserReading,
-      item: ItemRef,
       next: g.relationParam({ item: ItemRef }),
-      sittings: g.relationParam(sittingHeading),
     })
-    .changes((u, p) => [
-      u.insert(f.ResponseSnapshot, (r, q) => {
-        const response = responseTarget.bind({ item: q.item, sittings: q.sittings });
+    .changes((u, p, [response, reaches]) => [
+      u.insert(f.ResponseSnapshot, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path, stage } = r.vars({ snapshot: response }).snapshot;
 
@@ -2566,12 +2468,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(response, { package: pkg, path, stage })
           .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
       }),
-      ...givenOf(u, p),
+      ...givenOf(u, p, [response]),
       u.insert(f.TestMoment, (r, q) => {
-        const response = responseTarget.bind({
-          item: q.item,
-          sittings: q.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const next = q.next;
         const { item: nextItem } = r.vars({ nextItem: next }).nextItem;
@@ -2589,10 +2487,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, stage });
       }),
       u.insert(f.TestPresented, (r, q) => {
-        const response = responseTarget.bind({
-          item: q.item,
-          sittings: q.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const next = q.next;
         const { item: nextItem } = r.vars({ nextPresented: next }).nextPresented;
@@ -2610,10 +2504,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, k, package: pkg, path, stage });
       }),
       u.insert(f.PartEnd, (r, q) => {
-        const response = responseTarget.bind({
-          item: q.item,
-          sittings: q.sittings,
-        });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path } = r.vars({ movedAcross: response }).movedAcross;
         const next = q.next;
@@ -2627,7 +2517,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           answeredTest: f.TestSession,
         }).answeredTest;
         const { part: answeredPart } = r.vars({ answeredMember: f.TestMember }).answeredMember;
-        const reaches = endReaches.bind({ sittings: q.sittings });
         const { reach, window } = r.vars({ answeredReach: reaches }).answeredReach;
 
         return r
@@ -2653,8 +2542,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
       u.readBack("snapshot", (q) =>
-        q.rule((r) => {
-          const member = sittingMember.bind({ item: p.item, sittings: p.sittings });
+        q.over([sittingMember]).rule((r, _q, [member]) => {
           const { package: pkg, path, stage } = r.vars({ answeredMember: member }).answeredMember;
           const { at, child } = r.vars({ answered: g.added(f.ResponseSnapshot) }).answered;
 

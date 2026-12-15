@@ -61,7 +61,7 @@ import { learnerPinOf, SnapshotKind } from "#ledger/ledger.schema.ts";
 import { PartEndBy } from "#ledger/sittings.schema.ts";
 import { responseTargetParamsOf, sittingProgramsOf } from "#ledger/sitting-programs.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
-import { closeReadsParamsOf, partHeading, sittingHeading } from "#ledger/sitting-queries.schema.ts";
+import { closeReadsParamsOf, sittingHeading } from "#ledger/sitting-queries.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
@@ -254,11 +254,9 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
-   * What a grade's result writes of each attempt the call's `attempt` read names: its processing,
+   * The grade's result's own parameters, beside the `reads` and `sittings` its attempts' query
+   * ({@link ungradedAttempt}, {@link pendingAttempt}) declares: each attempt's processing,
    * credit, marks and outcomes' cells.
-   *
-   * @param attempt - The attempts, over the call's `sittings`.
-   * @returns The inserts.
    */
   const resultParams = {
     credits: g.relationParam(creditHeading),
@@ -268,26 +266,55 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
     outcomeOrdereds: g.relationParam(outcomeHeadings.ordereds),
     outcomeSingles: g.relationParam(outcomeHeadings.singles),
     processed: g.relationParam(processedHeading),
-    reads: g.relationParam(readHeading),
-    sittings: g.relationParam(sittingHeading),
     unscored: g.relationParam(unscoredHeading),
   } as const;
 
   /**
-   * A transition's start over the grade's result's parameters, which {@link resultsOf}'s changes
-   * are typed over.
+   * Each attempt of one of the call's sittings whose grade waits on a demand, of a member the
+   * completion's `reads` names: not processed, with a demand recorded. A completion grades these.
    */
-  const overResults = g.transition(delivery.layer).params(resultParams);
+  const pendingAttempt: typeof ungradedAttempt = g
+    .query("pendingAttempt", delivery.layer)
+    .params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+      const sittings = p.sittings;
+      const graded = p.reads;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(r.vars({ gradedLearner: pin.mapping }).gradedLearner);
+      const { path } = r.vars({ gradedPath: graded }).gradedPath;
+      const { stage } = r.vars({ gradedSitting: sittings }).gradedSitting;
+      const { at, package: pkg } = r.vars({ ungradedAttempt: f.ResponseSnapshot }).ungradedAttempt;
 
-  const resultsOf =
-    (target: typeof ungradedAttempt): Parameters<typeof overResults.changes>[0] =>
-    (u) => [
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(graded, { package: pkg, path })
+        .atom(sittings, { stage })
+        .atom(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .atom(f.ApplicationDemand, { at, child, package: pkg, path, stage })
+        .select(r.antijoin(f.ProcessedAttempt, { at, child, package: pkg, path, stage }))
+        .project({ at, package: pkg, path, stage });
+    });
+
+  /**
+   * The completion's start: a transition over {@link pendingAttempt}, read at its `reads` and
+   * `sittings`, and the grade's result's own parameters, which {@link resultsOf}'s changes are
+   * typed over.
+   */
+  const overResults = g.transition(delivery.layer).over([pendingAttempt], resultParams);
+
+  /**
+   * What a grade's result writes of each attempt its served query's rows hold (the transition's
+   * `attempt`, {@link ungradedAttempt}'s or {@link pendingAttempt}'s, of the call's `sittings`):
+   * its processing, credit, marks and outcomes' cells.
+   *
+   * @param u - The transition's update.
+   * @param _p - The transition's own parameters, which the inserts read through their rules.
+   * @param rows - The attempts, the one served query's rows.
+   * @returns The inserts.
+   */
+  const resultsOf: Parameters<typeof overResults.changes>[0] = (u, _p, [attempt]) => [
       u.insert(f.ProcessedAttempt, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const processed = p.processed;
+                const processed = p.processed;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ processedAttemptLearner: pin.mapping }).processedAttemptLearner,
@@ -307,11 +334,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, completionStatus, package: pkg, path, stage });
       }),
       u.insert(f.AttemptUnscored, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const unscored = p.unscored;
+                const unscored = p.unscored;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ unscoredAttemptLearner: pin.mapping }).unscoredAttemptLearner,
@@ -330,11 +353,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, stage });
       }),
       u.insert(f.AttemptCredit, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const credits = p.credits;
+                const credits = p.credits;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ creditedAttemptLearner: pin.mapping }).creditedAttemptLearner,
@@ -354,11 +373,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, earned, kind, maximum, package: pkg, path: item, stage });
       }),
       u.insert(f.AttemptMark, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const marks = p.marks;
+                const marks = p.marks;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ markedAttemptLearner: pin.mapping }).markedAttemptLearner,
@@ -389,11 +404,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           });
       }),
       u.insert(f.SnapshotSingle, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const values = p.outcomeSingles;
+                const values = p.outcomeSingles;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ singleAttemptLearner: pin.mapping }).singleAttemptLearner,
@@ -413,11 +424,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, stage, value, variable: name });
       }),
       u.insert(f.SnapshotMultiple, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const values = p.outcomeMultiples;
+                const values = p.outcomeMultiples;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ multipleAttemptLearner: pin.mapping }).multipleAttemptLearner,
@@ -437,11 +444,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, count, package: pkg, path: item, stage, value, variable: name });
       }),
       u.insert(f.SnapshotOrdered, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const values = p.outcomeOrdereds;
+                const values = p.outcomeOrdereds;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ orderedAttemptLearner: pin.mapping }).orderedAttemptLearner,
@@ -461,11 +464,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, place, stage, value, variable: name });
       }),
       u.insert(f.SnapshotRecord, (r, p) => {
-        const attempt = target.bind({
-          reads: p.reads,
-          sittings: p.sittings,
-        });
-        const values = p.outcomeFields;
+                const values = p.outcomeFields;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ fieldAttemptLearner: pin.mapping }).fieldAttemptLearner,
@@ -486,49 +485,19 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
       }),
     ];
 
-  /**
-   * Each attempt of one of the call's sittings whose grade waits on a demand, of a member the
-   * completion's `reads` names: not processed, with a demand recorded. A completion grades these.
-   */
-  const pendingAttempt: typeof ungradedAttempt = g
-    .query("pendingAttempt", delivery.layer)
-    .params({ reads: g.relationParam(readHeading), sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const sittings = p.sittings;
-      const graded = p.reads;
-      const pin = learnerPinOf(delivery.learner);
-      const { bindings, child } = pin.of(r.vars({ gradedLearner: pin.mapping }).gradedLearner);
-      const { path } = r.vars({ gradedPath: graded }).gradedPath;
-      const { stage } = r.vars({ gradedSitting: sittings }).gradedSitting;
-      const { at, package: pkg } = r.vars({ ungradedAttempt: f.ResponseSnapshot }).ungradedAttempt;
-
-      return r
-        .atom(pin.mapping, bindings)
-        .atom(graded, { package: pkg, path })
-        .atom(sittings, { stage })
-        .atom(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-        .atom(f.ApplicationDemand, { at, child, package: pkg, path, stage })
-        .select(r.antijoin(f.ProcessedAttempt, { at, child, package: pkg, path, stage }))
-        .project({ at, package: pkg, path, stage });
-    });
-
   const grades = g
     .transition(delivery.layer)
-    .params({
+    .over([ungradedAttempt], {
       ...resultParams,
       demands: g.relationParam(demandHeading),
       gradedFirst: g.relationParam(gradedFirstHeading),
       gradedOn: g.relationParam(gradedOnHeading),
       rubrics: g.relationParam(rubricHeading),
     })
-    .changes((u, p) => [
-      ...resultsOf(ungradedAttempt)(u, p),
+    .changes((u, p, [attempt]) => [
+      ...resultsOf(u, p, [attempt]),
       u.insert(f.ApplicationDemand, (r, q) => {
-        const attempt = ungradedAttempt.bind({
-          reads: q.reads,
-          sittings: q.sittings,
-        });
-        const demands = q.demands;
+                const demands = q.demands;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ demandedAttemptLearner: pin.mapping }).demandedAttemptLearner,
@@ -548,11 +517,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, operator, package: pkg, path, stage });
       }),
       u.insert(f.ApplicationRubric, (r, q) => {
-        const attempt = ungradedAttempt.bind({
-          reads: q.reads,
-          sittings: q.sittings,
-        });
-        const rubrics = q.rubrics;
+                const rubrics = q.rubrics;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ rubricAttemptLearner: pin.mapping }).rubricAttemptLearner,
@@ -567,11 +532,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, family, operator, package: pkg, path, stage, version });
       }),
       u.insert(f.GradedOn, (r, q) => {
-        const attempt = ungradedAttempt.bind({
-          reads: q.reads,
-          sittings: q.sittings,
-        });
-        const graded = q.gradedOn;
+                const graded = q.gradedOn;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ gradedAttemptLearner: pin.mapping }).gradedAttemptLearner,
@@ -594,11 +555,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, prior, stage });
       }),
       u.insert(f.GradedFirst, (r, q) => {
-        const attempt = ungradedAttempt.bind({
-          reads: q.reads,
-          sittings: q.sittings,
-        });
-        const graded = q.gradedFirst;
+                const graded = q.gradedFirst;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ firstAttemptLearner: pin.mapping }).firstAttemptLearner,
@@ -617,11 +574,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, stage });
       }),
       u.insert(f.GradedRead, (r, q) => {
-        const attempt = ungradedAttempt.bind({
-          reads: q.reads,
-          sittings: q.sittings,
-        });
-        const reads = q.reads;
+                const reads = q.reads;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ readAttemptLearner: pin.mapping }).readAttemptLearner,
@@ -642,7 +595,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
       }),
     ]);
 
-  const built = { completed: overResults.changes(resultsOf(pendingAttempt)), grades } as const;
+  const built = { completed: overResults.changes(resultsOf), grades } as const;
 
   return declaring(built, [ungradedAttempt, pendingAttempt]);
 });
@@ -696,17 +649,14 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
     });
   const built = g
     .transition(delivery.layer)
-    .params({
-      run: g.relationParam(runHeading),
+    .over([runSitting], {
       runFields: g.relationParam(runHeadings.fields),
       runMultiples: g.relationParam(runHeadings.multiples),
       runOrdereds: g.relationParam(runHeadings.ordereds),
       runSingles: g.relationParam(runHeadings.singles),
-      sittings: g.relationParam(sittingHeading),
     })
-    .changes((u) => [
-      u.insert(f.TestOutcomeRun, (r, p) => {
-        const sitting = runSitting.bind({ run: p.run, sittings: p.sittings });
+    .changes((u, _p, [sitting]) => [
+      u.insert(f.TestOutcomeRun, (r) => {
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ runLearner: pin.mapping }).runLearner);
         const { stage } = r.vars({ run: sitting }).run;
@@ -714,7 +664,6 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
         return r.atom(pin.mapping, bindings).atom(sitting, { stage }).project({ child, stage });
       }),
       u.insert(f.TestOutcomeSingle, (r, p) => {
-        const sitting = runSitting.bind({ run: p.run, sittings: p.sittings });
         const values = p.runSingles;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -730,7 +679,6 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, stage, value, variable: name });
       }),
       u.insert(f.TestOutcomeMultiple, (r, p) => {
-        const sitting = runSitting.bind({ run: p.run, sittings: p.sittings });
         const values = p.runMultiples;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -746,7 +694,6 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, count, stage, value, variable: name });
       }),
       u.insert(f.TestOutcomeOrdered, (r, p) => {
-        const sitting = runSitting.bind({ run: p.run, sittings: p.sittings });
         const values = p.runOrdereds;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -762,7 +709,6 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, place, stage, value, variable: name });
       }),
       u.insert(f.TestOutcomeRecord, (r, p) => {
-        const sitting = runSitting.bind({ run: p.run, sittings: p.sittings });
         const values = p.runFields;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -889,14 +835,9 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    */
   const closedSave = g
     .query("closedSave", delivery.layer)
-    .params({
-      closedSaves: g.relationParam(savedHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
-    })
-    .rule((r, p) => {
+    .over([closing], { closedSaves: g.relationParam(savedHeading) })
+    .rule((r, p, [closingAt]) => {
       const graded = p.closedSaves;
-      const closingAt = closing.bind({ parts: p.parts, sittings: p.sittings });
       const pin = learnerPinOf(delivery.learner);
       const { bindings, child } = pin.of(r.vars({ savedLearner: pin.mapping }).savedLearner);
       const { stage, package: pkg, path } = r.vars({ savedMember: closingAt }).savedMember;
@@ -918,14 +859,9 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    */
   const closedDefault = g
     .query("closedDefault", delivery.layer)
-    .params({
-      closedDefaults: g.relationParam(defaultedHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
-    })
-    .rule((r, p) => {
+    .over([closing], { closedDefaults: g.relationParam(defaultedHeading) })
+    .rule((r, p, [closingAt]) => {
       const graded = p.closedDefaults;
-      const closingAt = closing.bind({ parts: p.parts, sittings: p.sittings });
       const { stage, package: pkg, path } = r.vars({ defaultedMember: closingAt }).defaultedMember;
 
       return r
@@ -939,18 +875,8 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    */
   const closed = g
     .query("closed", delivery.layer)
-    .params({
-      closedDefaults: g.relationParam(defaultedHeading),
-      closedSaves: g.relationParam(savedHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
-    })
-    .rule((r, p) => {
-      const saved = closedSave.bind({
-        closedSaves: p.closedSaves,
-        parts: p.parts,
-        sittings: p.sittings,
-      });
+    .over([closedSave], { closedDefaults: g.relationParam(defaultedHeading) })
+    .rule((r, _p, [saved]) => {
       const { stage, package: pkg, path, saved: at } = r.vars({ closedOnSave: saved }).closedOnSave;
 
       return r
@@ -981,16 +907,12 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    */
   const close = g
     .transition(delivery.layer)
-    .params({
-      closedDefaults: g.relationParam(defaultedHeading),
-      closedSaves: g.relationParam(savedHeading),
+    .over([closed, closedSave, closedDefault], {
       endDurations: g.relationParam(endDurationHeading),
       endPending: g.relationParam(endPendingHeading),
       endReads: g.relationParam(endReadHeading),
-      parts: g.relationParam(partHeading),
-      sittings: g.relationParam(sittingHeading),
     })
-    .changes((u) => [
+    .changes((u, _p, [member, saved, defaulted]) => [
       u.insert(f.EndPending, (r, p) => {
         const ends = p.parts;
         const pending = p.endPending;
@@ -1022,13 +944,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
           .atom(read, { inputDigest, part, readAt })
           .project({ child, inputDigest, part, readAt, stage });
       }),
-      u.insert(f.ResponseSnapshot, (r, p) => {
-        const member = closed.bind({
-          closedDefaults: p.closedDefaults,
-          closedSaves: p.closedSaves,
-          parts: p.parts,
-          sittings: p.sittings,
-        });
+      u.insert(f.ResponseSnapshot, (r) => {
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ attemptLearner: pin.mapping }).attemptLearner);
         const { stage, package: pkg, path } = r.vars({ attemptSnapshot: member }).attemptSnapshot;
@@ -1038,12 +954,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
           .atom(member, { package: pkg, path, stage })
           .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
       }),
-      u.insert(f.SubmittedSave, (r, p) => {
-        const saved = closedSave.bind({
-          closedSaves: p.closedSaves,
-          parts: p.parts,
-          sittings: p.sittings,
-        });
+      u.insert(f.SubmittedSave, (r) => {
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ submittedLearner: pin.mapping }).submittedLearner,
@@ -1060,12 +971,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
           .atom(saved, { package: pkg, path, saved: at, stage })
           .project({ child, package: pkg, path, saved: at, stage });
       }),
-      u.insert(f.DefaultSubmission, (r, p) => {
-        const defaulted = closedDefault.bind({
-          closedDefaults: p.closedDefaults,
-          parts: p.parts,
-          sittings: p.sittings,
-        });
+      u.insert(f.DefaultSubmission, (r) => {
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ defaultLearner: pin.mapping }).defaultLearner);
         const {
@@ -1163,9 +1069,8 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
    */
   const finishing = g
     .query("finishing", delivery.layer)
-    .params({ finish: g.relationParam(finishHeading), sittings: g.relationParam(sittingHeading) })
-    .rule((r, p) => {
-      const open = openVisit.bind({ sittings: p.sittings });
+    .over([openVisit], { finish: g.relationParam(finishHeading) })
+    .rule((r, p, [open]) => {
       const finish = p.finish;
       const pin = learnerPinOf(delivery.learner);
       const { bindings, child } = pin.of(
@@ -1190,18 +1095,14 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
 
   const built = g
     .transition(delivery.layer)
-    .params({
+    .over([finishing, endReaches], {
       endDurations: g.relationParam(endDurationHeading),
       endPending: g.relationParam(endPendingHeading),
       endReads: g.relationParam(endReadHeading),
-      finish: g.relationParam(finishHeading),
       finishPending: g.relationParam(finishPendingHeading),
-      sittings: g.relationParam(sittingHeading),
     })
-    .changes((u) => [
-      u.insert(f.PartEnd, (r, p) => {
-        const ending = finishing.bind({ finish: p.finish, sittings: p.sittings });
-        const reaches = endReaches.bind({ sittings: p.sittings });
+    .changes((u, _p, [ending, reaches]) => [
+      u.insert(f.PartEnd, (r) => {
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ finishedLearner: pin.mapping }).finishedLearner,
@@ -1216,7 +1117,6 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, by: PartEndBy.value.event, child, k, part, reach, stage, window });
       }),
       u.insert(f.EndRead, (r, p) => {
-        const ending = finishing.bind({ finish: p.finish, sittings: p.sittings });
         const read = p.endReads;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -1232,7 +1132,6 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, inputDigest, part, readAt, stage });
       }),
       u.insert(f.EndPending, (r, p) => {
-        const ending = finishing.bind({ finish: p.finish, sittings: p.sittings });
         const pending = p.endPending;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -1251,7 +1150,6 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndPending, (r, p) => {
-        const ending = finishing.bind({ finish: p.finish, sittings: p.sittings });
         const pending = p.finishPending;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -1268,7 +1166,6 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, part, path: item, stage });
       }),
       u.insert(f.EndDuration, (r, p) => {
-        const ending = finishing.bind({ finish: p.finish, sittings: p.sittings });
         const durations = p.endDurations;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -1499,17 +1396,14 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
    */
   const defaults = g
     .transition(delivery.layer)
-    .params({
-      item: QtiIdentifier,
-      sittings: g.relationParam(sittingHeading),
+    .over([responseTarget], {
       submittedDefaults: g.relationParam({
         package: f.ResponseSnapshot.heading.package,
         path: f.ResponseSnapshot.heading.path,
       }),
     })
-    .changes((u) => [
+    .changes((u, _p, [response]) => [
       u.insert(f.DefaultSubmission, (r, p) => {
-        const response = responseTarget.bind({ item: p.item, sittings: p.sittings });
         const defaulted = p.submittedDefaults;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
@@ -1619,11 +1513,17 @@ export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
 export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const programs = sittingProgramsOf(delivery);
+  /**
+   * The members the start enters: the member its take placed first (`firstEntries`), and the
+   * member the call's `next` names in each of the call's sittings.
+   */
   const entries = g
     .query("entries", delivery.layer)
-    .params({
-      next: g.relationParam({ item: QtiIdentifier }),
-      sittings: g.relationParam(sittingHeading),
+    .over([programs.firstEntries], { next: g.relationParam({ item: QtiIdentifier }) })
+    .rule((r, _p, [firsts]) => {
+      const { package: pkg, path, stage } = r.vars({ catFirstEntry: firsts }).catFirstEntry;
+
+      return r.atom(firsts, { package: pkg, path, stage }).project({ package: pkg, path, stage });
     })
     .rule((r, p) => {
       const sittings = p.sittings;
@@ -1644,14 +1544,6 @@ export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.TestSession, { child, package: pkg, path: test, stage })
         .atom(f.TestMember, { document, item, itemPackage, package: pkg, path: test })
         .project({ package: itemPackage, path: document, stage });
-    })
-    .rule((r, p) => {
-      const firsts = programs.firstEntries.bind({
-        sittings: p.sittings,
-      });
-      const { package: pkg, path, stage } = r.vars({ catFirstEntry: firsts }).catFirstEntry;
-
-      return r.atom(firsts, { package: pkg, path, stage }).project({ package: pkg, path, stage });
     });
 
   const { facts, reports } = catStrataOf(delivery);
@@ -1747,7 +1639,7 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
 
   const answer = g
     .transition(delivery.layer)
-    .params({
+    .over([target], {
       fields: g.relationParam({
         field: f.SnapshotRecord.heading.field,
         value: f.SnapshotRecord.heading.value,
@@ -1763,21 +1655,17 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
         value: f.SnapshotOrdered.heading.value,
         variable: f.SnapshotOrdered.heading.variable,
       }),
-      package: f.ItemStage.heading.package,
-      path: f.ItemStage.heading.path,
       singles: g.relationParam({
         value: f.SnapshotSingle.heading.value,
         variable: f.SnapshotSingle.heading.variable,
       }),
-      sittings: g.relationParam(sittingHeading),
       submittedDefaults: g.relationParam({
         package: f.ResponseSnapshot.heading.package,
         path: f.ResponseSnapshot.heading.path,
       }),
     })
-    .changes((u) => [
-      u.insert(f.ResponseSnapshot, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
+    .changes((u, _p, [session]) => [
+      u.insert(f.ResponseSnapshot, (r) => {
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ attemptedLearner: pin.mapping }).attemptedLearner,
@@ -1790,7 +1678,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
       }),
       u.insert(f.SnapshotSingle, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
         const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
@@ -1804,7 +1691,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotMultiple, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
         const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
@@ -1818,7 +1704,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, count, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.SnapshotOrdered, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
         const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
@@ -1832,7 +1717,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, package: pkg, path, place, stage, value, variable });
       }),
       u.insert(f.SnapshotRecord, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(r.vars({ valuedLearner: pin.mapping }).valuedLearner);
         const { package: pkg, path, stage } = r.vars({ valued: session }).valued;
@@ -1846,7 +1730,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, field, package: pkg, path, stage, value, variable });
       }),
       u.insert(f.DefaultSubmission, (r, p) => {
-        const session = target.bind({ package: p.package, path: p.path, sittings: p.sittings });
         const defaulted = p.submittedDefaults;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(

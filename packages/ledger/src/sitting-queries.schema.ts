@@ -238,6 +238,12 @@ export type ReadStart<P extends g.ParamSpecs> = g.QueryBody<DeliveryNames, P>;
 export type ReadParams<P extends g.ParamSpecs> = Parameters<g.RuleBody<DeliveryNames, P, object>>[1];
 
 /**
+ * A rule over the delivery level's relations, as a read hands it to its body: what a body shared by a read's two forms
+ * is written on, its rows given to it by each form (a served read's by its parameters, a transition's by `.over`).
+ */
+type DeliveryRule = Parameters<g.RuleBody<DeliveryNames, g.NoParams, object>>[0];
+
+/**
  * Where a read's sittings come from, in either form: a served read's bound sittings query
  * ({@link sittingRowsAt}), or a transition's `sittings` relation parameter.
  */
@@ -460,21 +466,14 @@ type LastShownRows = RowsOf<ReturnType<typeof lastShownParamsOf>>;
  * The member on screen in each of the read's sittings, the item of its latest presentation: what a
  * resumption presents again, and the member a linear part's end submits.
  *
- * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param lastShownRowsOf - Where its sittings' latest presentations come from.
- * @returns The read.
+ * @returns The read's rule, given the rule and its sittings' latest presentations.
  */
-const shownMemberRules = <P extends g.ParamSpecs>(
-  start: ReadStart<P>,
-  delivery: DeliveryLevel,
-  lastShownRowsOf: (p: ReadParams<P>) => LastShownRows,
-) => {
+const shownMemberRule = (delivery: DeliveryLevel) => {
   const { TestPresented } = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
-  return start.rule((r, p) => {
-    const lastShownAt = lastShownRowsOf(p);
+  return (r: DeliveryRule, lastShownAt: LastShownRows) => {
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage, at } = r.vars({ lastShown: lastShownAt }).lastShown;
     const { package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
@@ -484,11 +483,11 @@ const shownMemberRules = <P extends g.ParamSpecs>(
       .atom(lastShownAt, { at, stage })
       .atom(TestPresented, { at, child, package: pkg, path, stage })
       .project({ package: pkg, path, stage });
-  });
+  };
 };
 
 /**
- * The member on screen in each of a served read's sittings ({@link shownMemberRules}): its
+ * The member on screen in each of a served read's sittings ({@link shownMemberRule}): its
  * parameters are its sittings query's.
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
@@ -504,17 +503,18 @@ export const shownMemberOf = <N extends string, S extends g.AnyQueryProgram>(
   source: SittingsSource<N, S>,
 ) => {
   const lastShown = lastShownOf(`${queryName}LastShown`, delivery, source);
-  const query = shownMemberRules(
-    g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
-    delivery,
-    (p) => rowsAt(lastShown, p) as LastShownRows,
-  );
+  const rule = shownMemberRule(delivery);
+  const query = g
+    .query(queryName, servedLayer(source))
+    .params({ ...source.sittings.params })
+    .rule((r, p) => rule(r, rowsAt(lastShown, p) as LastShownRows));
 
   return declaring(query, [query, lastShown]);
 };
 
 /**
- * The member on screen in each of a transition's `sittings` ({@link shownMemberRules}).
+ * The member on screen in each of a transition's `sittings` ({@link shownMemberRule}), read over
+ * its latest presentations (`.over`).
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  *
@@ -524,11 +524,11 @@ export const shownMemberOf = <N extends string, S extends g.AnyQueryProgram>(
  */
 export const shownMemberParamsOf = (queryName: string, delivery: DeliveryLevel) => {
   const lastShown = lastShownParamsOf(`${queryName}LastShown`, delivery);
-  const query = shownMemberRules(
-    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-    delivery,
-    (p) => lastShown.bind({ sittings: p.sittings }),
-  );
+  const rule = shownMemberRule(delivery);
+  const query = g
+    .query(queryName, delivery.layer)
+    .over([lastShown], {})
+    .rule((r, _p, [lastShownAt]) => rule(r, lastShownAt));
 
   return declaring(query, [query, lastShown]);
 };
@@ -603,21 +603,14 @@ const testPartsOf = perLevel((delivery: DeliveryLevel) => {
 /**
  * Each item session of the read's sittings with an attempt at or after its latest save.
  *
- * @param start - The read's start.
  * @param delivery - The delivery level.
- * @param savesOf - Where its sittings' latest saves come from.
- * @returns The read.
+ * @returns The read's rule, given the rule and its sittings' latest saves.
  */
-const attemptedSinceRules = <P extends g.ParamSpecs>(
-  start: ReadStart<P>,
-  delivery: DeliveryLevel,
-  savesOf: (p: ReadParams<P>) => SavesRows,
-) => {
+const attemptedSinceRule = (delivery: DeliveryLevel) => {
   const { ResponseSnapshot } = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
-  return start.rule((r, p) => {
-    const savesAt = savesOf(p);
+  return (r: DeliveryRule, savesAt: SavesRows) => {
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { package: pkg, path, stage, at: saved } = r.vars({ sinceSave: savesAt }).sinceSave;
     const { at } = r.vars({ attemptSince: ResponseSnapshot }).attemptSince;
@@ -628,7 +621,7 @@ const attemptedSinceRules = <P extends g.ParamSpecs>(
       .atom(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
       .select(g.ge(at, saved))
       .project({ package: pkg, path, stage });
-  });
+  };
 };
 
 /**
@@ -714,11 +707,11 @@ export const inProgressOf = <N extends string, S extends g.AnyQueryProgram>(
   saves: ReturnType<typeof latestSavesOf<N, S>>,
 ) => {
   const savesOf = (p: Readonly<Record<string, unknown>>) => rowsAt(saves, p) as SavesRows;
-  const attemptedSince = attemptedSinceRules(
-    g.query(`${queryName}AttemptedSince`, servedLayer(source)).params({ ...source.sittings.params }),
-    delivery,
-    savesOf,
-  );
+  const attemptedSinceAt = attemptedSinceRule(delivery);
+  const attemptedSince = g
+    .query(`${queryName}AttemptedSince`, servedLayer(source))
+    .params({ ...source.sittings.params })
+    .rule((r, p) => attemptedSinceAt(r, savesOf(p)));
   const query = inProgressRules(
     g.query(queryName, servedLayer(source)).params({ ...source.sittings.params }),
     delivery,
@@ -731,7 +724,7 @@ export const inProgressOf = <N extends string, S extends g.AnyQueryProgram>(
 };
 
 /**
- * The attempts since a save of a transition's `sittings` ({@link attemptedSinceRules}), over the
+ * The attempts since a save of a transition's `sittings` ({@link attemptedSinceRule}), over the
  * latest saves `saves` of the same form.
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
@@ -746,11 +739,11 @@ const attemptedSinceParamsOf = (
   delivery: DeliveryLevel,
   saves: ReturnType<typeof latestSavesParamsOf>,
 ) => {
-  const query = attemptedSinceRules(
-    g.query(queryName, delivery.layer).params({ sittings: g.relationParam(sittingHeading) }),
-    delivery,
-    (p) => saves.bind({ sittings: p.sittings }),
-  );
+  const rule = attemptedSinceRule(delivery);
+  const query = g
+    .query(queryName, delivery.layer)
+    .over([saves], {})
+    .rule((r, _p, [savesAt]) => rule(r, savesAt));
 
   return declaring(query, [query, saves]);
 };

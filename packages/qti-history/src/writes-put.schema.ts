@@ -160,21 +160,8 @@ export const putForbidden = g
  */
 export const putLiveWritable = g
   .query("putLiveWritable", qti)
-  .params({
-    admin: g.bool,
-    identifier: DocumentIdentifier,
-    kind: DocumentRoot.one,
-    ownOnly: g.bool,
-    subject: subjectParam,
-  })
-  .rule((r, p) => {
-    const forbidden = putForbidden.bind({
-      admin: p.admin,
-      identifier: p.identifier,
-      kind: p.kind,
-      ownOnly: p.ownOnly,
-      subject: p.subject,
-    });
+  .over([putForbidden], { identifier: DocumentIdentifier, kind: DocumentRoot.one })
+  .rule((r, p, [forbidden]) => {
     const { c } = r.vars({ c: CurrentChange });
     return r
       .atom(CurrentChange, {
@@ -409,21 +396,6 @@ const putVersion = {
 } as const;
 
 /**
- * What a PUT's decision reads beside the key: the caller's claims and what it sets.
- */
-const decisionParams = {
-  admin: g.bool,
-  identifier: DocumentIdentifier,
-  kind: DocumentRoot.one,
-  ownOnly: g.bool,
-  sentKey: SentKey,
-  setMetadata: metadataParam,
-  setTools: toolsParam,
-  subject: subjectParam,
-  testTools: testToolsParam,
-} as const;
-
-/**
  * The one decision of a PUT, made once before it writes: the change it inserts where it stores
  * something new, its seq, revision, times and version, each fact's seq, and which facts it writes
  * (`newVersion`, where its sent digest is not the current version's; `setsMetadata`, `claimsOwner`,
@@ -432,33 +404,11 @@ const decisionParams = {
  */
 export const putAdvanced = g
   .query("putAdvanced", qti)
-  .params(decisionParams)
-  .rule((r, p) => {
-    const admitted = putLiveWritable.bind({
-      admin: p.admin,
-      identifier: p.identifier,
-      kind: p.kind,
-      ownOnly: p.ownOnly,
-      subject: p.subject,
-    });
-    const greatest = putGreatestVersion.bind({ identifier: p.identifier, kind: p.kind });
-    const metadataChange = putMetadataChange.bind({
-      identifier: p.identifier,
-      kind: p.kind,
-      setMetadata: p.setMetadata,
-    });
-    const ownerClaim = putOwnerClaim.bind({
-      admin: p.admin,
-      identifier: p.identifier,
-      kind: p.kind,
-      subject: p.subject,
-    });
-    const toolsChange = putToolsChange.bind({
-      identifier: p.identifier,
-      kind: p.kind,
-      setTools: p.setTools,
-      testTools: p.testTools,
-    });
+  .over(
+    [putLiveWritable, putGreatestVersion, putMetadataChange, putOwnerClaim, putToolsChange],
+    { identifier: DocumentIdentifier, kind: DocumentRoot.one, sentKey: SentKey },
+  )
+  .rule((r, p, [admitted, greatest, metadataChange, ownerClaim, toolsChange]) => {
     const { c, t, f, s } = r.vars({ c: admitted, f: RevisionFloor, s: VersionSent, t: greatest });
     const newVersion = g.ne(g.sha256Of(g.fromBase64(p.sentKey)), s.sent);
     const setsMetadata = r.semijoin(metadataChange, {});
@@ -583,8 +533,9 @@ const versionRows = {
 /**
  * Every fact a PUT writes, each by a rule over its one decision ({@link putAdvanced}) at a revision
  * its If-Match names (`expected`), its refusal where it is not admitted (`PutAttempt`), and the
- * key's reply, read back. Each rule reads the decision's parts as bound queries, all over the one
- * state the call's changes read.
+ * key's reply, read back. Each rule reads the decision's parts as the rows of the queries the
+ * transition reads over, bound at its parameters of the same names, all over the one state the
+ * call's changes read.
  *
  * @param reply - The key's reply query.
  * @returns The facts, unbound.
@@ -592,480 +543,453 @@ const versionRows = {
 const putFactsOf = (reply: ReplyBody) =>
   g
     .transition(qti)
-    .params({
-      ...versionRows,
-      ...decisionParams,
-      digest: putVersion.digest,
-      expected: g.relationParam({ revision: g.natural }),
-      extractor: putVersion.extractor,
-      name: putVersion.name,
-      package: putVersion.package,
-      path: putVersion.path,
-      renamedResponses: putVersion.renamedResponses,
-      renames: putVersion.renames,
-      repairs: putVersion.repairs,
-      rootTitleDigest: putVersion.rootTitleDigest,
-      source: putVersion.source,
-      sourceIdentifier: putVersion.sourceIdentifier,
-      titleDigest: putVersion.titleDigest,
-      titleFolded: putVersion.titleFolded,
-      titleOrder: putVersion.titleOrder,
-    })
-    .changes((u, p) => {
-      const advanced = putAdvanced.bind({
-        admin: p.admin,
-        identifier: p.identifier,
-        kind: p.kind,
-        ownOnly: p.ownOnly,
-        sentKey: p.sentKey,
-        setMetadata: p.setMetadata,
-        setTools: p.setTools,
-        subject: p.subject,
-        testTools: p.testTools,
-      });
-      const decided = (r: QtiRule) => {
-        const { a } = r.vars({ a: advanced });
-        const d = r
-          .atom(advanced, {
-            claimsOwner: a.claimsOwner,
-            createdAt: a.createdAt,
-            floor: a.floor,
-            followed: a.followed,
-            hasMetadata: a.hasMetadata,
-            hasOwner: a.hasOwner,
-            hasTools: a.hasTools,
-            metadataSeq: a.metadataSeq,
-            newVersion: a.newVersion,
-            number: a.number,
-            ownerSeq: a.ownerSeq,
-            revision: a.revision,
-            seq: a.seq,
-            setsMetadata: a.setsMetadata,
-            setsTools: a.setsTools,
-            toolsSeq: a.toolsSeq,
-            updatedAt: a.updatedAt,
-            version: a.version,
-          })
-          .atom(p.expected, { revision: a.followed });
-        return { a, d };
-      };
-      const metadataChange = putMetadataChange.bind({
-        identifier: p.identifier,
-        kind: p.kind,
-        setMetadata: p.setMetadata,
-      });
-      const ownerClaim = putOwnerClaim.bind({
-        admin: p.admin,
-        identifier: p.identifier,
-        kind: p.kind,
-        subject: p.subject,
-      });
-      const toolsChange = putToolsChange.bind({
-        identifier: p.identifier,
-        kind: p.kind,
-        setTools: p.setTools,
-        testTools: p.testTools,
-      });
-      const live = putLive.bind({ identifier: p.identifier, kind: p.kind });
-      const forbidden = putForbidden.bind({
-        admin: p.admin,
-        identifier: p.identifier,
-        kind: p.kind,
-        ownOnly: p.ownOnly,
-        subject: p.subject,
-      });
-      const writable = putLiveWritable.bind({
-        admin: p.admin,
-        identifier: p.identifier,
-        kind: p.kind,
-        ownOnly: p.ownOnly,
-        subject: p.subject,
-      });
-      return [
-        u.insert(DocumentChange, (r) => {
-          const { a, d } = decided(r);
-          return d.project({
-            createdAt: a.createdAt,
-            floor: a.floor,
-            hasMetadata: a.hasMetadata,
-            hasOwner: a.hasOwner,
-            hasTools: a.hasTools,
-            identifier: p.identifier,
-            kind: p.kind,
-            metadataSeq: a.metadataSeq,
-            ownerSeq: a.ownerSeq,
-            seq: a.seq,
-            source: ChangeSource.value.store,
-            standing: Standing.value.live,
-            toolsSeq: a.toolsSeq,
-            updatedAt: g.cast(DocumentTime, a.updatedAt),
-            version: a.version,
-          });
-        }),
-        u.insert(ChangeRevision, (r) => {
-          const { a, d } = decided(r);
-          return d.project({
-            floor: a.floor,
-            identifier: p.identifier,
-            kind: p.kind,
-            revision: a.revision,
-            seq: a.seq,
-            source: ChangeSource.value.store,
-          });
-        }),
-        u.insert(DocumentVersion, (r) => {
-          const { a, d } = decided(r);
-          return d.select(a.newVersion).project({
-            content: VersionContent.value.kept,
-            identifier: p.identifier,
-            kind: p.kind,
-            number: a.number,
-            seq: a.seq,
-          });
-        }),
-        u.insert(VersionSent, (r) => {
-          const { a, d } = decided(r);
-          return d.select(a.newVersion).project({
-            identifier: p.identifier,
-            kind: p.kind,
-            number: a.number,
-            sent: g.sha256Of(g.fromBase64(p.sentKey)),
-          });
-        }),
-        u.insert(VersionDocument, (r) => {
-          const { a, d } = decided(r);
-          return d.select(a.newVersion).project({
-            digest: p.digest,
-            extractor: p.extractor,
-            identifier: p.identifier,
-            kind: p.kind,
-            name: p.name,
-            number: a.number,
-            package: p.package,
-            path: p.path,
-            renamedResponses: p.renamedResponses,
-            renames: p.renames,
-            repairs: p.repairs,
-            rootTitleDigest: p.rootTitleDigest,
-            seq: a.seq,
-            source: p.source,
-            sourceIdentifier: p.sourceIdentifier,
-            titleDigest: p.titleDigest,
-          });
-        }),
-        u.insert(VersionJson, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.versionJson });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionJson, { bodyDigest: s.bodyDigest, contentDigest: s.contentDigest })
-            .project({
-              bodyDigest: s.bodyDigest,
-              contentDigest: s.contentDigest,
-              identifier: p.identifier,
-              kind: p.kind,
+    .over(
+      [
+        putAdvanced,
+        putMetadataChange,
+        putOwnerClaim,
+        putToolsChange,
+        putLive,
+        putForbidden,
+        putLiveWritable,
+      ],
+      {
+        ...versionRows,
+        digest: putVersion.digest,
+        expected: g.relationParam({ revision: g.natural }),
+        extractor: putVersion.extractor,
+        identifier: DocumentIdentifier,
+        kind: DocumentRoot.one,
+        name: putVersion.name,
+        package: putVersion.package,
+        path: putVersion.path,
+        renamedResponses: putVersion.renamedResponses,
+        renames: putVersion.renames,
+        repairs: putVersion.repairs,
+        rootTitleDigest: putVersion.rootTitleDigest,
+        sentKey: SentKey,
+        source: putVersion.source,
+        sourceIdentifier: putVersion.sourceIdentifier,
+        testTools: testToolsParam,
+        titleDigest: putVersion.titleDigest,
+        titleFolded: putVersion.titleFolded,
+        titleOrder: putVersion.titleOrder,
+      },
+    )
+    .changes(
+      (u, p, [advanced, metadataChange, ownerClaim, toolsChange, live, forbidden, writable]) => {
+        const decided = (r: QtiRule) => {
+          const { a } = r.vars({ a: advanced });
+          const d = r
+            .atom(advanced, {
+              claimsOwner: a.claimsOwner,
+              createdAt: a.createdAt,
+              floor: a.floor,
+              followed: a.followed,
+              hasMetadata: a.hasMetadata,
+              hasOwner: a.hasOwner,
+              hasTools: a.hasTools,
+              metadataSeq: a.metadataSeq,
+              newVersion: a.newVersion,
               number: a.number,
-            });
-        }),
-        u.insert(VersionListing, (r) => {
-          const { a, d } = decided(r);
-          return d.select(a.newVersion).project({
-            identifier: p.identifier,
-            kind: p.kind,
-            number: a.number,
-            titleFolded: p.titleFolded,
-            titleOrder: p.titleOrder,
-          });
-        }),
-        u.insert(VersionItemType, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.versionItemType });
-          return d.select(a.newVersion).atom(p.versionItemType, { itemType: s.itemType }).project({
-            identifier: p.identifier,
-            itemType: s.itemType,
-            kind: p.kind,
-            number: a.number,
-          });
-        }),
-        u.insert(VersionItemCount, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.versionItemCount });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionItemCount, { items: s.items })
-            .project({ identifier: p.identifier, items: s.items, kind: p.kind, number: a.number });
-        }),
-        u.insert(VersionTestMode, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.versionTestModes });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionTestModes, { mode: s.mode, value: s.value })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
-              mode: s.mode,
-              number: a.number,
-              value: s.value,
-            });
-        }),
-        u.insert(VersionRawXml, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.versionRawXml });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionRawXml, { rawXmlDigest: s.rawXmlDigest })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              rawXmlDigest: s.rawXmlDigest,
-            });
-        }),
-        u.insert(VersionPrompt, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.versionPrompt });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionPrompt, { promptFolded: s.promptFolded })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              promptFolded: s.promptFolded,
-            });
-        }),
-        u.insert(MetadataFacet, (r) => {
-          const { a, d } = decided(r);
-          const { s } = r.vars({ s: p.metadataFacets });
-          return d
-            .select(a.setsMetadata)
-            .atom(p.metadataFacets, { facet: s.facet, value: s.value })
-            .project({
-              facet: s.facet,
-              identifier: p.identifier,
-              kind: p.kind,
+              ownerSeq: a.ownerSeq,
+              revision: a.revision,
               seq: a.seq,
-              value: s.value,
-            });
-        }),
-        u.insert(ChoiceRename, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.choiceRenames });
-          return d
-            .select(a.newVersion)
-            .atom(p.choiceRenames, {
-              forward: n.forward,
-              fresh: n.fresh,
-              old: n.old,
-              place: n.place,
-              renames: n.renames,
-              response: n.response,
-              set: n.set,
-              shape: n.shape,
+              setsMetadata: a.setsMetadata,
+              setsTools: a.setsTools,
+              toolsSeq: a.toolsSeq,
+              updatedAt: a.updatedAt,
+              version: a.version,
             })
-            .project({
-              forward: n.forward,
-              fresh: n.fresh,
+            .atom(p.expected, { revision: a.followed });
+          return { a, d };
+        };
+        return [
+          u.insert(DocumentChange, (r) => {
+            const { a, d } = decided(r);
+            return d.project({
+              createdAt: a.createdAt,
+              floor: a.floor,
+              hasMetadata: a.hasMetadata,
+              hasOwner: a.hasOwner,
+              hasTools: a.hasTools,
               identifier: p.identifier,
               kind: p.kind,
-              number: a.number,
-              old: n.old,
-              place: n.place,
-              renames: n.renames,
-              response: n.response,
-              set: n.set,
-              shape: n.shape,
-            });
-        }),
-        u.insert(GapRename, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.gapRenames });
-          return d
-            .select(a.newVersion)
-            .atom(p.gapRenames, { copy: n.copy, gap: n.gap, place: n.place, response: n.response })
-            .project({
-              copy: n.copy,
-              gap: n.gap,
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              place: n.place,
-              response: n.response,
-            });
-        }),
-        u.insert(ResponseRename, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.responseRenames });
-          return d
-            .select(a.newVersion)
-            .atom(p.responseRenames, {
-              copy: n.copy,
-              fresh: n.fresh,
-              old: n.old,
-              place: n.place,
-              renameKind: n.renameKind,
-              renamedResponses: n.renamedResponses,
-            })
-            .project({
-              copy: n.copy,
-              fresh: n.fresh,
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              old: n.old,
-              place: n.place,
-              renameKind: n.renameKind,
-              renamedResponses: n.renamedResponses,
-            });
-        }),
-        u.insert(ResponseShape, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.responseShapes });
-          return d
-            .select(a.newVersion)
-            .atom(p.responseShapes, { response: n.response, shape: n.shape })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              response: n.response,
-              shape: n.shape,
-            });
-        }),
-        u.insert(ResponseValueShift, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.responseShifts });
-          return d
-            .select(a.newVersion)
-            .atom(p.responseShifts, { offset: n.offset, response: n.response })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              offset: n.offset,
-              response: n.response,
-            });
-        }),
-        u.insert(VersionInteraction, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.versionInteractions });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionInteractions, { kind: n.kind, type: n.type })
-            .project({ identifier: p.identifier, kind: n.kind, number: a.number, type: n.type });
-        }),
-        u.insert(VersionRepair, (r) => {
-          const { a, d } = decided(r);
-          const { n } = r.vars({ n: p.versionRepairs });
-          return d
-            .select(a.newVersion)
-            .atom(p.versionRepairs, { place: n.place, repair: n.repair, repairs: n.repairs })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
-              number: a.number,
-              place: n.place,
-              repair: n.repair,
-              repairs: n.repairs,
-            });
-        }),
-        u.insert(DocumentMetadata, (r) => {
-          const { a, d } = decided(r);
-          const { m } = r.vars({ m: metadataChange });
-          return d
-            .select(a.setsMetadata)
-            .atom(metadataChange, { strings: m.strings, value: m.value })
-            .project({
-              identifier: p.identifier,
-              kind: p.kind,
+              metadataSeq: a.metadataSeq,
+              ownerSeq: a.ownerSeq,
               seq: a.seq,
-              strings: m.strings,
-              value: m.value,
+              source: ChangeSource.value.store,
+              standing: Standing.value.live,
+              toolsSeq: a.toolsSeq,
+              updatedAt: g.cast(DocumentTime, a.updatedAt),
+              version: a.version,
             });
-        }),
-        u.insert(MetadataString, (r) => {
-          const { a, d } = decided(r);
-          const { m, s } = r.vars({ m: metadataChange, s: p.metadataStrings });
-          return d
-            .select(a.setsMetadata)
-            .atom(metadataChange, { strings: m.strings })
-            .atom(p.metadataStrings, {
-              depth: s.depth,
-              path: s.path,
-              place: s.place,
-              value: s.value,
-            })
-            .project({
-              depth: s.depth,
-              identifier: p.identifier,
-              kind: p.kind,
-              path: s.path,
-              place: s.place,
-              seq: a.seq,
-              strings: m.strings,
-              value: s.value,
-            });
-        }),
-        u.insert(DocumentOwner, (r) => {
-          const { a, d } = decided(r);
-          const { o } = r.vars({ o: ownerClaim });
-          return d
-            .select(a.claimsOwner)
-            .atom(ownerClaim, { owner: o.owner })
-            .project({ identifier: p.identifier, kind: p.kind, owner: o.owner, seq: a.seq });
-        }),
-        u.insert(TestTools, (r) => {
-          const { a, d } = decided(r);
-          const { t } = r.vars({ t: toolsChange });
-          return d
-            .select(a.setsTools)
-            .atom(toolsChange, { tools: t.tools })
-            .project({ identifier: p.identifier, kind: p.kind, seq: a.seq, tools: t.tools });
-        }),
-        u.insert(TestTool, (r) => {
-          const { a, d } = decided(r);
-          const { t, s } = r.vars({ s: p.testTools, t: toolsChange });
-          return d
-            .select(a.setsTools)
-            .atom(toolsChange, { tools: t.tools })
-            .atom(p.testTools, { enabled: s.enabled, place: s.place, tool: s.tool })
-            .project({
-              enabled: s.enabled,
-              identifier: p.identifier,
-              kind: p.kind,
-              place: s.place,
-              seq: a.seq,
-              tool: s.tool,
-              tools: t.tools,
-            });
-        }),
-        u.insert(PutAttempt, (r) =>
-          r
-            .select(r.antijoin(live, {}))
-            .project({ identifier: p.identifier, kind: p.kind, outcome: PutOutcome.value.missing }),
-        ),
-        u.insert(PutAttempt, (r) =>
-          r.select(r.semijoin(forbidden, {})).project({
-            identifier: p.identifier,
-            kind: p.kind,
-            outcome: PutOutcome.value.forbidden,
           }),
-        ),
-        u.insert(PutAttempt, (r) => {
-          const { w } = r.vars({ w: writable });
-          return r
-            .atom(writable, { revision: w.revision })
-            .select(r.antijoin(p.expected, { revision: w.revision }))
-            .project({
+          u.insert(ChangeRevision, (r) => {
+            const { a, d } = decided(r);
+            return d.project({
+              floor: a.floor,
               identifier: p.identifier,
               kind: p.kind,
-              outcome: PutOutcome.value.mismatch,
+              revision: a.revision,
+              seq: a.seq,
+              source: ChangeSource.value.store,
             });
-        }),
-        u.readBack("reply", reply),
-      ];
-    });
+          }),
+          u.insert(DocumentVersion, (r) => {
+            const { a, d } = decided(r);
+            return d.select(a.newVersion).project({
+              content: VersionContent.value.kept,
+              identifier: p.identifier,
+              kind: p.kind,
+              number: a.number,
+              seq: a.seq,
+            });
+          }),
+          u.insert(VersionSent, (r) => {
+            const { a, d } = decided(r);
+            return d.select(a.newVersion).project({
+              identifier: p.identifier,
+              kind: p.kind,
+              number: a.number,
+              sent: g.sha256Of(g.fromBase64(p.sentKey)),
+            });
+          }),
+          u.insert(VersionDocument, (r) => {
+            const { a, d } = decided(r);
+            return d.select(a.newVersion).project({
+              digest: p.digest,
+              extractor: p.extractor,
+              identifier: p.identifier,
+              kind: p.kind,
+              name: p.name,
+              number: a.number,
+              package: p.package,
+              path: p.path,
+              renamedResponses: p.renamedResponses,
+              renames: p.renames,
+              repairs: p.repairs,
+              rootTitleDigest: p.rootTitleDigest,
+              seq: a.seq,
+              source: p.source,
+              sourceIdentifier: p.sourceIdentifier,
+              titleDigest: p.titleDigest,
+            });
+          }),
+          u.insert(VersionJson, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.versionJson });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionJson, { bodyDigest: s.bodyDigest, contentDigest: s.contentDigest })
+              .project({
+                bodyDigest: s.bodyDigest,
+                contentDigest: s.contentDigest,
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+              });
+          }),
+          u.insert(VersionListing, (r) => {
+            const { a, d } = decided(r);
+            return d.select(a.newVersion).project({
+              identifier: p.identifier,
+              kind: p.kind,
+              number: a.number,
+              titleFolded: p.titleFolded,
+              titleOrder: p.titleOrder,
+            });
+          }),
+          u.insert(VersionItemType, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.versionItemType });
+            return d.select(a.newVersion).atom(p.versionItemType, { itemType: s.itemType }).project({
+              identifier: p.identifier,
+              itemType: s.itemType,
+              kind: p.kind,
+              number: a.number,
+            });
+          }),
+          u.insert(VersionItemCount, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.versionItemCount });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionItemCount, { items: s.items })
+              .project({ identifier: p.identifier, items: s.items, kind: p.kind, number: a.number });
+          }),
+          u.insert(VersionTestMode, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.versionTestModes });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionTestModes, { mode: s.mode, value: s.value })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                mode: s.mode,
+                number: a.number,
+                value: s.value,
+              });
+          }),
+          u.insert(VersionRawXml, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.versionRawXml });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionRawXml, { rawXmlDigest: s.rawXmlDigest })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                rawXmlDigest: s.rawXmlDigest,
+              });
+          }),
+          u.insert(VersionPrompt, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.versionPrompt });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionPrompt, { promptFolded: s.promptFolded })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                promptFolded: s.promptFolded,
+              });
+          }),
+          u.insert(MetadataFacet, (r) => {
+            const { a, d } = decided(r);
+            const { s } = r.vars({ s: p.metadataFacets });
+            return d
+              .select(a.setsMetadata)
+              .atom(p.metadataFacets, { facet: s.facet, value: s.value })
+              .project({
+                facet: s.facet,
+                identifier: p.identifier,
+                kind: p.kind,
+                seq: a.seq,
+                value: s.value,
+              });
+          }),
+          u.insert(ChoiceRename, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.choiceRenames });
+            return d
+              .select(a.newVersion)
+              .atom(p.choiceRenames, {
+                forward: n.forward,
+                fresh: n.fresh,
+                old: n.old,
+                place: n.place,
+                renames: n.renames,
+                response: n.response,
+                set: n.set,
+                shape: n.shape,
+              })
+              .project({
+                forward: n.forward,
+                fresh: n.fresh,
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                old: n.old,
+                place: n.place,
+                renames: n.renames,
+                response: n.response,
+                set: n.set,
+                shape: n.shape,
+              });
+          }),
+          u.insert(GapRename, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.gapRenames });
+            return d
+              .select(a.newVersion)
+              .atom(p.gapRenames, { copy: n.copy, gap: n.gap, place: n.place, response: n.response })
+              .project({
+                copy: n.copy,
+                gap: n.gap,
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                place: n.place,
+                response: n.response,
+              });
+          }),
+          u.insert(ResponseRename, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.responseRenames });
+            return d
+              .select(a.newVersion)
+              .atom(p.responseRenames, {
+                copy: n.copy,
+                fresh: n.fresh,
+                old: n.old,
+                place: n.place,
+                renameKind: n.renameKind,
+                renamedResponses: n.renamedResponses,
+              })
+              .project({
+                copy: n.copy,
+                fresh: n.fresh,
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                old: n.old,
+                place: n.place,
+                renameKind: n.renameKind,
+                renamedResponses: n.renamedResponses,
+              });
+          }),
+          u.insert(ResponseShape, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.responseShapes });
+            return d
+              .select(a.newVersion)
+              .atom(p.responseShapes, { response: n.response, shape: n.shape })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                response: n.response,
+                shape: n.shape,
+              });
+          }),
+          u.insert(ResponseValueShift, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.responseShifts });
+            return d
+              .select(a.newVersion)
+              .atom(p.responseShifts, { offset: n.offset, response: n.response })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                offset: n.offset,
+                response: n.response,
+              });
+          }),
+          u.insert(VersionInteraction, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.versionInteractions });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionInteractions, { kind: n.kind, type: n.type })
+              .project({ identifier: p.identifier, kind: n.kind, number: a.number, type: n.type });
+          }),
+          u.insert(VersionRepair, (r) => {
+            const { a, d } = decided(r);
+            const { n } = r.vars({ n: p.versionRepairs });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionRepairs, { place: n.place, repair: n.repair, repairs: n.repairs })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                number: a.number,
+                place: n.place,
+                repair: n.repair,
+                repairs: n.repairs,
+              });
+          }),
+          u.insert(DocumentMetadata, (r) => {
+            const { a, d } = decided(r);
+            const { m } = r.vars({ m: metadataChange });
+            return d
+              .select(a.setsMetadata)
+              .atom(metadataChange, { strings: m.strings, value: m.value })
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                seq: a.seq,
+                strings: m.strings,
+                value: m.value,
+              });
+          }),
+          u.insert(MetadataString, (r) => {
+            const { a, d } = decided(r);
+            const { m, s } = r.vars({ m: metadataChange, s: p.metadataStrings });
+            return d
+              .select(a.setsMetadata)
+              .atom(metadataChange, { strings: m.strings })
+              .atom(p.metadataStrings, {
+                depth: s.depth,
+                path: s.path,
+                place: s.place,
+                value: s.value,
+              })
+              .project({
+                depth: s.depth,
+                identifier: p.identifier,
+                kind: p.kind,
+                path: s.path,
+                place: s.place,
+                seq: a.seq,
+                strings: m.strings,
+                value: s.value,
+              });
+          }),
+          u.insert(DocumentOwner, (r) => {
+            const { a, d } = decided(r);
+            const { o } = r.vars({ o: ownerClaim });
+            return d
+              .select(a.claimsOwner)
+              .atom(ownerClaim, { owner: o.owner })
+              .project({ identifier: p.identifier, kind: p.kind, owner: o.owner, seq: a.seq });
+          }),
+          u.insert(TestTools, (r) => {
+            const { a, d } = decided(r);
+            const { t } = r.vars({ t: toolsChange });
+            return d
+              .select(a.setsTools)
+              .atom(toolsChange, { tools: t.tools })
+              .project({ identifier: p.identifier, kind: p.kind, seq: a.seq, tools: t.tools });
+          }),
+          u.insert(TestTool, (r) => {
+            const { a, d } = decided(r);
+            const { t, s } = r.vars({ s: p.testTools, t: toolsChange });
+            return d
+              .select(a.setsTools)
+              .atom(toolsChange, { tools: t.tools })
+              .atom(p.testTools, { enabled: s.enabled, place: s.place, tool: s.tool })
+              .project({
+                enabled: s.enabled,
+                identifier: p.identifier,
+                kind: p.kind,
+                place: s.place,
+                seq: a.seq,
+                tool: s.tool,
+                tools: t.tools,
+              });
+          }),
+          u.insert(PutAttempt, (r) =>
+            r
+              .select(r.antijoin(live, {}))
+              .project({ identifier: p.identifier, kind: p.kind, outcome: PutOutcome.value.missing }),
+          ),
+          u.insert(PutAttempt, (r) =>
+            r.select(r.semijoin(forbidden, {})).project({
+              identifier: p.identifier,
+              kind: p.kind,
+              outcome: PutOutcome.value.forbidden,
+            }),
+          ),
+          u.insert(PutAttempt, (r) => {
+            const { w } = r.vars({ w: writable });
+            return r
+              .atom(writable, { revision: w.revision })
+              .select(r.antijoin(p.expected, { revision: w.revision }))
+              .project({
+                identifier: p.identifier,
+                kind: p.kind,
+                outcome: PutOutcome.value.mismatch,
+              });
+          }),
+          u.readBack("reply", reply),
+        ];
+      },
+    );
 
 /**
  * The texts a PUT publishes beside pantry's package (each stored by its digest), its media files,

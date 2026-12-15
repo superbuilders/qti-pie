@@ -297,9 +297,8 @@ export const liveCountOf = g
  */
 export const searchCountOf = g
   .query("searchCountOf", qti)
-  .params(searchParams)
-  .rule((r, p) => {
-    const matches = searchMatchesOf.bind({ kind: p.kind, term: p.term });
+  .over([searchMatchesOf], {})
+  .rule((r, _p, [matches]) => {
     const { m } = r.vars({ m: matches });
     return r
       .atom(matches, {
@@ -321,9 +320,8 @@ export const searchCountOf = g
  */
 export const patternCountOf = g
   .query("patternCountOf", qti)
-  .params(patternParams)
-  .rule((r, p) => {
-    const matches = patternMatchesOf.bind({ kind: p.kind, q: p.q });
+  .over([patternMatchesOf], {})
+  .rule((r, _p, [matches]) => {
     const { m } = r.vars({ m: matches });
     return r
       .atom(matches, {
