@@ -127,6 +127,10 @@ export interface SubmitRows {
   readonly parts: readonly { readonly part: string; readonly start: bigint }[];
   readonly pending: readonly PendingRows[];
   readonly package: g.Sha256;
+  /**
+   * The read's instant in microseconds: the database's clock at the read, its transaction's (H13),
+   * never a caller's.
+   */
   readonly readAt: bigint;
   readonly saves: readonly (ValueRows & ItemOf & { readonly at: bigint })[];
   readonly seed: string;
