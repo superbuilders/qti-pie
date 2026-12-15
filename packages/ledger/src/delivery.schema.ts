@@ -522,9 +522,9 @@ const PartAllowanceRules = g
 
   /**
    * Each ended part's stop, the instant its clock stops, in microseconds on the database's clock:
-   * its end (`PartEnd.at`), or, where a sign of presence committed before the end read a later
-   * instant (a sign is stamped by no clock, so a call that began after the end's may commit before
-   * it), that sign's (`PartEnd.reach`, one past it). So every sign committed before an end lies by
+   * its end (`PartEnd.at`, a stamped instant read as its microseconds, `g.epochMicros`), or,
+   * where a sign of presence committed before the end read a later instant (a sign is stamped by no
+   * clock, so a call that began after the end's may commit before it), that sign's (`PartEnd.reach`, one past it). So every sign committed before an end lies by
    * its part's stop, and none after it lies before it: a sign committed after the end sees it, and
    * its reading is clamped to the next part's start (`#ledger/sitting-programs.ts` presenceAt).
    * One probe of the end by its key.
@@ -533,7 +533,7 @@ const PartAllowanceRules = g
     const { child, stage, part, at, reach } = r.vars({ stoppedEnd: PartEnd }).stoppedEnd;
 
     return r.atom(PartEnd, { at, child, part, reach, stage }).project({
-      at: g.cast(g.int8, g.greatest(at, g.cast(g.int8, g.sub(reach, 1n)))),
+      at: g.greatest(g.epochMicros(at), g.cast(g.int8, g.sub(reach, 1n))),
       child,
       part,
       stage,
