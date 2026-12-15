@@ -18,7 +18,7 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
  *   descOf reaches each.
  */
 export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLevel<Root>) => {
-  const traits = traitsOf(base);
+  const traits = traitsOf();
   const level = levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws);
   const { ItemTrait } = level.relations;
   /**
