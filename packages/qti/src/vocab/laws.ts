@@ -124,6 +124,7 @@ const packagingRules = [
   "root-type-reverse",
   "file-listed",
   "file-exists",
+  "pci-module-approved",
   "href-listed",
   "self-dependency",
 ] as const;
@@ -859,6 +860,16 @@ export const lawTable = {
     rule: "derived",
     source:
       "reading `package-item-ref` and SPEC-AUDIT SV-KEY-01 (an item is (package, path)): https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file'): the item each item ref names is resolved and stored at its package's founding (tests.ts ItemRefTarget, written by logins.ts insertWrite's resolution), never derived again by a reader: an item ref that names an item document of its own package has its ItemRefTarget, its itemPackage its own package and its itemPath its ItemRefDocument's target (overlay-queries/tests.ts ItemRefDocumentSource, each ItemRefDocument as written, into the selection of tests.ts ItemRefTarget whose itemPackage is its package, judged at the COMMIT)",
+  },
+  "PCI module approved": {
+    rule: "pci-module-approved",
+    source:
+      "Bjorn's rulings of 2026-12-15: 'Only reviewed digest-pinned, approved hosted modules may use our media origin. A signed URL alone never grants executable trust', and every PCI module file's digest, packaged or hosted, is approved: each file a PCI loads as a module (PciModuleFile) has its SHA-256 among the approved modules' (package.ts ApprovedModule), which a reviewer's login alone inserts",
+  },
+  "PCI module file": {
+    rule: "stored-fact",
+    source:
+      "reading `pci-module-locations` and implementation guide §3.7.12.2 to §3.7.12.4: a PCI module file is a media entry of its document's package, its digest that entry's (package.ts PciModuleFile), resolved by @qti-pie/crust/pci.ts",
   },
   "PCI module source": {
     rule: "pci-module-source",

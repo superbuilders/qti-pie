@@ -44,8 +44,8 @@ import {
   defaultPrimaryConfiguration,
   defaultSecondaryConfiguration,
   moduleFileOf,
-  moduleLocationsOf,
 } from "@qti-pie/crust/pci.ts";
+import { pciModulesRead } from "#qti/import/pci-modules.ts";
 import type { PciConfiguration } from "@qti-pie/crust/pci.ts";
 import { htmlEntitiesRewritten } from "#qti/import/entities.ts";
 import { codecRefusalOf, containerRefusalOf, ImportRefused, ruleOrder } from "#qti/import/rules.ts";
@@ -159,6 +159,12 @@ export interface QtiPackage {
    * reader reads as XML has no root here.
    */
   readonly usageDataRoots: ReadonlyMap<string, string>;
+  /**
+   * Each media entry that is a PCI module configuration, by its path (`MediaFile.configuration`),
+   * read once where its bytes were held: what the facts read a PCI's configurations from, as
+   * admission judged them (`pciModulesRead` of `#qti/import/pci-modules.ts`).
+   */
+  readonly configurations: ReadonlyMap<string, PciConfiguration>;
 }
 
 /**
@@ -884,7 +890,15 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     }
   }
 
-  return { documents, manifest, media: media.entries, usageDataRoots };
+  const configurations = new Map(
+    entries.flatMap((entry) =>
+      entry.kind === "media"
+        ? Option.toArray(Option.map(entry.configuration, (held) => [entry.path, held] as const))
+        : [],
+    ),
+  );
+
+  return { configurations, documents, manifest, media: media.entries, usageDataRoots };
 });
 
 /**
@@ -1412,28 +1426,12 @@ const strictSubset = (
         ),
       );
     } else if (kind === "qti-portable-custom-interaction" && document.root === "item") {
-      const modules = element.children.find(
-        (child): child is XdmElement<Composed> =>
-          child._tag === "element" && child.kind === "qti-interaction-modules",
+      const read = pciModulesRead(element, (target) =>
+        Option.map(Option.fromUndefinedOr(byPath.get(target)), (held) =>
+          held.kind === "media" ? held.configuration : Option.none(),
+        ),
       );
-      const listed = (modules?.children ?? []).filter(
-        (child): child is XdmElement<Composed> =>
-          child._tag === "element" && child.kind === "qti-interaction-module",
-      );
-      const entry = Option.map(attributeValueOf(element, "module"), collapsed);
-      const configurationsRead = (
-        [
-          ["primary-configuration", defaultPrimaryConfiguration],
-          ["secondary-configuration", defaultSecondaryConfiguration],
-        ] as const
-      ).map(([name, fallback]) => {
-        const written = Option.flatMap(Option.fromUndefinedOr(modules), (held) =>
-          attributeValueOf(held, name),
-        );
-        const value = Option.getOrElse(written, () => fallback);
-        const file = Option.flatMap(entryPathOf(configurationFileOf(value)), (target) =>
-          Option.fromUndefinedOr(byPath.get(target)),
-        );
+      for (const { configuration, held, name, value, written } of read.configurations) {
         if (Option.isSome(written) && !located("package", value) && !configurationLocated(value)) {
           refusals.push(
             ruled(
@@ -1444,10 +1442,7 @@ const strictSubset = (
           );
         }
 
-        const configuration = Option.flatMap(file, (held) =>
-          held.kind === "media" ? held.configuration : Option.none(),
-        );
-        if (Option.isSome(file) && Option.isNone(configuration)) {
+        if (held && Option.isNone(configuration)) {
           refusals.push(
             ruled(
               document.path,
@@ -1456,27 +1451,13 @@ const strictSubset = (
             ),
           );
         }
+      }
 
-        return configuration;
-      });
-      const [primary = Option.none(), secondary = Option.none()] = configurationsRead;
-      const ownOf = (held: XdmElement<Composed>) => ({
-        fallbackPath: attributeValueOf(held, "fallback-path"),
-        primaryPath: attributeValueOf(held, "primary-path"),
-      });
-      const listedIds = listed.map((held) =>
-        collapsed(Option.getOrElse(attributeValueOf(held, "id"), () => "")),
-      );
-      const configuredIds = [primary, secondary].flatMap((configuration) =>
-        Option.match(configuration, {
-          onNone: () => [],
-          onSome: ({ paths }) => Object.keys(paths ?? {}),
-        }),
-      );
+      const { entry } = read;
       if (
         Option.isSome(entry) &&
-        !listedIds.includes(entry.value) &&
-        !configuredIds.includes(entry.value)
+        !read.listedIds.includes(entry.value) &&
+        !read.configuredIds.includes(entry.value)
       ) {
         refusals.push(
           ruled(
@@ -1487,12 +1468,7 @@ const strictSubset = (
         );
       }
 
-      for (const id of new Set([...Option.toArray(entry), ...listedIds, ...configuredIds])) {
-        const own = Option.map(
-          Option.fromUndefinedOr(listed.find((_, at) => listedIds[at] === id)),
-          ownOf,
-        );
-        const locations = moduleLocationsOf(id, own, primary, secondary);
+      for (const { id, locations } of read.modules) {
         const written = [
           ...Option.toArray(locations.primary),
           ...Option.toArray(locations.fallback),

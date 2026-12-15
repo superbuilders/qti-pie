@@ -265,6 +265,9 @@ export const hostlessLaws = {
   "Operator facts": factLaw,
   "Own item ref resolved":
     "its rows (ItemRefTarget) are each item ref's item, which the publish's resolution derives and inserts from each ItemRefDocument (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored item disagree with the document its href names; the law a package can break over such an href is the oracle's Item ref target",
+  "PCI module approved":
+    "it holds of the approved modules (ApprovedModule), which a reviewer's login inserts and no package writes: a package's text names its module files, whose digests the store holds by their bytes, and whether a digest is approved is no fact of any package's text",
+  "PCI module file": factLaw,
   "Package key":
     "its one row per package is keyed by the name its importer's caller gives it, which every row of the package holds; no package's text states it, so no package text can repeat or omit it, and an import of another package under a stored name is refused on the rows the two packages share, whatever their text",
   "Package sealed":

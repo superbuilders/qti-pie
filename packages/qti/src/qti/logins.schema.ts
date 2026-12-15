@@ -88,6 +88,7 @@ const itemRelationsOf = (q: QtiRelations) =>
     q.InteractionExpectedLength,
     q.InteractionExpectedLines,
     q.ItemMode,
+    q.PciModuleFile,
     q.UncountingEndAttempt,
   ] as const;
 
@@ -151,8 +152,10 @@ export const qtiWrittenRelations = (q: QtiRelations) =>
  * @param q - `Qti`'s relations.
  * @returns The policies, one per relation.
  */
-export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
-  qtiWrittenRelations(q).map((relation: Written) => g.policy(relation, g.allTuples));
+export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] => [
+  ...qtiWrittenRelations(q).map((relation: Written) => g.policy(relation, g.allTuples)),
+  g.policy(q.ApprovedModule, g.allTuples),
+];
 
 /**
  * A publish's parameters: one relation parameter for each relation it inserts, under the
@@ -630,3 +633,84 @@ export const authorAppOf = <L extends AtopQti>(level: L, limit: LoginLimit) => {
  * The author application's login role and what it serves, {@link authorAppOf}'s.
  */
 export type AuthorApp = ReturnType<typeof authorAppOf<AtopQti>>;
+
+/**
+ * The most one call of `module_reviewer_app` may take, its SLA: one insert of a few approvals, a
+ * key probe each, as interactive as the author's reads.
+ *
+ * @limitKind provisional
+ * @owner qti's module_reviewer_app (`#qti/qti/logins.schema.ts`)
+ * @unit milliseconds
+ * @scope one call (transaction) of the login, on any installation of it
+ * @guards a call whose client vanished holding its locks and session; a call past it is killed (25P03, 25P04)
+ * @measure not measured yet: the author's interactive bound ({@link authorSla}) until a run of the login measures its own
+ * @recorded 2026-12-15
+ */
+export const moduleReviewerSla = authorSla;
+
+/**
+ * The approvals one call inserts: each reviewed module file's digest, its reviewer, its time and
+ * its review, the rows of `ApprovedModule`.
+ *
+ * @param level - `Qti`, or a level above it.
+ * @returns The update program.
+ */
+export const approveModulesOf = <Qs extends QtiRelations>(level: Level<Qs>) => {
+  const { ApprovedModule } = level.relations;
+
+  return g.updateProgram(
+    "approveModules",
+    level.layer,
+    g.call,
+    g
+      .transition(level.layer)
+      .params({ ApprovedModule: g.tuplesOf(ApprovedModule) })
+      .changes((u, p) => [u.insert(ApprovedModule, p.ApprovedModule)]),
+    [],
+    [],
+    () => [],
+  );
+};
+
+/**
+ * The module reviewer's login role over `level`, `module_reviewer_app`, serving the principal
+ * `module_reviewer`, which inserts approvals of PCI module files ({@link approveModulesOf}) and
+ * nothing else: no read of any package, no write of any other relation. `ApprovedModule` is
+ * insert-only, so no approval is changed or withdrawn through it. Publishers read approvals
+ * ({@link publishPoliciesOf}), and the law "PCI module approved" holds every module file a publish
+ * writes to them (Bjorn, 2026-12-15).
+ *
+ * @param level - `Qti`, or a level above it.
+ * @param limit - The installation's connection limit for the login role.
+ * @returns The program, the principal and the login role.
+ */
+export const moduleReviewerAppOf = <Qs extends QtiRelations>(
+  level: Level<Qs>,
+  limit: LoginLimit,
+) => {
+  const approveModules = approveModulesOf(level);
+  const moduleReviewer = g.principal(
+    "module_reviewer",
+    level.layer,
+    [],
+    [],
+    [approveModules],
+    [],
+    [],
+    [g.policy(level.relations.ApprovedModule, g.allTuples)],
+    [],
+    [],
+  );
+
+  return {
+    approveModules,
+    moduleReviewer,
+    moduleReviewerApp: g.loginRole(
+      "module_reviewer_app",
+      level.layer,
+      [moduleReviewer],
+      limit.connections,
+      moduleReviewerSla,
+    ),
+  };
+};

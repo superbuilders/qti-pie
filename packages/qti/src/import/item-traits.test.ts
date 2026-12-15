@@ -38,6 +38,7 @@ const itemPackageOf = (text: string) =>
       path: PackagePath.make("item.xml"),
     });
     const pkg: QtiPackage = {
+      configurations: new Map(),
       documents: [{ ...document, identifier: "item", root: "item" }],
       manifest,
       media: [],

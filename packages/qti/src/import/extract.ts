@@ -17,7 +17,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { Sha256 } from "@bjornpagen/grizzle/run";
 import { createHash } from "node:crypto";
 import { Option } from "effect";
@@ -31,9 +31,18 @@ import { testFactsOf } from "#qti/import/extract-test.ts";
 import type { ItemSummary } from "#qti/import/extract-test.ts";
 import { processingFactsOf } from "#qti/import/extract-processing.ts";
 import { fileReferencesOf } from "#qti/import/references.ts";
+import { pciModulesRead } from "#qti/import/pci-modules.ts";
+import { entryPathOf } from "@qti-pie/crust/href.ts";
+import { moduleFileOf } from "@qti-pie/crust/pci.ts";
+import type { PciConfiguration } from "@qti-pie/crust/pci.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmElement } from "#qti/model/xdm.ts";
-import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.ts";
+import {
+  baseTypeValues,
+  cardinalityValues,
+  externalScoredValues,
+  interactionKindValues,
+} from "#qti/qti/rosters.ts";
 import type { CallerRowsOf } from "#qti/level.schema.ts";
 import type { QtiLevel } from "#qti/qti/schema.schema.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
@@ -81,6 +90,7 @@ export const writtenRelations = [
   "Package",
   "PackageManifest",
   "PackagedReference",
+  "PciModuleFile",
   "RubricBlockView",
   "Scope",
   "ScorerRubric",
@@ -107,7 +117,9 @@ export type WrittenRelation = (typeof writtenRelations)[number];
 /**
  * The rows one write inserts, relation by relation, every row stating its own package.
  */
-export type Insert = { readonly [K in WrittenRelation]: ReadonlyArray<CallerRowsOf<QtiLevel<string>>[K]> };
+export type Insert = {
+  readonly [K in WrittenRelation]: ReadonlyArray<CallerRowsOf<QtiLevel<string>>[K]>;
+};
 
 /**
  * One relation's row.
@@ -551,6 +563,55 @@ const referenceFactsOf = (
 };
 
 /**
+ * Extract the module files of an item document's PCIs: each location of each module a PCI names,
+ * lists or its configurations map ({@link pciModulesRead}, the reading admission judged), that
+ * names a media entry of its package, with that entry's digest, each file once. The law that every
+ * PCI module file is approved reads these rows ("PCI module approved").
+ *
+ * @param document - The item document.
+ * @param visited - Its elements, in document order.
+ * @param pkg - Its package's name.
+ * @param media - The package's media entries, by path.
+ * @param configurations - The package's PCI module configurations, by path.
+ * @returns The rows.
+ */
+const pciModuleFilesOf = (
+  document: AdmittedDocument,
+  visited: readonly Visited[],
+  pkg: Sha256,
+  media: ReadonlyMap<string, MediaEntry>,
+  configurations: ReadonlyMap<string, PciConfiguration>,
+): RowOf<"PciModuleFile">[] => {
+  const rows = new Map<string, RowOf<"PciModuleFile">>();
+  for (const { element, kind } of visited) {
+    if (kind !== "qti-portable-custom-interaction") {
+      continue;
+    }
+
+    const read = pciModulesRead(element, (path) =>
+      media.has(path)
+        ? Option.some(Option.fromUndefinedOr(configurations.get(path)))
+        : Option.none(),
+    );
+    for (const { locations } of read.modules) {
+      for (const written of [
+        ...Option.toArray(locations.primary),
+        ...Option.toArray(locations.fallback),
+      ]) {
+        for (const target of Option.toArray(entryPathOf(moduleFileOf(written)))) {
+          const entry = media.get(target);
+          if (entry !== undefined && !rows.has(target)) {
+            rows.set(target, { digest: entry.digest, package: pkg, path: document.path, target });
+          }
+        }
+      }
+    }
+  }
+
+  return [...rows.values()];
+};
+
+/**
  * Extract a document's digital materials (QTI 3.0.1 §5.39): each `qti-digital-material` whose file
  * href names a media entry of its package, with its `mime-type` and its href as written.
  *
@@ -648,6 +709,7 @@ export const emptyInsert = (): InsertBuilt => ({
   Package: [],
   PackageManifest: [],
   PackagedReference: [],
+  PciModuleFile: [],
   RubricBlockView: [],
   Scope: [],
   ScorerRubric: [],
@@ -990,6 +1052,13 @@ export const factsOf = (
     const references = referenceFactsOf(document, name, stored, media);
     append(insert.MediaReference, references.MediaReference);
     append(insert.DigitalMaterial, digitalMaterialsOf(document, visited, name));
+    if (document.root === "item") {
+      append(
+        insert.PciModuleFile,
+        pciModuleFilesOf(document, visited, name, media, pkg.configurations),
+      );
+    }
+
     if (document.root === "stimulus") {
       continue;
     }
